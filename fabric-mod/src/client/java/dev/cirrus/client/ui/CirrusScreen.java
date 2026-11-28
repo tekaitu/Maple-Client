@@ -32,7 +32,7 @@ public abstract class CirrusScreen extends Screen {
     protected final boolean compact() { return width < 360 || height < 210; }
 
     /** Main navigation. Screens that return a tab get the shared Cirrus header (brand, tabs, player, close). */
-    public enum Tab { MODS, HUD, HOME }
+    public enum Tab { MODS, HUD, HOME, FRIENDS }
     protected Tab activeTab() { return null; }
     /** Content area below the header, filled in by buildHeader(). */
     protected int margin, contentX, contentY, contentW, contentBottom, headerBottom;
@@ -56,8 +56,8 @@ public abstract class CirrusScreen extends Screen {
         // right cluster: close button, then (roomy only) the player chip
         addRenderableWidget(CirrusButton.icon(width - margin - closeSize, y + (twoRows ? (markSize - closeSize) / 2 : (rowH - closeSize) / 2), closeSize, CirrusUi.ICON_CLOSE, b -> closeAll()));
         // tabs
-        String[] labels = {"Mods", "HUD", "Home"};
-        int[] icons = {CirrusUi.ICON_MODS, CirrusUi.ICON_HUD, CirrusUi.ICON_DASHBOARD};
+        String[] labels = {"Mods", "HUD", "Home", "Friends"};
+        int[] icons = {CirrusUi.ICON_MODS, CirrusUi.ICON_HUD, CirrusUi.ICON_DASHBOARD, dev.cirrus.core.render.Icons.MULTIPLAYER};
         Tab[] tabs = Tab.values();
         int left = twoRows ? margin : margin + brandW + 10;
         int right = twoRows ? width - margin : width - margin - closeSize - 6;
@@ -86,6 +86,7 @@ public abstract class CirrusScreen extends Screen {
             case MODS -> new dev.cirrus.client.CirrusMenuScreen(parent);
             case HUD -> parent instanceof dev.cirrus.client.HudEditorScreen editor ? editor : new dev.cirrus.client.HudEditorScreen(this);
             case HOME -> new dev.cirrus.client.CirrusDashboardScreen(parent);
+            case FRIENDS -> new dev.cirrus.client.CirrusFriendsScreen(parent);
         });
     }
 

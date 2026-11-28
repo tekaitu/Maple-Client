@@ -152,6 +152,17 @@ class PvpModsTest {
 
     // ---- Crosshair ------------------------------------------------------------------------------------------------------------
 
+    @Test void hitColorStartsExactlyLikeTheGamesOwnFlashAndFollowsTheSettings() {
+        HitColorMod m = new HitColorMod();
+        CirrusConfig c = ctx.config();
+        assertEquals(HitColorMod.vanillaArgb(), m.argb(c), "defaults equal the game's red at 70%");
+        List<Setting> s = m.settings();
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "color"), "Blue");
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "opacity"), "100");
+        assertEquals(0xFF5AA9FF, m.argb(c));
+        assertFalse(m.defaultEnabled());
+    }
+
     @Test void crosshairStartsAsAThinWhitePlusLikeTheGamesOwn() {
         CirrusConfig c = ctx.config();
         TestContext.Rec r = new TestContext.Rec();
@@ -241,7 +252,7 @@ class PvpModsTest {
 
     @Test void everyPvpModuleIsAvailableOffByDefaultAndHasAUniqueId() {
         List<CirrusMod> all = Arrays.<CirrusMod>asList(new CpsMod(), new CoordinatesMod(), new PotionEffectsMod(), new CrosshairMod(), new ZoomMod(),
-            new DamageTiltMod(), new LowFireMod(), new RawInputMod(), new ToggleSprintMod(), new HitboxesMod());
+            new HitColorMod(), new LowFireMod(), new RawInputMod(), new ToggleSprintMod(), new HitboxesMod());
         java.util.Set<String> ids = new java.util.HashSet<String>();
         for (CirrusMod m : all) {
             assertTrue(ids.add(m.id()), "duplicate " + m.id());

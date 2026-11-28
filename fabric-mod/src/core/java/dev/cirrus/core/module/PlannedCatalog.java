@@ -33,7 +33,6 @@ public final class PlannedCatalog {
 
     public static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
         new Entry("classic_pvp", "Classic PvP", "1.8-style combat feel: blocking pose and swing animations.", ModCategory.COMBAT, Icons.SWORD, ""),
-        new Entry("hit_color", "Hit Color", "Choose the colour entities flash when you hit them.", ModCategory.COMBAT, Icons.DROPLET, ""),
         new Entry("damage_indicator", "Damage Indicator", "Shows how much damage each hit deals.", ModCategory.COMBAT, Icons.HEART, ""),
 
         new Entry("perspective", "Perspective", "Hold a key to look around your character without turning.", ModCategory.MOVEMENT, Icons.ORBIT, ""),

@@ -204,7 +204,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
 
     /** The PvP modules on the real game: registered, hooks merged into the game's classes, vanilla options switched and restored, and a look at the drawing. */
     private static void verifyPvpModules(ClientGameTestContext context) {
-        String[] ids = {"cps", "coordinates", "potion_effects", "crosshair", "zoom", "damage_tilt", "low_fire", "toggle_sprint", "raw_input", "hitboxes"};
+        String[] ids = {"cps", "coordinates", "potion_effects", "crosshair", "zoom", "hit_color", "low_fire", "toggle_sprint", "raw_input", "hitboxes"};
         context.runOnClient(mc -> {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
             for (String id : ids) {
@@ -213,7 +213,6 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 check(id + " starts off for a new player", !m.defaultEnabled());
             }
             check("Zoom hook is merged into GameRenderer", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$zoomFov"));
-            check("Damage Tilt hook is merged into GameRenderer", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$noDamageTilt"));
             check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
             check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
             check("the game has a hitbox display Maple can drive", dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc) != null);
@@ -236,6 +235,44 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("switching Hitboxes off hides them again", Boolean.FALSE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc)));
         });
 
+        // Hit Color repaints the game's own hit-flash texture; Zoom narrows the field of view the game's renderer reports.
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var hit = dev.cirrus.client.mod.PvpHooks.HIT_COLOR;
+            dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "color"), "Blue");
+            dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "opacity"), "100");
+            hit.setEnabled(cfg, true);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            int px = dev.cirrus.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("Hit Color paints the game's hit flash (read back 0x" + Integer.toHexString(px) + ")", px == 0xFF5AA9FF);
+            dev.cirrus.client.mod.PvpHooks.HIT_COLOR.setEnabled(cfg, false);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            int px = dev.cirrus.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("switching Hit Color off puts the game's own flash back (read back 0x" + Integer.toHexString(px) + ")", px == dev.cirrus.core.pvp.HitColorMod.vanillaArgb());
+            dev.cirrus.core.settings.ModSettings.reset(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), "hit_color", dev.cirrus.client.mod.PvpHooks.HIT_COLOR.settings());
+        });
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            float plain = gameFov(mc);
+            var zoom = dev.cirrus.client.mod.PvpHooks.ZOOM;
+            dev.cirrus.core.settings.ModSettings.set(cfg, "zoom", dev.cirrus.core.settings.ModSettings.find(zoom.settings(), "smooth"), "false");
+            zoom.setEnabled(cfg, true);
+            float released = gameFov(mc);
+            dev.cirrus.client.mod.PvpHooks.testHoldZoom = true;
+            float zoomed = gameFov(mc);
+            dev.cirrus.client.mod.PvpHooks.testHoldZoom = false;
+            zoom.setEnabled(cfg, false);
+            dev.cirrus.core.settings.ModSettings.reset(cfg, "zoom", zoom.settings());
+            check("the game reports a field of view (" + plain + ")", plain > 1f);
+            check("Zoom with the key up leaves the field of view alone (" + released + ")", Math.abs(released - plain) < 0.01f);
+            check("Zoom with the key held narrows the game's field of view to 30% (" + plain + " -> " + zoomed + ")", Math.abs(zoomed - plain * 0.3f) < 0.05f);
+        });
+
         // How the widgets and the crosshair look on the real renderer (sample values; there is no world here).
         context.runOnClient(mc -> {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
@@ -248,6 +285,18 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
             for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
         });
+    }
+
+    /** The field of view the game's renderer computes for the main camera, or -1 when it cannot be asked. */
+    private static float gameFov(net.minecraft.client.Minecraft mc) {
+        try {
+            for (var m : net.minecraft.client.renderer.GameRenderer.class.getDeclaredMethods()) {
+                if (!m.getName().equals("getFov") || m.getParameterCount() != 3) continue;
+                m.setAccessible(true);
+                return (Float) m.invoke(mc.gameRenderer, mc.gameRenderer.getMainCamera(), 0f, true);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { System.out.println("[maple-pvp] getFov could not be called: " + e); }
+        return -1f;
     }
 
     /** Draws the new widgets and the four crosshair shapes with the real renderer. */

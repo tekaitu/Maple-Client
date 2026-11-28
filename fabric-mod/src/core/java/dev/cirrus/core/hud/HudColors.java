@@ -42,6 +42,11 @@ public final class HudColors {
         return Setting.choice("color", label, hint, WHITE, NAMES.toArray(new String[0]));
     }
 
+    /** A colour option whose default is not white (a hit flash is red by default, for example). */
+    public static Setting setting(String label, String hint, String def) {
+        return Setting.choice("color", label, hint, def, NAMES.toArray(new String[0]));
+    }
+
     /**
      * The opaque colour a choice of a colour option stands for, or 0 when {@code s} is not a colour option. Lets a screen draw the
      * choices of "color" and "bgcolor" as swatches instead of a name to cycle through.
