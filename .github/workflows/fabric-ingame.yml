@@ -53,6 +53,26 @@ jobs:
           echo "#### ClientGameTestContext"
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext 2>&1 | cut -c1-200
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotCommonOptions 2>&1 | cut -c1-200
+      - name: Dump hitbox and overlay internals (javap, round 2)
+        continue-on-error: true
+        run: |
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          mkdir -p "$RUNNER_TEMP/mc" && (cd "$RUNNER_TEMP/mc" && unzip -qo "$MC" 'net/minecraft/client/*' 2>/dev/null)
+          echo "#### DebugRenderer bytecode around ENTITY_HITBOXES"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.debug.DebugRenderer 2>&1 | grep -nE "^  [a-z].*\(|ENTITY_HITBOXES|isCurrentlyEnabled|isOverlayVisible|showDebugScreen|ifeq|ifne|return" | cut -c1-220 | head -120
+          echo "#### callers of DebugRenderer.emitGizmos"
+          (cd "$RUNNER_TEMP/mc" && for f in $(grep -rl "DebugRenderer" net/minecraft/client/renderer | head -40); do c=$(echo "${f%.class}" | tr / .); if javap -c -p -cp "$MC" "$c" 2>/dev/null | grep -q "DebugRenderer.emitGizmos\|DebugRenderer.render"; then echo "$c"; javap -c -p -cp "$MC" "$c" 2>/dev/null | grep -nE "DebugRenderer\.(emitGizmos|render)" | cut -c1-200; fi; done)
+          echo "#### KeyboardHandler hitbox toggle"
+          javap -c -p -cp "$MC" net.minecraft.client.KeyboardHandler 2>&1 | grep -nE "ENTITY_HITBOXES|toggleStatus|setStatus" | cut -c1-200
+          echo "#### DebugScreenEntryList"
+          javap -p -cp "$MC" net.minecraft.client.gui.components.debug.DebugScreenEntryList 2>&1 | cut -c1-200
+          javap -c -p -cp "$MC" net.minecraft.client.gui.components.debug.DebugScreenEntryList 2>&1 | grep -A22 "isCurrentlyEnabled(" | cut -c1-200
+          echo "#### OverlayTexture bytecode"
+          javap -c -p -constants -cp "$MC" net.minecraft.client.renderer.texture.OverlayTexture 2>&1 | cut -c1-200 | head -150
+          echo "#### DynamicTexture"
+          javap -p -cp "$MC" net.minecraft.client.renderer.texture.DynamicTexture 2>&1 | cut -c1-200
+          echo "#### Who reads Minecraft.getMobEffectTextures / effect icons"
+          javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "effect|debug" | cut -c1-200
       - name: Dump vanilla internals the PvP modules hook (javap)
         continue-on-error: true
         run: |

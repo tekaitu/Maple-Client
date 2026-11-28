@@ -384,7 +384,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
             var cfg = ctx.config();
             var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
-            check("FPS format defaults to parentheses with no label", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", ((dev.cirrus.core.module.CirrusMod) fps).settings(), "format").equals("Parentheses"));
+            check("FPS format defaults to the Maple style [FPS 144]", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", ((dev.cirrus.core.module.CirrusMod) fps).settings(), "format").equals("Maple"));
             for (var e : dev.cirrus.core.hud.HudElementRegistry.all()) dev.cirrus.core.hud.HudLayout.restore(e, cfg);
             fps.setPosition(cfg, 520, 200, ctx.screenWidth(), ctx.screenHeight());
         });
