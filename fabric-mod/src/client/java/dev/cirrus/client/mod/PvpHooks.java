@@ -200,8 +200,30 @@ public final class PvpHooks {
                 list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) prevHitbox);
                 prevHitbox = null;
             }
+            refreshDebugRenderers(mc);
         } catch (ReflectiveOperationException | RuntimeException e) {
             dev.cirrus.core.log.CoreLog.warn("Hitboxes: the game's hitbox display could not be switched", e);
+        }
+    }
+
+    /**
+     * The game keeps a list of the debug renderers that are on and rebuilds it when its own F3 keys are pressed, not when the status is
+     * set from code. Asking it to rebuild is what makes a changed hitbox status show up on screen.
+     */
+    private static void refreshDebugRenderers(Minecraft mc) {
+        try {
+            Object[] owners = {mc, mc.levelRenderer, mc.gameRenderer};
+            for (Object owner : owners) {
+                if (owner == null) continue;
+                for (Field f : owner.getClass().getDeclaredFields()) {
+                    if (f.getType() != net.minecraft.client.renderer.debug.DebugRenderer.class) continue;
+                    f.setAccessible(true);
+                    var renderer = (net.minecraft.client.renderer.debug.DebugRenderer) f.get(owner);
+                    if (renderer != null) { renderer.refreshRendererList(); return; }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dev.cirrus.core.log.CoreLog.warn("Hitboxes: the game's debug renderers could not be refreshed", e);
         }
     }
 

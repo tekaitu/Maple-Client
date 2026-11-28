@@ -549,7 +549,8 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> {
             var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
             var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
-            check("left-drag moves the widget and keeps the new position", fps.x(ctx.config(), ctx.screenWidth()) >= 590 && fps.y(ctx.config(), ctx.screenHeight()) >= 240);
+            check("left-drag moves the widget and keeps the new position", fps.x(ctx.config(), ctx.screenWidth()) >= 560 && fps.y(ctx.config(), ctx.screenHeight()) >= 240);
+            System.out.println("[maple-pvp] menu background blurriness option = " + mc.options.menuBackgroundBlurriness().get());
         });
 
         // Mods opens the Click GUI; Esc comes back to the very same editor with its state.

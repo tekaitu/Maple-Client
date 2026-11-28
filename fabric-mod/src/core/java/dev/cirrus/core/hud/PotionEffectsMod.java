@@ -41,7 +41,7 @@ public final class PotionEffectsMod extends HudMod {
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */
     @Override public boolean defaultEnabled() { return false; }
     @Override public int defaultX() { return 8; }
-    @Override public int defaultY(int screenHeight) { return 72; }
+    @Override public int defaultY(int screenHeight) { return 100; }
 
     List<EffectInfo> shown(ModContext m) {
         List<EffectInfo> real = m.inWorld() ? m.effects() : Collections.<EffectInfo>emptyList();
