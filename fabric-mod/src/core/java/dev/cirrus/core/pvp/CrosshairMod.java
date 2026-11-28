@@ -15,17 +15,20 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** Replaces the vanilla crosshair with one you style: shape, colour, size, thickness, centre gap, outline and opacity. */
+/**
+ * Replaces the vanilla crosshair with one you style. The defaults draw the same thin white plus as the game's own, so turning the
+ * module on changes nothing until you change a setting. Shape, colour, size, thickness, centre gap, outline and opacity are all yours.
+ */
 public final class CrosshairMod implements CirrusMod {
     public static final String CROSS = "Cross", DOT = "Dot", CIRCLE = "Circle", CROSS_DOT = "Cross and dot";
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("style", "Shape", "The shape of the crosshair.", CROSS, CROSS, DOT, CIRCLE, CROSS_DOT).group("Style"),
-        HudColors.setting().group("Style"),
+        HudColors.setting("Colour", "Colour of the crosshair.").group("Style"),
         Setting.slider("size", "Size", "Length of each arm, or the radius of the circle.", 5, 1, 20, 1, "").group("Style"),
-        Setting.slider("thickness", "Thickness", "Width of the lines.", 1, 1, 5, 1, "").group("Style"),
-        Setting.slider("gap", "Centre gap", "Empty space in the middle of a cross.", 2, 0, 10, 1, "").group("Style"),
+        Setting.slider("thickness", "Thickness", "Width of the lines. 1 matches the game's own crosshair.", 1, 1, 5, 1, "").group("Style"),
+        Setting.slider("gap", "Centre gap", "Empty space in the middle of a cross. 0 matches the game's own crosshair.", 0, 0, 10, 1, "").group("Style"),
         Setting.slider("opacity", "Opacity", "How solid the crosshair is.", 100, 20, 100, 5, "%").group("Style"),
-        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds.", true).group("Style")));
+        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds. The game's own crosshair has none.", false).group("Style")));
 
     public String id() { return "crosshair"; }
     public String name() { return "Custom Crosshair"; }

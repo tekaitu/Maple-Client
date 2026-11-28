@@ -5,6 +5,7 @@ import dev.cirrus.client.render.McCanvas;
 import dev.cirrus.core.input.Keys;
 import dev.cirrus.core.module.CirrusMod;
 import dev.cirrus.core.hud.HudElement;
+import dev.cirrus.client.ui.Swatches;
 import dev.cirrus.core.settings.ModSettings;
 import dev.cirrus.core.settings.Setting;
 import dev.cirrus.client.ui.CirrusButton;
@@ -61,7 +62,7 @@ public final class ModSettingsScreen extends CirrusScreen {
         previewY = py + 56;
         int buttonsTop = py + ph - 18 - 20 * 3 - 8;
         previewH = Math.min(120, buttonsTop - 16 - previewY);
-        wide = pw >= 400 && mod instanceof HudElement && previewH >= 40;
+        wide = pw >= 400 && (mod instanceof HudElement || mod instanceof dev.cirrus.core.pvp.CrosshairMod) && previewH >= 40;
         listRight = wide ? previewX - 14 : px + pw - 18;
         listTop = py + 56;
         int btnH = 20;
@@ -70,7 +71,7 @@ public final class ModSettingsScreen extends CirrusScreen {
             int y = py + ph - 18 - btnH;
             addRenderableWidget(CirrusButton.primary(bx, y, PREVIEW_W, btnH, Component.literal("Back"), b -> onClose()));
             addRenderableWidget(CirrusButton.of(bx, y - btnH - 4, PREVIEW_W, btnH, Component.literal("Reset to defaults"), b -> reset()));
-            addRenderableWidget(CirrusButton.of(bx, y - (btnH + 4) * 2, PREVIEW_W, btnH, Component.literal("Edit position"), b -> minecraft.setScreen(new HudEditorScreen(this, mod.id()))));
+            if (mod instanceof HudElement) addRenderableWidget(CirrusButton.of(bx, y - (btnH + 4) * 2, PREVIEW_W, btnH, Component.literal("Edit position"), b -> minecraft.setScreen(new HudEditorScreen(this, mod.id()))));
             listBottom = py + ph - 18;
         } else {
             int y = py + ph - 14 - btnH;
@@ -131,7 +132,7 @@ public final class ModSettingsScreen extends CirrusScreen {
         if (sel || hover) Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, Gfx.scaleAlpha(t.surface, sel ? 1f : 0.6f));
         if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.cyan);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
-        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - 110), listX + 2, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
+        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - (Swatches.is(s) ? Swatches.width(s) + 10 : 110)), listX + 2, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
         String v = value(s);
         int cy = y + ROW_H / 2;
         switch (s.kind()) {
@@ -141,6 +142,7 @@ public final class ModSettingsScreen extends CirrusScreen {
                 if (!active) Gfx.fillRound(g, listRight - 26, cy - 6, 24, 12, 6, Gfx.withAlpha(t.panel, 150));
             }
             case CHOICE -> {
+                if (Swatches.is(s)) { Swatches.draw(g, s, v, listRight - 2, cy, mx, my, t, active); break; }
                 int pillW = 92, x = listRight - pillW - 2;
                 Gfx.fillRound(g, x, cy - 9, pillW, 18, 5, active ? t.surface : Gfx.scaleAlpha(t.surface, 0.5f));
                 Gfx.strokeRound(g, x, cy - 9, pillW, 18, 5, 0.5f, t.border);
@@ -160,6 +162,7 @@ public final class ModSettingsScreen extends CirrusScreen {
     private void drawPreview(GuiGraphics g, CirrusTheme t) {
         Gfx.fillRound(g, previewX, previewY, PREVIEW_W, previewH, 8, dev.cirrus.client.ui.Look.FIELD);
         McCanvas.of(g).pushClip(previewX + 1, previewY + 1, (previewX + PREVIEW_W - 1) - (previewX + 1), (previewY + previewH - 1) - (previewY + 1));
+        if (mod instanceof dev.cirrus.core.pvp.CrosshairMod) { McCanvas.of(g).popClip(); drawCrosshairPreview(g, t); return; }
         // A checker backdrop so a transparent or low-opacity background is visible as such.
         for (int cy = 0; cy < previewH; cy += 10) for (int cx = 0; cx < PREVIEW_W; cx += 10) {
             if (((cx / 10) + (cy / 10)) % 2 == 0) McCanvas.of(g).fill(previewX + cx, previewY + cy, previewX + cx + 10, previewY + cy + 10, 0xFF141414);
@@ -173,6 +176,18 @@ public final class ModSettingsScreen extends CirrusScreen {
         e.render(canvas, -e.width() / 2, -e.height() / 2, 0, dev.cirrus.client.mod.ClientModContext.INSTANCE);
         canvas.popTransform();
         McCanvas.of(g).popClip();
+        Gfx.strokeRound(g, previewX, previewY, PREVIEW_W, previewH, 8, 0.5f, t.border);
+        CirrusUi.centeredSmall(g, font, "Preview", previewX + PREVIEW_W / 2, previewY + previewH + 4, t.muted);
+    }
+
+    /** The crosshair at its real size over a light and a dark half, so its colour, outline and opacity can be judged as in a game. */
+    private void drawCrosshairPreview(GuiGraphics g, CirrusTheme t) {
+        var canvas = McCanvas.of(g);
+        int half = PREVIEW_W / 2;
+        canvas.fill(previewX + 1, previewY + 1, previewX + half, previewY + previewH - 1, 0xFF9CC4E4);
+        canvas.fill(previewX + half, previewY + 1, previewX + PREVIEW_W - 1, previewY + previewH - 1, 0xFF3F6B2E);
+        dev.cirrus.core.pvp.CrosshairMod.draw(canvas, previewX + half / 2, previewY + previewH / 2, dev.cirrus.client.mod.ClientModContext.INSTANCE.config());
+        dev.cirrus.core.pvp.CrosshairMod.draw(canvas, previewX + half + half / 2, previewY + previewH / 2, dev.cirrus.client.mod.ClientModContext.INSTANCE.config());
         Gfx.strokeRound(g, previewX, previewY, PREVIEW_W, previewH, 8, 0.5f, t.border);
         CirrusUi.centeredSmall(g, font, "Preview", previewX + PREVIEW_W / 2, previewY + previewH + 4, t.muted);
     }
@@ -197,6 +212,9 @@ public final class ModSettingsScreen extends CirrusScreen {
         if (s.kind() == Setting.Kind.SLIDER) {
             dragging = s;
             slideTo(s, event.x());
+        } else if (Swatches.is(s)) {
+            String c = Swatches.at(s, listRight - 2, rowTop(i) + ROW_H / 2, event.x(), event.y());
+            if (c != null) set(s, c);
         } else {
             set(s, s.step(value(s), event.button() == 1 ? -1 : 1));
         }

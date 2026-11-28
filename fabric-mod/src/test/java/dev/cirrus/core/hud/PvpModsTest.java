@@ -114,6 +114,10 @@ class PvpModsTest {
         ctx.effects.clear();
         assertTrue(m.shown(ctx).isEmpty());
         assertTrue(m.height() > 0, "an empty list still has a size so it can be moved in the editor");
+        ctx.editing = true;
+        assertEquals(3, m.shown(ctx).size(), "examples while arranging widgets in a world with no effects");
+        assertEquals("speed", m.shown(ctx).get(0).sprite());
+        ctx.editing = false;
         ctx.inWorld = false;
         assertEquals(3, m.shown(ctx).size(), "sample effects in menus");
     }
@@ -147,6 +151,26 @@ class PvpModsTest {
     }
 
     // ---- Crosshair ------------------------------------------------------------------------------------------------------------
+
+    @Test void crosshairStartsAsAThinWhitePlusLikeTheGamesOwn() {
+        CirrusConfig c = ctx.config();
+        TestContext.Rec r = new TestContext.Rec();
+        CrosshairMod.draw(r, 100, 100, c);
+        assertEquals(4, r.fills, "four arms and no outline by default");
+        List<Setting> s = new CrosshairMod().settings();
+        assertEquals("false", ModSettings.get(c, "crosshair", s, "outline"));
+        assertEquals("0", ModSettings.get(c, "crosshair", s, "gap"));
+        assertEquals("1", ModSettings.get(c, "crosshair", s, "thickness"));
+        assertEquals("White", ModSettings.get(c, "crosshair", s, "color"));
+    }
+
+    @Test void colourOptionsOfferSwatchesAndOthersDoNot() {
+        assertEquals(0xFFFFFFFF, HudColors.swatch(HudColors.setting(), "White"));
+        assertEquals(0xFFFF5A5A, HudColors.swatch(HudColors.setting(), "Red"));
+        assertEquals(0xFF000000, HudColors.swatch(HudColors.backgroundSetting(), "Black"));
+        assertEquals(0, HudColors.swatch(HudColors.setting(), "Nonsense"));
+        assertEquals(0, HudColors.swatch(new CrosshairMod().settings().get(0), "Cross"), "a shape choice is not a colour");
+    }
 
     @Test void crosshairDrawsFourArmsAndACentreDotAsChosen() {
         CirrusConfig c = ctx.config();

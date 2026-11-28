@@ -37,6 +37,22 @@ public final class HudColors {
         return Setting.choice("color", "Text colour", "Colour of the text.", WHITE, NAMES.toArray(new String[0])).group("Text");
     }
 
+    /** A colour option with its own label, for modules whose colour is not text (a crosshair, for example). */
+    public static Setting setting(String label, String hint) {
+        return Setting.choice("color", label, hint, WHITE, NAMES.toArray(new String[0]));
+    }
+
+    /**
+     * The opaque colour a choice of a colour option stands for, or 0 when {@code s} is not a colour option. Lets a screen draw the
+     * choices of "color" and "bgcolor" as swatches instead of a name to cycle through.
+     */
+    public static int swatch(Setting s, String choice) {
+        if (s == null || s.kind() != Setting.Kind.CHOICE) return 0;
+        if ("color".equals(s.key()) && NAMES.contains(choice)) return argb(choice);
+        if ("bgcolor".equals(s.key()) && BACKGROUNDS.contains(choice)) return background(choice);
+        return 0;
+    }
+
     /** Opaque ARGB for a colour name; anything unknown is white. */
     public static int argb(String name) {
         int i = NAMES.indexOf(name);
