@@ -1,4 +1,4 @@
-name: Build Cirrus Client (Windows)
+name: Build Maple Client (Windows)
 
 on:
   push:
