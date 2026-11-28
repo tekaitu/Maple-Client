@@ -380,8 +380,14 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let handle = thread::spawn(move || {
             if let Ok((mut socket, _)) = listener.accept() {
-                let mut buffer = [0u8; 1024];
-                let _ = socket.read(&mut buffer);
+                let _ = socket.set_read_timeout(Some(Duration::from_secs(2)));
+                // Read the handshake and the status request in full before answering. The
+                // launcher writes them as two packets, and closing a socket that still has
+                // unread bytes resets it on Windows; the reset can throw away the answer that
+                // was written just before the close, which made this test flaky.
+                let handshake_length = read_varint(&mut socket).unwrap_or(0).max(0) as usize;
+                let mut request = vec![0u8; handshake_length + STATUS_REQUEST.len()];
+                let _ = socket.read_exact(&mut request);
                 let mut packet = Vec::new();
                 write_varint(&mut packet, 0x00);
                 write_varint(&mut packet, body.len() as i32);
