@@ -4,7 +4,7 @@ import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
 import { formatMemory, joinParts } from "../core/format";
-import { REQUIRED_JAVA_MAJOR, TARGET_MINECRAFT_VERSION } from "../core/java";
+import { requiredJava } from "../core/instances";
 import { buildReport } from "../core/report";
 import type { AppData } from "../hooks/useAppData";
 import type { ResourceState } from "../hooks/useResource";
@@ -65,6 +65,8 @@ function SearchNotes({ notes }: { notes: string[] }) {
 
 function JavaCard({ data }: { data: AppData }) {
   const j = data.java;
+  // Java 8 for 1.8.9, 17 for 1.18, 21 for 1.20.5 and newer.
+  const javaNeeded = requiredJava(data.selection.version);
   const needsJava = j.status === "ready" && !j.data.selected;
   return (
     <Card
@@ -90,8 +92,8 @@ function JavaCard({ data }: { data: AppData }) {
           </p>
           <p className="muted">
             Checked {j.data.candidatesChecked} location(s): the Java path in Settings, JAVA_HOME, PATH, common
-            install folders and the Minecraft launcher&apos;s own runtimes. Minecraft {TARGET_MINECRAFT_VERSION}{" "}
-            needs Java {REQUIRED_JAVA_MAJOR} or newer.
+            install folders and the Minecraft launcher&apos;s own runtimes. Minecraft {data.selection.version}{" "}
+            needs Java {javaNeeded} or newer.
           </p>
         </div>
       )}
@@ -114,7 +116,7 @@ function JavaCard({ data }: { data: AppData }) {
                 Using <strong>{javaTitle(j.data.selected)}</strong>.
               </>
             ) : (
-              <strong>None is compatible with Minecraft {TARGET_MINECRAFT_VERSION}.</strong>
+              <strong>None is compatible with Minecraft {data.selection.version}.</strong>
             )}
           </p>
           <ul className="java-list">
@@ -138,7 +140,7 @@ function JavaCard({ data }: { data: AppData }) {
         </>
       )}
       {j.status === "ready" && <SearchNotes notes={j.data.notes} />}
-      <JavaInstallPanel installer={data.installer} needed={needsJava} />
+      <JavaInstallPanel installer={data.installer} needed={needsJava} major={javaNeeded} />
     </Card>
   );
 }

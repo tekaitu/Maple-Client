@@ -1,8 +1,10 @@
 import { notify } from "../core/notifications";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
-import type { InstalledMod, ModHit, ModProvider } from "../api/types";
+import type { InstalledMod, ModHit, ModProvider, ModVersion } from "../api/types";
 import {
+  CheckIcon,
+  ChevronDownIcon,
   CompassIcon,
   DownloadIcon,
   GridIcon,
@@ -13,13 +15,25 @@ import {
   SearchIcon,
   SparkIcon,
   TrashIcon,
+  UpdateIcon,
 } from "../components/Icons";
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
 import { Pagination } from "../components/Pagination";
+import { ShaderBrowser } from "../components/ShaderBrowser";
 import type { PageId } from "../components/Navigation";
 import { Banner, Card, Spinner } from "../components/ui";
-import { MOD_CATEGORIES, MOD_PACKS, MOD_SORTS, PAGE_SIZE, formatDownloads, formatFileSize, type ModPack } from "../core/mods";
+import {
+  MOD_CATEGORIES,
+  MOD_PACKS,
+  MOD_SORTS,
+  PAGE_SIZE,
+  formatDownloads,
+  formatFileSize,
+  installedFor,
+  sameVersion,
+  type ModPack,
+} from "../core/mods";
 import { iconGlyph, lastPlayedText, sortInstances } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 
@@ -50,8 +64,17 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [sort, setSort] = useState("");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [category, setCategory] = useState<string>("");
-  /** Browse shows mods or texture packs; the rest of the page stays the same. */
-  const [tab, setTab] = useState<"mods" | "packs">("mods");
+  /** Browse shows mods, texture packs or shaders; the rest of the page stays the same. */
+  const [tab, setTab] = useState<"mods" | "packs" | "shaders">("mods");
+  /** The name of something that was about to be installed, while the launcher asks for an instance. */
+  const [needInstance, setNeedInstance] = useState<string | null>(null);
+  /** Versions of one project, loaded when its version picker is opened. */
+  const [versions, setVersions] = useState<Record<string, ModVersion[]>>({});
+  const [versionOpen, setVersionOpen] = useState<string | null>(null);
+  const [versionsBusy, setVersionsBusy] = useState<string | null>(null);
+  /** Newer builds found by "Check for updates", keyed by installed file name. */
+  const [updates, setUpdates] = useState<Record<string, ModVersion>>({});
+  const [checking, setChecking] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -62,6 +85,14 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   }, []);
 
   const fabricReady = selection.loader === "fabric" && game.status?.installed === true;
+  const locked = selection.instance !== null;
+
+  /** Installs always belong to an instance; without one the launcher asks for it. */
+  const requireInstance = (label: string): boolean => {
+    if (selection.instance) return true;
+    setNeedInstance(label);
+    return false;
+  };
 
   useEffect(() => {
     void Promise.resolve()
@@ -125,6 +156,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   }, [fabricReady, refreshInstalled]);
 
   const install = async (p: ModProvider, id: string, label: string) => {
+    if (!requireInstance(label)) return;
     setBusy(id);
     setNotice(null);
     try {
@@ -148,6 +180,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   };
 
   const installPack = async (pack: ModPack) => {
+    if (!requireInstance(pack.title)) return;
     setBusy(`pack:${pack.id}`);
     setNotice(null);
     const failed: string[] = [];
@@ -199,6 +232,94 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
+  /** Opens (or closes) the version list of one project, asking the site once per project. */
+  const loadVersions = async (key: string, project: string, kind: "mod" | "shader" = "mod") => {
+    if (versionOpen === key) {
+      setVersionOpen(null);
+      return;
+    }
+    setVersionOpen(key);
+    if (versions[key]) return;
+    setVersionsBusy(key);
+    try {
+      const list = await api.modVersions(project, version, kind);
+      if (mounted.current) setVersions((all) => ({ ...all, [key]: list }));
+    } catch (e) {
+      if (mounted.current) {
+        setVersions((all) => ({ ...all, [key]: [] }));
+        setNotice({ tone: "bad", text: errorMessage(e) });
+      }
+    } finally {
+      if (mounted.current) setVersionsBusy(null);
+    }
+  };
+
+  /** Installs one chosen version, replacing the copy of the same mod that is already there. */
+  const useVersion = async (project: string, title: string, chosen: ModVersion, replace: string[]) => {
+    if (!requireInstance(title)) return;
+    setBusy(`version:${chosen.id}`);
+    setNotice(null);
+    try {
+      const report = await api.installModVersion(project, chosen.id, version, profileId ?? undefined, replace);
+      const replaced = report.removed?.length ?? 0;
+      setNotice({
+        tone: "good",
+        text: `${title} ${chosen.name} is installed${replaced > 0 ? ", replacing the older copy" : ""}.`,
+      });
+      setVersionOpen(null);
+      setUpdates((all) => {
+        const next = { ...all };
+        replace.forEach((fileName) => delete next[fileName]);
+        return next;
+      });
+      await refreshInstalled();
+    } catch (e) {
+      setNotice({ tone: "bad", text: `${title} could not be changed: ${errorMessage(e)}` });
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  };
+
+  /** Asks the site which installed mods have a newer build for this Minecraft version. */
+  const checkUpdates = async () => {
+    if (installed.length === 0) return;
+    setChecking(true);
+    setNotice(null);
+    const found: Record<string, ModVersion> = {};
+    try {
+      for (const mod of installed) {
+        if (!mod.id) continue;
+        try {
+          const list = await api.modVersions(mod.id, version, "mod");
+          const latest = list.find((v) => v.versionType === "release") ?? list[0];
+          if (latest && !sameVersion(latest.name, mod.version)) found[mod.fileName] = latest;
+        } catch {
+          /* a jar the site does not know is left exactly as it is */
+        }
+      }
+      if (!mounted.current) return;
+      setUpdates(found);
+      const count = Object.keys(found).length;
+      setNotice({
+        tone: "good",
+        text:
+          count > 0
+            ? `${count} mod${count === 1 ? "" : "s"} can be updated for Minecraft ${version}.`
+            : `Every mod is up to date for Minecraft ${version}.`,
+      });
+    } finally {
+      if (mounted.current) setChecking(false);
+    }
+  };
+
+  const updateAll = async () => {
+    for (const [fileName, latest] of Object.entries(updates)) {
+      const mod = installed.find((m) => m.fileName === fileName);
+      if (!mod?.id) continue;
+      await useVersion(mod.id, mod.name ?? fileName, latest, [fileName]);
+    }
+  };
+
   const shownMods = installed.filter((m) => {
     if (filter !== "all" && (m.enabled === false) !== (filter === "off")) return false;
     return m.fileName.toLowerCase().includes(modFilter.trim().toLowerCase());
@@ -219,6 +340,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const versionLabel = `${version} · ${selection.loader === "fabric" ? "Fabric" : "Vanilla"}`;
+  const updateCount = Object.keys(updates).length;
   // Every instance is a modpack: it owns a mods folder, so choosing one here is
   // how a mod ends up in that pack and nowhere else.
   const packs = sortInstances(data.instances.status === "ready" ? data.instances.data : [], "recent");
@@ -229,23 +351,53 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         <div>
           <p className="eyebrow">{view === "browse" ? "Discover" : "Library"}</p>
           <h1>
-            {view === "browse" ? (tab === "packs" ? "Browse texture packs" : "Browse mods") : "Mod manager"}
+            {view === "browse"
+              ? tab === "packs"
+                ? "Browse texture packs"
+                : tab === "shaders"
+                  ? "Browse shaders"
+                  : "Browse mods"
+              : "Mod manager"}
           </h1>
           <p>
             {view === "browse" && tab === "packs"
               ? `Resource packs for Minecraft ${version}, from Modrinth and CurseForge.`
-              : view === "browse"
-              ? `Fabric mods for Minecraft ${version}, from Modrinth and CurseForge.`
-              : selection.instance
-                ? `Installed in your “${selection.instance.name}” instance · Minecraft ${version}`
-                : `Installed for Minecraft ${version} with Fabric. Each version keeps its own mods.`}
+              : view === "browse" && tab === "shaders"
+                ? `Shaders for Minecraft ${version}, from Modrinth. Iris or OptiFine draws them in game.`
+                : view === "browse"
+                  ? `Fabric mods for Minecraft ${version}, from Modrinth and CurseForge.`
+                  : selection.instance
+                    ? `Installed in your “${selection.instance.name}” instance · Minecraft ${version}`
+                    : `Installed for Minecraft ${version} with Fabric. Each version keeps its own mods.`}
           </p>
         </div>
         <div className="page-actions">
-          {view === "browse" ? (
-            <label className="for-picker">
+          <label className="instance-pick">
+            <span>instance</span>
+            <select
+              aria-label="Instance mods are installed in"
+              value={profileId ?? ""}
+              onChange={(e) => selection.selectInstance(packs.find((pack) => pack.id === e.target.value) ?? null)}
+            >
+              <option value="">No instance</option>
+              {packs.map((pack) => (
+                <option key={pack.id} value={pack.id}>
+                  {pack.name} · {pack.minecraft}
+                </option>
+              ))}
+            </select>
+          </label>
+          {view === "manage" && !locked && <span className="chip">{versionLabel}</span>}
+          {view === "browse" && tab !== "mods" && (
+            <label className={`for-picker ${locked ? "is-locked" : ""}`}>
               <span>for</span>
-              <select aria-label="Minecraft version for mods" value={version} onChange={(e) => selection.setVersion(e.target.value)}>
+              <select
+                aria-label="Minecraft version for mods"
+                value={version}
+                disabled={locked}
+                title={locked ? `Locked to “${selection.instance?.name}”` : undefined}
+                onChange={(e) => selection.setVersion(e.target.value)}
+              >
                 {selection.versions.map((v) => (
                   <option key={v} value={v}>
                     {v} · {selection.loader === "fabric" ? "Fabric" : "Vanilla"}
@@ -253,12 +405,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                 ))}
               </select>
             </label>
-          ) : (
-            <span className="chip" title="Change the version on the Versions page">
-              {versionLabel}
-            </span>
           )}
-          {selection.instance && <span className="chip chip-accent">{selection.instance.name}</span>}
           {view === "browse" ? (
             <button type="button" className="btn" onClick={() => onNavigate("mods")}>
               Back to my mods
@@ -292,7 +439,31 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           >
             Texture Packs
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "shaders"}
+            className={tab === "shaders" ? "is-on" : ""}
+            onClick={() => setTab("shaders")}
+          >
+            Shaders
+          </button>
         </div>
+      )}
+
+      {!selection.instance && (
+        <Banner
+          tone="info"
+          title="Choose an instance"
+          actions={
+            <button type="button" className="btn btn-pill" onClick={() => onNavigate("versions")}>
+              <PlusIcon /> Add instance
+            </button>
+          }
+        >
+          Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder. Pick
+          one above, or add one.
+        </Banner>
       )}
 
       {tab === "mods" && selection.loader !== "fabric" && (
@@ -371,7 +542,36 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             </p>
           </Card>
 
-          <Card id="mod-manager" title="Installed mods" icon={<ModsIcon />}>
+          <Card
+            id="mod-manager"
+            title="Installed mods"
+            icon={<ModsIcon />}
+            action={
+              installed.length > 0 ? (
+                <div className="row mod-update-tools">
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    disabled={checking || busy !== null}
+                    onClick={() => void checkUpdates()}
+                  >
+                    <UpdateIcon />
+                    {checking ? "Checking…" : "Check for updates"}
+                  </button>
+                  {updateCount > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-small btn-primary"
+                      disabled={busy !== null}
+                      onClick={() => void updateAll()}
+                    >
+                      Update {updateCount}
+                    </button>
+                  )}
+                </div>
+              ) : undefined
+            }
+          >
             {installed.length === 0 ? (
               <div className="empty empty-big">
                 <ModsIcon />
@@ -462,6 +662,40 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           <p className="mod-tile-desc muted small">
                             {m.description ?? (m.name ? label : "No description in this mod.")}
                           </p>
+                          {(m.id || updates[m.fileName]) && (
+                            <div className="mod-tile-links">
+                              {m.id && (
+                                <button
+                                  type="button"
+                                  className="link-inline"
+                                  aria-expanded={versionOpen === `mod:${m.fileName}`}
+                                  onClick={() => void loadVersions(`mod:${m.fileName}`, String(m.id), "mod")}
+                                >
+                                  Change version
+                                </button>
+                              )}
+                              {updates[m.fileName] && (
+                                <button
+                                  type="button"
+                                  className="btn btn-small btn-primary"
+                                  disabled={busy !== null}
+                                  onClick={() =>
+                                    void useVersion(String(m.id), title, updates[m.fileName]!, [m.fileName])
+                                  }
+                                >
+                                  Update to {updates[m.fileName].name}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {m.id && versionOpen === `mod:${m.fileName}` && (
+                            <VersionList
+                              versions={versions[`mod:${m.fileName}`]}
+                              busy={versionsBusy === `mod:${m.fileName}` || busy !== null}
+                              version={version}
+                              onPick={(chosen) => void useVersion(String(m.id), title, chosen, [m.fileName])}
+                            />
+                          )}
                         </div>
                         <div className="mod-tile-actions">
                           <button
@@ -539,6 +773,14 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         <PackBrowser version={version} profileId={profileId} gameInstalled={game.status?.installed === true} />
       )}
 
+      {view === "browse" && tab === "shaders" && (
+        <ShaderBrowser
+          version={version}
+          profileId={profileId}
+          onNeedInstance={(label) => setNeedInstance(label)}
+        />
+      )}
+
       {view === "browse" && tab === "mods" && (
         <div className="browse mods-browser-layout">
           <aside className="browse-filters" aria-label="Filters">
@@ -554,7 +796,31 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             </div>
             <div className="filter-block">
               <h2 className="filter-title">Minecraft version</h2>
-              <p className="chip chip-wide">{version}</p>
+              <div className={`version-pill ${locked ? "is-locked" : ""}`}>
+                <select
+                  aria-label="Minecraft version"
+                  value={version}
+                  disabled={locked}
+                  title={
+                    locked
+                      ? `Locked to “${selection.instance?.name}”. Choose “No instance” to switch.`
+                      : "Choose the Minecraft version to browse"
+                  }
+                  onChange={(e) => selection.setVersion(e.target.value)}
+                >
+                  {selection.versions.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon />
+              </div>
+              <p className="muted small version-hint">
+                {locked
+                  ? `Locked to “${selection.instance?.name}”.`
+                  : "No instance chosen, so the version is yours to pick."}
+              </p>
             </div>
             {provider === "modrinth" && (
               <div className="filter-block filter-cats">
@@ -619,7 +885,8 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               <ul className={`mod-results ${layout === "list" ? "mod-results-list" : ""} ${searching ? "is-loading" : ""}`}>
                 {hits.map((h) => {
                   const key = `${h.provider}:${h.id}`;
-                  const isDone = done.includes(key);
+                  const installedNow = installedFor(h, installed);
+                  const isDone = done.includes(key) || installedNow !== null;
                   return (
                     <li key={key} className="mod-card">
                       <div className="mod-card-art" aria-hidden="true">
@@ -633,6 +900,12 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         <h3>{h.title}</h3>
                         <p className="mod-by">{h.author ? `by ${h.author}` : "\u00a0"}</p>
                         <p className="mod-desc">{h.description}</p>
+                        {installedNow && (
+                          <p className="mod-installed" title={installedNow.fileName}>
+                            <CheckIcon />
+                            Installed{installedNow.version ? ` · ${installedNow.version}` : ""}
+                          </p>
+                        )}
                       </div>
                       <div className="mod-foot">
                         <span className="mod-downloads">
@@ -640,16 +913,41 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           {formatDownloads(h.downloads)}
                           <span className="visually-hidden"> downloads</span>
                         </span>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-small"
-                          disabled={!fabricReady || busy !== null || isDone}
-                          aria-label={`Install ${h.title}`}
-                          onClick={() => install(h.provider, h.id, h.title)}
-                        >
-                          {isDone ? "Installed" : busy === h.id ? "Installing…" : "Install"}
-                        </button>
+                        <div className="mod-foot-actions">
+                          {h.provider === "modrinth" && (
+                            <button
+                              type="button"
+                              className="btn btn-small"
+                              aria-expanded={versionOpen === key}
+                              aria-label={`Versions of ${h.title}`}
+                              onClick={() => void loadVersions(key, h.id, "mod")}
+                            >
+                              Versions
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-small"
+                            disabled={!fabricReady || busy !== null || isDone}
+                            aria-label={`Install ${h.title}`}
+                            onClick={() => install(h.provider, h.id, h.title)}
+                          >
+                            {isDone ? "Installed" : busy === h.id ? "Installing…" : "Install"}
+                          </button>
+                        </div>
                       </div>
+                      {versionOpen === key && (
+                        <div className="mod-versions">
+                          <VersionList
+                            versions={versions[key]}
+                            busy={versionsBusy === key || busy !== null}
+                            version={version}
+                            onPick={(chosen) =>
+                              void useVersion(h.id, h.title, chosen, installedNow ? [installedNow.fileName] : [])
+                            }
+                          />
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -659,6 +957,71 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           </div>
         </div>
       )}
+
+      {needInstance && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setNeedInstance(null)}>
+          <div
+            className="modal add-instance-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-instance-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="modal-title" id="add-instance-title">
+              Add an instance first
+            </h2>
+            <p>
+              Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder.
+              Make one, then install <strong>{needInstance}</strong> into it.
+            </p>
+            <div className="row add-instance-actions">
+              <button type="button" className="btn" onClick={() => setNeedInstance(null)}>
+                Not now
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setNeedInstance(null);
+                  onNavigate("versions");
+                }}
+              >
+                <PlusIcon /> Add instance
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The versions of one project, with the button that installs the chosen one. */
+function VersionList({
+  versions,
+  busy,
+  version,
+  onPick,
+}: {
+  versions: ModVersion[] | undefined;
+  busy: boolean;
+  version: string;
+  onPick: (chosen: ModVersion) => void;
+}) {
+  if (versions === undefined) return <p className="muted small mv-note">Looking up the versions…</p>;
+  if (versions.length === 0)
+    return <p className="muted small mv-note">No version of this is available for Minecraft {version} yet.</p>;
+  return (
+    <ul className="mv-list" aria-label={`Versions for Minecraft ${version}`}>
+      {versions.slice(0, 24).map((v) => (
+        <li key={v.id} className="mv-row">
+          <span className="mv-name">{v.name}</span>
+          <span className={`mv-kind mv-${v.versionType}`}>{v.versionType}</span>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => onPick(v)}>
+            Use this
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

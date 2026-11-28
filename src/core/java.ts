@@ -23,16 +23,16 @@ export interface JavaCheck {
   message: string;
 }
 
-export function checkJava(output: string): JavaCheck {
+export function checkJava(output: string, required: number = REQUIRED_JAVA_MAJOR): JavaCheck {
   const major = parseJavaMajor(output);
   if (major === null) {
     return { ok: false, major, message: "Could not read a Java version from the output." };
   }
-  if (major < REQUIRED_JAVA_MAJOR) {
+  if (major < required) {
     return {
       ok: false,
       major,
-      message: `Java ${major} found, but Minecraft ${TARGET_MINECRAFT_VERSION} needs Java ${REQUIRED_JAVA_MAJOR} or newer.`,
+      message: `Java ${major} found, but this Minecraft version needs Java ${required} or newer.`,
     };
   }
   return { ok: true, major, message: `Java ${major} is compatible.` };
@@ -60,8 +60,13 @@ export interface JavaView {
   notes: string[];
 }
 
-/** Turn the raw `java -version` result from the backend into something displayable. */
-export function analyzeJava(raw: JavaInstallRaw): JavaAnalysis {
+/**
+ * Turn the raw `java -version` result from the backend into something displayable.
+ * `required` is the Java major the selected Minecraft version asks for (8 for
+ * 1.8.9, 17 for 1.18, 21 for 1.20.5 and newer), so an old game is not reported
+ * as broken because a new Java is installed.
+ */
+export function analyzeJava(raw: JavaInstallRaw, required: number = REQUIRED_JAVA_MAJOR): JavaAnalysis {
   const base = {
     path: raw.path,
     source: raw.source,
@@ -74,7 +79,7 @@ export function analyzeJava(raw: JavaInstallRaw): JavaAnalysis {
     return { ...base, status: "failed", message: raw.error ?? "This file could not be run." };
   }
 
-  const check = checkJava(raw.output);
+  const check = checkJava(raw.output, required);
   const versionString = /version\s+"([^"]+)"/.exec(raw.output)?.[1] ?? null;
   const runtime = /^.*Runtime Environment.*$/m.exec(raw.output)?.[0].trim() ?? null;
   let is64Bit: boolean | null = null;
@@ -89,14 +94,28 @@ export function analyzeJava(raw: JavaInstallRaw): JavaAnalysis {
  * The first compatible installation wins. The backend lists candidates in
  * priority order: Settings, JAVA_HOME, PATH, common folders, launcher runtimes.
  */
-export function selectJava(analyses: JavaAnalysis[]): JavaAnalysis | null {
-  return analyses.find((a) => a.status === "compatible") ?? null;
+export function selectJava(analyses: JavaAnalysis[], required: number = REQUIRED_JAVA_MAJOR): JavaAnalysis | null {
+  return analyses.find((a) => a.major !== null && a.major >= required) ?? null;
 }
 
 export function toJavaView(
   analyses: JavaAnalysis[],
   candidatesChecked: number,
   notes: string[] = [],
+  required: number = REQUIRED_JAVA_MAJOR,
 ): JavaView {
-  return { analyses, selected: selectJava(analyses), candidatesChecked, notes };
+  return { analyses, selected: selectJava(analyses, required), candidatesChecked, notes };
+}
+
+/**
+ * The Java to launch one version with: the chosen installation when it is new
+ * enough, otherwise the lowest installation that satisfies `required`. That is
+ * what lets 1.8.9 start on Java 8 even when Java 21 is also installed, and 1.21
+ * pick the 21 it needs.
+ */
+export function javaForVersion(view: JavaView, required: number): JavaAnalysis | null {
+  const usable = view.analyses.filter((a) => a.major !== null && a.major >= required);
+  const chosen = usable.find((a) => a.path === view.selected?.path);
+  if (chosen) return chosen;
+  return usable.slice().sort((a, b) => (a.major ?? 0) - (b.major ?? 0))[0] ?? null;
 }

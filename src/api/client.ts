@@ -27,6 +27,7 @@ import type {
   UploadOutcome,
   ModProvider,
   ModSearchResult,
+  ModVersion,
   JavaDetectionRaw,
   JavaInstallRaw,
   LaunchResult,
@@ -187,6 +188,17 @@ export const api = {
   installMod: (provider: ModProvider, id: string, version: string, profile?: string) =>
     call<ModInstallReport>("install_mod", { provider, id, version, profile: profile ?? null }),
   listMods: (version: string, profile?: string) => call<InstalledMod[]>("list_mods", { version, profile: profile ?? null }),
+  /** Every published version of one mod for a Minecraft version (`kind` is "shader" for shaders). */
+  modVersions: (project: string, version: string, kind: "mod" | "shader" = "mod") =>
+    call<ModVersion[]>("mod_versions", { project, version, kind }),
+  /** Installs one chosen version, replacing `replace` (the older copy of the same mod). */
+  installModVersion: (id: string, versionId: string, version: string, profile?: string, replace: string[] = []) =>
+    call<ModInstallReport>("install_mod_version", { id, versionId, version, profile: profile ?? null, replace }),
+  /** Modrinth's shader projects (Iris/OptiFine draws them; they are not Fabric mods). */
+  searchShaders: (query: string, version: string, offset: number, sort?: string) =>
+    call<ModSearchResult>("search_shaders", { query, version, offset, sort: sort ?? null }),
+  installShader: (id: string, version: string, profile?: string) =>
+    call<string>("install_shader", { id, version, profile: profile ?? null }),
   setModEnabled: (version: string, fileName: string, enabled: boolean, profile?: string) =>
     call<string>("set_mod_enabled", { version, fileName, enabled, profile: profile ?? null }),
   removeMod: (version: string, fileName: string, profile?: string) =>

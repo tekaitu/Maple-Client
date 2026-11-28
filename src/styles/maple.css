@@ -420,3 +420,90 @@
 }
 .sv-live-unknown { color: var(--muted); }
 .sv-live-unknown .sv-dot { background: transparent; border: 1px solid var(--border-strong); }
+
+/* ------------------------------------------------- mods: instance & version
+   Browse belongs to one instance. Picking an instance locks the Minecraft
+   version; with no instance the version pill is the control to use. */
+.instance-pick { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
+.instance-pick > span { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.instance-pick select { width: auto; min-width: 180px; max-width: 250px; height: 38px; }
+.version-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: rgb(var(--accent-rgb) / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+.version-pill select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 40px;
+  padding: 0 34px 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.version-pill > svg { position: absolute; right: 12px; width: 15px; height: 15px; color: var(--accent-bright); pointer-events: none; }
+.version-pill:focus-within { border-color: var(--accent-bright); box-shadow: var(--focus); }
+.version-pill.is-locked { border-color: var(--border-strong); background: var(--surface); }
+.version-pill.is-locked select { color: var(--muted); cursor: not-allowed; }
+.version-pill.is-locked > svg { color: var(--muted); }
+.version-hint { margin: 0; line-height: 1.45; }
+.for-picker.is-locked { opacity: 0.6; }
+.for-picker.is-locked select { cursor: not-allowed; }
+
+/* A mod already in the chosen instance says so on its card. */
+.mod-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 3px 9px;
+  align-self: flex-start;
+  border-radius: 999px;
+  border: 1px solid rgb(79 191 139 / 0.3);
+  background: rgb(79 191 139 / 0.12);
+  color: var(--good);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.mod-installed svg { width: 12px; height: 12px; }
+.mod-foot-actions { display: flex; align-items: center; gap: 8px; }
+.mod-versions { padding: 10px 14px 14px; border-top: 1px dashed var(--border); }
+.mv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; max-height: 248px; overflow: auto; list-style: none; }
+.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); }
+.mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 600; }
+.mv-kind { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.mv-release { color: var(--good); border-color: rgb(79 191 139 / 0.35); }
+.mv-beta { color: var(--warn); border-color: rgb(214 166 92 / 0.35); }
+.mv-alpha { color: var(--accent-bright); }
+.mv-note { margin: 0; }
+.mod-tile-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
+.mod-tile-links .link-inline { margin-left: 0; font-size: 0.78rem; }
+.mod-update-tools { flex-wrap: wrap; gap: 8px; }
+
+/* Shaders come as zips that Iris or OptiFine draws. */
+.shaders-browse { display: flex; flex-direction: column; gap: 14px; }
+.shader-note { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
+.shader-note > svg { flex: none; width: 20px; height: 20px; color: var(--accent-bright); }
+.shader-note p { flex: 1 1 280px; margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--text-soft); }
+
+.add-instance-modal { width: min(460px, 100%); }
+.add-instance-modal p { margin: 0; line-height: 1.6; color: var(--text-soft); }
+.add-instance-actions { justify-content: flex-end; gap: 10px; }
+.add-instance-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
+.add-instance-actions .btn svg { width: 15px; height: 15px; }
+
+/* A partner card is its banner, its logo, who is online and Join. */
+.sv-card-compact .sv-body { padding: 14px 18px 16px; gap: 10px; }
+/* A result card now carries two buttons beside the download count. */
+.mod-foot { flex-wrap: wrap; row-gap: 8px; }
+.mod-foot-actions { flex-wrap: wrap; justify-content: flex-end; }

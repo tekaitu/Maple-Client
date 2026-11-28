@@ -825,20 +825,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .home-hero-play .ui-btn.lp-go .ui-btn-icon-slot,
 :root #root .home-hero-play .ui-btn.lp-go .ui-btn-icon-slot svg { width: 18px; height: 18px; }
 
-/* ---------------------------------------------------------------- ambient light behind the window */
-.app-bg::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 92% 68% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 80%);
-  mask-image: radial-gradient(ellipse 92% 68% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.5) 52%, transparent 80%);
-}
+/* ---------------------------------------------------------------- ambient light behind the window
+   The picture carries the light on its own: the grain sits on top of it, but the
+   56px grid squares that used to be drawn over the artwork are gone. */
 .app-bg::after {
   content: "";
   position: absolute;
@@ -1006,3 +995,370 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] #root .chip-on,
 :root[data-theme="light"] #root .chip-accent { background: rgb(var(--accent-rgb) / 0.12); }
 :root[data-theme="light"] .sv-status { background: rgba(74, 40, 22, 0.05); }
+
+/* ---------------------------------------------------------------- control edges
+   A handful of controls were left without the hairline everything else uses. An
+   earlier layer painted their border, this one makes borders transparent, and only
+   some elements were given the overlay that draws the edge in its place — so their
+   surfaces read as flat patches: the footer's pills, the header's icon tools, the
+   server-address button and the Create Instance picture. Each now carries the same
+   1px edge as a chip, brightening on hover and ringing on focus. */
+:root #root .footbar .pill.pill-button,
+:root #root .hdr-tool,
+:root #root .sv-address,
+:root #root .create-image,
+:root #root .home .home-identity {
+  box-shadow: inset 0 0 0 1px var(--depth-edge);
+}
+
+/* The header tools sit beside the account pill and need a surface of their own. */
+:root #root .hdr-tool { background: rgba(255, 255, 255, 0.035); }
+
+:root #root .footbar .pill.pill-button:hover,
+:root #root .hdr-tool:hover:not(:disabled),
+:root #root .hdr-tool.active,
+:root #root .sv-address:hover,
+:root #root .home .home-identity:hover {
+  box-shadow: inset 0 0 0 1px var(--depth-edge-hover);
+}
+
+:root #root .footbar .pill.pill-button:focus-visible,
+:root #root .hdr-tool:focus-visible,
+:root #root .sv-address:focus-visible,
+:root #root .home .home-identity:focus-visible {
+  outline: 2px solid var(--depth-edge-accent);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px var(--depth-edge-accent);
+}
+
+/* The Discord pill fills with its brand colour on hover; a warm hairline would fight it. */
+:root #root .footbar .pill.pill-community.pill-button:hover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+/* The footer sits on a fading gradient, so its pills need the stronger hairline to read
+   at 24px tall. The header tools take the window controls' 10px corner rather than the
+   6px an older layer forced on them. */
+:root #root .footbar .pill.pill-button { box-shadow: inset 0 0 0 1px var(--depth-edge-strong); }
+:root #root .hdr .hdr-tool { border-radius: 10px; }
+
+:root[data-theme="light"] #root .hdr-tool { background: rgba(255, 255, 255, 0.62); }
+
+/* ---------------------------------------------------------------- widget fit
+   The Versions rail is exactly as tall as its content, so on a short window its
+   Install button was pushed under the fold with no way to reach it. The panel
+   scrolls itself and keeps its sticky position at the top of the column. */
+@media (min-width: 1181px) {
+  .vx-rail {
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+/* Recently played's empty state is the one that kept the dashed placeholder box
+   the rest of the empty states dropped. It is a widget like the row it replaces:
+   the same hairline surface and radius, with its action still on the right. */
+:root #root .recent-empty {
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 0 0 1px var(--depth-edge);
+}
+:root[data-theme="light"] #root .recent-empty { background: rgba(74, 40, 22, 0.04); }
+
+/* ---------------------------------------------------------------- first run
+   The first-launch question is a window, not a page: two ways to play, one
+   line each, then the offline name for a guest. */
+.firstrun-layer { z-index: 90; }
+.firstrun {
+  width: min(560px, calc(100vw - 48px));
+  padding: 26px 26px 18px;
+  display: grid;
+  gap: 18px;
+  border-radius: var(--radius-window);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge);
+}
+.firstrun-head { display: grid; gap: 6px; }
+.firstrun-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.45rem; letter-spacing: -0.015em; }
+.firstrun-options { display: grid; gap: 10px; }
+.firstrun-option {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--depth-edge);
+  cursor: pointer;
+  transition: background-color 120ms var(--ease), box-shadow 120ms var(--ease), transform 80ms var(--ease);
+}
+.firstrun-option:hover { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px var(--depth-edge-hover); }
+.firstrun-option:active { transform: translateY(1px); }
+.firstrun-option:focus-visible { outline: 2px solid var(--depth-edge-accent); outline-offset: 2px; }
+.firstrun-option-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-soft);
+}
+.firstrun-option-icon svg { width: 20px; height: 20px; }
+.firstrun-option-ms { background: rgba(255, 255, 255, 0.09); }
+.firstrun-option-text { display: grid; gap: 2px; min-width: 0; }
+.firstrun-option-text strong { font-size: 0.94rem; }
+.firstrun-option-text small { color: var(--text-soft); font-size: 0.78rem; line-height: 1.45; }
+.firstrun-option-go { color: var(--faint); font-size: 1rem; }
+.firstrun-option:hover .firstrun-option-go { color: var(--accent-bright); }
+.firstrun-guest { display: grid; gap: 8px; }
+.firstrun-guest label { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.firstrun-guest input { height: 40px; }
+.firstrun-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.firstrun-foot {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+:root[data-theme="light"] .firstrun-option { background: rgba(74, 40, 22, 0.05); }
+:root[data-theme="light"] .firstrun-option:hover { background: rgba(74, 40, 22, 0.09); }
+
+/* ---------------------------------------------------------------- context menu
+   Right-clicking the Discord pill is answered by the launcher: the same
+   hairline surface, corner and type as every other panel. */
+.ctx-scrim { position: fixed; inset: 0; z-index: 120; background: transparent; }
+.ctx-menu {
+  position: fixed;
+  z-index: 121;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--raised-solid);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge);
+  animation: ctx-in 110ms var(--ease);
+}
+@keyframes ctx-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.ctx-menu-title {
+  margin: 2px 8px 6px;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.ctx-item {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.ctx-item small { color: var(--faint); font-size: 0.7rem; }
+.ctx-item:hover { background: rgba(255, 255, 255, 0.07); }
+.ctx-item:focus-visible { outline: 2px solid var(--depth-edge-accent); outline-offset: -2px; }
+:root[data-theme="light"] .ctx-item:hover { background: rgba(74, 40, 22, 0.08); }
+
+/* ---------------------------------------------------------------- Discord colour
+   The one button that is allowed a second brand: on hover it becomes Discord's
+   blurple, with white type, instead of the maple accent. */
+:root #root .pill-community:hover,
+:root #root .pill-community:focus-visible {
+  background: #5865f2;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 6px 18px -10px rgba(88, 101, 242, 0.9);
+  color: #fff;
+}
+:root #root .pill-community:hover svg,
+:root #root .pill-community:focus-visible svg { color: #fff; }
+:root #root .pill-community:active { background: #4752c4; }
+:root #root .btn-discord:hover:not(:disabled) {
+  background: #5865f2;
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 8px 22px -12px rgba(88, 101, 242, 0.95);
+}
+:root #root .btn-discord:active:not(:disabled) { background: #4752c4; }
+:root #root .btn-discord:hover:not(:disabled) svg { color: #fff; }
+
+/* ---------------------------------------------------------------- settings window
+   Settings opens as a window with its own title bar, like the Windows settings
+   app: a frame around the panes instead of a page that scrolls like a website. */
+:root #root .settings-glass-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: var(--radius-window);
+  background: rgba(20, 15, 13, 0.74);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge-strong);
+  overflow: hidden;
+}
+.settings-winbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px 0 14px;
+  background: rgba(255, 255, 255, 0.035);
+  border-bottom: 1px solid var(--border);
+}
+.settings-winbar-icon { display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent); }
+.settings-winbar-icon svg { width: 16px; height: 16px; }
+.settings-winbar-title { margin: 0; font-size: 0.85rem; font-weight: 650; }
+.settings-winbar-sub {
+  min-width: 0;
+  margin-left: 8px;
+  color: var(--faint);
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.settings-winbar-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 30px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.settings-winbar-close svg { width: 14px; height: 14px; }
+.settings-winbar-close:hover { background: #c42b1c; color: #fff; }
+.settings-winbar-close:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -2px; }
+:root #root .settings-glass-layout { padding: 18px 20px 22px; }
+:root #root .settings-glass-nav { position: sticky; top: 0; }
+:root[data-theme="light"] #root .settings-glass-page { background: rgba(252, 246, 241, 0.94); }
+:root[data-theme="light"] .settings-winbar { background: rgba(74, 40, 22, 0.05); }
+
+/* ---------------------------------------------------------------- skin stage
+   The character sits on a lit floor rather than in a flat box: one warm light
+   from above, a soft contact shadow, and the figure lifted off the surface. */
+:root #root .studio-stage {
+  background:
+    radial-gradient(120% 78% at 50% 0%, rgba(255, 122, 69, 0.12), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.24));
+}
+:root #root .studio-figure { filter: drop-shadow(0 22px 34px rgba(0, 0, 0, 0.5)); }
+:root #root .skin-viewer-floor {
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.5), transparent 70%);
+  filter: blur(3px);
+}
+:root[data-theme="light"] #root .studio-stage {
+  background:
+    radial-gradient(120% 78% at 50% 0%, rgba(226, 83, 3, 0.14), transparent 62%),
+    linear-gradient(180deg, rgba(74, 40, 22, 0.06), rgba(74, 40, 22, 0.12));
+}
+
+/* ---------------------------------------------------------------- button icons
+   One last guarantee for the pair: the icon slot and the label are centred on
+   the same line, whatever an earlier layer set on them. */
+:root #root .ui-btn-icon-slot { align-self: center; line-height: 0; }
+:root #root .ui-btn-label { align-self: center; }
+
+/* ---------------------------------------------------------------- account widgets
+   The account panel and the Accounts page are widgets, not Settings pages. The
+   flat-section rules strip a card's frame and side padding so a settings column
+   reads as one page; inside a 440px panel that left every line edge to edge and
+   pushed a card's badge onto a line of its own. Reproduction note: these carry a
+   plain selector on purpose, because a leading `:root #root` prefix on the first
+   selector of a rule is rewritten by the CSS minifier. */
+.acct-body .card,
+.accounts-main .account-card,
+.accounts-side .card {
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: none;
+}
+.acct-body .card::after,
+.accounts-main .account-card::after,
+.accounts-side .card::after { border-radius: 15px; }
+html[data-theme="light"] .acct-body .card,
+:root[data-theme="light"] .accounts-main .account-card,
+:root[data-theme="light"] .accounts-side .card { background: rgba(74, 40, 22, 0.04); }
+
+/* One header per widget: icon, title and badge on the title line, and a
+   description that wraps inside its own column instead of moving the badge. */
+.acct-body .card-head,
+.accounts-main .account-card .card-head {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.acct-body .card-title,
+.accounts-main .account-card .card-title { flex: 1 1 auto; gap: 10px; min-width: 0; }
+.acct-body .card-title > div,
+.accounts-main .account-card .card-title > div { min-width: 0; }
+.acct-body .card-head h2,
+.accounts-main .account-card .card-head h2,
+.accounts-side .card-head h2 { font-size: 1rem; line-height: 1.3; }
+.acct-body .card-desc,
+.accounts-main .account-card .card-desc {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+.acct-body .card-icon,
+.accounts-main .account-card .card-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+.acct-body .card-icon svg,
+.acct-body .card-icon img,
+.accounts-main .account-card .card-icon svg,
+.accounts-main .account-card .card-icon img { width: 18px; height: 18px; }
+
+/* The same control rhythm in both widgets: a 38px field and actions that wrap
+   instead of running past the frame. */
+.acct-body .offline-form { gap: 9px; }
+.acct-body .offline-form input { height: 38px; }
+.acct-body .card .row { flex-wrap: wrap; gap: 8px; }
+.acct-body .account-row { margin-bottom: 0; }
+.acct-body .banner { padding: 11px 12px; }
+.acct-head h2 { font-size: 1.15rem; }
+
+/* ---------------------------------------------------------------- profile head
+   The head is the avatar: the skin's own square, with nothing drawn around it —
+   no disc behind it and no ring about it. An offline name has no skin, so it
+   keeps a quiet chip for its letter. */
+.skin-head.skin-head {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 7px;
+  corner-shape: round;
+}
+.skin-head.skin-head-empty {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-soft);
+}
+:root[data-theme="light"] .skin-head.skin-head-empty {
+  background: rgba(74, 40, 22, 0.07);
+  color: rgba(29, 20, 16, 0.66);
+}

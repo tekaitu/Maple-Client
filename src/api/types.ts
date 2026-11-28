@@ -329,6 +329,19 @@ export interface ModSearchResult {
 export interface ModInstallReport {
   installed: string[];
   present: string[];
+  /** Older files of the same mod that a version change replaced. */
+  removed?: string[];
+}
+
+/** One published version of a mod (or shader), as the version picker lists it. */
+export interface ModVersion {
+  id: string;
+  /** The site's own version name, e.g. `0.6.11+mc1.21.11`. */
+  name: string;
+  /** `release`, `beta` or `alpha`. */
+  versionType: string;
+  downloads: number;
+  published: string;
 }
 
 export interface InstalledMod {

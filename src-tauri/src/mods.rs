@@ -154,6 +154,21 @@ pub struct InstallReport {
     pub installed: Vec<String>,
     /// Files that were already there.
     pub present: Vec<String>,
+    /// Older files of the same mod that were deleted because a version replaced them.
+    pub removed: Vec<String>,
+}
+
+/// One published version of a Modrinth project, as the version picker lists it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModVersion {
+    pub id: String,
+    /// The site's own version name, e.g. `0.6.11+mc1.21.11`.
+    pub name: String,
+    /// `release`, `beta` or `alpha`.
+    pub version_type: String,
+    pub downloads: u64,
+    pub published: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -427,10 +442,20 @@ fn modrinth_spec(versions: &Value) -> Result<(FileSpec, Vec<String>), String> {
     Ok((spec, deps))
 }
 
-fn modrinth_versions(c: &reqwest::blocking::Client, project: &str, mc: &str, loader: &str) -> Result<Value, String> {
-    if project.is_empty() || !project.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
-        return Err("That mod id looks wrong.".to_string());
+/// A Modrinth project id or slug: letters, digits, `-` and `_` only.
+fn clean_mod_project(project: &str) -> Result<&str, String> {
+    let ok = !project.is_empty()
+        && project.len() <= 64
+        && project.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_');
+    if ok {
+        Ok(project)
+    } else {
+        Err("That mod id looks wrong.".to_string())
     }
+}
+
+fn modrinth_versions(c: &reqwest::blocking::Client, project: &str, mc: &str, loader: &str) -> Result<Value, String> {
+    let project = clean_mod_project(project)?;
     let games = serde_json::json!([mc]).to_string();
     let loaders = serde_json::json!([loader]).to_string();
     let url = Url::parse_with_params(
@@ -439,6 +464,169 @@ fn modrinth_versions(c: &reqwest::blocking::Client, project: &str, mc: &str, loa
     )
     .map_err(|e| format!("Bad address: {e}"))?;
     get_json(c, url, None)
+}
+
+/// Versions of a project for one Minecraft version, whatever loads them (shaders have their own loaders).
+fn modrinth_versions_any(c: &reqwest::blocking::Client, project: &str, mc: &str) -> Result<Value, String> {
+    let project = clean_mod_project(project)?;
+    let games = serde_json::json!([mc]).to_string();
+    let url = Url::parse_with_params(
+        &format!("{MODRINTH_API}/project/{project}/version"),
+        &[("game_versions", games.as_str())],
+    )
+    .map_err(|e| format!("Bad address: {e}"))?;
+    get_json(c, url, None)
+}
+
+/// Reads the version list a Modrinth endpoint returns.
+pub fn parse_mod_versions(v: &Value) -> Vec<ModVersion> {
+    v.as_array()
+        .map(|list| {
+            list.iter()
+                .filter_map(|x| {
+                    let name = x.get("version_number").and_then(Value::as_str).unwrap_or("");
+                    let id = x.get("id").and_then(Value::as_str)?;
+                    (!name.is_empty()).then(|| ModVersion {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                        version_type: x
+                            .get("version_type")
+                            .and_then(Value::as_str)
+                            .unwrap_or("release")
+                            .to_string(),
+                        downloads: x.get("downloads").and_then(Value::as_u64).unwrap_or(0),
+                        published: x.get("date_published").and_then(Value::as_str).unwrap_or("").to_string(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Every published version of a project for one Minecraft version, newest first.
+/// `kind` is `shader` for shaders (which are loaded by Iris/OptiFine, not Fabric).
+pub fn versions(project: &str, mc: &str, kind: &str) -> Result<Vec<ModVersion>, String> {
+    let c = client()?;
+    let value = if kind == "shader" {
+        modrinth_versions_any(&c, project, mc)?
+    } else {
+        modrinth_versions(&c, project, mc, "fabric")?
+    };
+    Ok(parse_mod_versions(&value))
+}
+
+/// Installs one chosen version of a Modrinth project, replacing the files in
+/// `replace` (the older copy of the same mod) once the new file is safely on disk.
+pub fn install_version(
+    project: &str,
+    version_id: &str,
+    mods_dir: &Path,
+    replace: &[String],
+) -> Result<InstallReport, String> {
+    let c = client()?;
+    let project = clean_mod_project(project)?;
+    let version_id = clean_mod_project(version_id).map_err(|_| "That mod version looks wrong.".to_string())?;
+    let url = Url::parse(&format!("{MODRINTH_API}/project/{project}/version/{version_id}"))
+        .map_err(|e| format!("Bad address: {e}"))?;
+    let chosen = get_json(&c, url, None)?;
+    let (spec, _dependencies) = modrinth_spec(&Value::Array(vec![chosen]))?;
+    fs::create_dir_all(mods_dir).map_err(|e| format!("Could not create the mods folder: {e}"))?;
+    let dest = mods_dir.join(&spec.name);
+    let switched_off = mods_dir.join(format!("{}{DISABLED_SUFFIX}", spec.name));
+    let mut report = InstallReport::default();
+    if dest.is_file() || switched_off.is_file() {
+        report.present.push(spec.name);
+        return Ok(report);
+    }
+    download_mod(&c, &spec, &dest)?;
+    report.installed.push(spec.name.clone());
+    // The old copy goes only now, so a failed download never leaves the mod missing.
+    for old in replace {
+        let Ok((base, _)) = listed_name(old) else { continue };
+        if base == spec.name {
+            continue;
+        }
+        for candidate in [mods_dir.join(&base), mods_dir.join(format!("{base}{DISABLED_SUFFIX}"))] {
+            if fs::remove_file(&candidate).is_ok() {
+                report.removed.push(base);
+                break;
+            }
+        }
+    }
+    Ok(report)
+}
+
+/// Facets for a Modrinth shader search: shaders that list this Minecraft version.
+pub fn modrinth_shader_facets(mc: &str) -> String {
+    serde_json::json!([["project_type:shader"], [format!("versions:{mc}")]]).to_string()
+}
+
+/// Search Modrinth's shader projects for one Minecraft version.
+pub fn search_shaders(query: &str, mc: &str, offset: u32, sort: Option<&str>) -> Result<SearchResult, String> {
+    let c = client()?;
+    let query = query.trim();
+    let facets = modrinth_shader_facets(mc);
+    let limit = PAGE_SIZE.to_string();
+    let off = offset.to_string();
+    let index = modrinth_index(sort, query.is_empty());
+    let url = Url::parse_with_params(
+        &format!("{MODRINTH_API}/search"),
+        &[
+            ("query", query),
+            ("facets", facets.as_str()),
+            ("limit", limit.as_str()),
+            ("offset", off.as_str()),
+            ("index", index),
+        ],
+    )
+    .map_err(|e| format!("Bad address: {e}"))?;
+    Ok(parse_modrinth_hits(&get_json(&c, url, None)?))
+}
+
+/// A shader file name that is safe to create inside the shaderpacks folder.
+pub fn safe_shader_name(name: &str) -> Option<String> {
+    let ok = !name.is_empty()
+        && name.len() <= 150
+        && name.to_ascii_lowercase().ends_with(".zip")
+        && !name.starts_with('.')
+        && !name.contains("..")
+        && name.chars().all(|c| !c.is_control() && !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'));
+    ok.then(|| name.to_string())
+}
+
+/// Downloads a shader from Modrinth into `shaderpacks_dir`, checked against the
+/// hash the site publishes. An existing file is never overwritten.
+pub fn install_shader(project: &str, mc: &str, shaderpacks_dir: &Path) -> Result<String, String> {
+    let c = client()?;
+    let value = modrinth_versions_any(&c, project, mc)?;
+    let list = value.as_array().ok_or("The mod site's answer was not a version list.")?;
+    let chosen = list
+        .iter()
+        .find(|v| v.get("version_type").and_then(Value::as_str) == Some("release"))
+        .or_else(|| list.first())
+        .ok_or("This shader has no download for the chosen Minecraft version yet.")?;
+    let files = chosen.get("files").and_then(Value::as_array).ok_or("This shader version has no files.")?;
+    let file = files
+        .iter()
+        .find(|f| f.get("primary").and_then(Value::as_bool) == Some(true))
+        .or_else(|| files.first())
+        .ok_or("This shader version has no files.")?;
+    let name = file.get("filename").and_then(Value::as_str).unwrap_or("");
+    let name = safe_shader_name(name).ok_or("The shader file has an unusual name, so it was not downloaded.")?;
+    let hashes = file.get("hashes");
+    let spec = FileSpec {
+        name: name.clone(),
+        url: file.get("url").and_then(Value::as_str).unwrap_or("").to_string(),
+        sha1: hashes.and_then(|h| h.get("sha1")).and_then(Value::as_str).map(str::to_string),
+        sha512: hashes.and_then(|h| h.get("sha512")).and_then(Value::as_str).map(str::to_string),
+    };
+    fs::create_dir_all(shaderpacks_dir).map_err(|e| format!("Could not create the shaderpacks folder: {e}"))?;
+    let dest = shaderpacks_dir.join(&name);
+    if dest.is_file() {
+        return Err(format!("“{name}” is already installed."));
+    }
+    download_mod(&c, &spec, &dest)?;
+    Ok(name)
 }
 
 // ----------------------------------------------------------- CurseForge
@@ -929,6 +1117,42 @@ mod tests {
         set_enabled(dir.path(), "sodium.jar", false).unwrap();
         remove(dir.path(), "sodium.jar.disabled").unwrap();
         assert!(list_installed(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn version_lists_are_read_and_odd_entries_dropped() {
+        let v = json!([
+            {"id":"AA","version_number":"0.6.11+mc1.21.11","version_type":"release","downloads":120,"date_published":"2025-01-02"},
+            {"id":"BB","version_number":"0.6.12-beta","version_type":"beta"},
+            {"id":"CC","version_number":""},
+            {"version_number":"no id"}]);
+        let list = parse_mod_versions(&v);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].name, "0.6.11+mc1.21.11");
+        assert_eq!(list[0].downloads, 120);
+        assert_eq!(list[1].version_type, "beta");
+        assert!(parse_mod_versions(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn shader_facets_and_names_are_checked() {
+        let facets: Value = serde_json::from_str(&modrinth_shader_facets("1.21.11")).unwrap();
+        assert_eq!(facets[0][0], "project_type:shader");
+        assert_eq!(facets[1][0], "versions:1.21.11");
+        assert_eq!(facets.as_array().unwrap().len(), 2);
+        assert_eq!(safe_shader_name("complementary.zip").as_deref(), Some("complementary.zip"));
+        for bad in ["", "a.jar", "../a.zip", ".hidden.zip", "a/b.zip", "a\\b.zip"] {
+            assert!(safe_shader_name(bad).is_none(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn choosing_a_version_checks_the_ids_before_any_request() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("sodium-old.jar"), "xx").unwrap();
+        // Nothing is downloaded before the ids pass their check, so this fails safely.
+        assert!(install_version("../etc", "AA", dir.path(), &[]).is_err());
+        assert!(install_version("sodium", "a b", dir.path(), &[]).is_err());
     }
 
     #[test]

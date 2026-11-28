@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Children, isValidElement, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -44,6 +44,22 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonProps) {
+  // `<Button><PlayArrowIcon /> Launch</Button>` is how most call sites write an
+  // icon. Left alone, that icon lands inside the text label and sits on the text
+  // baseline, which reads as "icon a little up, text a little down". A leading
+  // icon component is moved into the icon slot, where the flex row centres it.
+  const kids = Children.toArray(children);
+  const first = kids[0];
+  const leadingIcon =
+    !icon &&
+    !loading &&
+    isValidElement(first) &&
+    typeof first.type === "function" &&
+    /Icon$/.test((first.type as { name?: string }).name ?? "")
+      ? first
+      : null;
+  const label = leadingIcon ? kids.slice(1) : kids;
+
   const classes = [
     "ui-btn",
     `ui-btn-${variant}`,
@@ -67,10 +83,14 @@ export function Button({
       {loading ? (
         <span className="ui-btn-spinner" aria-hidden="true" />
       ) : (
-        icon && <span className="ui-btn-icon-slot" aria-hidden="true">{icon}</span>
+        (icon || leadingIcon) && (
+          <span className="ui-btn-icon-slot" aria-hidden="true">
+            {icon ?? leadingIcon}
+          </span>
+        )
       )}
       {!iconOnly && (
-        <span className="ui-btn-label">{loading ? (loadingLabel ?? children) : children}</span>
+        <span className="ui-btn-label">{loading ? (loadingLabel ?? label) : label}</span>
       )}
     </button>
   );

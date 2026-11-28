@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PartnerServer } from "../core/servers";
-import { canJoinDirectly, formatCount, matchesServer, serverTags, visibleServers } from "../core/servers";
+import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
 import type { ServerStatus } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
@@ -13,33 +13,22 @@ import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
 
 function statusLine(state: ServerStatusState, server: PartnerServer) {
-  if (state.phase === "loading") {
-    return { tone: "busy", text: "Checking the server…", detail: null as string | null };
-  }
-  if (state.phase === "unavailable") {
-    return { tone: "unknown", text: "Status unavailable", detail: state.message };
+  if (state.phase === "loading" || state.phase === "unavailable" || !state.status) {
+    // The reason a check failed is a tooltip, not something the card reads out.
+    return { detail: null as string | null, hint: state.phase === "unavailable" ? state.message : null };
   }
   const status = state.status;
-  if (!status) {
-    return { tone: "unknown", text: "Status unavailable", detail: null };
-  }
   if (!status.online) {
-    return {
-      tone: "offline",
-      text: "Offline",
-      detail: status.error ?? "The server did not answer.",
-    };
+    return { detail: null as string | null, hint: status.error ?? "The server did not answer." };
   }
+  // A partner card only shows what the server itself says about who is playing.
   const players =
     status.playersOnline !== null && status.playersMax !== null
       ? `${formatCount(status.playersOnline)} / ${formatCount(status.playersMax)} players`
       : status.playersOnline !== null
         ? `${formatCount(status.playersOnline)} players`
         : null;
-  const detail = [players, status.version ? `${status.version}` : null, status.latencyMs !== null ? `${status.latencyMs} ms` : null]
-    .filter(Boolean)
-    .join(" · ");
-  return { tone: "online", text: "Online", detail: detail || `Checked ${server.address}` };
+  return { detail: players, hint: players ? null : `Checked ${server.address}` };
 }
 
 /** A live status dot, a real player count and whatever else the server itself sent. */
@@ -56,27 +45,28 @@ function LiveStatus({ state }: { state: ServerStatusState }) {
   );
 }
 
-/** One partnered server: official icon, published details, live numbers, Join. */
+/**
+ * One partnered server: the official banner and icon, who is online right now,
+ * and the button that starts the game straight into it. Nothing else.
+ */
 function PartnerCard({
   server,
   joining,
   onJoin,
   onCopy,
   copied,
-  onOpenVersions,
 }: {
   server: PartnerServer;
   joining: boolean;
   onJoin: () => void;
   onCopy: () => void;
   copied: boolean;
-  onOpenVersions: () => void;
 }) {
   const { state, refresh } = useServerStatus(server.address);
   const line = statusLine(state, server);
 
   return (
-    <article className="sv-card" aria-label={server.name}>
+    <article className="sv-card sv-card-compact" aria-label={server.name}>
       <div className="sv-art">
         {server.banner ? (
           <img className="sv-art-img" src={server.banner} alt="" />
@@ -94,20 +84,17 @@ function PartnerCard({
           )}
           <div className="sv-art-text">
             <h2 className="sv-name">{server.name}</h2>
-            <p className="sv-sub">
-              {[server.software, server.region, server.language].filter(Boolean).join(" · ")}
-            </p>
           </div>
           {server.featured && <span className="sv-featured">Partnered</span>}
         </div>
       </div>
 
       <div className="sv-body">
-        <p className="sv-desc">{server.description}</p>
-
         <div className="sv-status" role="status">
           <LiveStatus state={state} />
-          <span className="sv-status-detail">{line.detail ?? ""}</span>
+          <span className="sv-status-detail" title={line.hint ?? undefined}>
+            {line.detail ?? ""}
+          </span>
           <button
             type="button"
             className="sv-refresh icon-btn"
@@ -118,15 +105,6 @@ function PartnerCard({
             <RefreshArrowIcon />
           </button>
         </div>
-
-        <ul className="sv-tags" aria-label="Server tags">
-          {server.version && <li className="chip chip-accent">Minecraft {server.version}</li>}
-          {server.tags.map((tag) => (
-            <li key={tag} className="chip">
-              {tag}
-            </li>
-          ))}
-        </ul>
 
         <div className="sv-actions">
           <Button
@@ -145,13 +123,6 @@ function PartnerCard({
             <span>{copied ? "Address copied" : server.address}</span>
           </button>
         </div>
-
-        <p className="muted small sv-join-note">
-          Join starts Minecraft{server.version ? ` ${server.version}` : ""} straight into this server.
-          <button type="button" className="link-inline" onClick={onOpenVersions}>
-            Install or switch version
-          </button>
-        </p>
       </div>
     </article>
   );
@@ -173,14 +144,12 @@ export function ServersPage({
 }) {
   const playAs = usePlayAs();
   const [query, setQuery] = useState("");
-  const [tag, setTag] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   const all = useMemo(() => visibleServers(), []);
-  const tags = useMemo(() => serverTags(all), [all]);
-  const shown = all.filter((server) => matchesServer(server, query, tag));
+  const shown = all.filter((server) => matchesServer(server, query, null));
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
   const java = data.java.status === "ready" ? data.java.data.selected : null;
@@ -272,30 +241,6 @@ export function ServersPage({
         </Banner>
       )}
 
-      {tags.length > 0 && (
-        <div className="sv-filter" role="group" aria-label="Filter servers by tag">
-          <button
-            type="button"
-            className={`chip ${tag === null ? "chip-on" : ""}`}
-            aria-pressed={tag === null}
-            onClick={() => setTag(null)}
-          >
-            All
-          </button>
-          {tags.map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={`chip ${tag === name ? "chip-on" : ""}`}
-              aria-pressed={tag === name}
-              onClick={() => setTag(tag === name ? null : name)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      )}
-
       <section className="sv-section" aria-labelledby="partnered-title">
         <header className="sv-section-head">
           <h2 id="partnered-title">
@@ -316,7 +261,6 @@ export function ServersPage({
                 onJoin={() => join(server)}
                 onCopy={() => void copy(server)}
                 copied={copied === server.id}
-                onOpenVersions={() => onNavigate("versions")}
               />
             ))}
           </div>
@@ -325,23 +269,20 @@ export function ServersPage({
             <SearchIcon />
             <h3>No server matches</h3>
             <p className="muted small">Try another name or clear the tag filter.</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setQuery("");
-                setTag(null);
-              }}
-            >
-              Clear filters
+            <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
+              Clear search
             </Button>
           </div>
         )}
       </section>
 
       <p className="muted small sv-foot">
-        Partners are configured by Maple, not collected automatically. Live fields — online state, player counts,
-        version, MOTD and icon — are read from each server's own status answer; anything it does not send is left out.
+        Partners are configured by Maple, not collected automatically. Who is online is read from each server's own
+        status answer, and Join needs the server's version installed —{" "}
+        <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
+          manage versions
+        </button>
+        .
       </p>
     </div>
   );

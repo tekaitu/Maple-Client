@@ -58,7 +58,7 @@ export function AccountPanel({
   const appearance = usePlayerAppearance(profile?.id ?? null);
 
   return (
-    <Card title={title} className="account-card">
+    <Card title={title} icon={<BrandIcon name="microsoft" size={18} />} className="account-card">
       {state.phase === "checking" && <Skeleton label="Checking account" lines={2} />}
 
       {state.phase === "notConfigured" && (

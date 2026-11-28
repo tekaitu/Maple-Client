@@ -1769,6 +1769,68 @@ fn remove_mod(app: AppHandle, version: String, file_name: String, profile: Optio
     mods::remove(&dir, &file_name)
 }
 
+/// Every published version of one mod for a Minecraft version, so the version
+/// can be changed from the launcher instead of only taking the newest build.
+#[tauri::command]
+async fn mod_versions(project: String, version: String, kind: Option<String>) -> Result<Vec<mods::ModVersion>, String> {
+    check_version(&version)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        mods::versions(&project, &version, kind.as_deref().unwrap_or("mod"))
+    })
+    .await
+    .map_err(|e| format!("The request stopped unexpectedly: {e}"))?
+}
+
+/// Installs one chosen version of a mod into an instance, replacing the older
+/// copy of the same mod once the new file is safely downloaded.
+#[tauri::command]
+async fn install_mod_version(
+    app: AppHandle,
+    id: String,
+    version_id: String,
+    version: String,
+    profile: Option<String>,
+    replace: Vec<String>,
+) -> Result<mods::InstallReport, String> {
+    let dir = mods_folder(&app, &version, profile.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || mods::install_version(&id, &version_id, &dir, &replace))
+        .await
+        .map_err(|e| format!("The install stopped unexpectedly: {e}"))?
+}
+
+/// Modrinth's shader projects, which the Browse page lists in their own tab.
+#[tauri::command]
+async fn search_shaders(
+    query: String,
+    version: String,
+    offset: u32,
+    sort: Option<String>,
+) -> Result<mods::SearchResult, String> {
+    check_version(&version)?;
+    tauri::async_runtime::spawn_blocking(move || mods::search_shaders(&query, &version, offset, sort.as_deref()))
+        .await
+        .map_err(|e| format!("The search stopped unexpectedly: {e}"))?
+}
+
+/// Puts a shader zip in the instance's `shaderpacks` folder. Iris (a Fabric mod)
+/// or OptiFine is what draws it; the launcher only installs the file.
+#[tauri::command]
+async fn install_shader(
+    app: AppHandle,
+    id: String,
+    version: String,
+    profile: Option<String>,
+) -> Result<String, String> {
+    let mods = mods_folder(&app, &version, profile.as_deref())?;
+    let dir = mods
+        .parent()
+        .map(|game| game.join("shaderpacks"))
+        .ok_or("The instance folder could not be found.")?;
+    tauri::async_runtime::spawn_blocking(move || mods::install_shader(&id, &version, &dir))
+        .await
+        .map_err(|e| format!("The install stopped unexpectedly: {e}"))?
+}
+
 // ------------------------------------------------------- local mod files
 
 /// Checks a chosen mod jar and reports what it is, without installing anything.
@@ -2019,6 +2081,10 @@ pub fn run() {
             player_appearance,
             set_mod_enabled,
             remove_mod,
+            mod_versions,
+            install_mod_version,
+            search_shaders,
+            install_shader,
             inspect_mod_file,
             install_uploaded_mod,
             search_resource_packs,

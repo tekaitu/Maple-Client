@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { AppInfo, InstanceView, SettingsState, SystemInfo } from "../api/types";
+import type { AppInfo, InstanceView, JavaDetectionRaw, SettingsState, SystemInfo } from "../api/types";
 import { analyzeJava, toJavaView, type JavaView } from "../core/java";
+import { requiredJava } from "../core/instances";
 import { useAuth, type Account } from "./useAuth";
 import { useGame, type Game } from "./useGame";
 import { useSelection, type Selection } from "./useSelection";
@@ -32,27 +33,47 @@ export function useAppData(): AppData {
   const system = useResource(() => api.getSystemInfo());
   const settings = useResource(() => api.loadSettings());
 
-  // Java detection waits for settings (a custom Java path changes what is checked)
-  // and re-runs when that path changes. If settings failed to load, detect anyway.
+  // The instance list comes first: it decides which Minecraft version Play will
+  // start, and that version decides which Java is old enough or new enough.
+  const [instancesTick, setInstancesTick] = useState(0);
+  const instances = useResource<InstanceView[]>(() => api.listInstanceViews(), String(instancesTick));
+  const selection = useSelection(instances.state.status === "ready" ? instances.state.data : null);
+
+  // Java detection waits for settings (a custom Java path changes what is
+  // checked) and re-runs when that path changes. If settings failed to load,
+  // detect anyway.
   const s = settings.state;
   const javaKey = s.status === "ready" ? (s.data.settings.javaPath ?? "") : s.status === "error" ? "" : null;
-  const java = useResource<JavaView>(async () => {
-    const raw = await api.detectJava(javaKey ? javaKey : null);
-    return toJavaView(raw.installs.map(analyzeJava), raw.candidatesChecked, raw.notes ?? []);
-  }, javaKey);
+  const detection = useResource<JavaDetectionRaw>(
+    async () => api.detectJava(javaKey ? javaKey : null),
+    javaKey,
+  );
+
+  // Detection is cached; the requirement is applied in memory, so switching from
+  // 1.21.11 to 1.8.9 does not run `java -version` on every candidate again.
+  const javaNeeded = requiredJava(selection.version);
+  const detected = detection.state;
+  const java = useMemo<ResourceState<JavaView>>(() => {
+    if (detected.status !== "ready") return detected;
+    const raw = detected.data;
+    return {
+      status: "ready",
+      data: toJavaView(
+        raw.installs.map((install) => analyzeJava(install, javaNeeded)),
+        raw.candidatesChecked,
+        raw.notes ?? [],
+        javaNeeded,
+      ),
+    };
+  }, [detected, javaNeeded]);
 
   const installer = useJavaInstaller({
     onSettings: settings.set,
-    onNoSettingsChange: java.reload,
+    onNoSettingsChange: detection.reload,
   });
 
   const account = useAuth(s.status !== "loading");
 
-  // The instance list is the source of truth for what is installed. It is fetched
-  // again after an install finishes, so a new game appears without a restart.
-  const [instancesTick, setInstancesTick] = useState(0);
-  const instances = useResource<InstanceView[]>(() => api.listInstanceViews(), String(instancesTick));
-  const selection = useSelection(instances.state.status === "ready" ? instances.state.data : null);
   const game = useGame(selection.version, selection.loader, selection.instance?.id ?? null);
 
   const reloadInstances = useCallback(() => setInstancesTick((n) => n + 1), []);
@@ -79,16 +100,16 @@ export function useAppData(): AppData {
     app: app.state,
     system: system.state,
     settings: settings.state,
-    java: java.state,
+    java,
     reloadAll: () => {
       app.reload();
       system.reload();
       settings.reload();
-      java.reload();
+      detection.reload();
       reloadInstances();
     },
     reloadSettings: settings.reload,
-    reloadJava: java.reload,
+    reloadJava: detection.reload,
     applySettings: settings.set,
   };
 }

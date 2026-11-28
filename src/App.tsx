@@ -3,6 +3,7 @@ import { AccountDrawer } from "./components/AccountDrawer";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
+import { FirstRun } from "./components/FirstRun";
 import { GameDialog } from "./components/GameDialog";
 import { FooterBar } from "./components/FooterBar";
 import { AppBackground, type BackdropId } from "./components/Scene";
@@ -27,7 +28,7 @@ import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
 import { notify } from "./core/notifications";
 import { Toasts } from "./components/Toasts";
-import { REQUIRED_JAVA_MAJOR } from "./core/java";
+import { requiredJava } from "./core/instances";
 import { writeRecent } from "./core/recent";
 import { usePlayAs } from "./hooks/usePlayAs";
 
@@ -54,6 +55,22 @@ export default function App() {
   const [section, setSection] = useState<string | undefined>(undefined);
   // First launch asks for a look; once answered (or saved by an older build) it never asks again.
   const [themeChosen, setThemeChosen] = useState(() => hasThemeChoice());
+  // ...and then who is playing: a Microsoft account, or a guest with an offline name.
+  const [onboarded, setOnboarded] = useState(() => {
+    try {
+      return window.localStorage.getItem("unlimited.onboarded") === "true";
+    } catch {
+      return true;
+    }
+  });
+  const finishFirstRun = () => {
+    try {
+      window.localStorage.setItem("unlimited.onboarded", "true");
+    } catch {
+      /* it will be asked again next time */
+    }
+    setOnboarded(true);
+  };
   const [accountOpen, setAccountOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [accepted, setAccepted] = useState(() => {
@@ -168,10 +185,11 @@ export default function App() {
     if (saidJavaMissing.current) return;
     saidJavaMissing.current = true;
     notify({
-      title: `Java ${REQUIRED_JAVA_MAJOR} is needed`,
+      title: `Java ${requiredJava(data.selection.version)} is needed`,
       body: "Set up & play can install it for you, or pick a Java in Settings.",
       tone: "warn",
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [javaMissing]);
 
   const runPhase = data.game.run.phase;
@@ -262,6 +280,7 @@ export default function App() {
         <LicenseDialog mode="gate" onAccept={accept} onDecline={() => void api.quitApp().catch(() => {})} />
       )}
       {accepted && !themeChosen && <ThemeChooser onChosen={() => setThemeChosen(true)} />}
+      {accepted && themeChosen && !onboarded && <FirstRun account={data.account} onDone={finishFirstRun} />}
       {accepted && <SignInDialog account={data.account} />}
       {accepted && <GameDialog data={data} onNavigate={navigate} />}
       {accepted && licenseOpen && <LicenseDialog mode="view" onClose={() => setLicenseOpen(false)} />}

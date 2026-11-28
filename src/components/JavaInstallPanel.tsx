@@ -4,10 +4,21 @@ import type { JavaInstaller } from "../hooks/useJavaInstaller";
 import { Banner } from "./ui";
 
 /**
- * Offers to install Java 21 and shows the installer's progress, result and
- * errors. `needed` is true when detection found no compatible Java.
+ * Offers to install the Java a Minecraft version actually asks for — 8 for
+ * 1.8.9, 17 for 1.18, 21 for 1.20.5 and newer — and shows the installer's
+ * progress, result and errors. `needed` is true when detection found no
+ * compatible Java.
  */
-export function JavaInstallPanel({ installer, needed }: { installer: JavaInstaller; needed: boolean }) {
+export function JavaInstallPanel({
+  installer,
+  needed,
+  major = REQUIRED_JAVA_MAJOR,
+}: {
+  installer: JavaInstaller;
+  needed: boolean;
+  /** Java major this version needs; 21 when left out. */
+  major?: number;
+}) {
   const { state } = installer;
 
   if (state.phase === "running") {
@@ -43,7 +54,7 @@ export function JavaInstallPanel({ installer, needed }: { installer: JavaInstall
     return (
       <Banner
         tone="good"
-        title={r.status === "installed" ? `Java ${REQUIRED_JAVA_MAJOR} installed` : `Java ${REQUIRED_JAVA_MAJOR} is already available`}
+        title={r.status === "installed" ? `Java ${major} installed` : `Java ${major} is already available`}
         actions={
           <button type="button" className="btn btn-quiet" onClick={installer.dismiss}>
             Dismiss
@@ -104,15 +115,14 @@ export function JavaInstallPanel({ installer, needed }: { installer: JavaInstall
   return (
     <div className="install-panel">
       <p>
-        <strong>Install Java {REQUIRED_JAVA_MAJOR} automatically</strong>
+        <strong>Install Java {major} automatically</strong>
       </p>
       <p className="muted small">
-        Downloads Eclipse Temurin {REQUIRED_JAVA_MAJOR} (LTS) from Adoptium, checks its SHA-256 checksum, and
-        keeps it in Maple Client&apos;s own folder. No administrator rights are needed and Windows settings
-        are not changed.
+        Downloads Eclipse Temurin {major} from Adoptium, checks its SHA-256 checksum, and keeps it in Maple
+        Client&apos;s own folder. No administrator rights are needed and Windows settings are not changed.
       </p>
-      <button type="button" className="btn btn-primary" onClick={() => installer.start()}>
-        Install Java {REQUIRED_JAVA_MAJOR}
+      <button type="button" className="btn btn-primary" onClick={() => installer.start(major)}>
+        Install Java {major}
       </button>
     </div>
   );

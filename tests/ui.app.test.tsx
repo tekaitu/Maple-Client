@@ -1613,6 +1613,13 @@ describe("Mods", () => {
     pageUrl: null,
   };
   const withFabric = () => mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+  /** Mods belong to an instance, so a test that installs one starts with it chosen. */
+  const withInstance = () => {
+    window.localStorage.setItem("unlimited.instance", "a");
+    mocked.listInstanceViews.mockResolvedValue([
+      instanceView({ id: "a", name: "PvP", minecraft: "1.21.11", loader: "fabric" }),
+    ]);
+  };
   const browse = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Browse mods" }))[0]);
 
   it("explains that Vanilla cannot load mods and can switch to Fabric", async () => {
@@ -1632,6 +1639,7 @@ describe("Mods", () => {
   });
 
   it("installs the HUD pack and says which mods have no build for this version yet", async () => {
+    withInstance();
     withFabric();
     mocked.installMod.mockImplementation(async (_p: string, id: string) => {
       if (id === "cps-plus") throw new Error("No version of this mod is available for the chosen Minecraft version and loader.");
@@ -1643,11 +1651,12 @@ describe("Mods", () => {
     await waitFor(() => expect((pack as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(pack);
     await waitFor(() => expect(mocked.installMod).toHaveBeenCalledTimes(5));
-    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "modern-keystrokes", "1.21.11");
+    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "modern-keystrokes", "1.21.11", "a");
     expect(await screen.findByText(/HUD & PvP pack installed.*Not available for Minecraft 1.21.11 yet: CPS\+/)).toBeTruthy();
   });
 
   it("searches Modrinth for the chosen version and installs a mod", async () => {
+    withInstance();
     withFabric();
     mocked.searchMods.mockResolvedValue({ hits: [sodium], total: 1 });
     mocked.installMod.mockResolvedValue({ installed: ["sodium.jar", "fabric-api.jar"], present: [] });
@@ -1666,7 +1675,7 @@ describe("Mods", () => {
     await waitFor(() => expect((install as HTMLButtonElement).disabled).toBe(false));
     mocked.listMods.mockResolvedValue([{ fileName: "sodium.jar", size: 2_097_152 }]);
     fireEvent.click(install);
-    await waitFor(() => expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "AANobbMI", "1.21.11"));
+    await waitFor(() => expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "AANobbMI", "1.21.11", "a"));
     expect(await screen.findByText(/Sodium installed \(2 files/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to my mods" }));
     expect(await screen.findByText("sodium.jar")).toBeTruthy();
@@ -1674,6 +1683,7 @@ describe("Mods", () => {
   });
 
   it("installs the performance pack and removes an installed mod", async () => {
+    withInstance();
     withFabric();
     mocked.installMod.mockResolvedValue({ installed: ["x.jar"], present: [] });
     mocked.listMods.mockResolvedValue([{ fileName: "lithium.jar", size: 1024 }]);
@@ -1684,11 +1694,11 @@ describe("Mods", () => {
     await waitFor(() => expect((pack as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(pack);
     await waitFor(() => expect(mocked.installMod).toHaveBeenCalledTimes(7));
-    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "sodium", "1.21.11");
+    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "sodium", "1.21.11", "a");
     expect(await screen.findByText(/Performance pack installed/)).toBeTruthy();
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove lithium.jar" }));
-    await waitFor(() => expect(mocked.removeMod).toHaveBeenCalledWith("1.21.11", "lithium.jar"));
+    await waitFor(() => expect(mocked.removeMod).toHaveBeenCalledWith("1.21.11", "lithium.jar", "a"));
   });
 
   it("switches an installed mod off and on without deleting it", async () => {
@@ -1727,6 +1737,7 @@ describe("Mods", () => {
   });
 
   it("shows why a mod could not be installed", async () => {
+    withInstance();
     withFabric();
     mocked.searchMods.mockResolvedValue({ hits: [sodium], total: 1 });
     mocked.installMod.mockRejectedValue(new Error("No version of this mod is available."));

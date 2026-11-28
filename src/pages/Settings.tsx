@@ -4,6 +4,7 @@ import type { SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
+  CloseIcon,
   CpuIcon,
   CubeIcon,
   DownloadIcon,
@@ -266,9 +267,15 @@ function SettingsForm({
       }}
       noValidate
     >
-      <header className="page-head settings-hero">
-        <h1>Settings</h1>
-        <p className="muted">Saved on this PC and used the next time you start the game.</p>
+      <header className="settings-winbar">
+        <span className="settings-winbar-icon" aria-hidden="true">
+          <SettingsIcon />
+        </span>
+        <h1 className="settings-winbar-title">Settings</h1>
+        <span className="settings-winbar-sub">Saved on this PC and used the next time you start the game.</span>
+        <button type="button" className="settings-winbar-close" aria-label="Close settings" onClick={() => onNavigate("home")}>
+          <CloseIcon />
+        </button>
       </header>
       {state.status === "recoveredFromCorruption" && state.message && (
         <Banner tone="warn" title="Settings were restored to defaults">
@@ -478,10 +485,14 @@ function SettingsForm({
                       <span className="muted small path">{a.path}</span>
                     </div>
                     <span className="row">
-                      {a.status !== "compatible" ? (
-                        <Badge tone="bad">{a.status === "too-old" ? "Too old for this version" : "Unusable"}</Badge>
+                      {a.major === null ? (
+                        <Badge tone="warn">
+                          {a.status === "failed" ? "Could not be run" : "Version not readable"}
+                        </Badge>
                       ) : (
-                        <Badge tone={fits ? "good" : "warn"}>{fits ? "Compatible" : `Needs Java ${needed}`}</Badge>
+                        <Badge tone={fits ? "good" : "warn"}>
+                          {fits ? "Compatible" : `Java ${a.major} · needs ${needed}`}
+                        </Badge>
                       )}
                       {draft.javaPath === a.path && <Badge tone="info">Selected</Badge>}
                       <button type="button" className="btn btn-small" onClick={() => edit({ javaPath: a.path })}>
@@ -515,7 +526,7 @@ function SettingsForm({
             </button>
           ))}
         </div>
-        <JavaInstallPanel installer={data.installer} needed={false} />
+        <JavaInstallPanel installer={data.installer} needed={false} major={requiredJava(data.selection.version)} />
       </Card>
       <Card title="JVM options" tone="cyan" icon={<CpuIcon />} description="Extra options passed to Java, after the memory limit.">
         <Field

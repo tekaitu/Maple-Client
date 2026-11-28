@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { exitText, gameProgressView, usernameError } from "../core/game";
 import { usePlayAs } from "../hooks/usePlayAs";
-import { REQUIRED_JAVA_MAJOR } from "../core/java";
+import { javaForVersion } from "../core/java";
+import { requiredJava } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { BrandIcon } from "./BrandIcon";
 import { PackageIcon, PlayArrowIcon, SettingsIcon, StopIcon, TerminalIcon } from "./Icons";
@@ -47,8 +48,11 @@ export function PlayPanel({
   const offlineReady = mode === "offline" && name.trim().length > 0 && usernameError(name) === null;
   const accountReady = mode === "offline" ? offlineReady : signedIn;
 
+  // The Java this Minecraft version needs (8 for 1.8.9, 17 for 1.18, 21 for 1.20.5+), not one
+  // fixed runtime: an old game is happy on an old Java, and a new one is not.
+  const javaNeeded = requiredJava(selection.version);
   const javaState = data.java;
-  const java = javaState.status === "ready" ? javaState.data.selected : null;
+  const java = javaState.status === "ready" ? javaForVersion(javaState.data, javaNeeded) : null;
   // An instance may carry its own Java; the backend uses it and refuses a path
   // that no longer exists, so the panel only needs a path it can offer.
   const launchJavaPath = selection.instance?.javaPath ?? java?.path ?? null;
@@ -99,7 +103,7 @@ export function PlayPanel({
     if (javaPath === null || javaPath === undefined) {
       if (javaPhase === "idle" && !tried.current.java) {
         tried.current.java = true;
-        now.installer.start();
+        now.installer.start(javaNeeded);
       } else stop();
       return;
     }
@@ -143,7 +147,7 @@ export function PlayPanel({
       },
       disabled: autoPlay || installing,
       hint: !launchJavaPath
-        ? `Installs Java ${REQUIRED_JAVA_MAJOR}${game.status?.installed ? "" : ", Minecraft"}${selection.loader === "fabric" && !game.status?.installed ? " and Fabric" : ""}, then starts the game.`
+        ? `Installs Java ${javaNeeded}${game.status?.installed ? "" : ", Minecraft"}${selection.loader === "fabric" && !game.status?.installed ? " and Fabric" : ""}, then starts the game.`
         : `Downloads Minecraft ${selection.version}${selection.loader === "fabric" ? " with Fabric" : ""}, then starts the game.`,
     };
   } else if (launchJavaPath) {

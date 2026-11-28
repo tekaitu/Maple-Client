@@ -1,3 +1,5 @@
+import type { InstalledMod, ModHit } from "../api/types";
+
 export interface PackMod {
   slug: string;
   name: string;
@@ -47,6 +49,45 @@ export const MOD_PACKS: ModPack[] = [
 
 /** Kept for the performance set on its own. */
 export const FPS_PACK: PackMod[] = MOD_PACKS[0].mods;
+
+/** The slug of a Modrinth project page: `https://modrinth.com/mod/sodium` -> `sodium`. */
+export function projectSlug(pageUrl: string | null | undefined): string | null {
+  const match = /modrinth\.com\/(?:mod|shader|resourcepack)\/([^/?#]+)/i.exec(pageUrl ?? "");
+  return match ? match[1].toLowerCase() : null;
+}
+
+/** Letters and digits only, so "Fabric API" and `fabric-api-0.92.jar` can be compared. */
+export function modKey(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/** The names a search result can be known by: its title, its slug and its project id. */
+export function hitKeys(hit: Pick<ModHit, "title" | "pageUrl" | "id">): string[] {
+  const slug = projectSlug(hit.pageUrl);
+  return [modKey(hit.title), slug ? modKey(slug) : "", modKey(hit.id)].filter((key) => key.length >= 3);
+}
+
+/**
+ * The installed jar that is this search result, if any. A jar is recognised by
+ * what it says about itself and by its file name, because the launcher does not
+ * keep a list of which project each file came from.
+ */
+export function installedFor(hit: Pick<ModHit, "title" | "pageUrl" | "id">, installed: InstalledMod[]): InstalledMod | null {
+  const keys = hitKeys(hit);
+  for (const mod of installed) {
+    const own = [mod.name, mod.id, mod.fileName.replace(/\.jar(\.disabled)?$/i, "")]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => modKey(value));
+    if (keys.some((key) => own.some((name) => name === key || name.startsWith(key)))) return mod;
+  }
+  return null;
+}
+
+/** "1.2.3" and "v1.2.3" are the same version; anything else is a different build. */
+export function sameVersion(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return a.trim().replace(/^v/i, "").toLowerCase() === b.trim().replace(/^v/i, "").toLowerCase();
+}
 
 export function formatDownloads(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
