@@ -507,3 +507,237 @@
 /* A result card now carries two buttons beside the download count. */
 .mod-foot { flex-wrap: wrap; row-gap: 8px; }
 .mod-foot-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* ------------------------------------------------------------ dropdowns
+   A native <select> opens the operating system's list, which knows nothing
+   about this window. Every choice the app offers is drawn here instead:
+   the closed control keeps the row it lives in, and the list drops in the
+   same surface, radius and type as the menus the launcher already draws. */
+.sel { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.sel-label { flex: none; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.sel-btn:hover:not(:disabled) { border-color: var(--border-strong); background: var(--raised); }
+.sel-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
+.sel-btn:disabled { cursor: not-allowed; color: var(--muted); }
+.sel.is-open > .sel-btn { border-color: var(--accent); box-shadow: var(--focus); }
+.sel-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-btn > svg { flex: none; width: 14px; height: 14px; color: var(--muted); transition: transform var(--fast) var(--ease); }
+.sel.is-open > .sel-btn > svg { transform: rotate(180deg); color: var(--accent-bright); }
+
+.sel-scrim { position: fixed; inset: 0; z-index: 122; background: transparent; }
+.sel-menu {
+  position: fixed;
+  z-index: 123;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--raised-solid);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge, var(--border));
+  animation: sel-drop 0.14s var(--ease) both;
+}
+@keyframes sel-drop {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+:root[data-reduce-motion="true"] .sel-menu { animation: none; }
+.sel-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sel-item.is-active { background: rgb(255 255 255 / 0.06); color: var(--text); }
+.sel-item.is-on { color: var(--text); }
+.sel-item.is-on.is-active { background: rgb(var(--accent-rgb) / 0.16); }
+.sel-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-item-note { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+.sel-item > svg { flex: none; width: 13px; height: 13px; color: var(--accent-bright); }
+
+/* The controls on the Browse header and the version rail. */
+.instance-pick .sel-btn { min-width: 190px; max-width: 260px; }
+.for-picker .sel-btn { min-width: 150px; }
+.for-picker.is-locked .sel-btn { background: var(--surface); border-color: var(--border); }
+.sort-pick .sel-btn { min-width: 184px; max-width: 220px; }
+.java-pick .sel-btn { min-width: 260px; max-width: 340px; }
+.pick .sel, .pick .sel-btn { width: 100%; }
+.create-instance .field .sel, .create-instance .field .sel-btn { width: 100%; }
+.instance-edit .field .sel, .instance-edit .field .sel-btn { width: 100%; }
+.version-pill .sel { width: 100%; }
+.version-pill .sel-btn {
+  height: 40px;
+  padding: 0 34px 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 650;
+}
+.version-pill .sel-btn:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 0.06); }
+.version-pill .sel-btn:focus-visible { box-shadow: none; }
+.version-pill .sel-btn > svg { position: absolute; right: 13px; width: 14px; height: 14px; color: var(--accent-bright); }
+.version-pill.is-locked .sel-btn { color: var(--muted); }
+.version-pill.is-locked .sel-btn > svg { color: var(--muted); }
+
+/* ------------------------------------------------------------ top bar
+   The strip reads like the site's own bar: the play mode on the left, the
+   leaf in the middle, and the account, Subscribe and window buttons on the
+   right. Nothing in it uses a browser control. */
+.hdr-left { display: flex; align-items: center; gap: 10px; justify-self: start; }
+/* The strip is laid out with flex, so the leaf is centred against the window
+   itself rather than against whatever room the two clusters leave. */
+.hdr-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.hdr-mark { display: inline-flex; align-items: center; opacity: 0.92; transition: opacity var(--fast) var(--ease); }
+.hdr-mark:hover { opacity: 1; }
+.hdr-mark .logo-mark { display: block; }
+.hdr .mode-switch { background: rgb(255 255 255 / 0.05); border-radius: 10px; padding: 3px; }
+.hdr .mode-switch > button { height: 30px; padding: 0 12px; border-radius: 8px; font-size: 0.76rem; }
+.hdr-subscribe {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(100deg, #a3129a 0%, #d81f86 62%, #ef3b7d 100%);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 6px 18px rgb(216 31 134 / 0.22);
+  transition: filter var(--fast) var(--ease), transform var(--fast) var(--ease);
+}
+.hdr-subscribe svg { width: 14px; height: 14px; }
+.hdr-subscribe:hover { filter: brightness(1.1); }
+.hdr-subscribe:active { transform: translateY(1px); }
+.hdr-subscribe:focus-visible { outline: 2px solid #ff9bd2; outline-offset: 2px; }
+
+.hdr-account {
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid transparent;
+}
+.hdr-account:hover,
+.hdr-account[aria-expanded="true"] { background: rgb(255 255 255 / 0.11); border-color: var(--depth-edge, var(--border)); }
+.hdr-account .skin-head,
+.hdr-account > :first-child { border-radius: 7px; overflow: hidden; }
+.hdr-account-mark { display: inline-flex; align-items: center; color: rgb(255 255 255 / 0.86); }
+.hdr-account-mark .logo-mark { display: block; }
+.hdr-account > svg { width: 13px; height: 13px; color: rgb(255 255 255 / 0.5); transition: transform var(--fast) var(--ease); }
+.hdr-account[aria-expanded="true"] > svg { transform: rotate(180deg); }
+
+@media (max-width: 1100px) {
+  .hdr-account-mark { display: none; }
+  .hdr-subscribe span { display: none; }
+  .hdr-subscribe { padding: 0 10px; }
+}
+@media (max-width: 880px) {
+  .hdr-center { display: none; }
+}
+
+/* ------------------------------------------------------------ one result row
+   Mods and shaders are the same shelf: icon, words, downloads and the action
+   in the same places, so the two tabs never look like different screens. */
+.mods-browser-layout .mod-results,
+.shaders-browse .mod-results {
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 0 32px;
+  margin-top: 4px;
+}
+.mod-results .mod-card {
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 16px;
+  padding: 16px 0;
+}
+.mod-results .mod-card .mod-body { gap: 2px; }
+.mod-results .mod-card h3 { font-size: 0.98rem; letter-spacing: -0.01em; }
+.mod-results .mod-card .mod-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mod-results .mod-card .mod-installed {
+  margin-top: 7px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.mod-results .mod-card .mod-foot { align-items: flex-end; }
+.mod-results .mod-card .mod-downloads { color: var(--muted); font-size: 0.74rem; }
+.mod-results .mod-card .mod-foot-actions { justify-content: flex-end; gap: 8px; }
+.mod-results .mod-card .mod-foot-actions .btn {
+  min-width: 88px;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.mod-results .mod-card .mod-versions { grid-column: 1 / -1; margin-top: 10px; padding: 10px 0 2px; border-top: 1px dashed var(--border); }
+
+/* The browser's own furniture, where a control is still native. */
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-results-button { display: none; -webkit-appearance: none; }
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+select { background-image: none; }
+
+/* The `+n` control on a version family is a button, so it says whether it opens
+   the rest of the family or closes it again. */
+#root .vx-chip.is-more { cursor: pointer; }
+#root .vx-chip.is-more:hover { background: rgba(20, 16, 14, 0.86); color: #fff; }
+#root .vx-chip.is-more.is-open { color: var(--text); background: rgba(255, 255, 255, 0.14); }
+

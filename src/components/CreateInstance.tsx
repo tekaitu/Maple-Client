@@ -13,6 +13,7 @@ import {
   SparkIcon,
   UploadIcon,
 } from "./Icons";
+import { Select } from "./Select";
 import { Banner, Badge } from "./ui";
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
 import { VersionArt } from "./VersionCard";
@@ -394,13 +395,12 @@ export function CreateInstanceDialog({
 
             <label className="field">
               <span>Game version</span>
-              <select value={version} onChange={(e) => setVersion(e.target.value)} aria-label="Game version">
-                {versions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+              <Select
+                ariaLabel="Game version"
+                value={version}
+                options={versions.map((v) => ({ value: v, label: v }))}
+                onChange={(next) => setVersion(next)}
+              />
               {catalogError && <small className="muted">Mojang&apos;s list could not be read: {catalogError}</small>}
               {loader === "fabric" && (
                 <small className="muted">

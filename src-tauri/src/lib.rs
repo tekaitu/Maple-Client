@@ -735,6 +735,14 @@ fn open_github() -> Result<(), String> {
     open_in_browser(GITHUB_URL)
 }
 
+/// The product page: the one address the header's Subscribe button opens.
+const WEBSITE_URL: &str = "https://mapleclient.net";
+
+#[tauri::command]
+fn open_website() -> Result<(), String> {
+    open_in_browser(WEBSITE_URL)
+}
+
 /// The newest official Maple Client release, compared with this build.
 #[tauri::command]
 async fn check_for_updates() -> Result<updater::UpdateCheck, String> {
@@ -2053,6 +2061,7 @@ pub fn run() {
             delete_profile,
             open_community,
             open_github,
+            open_website,
             server_status,
             check_for_updates,
             open_update_page,

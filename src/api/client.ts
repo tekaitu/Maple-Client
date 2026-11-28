@@ -168,6 +168,8 @@ export const api = {
   deleteProfile: (id: string) => call<void>("delete_profile", { id }),
   openCommunity: () => call<void>("open_community"),
   openGithub: () => call<void>("open_github"),
+  /** The Maple Client website, opened by the header's Subscribe button. */
+  openWebsite: () => call<void>("open_website"),
   listSkins: () => call<SkinEntry[]>("list_skins"),
   addSkinFile: (name: string, model: SkinModel, dataBase64: string) =>
     call<SkinEntry>("add_skin_file", { name, model, dataBase64 }),

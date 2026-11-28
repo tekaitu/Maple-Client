@@ -1,4 +1,6 @@
+import { api } from "../api/client";
 import {
+  ChevronDownIcon,
   CloseIcon,
   CubeIcon,
   HomeIcon,
@@ -9,6 +11,7 @@ import {
   ServerIcon,
   SettingsIcon,
   ShirtIcon,
+  SparkIcon,
 } from "./Icons";
 import { LogoMark } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
@@ -159,7 +162,7 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
 
   return (
     <header className="hdr hdr-lite" data-tauri-drag-region>
-      <div className="hdr-right" data-tauri-drag-region>
+      <div className="hdr-left" data-tauri-drag-region>
         <div className="mode-switch" role="radiogroup" aria-label="Play mode">
           <button
             type="button"
@@ -188,7 +191,26 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
             Offline
           </button>
         </div>
+      </div>
+
+      {/* The leaf sits in the middle of the strip, the way the site's own bar is laid out. */}
+      <div className="hdr-center" data-tauri-drag-region>
+        <span className="hdr-mark" aria-hidden="true">
+          <LogoMark size={26} />
+        </span>
+      </div>
+
+      <div className="hdr-right" data-tauri-drag-region>
         <NotificationBell />
+        <button
+          type="button"
+          className="hdr-subscribe"
+          title="Maple Client on the web"
+          onClick={() => void api.openWebsite().catch(() => {})}
+        >
+          <SparkIcon />
+          <span>Subscribe</span>
+        </button>
         <button
           type="button"
           className="hdr-account"
@@ -197,11 +219,15 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           aria-haspopup="dialog"
           onClick={onAccount}
         >
-          <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={30} />
+          <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={26} />
+          <span className="hdr-account-mark" aria-hidden="true">
+            <LogoMark size={15} />
+          </span>
           <span className="hdr-account-text">
             <strong>{player ? player.name : "Sign in"}</strong>
             {player?.offline && <small>Offline</small>}
           </span>
+          <ChevronDownIcon />
         </button>
 
         {customFrame && (

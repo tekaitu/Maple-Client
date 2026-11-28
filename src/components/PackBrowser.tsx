@@ -17,6 +17,7 @@ import {
 } from "../core/packs";
 import { DownloadIcon, ExternalIcon, RefreshArrowIcon, SearchIcon, TrashIcon } from "./Icons";
 import { Pagination } from "./Pagination";
+import { Select } from "./Select";
 import { Banner, Skeleton, Spinner } from "./ui";
 
 const PROVIDERS: Array<{ id: ModProvider; label: string }> = [
@@ -354,16 +355,14 @@ export function PackBrowser({
                   Search
                 </button>
               </form>
-              <label className="sort-pick">
-                <span className="visually-hidden">Sort by</span>
-                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
-                  {PACK_SORTS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                className="sort-pick"
+                ariaLabel="Sort by"
+                value={sort}
+                options={PACK_SORTS.map((o) => ({ value: o.id, label: o.label }))}
+                onChange={setSort}
+                align="end"
+              />
             </div>
 
             {error && (

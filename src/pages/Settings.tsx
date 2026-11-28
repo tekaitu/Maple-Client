@@ -26,6 +26,7 @@ import { usernameError, type LoaderId } from "../core/game";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { requiredJava } from "../core/instances";
+import { Select } from "../components/Select";
 import { Badge, Banner, Card, Skeleton, type Tone } from "../components/ui";
 import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
@@ -429,18 +430,16 @@ function SettingsForm({
 
         <div className="row">
           {detected.length > 0 && (
-            <select
-              aria-label="Pick a detected Java"
+            <Select
+              className="java-pick"
+              ariaLabel="Pick a detected Java"
               value=""
-              onChange={(e) => e.target.value && edit({ javaPath: e.target.value })}
-            >
-              <option value="">Choose a detected Java…</option>
-              {detected.map((a) => (
-                <option key={a.path} value={a.path}>
-                  {javaTitle(a)} — {a.path}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Choose a detected Java…" },
+                ...detected.map((a) => ({ value: a.path, label: javaTitle(a), note: a.path })),
+              ]}
+              onChange={(next) => next && edit({ javaPath: next })}
+            />
           )}
           <button
             type="button"
@@ -563,20 +562,15 @@ function SettingsForm({
             <>
       <Card title="Default version" icon={<CubeIcon />} description="What Play starts with. Applied at once.">
         <div className="pick-row">
-          <label className="pick">
+          <div className="pick">
             <span>Minecraft version</span>
-            <select
-              aria-label="Default Minecraft version"
+            <Select
+              ariaLabel="Default Minecraft version"
               value={data.selection.version}
-              onChange={(e) => data.selection.setVersion(e.target.value)}
-            >
-              {data.selection.versions.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={data.selection.versions.map((v) => ({ value: v, label: v }))}
+              onChange={(next) => data.selection.setVersion(next)}
+            />
+          </div>
           <div className="pick">
             <span id="default-loader-label">Loader</span>
             <div className="seg" role="radiogroup" aria-labelledby="default-loader-label">

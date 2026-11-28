@@ -23,6 +23,9 @@ import { readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
 
+/** How many release chips a family card shows before the `+n` control opens the rest. */
+const CHIPS_SHOWN = 8;
+
 /** Short version label for a family card: `1.21` for the modern families, `other` never shows. */
 function familyLabel(key: string): string {
   return key === "other" ? "1.9 – 1.15" : key;
@@ -62,6 +65,8 @@ export function VersionsPage({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
+  /** Families whose chips have been opened past the first row. */
+  const [openedFamilies, setOpenedFamilies] = useState<string[]>([]);
   const [installing, setInstalling] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -320,7 +325,8 @@ export function VersionsPage({
               {shown.map(({ family, versions }) => {
                 const active = family.key === familyOf(version).key;
                 const installedInFamily = versions.filter((v) => instances.some((i) => i.minecraft === v.id)).length;
-                const chips = versions.slice(0, 8);
+                const opened = openedFamilies.includes(family.key);
+                const chips = opened ? versions : versions.slice(0, CHIPS_SHOWN);
                 return (
                   <article key={family.key} className={`vx-card ${active ? "is-active" : ""}`}>
                     <button
@@ -352,8 +358,25 @@ export function VersionsPage({
                           {v.id}
                         </button>
                       ))}
-                      {versions.length > chips.length && (
-                        <span className="vx-chip is-more">+{versions.length - chips.length}</span>
+                      {versions.length > CHIPS_SHOWN && (
+                        <button
+                          type="button"
+                          className={`vx-chip is-more ${opened ? "is-open" : ""}`.trim()}
+                          aria-expanded={opened}
+                          aria-label={
+                            opened
+                              ? `Show fewer versions of Minecraft ${familyLabel(family.key)}`
+                              : `Show all ${versions.length} versions of Minecraft ${familyLabel(family.key)}`
+                          }
+                          title={opened ? "Show fewer versions" : `Show all ${versions.length} versions`}
+                          onClick={() =>
+                            setOpenedFamilies((all) =>
+                              opened ? all.filter((key) => key !== family.key) : [...all, family.key],
+                            )
+                          }
+                        >
+                          {opened ? "Less" : `+${versions.length - CHIPS_SHOWN}`}
+                        </button>
                       )}
                     </div>
                   </article>

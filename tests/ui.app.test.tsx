@@ -844,7 +844,8 @@ describe("Settings layout", () => {
   it("remembers the default Minecraft version from the Minecraft section", async () => {
     render(<App />);
     await goToSettings("Minecraft");
-    fireEvent.change(await screen.findByLabelText("Default Minecraft version"), { target: { value: "1.20.6" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Default Minecraft version" }));
+    fireEvent.click(await screen.findByRole("option", { name: "1.20.6" }));
     expect(window.localStorage.getItem("unlimited.version")).toBe("1.20.6");
     fireEvent.click(screen.getByRole("radio", { name: "Vanilla" }));
     expect(window.localStorage.getItem("unlimited.loader")).toBe("vanilla");
@@ -1512,7 +1513,8 @@ describe("Library", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /Custom setup/ }));
     // Step two: the real configuration is written through the backend.
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Survival" } });
-    fireEvent.change(within(dialog).getByLabelText("Game version"), { target: { value: "1.20.6" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Game version" }));
+    fireEvent.click(await screen.findByRole("option", { name: "1.20.6" }));
     // Creating waits until Fabric has named the loader build it will install.
     await within(dialog).findByText(/Fabric Loader 0\.17\.0 will be installed/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create instance" }));
@@ -2152,7 +2154,7 @@ describe("Versions", () => {
     // OptiFine is added to the instance afterwards, and the dialog says so.
     expect(within(dialog).getByText(/added after the install/)).toBeTruthy();
     // The recommended Fabric loader is preselected and can be changed before installing.
-    expect(await within(dialog).findByRole("combobox")).toBeTruthy();
+    expect(await within(dialog).findByRole("button", { name: "Fabric Loader version" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("radio", { name: /^Vanilla/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Install Vanilla" }));
     await waitFor(() => expect(mocked.installGame).toHaveBeenCalledWith("1.21.11", "vanilla", null));
@@ -2203,8 +2205,8 @@ describe("Versions", () => {
     goTo("Versions");
     fireEvent.click(await screen.findByRole("button", { name: "Install 1.21.11" }));
     const dialog = await screen.findByRole("dialog", { name: "Install Minecraft 1.21.11" });
-    const select = await within(dialog).findByRole("combobox");
-    fireEvent.change(select, { target: { value: "0.16.9" } });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Fabric Loader version" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^0\.16\.9/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Install Fabric" }));
     await waitFor(() => expect(mocked.installGame).toHaveBeenCalledWith("1.21.11", "fabric", "0.16.9"));
   });

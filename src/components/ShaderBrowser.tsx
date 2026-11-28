@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api/client";
 import type { ModHit } from "../api/types";
 import { DownloadIcon, SearchIcon, SparkIcon, SunIcon } from "./Icons";
 import { Pagination } from "./Pagination";
+import { Select } from "./Select";
 import { Spinner } from "./ui";
 import { MOD_SORTS, PAGE_SIZE, formatDownloads } from "../core/mods";
 
@@ -150,16 +151,14 @@ export function ShaderBrowser({
             Search
           </button>
         </form>
-        <label className="sort-pick">
-          <span className="visually-hidden">Sort by</span>
-          <select aria-label="Sort shaders by" value={sort} onChange={(e) => setSort(e.target.value)}>
-            {MOD_SORTS.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          className="sort-pick"
+          ariaLabel="Sort shaders by"
+          value={sort}
+          options={MOD_SORTS.map((option) => ({ value: option.id, label: option.label }))}
+          onChange={setSort}
+          align="end"
+        />
       </div>
 
       {error && (

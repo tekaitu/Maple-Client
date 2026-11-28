@@ -4,6 +4,7 @@ import type { FabricLoaderOption } from "../api/types";
 import { FabricIcon, GrassBlockIcon, OptifineIcon, PlayArrowIcon } from "./Icons";
 import { CloseIcon, WarningIcon } from "./Icons";
 import { InstallProgress } from "./InstallProgress";
+import { Select } from "./Select";
 import { Spinner } from "./ui";
 import { useInstallJob } from "../hooks/useInstallJob";
 import type { AppData } from "../hooks/useAppData";
@@ -173,18 +174,17 @@ export function InstallDialog({
                   </p>
                 ) : (
                   <>
-                    <select
+                    <Select
                       id="fabric-loader"
+                      ariaLabel="Fabric Loader version"
                       value={chosen ?? ""}
-                      onChange={(e) => setLoaderVersion(e.target.value)}
-                    >
-                      {loaders.map((l) => (
-                        <option key={l.version} value={l.version}>
-                          {l.version}
-                          {l.version === recommended ? " (recommended)" : l.stable ? " (stable)" : " (beta)"}
-                        </option>
-                      ))}
-                    </select>
+                      options={loaders.map((l) => ({
+                        value: l.version,
+                        label: l.version,
+                        note: l.version === recommended ? "recommended" : l.stable ? "stable" : "beta",
+                      }))}
+                      onChange={(next) => setLoaderVersion(next)}
+                    />
                     <p className="muted small">
                       {chosen === recommended
                         ? "The newest stable loader for this Minecraft version. You can change it later in the instance settings."

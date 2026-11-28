@@ -4,7 +4,6 @@ import { api, errorMessage } from "../api/client";
 import type { InstalledMod, ModHit, ModProvider, ModVersion } from "../api/types";
 import {
   CheckIcon,
-  ChevronDownIcon,
   CompassIcon,
   DownloadIcon,
   GridIcon,
@@ -20,6 +19,7 @@ import {
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
 import { Pagination } from "../components/Pagination";
+import { Select } from "../components/Select";
 import { ShaderBrowser } from "../components/ShaderBrowser";
 import type { PageId } from "../components/Navigation";
 import { Banner, Card, Spinner } from "../components/ui";
@@ -372,39 +372,35 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           </p>
         </div>
         <div className="page-actions">
-          <label className="instance-pick">
-            <span>instance</span>
-            <select
-              aria-label="Instance mods are installed in"
-              value={profileId ?? ""}
-              onChange={(e) => selection.selectInstance(packs.find((pack) => pack.id === e.target.value) ?? null)}
-            >
-              <option value="">No instance</option>
-              {packs.map((pack) => (
-                <option key={pack.id} value={pack.id}>
-                  {pack.name} · {pack.minecraft}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            className="instance-pick"
+            label="instance"
+            ariaLabel="Instance mods are installed in"
+            value={profileId ?? ""}
+            options={[
+              { value: "", label: "No instance" },
+              ...packs.map((pack) => ({ value: pack.id, label: pack.name, note: pack.minecraft })),
+            ]}
+            onChange={(next) => selection.selectInstance(packs.find((pack) => pack.id === next) ?? null)}
+            align="end"
+          />
           {view === "manage" && !locked && <span className="chip">{versionLabel}</span>}
           {view === "browse" && tab !== "mods" && (
-            <label className={`for-picker ${locked ? "is-locked" : ""}`}>
-              <span>for</span>
-              <select
-                aria-label="Minecraft version for mods"
-                value={version}
-                disabled={locked}
-                title={locked ? `Locked to “${selection.instance?.name}”` : undefined}
-                onChange={(e) => selection.setVersion(e.target.value)}
-              >
-                {selection.versions.map((v) => (
-                  <option key={v} value={v}>
-                    {v} · {selection.loader === "fabric" ? "Fabric" : "Vanilla"}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              className={`for-picker ${locked ? "is-locked" : ""}`.trim()}
+              label="for"
+              ariaLabel="Minecraft version for mods"
+              value={version}
+              disabled={locked}
+              title={locked ? `Locked to “${selection.instance?.name}”` : undefined}
+              options={selection.versions.map((v) => ({
+                value: v,
+                label: v,
+                note: selection.loader === "fabric" ? "Fabric" : "Vanilla",
+              }))}
+              onChange={(next) => selection.setVersion(next)}
+              align="end"
+            />
           )}
           {view === "browse" ? (
             <button type="button" className="btn" onClick={() => onNavigate("mods")}>
@@ -797,8 +793,8 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             <div className="filter-block">
               <h2 className="filter-title">Minecraft version</h2>
               <div className={`version-pill ${locked ? "is-locked" : ""}`}>
-                <select
-                  aria-label="Minecraft version"
+                <Select
+                  ariaLabel="Minecraft version"
                   value={version}
                   disabled={locked}
                   title={
@@ -806,15 +802,9 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                       ? `Locked to “${selection.instance?.name}”. Choose “No instance” to switch.`
                       : "Choose the Minecraft version to browse"
                   }
-                  onChange={(e) => selection.setVersion(e.target.value)}
-                >
-                  {selection.versions.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDownIcon />
+                  options={selection.versions.map((v) => ({ value: v, label: v }))}
+                  onChange={(next) => selection.setVersion(next)}
+                />
               </div>
               <p className="muted small version-hint">
                 {locked
@@ -866,16 +856,14 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                   Search
                 </button>
               </form>
-              <label className="sort-pick">
-                <span className="visually-hidden">Sort by</span>
-                <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>
-                  {MOD_SORTS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                className="sort-pick"
+                ariaLabel="Sort by"
+                value={sort}
+                options={MOD_SORTS.map((o) => ({ value: o.id, label: o.label }))}
+                onChange={setSort}
+                align="end"
+              />
             </div>
 
             {searchError && <p className="error-text" role="alert">{searchError}</p>}

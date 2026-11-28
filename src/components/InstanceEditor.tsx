@@ -4,6 +4,7 @@ import type { FabricLoaderOption, InstanceContents, InstanceView } from "../api/
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { CloseIcon, FolderIcon, CopyStackIcon, TrashIcon, WarningIcon, WrenchIcon } from "./Icons";
+import { Select } from "./Select";
 import { Spinner } from "./ui";
 
 type Busy = "save" | "repair" | "clone" | "delete" | "loader" | null;
@@ -222,14 +223,15 @@ export function InstanceEditor({
 
           <label className="field">
             <span>Java</span>
-            <select value={javaPath} onChange={(e) => setJavaPath(e.target.value)}>
-              <option value="">Automatic (the launcher's Java)</option>
-              {javaChoices.map((j) => (
-                <option key={j.path} value={j.path}>
-                  Java {j.major ?? "?"} — {j.path}
-                </option>
-              ))}
-            </select>
+            <Select
+              ariaLabel="Java"
+              value={javaPath}
+              options={[
+                { value: "", label: "Automatic (the launcher's Java)" },
+                ...javaChoices.map((j) => ({ value: j.path, label: `Java ${j.major ?? "?"}`, note: j.path })),
+              ]}
+              onChange={(next) => setJavaPath(next)}
+            />
             <small className="muted">
               {needed ? `Minecraft ${instance.minecraft} needs Java ${needed} or newer. ` : ""}
               {javaChoices.length === 0
@@ -284,15 +286,16 @@ export function InstanceEditor({
             <div className="field field-wide">
               <span>Fabric Loader</span>
               <div className="row">
-                <select value={loaderVersion} onChange={(e) => setLoaderVersion(e.target.value)}>
-                  {!loaders && <option value={instance.loaderVersion ?? ""}>{instance.loaderVersion ?? "Loading…"}</option>}
-                  {(loaders ?? []).map((l) => (
-                    <option key={l.version} value={l.version}>
-                      {l.version}
-                      {l.stable ? " (stable)" : " (beta)"}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  ariaLabel="Fabric Loader"
+                  value={loaderVersion}
+                  options={
+                    loaders
+                      ? loaders.map((l) => ({ value: l.version, label: l.version, note: l.stable ? "stable" : "beta" }))
+                      : [{ value: instance.loaderVersion ?? "", label: instance.loaderVersion ?? "Loading…" }]
+                  }
+                  onChange={(next) => setLoaderVersion(next)}
+                />
                 <button
                   type="button"
                   className="btn"
