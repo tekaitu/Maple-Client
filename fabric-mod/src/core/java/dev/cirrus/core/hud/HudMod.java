@@ -1,5 +1,6 @@
 package dev.cirrus.core.hud;
 
+import dev.cirrus.core.text.TextStyle;
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.module.CirrusMod;
 import dev.cirrus.core.module.ModContext;
@@ -25,14 +26,20 @@ public abstract class HudMod implements CirrusMod, HudElement {
     public static final List<Setting> APPEARANCE = Collections.unmodifiableList(Arrays.asList(
         Setting.slider("scale", "Scale", "Size of this element on screen.", 100, 50, 200, 10, "%").group("Appearance"),
         Setting.toggle("background", "Background", "Draw a panel behind the element. Off shows plain text.", false).group("Appearance"),
+        HudColors.backgroundSetting(),
         Setting.slider("opacity", "Background opacity", "How solid the background is.", 80, 10, 100, 5, "%").requires("background", "true").group("Appearance"),
         Setting.toggle("border", "Border", "Thin outline around the background.", true).requires("background", "true").group("Appearance"),
         Setting.toggle("shadow", "Text shadow", "Keeps text readable when the background is off.", true).group("Appearance")));
 
     /** The plainest look: just the text, with an optional background and a size. Used by simple counters such as FPS and Ping. */
     public static final List<Setting> SIMPLE = Collections.unmodifiableList(Arrays.asList(
-        Setting.toggle("background", "Background", "Draw a dark panel behind the text.", false).group("Appearance"),
+        Setting.toggle("background", "Background", "Draw a panel behind the text.", false).group("Appearance"),
+        HudColors.backgroundSetting(),
+        Setting.slider("opacity", "Background opacity", "How solid the background is.", 80, 10, 100, 5, "%").requires("background", "true").group("Appearance"),
         Setting.slider("scale", "Scale", "Size of this element on screen.", 100, 50, 200, 10, "%").group("Appearance")));
+
+    /** Format and text colour for text counters such as FPS and Ping; shown under their own "Text" heading before the appearance options. */
+    public static final List<Setting> TEXT = Collections.unmodifiableList(Arrays.asList(FormatTemplate.setting(), HudColors.setting()));
 
     private List<Setting> all;
 
@@ -67,12 +74,44 @@ public abstract class HudMod implements CirrusMod, HudElement {
     protected final boolean borderOn(CirrusConfig c) { return on(c, "background") && (!has("border") || on(c, "border")); }
     /** Simple elements have no shadow option: text gets a shadow when there is no background behind it. */
     protected final boolean shadowOn(CirrusConfig c) { return has("shadow") ? on(c, "shadow") : !on(c, "background"); }
+    /** The chosen text colour, or white for widgets without the option. */
+    /**
+     * Draws an informational line: the template's text in the text colour, the number in {@code valueColor}, and (Maple style) the
+     * widget's name in the accent colour, e.g. a white "[", orange "FPS", then a white number and "]".
+     */
+    protected final void drawInfo(Canvas canvas, int x, int y, CirrusConfig c, ModContext m, String label, String unit, String value, int valueColor) {
+        String tpl = FormatTemplate.template(opt(c, "format"), label, unit);
+        if (!FormatTemplate.valid(tpl)) tpl = FormatTemplate.VALUE;
+        int at = tpl.indexOf(FormatTemplate.VALUE);
+        String pre = tpl.substring(0, at), post = tpl.substring(at + FormatTemplate.VALUE.length());
+        int base = textColor(c), cx = x;
+        boolean shadow = shadowOn(c);
+        int named = FormatTemplate.MAPLE.equals(opt(c, "format")) && !label.isEmpty() ? pre.indexOf(label) : -1;
+        if (named >= 0) {
+            String a = pre.substring(0, named), b = pre.substring(named + label.length());
+            int accent = CirrusTheme.current(c).accent;
+            cx = seg(canvas, m, a, cx, y, base, shadow);
+            cx = seg(canvas, m, label, cx, y, accent, shadow);
+            cx = seg(canvas, m, b, cx, y, base, shadow);
+        } else cx = seg(canvas, m, pre, cx, y, base, shadow);
+        cx = seg(canvas, m, value, cx, y, valueColor, shadow);
+        seg(canvas, m, post, cx, y, base, shadow);
+    }
+
+    private static int seg(Canvas canvas, ModContext m, String s, int x, int y, int color, boolean shadow) {
+        if (s.isEmpty()) return x;
+        canvas.text(s, TextStyle.BODY, x, y, color, shadow);
+        return x + m.text().width(s, TextStyle.BODY);
+    }
+
+    protected final int textColor(CirrusConfig c) { return has("color") ? HudColors.argb(opt(c, "color")) : 0xFFFFFFFF; }
     protected final float scale(CirrusConfig c) { return num(c, "scale") / 100f; }
 
     /** Fill colour for a surface of this element: the theme's HUD panel at the chosen opacity, or fully clear when the background is off. */
     protected final int backgroundColor(CirrusConfig c, CirrusTheme t) {
         if (!backgroundOn(c)) return 0;
-        return Colors.withAlpha(Colors.mix(t.panel, 0xFF000000, 0.15f), Math.round(255 * (has("opacity") ? num(c, "opacity") : 85) / 100f));
+        int rgb = has("bgcolor") ? HudColors.background(opt(c, "bgcolor")) : Colors.mix(t.panel, 0xFF000000, 0.15f);
+        return Colors.withAlpha(rgb, Math.round(255 * (has("opacity") ? num(c, "opacity") : 85) / 100f));
     }
 
     /** Standard element surface honouring the background and border options. */

@@ -34,10 +34,10 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private static final int GRAY = 0xFF8C8C8C, WHITE = 0xFFFFFFFF, GAP = 4;
 
     private record Cell(String header, CirrusMod mod, int col, int y) { }
-    private record Side(ModCategory category, boolean favorites, boolean profiles, String label, int glyph, int count) { }
+    private record Side(ModCategory category, boolean favorites, boolean profiles, boolean appearance, String label, int glyph, int count) { }
 
     private ModCategory category;          // null = all modules
-    private boolean favoritesOnly, profilesPage, dirty = true, cellsDirty = true, resizing;
+    private boolean favoritesOnly, profilesPage, appearancePage, dirty = true, cellsDirty = true, resizing;
     private String query = "";
     private EditBox search;
     private ClickGuiLayout layout;
@@ -50,6 +50,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private CirrusMod selected;
     private ModPane pane;
     private final ProfilesPage profiles;
+    private final AppearancePage appearance = new AppearancePage();
     private String tooltip, pendingModule = "";
     private boolean profileMenu;
     private String toast = "";
@@ -103,10 +104,13 @@ public final class CirrusMenuScreen extends CirrusScreen {
         layout = l;
         var s = l.search;
         search.setX(s.x() + 20);
-        search.setY(s.y() + (s.h() - 12) / 2);
+        // An unbordered EditBox draws its text from its top edge, so the box is as tall as the text and centred in the field.
+        search.setHeight(9);
+        search.setY(s.y() + (s.h() - 9) / 2);
         search.setWidth(Math.max(10, s.w() - 20 - 16));
         if (pane != null) layoutPane();
         profiles.layout(font, l.content.x(), l.content.y(), l.content.w(), l.content.h());
+        appearance.layout(font, l.content.x(), l.content.y(), l.content.w(), l.content.h());
         sideScroll = Math.max(0, Math.min(sideScroll, maxSideScroll()));
         cellsDirty = true;
     }
@@ -114,7 +118,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void layoutPane() { pane.layout(font, layout.pane.x(), layout.pane.y(), layout.pane.w(), layout.pane.h(), true); }
 
     private void syncWidgets() {
-        boolean list = !profilesPage && pane == null;
+        boolean list = !profilesPage && !appearancePage && pane == null;
         search.visible = list; search.active = list;
         var box = profiles.nameBox();
         box.visible = profilesPage; box.active = profilesPage;
@@ -125,16 +129,24 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void select(CirrusMod mod) {
         selected = mod;
         profilesPage = false;
+        appearancePage = false;
         pane = new ModPane(mod, () -> minecraft.setScreen(new HudEditorScreen(this, mod.id())), this::closePane);
         layoutPane();
         syncWidgets();
     }
 
+    /** Opens the Appearance page (used by the in-game check). */
+    public void showAppearance() {
+        pane = null; selected = null; profilesPage = false; appearancePage = true;
+        appearance.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h());
+        syncWidgets();
+    }
+
     private void closePane() { pane = null; syncWidgets(); }
 
-    private void openProfiles() { pane = null; selected = null; profilesPage = true; profiles.refresh(); profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); }
+    private void openProfiles() { pane = null; selected = null; appearancePage = false; profilesPage = true; profiles.refresh(); profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); }
 
-    private boolean listVisible() { return !profilesPage && pane == null; }
+    private boolean listVisible() { return !profilesPage && !appearancePage && pane == null; }
 
     // ---- data --------------------------------------------------------------------------------------------------------
 
@@ -186,13 +198,14 @@ public final class CirrusMenuScreen extends CirrusScreen {
         List<Side> out = new ArrayList<>();
         int fav = 0;
         for (CirrusMod m : ModRegistry.all()) if (m.favorite(cfg)) fav++;
-        out.add(new Side(null, false, false, "All", Icons.GRID, ModRegistry.all().size()));
-        out.add(new Side(null, true, false, "Favorites", Icons.STAR, fav));
-        out.add(new Side(null, false, true, "Profiles", Icons.BOX, -1));
+        out.add(new Side(null, false, false, false, "All", Icons.GRID, ModRegistry.all().size()));
+        out.add(new Side(null, true, false, false, "Favorites", Icons.STAR, fav));
+        out.add(new Side(null, false, true, false, "Profiles", Icons.BOX, -1));
+        out.add(new Side(null, false, false, true, "Appearance", Icons.SETTINGS, -1));
         for (ModCategory c : ModCategory.values()) {
             int n = 0;
             for (CirrusMod m : ModRegistry.all()) if (m.category() == c) n++;
-            if (n > 0) out.add(new Side(c, false, false, c.label, c.glyph, n));
+            if (n > 0) out.add(new Side(c, false, false, false, c.label, c.glyph, n));
         }
         return out;
     }
@@ -200,17 +213,20 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private int sideItemH() { return layout.sidebar.h() >= 200 ? 22 : 18; }
     private int sideContentH() { return sides().size() * (sideItemH() + 2) + 18; }
     private int maxSideScroll() { return Math.max(0, sideContentH() - (layout.sidebar.h() - 8)); }
-    private int sideY(int index, int count) { return layout.sidebar.y() + 6 + index * (sideItemH() + 2) + (index >= 2 ? 6 : 0) + (index >= 3 ? 6 : 0) - sideScroll; }
+    private int sideY(int index, int count) { return layout.sidebar.y() + 6 + index * (sideItemH() + 2) + (index >= 2 ? 6 : 0) + (index >= 4 ? 6 : 0) - sideScroll; }
 
     private boolean sideSelected(Side s) {
         if (s.profiles()) return profilesPage;
-        if (profilesPage || searching() || pane != null) return false;
+        if (s.appearance()) return appearancePage;
+        if (profilesPage || appearancePage || searching() || pane != null) return false;
         return s.favorites() ? favoritesOnly : (!favoritesOnly && s.category() == category);
     }
 
     private void setView(Side s) {
         pane = null; selected = null;
         profilesPage = s.profiles();
+        appearancePage = s.appearance();
+        if (appearancePage) { appearance.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); return; }
         if (profilesPage) { profiles.refresh(); profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); return; }
         category = s.category(); favoritesOnly = s.favorites();
         query = ""; search.setValue("");
@@ -245,6 +261,9 @@ public final class CirrusMenuScreen extends CirrusScreen {
         if (profilesPage) {
             profiles.render(g, mx, my, t);
             if (layout.content.contains(mx, my)) tooltip = profiles.tooltip(mx, my);
+        } else if (appearancePage) {
+            appearance.render(g, mx, my, t);
+            if (layout.content.contains(mx, my)) tooltip = appearance.tooltip(mx, my);
         } else if (pane != null) {
             pane.render(g, mx, my, dt, t);
             if (pane.contains(mx, my)) tooltip = pane.tooltip(mx, my);
@@ -267,8 +286,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
 
     private void iconButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? 0xFF141414 : 0xFF000000);
-        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, hover ? WHITE : t.border);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
         Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, WHITE);
         if (hover) tooltip = tip;
     }
@@ -276,7 +294,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void drawHeader(GuiGraphics g, int mx, int my, CirrusTheme t) {
         var s = layout.search;
         boolean focus = search != null && search.isFocused();
-        CirrusUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, 0xFF000000, focus ? WHITE : t.border);
+        CirrusUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, dev.cirrus.client.ui.Look.FIELD, focus ? Gfx.withAlpha(t.accent, 0xB0) : 0);
         Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? WHITE : t.muted);
         if (searching()) {
             boolean hover = clearRect().contains(mx, my);
@@ -302,8 +320,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
 
     private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? 0xFF141414 : 0xFF000000);
-        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, hover ? WHITE : t.border);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
         if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, WHITE);
         else {
             Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 12) / 2, 12, WHITE);
@@ -320,18 +337,19 @@ public final class CirrusMenuScreen extends CirrusScreen {
         for (int i = 0; i < sides.size(); i++) {
             Side s = sides.get(i);
             int y = sideY(i, sides.size());
-            if (i == 2 || i == 3) McCanvas.of(g).fill(sb.x() + 10, y - 5, sb.right() - 10, y - 4, t.border);
+            if (i == 2 || i == 4) McCanvas.of(g).fill(sb.x() + 10, y - 5, sb.right() - 10, y - 4, t.border);
             int x = sb.x() + 6, w = sb.w() - 12;
             boolean on = sideSelected(s), hover = mx >= x && mx < x + w && my >= y && my < y + ih && sb.contains(mx, my);
-            Gfx.fillRound(g, x, y, w, ih, 6, on ? WHITE : (hover ? 0xFF141414 : 0xFF000000));
-            int fg = on ? 0xFF000000 : (hover ? WHITE : t.muted);
+            if (on || hover) Gfx.fillRound(g, x, y, w, ih, 6, on ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
+            if (on) Gfx.fillRound(g, x, y + 5, 2, ih - 10, 1, t.accent);
+            int fg = on || hover ? WHITE : t.muted;
             if (layout.rail) {
                 Glyphs.draw(g, s.glyph(), x + (w - 12) / 2, y + (ih - 12) / 2, 12, fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
                 Glyphs.draw(g, s.glyph(), x + 6, y + (ih - 12) / 2, 12, fg);
                 CirrusUi.smallText(g, font, s.label(), x + 23, y + (ih - CirrusUi.LINE) / 2, fg, false);
-                if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, on ? 0xFF000000 : GRAY);
+                if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, GRAY);
             }
         }
         McCanvas.of(g).popClip();
@@ -368,8 +386,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h && layout.list.contains(mx, my);
         float prog = Anim.approach(switches.getOrDefault(m.id(), on ? 1f : 0f), on ? 1f : 0f, dt, 14f);
         switches.put(m.id(), prog);
-        Gfx.fillRound(g, x, y, w, h, 8, hover ? 0xFF0F0F0F : 0xFF000000);
-        Gfx.strokeRound(g, x, y, w, h, 8, 0.5f, sel ? WHITE : (hover ? 0xFF5A5A5A : t.border));
+        Gfx.fillRound(g, x, y, w, h, 8, sel || hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
         int tile = h >= 34 ? 22 : 18;
         ModTile.draw(g, m, on, x + 6, y + (h - tile) / 2, tile);
         int tx = x + 6 + tile + 8;
@@ -422,14 +439,13 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void drawProfileMenu(GuiGraphics g, int mx, int my, CirrusTheme t) {
         List<PItem> items = profileItems();
         var r = profilePopup(items.size());
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0xFF000000);
-        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0.5f, 0xFF6A6A6A);
+        CirrusUi.popup(g, r.x(), r.y(), r.w(), r.h(), 8, t);
         for (int i = 0; i < items.size(); i++) {
             PItem it = items.get(i);
             int y = r.y() + 4 + i * P_ROW;
             boolean hover = mx >= r.x() + 4 && mx < r.right() - 4 && my >= y && my < y + P_ROW;
             if (it.kind() != P_LOAD && i > 0 && items.get(i - 1).kind() == P_LOAD) McCanvas.of(g).fill(r.x() + 8, y - 1, r.right() - 8, y, t.border);
-            if (hover) Gfx.fillRound(g, r.x() + 4, y, r.w() - 8, P_ROW, 5, 0xFF1A1A1A);
+            if (hover) Gfx.fillRound(g, r.x() + 4, y, r.w() - 8, P_ROW, 5, dev.cirrus.client.ui.Look.SURFACE_HOVER);
             if (it.kind() == P_LOAD) {
                 if (it.active()) Glyphs.draw(g, Icons.CHECK, r.x() + 9, y + (P_ROW - 10) / 2, 10, WHITE);
             } else Glyphs.draw(g, it.glyph(), r.x() + 9, y + (P_ROW - 10) / 2, 10, t.muted);
@@ -461,8 +477,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
             int tw = CirrusUi.smallWidth(font, text) + 20, th = 20;
             int tx = layout.window.x() + (layout.window.w() - tw) / 2, ty = layout.window.bottom() - th - 14;
             float a = Math.min(1f, left / 400f);
-            Gfx.fillRound(g, tx, ty, tw, th, 10, Gfx.withAlpha(0xFF000000, Math.round(255 * a)));
-            Gfx.strokeRound(g, tx, ty, tw, th, 10, 0.5f, Gfx.withAlpha(WHITE, Math.round(255 * a)));
+            Gfx.fillRound(g, tx, ty, tw, th, 10, Gfx.scaleAlpha(t.popup, a));
             CirrusUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - CirrusUi.LINE) / 2, Gfx.withAlpha(WHITE, Math.round(255 * a)));
         }
         if (tooltip == null || tooltip.isEmpty()) return;
@@ -474,8 +489,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
         int bx = mx + 10, by = my + 12;
         if (bx + bw > width - 2) bx = Math.max(2, mx - bw - 6);
         if (by + bh > height - 2) by = Math.max(2, my - bh - 6);
-        Gfx.fillRound(g, bx, by, bw, bh, 5, 0xFF000000);
-        Gfx.strokeRound(g, bx, by, bw, bh, 5, 0.5f, 0xFF6A6A6A);
+        CirrusUi.popup(g, bx, by, bw, bh, 5, t);
         for (int i = 0; i < lines.size(); i++) CirrusUi.smallText(g, font, lines.get(i), bx + 6, by + 4 + i * 10, WHITE, false);
     }
 
@@ -503,6 +517,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
             return true;
         }
         if (profilesPage) { profiles.nameBox().setFocused(false); return profiles.mouseClicked(mx, my); }
+        if (appearancePage) return appearance.mouseClicked(mx, my, event.button());
         if (pane != null) return pane.mouseClicked(mx, my, event.button());
         if (layout.hudButton.contains(mx, my)) { minecraft.setScreen(new HudEditorScreen(this, "")); return true; }
         if (layout.profileButton.contains(mx, my)) { profiles.refresh(); profileMenu = true; return true; }
@@ -533,12 +548,14 @@ public final class CirrusMenuScreen extends CirrusScreen {
             prefW = layout.window.w(); prefH = layout.window.h();   // keep the stored size equal to what the layout allowed
             return true;
         }
+        if (appearancePage && appearance.mouseDragged(event.x())) return true;
         if (pane != null && pane.mouseDragged(event.x())) return true;
         return super.onMouseDragged(event, dx, dy);
     }
 
     @Override protected boolean onMouseReleased(MouseButtonEvent event) {
         if (resizing) { resizing = false; saveSize(); }
+        if (appearancePage) appearance.mouseReleased();
         if (pane != null) pane.mouseReleased();
         return super.onMouseReleased(event);
     }
@@ -548,6 +565,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     @Override protected boolean onMouseScrolled(double x, double y, double h, double v) {
         if (layout.sidebar.contains(x, y)) { sideScroll = Math.max(0, Math.min(maxSideScroll(), sideScroll - (int) (v * 20))); return true; }
         if (profilesPage) return profiles.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
+        if (appearancePage) return appearance.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
         if (pane != null) { if (pane.mouseScrolled(x, y, v)) return true; }
         else if (layout.list.contains(x, y)) { scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) (v * (rowH() + GAP) * 1.5))); return true; }
         return super.onMouseScrolled(x, y, h, v);
@@ -566,8 +584,10 @@ public final class CirrusMenuScreen extends CirrusScreen {
             if (typing) { search.setFocused(false); nameBox.setFocused(false); return true; }
             if (pane != null) { closePane(); return true; }
             if (profilesPage) { profilesPage = false; syncWidgets(); return true; }
+            if (appearancePage) { appearancePage = false; syncWidgets(); return true; }
         }
         if (!typing) {
+            if (appearancePage && appearance.keyPressed(key)) return true;
             if (pane != null && pane.focused() && pane.keyPressed(key)) return true;
             if (listVisible() && (key == Keys.UP || key == Keys.DOWN)) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
             if (listVisible() && selected != null && key == Keys.ENTER && selected.available()) {

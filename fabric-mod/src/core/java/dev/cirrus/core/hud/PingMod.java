@@ -15,14 +15,27 @@ import java.util.List;
 public final class PingMod extends HudMod {
     /** Shown in menus and the HUD editor, where there is no world to measure. */
     static final int SAMPLE = 42;
+    private final FormatTemplate.Cache text = new FormatTemplate.Cache();
 
     public String id() { return "ping"; }
     public String name() { return "Ping"; }
     public String description() { return "Shows your latency to the server as plain text."; }
     public ModCategory category() { return ModCategory.HUD; }
     @Override public int icon() { return Icons.SIGNAL; }
+    private static final List<Setting> OWN = java.util.Collections.unmodifiableList(java.util.Arrays.asList(FormatTemplate.setting(FormatTemplate.MAPLE), HudColors.setting(),
+        Setting.toggle("latencycolor", "Colour by latency", "Green when low, yellow, orange, red when high.", true).group("Text")));
+    @Override protected List<Setting> featureSettings() { return OWN; }
+
+    /** Green under 60 ms, yellow under 120, orange under 200, red above. An unknown ping is shown in the normal text colour. */
+    public static int latencyColor(int ms) {
+        if (ms < 0) return 0;
+        if (ms < 60) return 0xFF5BE37D;
+        if (ms < 120) return 0xFFFFE45C;
+        if (ms < 200) return 0xFFFF9A3C;
+        return 0xFFFF5C5C;
+    }
     @Override protected List<Setting> appearance() { return SIMPLE; }
-    @Override protected int baseWidth(ModContext m) { return m.text().width("Ping: 000 ms", TextStyle.BODY) + 10; }
+    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "Ping", "ms"), "000"), TextStyle.BODY) + 10; }
     @Override protected int baseHeight(ModContext m) { return 16; }
     @Override public int defaultX() { return 84; }
     @Override public int defaultY(int screenHeight) { return 8; }
@@ -31,6 +44,7 @@ public final class PingMod extends HudMod {
         CirrusConfig c = m.config();
         int ping = m.inWorld() ? m.pingMillis() : SAMPLE;
         surface(canvas, x, y, baseWidth(m), 16, 6, c, CirrusTheme.current(c));
-        canvas.text("Ping: " + (ping < 0 ? "--" : ping + " ms"), TextStyle.BODY, x + 5, y + 3, 0xFFFFFFFF, shadowOn(c));
+        int vc = on(c, "latencycolor") && ping >= 0 ? latencyColor(ping) : textColor(c);
+        drawInfo(canvas, x + 5, y + 3, c, m, "Ping", "ms", ping < 0 ? "--" : Integer.toString(ping), vc);
     }
 }
