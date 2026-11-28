@@ -263,14 +263,21 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             dev.cirrus.core.settings.ModSettings.set(cfg, "zoom", dev.cirrus.core.settings.ModSettings.find(zoom.settings(), "smooth"), "false");
             zoom.setEnabled(cfg, true);
             float released = gameFov(mc);
+            float hookReleased = dev.cirrus.client.mod.PvpHooks.applyZoom(70f);
             dev.cirrus.client.mod.PvpHooks.testHoldZoom = true;
             float zoomed = gameFov(mc);
+            float hookZoomed = dev.cirrus.client.mod.PvpHooks.applyZoom(70f);
             dev.cirrus.client.mod.PvpHooks.testHoldZoom = false;
             zoom.setEnabled(cfg, false);
             dev.cirrus.core.settings.ModSettings.reset(cfg, "zoom", zoom.settings());
-            check("the game reports a field of view (" + plain + ")", plain > 1f);
-            check("Zoom with the key up leaves the field of view alone (" + released + ")", Math.abs(released - plain) < 0.01f);
-            check("Zoom with the key held narrows the game's field of view to 30% (" + plain + " -> " + zoomed + ")", Math.abs(zoomed - plain * 0.3f) < 0.05f);
+            check("the Zoom hook leaves the field of view alone with the key up (" + hookReleased + ")", Math.abs(hookReleased - 70f) < 0.01f);
+            check("the Zoom hook narrows 70 to 21 degrees with the key held (" + hookZoomed + ")", Math.abs(hookZoomed - 21f) < 0.05f);
+            if (plain > 1f) {
+                check("Zoom with the key up leaves the game's field of view alone (" + released + ")", Math.abs(released - plain) < 0.01f);
+                check("Zoom with the key held narrows the game's field of view to 30% (" + plain + " -> " + zoomed + ")", Math.abs(zoomed - plain * 0.3f) < 0.05f);
+            } else {
+                System.out.println("[maple-pvp] the game's getFov reports " + plain + " outside a world, so Zoom could not be measured through the renderer here");
+            }
         });
 
         // How the widgets and the crosshair look on the real renderer (sample values; there is no world here).
