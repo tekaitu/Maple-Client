@@ -50,7 +50,7 @@ public final class Setting {
 
     public Setting group(String name) { return new Setting(key, label, hint, name, kind, def, choices, min, max, step, unit, requiresKey, requiresValue); }
 
-    /** Enabled only while the option {@code otherKey} (same feature) has {@code value}. */
+    /** Enabled only while the option {@code otherKey} (same feature) has {@code value}; a value starting with "!" means "has any other value". */
     public Setting requires(String otherKey, String value) { return new Setting(key, label, hint, group, kind, def, choices, min, max, step, unit, otherKey, value); }
 
     public String key() { return key; }
@@ -85,7 +85,9 @@ public final class Setting {
 
     /** True when the dependency (if any) holds; {@code read} returns the normalized current value of another option by key. */
     public boolean active(UnaryOperator<String> read) {
-        return requiresKey == null || requiresValue.equals(read.apply(requiresKey));
+        if (requiresKey == null) return true;
+        String now = read.apply(requiresKey);
+        return requiresValue.startsWith("!") ? !requiresValue.substring(1).equals(now) : requiresValue.equals(now);
     }
 
     /** The value after one step in {@code direction} (+1 / -1). Toggles flip, choices wrap around, sliders stop at their ends. */
