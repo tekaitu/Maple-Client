@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-/// The Cirrus Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
+/// The Maple Client Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
 /// Set CIRRUS_MOD_JAR to point at a specific jar; otherwise fabric-mod/build/libs is searched.
 /// Without a jar the launcher still builds (development), and simply has no mod to install.
 fn main() {
@@ -14,11 +14,11 @@ fn main() {
         .or_else(|| find_in_libs(&manifest.join("../fabric-mod/build/libs")));
     match source {
         Some(path) if path.is_file() => {
-            println!("cargo:warning=Embedding the Cirrus Fabric mod: {}", path.display());
+            println!("cargo:warning=Embedding the Maple Client Fabric mod: {}", path.display());
             std::fs::copy(&path, &out).expect("copy the Cirrus mod jar");
         }
         _ => {
-            println!("cargo:warning=No Cirrus Fabric mod jar found; this build will not install the mod.");
+            println!("cargo:warning=No Maple Client Fabric mod jar found; this build will not install the mod.");
             std::fs::write(&out, []).expect("write placeholder");
         }
     }
@@ -32,7 +32,7 @@ fn find_in_libs(dir: &Path) -> Option<PathBuf> {
         .map(|e| e.path())
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            name.starts_with("cirrus-fabric-") && name.ends_with(".jar") && !name.contains("-sources") && !name.contains("-dev")
+            (name.starts_with("maple-client-fabric-") || name.starts_with("cirrus-fabric-")) && name.ends_with(".jar") && !name.contains("-sources") && !name.contains("-dev")
         })
         .collect();
     jars.sort();

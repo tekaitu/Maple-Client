@@ -6,4 +6,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'cirrus-fabric-mod'
+rootProject.name = 'maple-client-fabric'

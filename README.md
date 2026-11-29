@@ -32,14 +32,14 @@ npm test                 # unit + component tests (Vitest, jsdom)
 npm run build            # builds the frontend into dist/
 cd src-tauri; cargo test --lib; cd ..   # Rust unit tests
 npx tauri dev            # run the app
-npx tauri build --no-bundle   # produces src-tauri/target/release/cirrus-client.exe
+npx tauri build --no-bundle   # produces src-tauri/target/release/maple-client.exe
 ```
 
 The Fabric companion requires JDK 21 or newer. From `fabric-mod`, build it with `./gradlew.bat build`; see [fabric-mod/README.md](fabric-mod/README.md).
 
 ## Continuous integration
 
-`.github/workflows/build-windows.yml` runs on `windows-latest` for pushes to `main`, pull requests and manual runs (`workflow_dispatch`). It type-checks, runs the frontend (Vitest) and Rust tests, builds the executable, verifies it exists and is non-empty, then uploads it as the workflow artifact **CirrusClient-windows-exe** (kept 14 days). Nothing is published as a Release automatically, and `.exe` files are never committed.
+`.github/workflows/build-windows.yml` runs on `windows-latest` for pushes to `main`, pull requests and manual runs (`workflow_dispatch`). It type-checks, runs the frontend (Vitest) and Rust tests, builds the executable, verifies it exists and is non-empty, then uploads it as the workflow artifact **MapleClient-windows-exe** (contains `Maple Client.exe`) (kept 14 days). Nothing is published as a Release automatically, and `.exe` files are never committed.
 
 The workflow also uploads a `generated-lockfiles` artifact. No lockfiles are committed yet because they could not be generated in the environment where this skeleton was written. Commit them from that artifact so builds become reproducible, then switch the workflow to `npm ci`.
 
