@@ -112,6 +112,10 @@ public final class SettingsPanel {
                 Gfx.strokeRound(g, px, cy - 9, pillW, 18, 5, 0.5f, t.border);
                 CirrusUi.centered(g, font, CirrusUi.fitBody(font, s.display(v), pillW - 8), px + pillW / 2, cy - CirrusUi.LINE / 2, textColor);
             }
+            case COLOR -> {
+                int fw = stacked ? r - x - 8 : 92, fx = r - fw - 4;
+                ColorField.draw(g, font, v, fx, cy, fw, mx >= fx && mx < fx + fw && my >= cy - 9 && my < cy + 9, t, active);
+            }
             case SLIDER -> {
                 int tx = trackX() + (stacked ? 4 : 0), tw = trackW();
                 double f = s.fraction(v);
@@ -144,6 +148,10 @@ public final class SettingsPanel {
         selected = i;
         if (!active(s)) return true;
         if (s.kind() == Setting.Kind.SLIDER) { dragging = s; slideTo(s, mx); }
+        else if (s.kind() == Setting.Kind.COLOR) {
+            Minecraft mc = Minecraft.getInstance();
+            mc.setScreen(new dev.cirrus.client.ColorPickerScreen(mc.screen, s.label(), value(s), s.defaultValue(), hexValue -> set(s, hexValue)));
+        }
         else set(s, s.step(value(s), button == 1 ? -1 : 1));
         return true;
     }

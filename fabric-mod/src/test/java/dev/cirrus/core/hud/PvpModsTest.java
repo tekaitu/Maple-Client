@@ -6,6 +6,7 @@ import dev.cirrus.core.module.CirrusMod;
 import dev.cirrus.core.module.EffectInfo;
 import dev.cirrus.core.module.ModRegistry;
 import dev.cirrus.core.pvp.*;
+import dev.cirrus.core.settings.ColorValue;
 import dev.cirrus.core.settings.ModSettings;
 import dev.cirrus.core.settings.Setting;
 import org.junit.jupiter.api.AfterEach;
@@ -114,6 +115,10 @@ class PvpModsTest {
         ctx.effects.clear();
         assertTrue(m.shown(ctx).isEmpty());
         assertTrue(m.height() > 0, "an empty list still has a size so it can be moved in the editor");
+        ctx.editing = true;
+        assertEquals(3, m.shown(ctx).size(), "examples while arranging widgets in a world with no effects");
+        assertEquals("speed", m.shown(ctx).get(0).sprite());
+        ctx.editing = false;
         ctx.inWorld = false;
         assertEquals(3, m.shown(ctx).size(), "sample effects in menus");
     }
@@ -129,7 +134,7 @@ class PvpModsTest {
         TestContext.Rec rec = new TestContext.Rec();
         ctx.fps = 144;
         fps.render(rec, 0, 0, 0, ctx);
-        assertEquals("[FPS 144]", rec.line());
+        assertEquals("FPS : 144", rec.line());
         assertEquals(dev.cirrus.core.theme.CirrusTheme.current(ctx.config()).accent, (int) rec.textColors.get(rec.texts.indexOf("FPS")), "the name uses the accent colour");
         assertEquals(0xFFFFFFFF, (int) rec.textColors.get(rec.texts.indexOf("144")), "the number is white");
     }
@@ -147,6 +152,60 @@ class PvpModsTest {
     }
 
     // ---- Crosshair ------------------------------------------------------------------------------------------------------------
+
+    @Test void hitColorStartsExactlyLikeTheGamesOwnFlashAndFollowsTheSettings() {
+        HitColorMod m = new HitColorMod();
+        CirrusConfig c = ctx.config();
+        assertEquals(HitColorMod.vanillaArgb(), m.argb(c), "defaults equal the game's red at 70%");
+        List<Setting> s = m.settings();
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "color"), "#5AA9FF");
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "opacity"), "100");
+        assertEquals(0xFF5AA9FF, m.argb(c));
+        assertFalse(m.defaultEnabled());
+    }
+
+    @Test void crosshairStartsAsAThinWhitePlusLikeTheGamesOwn() {
+        CirrusConfig c = ctx.config();
+        TestContext.Rec r = new TestContext.Rec();
+        CrosshairMod.draw(r, 100, 100, c);
+        assertEquals(4, r.fills, "four arms and no outline by default");
+        List<Setting> s = new CrosshairMod().settings();
+        assertEquals("false", ModSettings.get(c, "crosshair", s, "outline"));
+        assertEquals("0", ModSettings.get(c, "crosshair", s, "gap"));
+        assertEquals("1", ModSettings.get(c, "crosshair", s, "thickness"));
+        assertEquals("#FFFFFF", ModSettings.get(c, "crosshair", s, "color"));
+    }
+
+    @Test void colourOptionsAreFreeAndOldNamesStillWork() {
+        Setting text = HudColors.setting();
+        assertEquals(Setting.Kind.COLOR, text.kind());
+        assertEquals("#FFFFFF", text.normalize(null));
+        assertEquals("#12AB9F", text.normalize("#12ab9f"), "any hex colour is kept, upper-cased");
+        assertEquals("#FF5A5A", text.normalize("Red"), "an old colour name becomes its hex value");
+        assertEquals("#FFFFFF", text.normalize("not a colour"), "garbage falls back to the default");
+        assertEquals("#000000", HudColors.backgroundSetting().normalize("Black"));
+        assertEquals(0xFF12AB9F, HudColors.argb("#12AB9F"));
+        assertEquals(0xFF1B1E24, HudColors.background("Graphite"));
+    }
+
+    @Test void hsvRoundTripsAndKnowsThePrimaries() {
+        assertEquals(0xFF0000, ColorValue.fromHsv(0, 1, 1));
+        assertEquals(0x00FF00, ColorValue.fromHsv(120, 1, 1));
+        assertEquals(0x0000FF, ColorValue.fromHsv(240, 1, 1));
+        assertEquals(0xFFFFFF, ColorValue.fromHsv(0, 0, 1));
+        for (int rgb : new int[] {0xE25303, 0x12AB9F, 0x808080, 0x010203, 0xFEDCBA}) {
+            float[] h = ColorValue.toHsv(rgb);
+            int back = ColorValue.fromHsv(h[0], h[1], h[2]);
+            for (int sh = 0; sh <= 16; sh += 8) assertTrue(Math.abs(((back >> sh) & 0xFF) - ((rgb >> sh) & 0xFF)) <= 1, "round trip of " + Integer.toHexString(rgb));
+        }
+        assertEquals("#00000A", ColorValue.hex(10));
+    }
+
+    @Test void keystrokesOffersStyleAndPressedColour() {
+        List<Setting> s = new KeystrokesMod().settings();
+        assertEquals("Modern", ModSettings.get(ctx.config(), "keystrokes", s, "style"));
+        assertEquals("#FFFFFF", ModSettings.get(ctx.config(), "keystrokes", s, "pressed"));
+    }
 
     @Test void crosshairDrawsFourArmsAndACentreDotAsChosen() {
         CirrusConfig c = ctx.config();
@@ -217,7 +276,7 @@ class PvpModsTest {
 
     @Test void everyPvpModuleIsAvailableOffByDefaultAndHasAUniqueId() {
         List<CirrusMod> all = Arrays.<CirrusMod>asList(new CpsMod(), new CoordinatesMod(), new PotionEffectsMod(), new CrosshairMod(), new ZoomMod(),
-            new DamageTiltMod(), new LowFireMod(), new RawInputMod(), new ToggleSprintMod(), new HitboxesMod());
+            new HitColorMod(), new LowFireMod(), new RawInputMod(), new ToggleSprintMod(), new HitboxesMod());
         java.util.Set<String> ids = new java.util.HashSet<String>();
         for (CirrusMod m : all) {
             assertTrue(ids.add(m.id()), "duplicate " + m.id());

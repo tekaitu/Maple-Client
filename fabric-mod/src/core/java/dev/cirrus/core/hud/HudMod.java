@@ -38,6 +38,12 @@ public abstract class HudMod implements CirrusMod, HudElement {
         Setting.slider("opacity", "Background opacity", "How solid the background is.", 80, 10, 100, 5, "%").requires("background", "true").group("Appearance"),
         Setting.slider("scale", "Scale", "Size of this element on screen.", 100, 50, 200, 10, "%").group("Appearance")));
 
+    /** The colour of the word in front of a number ("FPS : 234"), the Maple orange unless changed. Only used by the Maple format. */
+    public static Setting labelColor() {
+        return Setting.color("labelcolor", "Label colour", "Colour of the word (FPS, Ping). Used by the \"Maple\" format.", dev.cirrus.core.settings.ColorValue.hex(dev.cirrus.core.theme.Brand.MAIN))
+            .requires("format", FormatTemplate.MAPLE).group("Text");
+    }
+
     /** Format and text colour for text counters such as FPS and Ping; shown under their own "Text" heading before the appearance options. */
     public static final List<Setting> TEXT = Collections.unmodifiableList(Arrays.asList(FormatTemplate.setting(), HudColors.setting()));
 
@@ -77,7 +83,7 @@ public abstract class HudMod implements CirrusMod, HudElement {
     /** The chosen text colour, or white for widgets without the option. */
     /**
      * Draws an informational line: the template's text in the text colour, the number in {@code valueColor}, and (Maple style) the
-     * widget's name in the accent colour, e.g. a white "[", orange "FPS", then a white number and "]".
+     * widget's name in its own colour ("Label colour"), e.g. an orange "FPS", then " : " and a white number.
      */
     protected final void drawInfo(Canvas canvas, int x, int y, CirrusConfig c, ModContext m, String label, String unit, String value, int valueColor) {
         String tpl = FormatTemplate.template(opt(c, "format"), label, unit);
@@ -89,7 +95,7 @@ public abstract class HudMod implements CirrusMod, HudElement {
         int named = FormatTemplate.MAPLE.equals(opt(c, "format")) && !label.isEmpty() ? pre.indexOf(label) : -1;
         if (named >= 0) {
             String a = pre.substring(0, named), b = pre.substring(named + label.length());
-            int accent = CirrusTheme.current(c).accent;
+            int accent = has("labelcolor") ? HudColors.argb(opt(c, "labelcolor")) : CirrusTheme.current(c).accent;
             cx = seg(canvas, m, a, cx, y, base, shadow);
             cx = seg(canvas, m, label, cx, y, accent, shadow);
             cx = seg(canvas, m, b, cx, y, base, shadow);

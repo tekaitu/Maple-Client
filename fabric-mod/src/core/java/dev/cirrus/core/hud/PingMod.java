@@ -22,7 +22,8 @@ public final class PingMod extends HudMod {
     public String description() { return "Shows your latency to the server as plain text."; }
     public ModCategory category() { return ModCategory.HUD; }
     @Override public int icon() { return Icons.SIGNAL; }
-    private static final List<Setting> OWN = java.util.Collections.unmodifiableList(java.util.Arrays.asList(FormatTemplate.setting(FormatTemplate.MAPLE), HudColors.setting(),
+    private static final Setting LABEL_COLOR = HudMod.labelColor();
+    private static final List<Setting> OWN = java.util.Collections.unmodifiableList(java.util.Arrays.asList(FormatTemplate.setting(FormatTemplate.MAPLE), LABEL_COLOR, HudColors.setting("Number colour", "Colour of the number and the rest of the text.").group("Text"),
         Setting.toggle("latencycolor", "Colour by latency", "Green when low, yellow, orange, red when high.", true).group("Text")));
     @Override protected List<Setting> featureSettings() { return OWN; }
 

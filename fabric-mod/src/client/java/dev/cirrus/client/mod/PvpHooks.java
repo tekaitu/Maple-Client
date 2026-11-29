@@ -7,7 +7,7 @@ import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.module.CirrusMod;
 import dev.cirrus.core.module.ModRegistry;
 import dev.cirrus.core.pvp.CrosshairMod;
-import dev.cirrus.core.pvp.DamageTiltMod;
+import dev.cirrus.core.pvp.HitColorMod;
 import dev.cirrus.core.pvp.HitboxesMod;
 import dev.cirrus.core.pvp.LowFireMod;
 import dev.cirrus.core.pvp.RawInputMod;
@@ -30,7 +30,7 @@ import java.lang.reflect.Field;
  */
 public final class PvpHooks {
     public static final ZoomMod ZOOM = new ZoomMod();
-    public static final DamageTiltMod TILT = new DamageTiltMod();
+    public static final HitColorMod HIT_COLOR = new HitColorMod();
     public static final LowFireMod LOW_FIRE = new LowFireMod();
     public static final CrosshairMod CROSSHAIR = new CrosshairMod();
     public static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
@@ -38,6 +38,8 @@ public final class PvpHooks {
     public static final HitboxesMod HITBOXES = new HitboxesMod();
 
     private static KeyMapping zoomKey;
+    /** Lets the in-game check hold the zoom key without a keyboard. Never set by the game itself. */
+    public static volatile boolean testHoldZoom;
     private static final Anim.Clock CLOCK = new Anim.Clock();
     private static boolean fireShifted;
 
@@ -48,7 +50,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static CirrusMod[] modules() { return new CirrusMod[] {ZOOM, TILT, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES}; }
+    public static CirrusMod[] modules() { return new CirrusMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES}; }
 
     private static CirrusConfig cfg() { return ClientModContext.INSTANCE.config(); }
     private static boolean on(CirrusMod m) { return m.enabled(cfg()); }
@@ -66,11 +68,9 @@ public final class PvpHooks {
     public static float applyZoom(float fov) {
         if (!on(ZOOM)) { if (ZOOM.state.active()) ZOOM.state.reset(); return fov; }
         Minecraft mc = Minecraft.getInstance();
-        boolean held = zoomKey != null && zoomKey.isDown() && mc.screen == null;
+        boolean held = testHoldZoom || (zoomKey != null && zoomKey.isDown() && mc.screen == null);
         return fov * ZOOM.state.update(held, ZOOM.target(cfg()), ZOOM.smooth(cfg()), CLOCK.tick());
     }
-
-    public static boolean removeDamageTilt() { return on(TILT); }
 
     /** Called when the fire overlay starts drawing; returns how far to move it down, or 0 when the module is off. */
     public static float fireOffset() {
@@ -80,9 +80,30 @@ public final class PvpHooks {
 
     public static boolean fireWasShifted() { boolean s = fireShifted; fireShifted = false; return s; }
 
-    /** Draws the custom crosshair and returns true when it replaced the vanilla one. */
+    private static final Identifier CROSSHAIR_SPRITE = Identifier.fromNamespaceAndPath("minecraft", "hud/crosshair");
+
+    /**
+     * The game's crosshair sprite call, with the Custom Crosshair's colour, opacity and size applied when its Native shape is chosen.
+     * It is the game's own sprite through the game's own call, so it keeps the game's quality; every other sprite passes through.
+     */
+    public static void blitCrosshair(GuiGraphics g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
+        if (!on(CROSSHAIR) || !CrosshairMod.isNative(cfg()) || !CROSSHAIR_SPRITE.equals(sprite)) { g.blitSprite(pipeline, sprite, x, y, w, h); return; }
+        CirrusConfig c = cfg();
+        int s = Math.max(1, Math.round(w * CrosshairMod.nativeScale(c)));
+        int nx = x + (w - s) / 2, ny = y + (h - s) / 2;
+        g.blitSprite(CrosshairMod.nativeBlend(c) ? pipeline : net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, nx, ny, s, s, CrosshairMod.argb(c));
+    }
+
+    /** The native crosshair as the settings preview shows it (plain colour: the preview has no scene to invert). */
+    public static void drawNativePreview(GuiGraphics g, int cx, int cy) {
+        CirrusConfig c = cfg();
+        int s = Math.max(1, Math.round(15 * CrosshairMod.nativeScale(c)));
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CROSSHAIR_SPRITE, cx - s / 2, cy - s / 2, s, s, CrosshairMod.argb(c));
+    }
+
+    /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */
     public static boolean drawCrosshair(GuiGraphics g) {
-        if (!on(CROSSHAIR)) return false;
+        if (!on(CROSSHAIR) || CrosshairMod.isNative(cfg())) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return false;
         CrosshairMod.draw(McCanvas.of(g), g.guiWidth() / 2, g.guiHeight() / 2, cfg());
@@ -108,6 +129,7 @@ public final class PvpHooks {
             if (wantRaw) { prevRaw = mc.options.rawMouseInput().get(); mc.options.rawMouseInput().set(true); } else mc.options.rawMouseInput().set(prevRaw);
             rawApplied = wantRaw;
         }
+        applyHitColor(mc);
         boolean wantBoxes = on(HITBOXES);
         if (wantBoxes != hitboxApplied) { setHitboxes(mc, wantBoxes); hitboxApplied = wantBoxes; }
     }
@@ -119,6 +141,59 @@ public final class PvpHooks {
         if (sneakApplied) { mc.options.toggleCrouch().set(prevSneak); sneakApplied = false; }
         if (rawApplied) { mc.options.rawMouseInput().set(prevRaw); rawApplied = false; }
         if (hitboxApplied) { setHitboxes(mc, false); hitboxApplied = false; }
+        if (hitColorApplied != 0) paintHitFlash(mc, HitColorMod.vanillaArgb());
+        hitColorApplied = 0;
+    }
+
+    // ---- hit colour -------------------------------------------------------------------------------------------------------------
+
+    /** ARGB currently painted into the game's hit-flash texture by this module, or 0 while the game's own colour is in place. */
+    private static int hitColorApplied;
+
+    /** Keeps the game's hit-flash colour in step with the Hit Color module (it is repainted only when the setting changes). */
+    private static void applyHitColor(Minecraft mc) {
+        int want = on(HIT_COLOR) ? HIT_COLOR.argb(cfg()) : 0;
+        if (want == hitColorApplied) return;
+        paintHitFlash(mc, want == 0 ? HitColorMod.vanillaArgb() : want);
+        hitColorApplied = want;   // also when the texture is unreachable on this game version: do not retry every tick
+    }
+
+    /**
+     * Paints the red half of the game's overlay texture (the 16x16 texture that tints a hurt entity, armour included) in one colour.
+     * Rows 0 to 7 are the red hurt flash; the rest is the white creeper/TNT flash and is left alone. Returns false when this game
+     * version has no such texture.
+     */
+    public static boolean paintHitFlash(Minecraft mc, int argb) {
+        try {
+            if (mc.gameRenderer == null) return false;
+            net.minecraft.client.renderer.texture.OverlayTexture overlay = mc.gameRenderer.overlayTexture();
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(overlay);
+                var pixels = tex == null ? null : tex.getPixels();
+                if (pixels == null) return false;
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) pixels.setPixel(x, y, argb);
+                tex.upload();
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dev.cirrus.core.log.CoreLog.warn("Hit Color: the game's hit flash could not be recoloured", e);
+        }
+        return false;
+    }
+
+    /** The colour of the hit flash's red half as it is now (ARGB), or 0 when it cannot be read. For checks. */
+    public static int hitFlashPixel(Minecraft mc) {
+        try {
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(mc.gameRenderer.overlayTexture());
+                return tex.getPixels().getPixel(0, 0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { return 0; }
+        return 0;
     }
 
     /** Whether the game's own entity hitbox display is currently on, or null when this game version has no such entry. */
@@ -146,8 +221,30 @@ public final class PvpHooks {
                 list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) prevHitbox);
                 prevHitbox = null;
             }
+            refreshDebugRenderers(mc);
         } catch (ReflectiveOperationException | RuntimeException e) {
             dev.cirrus.core.log.CoreLog.warn("Hitboxes: the game's hitbox display could not be switched", e);
+        }
+    }
+
+    /**
+     * The game keeps a list of the debug renderers that are on and rebuilds it when its own F3 keys are pressed, not when the status is
+     * set from code. Asking it to rebuild is what makes a changed hitbox status show up on screen.
+     */
+    private static void refreshDebugRenderers(Minecraft mc) {
+        try {
+            Object[] owners = {mc, mc.levelRenderer, mc.gameRenderer};
+            for (Object owner : owners) {
+                if (owner == null) continue;
+                for (Field f : owner.getClass().getDeclaredFields()) {
+                    if (f.getType() != net.minecraft.client.renderer.debug.DebugRenderer.class) continue;
+                    f.setAccessible(true);
+                    var renderer = (net.minecraft.client.renderer.debug.DebugRenderer) f.get(owner);
+                    if (renderer != null) { renderer.refreshRendererList(); return; }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dev.cirrus.core.log.CoreLog.warn("Hitboxes: the game's debug renderers could not be refreshed", e);
         }
     }
 

@@ -26,7 +26,9 @@ public final class PotionEffectsMod extends HudMod {
         Setting.toggle("warn", "Warn when running out", "Colour an effect when under 10 seconds are left.", true).group("Text"),
         HudColors.setting()));
     private static final List<EffectInfo> SAMPLE = Collections.unmodifiableList(Arrays.asList(
-        new EffectInfo("Speed", 1, 20 * 83, true), new EffectInfo("Strength", 0, 20 * 7, true), new EffectInfo("Poison", 0, 20 * 25, false)));
+        new EffectInfo("Speed", 1, 20 * 83, true, "speed"), new EffectInfo("Strength", 0, 20 * 7, true, "strength"),
+        new EffectInfo("Poison", 0, 20 * 25, false, "poison")));
+    private static final int ROW = 14, ICON = 12, TEXT_X = 19;
     private static final int WARN = 0xFFFFB347, BAD = 0xFFFF6B6B;
 
     public String id() { return "potion_effects"; }
@@ -39,10 +41,12 @@ public final class PotionEffectsMod extends HudMod {
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */
     @Override public boolean defaultEnabled() { return false; }
     @Override public int defaultX() { return 8; }
-    @Override public int defaultY(int screenHeight) { return 72; }
+    @Override public int defaultY(int screenHeight) { return 100; }
 
     List<EffectInfo> shown(ModContext m) {
-        List<EffectInfo> src = m.inWorld() ? m.effects() : SAMPLE;
+        List<EffectInfo> real = m.inWorld() ? m.effects() : Collections.<EffectInfo>emptyList();
+        // With nothing active the live HUD shows nothing; while arranging or previewing, examples show where the widget will be.
+        List<EffectInfo> src = real.isEmpty() && (m.editing() || !m.inWorld()) ? SAMPLE : real;
         if (src.size() <= MAX_ROWS) return src;
         return new ArrayList<EffectInfo>(src.subList(0, MAX_ROWS));
     }
@@ -54,23 +58,25 @@ public final class PotionEffectsMod extends HudMod {
 
     @Override protected int baseWidth(ModContext m) {
         boolean compact = "Compact".equals(opt(m.config(), "style"));
-        int w = 60;
-        for (EffectInfo e : shown(m)) w = Math.max(w, m.text().width(row(e, compact), TextStyle.BODY) + 10);
+        int w = 70;
+        for (EffectInfo e : shown(m)) w = Math.max(w, m.text().width(row(e, compact), TextStyle.BODY) + TEXT_X + 6);
         return w;
     }
-    @Override protected int baseHeight(ModContext m) { return Math.max(1, shown(m).size()) * 11 + 5; }
+    @Override protected int baseHeight(ModContext m) { return Math.max(1, shown(m).size()) * ROW + 4; }
 
     @Override protected void draw(Canvas canvas, int x, int y, float tick, ModContext m) {
         CirrusConfig c = m.config();
+        if (shown(m).isEmpty()) return;
         surface(canvas, x, y, baseWidth(m), baseHeight(m), 6, c, CirrusTheme.current(c));
         boolean compact = "Compact".equals(opt(c, "style")), warn = on(c, "warn");
-        int line = y + 3;
+        int line = y + 2;
         for (EffectInfo e : shown(m)) {
             int color = textColor(c);
             if (!e.beneficial()) color = BAD;
             else if (warn && !e.infinite() && e.ticksLeft() < 200) color = WARN;
-            canvas.text(row(e, compact), TextStyle.BODY, x + 5, line, color, shadowOn(c));
-            line += 11;
+            canvas.effectIcon(e.sprite(), x + 4, line + (ROW - ICON) / 2, ICON);
+            canvas.text(row(e, compact), TextStyle.BODY, x + TEXT_X, line + 3, color, shadowOn(c));
+            line += ROW;
         }
     }
 }

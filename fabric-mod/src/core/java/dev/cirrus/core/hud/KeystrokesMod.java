@@ -21,7 +21,10 @@ import java.util.List;
 /** WASD, mouse buttons and space with a press animation. Reads the player's real key bindings through the context, so rebinds are respected. */
 public final class KeystrokesMod extends HudMod {
     private static final int KEY = 20, GAP = 2;
+    public static final String MODERN = "Modern", MINECRAFT = "Minecraft";
     private static final List<Setting> OWN = Collections.unmodifiableList(Arrays.asList(
+        Setting.choice("style", "Style", "Modern has rounded keys that fade; Minecraft has square keys like the game's own buttons.", MODERN, MODERN, MINECRAFT).group("Style"),
+        Setting.color("pressed", "Pressed colour", "The colour a key lights up in while you hold it.", "#FFFFFF").group("Style"),
         Setting.toggle("mouse", "Mouse buttons", "Show left and right click.", true),
         Setting.toggle("space", "Space bar", "Show the jump key below the other keys.", true),
         Setting.slider("speed", "Animation speed", "How quickly a key lights up and fades.", 5, 1, 10, 1, "")));
@@ -68,14 +71,30 @@ public final class KeystrokesMod extends HudMod {
         if (on(c, "space")) key(g, m, x, next, w, 14, "SPACE", press[6], c, t);
     }
 
+    private static void box(Canvas g, int x, int y, int w, int h, int r, int color) {
+        if (r == 0) g.fill(x, y, x + w, y + h, color); else Shapes.fillRound(g, x, y, w, h, r, color);
+    }
+
+    private static float luminance(int argb) {
+        return (0.2126f * ((argb >> 16) & 0xFF) + 0.7152f * ((argb >> 8) & 0xFF) + 0.0722f * (argb & 0xFF)) / 255f;
+    }
+
     /** With the background on each key is a filled box; with it off only a pressed key is highlighted. */
     private void key(Canvas g, ModContext m, int x, int y, int w, int h, String label, float p, CirrusConfig c, CirrusTheme t) {
+        boolean square = MINECRAFT.equals(opt(c, "style"));
+        int r = square ? 0 : 5, pressed = HudColors.argb(opt(c, "pressed"));
         int base = backgroundColor(c, t);
-        int lit = Colors.withAlpha(0xFFFFFFFF, Math.round(255 * Math.max(p, 0f)));
-        if (base != 0) Shapes.fillRound(g, x, y, w, h, 5, base);
-        if (p > 0.01f) Shapes.fillRound(g, x, y, w, h, 5, lit);
-        if (borderOn(c)) Shapes.strokeRound(g, x, y, w, h, 5, 0.5f, Colors.mix(t.border, 0xFFFFFFFF, p));
-        int color = Colors.mix(0xFFFFFFFF, 0xFF000000, Math.min(1f, p * 1.2f));
+        int lit = Colors.withAlpha(pressed, Math.round(255 * Math.max(p, 0f)));
+        if (base != 0) box(g, x, y, w, h, r, base);
+        if (p > 0.01f) box(g, x, y, w, h, r, lit);
+        if (borderOn(c)) {
+            int edge = Colors.mix(t.border, pressed, p);
+            if (square) { g.fill(x, y, x + w, y + 1, edge); g.fill(x, y + h - 1, x + w, y + h, edge); g.fill(x, y, x + 1, y + h, edge); g.fill(x + w - 1, y, x + w, y + h, edge); }
+            else Shapes.strokeRound(g, x, y, w, h, 5, 0.5f, edge);
+        }
+        // The label turns dark when the lit key is light, so it stays readable on any pressed colour.
+        int ink = Colors.mix(0xFFFFFFFF, luminance(pressed) > 0.55f ? 0xFF000000 : 0xFFFFFFFF, Math.min(1f, p * 1.2f));
+        int color = ink;
         g.text(label, TextStyle.SMALL, x + (w - m.text().width(label, TextStyle.SMALL)) / 2, y + (h - TextFit.LINE) / 2, color, shadowOn(c) && p < 0.5f);
     }
 }

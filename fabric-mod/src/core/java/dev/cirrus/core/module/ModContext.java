@@ -47,4 +47,10 @@ public interface ModContext {
 
     /** Active potion effects on the player; empty when there is no world. */
     default java.util.List<EffectInfo> effects() { return java.util.Collections.emptyList(); }
+
+    /**
+     * Whether Cirrus is showing widgets for arranging or previewing (a menu or the HUD editor is open) rather than the live HUD.
+     * Widgets that normally show nothing (potion effects when none are active) show an example so they can be found and placed.
+     */
+    default boolean editing() { return false; }
 }

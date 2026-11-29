@@ -6,13 +6,13 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * One user-facing option of a feature: a toggle, a choice from a fixed list, or a bounded number. Values are stored as strings
+ * One user-facing option of a feature: a toggle, a choice from a fixed list, a bounded number or a free colour. Values are stored as strings
  * (see {@link ModSettings}); every read goes through {@link #normalize}, so a hand-edited or outdated config can never produce a
  * value the feature does not understand. An option can depend on another one ({@link #requires}); while that is not met the UI
  * shows it disabled and the feature behaves as if it were off.
  */
 public final class Setting {
-    public enum Kind { TOGGLE, CHOICE, SLIDER }
+    public enum Kind { TOGGLE, CHOICE, SLIDER, COLOR }
 
     private final String key, label, hint, group, def;
     private final Kind kind;
@@ -35,6 +35,12 @@ public final class Setting {
         List<String> list = Collections.unmodifiableList(Arrays.asList(choices.clone()));
         if (!list.contains(def)) throw new IllegalArgumentException("default '" + def + "' is not one of " + list);
         return new Setting(key, label, hint, "Options", Kind.CHOICE, def, list, 0, list.size() - 1, 1, "", null, null);
+    }
+
+    /** A free colour, stored as {@code #RRGGBB}. {@code def} must be such a value. */
+    public static Setting color(String key, String label, String hint, String def) {
+        if (ColorValue.parse(def) < 0 || def.charAt(0) != '#') throw new IllegalArgumentException("default '" + def + "' is not a #RRGGBB colour");
+        return new Setting(key, label, hint, "Options", Kind.COLOR, def.toUpperCase(java.util.Locale.ROOT), Collections.<String>emptyList(), 0, 0, 1, "", null, null);
     }
 
     public static Setting slider(String key, String label, String hint, int def, int min, int max, int step, String unit) {
@@ -66,6 +72,7 @@ public final class Setting {
         switch (kind) {
             case TOGGLE: return raw.equalsIgnoreCase("true") ? "true" : raw.equalsIgnoreCase("false") ? "false" : def;
             case CHOICE: return choices.contains(raw) ? raw : def;
+            case COLOR: { int rgb = ColorValue.parse(raw, key.equals("bgcolor")); return rgb < 0 ? def : ColorValue.hex(rgb); }
             default:
                 try {
                     int v = Integer.parseInt(raw.trim());
@@ -87,6 +94,7 @@ public final class Setting {
         switch (kind) {
             case TOGGLE: return cur.equals("true") ? "false" : "true";
             case CHOICE: return choices.get(Math.floorMod(choices.indexOf(cur) + direction, choices.size()));
+            case COLOR: return cur;
             default: return normalize(Integer.toString(Integer.parseInt(cur) + direction * step));
         }
     }
@@ -106,7 +114,7 @@ public final class Setting {
         String v = normalize(value);
         switch (kind) {
             case TOGGLE: return v.equals("true") ? "On" : "Off";
-            case CHOICE: return v;
+            case CHOICE: case COLOR: return v;
             default: return v + unit;
         }
     }
