@@ -215,6 +215,8 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("Zoom hook is merged into GameRenderer", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$zoomFov"));
             check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
             check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
+            check("Custom Crosshair native-sprite hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$nativeCrosshair"));
+            check("Custom Crosshair starts on the game's own (Native) shape", dev.cirrus.core.pvp.CrosshairMod.isNative(cfg));
             check("the game has a hitbox display Maple can drive", dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc) != null);
             check("hitboxes start hidden", Boolean.FALSE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc)));
             for (String id : new String[] {"toggle_sprint", "raw_input", "hitboxes"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, true);
@@ -328,6 +330,11 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 dev.cirrus.core.pvp.CrosshairMod.draw(canvas, cx, cy, cfg);
                 g.drawCenteredString(font, styles[i], cx, cy + 22, 0xFFFFFFFF);
             }
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "style"), dev.cirrus.core.pvp.CrosshairMod.NATIVE);
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "color"), "#FF3B3B");
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "scale"), "200");
+            dev.cirrus.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2);
+            g.drawCenteredString(font, "Native, red, 200%", width / 2 + 150, height / 2 + 22, 0xFFFFFFFF);
             dev.cirrus.core.settings.ModSettings.reset(cfg, "crosshair", settings);
         }
     }

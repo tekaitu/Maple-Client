@@ -5,7 +5,7 @@ import dev.cirrus.client.render.McCanvas;
 import dev.cirrus.core.input.Keys;
 import dev.cirrus.core.module.CirrusMod;
 import dev.cirrus.core.hud.HudElement;
-import dev.cirrus.client.ui.Swatches;
+import dev.cirrus.client.ui.ColorField;
 import dev.cirrus.core.settings.ModSettings;
 import dev.cirrus.core.settings.Setting;
 import dev.cirrus.client.ui.CirrusButton;
@@ -132,7 +132,7 @@ public final class ModSettingsScreen extends CirrusScreen {
         if (sel || hover) Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, Gfx.scaleAlpha(t.surface, sel ? 1f : 0.6f));
         if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.cyan);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
-        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - (Swatches.is(s) ? Swatches.width(s) + 10 : 110)), listX + 2, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
+        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - 110), listX + 2, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
         String v = value(s);
         int cy = y + ROW_H / 2;
         switch (s.kind()) {
@@ -142,11 +142,14 @@ public final class ModSettingsScreen extends CirrusScreen {
                 if (!active) Gfx.fillRound(g, listRight - 26, cy - 6, 24, 12, 6, Gfx.withAlpha(t.panel, 150));
             }
             case CHOICE -> {
-                if (Swatches.is(s)) { Swatches.draw(g, s, v, listRight - 2, cy, mx, my, t, active); break; }
                 int pillW = 92, x = listRight - pillW - 2;
                 Gfx.fillRound(g, x, cy - 9, pillW, 18, 5, active ? t.surface : Gfx.scaleAlpha(t.surface, 0.5f));
                 Gfx.strokeRound(g, x, cy - 9, pillW, 18, 5, 0.5f, t.border);
                 CirrusUi.centered(g, font, CirrusUi.fitBody(font, s.display(v), pillW - 8), x + pillW / 2, cy - CirrusUi.LINE / 2, textColor);
+            }
+            case COLOR -> {
+                int fw = 92, fx = listRight - fw - 2;
+                ColorField.draw(g, font, v, fx, cy, fw, mx >= fx && mx < fx + fw && my >= cy - 9 && my < cy + 9, t, active);
             }
             case SLIDER -> {
                 int track = 70, label = 34, x = listRight - label - track - 8;
@@ -186,8 +189,11 @@ public final class ModSettingsScreen extends CirrusScreen {
         int half = PREVIEW_W / 2;
         canvas.fill(previewX + 1, previewY + 1, previewX + half, previewY + previewH - 1, 0xFF9CC4E4);
         canvas.fill(previewX + half, previewY + 1, previewX + PREVIEW_W - 1, previewY + previewH - 1, 0xFF3F6B2E);
-        dev.cirrus.core.pvp.CrosshairMod.draw(canvas, previewX + half / 2, previewY + previewH / 2, dev.cirrus.client.mod.ClientModContext.INSTANCE.config());
-        dev.cirrus.core.pvp.CrosshairMod.draw(canvas, previewX + half + half / 2, previewY + previewH / 2, dev.cirrus.client.mod.ClientModContext.INSTANCE.config());
+        var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+        for (int cx : new int[] {previewX + half / 2, previewX + half + half / 2}) {
+            if (dev.cirrus.core.pvp.CrosshairMod.isNative(cfg)) dev.cirrus.client.mod.PvpHooks.drawNativePreview(g, cx, previewY + previewH / 2);
+            else dev.cirrus.core.pvp.CrosshairMod.draw(canvas, cx, previewY + previewH / 2, cfg);
+        }
         Gfx.strokeRound(g, previewX, previewY, PREVIEW_W, previewH, 8, 0.5f, t.border);
         CirrusUi.centeredSmall(g, font, "Preview", previewX + PREVIEW_W / 2, previewY + previewH + 4, t.muted);
     }
@@ -212,9 +218,8 @@ public final class ModSettingsScreen extends CirrusScreen {
         if (s.kind() == Setting.Kind.SLIDER) {
             dragging = s;
             slideTo(s, event.x());
-        } else if (Swatches.is(s)) {
-            String c = Swatches.at(s, listRight - 2, rowTop(i) + ROW_H / 2, event.x(), event.y());
-            if (c != null) set(s, c);
+        } else if (s.kind() == Setting.Kind.COLOR) {
+            minecraft.setScreen(new ColorPickerScreen(this, s.label(), value(s), s.defaultValue(), hexValue -> set(s, hexValue)));
         } else {
             set(s, s.step(value(s), event.button() == 1 ? -1 : 1));
         }

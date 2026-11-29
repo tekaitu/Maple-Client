@@ -1,5 +1,6 @@
 package dev.cirrus.core.hud;
 
+import dev.cirrus.core.settings.ColorValue;
 import dev.cirrus.core.settings.Setting;
 import dev.cirrus.core.theme.Brand;
 
@@ -7,7 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The text colours a HUD widget offers. Named, so a config or share code can only ever select one of these. */
+/** HUD colours. Colours are free (#RRGGBB); the old named colours below are only understood so saved configs keep their choice. */
 public final class HudColors {
     private HudColors() { }
 
@@ -20,47 +21,42 @@ public final class HudColors {
     public static final List<String> BACKGROUNDS = Collections.unmodifiableList(Arrays.asList("Black", "Graphite", "Maple", "Navy", "Forest", "Wine", "White"));
     private static final int[] BACKGROUND_VALUES = {0xFF000000, 0xFF1B1E24, Brand.DARKER, 0xFF14284B, 0xFF123524, 0xFF4A1626, 0xFFF2F2F2};
 
-    /** The "Background colour" option. */
+    /** The "Background colour" option: a free colour, black by default. */
     public static Setting backgroundSetting() {
-        return Setting.choice("bgcolor", "Background colour", "Colour of the panel behind the text. The opacity is set separately.", BLACK,
-            BACKGROUNDS.toArray(new String[0])).requires("background", "true").group("Appearance");
+        return Setting.color("bgcolor", "Background colour", "Colour of the panel behind the text. The opacity is set separately.", "#000000")
+            .requires("background", "true").group("Appearance");
     }
 
-    /** Opaque RGB for a background colour name; anything unknown is black. */
-    public static int background(String name) {
-        int i = BACKGROUNDS.indexOf(name);
-        return i < 0 ? BACKGROUND_VALUES[0] : BACKGROUND_VALUES[i];
+    /** Opaque RGB for a background colour value (hex, or an old colour name); anything unknown is black. */
+    public static int background(String value) {
+        int rgb = ColorValue.parse(value, true);
+        return rgb < 0 ? BACKGROUND_VALUES[0] : 0xFF000000 | rgb;
     }
 
-    /** The shared "Text colour" option. */
+    /** The shared "Text colour" option: a free colour, white by default. */
     public static Setting setting() {
-        return Setting.choice("color", "Text colour", "Colour of the text.", WHITE, NAMES.toArray(new String[0])).group("Text");
+        return Setting.color("color", "Text colour", "Colour of the text.", "#FFFFFF").group("Text");
     }
 
     /** A colour option with its own label, for modules whose colour is not text (a crosshair, for example). */
-    public static Setting setting(String label, String hint) {
-        return Setting.choice("color", label, hint, WHITE, NAMES.toArray(new String[0]));
+    public static Setting setting(String label, String hint) { return setting(label, hint, "#FFFFFF"); }
+
+    /** A colour option with its own label and default ({@code #RRGGBB}). */
+    public static Setting setting(String label, String hint, String defaultHex) {
+        return Setting.color("color", label, hint, defaultHex);
     }
 
-    /** A colour option whose default is not white (a hit flash is red by default, for example). */
-    public static Setting setting(String label, String hint, String def) {
-        return Setting.choice("color", label, hint, def, NAMES.toArray(new String[0]));
+    /** RGB of an old colour name from before colours were free ("Red", "Maple", "Graphite"), or -1 when it is not one. */
+    public static int legacyRgb(String name, boolean background) {
+        int i = background ? BACKGROUNDS.indexOf(name) : NAMES.indexOf(name);
+        if (i >= 0) return (background ? BACKGROUND_VALUES[i] : VALUES[i]) & 0xFFFFFF;
+        i = background ? NAMES.indexOf(name) : BACKGROUNDS.indexOf(name);
+        return i < 0 ? -1 : (background ? VALUES[i] : BACKGROUND_VALUES[i]) & 0xFFFFFF;
     }
 
-    /**
-     * The opaque colour a choice of a colour option stands for, or 0 when {@code s} is not a colour option. Lets a screen draw the
-     * choices of "color" and "bgcolor" as swatches instead of a name to cycle through.
-     */
-    public static int swatch(Setting s, String choice) {
-        if (s == null || s.kind() != Setting.Kind.CHOICE) return 0;
-        if ("color".equals(s.key()) && NAMES.contains(choice)) return argb(choice);
-        if ("bgcolor".equals(s.key()) && BACKGROUNDS.contains(choice)) return background(choice);
-        return 0;
-    }
-
-    /** Opaque ARGB for a colour name; anything unknown is white. */
-    public static int argb(String name) {
-        int i = NAMES.indexOf(name);
-        return i < 0 ? VALUES[0] : VALUES[i];
+    /** Opaque ARGB for a colour value (hex, or an old colour name); anything unknown is white. */
+    public static int argb(String value) {
+        int rgb = ColorValue.parse(value);
+        return rgb < 0 ? VALUES[0] : 0xFF000000 | rgb;
     }
 }

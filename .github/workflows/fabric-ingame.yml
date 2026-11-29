@@ -58,6 +58,8 @@ jobs:
         run: |
           MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
           mkdir -p "$RUNNER_TEMP/mc" && (cd "$RUNNER_TEMP/mc" && unzip -qo "$MC" 'net/minecraft/client/*' 2>/dev/null)
+          echo "#### Gui.renderCrosshair invocations"
+          javap -c -p -cp "$MC" net.minecraft.client.gui.Gui 2>&1 | awk '/void renderCrosshair\(/{f=1} f&&/invoke/{print} f&&/^$/{exit}' | cut -c1-230
           echo "#### DebugRenderer bytecode around ENTITY_HITBOXES"
           javap -c -p -cp "$MC" net.minecraft.client.renderer.debug.DebugRenderer 2>&1 | grep -nE "^  [a-z].*\(|ENTITY_HITBOXES|isCurrentlyEnabled|isOverlayVisible|showDebugScreen|ifeq|ifne|return" | cut -c1-220 | head -120
           echo "#### callers of DebugRenderer.emitGizmos"

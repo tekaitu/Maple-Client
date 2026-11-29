@@ -19,10 +19,9 @@ import java.util.List;
  */
 public final class HitColorMod implements CirrusMod {
     /** What the game itself uses for the flash: red at 70% (alpha 178 of 255). */
-    public static final String VANILLA_COLOR = "Red";
     public static final int VANILLA_OPACITY = 70;
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-        HudColors.setting("Hit colour", "The colour entities flash when you hit them, armour too.", VANILLA_COLOR).group("Style"),
+        HudColors.setting("Hit colour", "The colour entities flash when you hit them, armour too. The game's own flash is pure red.", "#FF0000").group("Style"),
         Setting.slider("opacity", "Intensity", "How strong the flash is. The game's own flash is 70%.", VANILLA_OPACITY, 10, 100, 5, "%").group("Style")));
 
     public String id() { return "hit_color"; }
@@ -35,10 +34,7 @@ public final class HitColorMod implements CirrusMod {
     /** The flash colour as ARGB: the chosen colour at the chosen strength. */
     public int argb(CirrusConfig c) {
         int alpha = 255 * ModSettings.number(c, id(), SETTINGS, "opacity") / 100;
-        String name = ModSettings.get(c, id(), SETTINGS, "color");
-        // "Red" is the game's own pure red here, so the default setting looks exactly like the game's flash.
-        int rgb = VANILLA_COLOR.equals(name) ? 0xFFFF0000 : HudColors.argb(name);
-        return Colors.withAlpha(rgb, alpha);
+        return Colors.withAlpha(HudColors.argb(ModSettings.get(c, id(), SETTINGS, "color")), alpha);
     }
 
     /** The game's own flash colour, to put back when the module is switched off. */

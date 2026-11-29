@@ -1,17 +1,29 @@
 package dev.cirrus.client.mixin;
 
 import dev.cirrus.client.mod.PvpHooks;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Custom Crosshair: when it is on and the player is in first person, it is drawn instead of the vanilla crosshair. */
+/**
+ * Custom Crosshair. The Native shape restyles the game's own crosshair sprite where the game draws it; the other shapes replace the
+ * vanilla crosshair with a drawn one while the player is in first person.
+ */
 @Mixin(Gui.class)
 public abstract class GuiMixin {
+    @Redirect(method = "renderCrosshair", require = 0,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private void maple$nativeCrosshair(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
+        PvpHooks.blitCrosshair(graphics, pipeline, sprite, x, y, w, h);
+    }
+
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$customCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (PvpHooks.drawCrosshair(graphics)) ci.cancel();

@@ -80,9 +80,30 @@ public final class PvpHooks {
 
     public static boolean fireWasShifted() { boolean s = fireShifted; fireShifted = false; return s; }
 
-    /** Draws the custom crosshair and returns true when it replaced the vanilla one. */
+    private static final Identifier CROSSHAIR_SPRITE = Identifier.fromNamespaceAndPath("minecraft", "hud/crosshair");
+
+    /**
+     * The game's crosshair sprite call, with the Custom Crosshair's colour, opacity and size applied when its Native shape is chosen.
+     * It is the game's own sprite through the game's own call, so it keeps the game's quality; every other sprite passes through.
+     */
+    public static void blitCrosshair(GuiGraphics g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
+        if (!on(CROSSHAIR) || !CrosshairMod.isNative(cfg()) || !CROSSHAIR_SPRITE.equals(sprite)) { g.blitSprite(pipeline, sprite, x, y, w, h); return; }
+        CirrusConfig c = cfg();
+        int s = Math.max(1, Math.round(w * CrosshairMod.nativeScale(c)));
+        int nx = x + (w - s) / 2, ny = y + (h - s) / 2;
+        g.blitSprite(CrosshairMod.nativeBlend(c) ? pipeline : net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, nx, ny, s, s, CrosshairMod.argb(c));
+    }
+
+    /** The native crosshair as the settings preview shows it (plain colour: the preview has no scene to invert). */
+    public static void drawNativePreview(GuiGraphics g, int cx, int cy) {
+        CirrusConfig c = cfg();
+        int s = Math.max(1, Math.round(15 * CrosshairMod.nativeScale(c)));
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CROSSHAIR_SPRITE, cx - s / 2, cy - s / 2, s, s, CrosshairMod.argb(c));
+    }
+
+    /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */
     public static boolean drawCrosshair(GuiGraphics g) {
-        if (!on(CROSSHAIR)) return false;
+        if (!on(CROSSHAIR) || CrosshairMod.isNative(cfg())) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return false;
         CrosshairMod.draw(McCanvas.of(g), g.guiWidth() / 2, g.guiHeight() / 2, cfg());

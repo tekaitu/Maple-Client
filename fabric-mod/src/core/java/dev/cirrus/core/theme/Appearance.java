@@ -2,6 +2,7 @@ package dev.cirrus.core.theme;
 
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.render.Colors;
+import dev.cirrus.core.settings.ColorValue;
 import dev.cirrus.core.settings.ModSettings;
 import dev.cirrus.core.settings.Setting;
 
@@ -26,7 +27,8 @@ public final class Appearance {
     private static final int GLASS = 3; // index of "Glass" in THEMES
 
     public static final String[] THEMES = {"Maple", "Graphite", "Midnight", "Glass"};
-    public static final String[] ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
+    /** The old named accents; only understood so a saved choice keeps its colour. The accent is a free colour now. */
+    private static final String[] OLD_ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
     public static final String[] TEXTS = {"White", "Warm", "Cool", "Soft"};
     public static final String[] FONTS = {"Maple", "Minecraft"};
     public static final String BLUR_OFF = "Off", BLUR_HUD = "HUD editor", BLUR_ALL = "All menus";
@@ -37,12 +39,12 @@ public final class Appearance {
     private static final int[] POPUP = {0x181A1F, 0x242424, 0x121B3A, 0x20252E};
     private static final int[] TINT = {0xFFFFFF, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
     private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 62}; // Glass is airier at the same opacity setting
-    private static final int[] ACCENT_BASE = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
+    private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
     private static final int[] TEXT_COLOR = {0xFFFFFFFF, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("theme", "Theme", "The colours of every menu surface. All themes are dark so text stays readable.", "Maple", THEMES).group("Look"),
-        Setting.choice("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons.", "Maple", ACCENTS).group("Look"),
+        Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
         Setting.choice("textcolor", "Text colour", "The colour of the text in menus.", "White", TEXTS).group("Look"),
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Lower lets more of the game show through.", 80, 15, 100, 5, "%").group("Transparency"),
@@ -51,6 +53,12 @@ public final class Appearance {
 
     /** The Appearance options, in display order. */
     public static List<Setting> settings() { return SETTINGS; }
+
+    /** RGB of an old named accent ("Ocean"), or -1. */
+    public static int legacyAccentRgb(String name) {
+        for (int i = 0; i < OLD_ACCENTS.length; i++) if (OLD_ACCENTS[i].equals(name)) return OLD_ACCENT_RGB[i] & 0xFFFFFF;
+        return -1;
+    }
 
     private static String get(CirrusConfig c, String key) { return ModSettings.get(c, ID, SETTINGS, key); }
     private static int index(String[] names, String value) { for (int i = 0; i < names.length; i++) if (names[i].equals(value)) return i; return 0; }
@@ -69,14 +77,14 @@ public final class Appearance {
         String k = key(config);
         CirrusTheme t = cached;
         if (t != null && k.equals(cachedKey)) return t;
-        t = build(index(THEMES, get(config, "theme")), index(ACCENTS, get(config, "accent")), index(TEXTS, get(config, "textcolor")),
+        t = build(index(THEMES, get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
             Integer.parseInt(get(config, "menuopacity")), Integer.parseInt(get(config, "dim")));
         cached = t;
         cachedKey = k;
         return t;
     }
 
-    static CirrusTheme build(int theme, int accent, int text, int menuOpacity, int dim) {
+    static CirrusTheme build(int theme, int accentBase, int text, int menuOpacity, int dim) {
         CirrusTheme base = CirrusTheme.DARK;
         int panelAlpha = Math.round(255f * menuOpacity / 100f * PANEL_ALPHA_SCALE[theme] / 100f);
         int panel = Colors.withAlpha(0xFF000000 | PANEL[theme], panelAlpha);
@@ -86,9 +94,9 @@ public final class Appearance {
         int field = base.field, fieldHover = Colors.withAlpha(tint, 0x26);
         int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : 0xF2);
         int border = Colors.withAlpha(tint, glass ? 0x3C : 0x1F); // glass has a visible rim
-        int accentBase = ACCENT_BASE[accent];
-        int accentLight = accent == 0 ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
-        int accentDark = accent == 0 ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
+        boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
+        int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
+        int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
         int textColor = TEXT_COLOR[text];
         int muted = text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));

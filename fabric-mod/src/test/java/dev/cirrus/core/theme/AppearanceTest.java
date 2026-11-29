@@ -31,15 +31,27 @@ class AppearanceTest {
         assertFalse(Appearance.blurMenus(config()));
     }
 
-    @Test void accentChoiceChangesTheHighlightColours() {
+    @Test void anOldNamedAccentKeepsItsColour() {
         CirrusConfig c = config();
         set(c, "accent", "Ocean");
+        assertEquals(0xFF2E8BE6, Appearance.theme(c).accent);
+    }
+
+    @Test void anyHexAccentIsUsedAsIs() {
+        CirrusConfig c = config();
+        set(c, "accent", "#12AB9F");
+        assertEquals(0xFF12AB9F, Appearance.theme(c).accent);
+    }
+
+    @Test void accentChoiceChangesTheHighlightColours() {
+        CirrusConfig c = config();
+        set(c, "accent", "#2E8BE6");
         CirrusTheme t = Appearance.theme(c);
         assertNotEquals(Brand.MAIN, t.accent);
         assertEquals(0xFF2E8BE6, t.accent);
         assertNotEquals(t.accent, t.accentLight);
         assertNotEquals(t.accent, t.accentDark);
-        set(c, "accent", "Maple");
+        set(c, "accent", "#E25303");
         assertEquals(Brand.MAIN, Appearance.theme(c).accent);
     }
 

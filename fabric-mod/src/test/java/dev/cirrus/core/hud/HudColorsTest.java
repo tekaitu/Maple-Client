@@ -23,17 +23,18 @@ class HudColorsTest {
         assertEquals(0xFFFFFFFF, HudColors.argb(HudColors.WHITE));
         assertEquals(0xFFFFFFFF, HudColors.argb("Chartreuse"));
         assertEquals(0xFFFFFFFF, HudColors.argb(null));
-        assertEquals(HudColors.WHITE, HudColors.setting().defaultValue());
+        assertEquals("#FFFFFF", HudColors.setting().defaultValue());
     }
 
     @Test void theBrandColourIsOffered() {
         assertEquals(Brand.MAIN, HudColors.argb("Maple"));
     }
 
-    @Test void settingOnlyAcceptsNamedColours() {
+    @Test void settingAcceptsAnyHexColourAndOldNames() {
         Setting s = HudColors.setting();
         assertEquals("color", s.key());
-        assertEquals("Red", s.normalize("Red"));
-        assertEquals(HudColors.WHITE, s.normalize("#FF0000"));
+        assertEquals("#FF5A5A", s.normalize("Red"));
+        assertEquals("#FF0000", s.normalize("#ff0000"));
+        assertEquals("#FFFFFF", s.normalize("FF0000"), "a value without the # is not a colour");
     }
 }
