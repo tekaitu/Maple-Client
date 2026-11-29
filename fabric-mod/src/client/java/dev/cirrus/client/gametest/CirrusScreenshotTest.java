@@ -290,6 +290,17 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(PvpPreview::new);
         context.waitTicks(10);
         context.takeScreenshot("pvp-widgets-crosshairs-1280x720-gui2");
+        // The crosshair's own settings (with its preview), and the colour picker over them.
+        context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR));
+        context.waitTicks(8);
+        context.takeScreenshot("crosshair-settings-1280x720-gui2");
+        context.setScreen(() -> new dev.cirrus.client.ColorPickerScreen(new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR),
+            "Colour", "#E25303", "#FFFFFF", hex -> { }));
+        context.waitTicks(8);
+        context.takeScreenshot("color-picker-1280x720-gui2");
+        context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, new dev.cirrus.core.hud.KeystrokesMod()));
+        context.waitTicks(8);
+        context.takeScreenshot("keystrokes-settings-1280x720-gui2");
         context.runOnClient(mc -> {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
             for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
@@ -447,7 +458,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
             var cfg = ctx.config();
             var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
-            check("FPS format defaults to the Maple style [FPS 144]", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", ((dev.cirrus.core.module.CirrusMod) fps).settings(), "format").equals("Maple"));
+            check("FPS format defaults to the Maple style (FPS : 144)", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", ((dev.cirrus.core.module.CirrusMod) fps).settings(), "format").equals("Maple"));
             for (var e : dev.cirrus.core.hud.HudElementRegistry.all()) dev.cirrus.core.hud.HudLayout.restore(e, cfg);
             fps.setPosition(cfg, 520, 200, ctx.screenWidth(), ctx.screenHeight());
         });
@@ -532,7 +543,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
             var fps = (dev.cirrus.core.module.CirrusMod) dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
             for (var st : fps.settings()) {
-                String v = switch (st.key()) { case "color" -> "Maple"; case "background" -> "true"; case "bgcolor" -> "Navy"; case "opacity" -> "55"; case "scale" -> "130"; default -> st.defaultValue(); };
+                String v = switch (st.key()) { case "color" -> "#E25303"; case "labelcolor" -> "#5AA9FF"; case "background" -> "true"; case "bgcolor" -> "#14284B"; case "opacity" -> "55"; case "scale" -> "130"; default -> st.defaultValue(); };
                 dev.cirrus.core.settings.ModSettings.set(cfg, "fps", st, v);
             }
         });
@@ -543,7 +554,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
             var fps = (dev.cirrus.core.module.CirrusMod) dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
-            check("Reset options restores the defaults", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "color").equals("White")
+            check("Reset options restores the defaults", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "color").equals("#FFFFFF")
                 && dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "opacity").equals("80")
                 && dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("100"));
         });
