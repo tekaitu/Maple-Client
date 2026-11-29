@@ -529,6 +529,28 @@ export function UpdateIcon() {
   );
 }
 
+/** A maple leaf, filled solid: the Subscribe pill and the Maple+ mark. */
+const LEAF_PATH =
+  "M12 2.5C13.1 4.3 13.7 6.2 13.3 8.1L16.5 5.6C17 7.4 17 9.2 16.3 10.9L19.9 9.2C19.5 11.1 18.6 12.8 17.2 14.2L21.3 14.9C20 16.6 18.3 17.9 16.3 18.6L17.5 21.2L13.3 19.4L13 22L11 22L10.7 19.4L6.5 21.2L7.7 18.6C5.7 17.9 4 16.6 2.7 14.9L6.8 14.2C5.4 12.8 4.5 11.1 4.1 9.2L7.7 10.9C7 9.2 7 7.4 7.5 5.6L10.7 8.1C10.3 6.2 10.9 4.3 12 2.5Z";
+
+export function LeafIcon() {
+  return (
+    <svg {...common} className="ico ico-leaf" fill="currentColor" stroke="none">
+      <path d={LEAF_PATH} />
+    </svg>
+  );
+}
+
+/** The same leaf with the Maple+ plus, worn by a subscribed player. */
+export function LeafPlusIcon() {
+  return (
+    <svg {...common} className="ico ico-leaf-plus" fill="currentColor" stroke="none">
+      <path d={LEAF_PATH} transform="translate(-2.6 3.2) scale(0.78)" />
+      <path d="M18.4 2.4v5.2M15.8 5h5.2" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function NewsIcon() {
   return (
     <svg {...common}>

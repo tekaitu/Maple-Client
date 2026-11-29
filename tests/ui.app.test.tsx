@@ -326,7 +326,8 @@ describe("Home", () => {
     expect(screen.queryByRole("heading", { level: 1, name: /1\.21\.11\s+Fabric/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Recently played" })).toBeTruthy();
     expect(screen.getByText("Nothing played yet")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /News/ })).toBeTruthy();
+    // The launcher carries no news feed any more.
+    expect(screen.queryByRole("heading", { name: /News/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
   });
@@ -343,7 +344,7 @@ describe("Home", () => {
       expect(main.contains(screen.queryByRole("button", { name }))).toBe(false);
     }
     expect(within(main).getByRole("button", { name: "Play" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByRole("button", { name: "News" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "News" })).toBeNull();
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
@@ -1680,8 +1681,9 @@ describe("Mods", () => {
     await waitFor(() => expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "AANobbMI", "1.21.11", "a"));
     expect(await screen.findByText(/Sodium installed \(2 files/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to my mods" }));
-    expect(await screen.findByText("sodium.jar")).toBeTruthy();
-    expect(screen.getByText("2.0 MB")).toBeTruthy();
+    const shelfRow = (await screen.findByRole("switch", { name: "Disable sodium.jar" })).closest("li") as HTMLElement;
+    expect(within(shelfRow).getByText("sodium.jar")).toBeTruthy();
+    expect(within(shelfRow).getByText("2.0 MB")).toBeTruthy();
   });
 
   it("installs the performance pack and removes an installed mod", async () => {
@@ -1787,7 +1789,7 @@ describe("Mods", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Mod manager" })).toBeTruthy();
   });
 
-  it("shows a card with the name, version, author and description read from the mod itself", async () => {
+  it("shows the name, version and author the mod file itself carries in its shelf row", async () => {
     withFabric();
     mocked.listMods.mockResolvedValue([
       {
@@ -1803,11 +1805,12 @@ describe("Mods", () => {
     ]);
     render(<App />);
     goTo("Mods");
-    expect(await screen.findByRole("heading", { level: 3, name: "Sodium" })).toBeTruthy();
-    expect(screen.getByText("A modern rendering engine.")).toBeTruthy();
-    expect(screen.getByText(/v0\.6\.0/)).toBeTruthy();
-    expect(screen.getByText(/JellySquid/)).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Disable sodium-fabric.jar" })).toBeTruthy();
+    const toggle = await screen.findByRole("switch", { name: "Disable sodium-fabric.jar" });
+    const row = toggle.closest("li") as HTMLElement;
+    expect(within(row).getByText("Sodium")).toBeTruthy();
+    expect(within(row).getByText("0.6.0")).toBeTruthy();
+    expect(within(row).getByText(/JellySquid/)).toBeTruthy();
+    expect(within(row).getByText("sodium-fabric.jar")).toBeTruthy();
   });
 });
 

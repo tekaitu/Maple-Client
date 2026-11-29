@@ -77,16 +77,6 @@ button.vc-main { cursor: pointer; }
 .activity-row { display: flex; flex-direction: column; gap: 2px; }
 .activity-live { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 
-.news { display: flex; flex-direction: column; gap: 12px; }
-.news-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.news-card { height: 100%; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--glass-border); background: var(--glass); backdrop-filter: blur(var(--blur)); box-shadow: var(--shadow); transition: transform var(--med) var(--ease); }
-.news-card:hover { transform: translateY(-3px); }
-.news-card .card-art { display: block; width: 100%; height: 84px; object-fit: cover; }
-.news-body { display: flex; flex-direction: column; gap: 6px; padding: 14px; }
-.news-meta { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--muted); }
-.news-meta .kind { padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-bright); font-weight: 700; }
-
 /* ---------------------------------------------------------------- Versions */
 .versions-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .versions-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; }
@@ -359,7 +349,7 @@ button.vc-main { cursor: pointer; }
 /* Header: the transparent cloud mark, with no tile, plate or black box behind it.
    The artwork keeps its own proportions (width follows the height attribute). */
 .hdr-brand { gap: 9px; padding: 5px 10px 5px 5px; }
-.hdr-brand .logo-mark { display: block; width: auto; border-radius: 0; filter: drop-shadow(0 1px 7px rgb(0 0 0 / 0.45)); }
+.hdr-brand .logo-mark { display: block; width: auto; border-radius: 0; filter: none; }
 @media (max-width: 880px) { .hdr-brand .logo-mark { max-height: 28px; } }
 
 /* Official Minecraft wordmark: wide, never squeezed into a square. */

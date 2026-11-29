@@ -6,7 +6,7 @@ import { SkinHead } from "../components/SkinHead";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { formatAgo, readRecent } from "../core/recent";
 import type { PageId } from "../components/Navigation";
-import { LibraryIcon, NewsIcon } from "../components/Icons";
+import { LibraryIcon } from "../components/Icons";
 import { LogoMark } from "../components/Logo";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
@@ -278,62 +278,6 @@ function RecentlyPlayed({
   );
 }
 
-/** Launcher news, written by the project itself — no invented third-party feed. */
-function News({ onNavigate }: { onNavigate: (page: PageId) => void }) {
-  return (
-    <section id="news" className="home-section news" aria-labelledby="news-title">
-      <header className="home-section-head">
-        <div>
-          <h2 id="news-title">
-            <NewsIcon /> News
-          </h2>
-          <p className="muted small">What changed in this build.</p>
-        </div>
-      </header>
-      <ul className="news-list">
-        <li className="news-item">
-          <span className="news-tag">New name</span>
-          <div>
-            <strong>Cirrus Client is now Maple Client</strong>
-            <p className="muted small">
-              The launcher has a new name, a maple-leaf mark and one maple-orange accent. Accounts, instances, mods and
-              settings carry over unchanged.
-            </p>
-          </div>
-        </li>
-        <li className="news-item">
-          <span className="news-tag">Instances</span>
-          <div>
-            <strong>Bigger cards, clearer launches</strong>
-            <p className="muted small">
-              Instance cards show the artwork, loader, mod count and a full-size Launch button, and Create Instance is
-              now its own two-step flow.
-            </p>
-          </div>
-        </li>
-        <li className="news-item">
-          <span className="news-tag">Themes</span>
-          <div>
-            <strong>Classic and Colorful, both in orange</strong>
-            <p className="muted small">
-              Pick a look on first launch. Classic stays neutral, Colorful brings the Minecraft key art forward, and
-              Settings switches between them at any time.
-            </p>
-          </div>
-        </li>
-      </ul>
-      <div className="news-links">
-        <button type="button" className="link-inline" onClick={() => onNavigate("about")}>
-          About Maple Client
-        </button>
-        <button type="button" className="link-inline" onClick={() => onNavigate("settings")}>
-          Check for launcher updates
-        </button>
-      </div>
-    </section>
-  );
-}
-
 export function HomePage({
   data,
   onNavigate,
@@ -347,10 +291,7 @@ export function HomePage({
     <div className="home">
       <Hero data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} />
       <RecentlyPlayed data={data} onNavigate={onNavigate} />
-      <div className="home-lower">
-        <QuickJoin data={data} onNavigate={onNavigate} />
-        <News onNavigate={onNavigate} />
-      </div>
+      <QuickJoin data={data} onNavigate={onNavigate} />
     </div>
   );
 }

@@ -109,14 +109,6 @@ export default function App() {
     setAccountOpen(false);
   };
 
-  // Sidebar anchors (Home's news) scroll the content once the page is mounted.
-  useEffect(() => {
-    if (page !== "home" || section !== "news") return;
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById("news")?.scrollIntoView({ block: "start", behavior: "smooth" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [page, section]);
   const openAccount = () => setAccountOpen(true);
   // The Accounts page already shows the account, so the account button does not also open the panel there.
   const toggleAccount = () => (page === "accounts" ? undefined : setAccountOpen((v) => !v));

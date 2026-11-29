@@ -295,7 +295,7 @@
 .home-section-head p { margin: 2px 0 0; }
 .home-section-head .link-inline { white-space: nowrap; }
 .recent-error { color: var(--warn); margin: 0 0 8px; }
-#news, #recent { scroll-margin-top: 14px; }
+#recent { scroll-margin-top: 14px; }
 
 .home-lower {
   display: grid;
@@ -348,25 +348,6 @@
 .quick-recent small { color: var(--muted); font-size: 0.72rem; }
 .quick-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0 0; border-top: 1px solid var(--border); }
 .quick-empty p { margin: 0; }
-
-/* ---- news */
-.news-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.news-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
-.news-tag {
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.news-item strong { display: block; font-size: 0.87rem; }
-.news-item p { margin: 2px 0 0; line-height: 1.45; }
-.news-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 
 /* ---- empty states */
 .recent-empty {
@@ -625,8 +606,7 @@
 :root[data-theme="colorful"] .home-hero-links .link-inline { color: rgb(255 255 255 / 0.86); text-shadow: 0 1px 8px rgb(0 0 0 / 0.8); }
 /* Type over the key art keeps a shadow of its own, so a bright block behind it never swallows a line. */
 :root[data-theme="colorful"] .home-section p,
-:root[data-theme="colorful"] .quick-join p,
-:root[data-theme="colorful"] .news-item strong { text-shadow: 0 1px 4px rgb(0 0 0 / 0.7); }
+:root[data-theme="colorful"] .quick-join p { text-shadow: 0 1px 4px rgb(0 0 0 / 0.7); }
 
 /* The brand lettering used in About. */
 .wordmark { display: inline-flex; align-items: center; gap: 10px; }

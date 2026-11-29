@@ -4,20 +4,21 @@ import {
   CloseIcon,
   CubeIcon,
   HomeIcon,
+  LeafIcon,
+  LeafPlusIcon,
   MaximizeIcon,
   MinimizeIcon,
   ModsIcon,
-  NewsIcon,
   ServerIcon,
   SettingsIcon,
   ShirtIcon,
-  SparkIcon,
 } from "./Icons";
 import { LogoMark } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
 import { SkinHead } from "./SkinHead";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
 import { usePlayAs } from "../hooks/usePlayAs";
+import { useSubscribed } from "../hooks/useSubscription";
 
 export type PageId =
   | "home"
@@ -52,7 +53,7 @@ interface NavItem {
   id: PageId;
   label: string;
   icon: JSX.Element;
-  /** Home's news section is reached with this anchor. */
+  /** An anchor inside the page to land on, for items that point at one section. */
   section?: string;
 }
 
@@ -68,12 +69,11 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "mods", label: "Mods", icon: <ModsIcon /> },
   { id: "servers", label: "Servers", icon: <ServerIcon /> },
   { id: "skins", label: "Skins", icon: <ShirtIcon /> },
-  { id: "home", label: "News", icon: <NewsIcon />, section: "news" },
 ];
 
 interface SidebarProps {
   page: PageId;
-  /** Where inside the page to land; Home's news is the one anchor today. */
+  /** Where inside the page to land, when the item names a section. */
   section?: string;
   onNavigate: (page: PageId, section?: string) => void;
 }
@@ -159,6 +159,7 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
+  const subscribed = useSubscribed();
 
   return (
     <header className="hdr hdr-lite" data-tauri-drag-region>
@@ -204,12 +205,12 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
         <NotificationBell />
         <button
           type="button"
-          className="hdr-subscribe"
-          title="Maple Client on the web"
+          className={`hdr-subscribe ${subscribed ? "is-plus" : ""}`.trim()}
+          title={subscribed ? "Maple+ is active" : "Subscribe on mapleclient.net"}
           onClick={() => void api.openWebsite().catch(() => {})}
         >
-          <SparkIcon />
-          <span>Subscribe</span>
+          {subscribed ? <LeafPlusIcon /> : <LeafIcon />}
+          <span>{subscribed ? "Maple+" : "Subscribe"}</span>
         </button>
         <button
           type="button"
@@ -219,9 +220,9 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           aria-haspopup="dialog"
           onClick={onAccount}
         >
-          <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={26} />
+          <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={32} />
           <span className="hdr-account-mark" aria-hidden="true">
-            <LogoMark size={15} />
+            <LogoMark size={17} />
           </span>
           <span className="hdr-account-text">
             <strong>{player ? player.name : "Sign in"}</strong>

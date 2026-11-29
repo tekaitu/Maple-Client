@@ -11,6 +11,7 @@ import {
   ModsIcon,
   PackageIcon,
   PlusIcon,
+  RefreshIcon,
   SearchIcon,
   SparkIcon,
   TrashIcon,
@@ -42,6 +43,13 @@ const PROVIDERS: Array<{ id: ModProvider; label: string }> = [
   { id: "curseforge", label: "CurseForge" },
 ];
 
+/** How the installed shelf is ordered; the browse results keep their own sort. */
+const INSTALLED_SORTS = [
+  { value: "name", label: "Name (A-Z)" },
+  { value: "name-desc", label: "Name (Z-A)" },
+  { value: "version", label: "Version" },
+];
+
 export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "manage" | "browse"; onNavigate: (page: PageId) => void }) {
   const { selection, game } = data;
   const version = selection.version;
@@ -58,6 +66,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [done, setDone] = useState<string[]>([]);
   const [modFilter, setModFilter] = useState("");
+  const [sortInstalled, setSortInstalled] = useState("name");
   const [filter, setFilter] = useState<"all" | "on" | "off">("all");
   const view = mode;
   const [page, setPage] = useState(1);
@@ -320,10 +329,19 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
-  const shownMods = installed.filter((m) => {
-    if (filter !== "all" && (m.enabled === false) !== (filter === "off")) return false;
-    return m.fileName.toLowerCase().includes(modFilter.trim().toLowerCase());
-  });
+  const shownMods = installed
+    .filter((m) => {
+      if (filter !== "all" && (m.enabled === false) !== (filter === "off")) return false;
+      return m.fileName.toLowerCase().includes(modFilter.trim().toLowerCase());
+    })
+    .sort((a, b) => {
+      if (sortInstalled === "version") {
+        return (b.version ?? "").localeCompare(a.version ?? "", undefined, { numeric: true });
+      }
+      const left = (a.name ?? a.fileName).toLowerCase();
+      const right = (b.name ?? b.fileName).toLowerCase();
+      return sortInstalled === "name-desc" ? right.localeCompare(left) : left.localeCompare(right);
+    });
   const offCount = installed.filter((m) => m.enabled === false).length;
 
   const onSubmit = (e: FormEvent) => {
@@ -542,31 +560,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             id="mod-manager"
             title="Installed mods"
             icon={<ModsIcon />}
-            action={
-              installed.length > 0 ? (
-                <div className="row mod-update-tools">
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={checking || busy !== null}
-                    onClick={() => void checkUpdates()}
-                  >
-                    <UpdateIcon />
-                    {checking ? "Checking…" : "Check for updates"}
-                  </button>
-                  {updateCount > 0 && (
-                    <button
-                      type="button"
-                      className="btn btn-small btn-primary"
-                      disabled={busy !== null}
-                      onClick={() => void updateAll()}
-                    >
-                      Update {updateCount}
-                    </button>
-                  )}
-                </div>
-              ) : undefined
-            }
           >
             {installed.length === 0 ? (
               <div className="empty empty-big">
@@ -587,113 +580,139 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               </div>
             ) : (
               <>
-                <div className="mod-filter">
-                  <input
-                    type="text"
-                    aria-label="Filter installed mods"
-                    placeholder="Filter installed mods…"
-                    value={modFilter}
-                    onChange={(e) => setModFilter(e.target.value)}
-                  />
-                  <div className="seg" role="radiogroup" aria-label="Show mods">
-                    {(
-                      [
-                        ["all", "All"],
-                        ["on", "On"],
-                        ["off", `Off${offCount ? ` (${offCount})` : ""}`],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={filter === id}
-                        className={filter === id ? "seg-on" : ""}
-                        onClick={() => setFilter(id)}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                <div className="mods-table">
+                  <div className="search-box mods-search">
+                    <SearchIcon />
+                    <input
+                      type="text"
+                      aria-label="Filter installed mods"
+                      placeholder={`Search ${installed.length} mod${installed.length === 1 ? "" : "s"}…`}
+                      value={modFilter}
+                      onChange={(e) => setModFilter(e.target.value)}
+                    />
                   </div>
-                  <div className="seg seg-icons" role="radiogroup" aria-label="Layout">
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={layout === "grid"}
-                      aria-label="Grid layout"
-                      className={layout === "grid" ? "seg-on" : ""}
-                      onClick={() => setLayout("grid")}
-                    >
-                      <GridIcon />
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={layout === "list"}
-                      aria-label="List layout"
-                      className={layout === "list" ? "seg-on" : ""}
-                      onClick={() => setLayout("list")}
-                    >
-                      <ListIcon />
-                    </button>
+                  <div className="mods-bar">
+                    <Select
+                      className="mods-sort"
+                      ariaLabel="Sort installed mods"
+                      value={sortInstalled}
+                      options={INSTALLED_SORTS}
+                      onChange={setSortInstalled}
+                      align="start"
+                    />
+                    <div className="seg mods-pills" role="radiogroup" aria-label="Show mods">
+                      {(
+                        [
+                          ["all", "All"],
+                          ["on", "On"],
+                          ["off", `Off${offCount ? ` (${offCount})` : ""}`],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={filter === id}
+                          className={filter === id ? "seg-on" : ""}
+                          onClick={() => setFilter(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mods-bar-end">
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={checking || busy !== null}
+                        onClick={() => void checkUpdates()}
+                      >
+                        <UpdateIcon />
+                        {checking ? "Checking…" : "Check for updates"}
+                      </button>
+                      {updateCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-small btn-primary"
+                          disabled={busy !== null}
+                          onClick={() => void updateAll()}
+                        >
+                          Update {updateCount}
+                        </button>
+                      )}
+                      <button type="button" className="mods-bar-link" onClick={() => void refreshInstalled()}>
+                        <RefreshIcon />
+                        Refresh
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mods-headrow" aria-hidden="true">
+                    <span>Project</span>
+                    <span>Version</span>
+                    <span>Actions</span>
                   </div>
                 </div>
                 {shownMods.length === 0 && <p className="muted small">No installed mod matches.</p>}
-                <ul className={`mod-grid ${layout === "list" ? "mod-grid-list" : ""}`}>
+                <ul className="mods-rows" aria-label="Installed mods">
                   {shownMods.map((m) => {
                     const off = m.enabled === false;
                     const label = m.fileName.replace(/\.disabled$/i, "");
                     const title = m.name ?? label;
                     return (
-                      <li key={m.fileName} className={`mod-tile ${off ? "mod-off" : ""}`}>
-                        <span className="mod-tile-icon" aria-hidden="true">
-                          {m.icon ? <img src={m.icon} alt="" /> : title.slice(0, 1).toUpperCase()}
-                        </span>
-                        <div className="mod-tile-body">
-                          <h3 title={title}>{title}</h3>
-                          <p className="mod-tile-meta muted small">
-                            {m.version ? `v${m.version} · ${formatFileSize(m.size)}` : formatFileSize(m.size)}
-                            {m.authors && m.authors.length > 0 ? ` · ${m.authors.join(", ")}` : ""}
-                          </p>
-                          <p className="mod-tile-desc muted small">
-                            {m.description ?? (m.name ? label : "No description in this mod.")}
-                          </p>
-                          {(m.id || updates[m.fileName]) && (
-                            <div className="mod-tile-links">
-                              {m.id && (
-                                <button
-                                  type="button"
-                                  className="link-inline"
-                                  aria-expanded={versionOpen === `mod:${m.fileName}`}
-                                  onClick={() => void loadVersions(`mod:${m.fileName}`, String(m.id), "mod")}
-                                >
-                                  Change version
-                                </button>
-                              )}
-                              {updates[m.fileName] && (
-                                <button
-                                  type="button"
-                                  className="btn btn-small btn-primary"
-                                  disabled={busy !== null}
-                                  onClick={() =>
-                                    void useVersion(String(m.id), title, updates[m.fileName]!, [m.fileName])
-                                  }
-                                >
-                                  Update to {updates[m.fileName].name}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                          {m.id && versionOpen === `mod:${m.fileName}` && (
-                            <VersionList
-                              versions={versions[`mod:${m.fileName}`]}
-                              busy={versionsBusy === `mod:${m.fileName}` || busy !== null}
-                              version={version}
-                              onPick={(chosen) => void useVersion(String(m.id), title, chosen, [m.fileName])}
-                            />
+                      <li key={m.fileName} className={`mods-row ${off ? "is-off" : ""}`}>
+                        <div className="mods-row-main">
+                          <span className="mods-row-icon" aria-hidden="true">
+                            {m.icon ? <img src={m.icon} alt="" loading="lazy" /> : title.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="mods-row-text">
+                            <strong title={title}>{title}</strong>
+                            <small title={m.description ?? undefined}>
+                              {m.authors && m.authors.length > 0 ? `by ${m.authors.join(", ")}` : "Installed file"}
+                            </small>
+                          </span>
+                        </div>
+                        <div className="mods-row-version">
+                          <strong>{m.version ?? formatFileSize(m.size)}</strong>
+                          {label !== title && (
+                            <small title={label}>
+                              {label}
+                            </small>
                           )}
                         </div>
-                        <div className="mod-tile-actions">
+                        <div className="mods-row-actions">
+                          {updates[m.fileName] && m.id ? (
+                            <button
+                              type="button"
+                              className="btn btn-small btn-primary"
+                              disabled={busy !== null}
+                              title={`Update to ${updates[m.fileName].name}`}
+                              onClick={() => void useVersion(String(m.id), title, updates[m.fileName]!, [m.fileName])}
+                            >
+                              <DownloadIcon />
+                              Update
+                            </button>
+                          ) : m.id ? (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              disabled={busy !== null}
+                              aria-label={`Change version of ${title}`}
+                              aria-expanded={versionOpen === `mod:${m.fileName}`}
+                              title="Change version"
+                              onClick={() => void loadVersions(`mod:${m.fileName}`, String(m.id), "mod")}
+                            >
+                              <RefreshIcon />
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!off}
+                            aria-label={`${off ? "Enable" : "Disable"} ${label}`}
+                            className="toggle"
+                            disabled={busy !== null}
+                            onClick={() => void toggle(m)}
+                          />
                           <button
                             type="button"
                             className="icon-btn icon-btn-danger"
@@ -704,16 +723,17 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           >
                             <TrashIcon />
                           </button>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={!off}
-                            aria-label={`${off ? "Enable" : "Disable"} ${label}`}
-                            className="toggle"
-                            disabled={busy !== null}
-                            onClick={() => void toggle(m)}
-                          />
                         </div>
+                        {m.id && versionOpen === `mod:${m.fileName}` && (
+                          <div className="mods-row-versions">
+                            <VersionList
+                              versions={versions[`mod:${m.fileName}`]}
+                              busy={versionsBusy === `mod:${m.fileName}` || busy !== null}
+                              version={version}
+                              onPick={(chosen) => void useVersion(String(m.id), title, chosen, [m.fileName])}
+                            />
+                          </div>
+                        )}
                       </li>
                     );
                   })}
