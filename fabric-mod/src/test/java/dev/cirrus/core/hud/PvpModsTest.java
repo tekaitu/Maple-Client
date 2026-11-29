@@ -188,6 +188,16 @@ class PvpModsTest {
         assertEquals(0xFF1B1E24, HudColors.background("Graphite"));
     }
 
+    @Test void drawnShapeOptionsAreDisabledWhileTheShapeIsNative() {
+        CirrusConfig c = ctx.config();
+        List<Setting> s = new CrosshairMod().settings();
+        assertFalse(ModSettings.active(c, "crosshair", s, ModSettings.find(s, "thickness")), "thickness is for drawn shapes");
+        assertTrue(ModSettings.active(c, "crosshair", s, ModSettings.find(s, "scale")), "native size is for the native shape");
+        ModSettings.set(c, "crosshair", ModSettings.find(s, "style"), CrosshairMod.CIRCLE);
+        assertTrue(ModSettings.active(c, "crosshair", s, ModSettings.find(s, "thickness")));
+        assertFalse(ModSettings.active(c, "crosshair", s, ModSettings.find(s, "scale")));
+    }
+
     @Test void hsvRoundTripsAndKnowsThePrimaries() {
         assertEquals(0xFF0000, ColorValue.fromHsv(0, 1, 1));
         assertEquals(0x00FF00, ColorValue.fromHsv(120, 1, 1));
