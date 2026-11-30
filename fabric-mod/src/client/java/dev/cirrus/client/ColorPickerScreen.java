@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * screen behind it (it is drawn underneath), "Done" keeps them and "Cancel" puts the old colour back.
  */
 public final class ColorPickerScreen extends Screen {
-    private static final int PW = 236, PH = 222, SV_W = 140, SV_H = 110, BAR_W = 14, COLS = 70;
+    private static final int PW = 236, PH = 222, SV_W = 180, SV_H = 110, BAR_W = 14, COLS = 60;
 
     private final Screen parent;
     private final String label, defaultHex;

@@ -75,6 +75,24 @@ public final class SettingsPanel {
 
     // ---- drawing -----------------------------------------------------------------------------------------------------
 
+    /** Eased 0..1 position of each toggle so switching slides instead of jumping. */
+    private final java.util.Map<String, Float> toggleAnim = new java.util.HashMap<>();
+    private long lastAnimNanos;
+
+    private float toggleProgress(String key, boolean on) {
+        float target = on ? 1f : 0f;
+        Float cur = toggleAnim.get(key);
+        if (cur == null) { toggleAnim.put(key, target); return target; }
+        long now = System.nanoTime();
+        float dt = lastAnimNanos == 0 ? 0f : Math.min(0.1f, (now - lastAnimNanos) / 1e9f);
+        if (dt > 0f && cur != target) {
+            float step = dt / 0.12f; // about 120 ms end to end
+            cur = cur < target ? Math.min(target, cur + step) : Math.max(target, cur - step);
+            toggleAnim.put(key, cur);
+        }
+        return cur * cur * (3f - 2f * cur); // smoothstep
+    }
+
     public void render(GuiGraphics g, int mx, int my, CirrusTheme t, boolean focused) {
         Font font = font();
         McCanvas.of(g).pushClip(x - 2, y, (x + w + 2) - (x - 2), (y + h) - (y));
@@ -86,6 +104,7 @@ public final class SettingsPanel {
             else drawRow(g, font, r.setting(), top, focused && i == selected, mx, my, t);
         }
         McCanvas.of(g).popClip();
+        lastAnimNanos = System.nanoTime();
         if (maxScroll() > 0) CirrusUi.scrollbar(g, x + w - 3, y, h, scroll / (float) maxScroll(), h / (float) contentHeight(), t);
     }
 
@@ -103,7 +122,7 @@ public final class SettingsPanel {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                CirrusUi.toggle(g, r - 28, cy - 6, on, on ? 1f : 0f, t);
+                CirrusUi.toggle(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), t);
                 if (!active) Gfx.fillRound(g, r - 28, cy - 6, 24, 12, 6, Gfx.withAlpha(0xFF000000, 150));
             }
             case CHOICE -> {
@@ -121,7 +140,11 @@ public final class SettingsPanel {
                 double f = s.fraction(v);
                 Gfx.fillRound(g, tx, cy - 2, tw, 4, 2, active ? Gfx.scaleAlpha(t.border, 0.9f) : Gfx.scaleAlpha(t.border, 0.4f));
                 Gfx.fillRound(g, tx, cy - 2, Math.max(3, (float) (tw * f)), 4, 2, active ? t.accent : Gfx.scaleAlpha(t.accent, 0.4f));
-                Gfx.fillRound(g, tx + (float) (tw * f) - 4, cy - 5, 8, 10, 4, active ? t.accentLight : Gfx.scaleAlpha(t.accentLight, 0.4f));
+                boolean grab = dragging == s || (active && hover && mx >= tx - 6 && mx <= tx + tw + 6);
+                float kr = grab ? 5.5f : 4.5f; // the knob swells a little under the pointer
+                float kcx = tx + (float) (tw * f);
+                if (active) Gfx.fillRound(g, kcx - kr - 1, cy - kr - 1, 2 * kr + 2, 2 * kr + 2, kr + 1, Gfx.withAlpha(t.accent, grab ? 120 : 70));
+                Gfx.fillRound(g, kcx - kr, cy - kr, 2 * kr, 2 * kr, kr, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.4f));
                 String shown = s.display(v);
                 CirrusUi.smallText(g, font, shown, r - CirrusUi.smallWidth(font, shown) - 4, cy - 4, textColor, false);
             }

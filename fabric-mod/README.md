@@ -23,6 +23,6 @@ Install JDK 21 or newer and run:
 ./gradlew.bat build
 ```
 
-The distributable mod is `build/libs/cirrus-fabric-0.1.0.jar`. Use the shortest named JAR, not the `-sources` JAR.
+The distributable mod is `build/libs/maple-client-fabric-0.1.0.jar`. Use the shortest named JAR, not the `-sources` JAR.
 
 The launcher does not install this mod yet. Copy this JAR and Fabric API into the selected instance's `mods` directory to test manually. Review and accept Minecraft's EULA yourself if prompted; Cirrus never edits `eula.txt`.

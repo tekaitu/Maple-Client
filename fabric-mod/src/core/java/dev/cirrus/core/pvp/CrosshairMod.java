@@ -27,11 +27,11 @@ public final class CrosshairMod implements CirrusMod {
         HudColors.setting("Colour", "Colour of the crosshair.").group("Style"),
         Setting.slider("scale", "Native size", "Size of the game's own crosshair. 100% is its normal size.", 100, 50, 300, 10, "%").requires("style", NATIVE).group("Style"),
         Setting.toggle("blend", "Invert like the game", "The game's crosshair inverts the colours behind it so it shows on any background. Off draws the plain colour.", true).requires("style", NATIVE).group("Style"),
-        Setting.slider("size", "Size", "Length of each arm, or the radius of the circle.", 5, 1, 20, 1, "").group("Style"),
-        Setting.slider("thickness", "Thickness", "Width of the lines. 1 matches the game's own crosshair.", 1, 1, 5, 1, "").group("Style"),
-        Setting.slider("gap", "Centre gap", "Empty space in the middle of a cross. 0 matches the game's own crosshair.", 0, 0, 10, 1, "").group("Style"),
+        Setting.slider("size", "Size", "Length of each arm, or the radius of the circle.", 5, 1, 20, 1, "").requires("style", "!" + NATIVE).group("Style"),
+        Setting.slider("thickness", "Thickness", "Width of the lines. 1 matches the game's own crosshair.", 1, 1, 5, 1, "").requires("style", "!" + NATIVE).group("Style"),
+        Setting.slider("gap", "Centre gap", "Empty space in the middle of a cross. 0 matches the game's own crosshair.", 0, 0, 10, 1, "").requires("style", "!" + NATIVE).group("Style"),
         Setting.slider("opacity", "Opacity", "How solid the crosshair is.", 100, 20, 100, 5, "%").group("Style"),
-        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds. The game's own crosshair has none.", false).group("Style")));
+        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds. The game's own crosshair has none.", false).requires("style", "!" + NATIVE).group("Style")));
 
     public String id() { return "crosshair"; }
     public String name() { return "Custom Crosshair"; }
