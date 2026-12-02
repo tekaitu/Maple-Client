@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { webApi } from "./webClient";
 import type {
   OwnedCape,
   SkinEntry,
@@ -68,7 +69,7 @@ export const GAME_PROGRESS_EVENT = "game-install-progress";
 export const GAME_EXITED_EVENT = "game-exited";
 export const JAVA_INSTALL_PROGRESS_EVENT = "java-install-progress";
 
-export const api = {
+const tauriApi = {
   getAppInfo: () => call<AppInfo>("get_app_info"),
   getSystemInfo: () => call<SystemInfo>("get_system_info"),
   detectJava: (configuredPath: string | null) =>
@@ -285,3 +286,13 @@ export const api = {
   saveSettings: (settings: Settings) => call<SaveOutcome>("save_settings", { settings }),
   resetSettings: () => call<SettingsState>("reset_settings"),
 };
+
+type Api = typeof tauriApi;
+
+export const api: Api = new Proxy(tauriApi, {
+  get(target, prop: keyof Api) {
+    const impl = insideTauri() ? target : (webApi as Api);
+    return impl[prop];
+  },
+});
+
