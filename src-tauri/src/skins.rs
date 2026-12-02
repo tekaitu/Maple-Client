@@ -431,6 +431,70 @@ pub fn fetch_appearance(client: &Client, ep: &Endpoints, who: &str) -> Result<Ap
     })
 }
 
+/// One cape the signed-in account owns, as Minecraft's own profile lists it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnedCape {
+    pub id: String,
+    pub alias: String,
+    /// The cape Minecraft currently shows on the account.
+    pub active: bool,
+    /// The cape PNG as a data address, when Mojang's image host could be reached.
+    pub cape: Option<String>,
+}
+
+/// Mojang's own profile, which (unlike the session-server one) lists every cape
+/// an account owns, with the active one marked. It needs the Minecraft token of
+/// a signed-in session, so it is never called for an offline player.
+const MINECRAFT_PROFILE: &str = "https://api.minecraftservices.com/minecraft/profile";
+
+pub fn fetch_owned_capes(client: &Client, mc_token: &str) -> Result<Vec<OwnedCape>, String> {
+    let resp = client
+        .get(MINECRAFT_PROFILE)
+        .bearer_auth(mc_token)
+        .send()
+        .map_err(|_| "Could not reach Minecraft services. Check your internet connection.".to_string())?;
+    let status = resp.status().as_u16();
+    let mut body = String::new();
+    resp.take(1024 * 1024)
+        .read_to_string(&mut body)
+        .map_err(|_| "Minecraft's answer could not be read.".to_string())?;
+    match status {
+        200 => {}
+        401 | 403 => {
+            return Err(
+                "Minecraft did not accept your session. Sign out, sign in again and retry.".to_string(),
+            )
+        }
+        other => return Err(format!("Minecraft's profile service answered HTTP {other}.")),
+    }
+    let value: Value =
+        serde_json::from_str(&body).map_err(|_| "Minecraft's answer could not be read.".to_string())?;
+    let mut capes = Vec::new();
+    if let Some(list) = value.get("capes").and_then(Value::as_array) {
+        for entry in list {
+            // Only capes on Mojang's own texture host are downloaded, so a
+            // crafted profile can never point the launcher elsewhere.
+            let Some(url) = entry.get("url").and_then(Value::as_str).and_then(texture_url) else {
+                continue;
+            };
+            let png = download_texture(client, &url).ok();
+            capes.push(OwnedCape {
+                id: entry.get("id").and_then(Value::as_str).unwrap_or_default().to_string(),
+                alias: entry
+                    .get("alias")
+                    .and_then(Value::as_str)
+                    .filter(|a| !a.trim().is_empty())
+                    .unwrap_or("Minecraft cape")
+                    .to_string(),
+                active: entry.get("state").and_then(Value::as_str) == Some("ACTIVE"),
+                cape: png.map(|png| png_data_url(&png)),
+            });
+        }
+    }
+    Ok(capes)
+}
+
 const BOUNDARY: &str = "----MapleClientSkinUpload7d1f3a9c";
 
 /// The multipart body Minecraft services expects: a `variant` field and the `file`.

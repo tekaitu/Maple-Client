@@ -375,6 +375,16 @@ export interface PlayerAppearance {
   legacy?: boolean;
 }
 
+/** One cape the signed-in account owns, as Minecraft's profile lists it. */
+export interface OwnedCape {
+  id: string;
+  alias: string;
+  /** The cape Minecraft shows on the account right now. */
+  active: boolean;
+  /** The cape PNG as a data address, when it could be downloaded. */
+  cape: string | null;
+}
+
 export interface SkinEntry {
   id: string;
   name: string;

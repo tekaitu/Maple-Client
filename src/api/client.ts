@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  OwnedCape,
   SkinEntry,
   SkinModel,
   AppInfo,
@@ -183,6 +184,8 @@ export const api = {
   /** `force` bypasses the five-minute skin cache so Refresh really asks Mojang again. */
   playerAppearance: (player: string, force = false) =>
     call<PlayerAppearance>("player_appearance", { player, force }),
+  /** Every cape the signed-in account owns, read from Minecraft's own profile. */
+  accountCapes: () => call<OwnedCape[]>("account_capes"),
   quitApp: () => call<void>("quit_app"),
   curseforgeAvailable: () => call<boolean>("curseforge_available"),
   searchMods: (provider: ModProvider, query: string, version: string, offset: number, category?: string, sort?: string) =>

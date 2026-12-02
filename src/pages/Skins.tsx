@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
-import type { SkinEntry, SkinModel } from "../api/types";
+import type { OwnedCape, SkinEntry, SkinModel } from "../api/types";
 import { Button } from "../components/Button";
 import {
   PlusIcon,
@@ -78,6 +78,12 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [dropping, setDropping] = useState(false);
   const [preview, setPreview] = useState<"account" | "library">("account");
+  // The arm type the figure is drawn with right now. A library skin's saved
+  // model is the truth, but the toggle updates this first so the preview
+  // changes the moment it is clicked, then follows the saved copy.
+  const [previewModel, setPreviewModel] = useState<SkinModel | null>(null);
+  const [capes, setCapes] = useState<OwnedCape[] | null>(null);
+  const [capeId, setCapeId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const account = data.account.state;
@@ -103,12 +109,47 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   useEffect(() => {
     setPreview("account");
     setConfirmDelete(null);
+    setPreviewModel(null);
+  }, [player?.id]);
+
+  // The capes this account owns, read from Minecraft's own profile. Without a
+  // session the equipped cape from the appearance request is used instead.
+  useEffect(() => {
+    setCapes(null);
+    setCapeId(null);
+    if (!player?.id) return;
+    let live = true;
+    void (async () => {
+      try {
+        const list = await api.accountCapes();
+        if (live) setCapes(list);
+      } catch {
+        if (live) setCapes([]);
+      }
+    })();
+    return () => {
+      live = false;
+    };
   }, [player?.id]);
 
   const selected = skins?.find((s) => s.id === selectedId) ?? null;
   const showingLibrary = preview === "library" && selected !== null;
   const accountModel = appearance?.model ?? "classic";
-  const stageModel: SkinModel = showingLibrary ? (selected?.model ?? accountModel) : accountModel;
+  // The toggle wins for the moment it takes the library to save the new type.
+  const stageModel: SkinModel = showingLibrary
+    ? (previewModel ?? selected?.model ?? accountModel)
+    : accountModel;
+
+  // Every cape this account can show: the full library when Minecraft lists
+  // it, otherwise the one cape the session profile reports as equipped.
+  const ownedCapes: OwnedCape[] =
+    capes && capes.length > 0
+      ? capes
+      : appearance?.cape
+        ? [{ id: "account", alias: "Minecraft cape", active: true, cape: appearance.cape }]
+        : [];
+  const chosenCape =
+    ownedCapes.find((c) => c.id === capeId) ?? ownedCapes.find((c) => c.active) ?? ownedCapes[0] ?? null;
 
   const run = async (work: () => Promise<SkinEntry | void>, done: (r: SkinEntry | void) => string) => {
     setBusy(true);
@@ -177,15 +218,24 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   };
 
   const changeModel = (model: SkinModel) => {
-    if (!selected || selected.model === model) return;
-    void run(
-      async () => {
-        const updated = await api.setSkinModel(selected.id, model);
+    if (!selected) return;
+    // Draw the new arm type immediately, then save it. No second upload and no
+    // second click: the figure follows the toggle straight away.
+    setPreviewModel(model);
+    setBusy(true);
+    setNotice(null);
+    void api
+      .setSkinModel(selected.id, model)
+      .then(async () => {
         await reloadLibrary();
-        return updated;
-      },
-      () => `Skin type changed to ${MODEL_LABEL[model]}.`,
-    );
+        setPreviewModel(null);
+        setNotice({ tone: "good", text: `Skin type changed to ${MODEL_LABEL[model]}.` });
+      })
+      .catch((e: unknown) => {
+        setPreviewModel(null);
+        setNotice({ tone: "bad", text: errorMessage(e) });
+      })
+      .finally(() => setBusy(false));
   };
 
   const apply = () => {
@@ -331,19 +381,19 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     skin={showingLibrary && selected ? selected.dataUrl : appearance.skin}
                     model={stageModel}
                     legacy={showingLibrary ? false : (appearance.legacy ?? false)}
-                    cape={showingLibrary ? null : appearance.cape}
+                    cape={chosenCape?.cape ?? null}
                     initialScale={11}
                     label={
                       showingLibrary && selected
-                        ? `${selected.name}, ${MODEL_LABEL[selected.model]} model, preview`
-                        : `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${appearance.cape ? ", cape" : ""}`
+                        ? `${selected.name}, ${MODEL_LABEL[stageModel]} model, preview${chosenCape ? ", cape" : ""}`
+                        : `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${chosenCape ? ", cape" : ""}`
                     }
                   />
                 </div>
                 <div className="studio-badge-row">
                   <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
                   <span className="studio-badge">
-                    {showingLibrary ? "Preview only" : appearance.cape ? "Account cape" : "No cape"}
+                    {showingLibrary ? "Preview only" : chosenCape ? "Account cape" : "No cape"}
                   </span>
                   {showingLibrary && applied !== selected?.id && (
                     <span className="studio-badge studio-badge-accent">Not applied yet</span>
@@ -425,27 +475,46 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
           <section className="studio-panel" aria-label="Capes">
             <div className="studio-panel-head">
               <h2>Capes</h2>
-              {player && <Badge tone={appearance?.cape ? "good" : "info"}>{appearance?.cape ? "1 owned" : "None"}</Badge>}
+              {player && (
+                <Badge tone={ownedCapes.length ? "good" : "info"}>
+                  {ownedCapes.length ? `${ownedCapes.length} owned` : "None"}
+                </Badge>
+              )}
             </div>
             {!player ? (
               <p className="muted small">Sign in with Microsoft to see the capes your account owns.</p>
             ) : !appearance ? (
               <p className="muted small">{loading ? "Loading your capes…" : "Capes are unavailable for this account."}</p>
-            ) : appearance.cape ? (
+            ) : ownedCapes.length > 0 ? (
               <>
-                <div className="cape-card is-equipped">
-                  <span className="cape-art" aria-hidden="true">
-                    <img src={appearance.cape} alt="" />
-                  </span>
-                  <span className="cape-text">
-                    <strong>Minecraft cape</strong>
-                    <span className="muted small">Equipped on this account</span>
-                  </span>
-                  <Badge tone="good">Equipped</Badge>
+                <div className="cape-options" role="radiogroup" aria-label="Capes on this account">
+                  {ownedCapes.map((cape) => {
+                    const on = chosenCape?.id === cape.id;
+                    return (
+                      <button
+                        key={cape.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={`${cape.alias}${cape.active ? ", equipped" : ""}`}
+                        className={`cape-option ${on ? "cape-option-on" : ""}`.trim()}
+                        onClick={() => setCapeId(cape.id)}
+                      >
+                        <span className="cape-art" aria-hidden="true">
+                          {cape.cape ? <img src={cape.cape} alt="" loading="lazy" decoding="async" /> : <ShirtIcon />}
+                        </span>
+                        <span className="cape-option-name">
+                          {cape.alias}
+                          {cape.active && <Badge tone="good">Equipped</Badge>}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="muted small">
-                  Minecraft has no public way for another launcher to change a cape, so Maple only shows the one your
-                  account owns. Change it on minecraft.net; it then appears here and on the figure above.
+                  These are the capes your account owns, synced from Minecraft. Pick one to preview it on the figure;
+                  Minecraft has no public way for another launcher to change a cape, so equip it on minecraft.net and
+                  it then appears here as equipped.
                 </p>
               </>
             ) : (
@@ -592,6 +661,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                       aria-pressed={selectedId === s.id}
                       onClick={() => {
                         setSelectedId(s.id);
+                        setPreviewModel(null);
                         setPreview("library");
                         setConfirmDelete(null);
                       }}

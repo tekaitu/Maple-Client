@@ -381,10 +381,13 @@ button.vc-main { cursor: pointer; }
 .cape-option-name { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 650; }
 .cape-options .badge { font-size: 0.62rem; }
 
-/* The cape is a plane hanging from the shoulders inside the 3D figure. */
+/* The cape is a thin 3D box hanging from the shoulders: six textured faces, so
+   it keeps its edge when the figure turns instead of looking like paper. */
 .skin-cape-anchor { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
 .skin-cape-sway { display: block; transform-origin: top center; transform-style: preserve-3d; animation: cape-sway 6s ease-in-out infinite alternate; }
-.skin-cape { display: block; image-rendering: pixelated; background-repeat: no-repeat; transform: rotateY(180deg); backface-visibility: visible; }
+.skin-cape-box { position: relative; display: block; transform-style: preserve-3d; }
+.skin-cape { position: absolute; display: block; image-rendering: pixelated; background-repeat: no-repeat; backface-visibility: visible; }
+.skin-cape .skin-shade { position: absolute; inset: 0; }
 @keyframes cape-sway {
   from { transform: rotateX(-2.5deg) rotateZ(-1deg); }
   to { transform: rotateX(3deg) rotateZ(1.2deg); }

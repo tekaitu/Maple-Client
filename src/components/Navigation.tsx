@@ -4,8 +4,6 @@ import {
   CloseIcon,
   CubeIcon,
   HomeIcon,
-  LeafIcon,
-  LeafPlusIcon,
   MaximizeIcon,
   MinimizeIcon,
   ModsIcon,
@@ -209,7 +207,12 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           title={subscribed ? "Maple+ is active" : "Subscribe on mapleclient.net"}
           onClick={() => void api.openWebsite().catch(() => {})}
         >
-          {subscribed ? <LeafPlusIcon /> : <LeafIcon />}
+          {/* The owner's own leaf, with the Maple+ plus, so the pill wears the
+              brand mark instead of a redrawn icon. */}
+          <span className="hdr-plus" aria-hidden="true">
+            <LogoMark size={17} />
+            <span className="hdr-plus-add">+</span>
+          </span>
           <span>{subscribed ? "Maple+" : "Subscribe"}</span>
         </button>
         <button

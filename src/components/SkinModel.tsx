@@ -102,30 +102,84 @@ function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
 }
 
 /**
- * The cape hanging from the shoulders. Minecraft cape textures are 64 x 32 and
- * the outside of the cape is the 10 x 16 area at (1, 1). It turns with the
- * figure and sways a little; with reduce motion on, it stays still.
+ * The cape hanging from the shoulders, built as a real 10 x 16 x 1 box so it
+ * keeps its thickness from every angle instead of reading as a sheet of paper.
+ * Minecraft lays a cape out on a 64 x 32 sheet: the front at (1, 1), the back
+ * at (12, 1), one-pixel edges down either side, and a one-pixel hem top and
+ * bottom. It turns with the figure and sways a little; with reduce motion on it
+ * stays still.
  */
+const CAPE_W = 10;
+const CAPE_H = 16;
+const CAPE_D = 1;
+
+/** Each face of the cape box: where its pixels are on the sheet, and its size. */
+const CAPE_FACES: Array<{
+  name: "front" | "back" | "right" | "left" | "top" | "bottom";
+  u: number;
+  v: number;
+  w: number;
+  h: number;
+}> = [
+  { name: "front", u: 1, v: 1, w: CAPE_W, h: CAPE_H },
+  { name: "back", u: 12, v: 1, w: CAPE_W, h: CAPE_H },
+  { name: "right", u: 0, v: 1, w: CAPE_D, h: CAPE_H },
+  { name: "left", u: 11, v: 1, w: CAPE_D, h: CAPE_H },
+  { name: "top", u: 1, v: 0, w: CAPE_W, h: CAPE_D },
+  { name: "bottom", u: 1, v: 17, w: CAPE_W, h: CAPE_D },
+];
+
 function Cape({ texture, s }: { texture: string; s: number }) {
-  const width = 10;
-  const height = 16;
+  const sheet = {
+    backgroundImage: `url(${texture})`,
+    backgroundSize: `${64 * s}px ${32 * s}px`,
+    backgroundRepeat: "no-repeat",
+  };
+  const place = (face: (typeof CAPE_FACES)[number]) => {
+    // One pixel of thickness runs along z; the faces sit half a pixel either side.
+    const halfDepth = (CAPE_D * s) / 2;
+    const common = {
+      ...sheet,
+      width: face.w * s,
+      height: face.h * s,
+      backgroundSize: `${64 * s}px ${32 * s}px`,
+      backgroundPosition: `-${face.u * s}px -${face.v * s}px`,
+      left: "50%" as const,
+      top: "50%" as const,
+      marginLeft: -(face.w * s) / 2,
+      marginTop: -(face.h * s) / 2,
+    };
+    switch (face.name) {
+      case "front":
+        return { ...common, transform: `translateZ(${halfDepth}px)` };
+      case "back":
+        return { ...common, transform: `rotateY(180deg) translateZ(${halfDepth}px)` };
+      case "left":
+        return { ...common, transform: `rotateY(90deg) translateZ(${(CAPE_W * s) / 2}px)` };
+      case "right":
+        return { ...common, transform: `rotateY(-90deg) translateZ(${(CAPE_W * s) / 2}px)` };
+      case "top":
+        return { ...common, transform: `rotateX(90deg) translateZ(${(CAPE_H * s) / 2}px)` };
+      case "bottom":
+        return { ...common, transform: `rotateX(-90deg) translateZ(${(CAPE_H * s) / 2}px)` };
+    }
+  };
   return (
     <span
       className="skin-cape-anchor"
-      style={{ transform: `translate3d(${(-width * s) / 2}px, ${-8 * s}px, ${-3.4 * s}px)` }}
+      style={{ transform: `translate3d(${(-CAPE_W * s) / 2}px, ${-8 * s}px, ${-3.6 * s}px)` }}
     >
       <span className="skin-cape-sway">
-        <span
-          className="skin-cape"
-          style={{
-            width: width * s,
-            height: height * s,
-            backgroundImage: `url(${texture})`,
-            backgroundSize: `${64 * s}px ${32 * s}px`,
-            backgroundPosition: `-${s}px -${s}px`,
-          }}
-        >
-          <span className="skin-cape-shade" aria-hidden="true" />
+        <span className="skin-cape-box" style={{ width: CAPE_W * s, height: CAPE_H * s }}>
+          {CAPE_FACES.map((face) => (
+            <span key={face.name} className="skin-cape" style={place(face)}>
+              <span
+                className={`skin-shade ${(FACE_SHADE[face.name] ?? 0) < 0 ? "skin-shade-light" : ""}`}
+                style={{ opacity: Math.abs(FACE_SHADE[face.name] ?? 0) }}
+                aria-hidden="true"
+              />
+            </span>
+          ))}
         </span>
       </span>
     </span>

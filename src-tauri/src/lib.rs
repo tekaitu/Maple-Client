@@ -1137,6 +1137,25 @@ async fn appearance_for(cache: &AppearanceCache, player: String, force: bool) ->
     Ok(appearance)
 }
 
+/// Every cape the signed-in account owns, with the active one marked. Minecraft
+/// offers no way for another launcher to equip a cape, so this only feeds the
+/// library the Skins page shows and the preview it draws.
+#[tauri::command]
+async fn account_capes(auth: State<'_, AuthState>) -> Result<Vec<skins::OwnedCape>, String> {
+    let token = auth
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|s| s.mc_token.clone()))
+        .ok_or("Sign in with Microsoft to see the capes your account owns.")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let client = skins::http_client()?;
+        skins::fetch_owned_capes(&client, &token)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// A player's skin, arm model and own cape, ready to draw. The window never
 /// talks to Mojang's image host: the PNGs arrive as data addresses.
 #[tauri::command]
@@ -2088,6 +2107,7 @@ pub fn run() {
             apply_skin,
             player_skin,
             player_appearance,
+            account_capes,
             set_mod_enabled,
             remove_mod,
             mod_versions,

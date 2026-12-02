@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 
 /** The PNG of a player's current skin as a data address, or null while loading / when there is none. */
@@ -10,7 +11,7 @@ export function usePlayerSkin(uuid: string | null): string | null {
  * Without a skin it shows the first letter of the name, or a neutral square. The skin comes from
  * the same shared appearance request as the 3D figure, so refreshing one refreshes both.
  */
-export function SkinHead({
+export const SkinHead = memo(function SkinHead({
   uuid,
   name,
   size = 32,
@@ -44,4 +45,4 @@ export function SkinHead({
       )}
     </span>
   );
-}
+});
