@@ -18,29 +18,29 @@
    ========================================================================== */
 
 :root {
-  --depth-edge: rgba(255, 236, 224, 0.08);
-  --depth-edge-strong: rgba(255, 236, 224, 0.14);
-  --depth-edge-hover: rgba(255, 236, 224, 0.24);
-  --depth-edge-accent: rgba(255, 122, 69, 0.7);
-  --depth-highlight: inset 0 2px 0 rgba(255, 255, 255, 0.1);
-  --depth-highlight-soft: inset 0 2px 0 rgba(255, 255, 255, 0.06);
-  --grid-line: rgba(255, 236, 224, 0.05);
-  --ember-a: rgba(255, 122, 69, 0.34);
-  --ember-b: rgba(255, 77, 109, 0.26);
-  --ember-c: rgba(255, 181, 71, 0.26);
+  --depth-edge: rgba(245, 243, 241, 0.085);
+  --depth-edge-strong: rgba(245, 243, 241, 0.15);
+  --depth-edge-hover: rgba(245, 243, 241, 0.24);
+  --depth-edge-accent: rgba(226, 83, 3, 0.75);
+  --depth-highlight: inset 0 2px 0 rgba(255, 255, 255, 0.08);
+  --depth-highlight-soft: inset 0 2px 0 rgba(255, 255, 255, 0.05);
+  --grid-line: rgba(245, 243, 241, 0.045);
+  --ember-a: rgba(226, 83, 3, 0.3);
+  --ember-b: rgba(198, 90, 36, 0.24);
+  --ember-c: rgba(255, 181, 71, 0.22);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 :root[data-theme="light"] {
-  --depth-edge: rgba(74, 40, 22, 0.1);
-  --depth-edge-strong: rgba(74, 40, 22, 0.18);
-  --depth-edge-hover: rgba(74, 40, 22, 0.3);
-  --depth-edge-accent: rgba(210, 77, 15, 0.6);
-  --depth-highlight: inset 0 2px 0 rgba(255, 255, 255, 0.9);
-  --depth-highlight-soft: inset 0 2px 0 rgba(255, 255, 255, 0.7);
-  --grid-line: rgba(74, 40, 22, 0.06);
-  --ember-a: rgba(255, 140, 80, 0.3);
-  --ember-b: rgba(255, 120, 110, 0.2);
-  --ember-c: rgba(255, 190, 90, 0.28);
+  --depth-edge: rgba(15, 23, 42, 0.1);
+  --depth-edge-strong: rgba(15, 23, 42, 0.18);
+  --depth-edge-hover: rgba(15, 23, 42, 0.28);
+  --depth-edge-accent: rgba(226, 83, 3, 0.68);
+  --depth-highlight: inset 0 2px 0 rgba(255, 255, 255, 0.92);
+  --depth-highlight-soft: inset 0 2px 0 rgba(255, 255, 255, 0.75);
+  --grid-line: rgba(226, 83, 3, 0.055);
+  --ember-a: rgba(226, 83, 3, 0.22);
+  --ember-b: rgba(255, 138, 76, 0.18);
+  --ember-c: rgba(255, 190, 120, 0.24);
 }
 
 /* ---------------------------------------------------------------- base type */
@@ -168,7 +168,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .hdr-account[aria-expanded="true"]::after,
 .quick-join:focus-within::after,
 .search-box:focus-within::after {
-  box-shadow: inset 0 0 0 1px var(--depth-edge-hover), var(--depth-highlight);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.45), var(--depth-highlight);
 }
 .search-box:focus-within::after {
   box-shadow: inset 0 0 0 1px var(--depth-edge-accent), 0 0 0 4px rgb(var(--accent-rgb) / 0.12), var(--depth-highlight);
@@ -204,45 +204,46 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .ui-btn,
 :root #root .btn,
 :root #root .btn-pill {
-  --ui-btn-height: 44px;
-  --ui-btn-pad: 20px;
-  --ui-btn-bg: rgba(255, 255, 255, 0.04);
-  --ui-btn-bg-hover: rgba(255, 255, 255, 0.08);
-  --ui-btn-bg-active: rgba(255, 255, 255, 0.11);
+  --ui-btn-height: 38px;
+  --ui-btn-pad: 16px;
+  --ui-btn-bg: rgba(255, 255, 255, 0.06);
+  --ui-btn-bg-hover: rgba(255, 255, 255, 0.11);
+  --ui-btn-bg-active: rgba(255, 255, 255, 0.15);
   --ui-btn-border: transparent;
   --ui-btn-border-hover: transparent;
   --ui-btn-fg: var(--text);
   height: var(--ui-btn-height);
-  min-width: 44px;
+  min-width: 38px;
   padding: 0 var(--ui-btn-pad);
   gap: 8px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: var(--ui-btn-bg);
   color: var(--ui-btn-fg);
   font-family: var(--font);
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: -0.011em;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.008em;
   box-shadow: none;
   transition:
-    background-color 200ms var(--ease),
-    color 200ms var(--ease),
-    transform 200ms var(--ease),
-    box-shadow 200ms var(--ease),
-    opacity 200ms var(--ease);
+    background-color 150ms var(--ease),
+    color 150ms var(--ease),
+    transform 150ms var(--ease),
+    box-shadow 150ms var(--ease),
+    opacity 150ms var(--ease);
 }
 :root #root .ui-btn:hover:not(:disabled),
 :root #root .btn:hover:not(:disabled),
 :root #root .btn-pill:hover:not(:disabled) {
   background: var(--ui-btn-bg-hover);
+  transform: translateY(-1px);
 }
 :root #root .ui-btn:active:not(:disabled),
 :root #root .btn:active:not(:disabled),
 :root #root .btn-pill:active:not(:disabled) {
   background: var(--ui-btn-bg-active);
   transform: scale(0.985);
-  transition-duration: 90ms;
+  transition-duration: 80ms;
 }
 :root #root .ui-btn:focus-visible,
 :root #root .btn:focus-visible,
@@ -257,41 +258,54 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .ui-btn:disabled,
 :root #root .btn:disabled,
 :root #root .btn-pill:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   pointer-events: none;
   box-shadow: none;
 }
 
-/* primary: near-white fill, dark type, a sheen and a soft white glow */
+/* primary: uses --accent / --on-accent so dark, light, and offline modes always keep legible contrast */
 :root #root .ui-btn-primary,
 :root #root .btn-primary {
-  --ui-btn-bg: #f7f2ec;
-  --ui-btn-bg-hover: #ffffff;
-  --ui-btn-bg-active: #efe6dc;
+  --ui-btn-bg: var(--accent);
+  --ui-btn-bg-hover: color-mix(in srgb, var(--accent) 88%, var(--on-accent));
+  --ui-btn-bg-active: var(--accent-strong);
   --ui-btn-border: transparent;
   --ui-btn-border-hover: transparent;
-  --ui-btn-fg: #1b100a;
-  color: #1b100a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --ui-btn-fg: var(--on-accent);
+  color: var(--on-accent);
+  box-shadow: 0 8px 22px -12px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+:root #root .ui-btn-primary svg,
+:root #root .btn-primary svg {
+  color: inherit;
 }
 :root #root .ui-btn-primary:hover:not(:disabled),
 :root #root .btn-primary:hover:not(:disabled) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 26px -10px rgb(var(--accent-rgb) / 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 :root #root .ui-btn-primary::after,
 :root #root .btn-primary::after {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+:root[data-play-mode="offline"] #root .ui-btn-primary,
+:root[data-play-mode="offline"] #root .btn-primary {
+  --ui-btn-bg: var(--accent);
+  --ui-btn-bg-hover: var(--accent-strong);
+  --ui-btn-bg-active: var(--accent-strong);
+  --ui-btn-fg: var(--on-accent);
+  color: var(--on-accent);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.45);
 }
 
 /* secondary / ghost / danger */
-:root #root .ui-btn-secondary { --ui-btn-bg: rgba(255, 255, 255, 0.04); }
+:root #root .ui-btn-secondary { --ui-btn-bg: rgba(255, 255, 255, 0.055); }
 :root #root .ui-btn-ghost,
 :root #root .btn-quiet {
   --ui-btn-bg: transparent;
-  --ui-btn-bg-hover: rgba(255, 255, 255, 0.06);
-  --ui-btn-bg-active: rgba(255, 255, 255, 0.09);
-  --ui-btn-fg: var(--muted);
-  color: var(--muted);
+  --ui-btn-bg-hover: rgba(255, 255, 255, 0.07);
+  --ui-btn-bg-active: rgba(255, 255, 255, 0.1);
+  --ui-btn-fg: var(--text-soft);
+  color: var(--text-soft);
 }
 :root #root .ui-btn-ghost:hover:not(:disabled),
 :root #root .btn-quiet:hover:not(:disabled) { color: var(--text); }
@@ -305,41 +319,42 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   box-shadow: none;
 }
 :root #root .btn-signin {
-  background: #f7f2ec;
-  color: #1b100a;
+  background: var(--accent);
+  color: var(--on-accent);
   border-color: transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 8px 22px -12px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
-:root #root .btn-signin .signin-text small { color: #6b5a4e; }
-:root #root .btn-signin .signin-icons { border-right-color: rgba(27, 16, 10, 0.16); }
+:root #root .btn-signin .signin-text strong { color: var(--on-accent); }
+:root #root .btn-signin .signin-text small { color: var(--on-accent); opacity: 0.78; }
+:root #root .btn-signin .signin-icons { border-right-color: color-mix(in srgb, var(--on-accent) 24%, transparent); }
 
 /* sizes */
 :root #root .ui-btn-sm,
 :root #root .btn-small {
   --ui-btn-height: 32px;
-  --ui-btn-pad: 13px;
+  --ui-btn-pad: 12px;
   height: 32px;
   min-width: 32px;
-  border-radius: 10px;
+  border-radius: 9px;
   font-size: 12.5px;
 }
 :root #root .ui-btn-lg {
-  --ui-btn-height: 52px;
+  --ui-btn-height: 50px;
   --ui-btn-pad: 24px;
-  height: 52px;
-  min-width: 52px;
-  border-radius: var(--radius-control-lg);
+  height: 50px;
+  min-width: 50px;
+  border-radius: 12px;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 650;
 }
 :root #root .ui-btn-icon,
 :root #root .icon-btn {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   padding: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text-soft);
 }
 :root #root .icon-btn:hover:not(:disabled),
@@ -368,16 +383,16 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   select,
   textarea
 ) {
-  height: 44px;
-  padding: 0 14px;
+  height: 38px;
+  padding: 0 13px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--depth-edge), var(--depth-highlight-soft);
-  transition: box-shadow 200ms var(--ease), background-color 200ms var(--ease), color 200ms var(--ease);
+  transition: box-shadow 150ms var(--ease), background-color 150ms var(--ease), color 150ms var(--ease);
 }
-:root textarea { height: auto; padding: 12px 14px; border-radius: var(--radius-control); }
+:root textarea { height: auto; padding: 11px 13px; border-radius: 10px; }
 :root :where(
   input[type="text"],
   input[type="search"],
@@ -402,9 +417,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   select,
   textarea
 ):focus {
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.065);
   border-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--depth-edge-accent), 0 0 0 4px rgb(var(--accent-rgb) / 0.14);
+  box-shadow: inset 0 0 0 1px var(--depth-edge-accent), 0 0 0 3px rgb(var(--accent-rgb) / 0.16);
   outline: none;
 }
 :root select {
@@ -416,11 +431,11 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root input::placeholder { color: var(--faint); opacity: 1; }
 /* Search boxes carry the edge themselves; the field inside stays invisible. */
 :root .search-box {
-  height: 44px;
-  padding: 0 6px 0 14px;
+  height: 38px;
+  padding: 0 6px 0 12px;
   border-color: transparent;
-  border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
   box-shadow: none;
 }
 :root .search-box:focus-within { border-color: transparent; box-shadow: none; }
@@ -445,37 +460,37 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   border-radius: 999px;
 }
 
-/* segmented control: depth-edged surface with an 8px inner pill */
+/* segmented control: depth-edged surface with unified pill tabs */
 :root #root .seg {
-  gap: 2px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control-lg);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
 }
 :root #root .seg > button {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 11px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
   color: var(--muted);
-  font-size: 13px;
-  font-weight: 550;
-  transition: background-color 200ms var(--ease), color 200ms var(--ease), box-shadow 200ms var(--ease);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 :root #root .seg > button:hover:not(:disabled):not(.seg-on) {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
 }
 :root #root .seg > button.seg-on,
 :root #root .create-instance .seg > button.seg-on {
-  color: #1b100a;
-  background: #f4eee7;
-  box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 6px 16px -8px rgb(var(--accent-rgb) / 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 :root #root .create-instance .seg {
   border-color: transparent;
-  border-radius: var(--radius-control-lg);
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
 }
 :root #root .toggle,
 :root #root .switch input {
@@ -532,16 +547,16 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   padding: 20px;
   border: 1px solid transparent;
   border-radius: var(--radius-card-sm);
-  background: rgba(255, 255, 255, 0.028);
-  box-shadow: none;
-  backdrop-filter: blur(16px) saturate(1.05);
-  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .card-icon {
   width: 36px;
   height: 36px;
-  border-radius: 12px;
-  background: rgb(var(--accent-rgb) / 0.12);
+  border-radius: 10px;
+  background: rgb(var(--accent-rgb) / 0.14);
   color: var(--accent-bright);
   corner-shape: squircle;
 }
@@ -549,21 +564,24 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .quick-join {
   padding: 20px;
   border: 1px solid transparent;
-  border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(18px) saturate(1.05);
+  border-radius: var(--radius-card-sm);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+  backdrop-filter: none;
 }
 .quick-recent {
   border-color: transparent;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface);
+  transition: transform 150ms var(--ease), background-color 150ms var(--ease);
 }
-.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.07); }
-.quick-recent.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.12); }
+.quick-recent:hover { border-color: transparent; background: var(--raised); transform: translateY(-1px); }
+.quick-recent.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.14); }
 .ic {
   border-color: transparent;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-card-sm);
   background: var(--surface-solid);
+  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 .ic:hover { border-color: transparent; transform: translateY(-2px); }
 .ic-selected { border-color: transparent; box-shadow: none; }
@@ -571,10 +589,12 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .ic-actions { border-top: 0; background: transparent; }
 .sv-card {
   border-color: transparent;
-  border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.035);
+  border-radius: var(--radius-card-sm);
+  background: var(--surface-solid);
   box-shadow: var(--shadow);
+  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease);
 }
+.sv-card:hover { transform: translateY(-2px); }
 .sv-status { border-color: transparent; background: rgba(0, 0, 0, 0.22); border-radius: 12px; }
 .sv-address { border-style: solid; border-color: transparent; border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
 .sv-address:hover { border-color: transparent; background: rgb(var(--accent-rgb) / 0.12); color: var(--text); }
@@ -583,26 +603,28 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .account-card,
 .install-card {
   border-color: transparent;
-  border-radius: var(--radius-card-sm);
-  background: rgba(255, 255, 255, 0.032);
-  box-shadow: none;
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+  transition: transform 150ms var(--ease), box-shadow 150ms var(--ease), background-color 150ms var(--ease);
 }
-.mod-card:hover { border-color: transparent; transform: translateY(-2px); }
-.cape-card { border-color: transparent; border-radius: 14px; background: rgba(255, 255, 255, 0.035); }
+.mod-card:hover,
+.pack-card:hover { border-color: transparent; transform: translateY(-2px); }
+.cape-card { border-color: transparent; border-radius: 14px; background: var(--surface-solid); }
 .cape-card.is-equipped::after { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.45), var(--depth-highlight); }
-.discord-status { border-color: transparent; border-radius: 14px; background: rgba(255, 255, 255, 0.03); }
-.stat { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.025); }
+.discord-status { border-color: transparent; border-radius: 14px; background: var(--surface); }
+.stat { padding: 12px 14px; border-radius: 14px; background: var(--surface); }
 .stat dt { color: var(--faint); letter-spacing: 0.08em; }
 .banner {
   border-color: transparent;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  background: var(--surface-solid);
   box-shadow: var(--shadow);
 }
-.banner-good { background: linear-gradient(90deg, rgba(99, 214, 160, 0.14), rgba(255, 255, 255, 0.03) 72%); }
-.banner-warn { background: linear-gradient(90deg, rgba(255, 181, 71, 0.14), rgba(255, 255, 255, 0.03) 72%); }
-.banner-bad { background: linear-gradient(90deg, rgba(255, 95, 120, 0.16), rgba(255, 255, 255, 0.03) 72%); }
-.banner-info { background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.14), rgba(255, 255, 255, 0.03) 72%); }
+.banner-good { background: linear-gradient(90deg, rgba(34, 197, 94, 0.12), var(--surface-solid) 72%); }
+.banner-warn { background: linear-gradient(90deg, rgba(255, 181, 71, 0.14), var(--surface-solid) 72%); }
+.banner-bad { background: linear-gradient(90deg, rgba(255, 95, 120, 0.14), var(--surface-solid) 72%); }
+.banner-info { background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.14), var(--surface-solid) 72%); }
 .empty { color: var(--muted); }
 .empty > svg { color: var(--accent); opacity: 0.85; }
 .link-inline { color: var(--accent-bright); font-weight: 550; text-underline-offset: 4px; }
@@ -626,7 +648,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   backdrop-filter: blur(30px) saturate(1.1);
   -webkit-backdrop-filter: blur(30px) saturate(1.1);
 }
-.modal { padding: 26px; }
+.modal { padding: 24px; }
 .popover {
   border: 1px solid transparent;
   border-radius: var(--radius-window);
@@ -636,24 +658,25 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .popover .card { border-radius: 0; }
 .popover .card::after { display: none; }
 .acct-drawer { border-left: 0; border-radius: var(--radius-window) 0 0 var(--radius-window); }
-.acct-body .card { background: rgba(255, 255, 255, 0.035); }
+.acct-body .card { background: var(--surface-solid); }
 .welcome-card {
   border-color: transparent;
   border-radius: var(--radius-card-sm);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-solid);
+  transition: transform 150ms var(--ease);
 }
 .welcome-card:hover { border-color: transparent; transform: translateY(-2px); }
 .welcome-card.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.1); }
 .welcome-preview { border-color: transparent; border-radius: 14px; }
 .welcome-check { background: var(--accent); color: var(--on-accent); }
-.create-type { border-color: transparent; border-radius: 16px; background: rgba(255, 255, 255, 0.032); }
-.create-type:hover:not(.is-unavailable) { border-color: transparent; background: rgba(255, 255, 255, 0.06); }
+.create-type { border-color: transparent; border-radius: 14px; background: var(--surface); }
+.create-type:hover:not(.is-unavailable) { border-color: transparent; background: var(--raised); }
 .create-type-icon { border-radius: 12px; background: rgb(var(--accent-rgb) / 0.12); color: var(--accent); }
-.create-image { border-color: transparent; border-radius: 16px; }
-.theme-card { border-color: transparent; border-radius: 16px; background: rgba(255, 255, 255, 0.03); }
-.theme-card:hover { border-color: transparent; }
+.create-image { border-color: transparent; border-radius: 14px; }
+.theme-card { border-color: transparent; border-radius: 14px; background: var(--surface); transition: transform 150ms var(--ease), background-color 150ms var(--ease); }
+.theme-card:hover { border-color: transparent; background: var(--raised); transform: translateY(-2px); }
 .theme-card.theme-on { border-color: transparent; box-shadow: none; }
-.theme-card.theme-on::after { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.55), var(--depth-highlight); }
+.theme-card.theme-on::after { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.65), var(--depth-highlight); }
 
 /* ---------------------------------------------------------------- shell */
 .workspace { flex-direction: row; }
@@ -750,6 +773,10 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .mode-switch button.is-on {
   color: var(--text);
   background: rgba(255, 255, 255, 0.1);
+}
+:root[data-play-mode="offline"] .mode-switch button.is-on {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .footbar {
@@ -964,37 +991,52 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 /* ---------------------------------------------------------------- light appearance */
 :root[data-theme="light"] #root .ui-btn-primary,
 :root[data-theme="light"] #root .btn-primary {
-  --ui-btn-bg: #1d1410;
-  --ui-btn-bg-hover: #2a1d17;
-  --ui-btn-bg-active: #150e0a;
-  --ui-btn-fg: #fff8f2;
-  color: #fff8f2;
-  box-shadow: 0 12px 30px -14px rgba(29, 20, 16, 0.6);
+  --ui-btn-bg: var(--accent);
+  --ui-btn-bg-hover: color-mix(in srgb, var(--accent) 88%, var(--on-accent));
+  --ui-btn-bg-active: var(--accent-strong);
+  --ui-btn-fg: var(--on-accent);
+  color: var(--on-accent);
+  box-shadow: 0 10px 26px -12px rgb(var(--accent-rgb) / 0.5);
+}
+:root[data-theme="light"][data-play-mode="offline"] #root .ui-btn-primary,
+:root[data-theme="light"][data-play-mode="offline"] #root .btn-primary {
+  --ui-btn-bg: var(--accent);
+  --ui-btn-bg-hover: var(--accent-strong);
+  --ui-btn-bg-active: var(--accent-strong);
+  --ui-btn-fg: var(--on-accent);
+  color: var(--on-accent);
 }
 :root[data-theme="light"] #root .ui-btn-primary::after,
 :root[data-theme="light"] #root .btn-primary::after {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 :root[data-theme="light"] :where(input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="password"], input[type="email"], input:not([type]), select, textarea) {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.92);
 }
-:root[data-theme="light"] #root .seg > button.seg-on { background: #fffaf6; color: #1d1410; }
-:root[data-theme="light"] .app-bg::after { opacity: 0.03; mix-blend-mode: multiply; }
-:root[data-theme="light"] .app-bg-ember { mix-blend-mode: multiply; opacity: 0.5; }
+:root[data-theme="light"] :where(input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="password"], input[type="email"], input:not([type]), select, textarea):focus {
+  background: #ffffff;
+}
+:root[data-theme="light"] .search-box {
+  background: rgba(255, 255, 255, 0.92);
+}
+:root[data-theme="light"] #root .seg { background: rgba(15, 23, 42, 0.05); }
+:root[data-theme="light"] #root .seg > button.seg-on { background: var(--accent); color: var(--on-accent); }
+:root[data-theme="light"] .app-bg::after { opacity: 0.025; mix-blend-mode: multiply; }
+:root[data-theme="light"] .app-bg-ember { mix-blend-mode: multiply; opacity: 0.42; }
 :root[data-theme="light"] .side { animation: none; }
 :root[data-theme="light"] .home .home-title {
-  background-image: linear-gradient(180deg, #1d1410 6%, #7a4327 58%, #c25a1e 108%);
+  background-image: linear-gradient(180deg, #0f172a 8%, #7a3414 58%, #e25303 108%);
   filter: none;
 }
-:root[data-theme="light"] .hdr-lite { background: linear-gradient(180deg, rgba(244, 237, 231, 0.6), rgba(244, 237, 231, 0)); }
-:root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(244, 237, 231, 0.6), rgba(244, 237, 231, 0)); }
-:root[data-theme="light"] .hdr-account { background: rgba(255, 255, 255, 0.6); }
-:root[data-theme="light"] .mode-switch { background: rgba(255, 255, 255, 0.6); }
-:root[data-theme="light"] .mode-switch button.is-on { background: #fffaf6; color: #1d1410; }
-:root[data-theme="light"] #root .chip { background: rgba(74, 40, 22, 0.05); }
+:root[data-theme="light"] .hdr-lite { background: linear-gradient(180deg, rgba(255, 243, 236, 0.72), rgba(255, 243, 236, 0)); }
+:root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(255, 243, 236, 0.72), rgba(255, 243, 236, 0)); }
+:root[data-theme="light"] .hdr-account { background: rgba(255, 255, 255, 0.78); }
+:root[data-theme="light"] .mode-switch { background: rgba(255, 255, 255, 0.78); }
+:root[data-theme="light"] .mode-switch button.is-on { background: var(--accent); color: var(--on-accent); }
+:root[data-theme="light"] #root .chip { background: rgba(255, 255, 255, 0.88); }
 :root[data-theme="light"] #root .chip-on,
-:root[data-theme="light"] #root .chip-accent { background: rgb(var(--accent-rgb) / 0.12); }
-:root[data-theme="light"] .sv-status { background: rgba(74, 40, 22, 0.05); }
+:root[data-theme="light"] #root .chip-accent { background: rgb(var(--accent-rgb) / 0.14); }
+:root[data-theme="light"] .sv-status { background: rgba(255, 243, 236, 0.8); }
 
 /* ---------------------------------------------------------------- control edges
    A handful of controls were left without the hairline everything else uses. An
@@ -1205,7 +1247,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   margin: 0 auto;
   padding: 0;
   border-radius: var(--radius-window);
-  background: rgba(20, 15, 13, 0.74);
+  background: rgba(20, 20, 24, 0.88);
   box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge-strong);
   overflow: hidden;
 }
@@ -1248,15 +1290,15 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .settings-winbar-close:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -2px; }
 :root #root .settings-glass-layout { padding: 18px 20px 22px; }
 :root #root .settings-glass-nav { position: sticky; top: 0; }
-:root[data-theme="light"] #root .settings-glass-page { background: rgba(252, 246, 241, 0.94); }
-:root[data-theme="light"] .settings-winbar { background: rgba(74, 40, 22, 0.05); }
+:root[data-theme="light"] #root .settings-glass-page { background: rgba(255, 250, 247, 0.96); }
+:root[data-theme="light"] .settings-winbar { background: rgba(226, 83, 3, 0.05); }
 
 /* ---------------------------------------------------------------- skin stage
    The character sits on a lit floor rather than in a flat box: one warm light
    from above, a soft contact shadow, and the figure lifted off the surface. */
 :root #root .studio-stage {
   background:
-    radial-gradient(120% 78% at 50% 0%, rgba(255, 122, 69, 0.12), transparent 62%),
+    radial-gradient(120% 78% at 50% 0%, rgba(226, 83, 3, 0.14), transparent 62%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.24));
 }
 :root #root .studio-figure { filter: drop-shadow(0 22px 34px rgba(0, 0, 0, 0.5)); }
@@ -1269,7 +1311,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] #root .studio-stage {
   background:
     radial-gradient(120% 78% at 50% 0%, rgba(226, 83, 3, 0.14), transparent 62%),
-    linear-gradient(180deg, rgba(74, 40, 22, 0.06), rgba(74, 40, 22, 0.12));
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 236, 224, 0.92));
 }
 
 /* ---------------------------------------------------------------- button icons
@@ -1278,13 +1320,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .ui-btn-icon-slot { align-self: center; line-height: 0; }
 :root #root .ui-btn-label { align-self: center; }
 
-/* ---------------------------------------------------------------- account widgets
-   The account panel and the Accounts page are widgets, not Settings pages. The
-   flat-section rules strip a card's frame and side padding so a settings column
-   reads as one page; inside a 440px panel that left every line edge to edge and
-   pushed a card's badge onto a line of its own. Reproduction note: these carry a
-   plain selector on purpose, because a leading `:root #root` prefix on the first
-   selector of a rule is rewritten by the CSS minifier. */
+/* ---------------------------------------------------------------- account widgets */
 .acct-body .card,
 .accounts-main .account-card,
 .accounts-side .card {
@@ -1292,7 +1328,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--surface-solid);
   box-shadow: none;
 }
 .acct-body .card::after,
@@ -1300,7 +1336,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .accounts-side .card::after { border-radius: 15px; }
 html[data-theme="light"] .acct-body .card,
 :root[data-theme="light"] .accounts-main .account-card,
-:root[data-theme="light"] .accounts-side .card { background: rgba(74, 40, 22, 0.04); }
+:root[data-theme="light"] .accounts-side .card { background: #ffffff; }
 
 /* One header per widget: icon, title and badge on the title line, and a
    description that wraps inside its own column instead of moving the badge. */

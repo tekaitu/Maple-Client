@@ -287,32 +287,30 @@ describe("texture pack browsing", () => {
 });
 
 describe("character viewer", () => {
-  it("has front, back, side, rotation, reset and zoom controls", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="slim" label="Alex" initialScale={10} />);
+  it("renders the interactive 3D figure without view, turn, reset, or zoom toolbar buttons", () => {
+    render(<SkinViewer skin="data:image/png;base64,x" model="slim" label="Alex" playerTag="Alex" />);
+    expect(screen.getByText("Drag to rotate · click character to animate")).toBeTruthy();
+    expect(screen.getByText("Alex")).toBeTruthy();
     for (const name of ["Front view", "Back view", "Left side view", "Right side view", "Turn the character", "Reset camera", "Zoom out", "Zoom in"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
+      expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(screen.getByText("100%")).toBeTruthy();
   });
 
-  it("turns, zooms and resets without leaving the current view", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" initialScale={10} />);
-    fireEvent.click(screen.getByRole("button", { name: "Turn the character" }));
-    expect(screen.getByRole("button", { name: "Stop turning" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(screen.getByText("110%")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(screen.getByText("120%")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reset camera" }));
-    expect(screen.getByText("100%")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Turn the character" }).getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("shows the back and side of the figure when asked", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" />);
-    fireEvent.click(screen.getByRole("button", { name: "Back view" }));
-    expect(screen.getByText("Back")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Left side view" }));
-    expect(screen.getByText("Left side")).toBeTruthy();
+  it("triggers the click animation callback and supports custom stage actions", () => {
+    const onFigureClick = vi.fn();
+    render(
+      <SkinViewer
+        skin="data:image/png;base64,x"
+        model="classic"
+        label="Steve"
+        onFigureClick={onFigureClick}
+        stageActions={<button type="button">Edit skin</button>}
+      />,
+    );
+    const figure = screen.getByRole("img", { name: "Steve" });
+    fireEvent.pointerDown(figure, { clientX: 50, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(figure, { clientX: 50, clientY: 50, pointerId: 1 });
+    expect(onFigureClick).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Edit skin" })).toBeTruthy();
   });
 });

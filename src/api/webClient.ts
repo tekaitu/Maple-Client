@@ -284,7 +284,14 @@ function setPacksMap(map: Record<string, InstalledPack[]>) {
 }
 
 function getSkins(): SkinEntry[] {
-  return readJson<SkinEntry[]>(STORAGE_SKINS, []);
+  try {
+    const raw = window.localStorage.getItem(STORAGE_SKINS);
+    if (raw === null) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SkinEntry[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 function setSkins(list: SkinEntry[]) {
@@ -907,17 +914,31 @@ export const webApi = {
     setSkins(getSkins().filter((s) => s.id !== id));
   },
 
-  applySkin: async (_id: string): Promise<void> => {},
+  applySkin: async (id: string): Promise<void> => {
+    try {
+      window.localStorage.setItem("maple.web.appliedSkin", id);
+    } catch {
+      /* ignore */
+    }
+  },
 
-  playerSkin: async (_player: string): Promise<string | null> => fallbackSkin("classic"),
+  playerSkin: async (_player: string): Promise<string | null> => {
+    const appliedId = typeof window !== "undefined" ? window.localStorage.getItem("maple.web.appliedSkin") : null;
+    const match = getSkins().find((s) => s.id === appliedId) ?? getSkins()[0];
+    return match?.dataUrl ?? fallbackSkin("classic");
+  },
 
-  playerAppearance: async (player: string): Promise<PlayerAppearance> => ({
-    id: player,
-    name: player,
-    model: "classic",
-    skin: fallbackSkin("classic"),
-    cape: null,
-  }),
+  playerAppearance: async (player: string): Promise<PlayerAppearance> => {
+    const appliedId = typeof window !== "undefined" ? window.localStorage.getItem("maple.web.appliedSkin") : null;
+    const match = getSkins().find((s) => s.id === appliedId) ?? getSkins()[0];
+    return {
+      id: player,
+      name: player,
+      model: match?.model ?? "classic",
+      skin: match?.dataUrl ?? fallbackSkin("classic"),
+      cape: null,
+    };
+  },
 
   accountCapes: async (): Promise<OwnedCape[]> => [],
 

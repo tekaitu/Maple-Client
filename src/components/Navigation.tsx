@@ -207,12 +207,14 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           title={subscribed ? "Maple+ is active" : "Subscribe on mapleclient.net"}
           onClick={() => void api.openWebsite().catch(() => {})}
         >
-          {/* The owner's own leaf, with the Maple+ plus, so the pill wears the
-              brand mark instead of a redrawn icon. */}
-          <span className="hdr-plus" aria-hidden="true">
-            <LogoMark size={17} />
-            <span className="hdr-plus-add">+</span>
-          </span>
+          <img
+            src="/assets/aistudio/image_7_592b277a.png"
+            alt=""
+            width={18}
+            height={18}
+            className="hdr-subscribe-icon"
+            aria-hidden="true"
+          />
           <span>{subscribed ? "Maple+" : "Subscribe"}</span>
         </button>
         <button
@@ -224,9 +226,6 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           onClick={onAccount}
         >
           <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={32} />
-          <span className="hdr-account-mark" aria-hidden="true">
-            <LogoMark size={17} />
-          </span>
           <span className="hdr-account-text">
             <strong>{player ? player.name : "Sign in"}</strong>
             {player?.offline && <small>Offline</small>}

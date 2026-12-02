@@ -1,11 +1,15 @@
 import { notify } from "../core/notifications";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { InstalledMod, ModHit, ModProvider, ModVersion } from "../api/types";
 import {
   CheckIcon,
+  CloseIcon,
   CompassIcon,
   DownloadIcon,
+  ExternalIcon,
+  EyeIcon,
   GridIcon,
   ListIcon,
   ModsIcon,
@@ -81,6 +85,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [versions, setVersions] = useState<Record<string, ModVersion[]>>({});
   const [versionOpen, setVersionOpen] = useState<string | null>(null);
   const [versionsBusy, setVersionsBusy] = useState<string | null>(null);
+  const [previewHit, setPreviewHit] = useState<ModHit | null>(null);
   /** Newer builds found by "Check for updates", keyed by installed file name. */
   const [updates, setUpdates] = useState<Record<string, ModVersion>>({});
   const [checking, setChecking] = useState(false);
@@ -261,6 +266,26 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     } finally {
       if (mounted.current) setVersionsBusy(null);
     }
+  };
+
+  /** Opens the Mod Preview dialog and preloads compatible builds when on Modrinth. */
+  const openPreview = (hit: ModHit) => {
+    setPreviewHit(hit);
+    if (hit.provider !== "modrinth") return;
+    const key = `${hit.provider}:${hit.id}`;
+    if (versions[key]) return;
+    setVersionsBusy(key);
+    void api
+      .modVersions(hit.id, version, "mod")
+      .then((list) => {
+        if (mounted.current) setVersions((all) => ({ ...all, [key]: list }));
+      })
+      .catch(() => {
+        if (mounted.current) setVersions((all) => ({ ...all, [key]: [] }));
+      })
+      .finally(() => {
+        if (mounted.current) setVersionsBusy((cur) => (cur === key ? null : cur));
+      });
   };
 
   /** Installs one chosen version, replacing the copy of the same mod that is already there. */
@@ -905,7 +930,11 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         )}
                       </div>
                       <div className="mod-body">
-                        <h3>{h.title}</h3>
+                        <h3>
+                          <button type="button" className="mod-title-btn" onClick={() => openPreview(h)}>
+                            {h.title}
+                          </button>
+                        </h3>
                         <p className="mod-by">{h.author ? `by ${h.author}` : "\u00a0"}</p>
                         <p className="mod-desc">{h.description}</p>
                         {installedNow && (
@@ -922,6 +951,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           <span className="visually-hidden"> downloads</span>
                         </span>
                         <div className="mod-foot-actions">
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            aria-label={`Preview ${h.title}`}
+                            onClick={() => openPreview(h)}
+                          >
+                            <EyeIcon />
+                            Preview
+                          </button>
                           {h.provider === "modrinth" && (
                             <button
                               type="button"
@@ -966,40 +1004,156 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         </div>
       )}
 
-      {needInstance && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setNeedInstance(null)}>
-          <div
-            className="modal add-instance-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-instance-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="modal-title" id="add-instance-title">
-              Add an instance first
-            </h2>
-            <p>
-              Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder.
-              Make one, then install <strong>{needInstance}</strong> into it.
-            </p>
-            <div className="row add-instance-actions">
-              <button type="button" className="btn" onClick={() => setNeedInstance(null)}>
-                Not now
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setNeedInstance(null);
-                  onNavigate("versions");
-                }}
-              >
-                <PlusIcon /> Add instance
-              </button>
+      {previewHit &&
+        createPortal(
+          <div className="modal-backdrop" role="presentation" onClick={() => setPreviewHit(null)}>
+            <div
+              className="modal mod-preview-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mod-preview-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mod-preview-head">
+                {previewHit.iconUrl ? (
+                  <img
+                    className="mod-preview-icon"
+                    src={previewHit.iconUrl}
+                    alt=""
+                    width={52}
+                    height={52}
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="mod-preview-icon" aria-hidden="true">
+                    {previewHit.title.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div className="mod-preview-title-wrap">
+                  <h2 id="mod-preview-title">{previewHit.title}</h2>
+                  <p className="mod-preview-meta">
+                    {previewHit.author ? `by ${previewHit.author} · ` : ""}
+                    {formatDownloads(previewHit.downloads)} downloads · {previewHit.provider === "modrinth" ? "Modrinth" : "CurseForge"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Close mod preview"
+                  onClick={() => setPreviewHit(null)}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+
+              <div className="mod-preview-body">
+                <div>
+                  <p className="mod-preview-section-title">About</p>
+                  <p className="mod-preview-desc">{previewHit.description || "No summary provided."}</p>
+                </div>
+
+                {previewHit.provider === "modrinth" && (
+                  <div>
+                    <p className="mod-preview-section-title">Compatible versions for Minecraft {version}</p>
+                    <VersionList
+                      versions={versions[`${previewHit.provider}:${previewHit.id}`]}
+                      busy={versionsBusy === `${previewHit.provider}:${previewHit.id}` || busy !== null}
+                      version={version}
+                      onPick={(chosen) => {
+                        const installedNow = installedFor(previewHit, installed);
+                        void useVersion(
+                          previewHit.id,
+                          previewHit.title,
+                          chosen,
+                          installedNow ? [installedNow.fileName] : [],
+                        );
+                        setPreviewHit(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="mod-preview-foot">
+                <div>
+                  {previewHit.pageUrl && (
+                    <a
+                      href={previewHit.pageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-small"
+                    >
+                      <ExternalIcon />
+                      View project page
+                    </a>
+                  )}
+                </div>
+                <div className="mod-preview-foot-right">
+                  <button type="button" className="btn" onClick={() => setPreviewHit(null)}>
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={
+                      !fabricReady ||
+                      busy !== null ||
+                      done.includes(`${previewHit.provider}:${previewHit.id}`) ||
+                      installedFor(previewHit, installed) !== null
+                    }
+                    aria-label={`Install latest ${previewHit.title}`}
+                    onClick={() => {
+                      void install(previewHit.provider, previewHit.id, previewHit.title);
+                      setPreviewHit(null);
+                    }}
+                  >
+                    {done.includes(`${previewHit.provider}:${previewHit.id}`) || installedFor(previewHit, installed) !== null
+                      ? "Installed"
+                      : "Install latest"}
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
+
+      {needInstance &&
+        createPortal(
+          <div className="modal-backdrop" role="presentation" onClick={() => setNeedInstance(null)}>
+            <div
+              className="modal add-instance-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-instance-title"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="modal-title" id="add-instance-title">
+                Add an instance first
+              </h2>
+              <p>
+                Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder.
+                Make one, then install <strong>{needInstance}</strong> into it.
+              </p>
+              <div className="row add-instance-actions">
+                <button type="button" className="btn" onClick={() => setNeedInstance(null)}>
+                  Not now
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    setNeedInstance(null);
+                    onNavigate("versions");
+                  }}
+                >
+                  <PlusIcon /> Add instance
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

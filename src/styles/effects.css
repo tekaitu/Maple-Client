@@ -301,9 +301,18 @@
   color: var(--text);
 }
 
-/* Hovering a card or tab may change its colour; it never moves it. */
+/* Hovering an interactive card lifts it subtly with an accent highlight. */
+.vc,
+.vc-more,
+.shortcut,
+.news-card,
+.instance-card,
+.mod-card,
+.mod-tile,
+.theme-card {
+  transition: transform 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
 .vc:hover,
-.vc:hover .vc-art,
 .vc-more:hover,
 .shortcut:hover,
 .news-card:hover,
@@ -311,7 +320,10 @@
 .mod-card:hover,
 .mod-results .mod-card:hover,
 .mod-tile:hover,
-.theme-card:hover,
+.theme-card:hover {
+  transform: translateY(-2px);
+}
+.vc:hover .vc-art,
 .profile-chip:hover .ico-package {
   transform: none;
 }

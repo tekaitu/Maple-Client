@@ -106,8 +106,8 @@
   opacity: 0.9;
 }
 .ui-btn.lp-go .ui-btn-spinner {
-  border-color: rgb(255 255 255 / 0.3);
-  border-top-color: #ffffff;
+  border-color: color-mix(in srgb, var(--on-accent) 30%, transparent);
+  border-top-color: var(--on-accent);
 }
 .play-panel.lp-quick .ui-btn.lp-go {
   min-width: 218px;
@@ -256,7 +256,7 @@
 .studio-badge-accent {
   border-color: rgb(var(--accent-rgb) / 0.45);
   background: rgb(var(--accent-rgb) / 0.18);
-  color: #ffffff;
+  color: var(--text);
 }
 .studio-stage-loading {
   width: min(320px, 100%);

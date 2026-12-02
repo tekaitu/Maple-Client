@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption } from "../api/types";
 import { FabricIcon, GrassBlockIcon, OptifineIcon, PlayArrowIcon } from "./Icons";

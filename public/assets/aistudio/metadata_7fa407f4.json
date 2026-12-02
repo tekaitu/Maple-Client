@@ -1,0 +1,5 @@
+{
+  "name": "Cirrus Client",
+  "description": "Official showcase for Cirrus Client — a lightweight, open-source Minecraft Java PvP & performance client with custom nametag icons, modular HUD overlays, and an interactive 3D skin stage.",
+  "requestFramePermissions": []
+}

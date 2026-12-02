@@ -723,30 +723,27 @@ textarea {
   opacity: 0;
 }
 .app-bg:not([data-backdrop="home"]) .app-bg-veil {
-  background: radial-gradient(110% 80% at 50% 0%, #1e1e1e 0%, #141414 48%, #0d0d0d 100%);
+  background: radial-gradient(110% 80% at 50% 0%, rgba(226, 83, 3, 0.08) 0%, #141418 46%, #0d0d0f 100%);
 }
 .app-bg:not([data-backdrop="home"]) .app-bg-vignette {
   display: none;
 }
 :root[data-theme="light"] .app-bg:not([data-backdrop="home"]) .app-bg-veil {
   background:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(240, 240, 240, 0.94) 64%),
-    linear-gradient(180deg, rgba(246, 246, 246, 0.94) 0%, rgba(238, 238, 238, 0.97) 100%);
+    radial-gradient(110% 75% at 50% 0%, rgba(226, 83, 3, 0.08) 0%, rgba(255, 243, 236, 0.94) 55%),
+    linear-gradient(180deg, #fff6f0 0%, #fff3ec 100%);
 }
 
-/* ------------------------------------------------------------ cards are sections
-   A card is a place in the page, not a plate on it: one top rule, generous
-   space above the title, no border around the sides, no shadow. */
+/* ------------------------------------------------------------ cards are crisp surfaces */
 .card,
 .acct-body .card,
 .accounts-main .account-card {
   gap: 14px;
-  padding: 24px 0 6px;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card-sm);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -970,42 +967,42 @@ textarea {
    Segmented controls, settings sections and category lists all use the same
    language: gray until chosen, then white text with a short white indicator. */
 .seg {
-  gap: 14px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
 }
 .seg > button {
   height: 30px;
-  padding: 0 0 4px;
+  padding: 0 12px;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
 .seg > button:hover:not(:disabled):not(.seg-on),
 .seg > button:active:not(:disabled) {
-  background: transparent;
+  background: var(--raised);
   color: var(--text);
 }
 .seg > button.seg-on {
-  border-bottom-color: var(--accent);
-  background: transparent;
-  box-shadow: none;
+  background: var(--surface-solid);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.45);
   color: var(--text);
 }
 .seg-icons {
-  gap: 10px;
+  gap: 4px;
 }
 .seg-icons > button {
-  width: 26px;
+  width: 30px;
   padding: 0;
-  border-bottom: 0;
 }
 .seg-icons > button.seg-on {
-  color: var(--text);
+  color: var(--accent);
 }
 .seg-stack {
   gap: 18px;
@@ -1106,28 +1103,26 @@ textarea {
    One entry per result, on the page: icon, words, then the actions. The grid
    and list buttons still change the flow, but neither adds a card. */
 .mod-results {
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 0 40px;
+  grid-template-columns: repeat(auto-fill, minmax(390px, 1fr));
+  gap: 14px;
 }
 .mod-results .mod-card {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   grid-template-areas: "art body foot";
   align-items: center;
-  gap: 0 16px;
-  padding: 17px 0;
+  gap: 0 14px;
+  padding: 15px 16px;
   overflow: visible;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+  transition: transform 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
 }
 .mod-results .mod-card:hover {
-  border-color: var(--border);
-  transform: none;
+  border-color: rgba(var(--accent-rgb) / 0.45);
+  transform: translateY(-2px);
 }
 .mod-results .mod-card-art {
   grid-area: art;
@@ -1142,18 +1137,19 @@ textarea {
 .mod-results .mod-card-art .mod-icon {
   width: 48px;
   height: 48px;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--border);
+  object-fit: cover;
 }
 .mod-results .mod-icon-empty {
   display: inline-grid;
   place-items: center;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--raised);
   color: var(--text-soft);
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 700;
 }
 .mod-results .mod-body {
@@ -1173,7 +1169,7 @@ textarea {
 }
 .mod-results-list {
   grid-template-columns: 1fr;
-  gap: 0;
+  gap: 10px;
 }
 .mod-results-list .mod-card {
   grid-template-columns: 48px minmax(0, 1fr) auto;
@@ -1194,75 +1190,60 @@ textarea {
   padding: 0;
   flex-direction: row;
   align-items: center;
-  gap: 14px;
-}
-/* An install action belongs to its row, not to the page: outlined, and white
-   only while it is being used. The filled white control stays the page action. */
-.mod-results .mod-card .btn-primary:not(:disabled) {
-  border: 1px solid var(--border-strong);
-  background: transparent;
-  box-shadow: none;
-  color: var(--text);
-}
-.mod-results .mod-card .btn-primary:not(:disabled):hover {
-  border-color: var(--accent);
-  background: transparent;
-  color: var(--text);
+  gap: 12px;
 }
 
 .pager-btn {
-  min-width: 30px;
+  min-width: 32px;
   height: 32px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   color: var(--muted);
 }
 .pager-btn:hover:not(:disabled) {
-  background: transparent;
+  background: var(--raised);
   color: var(--text);
 }
 .pager-btn.pager-on {
-  border-color: transparent;
-  border-bottom-color: var(--accent);
-  background: transparent;
+  border-color: rgba(var(--accent-rgb) / 0.45);
+  background: var(--accent-soft);
   box-shadow: none;
   color: var(--text);
 }
 
 /* ------------------------------------------------------------ installed mods */
 .mod-grid {
-  gap: 0 32px;
+  gap: 12px;
 }
 .mod-tile {
-  padding: 14px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  transition: transform 150ms var(--ease), border-color 150ms var(--ease);
 }
 .mod-tile:hover {
-  border-color: var(--border);
-  background: transparent;
-  transform: none;
+  border-color: rgba(var(--accent-rgb) / 0.45);
+  background: var(--surface-solid);
+  transform: translateY(-2px);
 }
 .mod-tile-icon {
   width: 44px;
   height: 44px;
-  border-radius: 0;
-  background: transparent;
+  border-radius: 10px;
+  background: var(--raised);
   color: var(--text-soft);
   font-size: 1.1rem;
   font-weight: 700;
 }
 .mod-tile-icon img {
-  border-radius: 0;
+  border-radius: 10px;
 }
 .mod-tile-actions .icon-btn {
-  border-radius: 0;
+  border-radius: 9px;
 }
 .pack-list {
   gap: 0;

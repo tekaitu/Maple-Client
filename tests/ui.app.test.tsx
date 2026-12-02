@@ -51,7 +51,9 @@ vi.mock("../src/api/client", () => ({
     quitApp: vi.fn(),
     curseforgeAvailable: vi.fn(),
     searchMods: vi.fn(),
+    modVersions: vi.fn(),
     installMod: vi.fn(),
+    installModVersion: vi.fn(),
     listMods: vi.fn(),
     removeMod: vi.fn(),
     installGame: vi.fn(),
@@ -277,6 +279,7 @@ beforeEach(() => {
   mocked.playerSkin.mockResolvedValue(null);
   mocked.playerAppearance.mockResolvedValue(appearance());
   mocked.searchMods.mockResolvedValue({ hits: [], total: 0 });
+  mocked.modVersions.mockResolvedValue([]);
   gameProgressHandler = null;
   gameExitHandler = null;
   mocked.gameStatus.mockResolvedValue(gameStatus());
@@ -329,7 +332,10 @@ describe("Home", () => {
     // The launcher carries no news feed any more.
     expect(screen.queryByRole("heading", { name: /News/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
+    expect(screen.queryByText("Jump back in")).toBeNull();
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
+    const subscribe = screen.getByRole("button", { name: "Subscribe" });
+    expect(subscribe.querySelector("img")?.getAttribute("src")).toBe("/assets/aistudio/image_7_592b277a.png");
   });
 
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
@@ -1065,6 +1071,27 @@ describe("Settings", () => {
     mocked.loadSettings.mockResolvedValue(settingsState({ reduceMotion: true }));
     render(<App />);
     await waitFor(() => expect(document.documentElement.dataset.reduceMotion).toBe("true"));
+  });
+
+  it("adjusts RAM and game window resolution through popup configurator modals", async () => {
+    mocked.loadSettings.mockResolvedValue(settingsState({ memoryMb: 2048, windowWidth: 1280, windowHeight: 720 }));
+    render(<App />);
+    await goToSettings("Memory and RAM");
+    fireEvent.click(await screen.findByRole("button", { name: "Open RAM configurator…" }));
+    const ramDialog = await screen.findByRole("dialog", { name: "RAM allocation" });
+    fireEvent.click(within(ramDialog).getByRole("button", { name: /4 GB/ }));
+    fireEvent.click(within(ramDialog).getByRole("button", { name: "Apply RAM" }));
+    expect(screen.queryByRole("dialog", { name: "RAM allocation" })).toBeNull();
+    expect(((await screen.findByLabelText("Memory in MB")) as HTMLInputElement).value).toBe("4096");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Launch settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Window size presets…" }));
+    const winDialog = await screen.findByRole("dialog", { name: "Game window resolution" });
+    fireEvent.click(within(winDialog).getByRole("button", { name: /1920 × 1080/ }));
+    fireEvent.click(within(winDialog).getByRole("button", { name: "Apply resolution" }));
+    expect(screen.queryByRole("dialog", { name: "Game window resolution" })).toBeNull();
+    expect(((await screen.findByLabelText("Window width")) as HTMLInputElement).value).toBe("1920");
+    expect(((await screen.findByLabelText("Window height")) as HTMLInputElement).value).toBe("1080");
   });
 });
 
@@ -1812,6 +1839,35 @@ describe("Mods", () => {
     expect(within(row).getByText(/JellySquid/)).toBeTruthy();
     expect(within(row).getByText("sodium-fabric.jar")).toBeTruthy();
   });
+
+  it("opens an interactive Mod Preview modal with description, versions, and project link", async () => {
+    withFabric();
+    mocked.searchMods.mockResolvedValue({
+      hits: [{ ...sodium, pageUrl: "https://modrinth.com/mod/sodium" }],
+      total: 1,
+    });
+    mocked.modVersions.mockResolvedValue([
+      {
+        id: "ver-1",
+        name: "mc1.21.11-0.6.5",
+        versionType: "release",
+        downloads: 125_000,
+        published: "2026-01-10T00:00:00Z",
+      },
+    ]);
+    render(<App />);
+    goTo("Mods");
+    await browse();
+    fireEvent.click(await screen.findByRole("button", { name: "Preview Sodium" }));
+    const dialog = await screen.findByRole("dialog", { name: "Sodium" });
+    expect(within(dialog).getByText("Fast rendering")).toBeTruthy();
+    expect(await within(dialog).findByText("mc1.21.11-0.6.5")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "View project page" }).getAttribute("href")).toBe(
+      "https://modrinth.com/mod/sodium",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Sodium" })).toBeNull();
+  });
 });
 
 describe("Accounts page", () => {
@@ -1873,62 +1929,50 @@ describe("Skins page", () => {
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
   };
 
-  it("shows an empty state when the library has no skins", async () => {
+  it("shows an empty state when the library has no skins and renders no fake skins or capes", async () => {
     render(<App />);
     goTo("Character");
     expect(await screen.findByRole("heading", { level: 2, name: "No skins yet" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Choose a PNG file/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "No skin selected" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Default skins" })).toBeNull();
+    expect(screen.queryByLabelText("Username or skin link")).toBeNull();
+    expect(screen.queryByText(/Founder's Cape/)).toBeNull();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
   });
 
-  it("adds a skin from a username and a link", async () => {
-    mocked.addSkinPlayer.mockResolvedValue(skin({ id: "notch", name: "Notch", source: "player:Notch" }));
-    mocked.addSkinUrl.mockResolvedValue(skin({ id: "link", name: "Skin from a link", source: "url" }));
+  it("opens the Edit skin modal for a selected skin and saves changes", async () => {
+    mocked.listSkins.mockResolvedValue([skin({ id: "alex", name: "Alex", model: "classic" })]);
+    mocked.setSkinModel.mockResolvedValue(skin({ id: "alex", name: "Alex", model: "slim" }));
     render(<App />);
     goTo("Character");
-    const input = await screen.findByLabelText("Username or skin link");
-    fireEvent.change(input, { target: { value: "Notch" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(mocked.addSkinPlayer).toHaveBeenCalledWith("Notch"));
-    expect(await screen.findByText(/Added “Notch”/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("radio", { name: "Slim for new skins" }));
-    fireEvent.change(screen.getByLabelText("Username or skin link"), {
-      target: { value: "https://textures.minecraft.net/texture/abc" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() =>
-      expect(mocked.addSkinUrl).toHaveBeenCalledWith("https://textures.minecraft.net/texture/abc", "Skin from a link", "slim"),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Edit skin" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editing skin" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Slim" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save skin" }));
+    await waitFor(() => expect(mocked.setSkinModel).toHaveBeenCalledWith("alex", "slim"));
   });
 
-  it("asks for something to add when the box is empty", async () => {
-    render(<App />);
-    goTo("Character");
-    await screen.findByLabelText("Username or skin link");
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByText(/Enter a Minecraft username or a skin link first/)).toBeTruthy();
-    expect(mocked.addSkinPlayer).not.toHaveBeenCalled();
-  });
-
-  it("lists saved skins, changes the type and removes one after a second click", async () => {
+  it("lists saved skins without filenames, changes the type and removes one after a second click", async () => {
     mocked.listSkins.mockResolvedValue([skin(), skin({ id: "bob", name: "Bob", model: "slim" })]);
     mocked.setSkinModel.mockResolvedValue(skin({ model: "slim" }));
     mocked.removeSkin.mockResolvedValue(undefined);
     render(<App />);
     goTo("Character");
-    expect(await screen.findByRole("button", { name: "Select Alex" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Select Bob" }));
-    expect(screen.getByRole("button", { name: "Select Bob" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "Select saved skin 1" })).toBeTruthy();
+    expect(screen.queryByText("Alex")).toBeNull();
+    expect(screen.queryByText("Bob")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select saved skin 2" }));
+    expect(screen.getByRole("button", { name: "Select saved skin 2" }).getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Select Alex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select saved skin 1" }));
     const types = screen.getByRole("radiogroup", { name: "Skin type" });
     fireEvent.click(within(types).getByRole("radio", { name: "Slim" }));
     await waitFor(() => expect(mocked.setSkinModel).toHaveBeenCalledWith("alex", "slim"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove Alex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove saved skin 1" }));
     expect(mocked.removeSkin).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm removing Alex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removing saved skin 1" }));
     await waitFor(() => expect(mocked.removeSkin).toHaveBeenCalledWith("alex"));
   });
 
@@ -1999,20 +2043,17 @@ describe("Skins page", () => {
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("hero"));
   });
 
-  it("zooms the character preview without touching the account", async () => {
+  it("animates the character preview on click without camera clutter or touching the account", async () => {
     signedIn();
     mocked.listSkins.mockResolvedValue([skin()]);
     render(<App />);
     await settled();
     goTo("Character");
-    const zoomIn = await screen.findByRole("button", { name: "Zoom in" });
-    const zoomOut = screen.getByRole("button", { name: "Zoom out" });
-    expect(screen.getByText("100%")).toBeTruthy();
-    fireEvent.click(zoomIn);
-    fireEvent.click(zoomIn);
-    expect(screen.getByText("118%")).toBeTruthy();
-    fireEvent.click(zoomOut);
-    expect(screen.getByText("109%")).toBeTruthy();
+    expect(await screen.findByText("Drag to rotate · click character to animate")).toBeTruthy();
+    expect(screen.queryByText(/3D preview synced/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Front view" })).toBeNull();
+    fireEvent.click(screen.getByRole("img", { name: /Steve/ }));
     expect(mocked.applySkin).not.toHaveBeenCalled();
   });
 
@@ -2031,7 +2072,7 @@ describe("Skins page", () => {
     const restore = await screen.findByRole("button", { name: "Restore previous skin" });
     fireEvent.click(restore);
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
-    expect(await screen.findByText("Restored “Alex”.")).toBeTruthy();
+    expect(await screen.findByText("Previous skin restored.")).toBeTruthy();
   });
 
   it("shows why a skin could not be applied", async () => {

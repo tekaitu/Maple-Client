@@ -88,8 +88,8 @@
 /* ------------------------------------------------------------ sizes */
 #root .ui-btn-sm,
 #root .btn-small {
-  height: 30px;
-  min-width: 30px;
+  height: 32px;
+  min-width: 32px;
   padding: 0 12px;
   gap: 6px;
   border-radius: 9px;
@@ -100,7 +100,7 @@
   min-width: 50px;
   padding: 0 24px;
   gap: 9px;
-  border-radius: 11px;
+  border-radius: 12px;
   font-size: 0.95rem;
   font-weight: 700;
 }
@@ -108,12 +108,12 @@
 #root .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
   padding: 0;
   border-radius: 9px;
-  border-color: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.06);
   color: var(--text-soft);
 }
@@ -241,21 +241,27 @@
 :root[data-theme="light"] #root .btn,
 :root[data-theme="light"] #root .btn-pill,
 :root[data-theme="light"] #root .btn-small {
-  border-color: rgb(12 12 12 / 0.16);
-  background: rgb(12 12 12 / 0.06);
-  color: #111111;
+  border-color: rgb(15 23 42 / 0.14);
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
 }
 :root[data-theme="light"] #root .ui-btn:hover:not(:disabled),
 :root[data-theme="light"] #root .btn:hover:not(:disabled),
-:root[data-theme="light"] #root .btn-pill:hover:not(:disabled) {
-  background: rgb(12 12 12 / 0.12);
-  border-color: rgb(12 12 12 / 0.3);
+:root[data-theme="light"] #root .btn-pill:hover:not(:disabled),
+:root[data-theme="light"] #root .btn-small:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgb(226 83 3 / 0.42);
 }
 :root[data-theme="light"] #root .ui-btn-primary,
 :root[data-theme="light"] #root .btn-primary {
-  background: #0c0c0c;
-  color: #ffffff;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+:root[data-theme="light"] #root .ui-btn-primary:hover:not(:disabled),
+:root[data-theme="light"] #root .btn-primary:hover:not(:disabled) {
+  background: #f06316;
   border-color: transparent;
 }
 :root[data-theme="light"] #root .ui-btn-ghost,
-:root[data-theme="light"] #root .btn-quiet { background: transparent; color: #333333; }
+:root[data-theme="light"] #root .btn-quiet { background: transparent; color: #334155; }

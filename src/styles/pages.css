@@ -384,15 +384,116 @@ button.vc-main { cursor: pointer; }
 /* The cape is a thin 3D box hanging from the shoulders: six textured faces, so
    it keeps its edge when the figure turns instead of looking like paper. */
 .skin-cape-anchor { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
-.skin-cape-sway { display: block; transform-origin: top center; transform-style: preserve-3d; animation: cape-sway 6s ease-in-out infinite alternate; }
+.skin-cape-sway { display: block; transform-origin: top center; transform-style: preserve-3d; transform: rotateX(-8deg); animation: cape-sway 5.2s ease-in-out infinite alternate; }
 .skin-cape-box { position: relative; display: block; transform-style: preserve-3d; }
-.skin-cape { position: absolute; display: block; image-rendering: pixelated; background-repeat: no-repeat; backface-visibility: visible; }
+.skin-cape { position: absolute; display: block; image-rendering: pixelated; background-repeat: no-repeat; backface-visibility: hidden; }
 .skin-cape .skin-shade { position: absolute; inset: 0; }
+.cape-thumb { display: block; width: 100%; height: 100%; image-rendering: pixelated; background-repeat: no-repeat; }
 @keyframes cape-sway {
-  from { transform: rotateX(-2.5deg) rotateZ(-1deg); }
-  to { transform: rotateX(3deg) rotateZ(1.2deg); }
+  from { transform: rotateX(-6deg) rotateZ(-0.8deg); }
+  to { transform: rotateX(-12deg) rotateZ(0.8deg); }
 }
-:root[data-reduce-motion="true"] .skin-cape-sway { animation: none; }
+
+/* Articulated limbs + subtle idle breathing + cheerful click wave/hop */
+.skin-clickable { cursor: pointer; }
+.skin-limb-anchor,
+.skin-limb,
+.skin-limb-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-style: preserve-3d;
+  transform-origin: 0 0 0;
+}
+.skin-idle .skin-limb-right-arm { animation: maple-arm-idle-r 4.2s ease-in-out infinite alternate; }
+.skin-idle .skin-limb-left-arm { animation: maple-arm-idle-l 4.2s ease-in-out infinite alternate; }
+.skin-idle .skin-limb-head { animation: maple-head-idle 6s ease-in-out infinite alternate; }
+
+@keyframes maple-arm-idle-r {
+  from { transform: rotateX(-2deg) rotateZ(2.5deg); }
+  to { transform: rotateX(3deg) rotateZ(4.5deg); }
+}
+@keyframes maple-arm-idle-l {
+  from { transform: rotateX(2deg) rotateZ(-2.5deg); }
+  to { transform: rotateX(-3deg) rotateZ(-4.5deg); }
+}
+@keyframes maple-head-idle {
+  from { transform: rotateY(-2deg) rotateX(1deg); }
+  to { transform: rotateY(2deg) rotateX(-1.5deg); }
+}
+
+.skin-stage.is-emoting .skin-center {
+  animation: maple-click-hop 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-limb-right-arm {
+  animation: maple-click-wave 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-limb-left-arm {
+  animation: maple-click-arm-l 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-limb-right-leg {
+  animation: maple-click-leg-r 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-limb-left-leg {
+  animation: maple-click-leg-l 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-limb-head {
+  animation: maple-click-head 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+.skin-stage.is-emoting .skin-cape-sway {
+  animation: maple-click-cape 0.86s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes maple-click-hop {
+  0% { transform: translateY(0) rotateY(0deg); }
+  25% { transform: translateY(-10px) rotateY(-12deg); }
+  55% { transform: translateY(-4px) rotateY(8deg); }
+  100% { transform: translateY(0) rotateY(0deg); }
+}
+@keyframes maple-click-wave {
+  0% { transform: rotateX(0deg) rotateZ(3deg); }
+  22% { transform: rotateX(142deg) rotateZ(22deg); }
+  45% { transform: rotateX(132deg) rotateZ(40deg); }
+  68% { transform: rotateX(144deg) rotateZ(18deg); }
+  100% { transform: rotateX(0deg) rotateZ(3deg); }
+}
+@keyframes maple-click-arm-l {
+  0% { transform: rotateX(0deg) rotateZ(-3deg); }
+  30% { transform: rotateX(-22deg) rotateZ(-14deg); }
+  100% { transform: rotateX(0deg) rotateZ(-3deg); }
+}
+@keyframes maple-click-leg-r {
+  0% { transform: rotateX(0deg); }
+  28% { transform: rotateX(16deg); }
+  62% { transform: rotateX(-8deg); }
+  100% { transform: rotateX(0deg); }
+}
+@keyframes maple-click-leg-l {
+  0% { transform: rotateX(0deg); }
+  28% { transform: rotateX(-16deg); }
+  62% { transform: rotateX(8deg); }
+  100% { transform: rotateX(0deg); }
+}
+@keyframes maple-click-head {
+  0% { transform: rotateZ(0deg) rotateX(0deg); }
+  30% { transform: rotateZ(-6deg) rotateX(7deg); }
+  65% { transform: rotateZ(4deg) rotateX(-3deg); }
+  100% { transform: rotateZ(0deg) rotateX(0deg); }
+}
+@keyframes maple-click-cape {
+  0% { transform: rotateX(-8deg); }
+  30% { transform: rotateX(-28deg); }
+  65% { transform: rotateX(-15deg); }
+  100% { transform: rotateX(-8deg); }
+}
+
+:root[data-reduce-motion="true"] .skin-cape-sway,
+:root[data-reduce-motion="true"] .skin-idle .skin-limb,
+:root[data-reduce-motion="true"] .skin-stage.is-emoting .skin-center,
+:root[data-reduce-motion="true"] .skin-stage.is-emoting .skin-limb,
+:root[data-reduce-motion="true"] .skin-stage.is-emoting .skin-cape-sway {
+  animation: none;
+}
 
 /* The single-colour brand icons paint currentColor into their mask; the official
    full-colour files are images, so they must not inherit that pale plate. */

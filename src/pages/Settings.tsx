@@ -8,16 +8,19 @@ import {
   CpuIcon,
   CubeIcon,
   DownloadIcon,
+  ExternalIcon,
   FolderIcon,
   InfoIcon,
   JavaIcon,
   KeyboardIcon,
   MemoryIcon,
+  MonitorIcon,
   PaletteIcon,
   PlusIcon,
   RefreshArrowIcon,
   RocketIcon,
   SettingsIcon,
+  SlidersIcon,
   UserIcon,
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
@@ -42,7 +45,18 @@ import {
   type Settings,
   type SettingsErrors,
 } from "../core/settings";
-import { THEMES, getTheme, setTheme } from "../core/theme";
+import {
+  THEMES,
+  applyWebsiteTheme,
+  getLinkedWebsiteUrl,
+  getTheme,
+  getWebsiteThemeMode,
+  isWebsiteThemeLinked,
+  parseThemeLinkInput,
+  setTheme,
+  setWebsiteThemeLinked,
+  subscribeTheme,
+} from "../core/theme";
 import { readAutoUpdateCheck, writeAutoUpdateCheck } from "../core/updates";
 import { insideTauri, setNativeFrame, useNativeFrame } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
@@ -167,8 +181,25 @@ function SettingsForm({
   const [confirmReset, setConfirmReset] = useState(false);
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
+  const [websiteLinked, setWebsiteLinked] = useState(() => isWebsiteThemeLinked());
+  const [linkInput, setLinkInput] = useState("");
+  const [linkStatus, setLinkStatus] = useState<{ tone: Tone; text: string } | null>(null);
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
   const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
+  const [ramModalOpen, setRamModalOpen] = useState(false);
+  const [ramModalVal, setRamModalVal] = useState(saved.memoryMb);
+  const [windowModalOpen, setWindowModalOpen] = useState(false);
+  const [winModalSize, setWinModalSize] = useState({ width: saved.windowWidth, height: saved.windowHeight });
+  const [jvmModalOpen, setJvmModalOpen] = useState(false);
+  const [jvmModalArgs, setJvmModalArgs] = useState(saved.jvmArgs);
+  const [themeSyncModalOpen, setThemeSyncModalOpen] = useState(false);
+
+  useEffect(() => {
+    return subscribeTheme(() => {
+      setLook({ theme: getTheme() });
+      setWebsiteLinked(isWebsiteThemeLinked());
+    });
+  }, []);
   // Whether a Discord client is actually reachable, so the panel never claims a
   // connection that is not there.
   const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
@@ -197,8 +228,6 @@ function SettingsForm({
   }, [state.settings]);
 
   const dirty = !settingsEqual(normalizeDraft(draft), saved);
-  const detected =
-    data.java.status === "ready" ? data.java.data.analyses.filter((a) => a.status === "compatible") : [];
 
   function edit(patch: Partial<Settings>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -407,6 +436,89 @@ function SettingsForm({
           </span>
         </label>
       </Card>
+
+      <Card
+        id="sec-website-theme"
+        title="Website theme link"
+        icon={<PaletteIcon />}
+        description="Pair the launcher palette with mapleclient.net."
+      >
+        <label className="check switch">
+          <input
+            type="checkbox"
+            checked={websiteLinked}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setWebsiteThemeLinked(next);
+              setWebsiteLinked(next);
+              setLinkStatus({
+                tone: "good",
+                text: next ? "Launcher and website themes are linked." : "Website theme linking paused.",
+              });
+            }}
+          />
+          <span>
+            Link theme with Maple website
+            <small className="muted">
+              Syncs light (#FFF3EC) and dark (#0D0D0F) modes automatically across tabs and website links.
+            </small>
+          </span>
+        </label>
+
+        <div className="theme-sync-box">
+          <div className="theme-sync-meta">
+            <span className="theme-sync-badge">
+              Website: <strong>{getWebsiteThemeMode(look.theme) === "light" ? "Light (#FFF3EC)" : "Dark (#0D0D0F)"}</strong>
+            </span>
+            <span className="muted small">
+              Current launcher theme: {THEMES.find((t) => t.id === look.theme)?.label ?? "Classic"}
+            </span>
+          </div>
+
+          <div className="row theme-sync-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setThemeSyncModalOpen(true)}
+            >
+              <SlidersIcon />
+              Sync website theme…
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const url = getLinkedWebsiteUrl();
+                if (navigator.clipboard?.writeText) {
+                  void navigator.clipboard.writeText(url).then(
+                    () => setLinkStatus({ tone: "good", text: `Copied synced link: ${url}` }),
+                    () => setLinkStatus({ tone: "info", text: `Synced link: ${url}` }),
+                  );
+                } else {
+                  setLinkStatus({ tone: "info", text: `Synced link: ${url}` });
+                }
+              }}
+            >
+              Copy website link
+            </button>
+            <a
+              className="btn"
+              href={getLinkedWebsiteUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalIcon />
+              Open synced website
+            </a>
+          </div>
+
+          {linkStatus && (
+            <p className={`small theme-sync-status tone-${linkStatus.tone}`} role="status">
+              {linkStatus.text}
+            </p>
+          )}
+        </div>
+      </Card>
             </>
           )}
           {tab === "performance" && (
@@ -429,18 +541,6 @@ function SettingsForm({
         </Field>
 
         <div className="row">
-          {detected.length > 0 && (
-            <Select
-              className="java-pick"
-              ariaLabel="Pick a detected Java"
-              value=""
-              options={[
-                { value: "", label: "Choose a detected Java…" },
-                ...detected.map((a) => ({ value: a.path, label: javaTitle(a), note: a.path })),
-              ]}
-              onChange={(next) => next && edit({ javaPath: next })}
-            />
-          )}
           <button
             type="button"
             className="btn"
@@ -543,6 +643,19 @@ function SettingsForm({
             onChange={(e) => edit({ jvmArgs: e.target.value })}
           />
         </Field>
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setJvmModalArgs(draft.jvmArgs);
+              setJvmModalOpen(true);
+            }}
+          >
+            <SlidersIcon />
+            Configure JVM flags…
+          </button>
+        </div>
       </Card>
       <Card title="Performance mods" tone="cyan" icon={<RocketIcon />} description="More FPS comes mostly from mods, not from launcher settings.">
         <p className="muted small">
@@ -650,6 +763,19 @@ function SettingsForm({
                 </button>
               ))}
           </div>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setRamModalVal(clampMemory(draft.memoryMb, limits));
+                setRamModalOpen(true);
+              }}
+            >
+              <SlidersIcon />
+              Open RAM configurator…
+            </button>
+          </div>
         </Field>
       </Card>
             </>
@@ -720,18 +846,6 @@ function SettingsForm({
           </p>
         </div>
       </Card>
-      <Card title="Java for launching" icon={<JavaIcon />} description="Which Java starts the game.">
-        <p className="muted small">
-          Maple finds Java 21 automatically and can install it for you. To pick one yourself or test a path, open
-          Performance.
-        </p>
-        <div className="row">
-          <button type="button" className="btn" onClick={() => setTab("performance")}>
-            <CpuIcon />
-            Open Performance
-          </button>
-        </div>
-      </Card>
       <Card title="Game window" icon={<RocketIcon />} description="The size Minecraft opens at.">
         <div className="resolution-row">
           <Field id="window-width" label="Window width" error={errors.windowWidth}>
@@ -762,6 +876,22 @@ function SettingsForm({
           </Field>
         </div>
         <p className="muted small">Passed to Minecraft as --width and --height. Press F11 in game for fullscreen.</p>
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setWinModalSize({
+                width: Number.isFinite(draft.windowWidth) ? draft.windowWidth : 1280,
+                height: Number.isFinite(draft.windowHeight) ? draft.windowHeight : 720,
+              });
+              setWindowModalOpen(true);
+            }}
+          >
+            <MonitorIcon />
+            Window size presets…
+          </button>
+        </div>
       </Card>
             </>
           )}
@@ -965,6 +1095,398 @@ function SettingsForm({
         </button>
         {dirty && <span className="unsaved small">Unsaved changes</span>}
       </div>
+
+      {ramModalOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setRamModalOpen(false)}>
+          <div
+            className="modal settings-adj-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ram-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="settings-adj-head">
+              <h2 id="ram-modal-title">RAM allocation</h2>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close RAM configurator"
+                onClick={() => setRamModalOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="settings-adj-body">
+              <div className="ram-meter-wrap">
+                <div className="ram-meter-head">
+                  <strong>{formatMemory(ramModalVal)} allocated to Minecraft</strong>
+                  <span className="muted small">of {formatMemory(state.totalRamMb)} installed</span>
+                </div>
+                <div className="ram-meter-track" aria-hidden="true">
+                  <div
+                    className="ram-meter-fill"
+                    style={{
+                      width: `${Math.min(100, Math.max(4, Math.round((ramModalVal / Math.max(1, state.totalRamMb)) * 100)))}%`,
+                    }}
+                  />
+                </div>
+                <span className="muted small">
+                  {ramModalVal <= 4096
+                    ? "Great for vanilla, PvP, and light optimization mods."
+                    : ramModalVal <= 6144
+                      ? "Balanced allocation for larger Fabric modpacks and shaders."
+                      : "High allocation for heavy modpacks — keep enough RAM free for your OS."}
+                </span>
+              </div>
+
+              <div className="adj-presets" role="group" aria-label="RAM preset options">
+                {[
+                  { mb: 2048, label: "2 GB", desc: "Light / Vanilla" },
+                  { mb: 4096, label: "4 GB", desc: "Recommended" },
+                  { mb: 6144, label: "6 GB", desc: "Modpacks" },
+                  { mb: 8192, label: "8 GB", desc: "Heavy Shaders" },
+                ]
+                  .filter((p) => p.mb >= limits.min && p.mb <= limits.max)
+                  .map((p) => (
+                    <button
+                      key={p.mb}
+                      type="button"
+                      className={`adj-preset-card ${ramModalVal === p.mb ? "is-on" : ""}`}
+                      onClick={() => setRamModalVal(p.mb)}
+                    >
+                      <strong>{p.label}</strong>
+                      <small>{p.desc}</small>
+                    </button>
+                  ))}
+              </div>
+
+              <div className="memory-row">
+                <input
+                  type="range"
+                  aria-label="Modal memory slider"
+                  min={limits.min}
+                  max={limits.max}
+                  step={MEMORY_STEP_MB}
+                  value={clampMemory(ramModalVal, limits)}
+                  onChange={(e) => setRamModalVal(Number(e.target.value))}
+                />
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Modal memory in MB"
+                  min={limits.min}
+                  max={limits.max}
+                  step={MEMORY_STEP_MB}
+                  value={ramModalVal}
+                  onChange={(e) => setRamModalVal(Number(e.target.value) || limits.min)}
+                />
+                <span className="muted">MB</span>
+              </div>
+            </div>
+            <div className="settings-adj-foot">
+              <button type="button" className="btn" onClick={() => setRamModalOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  edit({ memoryMb: clampMemory(ramModalVal, limits) });
+                  setRamModalOpen(false);
+                }}
+              >
+                Apply RAM
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {windowModalOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setWindowModalOpen(false)}>
+          <div
+            className="modal settings-adj-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="window-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="settings-adj-head">
+              <h2 id="window-modal-title">Game window resolution</h2>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close window resolution configurator"
+                onClick={() => setWindowModalOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="settings-adj-body">
+              <div className="res-preview-stage" aria-hidden="true">
+                {(() => {
+                  const safeW = Math.max(640, Math.min(7680, winModalSize.width || 1280));
+                  const safeH = Math.max(480, Math.min(7680, winModalSize.height || 720));
+                  const scale = Math.min(180 / safeW, 106 / safeH);
+                  return (
+                    <div
+                      className="res-preview-frame"
+                      style={{
+                        width: Math.max(64, Math.round(safeW * scale)),
+                        height: Math.max(44, Math.round(safeH * scale)),
+                      }}
+                    >
+                      <span>
+                        {safeW} × {safeH}
+                      </span>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="adj-presets" role="group" aria-label="Resolution preset options">
+                {[
+                  { width: 854, height: 480, label: "854 × 480", desc: "Classic" },
+                  { width: 1280, height: 720, label: "1280 × 720", desc: "720p HD" },
+                  { width: 1600, height: 900, label: "1600 × 900", desc: "900p" },
+                  { width: 1920, height: 1080, label: "1920 × 1080", desc: "1080p FHD" },
+                  { width: 2560, height: 1440, label: "2560 × 1440", desc: "1440p QHD" },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={`adj-preset-card ${
+                      winModalSize.width === preset.width && winModalSize.height === preset.height ? "is-on" : ""
+                    }`}
+                    onClick={() => setWinModalSize({ width: preset.width, height: preset.height })}
+                  >
+                    <strong>{preset.label}</strong>
+                    <small>{preset.desc}</small>
+                  </button>
+                ))}
+              </div>
+
+              <div className="resolution-row">
+                <div className="field">
+                  <label htmlFor="modal-win-width">Custom width</label>
+                  <input
+                    id="modal-win-width"
+                    type="number"
+                    inputMode="numeric"
+                    min={640}
+                    max={7680}
+                    value={winModalSize.width}
+                    onChange={(e) => setWinModalSize((s) => ({ ...s, width: Number(e.target.value) || 640 }))}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="modal-win-height">Custom height</label>
+                  <input
+                    id="modal-win-height"
+                    type="number"
+                    inputMode="numeric"
+                    min={480}
+                    max={7680}
+                    value={winModalSize.height}
+                    onChange={(e) => setWinModalSize((s) => ({ ...s, height: Number(e.target.value) || 480 }))}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="settings-adj-foot">
+              <button type="button" className="btn" onClick={() => setWindowModalOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  edit({ windowWidth: winModalSize.width, windowHeight: winModalSize.height });
+                  setWindowModalOpen(false);
+                }}
+              >
+                Apply resolution
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {jvmModalOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setJvmModalOpen(false)}>
+          <div
+            className="modal settings-adj-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="jvm-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="settings-adj-head">
+              <h2 id="jvm-modal-title">JVM performance flags</h2>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close JVM configurator"
+                onClick={() => setJvmModalOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="settings-adj-body">
+              <div className="jvm-flag-list">
+                {[
+                  { flag: "-XX:+UseG1GC", note: "Low-pause garbage collector (recommended for Minecraft)" },
+                  { flag: "-XX:+ParallelRefProcEnabled", note: "Parallel reference processing across CPU threads" },
+                  { flag: "-XX:+UnlockExperimentalVMOptions", note: "Unlocks G1 tuning flags on modern Java builds" },
+                  { flag: "-XX:+DisableExplicitGC", note: "Prevents mods from triggering full stop-the-world GC pauses" },
+                ].map((item) => {
+                  const tokens = jvmModalArgs.split(/\s+/).filter(Boolean);
+                  const active = tokens.includes(item.flag);
+                  return (
+                    <label key={item.flag} className="jvm-flag-item">
+                      <div>
+                        <code>{item.flag}</code>
+                        <div className="muted small">{item.note}</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="toggle"
+                        checked={active}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...tokens, item.flag]))
+                            : tokens.filter((t) => t !== item.flag);
+                          setJvmModalArgs(next.join(" "));
+                        }}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="field">
+                <label htmlFor="modal-jvm-raw">Combined JVM flags</label>
+                <input
+                  id="modal-jvm-raw"
+                  type="text"
+                  value={jvmModalArgs}
+                  placeholder="-XX:+UseG1GC"
+                  onChange={(e) => setJvmModalArgs(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="settings-adj-foot">
+              <button type="button" className="btn" onClick={() => setJvmModalOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  edit({ jvmArgs: jvmModalArgs.trim() });
+                  setJvmModalOpen(false);
+                }}
+              >
+                Apply flags
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {themeSyncModalOpen && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setThemeSyncModalOpen(false)}>
+          <div
+            className="modal settings-adj-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="themesync-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="settings-adj-head">
+              <h2 id="themesync-modal-title">Maple website theme sync</h2>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close theme sync window"
+                onClick={() => setThemeSyncModalOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            <div className="settings-adj-body">
+              <p className="muted small">
+                Choose the Maple Client website look you want to match, or paste a synced URL from mapleclient.net.
+              </p>
+              <div className="adj-presets">
+                <button
+                  type="button"
+                  className={`adj-preset-card ${getWebsiteThemeMode(look.theme) === "dark" ? "is-on" : ""}`}
+                  onClick={() => {
+                    applyWebsiteTheme("dark");
+                    setLinkStatus({ tone: "good", text: "Matched website Dark mode (#0D0D0F)." });
+                  }}
+                >
+                  <strong>Website Dark</strong>
+                  <small>#0D0D0F obsidian + #E25303</small>
+                </button>
+                <button
+                  type="button"
+                  className={`adj-preset-card ${getWebsiteThemeMode(look.theme) === "light" ? "is-on" : ""}`}
+                  onClick={() => {
+                    applyWebsiteTheme("light");
+                    setLinkStatus({ tone: "good", text: "Matched website Light mode (#FFF3EC)." });
+                  }}
+                >
+                  <strong>Website Light</strong>
+                  <small>#FFF3EC cream + #E25303</small>
+                </button>
+              </div>
+              <div className="theme-sync-import">
+                <input
+                  type="text"
+                  aria-label="Popup website theme link"
+                  placeholder="https://mapleclient.net/?theme=light"
+                  value={linkInput}
+                  onChange={(e) => setLinkInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const parsed = parseThemeLinkInput(linkInput);
+                    if (!parsed) {
+                      setLinkStatus({ tone: "bad", text: "Enter “light”, “dark”, or a website URL with ?theme=light|dark." });
+                      return;
+                    }
+                    setWebsiteThemeLinked(true);
+                    setWebsiteLinked(true);
+                    applyWebsiteTheme(parsed);
+                    setLinkInput("");
+                    setLinkStatus({
+                      tone: "good",
+                      text: `Linked with website ${parsed === "light" ? "Light (#FFF3EC)" : "Dark (#0D0D0F)"} theme.`,
+                    });
+                    setThemeSyncModalOpen(false);
+                  }}
+                >
+                  Sync link
+                </button>
+              </div>
+              {linkStatus && (
+                <p className={`small theme-sync-status tone-${linkStatus.tone}`} role="status">
+                  {linkStatus.text}
+                </p>
+              )}
+            </div>
+            <div className="settings-adj-foot">
+              <button type="button" className="btn" onClick={() => setThemeSyncModalOpen(false)}>
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </form>
   );

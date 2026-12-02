@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { SkinModel as Model } from "../api/types";
-import { FACE_SHADE, faceRect, partSize, skinParts, type SkinPart } from "../core/skinGeometry";
+import { FACE_SHADE, armWidth, faceRect, partSize, skinParts, type SkinPart } from "../core/skinGeometry";
 
 /** The still views the figure can be put in, plus the slow turn. */
 export type SkinView = "spin" | "front" | "back" | "left" | "right";
@@ -24,16 +24,44 @@ function reducedMotion(): boolean {
   }
 }
 
+const dimensionCache = new Map<string, boolean>();
+
+/** Detects 64x32 legacy skins automatically in the browser without affecting jsdom tests. */
+function useAutoLegacy(skin: string, explicitLegacy: boolean): boolean {
+  const [detected, setDetected] = useState(() => dimensionCache.get(skin) ?? false);
+  useEffect(() => {
+    if (explicitLegacy) return;
+    if (dimensionCache.has(skin)) {
+      setDetected(Boolean(dimensionCache.get(skin)));
+      return;
+    }
+    if (typeof Image === "undefined") return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      const isLegacy = img.naturalWidth > 0 && img.naturalHeight > 0 && img.naturalWidth === img.naturalHeight * 2;
+      dimensionCache.set(skin, isLegacy);
+      if (alive) setDetected(isLegacy);
+    };
+    img.src = skin;
+    return () => {
+      alive = false;
+    };
+  }, [skin, explicitLegacy]);
+  return explicitLegacy || detected;
+}
+
 /**
  * One box of the figure. Each of its six sides shows the part of the skin that
  * belongs to it, scaled to the box, and is lit from the upper left, which is
  * what makes the flat pixels read as a solid body.
  */
-function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
+function Box({ part, skin, s, legacy }: { part: SkinPart; skin: string; s: number; legacy: boolean }) {
   const size = partSize(part);
+  const sheetH = legacy ? 32 : 64;
   const sheet: CSSProperties = {
     backgroundImage: `url(${skin})`,
-    backgroundSize: `${64 * s}px ${64 * s}px`,
+    backgroundSize: `${64 * s}px ${sheetH * s}px`,
   };
   const face = (
     name: "front" | "back" | "right" | "left" | "top" | "bottom",
@@ -51,7 +79,7 @@ function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
           ...sheet,
           width: drawW * s,
           height: drawH * s,
-          backgroundSize: `${64 * s * (drawW / rect.w)}px ${64 * s * (drawH / rect.h)}px`,
+          backgroundSize: `${64 * s * (drawW / rect.w)}px ${sheetH * s * (drawH / rect.h)}px`,
           backgroundPosition: `-${rect.u * s * (drawW / rect.w)}px -${rect.v * s * (drawH / rect.h)}px`,
           ...extra,
         }}
@@ -104,29 +132,28 @@ function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
 /**
  * The cape hanging from the shoulders, built as a real 10 x 16 x 1 box so it
  * keeps its thickness from every angle instead of reading as a sheet of paper.
- * Minecraft lays a cape out on a 64 x 32 sheet: the front at (1, 1), the back
- * at (12, 1), one-pixel edges down either side, and a one-pixel hem top and
- * bottom. It turns with the figure and sways a little; with reduce motion on it
- * stays still.
+ * In Minecraft's 64 x 32 cape layout, the main cape artwork at (1, 1) faces
+ * outward behind the player (-Z), while the inner lining at (12, 1) faces the
+ * player's torso (+Z).
  */
 const CAPE_W = 10;
 const CAPE_H = 16;
 const CAPE_D = 1;
 
-/** Each face of the cape box: where its pixels are on the sheet, and its size. */
 const CAPE_FACES: Array<{
-  name: "front" | "back" | "right" | "left" | "top" | "bottom";
+  name: "outer" | "inner" | "right" | "left" | "top" | "bottom";
   u: number;
   v: number;
   w: number;
   h: number;
+  shade: number;
 }> = [
-  { name: "front", u: 1, v: 1, w: CAPE_W, h: CAPE_H },
-  { name: "back", u: 12, v: 1, w: CAPE_W, h: CAPE_H },
-  { name: "right", u: 0, v: 1, w: CAPE_D, h: CAPE_H },
-  { name: "left", u: 11, v: 1, w: CAPE_D, h: CAPE_H },
-  { name: "top", u: 1, v: 0, w: CAPE_W, h: CAPE_D },
-  { name: "bottom", u: 1, v: 17, w: CAPE_W, h: CAPE_D },
+  { name: "outer", u: 1, v: 1, w: CAPE_W, h: CAPE_H, shade: 0.03 },
+  { name: "inner", u: 12, v: 1, w: CAPE_W, h: CAPE_H, shade: 0.24 },
+  { name: "right", u: 11, v: 1, w: CAPE_D, h: CAPE_H, shade: 0.16 },
+  { name: "left", u: 0, v: 1, w: CAPE_D, h: CAPE_H, shade: 0.18 },
+  { name: "top", u: 1, v: 0, w: CAPE_W, h: CAPE_D, shade: -0.04 },
+  { name: "bottom", u: 11, v: 0, w: CAPE_W, h: CAPE_D, shade: 0.32 },
 ];
 
 function Cape({ texture, s }: { texture: string; s: number }) {
@@ -135,25 +162,24 @@ function Cape({ texture, s }: { texture: string; s: number }) {
     backgroundSize: `${64 * s}px ${32 * s}px`,
     backgroundRepeat: "no-repeat",
   };
-  const place = (face: (typeof CAPE_FACES)[number]) => {
-    // One pixel of thickness runs along z; the faces sit half a pixel either side.
+  const place = (face: (typeof CAPE_FACES)[number]): CSSProperties => {
     const halfDepth = (CAPE_D * s) / 2;
-    const common = {
+    const common: CSSProperties = {
       ...sheet,
       width: face.w * s,
       height: face.h * s,
       backgroundSize: `${64 * s}px ${32 * s}px`,
       backgroundPosition: `-${face.u * s}px -${face.v * s}px`,
-      left: "50%" as const,
-      top: "50%" as const,
+      left: "50%",
+      top: "50%",
       marginLeft: -(face.w * s) / 2,
       marginTop: -(face.h * s) / 2,
     };
     switch (face.name) {
-      case "front":
-        return { ...common, transform: `translateZ(${halfDepth}px)` };
-      case "back":
+      case "outer":
         return { ...common, transform: `rotateY(180deg) translateZ(${halfDepth}px)` };
+      case "inner":
+        return { ...common, transform: `translateZ(${halfDepth}px)` };
       case "left":
         return { ...common, transform: `rotateY(90deg) translateZ(${(CAPE_W * s) / 2}px)` };
       case "right":
@@ -167,15 +193,15 @@ function Cape({ texture, s }: { texture: string; s: number }) {
   return (
     <span
       className="skin-cape-anchor"
-      style={{ transform: `translate3d(${(-CAPE_W * s) / 2}px, ${-8 * s}px, ${-3.6 * s}px)` }}
+      style={{ transform: `translate3d(${(-CAPE_W * s) / 2}px, ${-8 * s}px, ${-2.75 * s}px)` }}
     >
       <span className="skin-cape-sway">
         <span className="skin-cape-box" style={{ width: CAPE_W * s, height: CAPE_H * s }}>
           {CAPE_FACES.map((face) => (
             <span key={face.name} className="skin-cape" style={place(face)}>
               <span
-                className={`skin-shade ${(FACE_SHADE[face.name] ?? 0) < 0 ? "skin-shade-light" : ""}`}
-                style={{ opacity: Math.abs(FACE_SHADE[face.name] ?? 0) }}
+                className={`skin-shade ${face.shade < 0 ? "skin-shade-light" : ""}`}
+                style={{ opacity: Math.abs(face.shade) }}
                 aria-hidden="true"
               />
             </span>
@@ -186,11 +212,81 @@ function Cape({ texture, s }: { texture: string; s: number }) {
   );
 }
 
+/** Crisp 10x16 front-face crop of any 64x32 (or proportional HD) Minecraft cape texture. */
+export function CapeThumb({ texture, className = "" }: { texture: string; className?: string }) {
+  return (
+    <span
+      className={`cape-thumb ${className}`.trim()}
+      style={{
+        backgroundImage: `url(${texture})`,
+        backgroundSize: "640% 200%",
+        backgroundPosition: "1.85185% 6.25%",
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
+type LimbGroup = "head" | "body" | "right-arm" | "left-arm" | "right-leg" | "left-leg";
+
+function limbFor(partId: string): LimbGroup {
+  if (partId.startsWith("head:")) return "head";
+  if (partId.startsWith("right-arm:")) return "right-arm";
+  if (partId.startsWith("left-arm:")) return "left-arm";
+  if (partId.startsWith("right-leg:")) return "right-leg";
+  if (partId.startsWith("left-leg:")) return "left-leg";
+  return "body";
+}
+
+function LimbPivot({
+  limb,
+  aw,
+  s,
+  children,
+}: {
+  limb: LimbGroup;
+  aw: number;
+  s: number;
+  children: React.ReactNode;
+}) {
+  const pivot = (() => {
+    switch (limb) {
+      case "head":
+        return { x: 0, y: -8 * s, z: 0 };
+      case "right-arm":
+        return { x: -(4 + aw / 2) * s, y: -8 * s, z: 0 };
+      case "left-arm":
+        return { x: (4 + aw / 2) * s, y: -8 * s, z: 0 };
+      case "right-leg":
+        return { x: -2 * s, y: 4 * s, z: 0 };
+      case "left-leg":
+        return { x: 2 * s, y: 4 * s, z: 0 };
+      case "body":
+        return { x: 0, y: -2 * s, z: 0 };
+    }
+  })();
+
+  return (
+    <span
+      className={`skin-limb-anchor`}
+      style={{ transform: `translate3d(${pivot.x}px, ${pivot.y}px, ${pivot.z}px)` }}
+    >
+      <span className={`skin-limb skin-limb-${limb}`}>
+        <span
+          className="skin-limb-inner"
+          style={{ transform: `translate3d(${-pivot.x}px, ${-pivot.y}px, ${-pivot.z}px)` }}
+        >
+          {children}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /**
- * A turnable Minecraft figure built from the skin's own pixels with CSS 3D (no
- * canvas, no WebGL). Dragging turns it with a little momentum; arrow keys turn
- * it too, and double-click, Home or Escape puts the view back. `autoRotate`
- * uses one GPU transform animation, so a turning figure costs no JavaScript.
+ * A turnable Minecraft figure built from the skin's own pixels with CSS 3D.
+ * Dragging turns it with inertia; clicking triggers a cheerful wave & hop
+ * animation and notifies `onClick`; double-click, Home or Escape resets view.
  */
 export function SkinFigure({
   skin,
@@ -200,9 +296,13 @@ export function SkinFigure({
   legacy = false,
   label,
   draggable = false,
+  interactive = false,
   cape = null,
   autoRotate = false,
   resetToken = 0,
+  animateToken = 0,
+  idle = true,
+  onClick,
   className = "",
 }: {
   skin: string;
@@ -215,28 +315,83 @@ export function SkinFigure({
   label: string;
   /** Let the player turn the figure by dragging it. */
   draggable?: boolean;
+  /** Shows pointer cursor and enables keyboard Enter/Space animation trigger. */
+  interactive?: boolean;
   /** A cape texture (64 x 32) to hang on the figure. */
   cape?: string | null;
   /** Turn the figure on its own, smoothly, without a per-frame loop. */
   autoRotate?: boolean;
   /** Change this number to put the camera back to the view. */
   resetToken?: number;
+  /** Increment to trigger the click/sync animation from outside. */
+  animateToken?: number;
+  /** Gentle breathing/idle limb motion when not reducedMotion. */
+  idle?: boolean;
+  /** Called when the user clicks (without dragging) on the figure. */
+  onClick?: () => void;
   className?: string;
 }) {
-  // While the player drags, `yaw` is the angle in degrees and replaces the preset view.
+  const effectiveLegacy = useAutoLegacy(skin, legacy);
   const [yaw, setYaw] = useState<number | null>(null);
-  const drag = useRef<{ x: number; angle: number; lastX: number; lastT: number; velocity: number } | null>(null);
+  const [emoting, setEmoting] = useState(false);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    angle: number;
+    lastX: number;
+    lastT: number;
+    velocity: number;
+    moved: boolean;
+  } | null>(null);
   const inertia = useRef<number | null>(null);
+  const emoteTimer = useRef<number | null>(null);
 
   useEffect(() => setYaw(null), [view, resetToken, skin]);
   useEffect(
     () => () => {
       if (inertia.current !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(inertia.current);
+      if (emoteTimer.current !== null) window.clearTimeout(emoteTimer.current);
     },
     [],
   );
 
-  const parts = useMemo(() => skinParts(model, legacy), [model, legacy]);
+  const triggerEmote = () => {
+    if (reducedMotion()) return;
+    if (emoteTimer.current !== null) window.clearTimeout(emoteTimer.current);
+    setEmoting(false);
+    const start = () => {
+      setEmoting(true);
+      emoteTimer.current = window.setTimeout(() => {
+        setEmoting(false);
+        emoteTimer.current = null;
+      }, 900);
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(start);
+    } else {
+      start();
+    }
+  };
+
+  useEffect(() => {
+    if (animateToken > 0) triggerEmote();
+  }, [animateToken]);
+
+  const parts = useMemo(() => skinParts(model, effectiveLegacy), [model, effectiveLegacy]);
+  const grouped = useMemo(() => {
+    const map: Record<LimbGroup, SkinPart[]> = {
+      head: [],
+      body: [],
+      "right-arm": [],
+      "left-arm": [],
+      "right-leg": [],
+      "left-leg": [],
+    };
+    for (const part of parts) {
+      map[limbFor(part.id)].push(part);
+    }
+    return map;
+  }, [parts]);
 
   const stopInertia = () => {
     if (inertia.current !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(inertia.current);
@@ -244,16 +399,29 @@ export function SkinFigure({
   };
 
   const baseAngle = view === "spin" ? PRESET_ANGLE.front : PRESET_ANGLE[view];
+  const clickable = draggable || interactive || Boolean(onClick);
 
   const onDown = (e: PointerEvent<HTMLSpanElement>) => {
-    if (!draggable) return;
+    if (!clickable) return;
     stopInertia();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    drag.current = { x: e.clientX, angle: yaw ?? baseAngle, lastX: e.clientX, lastT: performance.now(), velocity: 0 };
+    drag.current = {
+      x: e.clientX,
+      y: e.clientY,
+      angle: yaw ?? baseAngle,
+      lastX: e.clientX,
+      lastT: performance.now(),
+      velocity: 0,
+      moved: false,
+    };
   };
   const onMove = (e: PointerEvent<HTMLSpanElement>) => {
     const d = drag.current;
     if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) {
+      d.moved = true;
+    }
+    if (!draggable || !d.moved) return;
     const now = performance.now();
     const dt = Math.max(1, now - d.lastT);
     d.velocity = ((e.clientX - d.lastX) / dt) * 0.9;
@@ -264,7 +432,13 @@ export function SkinFigure({
   const onUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (!d || typeof requestAnimationFrame !== "function") return;
+    if (!d) return;
+    if (!d.moved) {
+      triggerEmote();
+      onClick?.();
+      return;
+    }
+    if (!draggable || typeof requestAnimationFrame !== "function") return;
     let velocity = d.velocity * 16;
     if (Math.abs(velocity) < 0.4) return;
     const step = () => {
@@ -276,20 +450,32 @@ export function SkinFigure({
     inertia.current = requestAnimationFrame(step);
   };
 
-  const spinning = (autoRotate || view === "spin") && yaw === null && !reducedMotion();
+  const motionOff = reducedMotion();
+  const spinning = (autoRotate || view === "spin") && yaw === null && !motionOff;
+  const aw = armWidth(model);
 
   return (
     <span
-      className={`skin-stage ${draggable ? "skin-draggable" : ""} ${className}`.trim()}
+      className={`skin-stage ${draggable ? "skin-draggable" : ""} ${clickable ? "skin-clickable" : ""} ${idle && !motionOff ? "skin-idle" : ""} ${emoting ? "is-emoting" : ""} ${className}`.trim()}
       role="img"
       aria-label={label}
-      tabIndex={draggable ? 0 : undefined}
+      tabIndex={draggable || interactive ? 0 : undefined}
       style={{ width: 22 * scale, height: 34 * scale }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={onUp}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
       onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          if (clickable) {
+            e.preventDefault();
+            triggerEmote();
+            onClick?.();
+          }
+          return;
+        }
         if (!draggable) return;
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
           e.preventDefault();
@@ -318,10 +504,37 @@ export function SkinFigure({
         }
       >
         <span className="skin-center">
-          {cape && <Cape texture={cape} s={scale} />}
-          {parts.map((part) => (
-            <Box key={part.id} part={part} skin={skin} s={scale} />
-          ))}
+          <LimbPivot limb="right-leg" aw={aw} s={scale}>
+            {grouped["right-leg"].map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
+          <LimbPivot limb="left-leg" aw={aw} s={scale}>
+            {grouped["left-leg"].map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
+          <LimbPivot limb="body" aw={aw} s={scale}>
+            {cape && <Cape texture={cape} s={scale} />}
+            {grouped.body.map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
+          <LimbPivot limb="right-arm" aw={aw} s={scale}>
+            {grouped["right-arm"].map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
+          <LimbPivot limb="left-arm" aw={aw} s={scale}>
+            {grouped["left-arm"].map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
+          <LimbPivot limb="head" aw={aw} s={scale}>
+            {grouped.head.map((part) => (
+              <Box key={part.id} part={part} skin={skin} s={scale} legacy={effectiveLegacy} />
+            ))}
+          </LimbPivot>
         </span>
       </span>
     </span>
