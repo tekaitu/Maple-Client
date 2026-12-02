@@ -25,13 +25,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Java (to build the Cirrus Fabric mod)
+      - name: Install Java (to build the Maple Client Fabric mod)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Build the Cirrus Fabric mod (it is embedded into the launcher)
+      - name: Build the Maple Client Fabric mod (it is embedded into the launcher)
         working-directory: fabric-mod
         shell: bash
         run: |
@@ -74,18 +74,24 @@ jobs:
       - name: Verify the executable exists and is not empty
         shell: pwsh
         run: |
-          $exe = "src-tauri/target/release/cirrus-client.exe"
+          $exe = "src-tauri/target/release/maple-client.exe"
           if (-not (Test-Path $exe)) { throw "Expected executable not found: $exe" }
           $item = Get-Item $exe
           if ($item.Length -le 0) { throw "Executable is empty: $exe" }
           "{0}  ({1:N2} MB)" -f $item.FullName, ($item.Length / 1MB)
           "SHA256: " + (Get-FileHash $exe -Algorithm SHA256).Hash
 
+      - name: Name the executable "Maple Client.exe"
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-exe | Out-Null
+          Copy-Item "src-tauri/target/release/maple-client.exe" "dist-exe/Maple Client.exe"
+
       - name: Upload the executable
         uses: actions/upload-artifact@v4
         with:
-          name: CirrusClient-windows-exe
-          path: src-tauri/target/release/cirrus-client.exe
+          name: MapleClient-windows-exe
+          path: dist-exe/Maple Client.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -119,6 +125,6 @@ jobs:
         run: ./gradlew.bat build
       - uses: actions/upload-artifact@v4
         with:
-          name: cirrus-fabric-mod
-          path: fabric-mod/build/libs/cirrus-fabric-0.1.0.jar
+          name: maple-client-fabric-mod
+          path: fabric-mod/build/libs/maple-client-fabric-0.1.0.jar
           if-no-files-found: error

@@ -101,6 +101,8 @@ public final class CirrusUi {
         int w = 24, h = 12;
         Gfx.fillRound(g, x, y, w, h, h / 2f, Gfx.mix(0x45FFFFFF, t.accent, progress));
         float kx = x + 2 + (w - h) * progress;
+        // A soft shadow under the knob lifts it off the track, like the toggles in OneConfig / Essential.
+        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, 0x38000000);
         Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(0xFFD0D3D8, 0xFFFFFFFF, progress));
     }
 

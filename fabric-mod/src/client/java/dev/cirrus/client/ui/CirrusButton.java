@@ -55,6 +55,10 @@ public final class CirrusButton extends Button {
         if (!active) fill = Gfx.scaleAlpha(t.surface, 0.6f);
 
         Gfx.fillRound(g, x, y, w, h, radius, fill);
+        if (!t.glass && active && (style == Style.SECONDARY || style == Style.NAV)) {
+            // A hairline rim that warms to the accent on hover: crisper edges, in the manner of OneConfig's outlined buttons.
+            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, Gfx.withAlpha(t.accentLight, 0xB0), hover));
+        }
         if (t.glass && active && style != Style.TAB) {
             CirrusUi.glassSheen(g, x, y, w, h, radius, primary ? 0x30 : 0x12 + Math.round(hover * 8));
             Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, primary ? Gfx.withAlpha(0xFFFFFFFF, 0x55) : t.border);

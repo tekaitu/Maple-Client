@@ -60,6 +60,13 @@ public final class McCanvas implements Canvas {
             GLYPH_COLS * GLYPH_CELL, GLYPH_ROWS * GLYPH_CELL, argb);
     }
 
+    @Override public boolean effectIcon(String sprite, int x, int y, int size) {
+        if (sprite == null || sprite.isEmpty()) return false;
+        PerfCounters.icons++;
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("minecraft", "mob_effect/" + sprite), x, y, size, size);
+        return true;
+    }
+
     @Override public void text(String text, TextStyle style, int x, int y, int argb, boolean shadow) {
         PerfCounters.texts++;
         var font = Minecraft.getInstance().font;

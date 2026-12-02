@@ -2,10 +2,10 @@
   "providers": [
     {
       "type": "ttf",
-      "file": "cirrus_fabric:inter-regular.ttf",
+      "file": "cirrus_fabric:inter-semibold.ttf",
       "shift": [0.0, 0.0],
-      "size": 8.5,
-      "oversample": 2.0
+      "size": 9.0,
+      "oversample": 6.0
     },
     {
       "type": "reference",

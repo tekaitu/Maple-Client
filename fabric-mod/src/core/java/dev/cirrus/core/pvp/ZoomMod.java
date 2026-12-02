@@ -20,7 +20,7 @@ public final class ZoomMod implements CirrusMod {
 
     public String id() { return "zoom"; }
     public String name() { return "Zoom"; }
-    public String description() { return "Hold a key to zoom in, with an adjustable level."; }
+    public String description() { return "Hold the Zoom key (C by default; change it under Controls > Maple) to zoom in."; }
     public ModCategory category() { return ModCategory.MOVEMENT; }
     @Override public int icon() { return Icons.ZOOM; }
     @Override public List<Setting> settings() { return SETTINGS; }

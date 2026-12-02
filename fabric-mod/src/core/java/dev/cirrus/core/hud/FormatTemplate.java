@@ -22,7 +22,7 @@ public final class FormatTemplate {
 
     /** The "Format" option with another default (FPS and Ping start with the Maple style). */
     public static Setting setting(String defaultStyle) {
-        return Setting.choice("format", "Format", "How the value is written, for example (400), 400, FPS: 400, 400 FPS, or [FPS 400] with the name in the accent colour.", defaultStyle,
+        return Setting.choice("format", "Format", "How the value is written, for example (400), 400, FPS: 400, 400 FPS, or FPS : 400 with the name in its own colour.", defaultStyle,
             STYLES.toArray(new String[0])).group("Text");
     }
 
@@ -42,7 +42,7 @@ public final class FormatTemplate {
         if (LABEL.equals(style)) return l + ": " + VALUE + (u.isEmpty() ? "" : " " + u);
         if (SUFFIX.equals(style)) return VALUE + " " + (u.isEmpty() ? l : u);
         if (BRACKETS.equals(style)) return "[" + VALUE + "]";
-        if (MAPLE.equals(style)) return "[" + l + " " + VALUE + (u.isEmpty() ? "" : " " + u) + "]";
+        if (MAPLE.equals(style)) return l + " : " + VALUE + (u.isEmpty() ? "" : " " + u);
         return "(" + VALUE + ")";
     }
 

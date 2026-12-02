@@ -42,6 +42,9 @@ public final class ClientModContext implements ModContext {
         return info == null ? -1 : info.getLatency();
     }
 
+    /** Any open screen means previewing or arranging; the live HUD is drawn with no screen open. */
+    @Override public boolean editing() { return Minecraft.getInstance().screen != null; }
+
     @Override public boolean inWorld() { return Minecraft.getInstance().player != null; }
 
     @Override public double playerX() { var p = Minecraft.getInstance().player; return p == null ? 0 : p.getX(); }
@@ -55,9 +58,15 @@ public final class ClientModContext implements ModContext {
         java.util.List<dev.cirrus.core.module.EffectInfo> out = new java.util.ArrayList<>();
         for (var e : p.getActiveEffects()) {
             var effect = e.getEffect().value();
-            out.add(new dev.cirrus.core.module.EffectInfo(effect.getDisplayName().getString(), e.getAmplifier(), e.isInfiniteDuration() ? -1 : e.getDuration(), effect.isBeneficial()));
+            out.add(new dev.cirrus.core.module.EffectInfo(effect.getDisplayName().getString(), e.getAmplifier(), e.isInfiniteDuration() ? -1 : e.getDuration(), effect.isBeneficial(), spriteOf(String.valueOf(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect)))));
         }
         return out;
+    }
+
+    /** {@code minecraft:speed} to {@code speed}: the name of the game's own icon for the effect. */
+    private static String spriteOf(String registeredName) {
+        int colon = registeredName.indexOf(':');
+        return colon >= 0 ? registeredName.substring(colon + 1) : registeredName;
     }
 
     @Override public boolean isActionDown(GameAction action) {

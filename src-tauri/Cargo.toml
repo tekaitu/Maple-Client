@@ -1,5 +1,5 @@
 [package]
-name = "cirrus-client"
+name = "maple-client"
 version = "0.4.0"
 authors = ["Maple Client"]
 description = "Maple Client: a Windows launcher for Minecraft Java Edition 1.21.11 with Fabric"

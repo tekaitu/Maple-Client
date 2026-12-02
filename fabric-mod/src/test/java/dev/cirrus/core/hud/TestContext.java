@@ -21,7 +21,7 @@ final class TestContext implements ModContext {
     final CirrusConfig config;
     final InputTracker input = new InputTracker();
     int fps = 144, ping = 30, screenW = 427, screenH = 240;
-    boolean inWorld = true;
+    boolean inWorld = true, editing = false;
     double px, py, pz;
     float yaw;
     List<dev.cirrus.core.module.EffectInfo> effects = new ArrayList<dev.cirrus.core.module.EffectInfo>();
@@ -43,6 +43,7 @@ final class TestContext implements ModContext {
     @Override public int screenHeight() { return screenH; }
     @Override public int fps() { return fps; }
     @Override public int pingMillis() { return ping; }
+    @Override public boolean editing() { return editing; }
     @Override public boolean inWorld() { return inWorld; }
     @Override public boolean isActionDown(GameAction action) { return down.contains(action); }
     @Override public double playerX() { return px; }

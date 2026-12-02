@@ -32,6 +32,12 @@ public interface Canvas {
     /** One glyph of the Cirrus icon sheet (see {@link Icons}), tinted, {@code size x size} GUI units. */
     void icon(int index, int x, int y, int size, int argb);
 
+    /**
+     * Draws the game's own icon for a potion effect ({@code sprite} is its short id such as {@code speed}) at {@code (x, y)},
+     * {@code size x size} GUI units. Returns false when this canvas has no such icons, so the caller can leave the slot empty.
+     */
+    default boolean effectIcon(String sprite, int x, int y, int size) { return false; }
+
     void text(String text, TextStyle style, int x, int y, int argb, boolean shadow);
 
     /**

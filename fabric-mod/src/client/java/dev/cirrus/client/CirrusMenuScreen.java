@@ -158,6 +158,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
             String q = query.toLowerCase(Locale.ROOT).trim();
             List<CirrusMod> out = new ArrayList<>();
             for (CirrusMod m : ModRegistry.all()) {
+                if (m.category() == ModCategory.SOCIAL) continue;   // Friends has its own tab
                 if (searching()) {
                     if ((m.name() + " " + m.description() + " " + m.category().label).toLowerCase(Locale.ROOT).contains(q)) out.add(m);
                 } else if (favoritesOnly ? m.favorite(cfg) : (category == null || m.category() == category)) out.add(m);
@@ -203,6 +204,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
         out.add(new Side(null, false, true, false, "Profiles", Icons.BOX, -1));
         out.add(new Side(null, false, false, true, "Appearance", Icons.SETTINGS, -1));
         for (ModCategory c : ModCategory.values()) {
+            if (c == ModCategory.SOCIAL) continue;
             int n = 0;
             for (CirrusMod m : ModRegistry.all()) if (m.category() == c) n++;
             if (n > 0) out.add(new Side(c, false, false, false, c.label, c.glyph, n));
