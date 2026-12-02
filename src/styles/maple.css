@@ -634,25 +634,24 @@
 .hdr .mode-switch { background: rgb(255 255 255 / 0.05); border-radius: 10px; padding: 3px; }
 .hdr .mode-switch > button { height: 32px; padding: 0 13px; border-radius: 8px; font-size: 0.8rem; }
 
-/* Subscribe is the outbound one: a quiet pill with the leaf, in the accent the
-   rest of the app uses. Once the site reports a subscription it becomes Maple+. */
+/* Subscribe uses the golden Maple+ palette from the website assets. */
 #root .hdr-subscribe {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 36px;
   padding: 0 15px 0 12px;
-  border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  border: 1px solid rgba(255, 232, 138, 0.52);
   border-radius: 999px;
-  background: rgb(var(--accent-rgb) / 0.1);
-  box-shadow: none;
-  color: var(--text);
+  background: linear-gradient(135deg, #fde047 0%, #f5b922 54%, #d98206 100%);
+  box-shadow: 0 6px 18px -8px rgba(245, 185, 34, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: #1f1400;
   font: inherit;
-  font-size: 0.86rem;
-  font-weight: 650;
+  font-size: 0.85rem;
+  font-weight: 700;
   letter-spacing: 0.005em;
   cursor: pointer;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 #root .hdr-subscribe-icon {
   display: block;
@@ -660,20 +659,35 @@
   width: 18px;
   height: 18px;
   object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.22));
+  transition: transform var(--fast) var(--ease);
 }
 #root .hdr-subscribe svg { width: 17px; height: 17px; }
-#root .hdr-subscribe:hover { background: rgb(var(--accent-rgb) / 0.18); border-color: var(--accent); color: var(--text); }
-#root .hdr-subscribe:active { transform: none; }
-#root .hdr-subscribe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#root .hdr-subscribe.is-plus { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.18); color: var(--text); }
+#root .hdr-subscribe:hover {
+  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 54%, #e5940c 100%);
+  border-color: rgba(255, 245, 190, 0.86);
+  color: #140c00;
+  box-shadow: 0 10px 22px -6px rgba(251, 191, 36, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  transform: translateY(-1px);
+}
+#root .hdr-subscribe:hover .hdr-subscribe-icon { transform: scale(1.06); }
+#root .hdr-subscribe:active { transform: translateY(0); box-shadow: 0 4px 12px -6px rgba(245, 185, 34, 0.6); }
+#root .hdr-subscribe:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+#root .hdr-subscribe.is-plus {
+  border-color: rgba(255, 240, 175, 0.75);
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 54%, #c97204 100%);
+  color: #1a1000;
+}
 :root[data-theme="light"] #root .hdr-subscribe {
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgb(var(--accent-rgb) / 0.4);
-  color: var(--text);
+  background: linear-gradient(135deg, #fde047 0%, #f5b922 54%, #d98206 100%);
+  border-color: rgba(180, 118, 0, 0.36);
+  color: #1f1400;
+  box-shadow: 0 6px 16px -8px rgba(217, 130, 6, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 :root[data-theme="light"] #root .hdr-subscribe:hover {
-  background: #ffffff;
-  border-color: var(--accent);
+  background: linear-gradient(135deg, #fef08a 0%, #fbbf24 54%, #e5940c 100%);
+  border-color: rgba(180, 118, 0, 0.55);
+  color: #140c00;
 }
 
 .hdr-account {
@@ -681,28 +695,28 @@
   height: 38px;
   padding: 0 10px 0 6px;
   border-radius: 10px;
-  background: rgb(255 255 255 / 0.06);
-  border: 1px solid transparent;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .hdr-account:hover,
-.hdr-account[aria-expanded="true"] { background: rgb(255 255 255 / 0.11); border-color: var(--depth-edge, var(--border)); }
+.hdr-account[aria-expanded="true"] { background: rgb(255 255 255 / 0.08); }
 .hdr-account .skin-head,
 .hdr-account > :first-child { border-radius: 7px; overflow: hidden; }
-.hdr-account > svg { width: 15px; height: 15px; color: rgb(255 255 255 / 0.5); transition: transform var(--fast) var(--ease); }
+.hdr-account > svg { width: 15px; height: 15px; color: var(--muted); transition: transform var(--fast) var(--ease), color var(--fast) var(--ease); }
+.hdr-account:hover > svg,
+.hdr-account[aria-expanded="true"] > svg { color: var(--text); }
 .hdr-account[aria-expanded="true"] > svg { transform: rotate(180deg); }
 /* The player's chip reads at a glance: a bigger head and name. */
 #root .hdr-account { height: 44px; gap: 9px; padding: 0 12px 0 7px; }
-#root .hdr-account-text strong { font-size: 0.94rem; max-width: 150px; }
-#root .hdr-account-text small { font-size: 0.7rem; }
+#root .hdr-account-text strong { font-size: 0.88rem; max-width: 190px; }
+#root .hdr-account-text small { font-size: 0.66rem; }
 #root .hdr-mark .logo-mark { filter: none; }
 #root .logo-mark { filter: none; }
 
 @media (max-width: 1100px) {
   .hdr-subscribe span { display: none; }
   .hdr-subscribe { padding: 0 10px; }
-}
-@media (max-width: 880px) {
-  .hdr-center { display: none; }
 }
 
 /* ------------------------------------------------------------ one result row

@@ -578,7 +578,7 @@ describe("Microsoft account", () => {
     await act(async () => finish(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve })));
     expect(await screen.findAllByText("Steve")).toBeTruthy();
     expect(document.querySelector(".account-card .skin-head")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Microsoft account" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Minecraft Account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
@@ -1424,18 +1424,27 @@ describe("Modpacks", () => {
 });
 
 describe("Themes", () => {
-  it("offers Classic, Colorful and Light, applies a choice at once and remembers it", async () => {
+  it("offers Classic and Colorful, applies a choice at once and remembers it", async () => {
     initTheme();
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe("classic");
     await goToSettings("Appearance");
-    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(3);
+    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(2);
+    expect(screen.queryByText("Website theme link")).toBeNull();
     fireEvent.click(await screen.findByRole("radio", { name: "Colorful theme" }));
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
     expect(screen.getByRole("radio", { name: "Colorful theme" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Classic theme" }));
     expect(document.documentElement.dataset.theme).toBe("classic");
+  });
+
+  it("syncs with the website theme by default when no custom choice is saved", () => {
+    window.localStorage.removeItem("unlimited.theme");
+    window.localStorage.setItem("maple_theme_v1", "light");
+    initTheme();
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("asks first-launch players for a look and remembers the answer", async () => {

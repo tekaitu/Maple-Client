@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
@@ -8,7 +9,6 @@ import {
   CpuIcon,
   CubeIcon,
   DownloadIcon,
-  ExternalIcon,
   FolderIcon,
   InfoIcon,
   JavaIcon,
@@ -45,18 +45,7 @@ import {
   type Settings,
   type SettingsErrors,
 } from "../core/settings";
-import {
-  THEMES,
-  applyWebsiteTheme,
-  getLinkedWebsiteUrl,
-  getTheme,
-  getWebsiteThemeMode,
-  isWebsiteThemeLinked,
-  parseThemeLinkInput,
-  setTheme,
-  setWebsiteThemeLinked,
-  subscribeTheme,
-} from "../core/theme";
+import { WELCOME_THEMES, getTheme, setTheme, subscribeTheme } from "../core/theme";
 import { readAutoUpdateCheck, writeAutoUpdateCheck } from "../core/updates";
 import { insideTauri, setNativeFrame, useNativeFrame } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
@@ -181,9 +170,6 @@ function SettingsForm({
   const [confirmReset, setConfirmReset] = useState(false);
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
-  const [websiteLinked, setWebsiteLinked] = useState(() => isWebsiteThemeLinked());
-  const [linkInput, setLinkInput] = useState("");
-  const [linkStatus, setLinkStatus] = useState<{ tone: Tone; text: string } | null>(null);
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
   const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
   const [ramModalOpen, setRamModalOpen] = useState(false);
@@ -192,12 +178,10 @@ function SettingsForm({
   const [winModalSize, setWinModalSize] = useState({ width: saved.windowWidth, height: saved.windowHeight });
   const [jvmModalOpen, setJvmModalOpen] = useState(false);
   const [jvmModalArgs, setJvmModalArgs] = useState(saved.jvmArgs);
-  const [themeSyncModalOpen, setThemeSyncModalOpen] = useState(false);
 
   useEffect(() => {
     return subscribeTheme(() => {
       setLook({ theme: getTheme() });
-      setWebsiteLinked(isWebsiteThemeLinked());
     });
   }, []);
   // Whether a Discord client is actually reachable, so the panel never claims a
@@ -382,13 +366,13 @@ function SettingsForm({
           )}
           {tab === "appearance" && (
             <>
-      <Card id="sec-interface" title="Appearance" icon={<PaletteIcon />} description="Applied at once.">
+      <Card id="sec-interface" title="Appearance" icon={<PaletteIcon />} description="Syncs with the Maple website by default, or pick Classic or Colorful.">
         <div className="field">
           <span id="theme-label" className="field-label">
             Theme
           </span>
           <div className="theme-grid" role="radiogroup" aria-labelledby="theme-label">
-            {THEMES.map((t) => (
+            {WELCOME_THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -435,89 +419,6 @@ function SettingsForm({
             <small className="muted"> Off keeps the figure still until you drag it.</small>
           </span>
         </label>
-      </Card>
-
-      <Card
-        id="sec-website-theme"
-        title="Website theme link"
-        icon={<PaletteIcon />}
-        description="Pair the launcher palette with mapleclient.net."
-      >
-        <label className="check switch">
-          <input
-            type="checkbox"
-            checked={websiteLinked}
-            onChange={(e) => {
-              const next = e.target.checked;
-              setWebsiteThemeLinked(next);
-              setWebsiteLinked(next);
-              setLinkStatus({
-                tone: "good",
-                text: next ? "Launcher and website themes are linked." : "Website theme linking paused.",
-              });
-            }}
-          />
-          <span>
-            Link theme with Maple website
-            <small className="muted">
-              Syncs light (#FFF3EC) and dark (#0D0D0F) modes automatically across tabs and website links.
-            </small>
-          </span>
-        </label>
-
-        <div className="theme-sync-box">
-          <div className="theme-sync-meta">
-            <span className="theme-sync-badge">
-              Website: <strong>{getWebsiteThemeMode(look.theme) === "light" ? "Light (#FFF3EC)" : "Dark (#0D0D0F)"}</strong>
-            </span>
-            <span className="muted small">
-              Current launcher theme: {THEMES.find((t) => t.id === look.theme)?.label ?? "Classic"}
-            </span>
-          </div>
-
-          <div className="row theme-sync-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setThemeSyncModalOpen(true)}
-            >
-              <SlidersIcon />
-              Sync website theme…
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                const url = getLinkedWebsiteUrl();
-                if (navigator.clipboard?.writeText) {
-                  void navigator.clipboard.writeText(url).then(
-                    () => setLinkStatus({ tone: "good", text: `Copied synced link: ${url}` }),
-                    () => setLinkStatus({ tone: "info", text: `Synced link: ${url}` }),
-                  );
-                } else {
-                  setLinkStatus({ tone: "info", text: `Synced link: ${url}` });
-                }
-              }}
-            >
-              Copy website link
-            </button>
-            <a
-              className="btn"
-              href={getLinkedWebsiteUrl()}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalIcon />
-              Open synced website
-            </a>
-          </div>
-
-          {linkStatus && (
-            <p className={`small theme-sync-status tone-${linkStatus.tone}`} role="status">
-              {linkStatus.text}
-            </p>
-          )}
-        </div>
       </Card>
             </>
           )}
@@ -1096,7 +997,7 @@ function SettingsForm({
         {dirty && <span className="unsaved small">Unsaved changes</span>}
       </div>
 
-      {ramModalOpen && (
+      {ramModalOpen && createPortal(
         <div className="modal-backdrop" role="presentation" onClick={() => setRamModalOpen(false)}>
           <div
             className="modal settings-adj-modal"
@@ -1199,10 +1100,11 @@ function SettingsForm({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {windowModalOpen && (
+      {windowModalOpen && createPortal(
         <div className="modal-backdrop" role="presentation" onClick={() => setWindowModalOpen(false)}>
           <div
             className="modal settings-adj-modal"
@@ -1309,10 +1211,11 @@ function SettingsForm({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {jvmModalOpen && (
+      {jvmModalOpen && createPortal(
         <div className="modal-backdrop" role="presentation" onClick={() => setJvmModalOpen(false)}>
           <div
             className="modal settings-adj-modal"
@@ -1391,101 +1294,8 @@ function SettingsForm({
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {themeSyncModalOpen && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setThemeSyncModalOpen(false)}>
-          <div
-            className="modal settings-adj-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="themesync-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="settings-adj-head">
-              <h2 id="themesync-modal-title">Maple website theme sync</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Close theme sync window"
-                onClick={() => setThemeSyncModalOpen(false)}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="settings-adj-body">
-              <p className="muted small">
-                Choose the Maple Client website look you want to match, or paste a synced URL from mapleclient.net.
-              </p>
-              <div className="adj-presets">
-                <button
-                  type="button"
-                  className={`adj-preset-card ${getWebsiteThemeMode(look.theme) === "dark" ? "is-on" : ""}`}
-                  onClick={() => {
-                    applyWebsiteTheme("dark");
-                    setLinkStatus({ tone: "good", text: "Matched website Dark mode (#0D0D0F)." });
-                  }}
-                >
-                  <strong>Website Dark</strong>
-                  <small>#0D0D0F obsidian + #E25303</small>
-                </button>
-                <button
-                  type="button"
-                  className={`adj-preset-card ${getWebsiteThemeMode(look.theme) === "light" ? "is-on" : ""}`}
-                  onClick={() => {
-                    applyWebsiteTheme("light");
-                    setLinkStatus({ tone: "good", text: "Matched website Light mode (#FFF3EC)." });
-                  }}
-                >
-                  <strong>Website Light</strong>
-                  <small>#FFF3EC cream + #E25303</small>
-                </button>
-              </div>
-              <div className="theme-sync-import">
-                <input
-                  type="text"
-                  aria-label="Popup website theme link"
-                  placeholder="https://mapleclient.net/?theme=light"
-                  value={linkInput}
-                  onChange={(e) => setLinkInput(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const parsed = parseThemeLinkInput(linkInput);
-                    if (!parsed) {
-                      setLinkStatus({ tone: "bad", text: "Enter “light”, “dark”, or a website URL with ?theme=light|dark." });
-                      return;
-                    }
-                    setWebsiteThemeLinked(true);
-                    setWebsiteLinked(true);
-                    applyWebsiteTheme(parsed);
-                    setLinkInput("");
-                    setLinkStatus({
-                      tone: "good",
-                      text: `Linked with website ${parsed === "light" ? "Light (#FFF3EC)" : "Dark (#0D0D0F)"} theme.`,
-                    });
-                    setThemeSyncModalOpen(false);
-                  }}
-                >
-                  Sync link
-                </button>
-              </div>
-              {linkStatus && (
-                <p className={`small theme-sync-status tone-${linkStatus.tone}`} role="status">
-                  {linkStatus.text}
-                </p>
-              )}
-            </div>
-            <div className="settings-adj-foot">
-              <button type="button" className="btn" onClick={() => setThemeSyncModalOpen(false)}>
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
     </form>

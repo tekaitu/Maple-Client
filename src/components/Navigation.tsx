@@ -192,13 +192,6 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
         </div>
       </div>
 
-      {/* The leaf sits in the middle of the strip, the way the site's own bar is laid out. */}
-      <div className="hdr-center" data-tauri-drag-region>
-        <span className="hdr-mark" aria-hidden="true">
-          <LogoMark size={26} />
-        </span>
-      </div>
-
       <div className="hdr-right" data-tauri-drag-region>
         <NotificationBell />
         <button
@@ -227,8 +220,8 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
         >
           <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={32} />
           <span className="hdr-account-text">
-            <strong>{player ? player.name : "Sign in"}</strong>
-            {player?.offline && <small>Offline</small>}
+            <small>{player?.offline ? "Offline" : "Minecraft Account"}</small>
+            <strong>{player ? player.name : "Sign in with Microsoft"}</strong>
           </span>
           <ChevronDownIcon />
         </button>

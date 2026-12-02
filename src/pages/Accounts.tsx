@@ -26,7 +26,7 @@ function ProfileCard({
   const character = appearance.appearance;
   return (
     <Card
-      title="Minecraft profile"
+      title="Minecraft Account"
       icon={<UserIcon />}
       description="The account Maple will start Minecraft with."
       action={<Badge tone="good">Active account</Badge>}
@@ -212,7 +212,7 @@ export function AccountsPage({
             </div>
           )}
           <SavedAccounts data={data} />
-          <AccountPanel account={data.account} />
+          <AccountPanel account={data.account} title="Minecraft Account" />
         </div>
 
         <aside className="accounts-side" aria-label="Account information">

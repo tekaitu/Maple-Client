@@ -73,8 +73,6 @@ describe("appearance", () => {
     expect(parseThemeLinkInput("light")).toBe("light");
     expect(parseThemeLinkInput("invalid")).toBeNull();
 
-    setWebsiteThemeLinked(false);
-    expect(isWebsiteThemeLinked()).toBe(false);
     setWebsiteThemeLinked(true);
     expect(isWebsiteThemeLinked()).toBe(true);
   });

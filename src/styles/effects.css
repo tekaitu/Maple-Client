@@ -552,7 +552,7 @@
 /* ------------------------------------------------------------ toasts */
 .toast-region {
   position: fixed;
-  z-index: 75;
+  z-index: 105;
   right: 18px;
   bottom: 46px;
   width: min(370px, calc(100vw - 32px));

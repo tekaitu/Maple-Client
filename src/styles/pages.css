@@ -287,8 +287,8 @@ button.vc-main { cursor: pointer; }
 /* Notification bell */
 .bell { position: relative; }
 .bell .hdr-tool { position: relative; }
-.bell-dot { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a5f; border: 2px solid #181818; box-sizing: content-box; }
-.bell-panel { position: absolute; z-index: 60; top: calc(100% + 10px); right: -8px; width: min(360px, calc(100vw - 28px)); max-height: min(440px, calc(100vh - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--surface-solid, var(--surface)); color: var(--text); box-shadow: var(--shadow-lg); animation: fade 0.15s ease both; }
+.bell-dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff5a5f; border: 0; box-shadow: 0 0 0 2px var(--bg); }
+.bell-panel { position: absolute; z-index: 95; top: calc(100% + 10px); right: -8px; width: min(360px, calc(100vw - 28px)); max-height: min(440px, calc(100vh - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--surface-solid, var(--surface)); color: var(--text); box-shadow: var(--shadow-lg); animation: fade 0.15s ease both; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
 .bell-head strong { font-size: 0.95rem; }
 .bell-list { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }

@@ -40,7 +40,7 @@ function Identity({ data, onOpenAccount }: { data: AppData; onOpenAccount: () =>
       <div className="home-id-text">
         <span className="home-id-name">
           {player ? player.name : offline || (offlineMode ? "No offline name" : "Not signed in")}
-          {player && <small>Minecraft: Java Edition</small>}
+          {player && <small>Minecraft Account</small>}
           {!player && offline && <small>Offline</small>}
         </span>
         <span className="home-id-meta">{facts}</span>

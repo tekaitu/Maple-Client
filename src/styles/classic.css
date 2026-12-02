@@ -106,6 +106,8 @@
 
 /* ------------------------------------------------------------ slim header */
 .hdr-lite {
+  position: relative;
+  z-index: 50;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -144,7 +146,7 @@
   content: "";
   display: block;
   position: absolute;
-  inset: -6% -6%;
+  inset: 0;
   z-index: 0;
   background: radial-gradient(56% 60% at 50% 44%, rgb(4 6 10 / 0.6) 0%, rgb(4 6 10 / 0.3) 58%, transparent 80%);
   pointer-events: none;
@@ -470,7 +472,7 @@
 
 /* ------------------------------------------------------------ welcome chooser */
 .theme-card.theme-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.welcome-backdrop { z-index: 70; }
+.welcome-backdrop { z-index: 85; }
 .welcome {
   width: min(820px, 100%);
   max-height: 100%;

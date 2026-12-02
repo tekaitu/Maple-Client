@@ -50,7 +50,6 @@ export const DEFAULT_THEME: ThemeId = "classic";
 
 const THEME_KEY = "unlimited.theme";
 export const WEBSITE_THEME_KEY = "maple_theme_v1";
-const THEME_LINK_KEY = "maple.themeLink";
 const DARK_VARIANT_KEY = "maple.darkThemeVariant";
 const SYNC_CHANNEL = "maple-theme-sync";
 
@@ -75,16 +74,13 @@ function readPreferredDarkVariant(): "classic" | "colorful" {
 }
 
 export function isWebsiteThemeLinked(): boolean {
-  return read(THEME_LINK_KEY) !== "off";
+  return true;
 }
 
-export function setWebsiteThemeLinked(linked: boolean) {
-  write(THEME_LINK_KEY, linked ? "on" : "off");
-  if (linked) {
-    const current = getTheme();
-    write(WEBSITE_THEME_KEY, current === "light" ? "light" : "dark");
-    broadcastTheme(current);
-  }
+export function setWebsiteThemeLinked(_linked: boolean) {
+  const current = getTheme();
+  write(WEBSITE_THEME_KEY, current === "light" ? "light" : "dark");
+  broadcastTheme(current);
   listeners.forEach((listener) => listener());
 }
 
@@ -225,21 +221,18 @@ function bindSyncListeners() {
   window.addEventListener("storage", (e) => {
     if (e.key === THEME_KEY) {
       apply(getTheme());
-    } else if (e.key === WEBSITE_THEME_KEY && isWebsiteThemeLinked()) {
+    } else if (e.key === WEBSITE_THEME_KEY) {
       if (e.newValue === "light" || e.newValue === "dark") {
         const next: ThemeId = e.newValue === "light" ? "light" : readPreferredDarkVariant();
         write(THEME_KEY, next);
         apply(next);
       }
-    } else if (e.key === THEME_LINK_KEY) {
-      listeners.forEach((listener) => listener());
     }
   });
 
   const channel = getChannel();
   if (channel) {
     channel.addEventListener("message", (event) => {
-      if (!isWebsiteThemeLinked()) return;
       const msg = event.data as { type?: string; theme?: ThemeId; websiteTheme?: WebsiteThemeMode } | null;
       if (!msg || msg.type !== "maple-theme") return;
       if (msg.theme && THEMES.some((t) => t.id === msg.theme)) {

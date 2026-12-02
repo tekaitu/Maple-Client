@@ -23,9 +23,9 @@ export function HomeIcon() {
 export function SettingsIcon() {
   return (
     <svg {...common} className="ico ico-settings">
-      <path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9" />
-      <circle cx="15.2" cy="7.5" r="2.2" />
-      <circle cx="8.8" cy="16.5" r="2.2" />
+      <path d="M4 7.5h8.5M17 7.5H20M4 16.5h3M11.5 16.5H20" />
+      <circle cx="14.75" cy="7.5" r="2.25" />
+      <circle cx="9.25" cy="16.5" r="2.25" />
     </svg>
   );
 }
@@ -66,9 +66,9 @@ export function FolderIcon() {
 
 export function UserIcon() {
   return (
-    <svg {...common}>
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 19.8c.9-3.6 3.5-5.3 7-5.3s6.1 1.7 7 5.3" />
+    <svg {...common} className="ico ico-user">
+      <circle cx="12" cy="8.2" r="3.4" />
+      <path d="M5 19.5c1-3.3 3.6-5 7-5s6 1.7 7 5" />
     </svg>
   );
 }
@@ -473,27 +473,30 @@ export function TerminalIcon() {
 
 export function BellIcon() {
   return (
-    <svg {...common}>
-      <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15L6 16.5Z" />
-      <path d="M10 21a2.2 2.2 0 0 0 4 0" />
+    <svg {...common} className="ico ico-bell">
+      <path d="M12 2.5v1.2" />
+      <path d="M17.8 9.2a5.8 5.8 0 0 0-11.6 0c0 4.5-1.9 6.3-1.9 6.3h15.4s-1.9-1.8-1.9-6.3Z" />
+      <path d="M9.8 18.8a2.3 2.3 0 0 0 4.4 0" />
     </svg>
   );
 }
 
 export function ChevronDownIcon() {
   return (
-    <svg {...common}>
-      <path d="m6 9.5 6 6 6-6" />
+    <svg {...common} className="ico ico-chevron">
+      <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
     </svg>
   );
 }
 
 export function ServerIcon() {
   return (
-    <svg {...common}>
-      <rect x="3.5" y="4" width="17" height="6.5" rx="1.8" />
-      <rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8" />
-      <path d="M7.5 7.25h.01M7.5 16.75h.01" />
+    <svg {...common} className="ico ico-server">
+      <rect x="3.5" y="4" width="17" height="6.5" rx="2" />
+      <rect x="3.5" y="13.5" width="17" height="6.5" rx="2" />
+      <circle cx="7.5" cy="7.25" r="0.8" fill="currentColor" stroke="none" />
+      <circle cx="7.5" cy="16.75" r="0.8" fill="currentColor" stroke="none" />
+      <path d="M14.5 7.25h2.5M14.5 16.75h2.5" />
     </svg>
   );
 }

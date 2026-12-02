@@ -98,8 +98,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .acct-drawer,
 .side,
 .search-box,
-.mode-switch,
-.hdr-account {
+.mode-switch {
   position: relative;
   corner-shape: squircle;
 }
@@ -135,8 +134,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .acct-drawer::after,
 .side::after,
 .search-box::after,
-.mode-switch::after,
-.hdr-account::after {
+.mode-switch::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -164,8 +162,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .quick-recent:hover::after,
 .create-type:hover:not(.is-unavailable)::after,
 .theme-card:hover::after,
-.hdr-account:hover::after,
-.hdr-account[aria-expanded="true"]::after,
 .quick-join:focus-within::after,
 .search-box:focus-within::after {
   box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.45), var(--depth-highlight);
@@ -179,12 +175,14 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .quick-recent.is-on::after {
   box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb) / 0.45), var(--depth-highlight);
 }
-/* Ghost controls keep no edge at all. */
+/* Ghost controls and borderless header buttons keep no edge at all. */
 .ui-btn-ghost::after,
 .btn-quiet::after,
 .icon-btn::after,
 .ui-btn-icon::after,
-.side-brand::after { display: none; }
+.side-brand::after,
+.hdr-account::after,
+.hdr-tool::after { display: none; }
 
 /* True circles opt back out of the squircle. */
 .dot,
@@ -710,10 +708,11 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   padding: 10px 4px;
   border-radius: 12px;
   color: var(--muted);
-  transition: color 200ms var(--ease), background-color 200ms var(--ease);
+  transition: color 180ms var(--ease), background-color 180ms var(--ease);
 }
-.side-item:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-.side-item.active { color: var(--text); background: rgb(var(--accent-rgb) / 0.1); }
+.side-item:hover { color: var(--text); background: rgba(255, 255, 255, 0.055); }
+.side-item:hover .side-icon { color: var(--text); }
+.side-item.active { color: var(--text); background: rgb(var(--accent-rgb) / 0.12); }
 .side-item.active .side-icon { color: var(--accent-2); }
 .side-item .side-marker {
   left: 3px;
@@ -723,9 +722,11 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 .side-item.active .side-marker { height: 24px; }
 .side-label { font-size: 0.66rem; font-weight: 550; letter-spacing: 0.01em; color: inherit; }
-.side-icon svg { width: 19px; height: 19px; }
+.side-icon svg { width: 19px; height: 19px; transition: color 180ms var(--ease); }
 
 .hdr-lite {
+  position: relative;
+  z-index: 50;
   height: 62px;
   padding: 0 clamp(16px, 2vw, 28px);
   background: linear-gradient(180deg, rgba(11, 9, 8, 0.46), rgba(11, 9, 8, 0));
@@ -733,18 +734,29 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .hdr-account {
   height: 40px;
   padding: 0 12px 0 5px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.04);
+  border: 0;
+  box-shadow: none;
+  background: transparent;
   border-radius: 999px;
   corner-shape: round;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
 }
 .hdr-account:hover,
-.hdr-account[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); }
+.hdr-account[aria-expanded="true"] { background: rgba(255, 255, 255, 0.08); border: 0; box-shadow: none; }
 .hdr-account-text small { color: var(--faint); font-size: 0.64rem; letter-spacing: 0.08em; }
 .hdr-account-text strong { font-size: 0.84rem; font-weight: 600; }
 .hdr-win button { border-radius: 10px; }
-.hdr-tool { border-radius: 12px; }
-.hdr-tool:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+.hdr-tool {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease);
+}
+.hdr-tool svg { transition: color 160ms var(--ease), transform 160ms var(--ease); }
+.hdr-tool:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); color: var(--text); box-shadow: none; }
+.hdr-tool:hover:not(:disabled) svg { transform: scale(1.06); }
+.hdr-tool.active { background: rgba(255, 255, 255, 0.14); color: var(--text); box-shadow: none; }
 
 /* The play-mode switch reads as one small segmented control. */
 .mode-switch {
@@ -1030,7 +1042,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 :root[data-theme="light"] .hdr-lite { background: linear-gradient(180deg, rgba(255, 243, 236, 0.72), rgba(255, 243, 236, 0)); }
 :root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(255, 243, 236, 0.72), rgba(255, 243, 236, 0)); }
-:root[data-theme="light"] .hdr-account { background: rgba(255, 255, 255, 0.78); }
+:root[data-theme="light"] .hdr-account { background: transparent; border: 0; box-shadow: none; }
+:root[data-theme="light"] .hdr-account:hover,
+:root[data-theme="light"] .hdr-account[aria-expanded="true"] { background: rgba(15, 23, 42, 0.06); }
 :root[data-theme="light"] .mode-switch { background: rgba(255, 255, 255, 0.78); }
 :root[data-theme="light"] .mode-switch button.is-on { background: var(--accent); color: var(--on-accent); }
 :root[data-theme="light"] #root .chip { background: rgba(255, 255, 255, 0.88); }
@@ -1042,35 +1056,41 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
    A handful of controls were left without the hairline everything else uses. An
    earlier layer painted their border, this one makes borders transparent, and only
    some elements were given the overlay that draws the edge in its place — so their
-   surfaces read as flat patches: the footer's pills, the header's icon tools, the
-   server-address button and the Create Instance picture. Each now carries the same
-   1px edge as a chip, brightening on hover and ringing on focus. */
+   surfaces read as flat patches: the footer's pills, the server-address button and
+   the Create Instance picture. Notification bell & account chip stay borderless. */
 :root #root .footbar .pill.pill-button,
-:root #root .hdr-tool,
 :root #root .sv-address,
 :root #root .create-image,
 :root #root .home .home-identity {
   box-shadow: inset 0 0 0 1px var(--depth-edge);
 }
 
-/* The header tools sit beside the account pill and need a surface of their own. */
-:root #root .hdr-tool { background: rgba(255, 255, 255, 0.035); }
+:root #root .hdr-tool { background: transparent; box-shadow: none; border: 0; }
 
 :root #root .footbar .pill.pill-button:hover,
-:root #root .hdr-tool:hover:not(:disabled),
-:root #root .hdr-tool.active,
 :root #root .sv-address:hover,
 :root #root .home .home-identity:hover {
   box-shadow: inset 0 0 0 1px var(--depth-edge-hover);
 }
 
+:root #root .hdr-tool:hover:not(:disabled),
+:root #root .hdr-tool.active {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+
 :root #root .footbar .pill.pill-button:focus-visible,
-:root #root .hdr-tool:focus-visible,
 :root #root .sv-address:focus-visible,
 :root #root .home .home-identity:focus-visible {
   outline: 2px solid var(--depth-edge-accent);
   outline-offset: 2px;
   box-shadow: inset 0 0 0 1px var(--depth-edge-accent);
+}
+:root #root .hdr-tool:focus-visible,
+:root #root .hdr-account:focus-visible {
+  outline: 2px solid var(--depth-edge-accent);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 /* The Discord pill fills with its brand colour on hover; a warm hairline would fight it. */
@@ -1084,7 +1104,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .footbar .pill.pill-button { box-shadow: inset 0 0 0 1px var(--depth-edge-strong); }
 :root #root .hdr .hdr-tool { border-radius: 10px; }
 
-:root[data-theme="light"] #root .hdr-tool { background: rgba(255, 255, 255, 0.62); }
+:root[data-theme="light"] #root .hdr-tool { background: transparent; box-shadow: none; }
+:root[data-theme="light"] #root .hdr-tool:hover:not(:disabled),
+:root[data-theme="light"] #root .hdr-tool.active { background: rgba(15, 23, 42, 0.07); box-shadow: none; }
 
 /* ---------------------------------------------------------------- widget fit
    The Versions rail is exactly as tall as its content, so on a short window its
@@ -1113,7 +1135,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 /* ---------------------------------------------------------------- first run
    The first-launch question is a window, not a page: two ways to play, one
    line each, then the offline name for a guest. */
-.firstrun-layer { z-index: 90; }
+.firstrun-layer { z-index: 95; }
 .firstrun {
   width: min(560px, calc(100vw - 48px));
   padding: 26px 26px 18px;
