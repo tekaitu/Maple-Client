@@ -65,16 +65,11 @@
   z-index: 4;
   border-radius: inherit;
   pointer-events: none;
-  /* --depth-highlight is a whole inset shadow, not just its colour. */
-  box-shadow:
-    inset 0 0 0 1px var(--depth-edge, var(--border)),
-    var(--depth-highlight, inset 0 2px 0 rgba(255, 255, 255, 0.08));
+  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
   transition: box-shadow var(--fast) var(--ease);
 }
 .vx-card.is-active::after {
-  box-shadow:
-    inset 0 0 0 1.5px var(--accent),
-    var(--depth-highlight, inset 0 2px 0 rgba(255, 255, 255, 0.1));
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   z-index: 4;
 }
 
@@ -196,9 +191,10 @@
   display: grid;
   gap: 6px;
   padding: 10px 12px;
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: var(--radius, 14px);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: none;
 }
 .vx-snap-label {
   margin: 0;
@@ -217,9 +213,10 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px;
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: var(--radius-card, 24px);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
+  box-shadow: var(--shadow);
 }
 
 .vx-rail-head {
@@ -296,15 +293,15 @@
   justify-content: center;
   gap: 4px;
   padding: 7px 6px;
-  border: 0;
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: 10px;
   font-size: 0.74rem;
   font-weight: 550;
   color: var(--muted);
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
+  box-shadow: none;
   cursor: pointer;
-  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 .vx-loader:hover {
   color: var(--text);
@@ -312,7 +309,8 @@
 .vx-loader.is-on {
   color: var(--text);
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .vx-loader.is-off {
   flex: none;
@@ -335,9 +333,10 @@
   display: grid;
   gap: 5px;
   padding: 9px 10px;
+  border: 0;
   border-radius: 12px;
   background: var(--raised);
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
+  box-shadow: none;
 }
 .vx-optifine-head {
   display: flex;
@@ -424,21 +423,22 @@
   gap: 9px;
   width: 100%;
   padding: 7px 8px;
-  border: 0;
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: 11px;
   background: var(--raised);
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
-  transition: background var(--fast) var(--ease);
+  box-shadow: none;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 .vx-pack:hover {
   background: var(--raised-2);
 }
 .vx-pack.is-on {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .vx-pack-icon {
   display: grid;
@@ -543,21 +543,22 @@
   gap: 10px;
   width: 100%;
   padding: 9px 10px;
-  border: 0;
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: 12px;
   background: var(--raised);
   color: var(--text);
   text-align: left;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px var(--depth-edge, var(--border));
-  transition: background var(--fast) var(--ease);
+  box-shadow: none;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease);
 }
 .pack-pick:hover {
   background: var(--raised-2);
 }
 .pack-pick.is-on {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .pack-pick-icon {
   display: grid;

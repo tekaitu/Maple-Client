@@ -38,7 +38,7 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: none;
   transform: none;
   transition:
     background-color 120ms var(--ease),
@@ -62,7 +62,7 @@
 #root .btn-pill:active:not(:disabled),
 #root .btn-small:active:not(:disabled) {
   background: rgb(255 255 255 / 0.19);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.3);
+  box-shadow: none;
   transform: translateY(1px);
 }
 
@@ -113,19 +113,19 @@
   min-width: 34px;
   padding: 0;
   border-radius: 9px;
-  border-color: rgb(255 255 255 / 0.12);
+  border-color: transparent;
   background: rgb(255 255 255 / 0.06);
   color: var(--text-soft);
 }
 #root .ui-btn-icon svg,
 #root .icon-btn svg { display: block; width: 16px; height: 16px; }
 #root .icon-btn:hover:not(:disabled) {
-  border-color: rgb(255 255 255 / 0.22);
+  border-color: transparent;
   background: rgb(255 255 255 / 0.12);
   color: var(--text);
 }
 #root .icon-btn-danger:hover:not(:disabled) {
-  border-color: rgb(224 106 106 / 0.5);
+  border-color: transparent;
   background: rgb(224 106 106 / 0.16);
   color: #ffb4b4;
 }
@@ -136,7 +136,7 @@
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset;
+  box-shadow: none;
 }
 #root .ui-btn-primary:hover:not(:disabled),
 #root .btn-primary:hover:not(:disabled) {
@@ -148,8 +148,8 @@
 
 #root .ui-btn-secondary,
 #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin) {
-  border-color: rgb(255 255 255 / 0.18);
-  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.08);
   color: var(--text);
 }
 
@@ -162,7 +162,7 @@
 }
 #root .ui-btn-ghost:hover:not(:disabled),
 #root .btn-quiet:hover:not(:disabled) {
-  border-color: rgb(255 255 255 / 0.12);
+  border-color: transparent;
   background: rgb(255 255 255 / 0.07);
   color: var(--text);
 }
@@ -237,16 +237,16 @@
 #root .seg button svg { display: block; }
 
 /* The light appearance: the same control, inverted. */
-:root[data-theme="light"] #root .ui-btn,
-:root[data-theme="light"] #root .btn,
+:root[data-theme="light"] #root .ui-btn-secondary,
+:root[data-theme="light"] #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin),
 :root[data-theme="light"] #root .btn-pill,
 :root[data-theme="light"] #root .btn-small {
   border-color: rgb(15 23 42 / 0.14);
   background: rgba(255, 255, 255, 0.88);
   color: #0f172a;
 }
-:root[data-theme="light"] #root .ui-btn:hover:not(:disabled),
-:root[data-theme="light"] #root .btn:hover:not(:disabled),
+:root[data-theme="light"] #root .ui-btn-secondary:hover:not(:disabled),
+:root[data-theme="light"] #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin):hover:not(:disabled),
 :root[data-theme="light"] #root .btn-pill:hover:not(:disabled),
 :root[data-theme="light"] #root .btn-small:hover:not(:disabled) {
   background: #ffffff;
@@ -264,4 +264,18 @@
   border-color: transparent;
 }
 :root[data-theme="light"] #root .ui-btn-ghost,
-:root[data-theme="light"] #root .btn-quiet { background: transparent; color: #334155; }
+:root[data-theme="light"] #root .btn-quiet,
+:root[data-theme="light"] #root .ui-btn-icon,
+:root[data-theme="light"] #root .icon-btn {
+  border-color: transparent;
+  background: transparent;
+  color: #334155;
+}
+:root[data-theme="light"] #root .ui-btn-ghost:hover:not(:disabled),
+:root[data-theme="light"] #root .btn-quiet:hover:not(:disabled),
+:root[data-theme="light"] #root .ui-btn-icon:hover:not(:disabled),
+:root[data-theme="light"] #root .icon-btn:hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}

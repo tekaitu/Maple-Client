@@ -2313,7 +2313,7 @@ textarea {
   box-shadow: none;
 }
 :root[data-play-mode="offline"] .vc-selected,
-:root[data-play-mode="offline"] .vc.vc-selected { box-shadow: 0 0 0 1px var(--accent); }
+:root[data-play-mode="offline"] .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
 :root[data-play-mode="offline"] .eyebrow { color: var(--text); }
 :root[data-play-mode="offline"] .hdr { background: linear-gradient(180deg, var(--dock-bg), transparent); }
 :root[data-play-mode="offline"] .hdr-brand-name { letter-spacing: 0.28em; }
@@ -2842,8 +2842,9 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 0;
   border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.035);
 }
 .java-row > div { min-width: 0; display: flex; flex-direction: column; }
 .java-row .path { overflow-wrap: anywhere; }
