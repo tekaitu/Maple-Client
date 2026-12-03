@@ -42,7 +42,7 @@ export function settingsEqual(a: Settings, b: Settings): boolean {
     a.jvmArgs === b.jvmArgs &&
     a.reduceMotion === b.reduceMotion &&
     a.msClientId === b.msClientId &&
-    a.performancePackChoice === b.performancePackChoice
+    (a.performancePackChoice ?? "unset") === (b.performancePackChoice ?? "unset")
   );
 }
 

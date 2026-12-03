@@ -50,8 +50,8 @@ export interface Settings {
   reduceMotion: boolean;
   /** Azure Application (client) ID for Microsoft sign-in; public, not a secret. */
   msClientId: string | null;
-  /** First-launch performance modpack prompt preference. */
-  performancePackChoice: PerfPackChoice;
+  /** First-launch performance modpack prompt preference (defaults to "unset" when omitted). */
+  performancePackChoice?: PerfPackChoice;
 }
 
 export type LoadStatus = "loaded" | "createdDefaults" | "recoveredFromCorruption";
