@@ -62,7 +62,9 @@ public final class CirrusTitleScreen extends TitleScreen {
         Minecraft mc = minecraft;
         if (skin == null) skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         playerName = mc.getUser().getName();
-        versionLine = dev.cirrus.core.theme.Brand.SHORT + " " + modVersion("cirrus_fabric") + "  ·  Minecraft " + modVersion("minecraft");
+        String coreVer = modVersion("maple_core");
+        if ("?".equals(coreVer)) coreVer = modVersion("cirrus_fabric");
+        versionLine = dev.cirrus.core.theme.Brand.SHORT + " " + coreVer + "  ·  Minecraft " + modVersion("minecraft");
         if (openedAt == 0) openedAt = System.currentTimeMillis();
 
         int nameWidth = CirrusUi.bodyWidth(font, playerName);

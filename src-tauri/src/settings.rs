@@ -15,6 +15,15 @@ pub const RESERVED_FOR_SYSTEM_MB: u64 = 2048;
 pub const DEFAULT_MEMORY_MB: u32 = 4096;
 const MEMORY_STEP_MB: u32 = 256;
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum PerfPackChoice {
+    #[default]
+    Unset,
+    Accepted,
+    Declined,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -32,6 +41,8 @@ pub struct Settings {
     /// Application (client) ID of the Azure app used for Microsoft sign-in.
     /// It is public information (not a secret); `None` means sign-in is not set up.
     pub ms_client_id: Option<String>,
+    /// User's persisted choice for automatic optional performance modpack setup on launch.
+    pub performance_pack_choice: PerfPackChoice,
 }
 
 impl Default for Settings {
@@ -46,6 +57,7 @@ impl Default for Settings {
             jvm_args: String::new(),
             reduce_motion: false,
             ms_client_id: None,
+            performance_pack_choice: PerfPackChoice::Unset,
         }
     }
 }

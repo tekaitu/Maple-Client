@@ -69,6 +69,7 @@ export function settingsState(
       jvmArgs: "",
       reduceMotion: false,
       msClientId: null,
+      performancePackChoice: "unset",
       ...settings,
     },
     status: "loaded",

@@ -478,6 +478,18 @@ pub fn inspect(file_name: &str, bytes: &[u8], mc: &str, installed: &[InstalledMo
         problems.push(warning("A file with this name is already in the mods folder."));
     }
 
+    if crate::cirrus_mod::is_core_file_name(file_name)
+        || result
+            .mod_id
+            .as_deref()
+            .map(crate::cirrus_mod::is_core_mod_id)
+            .unwrap_or(false)
+    {
+        problems.push(error(
+            "Maple Core is a mandatory built-in component managed automatically by Maple Client and cannot be uploaded or replaced manually.",
+        ));
+    }
+
     result.installable = !problems.iter().any(|p| p.severity == "error");
     result.problems = problems;
     result
@@ -714,5 +726,24 @@ mod tests {
         assert_eq!(outcome.status, "installed");
         assert!(dir.path().join("example-2.0.jar").is_file());
         assert!(!dir.path().join("example-1.0.jar").exists());
+    }
+
+    #[test]
+    fn maple_core_cannot_be_uploaded_or_overwritten_manually() {
+        let dir = tempfile::tempdir().unwrap();
+        let core_bytes = jar(&[(
+            "fabric.mod.json",
+            r#"{"schemaVersion":1,"id":"maple_core","name":"Maple Core","version":"0.1.0","depends":{"minecraft":"~1.21.11"}}"#,
+        )]);
+        let report = inspect("custom.jar", &core_bytes, "1.21.11", &[]);
+        assert!(!report.installable);
+        assert!(report.problems.iter().any(|p| p.message.contains("Maple Core")));
+        let outcome = install_upload("custom.jar", &core_bytes, "1.21.11", dir.path(), &[], true);
+        assert_eq!(outcome.status, "invalid");
+        assert!(!dir.path().join("custom.jar").exists());
+
+        let normal = jar(&[("fabric.mod.json", &mod_json(""))]);
+        let name_conflict = install_upload("maple-core.jar", &normal, "1.21.11", dir.path(), &[], true);
+        assert_eq!(name_conflict.status, "invalid");
     }
 }

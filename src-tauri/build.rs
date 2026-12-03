@@ -4,21 +4,23 @@ use std::path::{Path, PathBuf};
 /// Set CIRRUS_MOD_JAR to point at a specific jar; otherwise fabric-mod/build/libs is searched.
 /// Without a jar the launcher still builds (development), and simply has no mod to install.
 fn main() {
+    println!("cargo:rerun-if-env-changed=MAPLE_CORE_JAR");
     println!("cargo:rerun-if-env-changed=CIRRUS_MOD_JAR");
     println!("cargo:rerun-if-changed=../fabric-mod/build/libs");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("cirrus-mod.jar");
-    let source = std::env::var("CIRRUS_MOD_JAR")
+    let source = std::env::var("MAPLE_CORE_JAR")
         .ok()
+        .or_else(|| std::env::var("CIRRUS_MOD_JAR").ok())
         .map(PathBuf::from)
         .or_else(|| find_in_libs(&manifest.join("../fabric-mod/build/libs")));
     match source {
         Some(path) if path.is_file() => {
-            println!("cargo:warning=Embedding the Maple Client Fabric mod: {}", path.display());
-            std::fs::copy(&path, &out).expect("copy the Cirrus mod jar");
+            println!("cargo:warning=Embedding Maple Core Fabric mod: {}", path.display());
+            std::fs::copy(&path, &out).expect("copy the Maple Core mod jar");
         }
         _ => {
-            println!("cargo:warning=No Maple Client Fabric mod jar found; this build will not install the mod.");
+            println!("cargo:warning=No Maple Core Fabric mod jar found; this build will rely on cached/downloaded Core or placeholder.");
             std::fs::write(&out, []).expect("write placeholder");
         }
     }
@@ -32,7 +34,12 @@ fn find_in_libs(dir: &Path) -> Option<PathBuf> {
         .map(|e| e.path())
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            (name.starts_with("maple-client-fabric-") || name.starts_with("cirrus-fabric-")) && name.ends_with(".jar") && !name.contains("-sources") && !name.contains("-dev")
+            (name.starts_with("maple-core-")
+                || name.starts_with("maple-client-fabric-")
+                || name.starts_with("cirrus-fabric-"))
+                && name.ends_with(".jar")
+                && !name.contains("-sources")
+                && !name.contains("-dev")
         })
         .collect();
     jars.sort();

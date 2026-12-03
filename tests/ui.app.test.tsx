@@ -35,9 +35,11 @@ vi.mock("../src/api/client", () => ({
     deleteProfile: vi.fn(),
     openCommunity: vi.fn(),
     openGithub: vi.fn(),
+    openWebsite: vi.fn(),
     serverStatus: vi.fn(),
     discordSetPresence: vi.fn(),
     discordClearPresence: vi.fn(),
+    discordAvailable: vi.fn(),
     listSkins: vi.fn(),
     addSkinFile: vi.fn(),
     addSkinPlayer: vi.fn(),
@@ -46,15 +48,26 @@ vi.mock("../src/api/client", () => ({
     removeSkin: vi.fn(),
     applySkin: vi.fn(),
     playerSkin: vi.fn(),
+    accountCapes: vi.fn(),
     setModEnabled: vi.fn(),
     listGameVersions: vi.fn(),
     quitApp: vi.fn(),
     curseforgeAvailable: vi.fn(),
     searchMods: vi.fn(),
-    modVersions: vi.fn(),
     installMod: vi.fn(),
-    installModVersion: vi.fn(),
     listMods: vi.fn(),
+    modVersions: vi.fn(),
+    installModVersion: vi.fn(),
+    searchShaders: vi.fn(),
+    installShader: vi.fn(),
+    inspectModFile: vi.fn(),
+    installUploadedMod: vi.fn(),
+    searchResourcePacks: vi.fn(),
+    resourcePackDetails: vi.fn(),
+    installResourcePack: vi.fn(),
+    listResourcePacks: vi.fn(),
+    setResourcePackEnabled: vi.fn(),
+    removeResourcePack: vi.fn(),
     removeMod: vi.fn(),
     installGame: vi.fn(),
     cancelGameInstall: vi.fn(),
@@ -84,6 +97,22 @@ vi.mock("../src/api/client", () => ({
     loadSettings: vi.fn(),
     saveSettings: vi.fn(),
     resetSettings: vi.fn(),
+    mapleCoreStatus: vi.fn(),
+    repairMapleCore: vi.fn(),
+    checkCoreUpdate: vi.fn(),
+    perfPackStatus: vi.fn(),
+    installPerfPack: vi.fn(),
+    removePerfPack: vi.fn(),
+    mapleAccountStatus: vi.fn(),
+    mapleRestoreAccount: vi.fn(),
+    mapleSignIn: vi.fn(),
+    mapleSignOut: vi.fn(),
+    mapleSyncAccount: vi.fn(),
+    mapleVerifyMinecraft: vi.fn(),
+    mapleStartDiscordLink: vi.fn(),
+    mapleTransactions: vi.fn(),
+    mapleEquipCosmetic: vi.fn(),
+    mapleSyncSettings: vi.fn(),
   },
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
@@ -279,7 +308,6 @@ beforeEach(() => {
   mocked.playerSkin.mockResolvedValue(null);
   mocked.playerAppearance.mockResolvedValue(appearance());
   mocked.searchMods.mockResolvedValue({ hits: [], total: 0 });
-  mocked.modVersions.mockResolvedValue([]);
   gameProgressHandler = null;
   gameExitHandler = null;
   mocked.gameStatus.mockResolvedValue(gameStatus());
@@ -308,8 +336,52 @@ beforeEach(() => {
   mocked.authCancel.mockResolvedValue(true);
   mocked.getAppInfo.mockResolvedValue(appInfo);
   mocked.getSystemInfo.mockResolvedValue(systemInfo);
-  mocked.loadSettings.mockResolvedValue(settingsState());
+  mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "declined" }));
   mocked.detectJava.mockResolvedValue({ installs: [java21Raw, java17Raw], candidatesChecked: 5 });
+  mocked.discordAvailable.mockResolvedValue(false);
+  mocked.accountCapes.mockResolvedValue([]);
+  mocked.mapleCoreStatus.mockResolvedValue({
+    bundled: true,
+    installed: true,
+    verified: true,
+    compatible: true,
+    fabricApiPresent: true,
+    modId: "maple_core",
+    version: "0.3.3",
+    minecraftRange: ">=1.21.11",
+    sha256: "deadbeef1234567890abcdef",
+    status: "ready",
+    message: "Maple Core is verified and protected.",
+  });
+  mocked.perfPackStatus.mockResolvedValue({
+    minecraft: "1.21.11",
+    fabric: true,
+    loaderVersion: "0.17.0",
+    javaMajor: 21,
+    supported: true,
+    managedMods: [],
+    installedCount: 0,
+    message: "No optional performance mods are installed.",
+  });
+  const defaultMapleSnapshot = {
+    signedIn: false,
+    websiteUrl: "https://mapleclient.net",
+    accountId: null,
+    username: null,
+    minecraftUuid: null,
+    minecraftVerified: false,
+    verifiedBadge: false,
+    role: null,
+    discord: { linked: false, discordId: null, username: null, linkedAt: null },
+    entitlement: { maplePlus: false, tier: "free" as const, expiresAt: null, badge: "none" },
+    shardsBalance: 0,
+    cosmetics: [],
+    syncedSettings: null,
+    syncedAt: null,
+    message: null,
+  };
+  mocked.mapleRestoreAccount.mockResolvedValue(defaultMapleSnapshot);
+  mocked.mapleAccountStatus.mockResolvedValue(defaultMapleSnapshot);
 });
 
 afterEach(() => {
@@ -332,10 +404,7 @@ describe("Home", () => {
     // The launcher carries no news feed any more.
     expect(screen.queryByRole("heading", { name: /News/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
-    expect(screen.queryByText("Jump back in")).toBeNull();
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
-    const subscribe = screen.getByRole("button", { name: "Subscribe" });
-    expect(subscribe.querySelector("img")?.getAttribute("src")).toBe("/assets/aistudio/image_7_592b277a.png");
   });
 
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
@@ -578,7 +647,7 @@ describe("Microsoft account", () => {
     await act(async () => finish(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve })));
     expect(await screen.findAllByText("Steve")).toBeTruthy();
     expect(document.querySelector(".account-card .skin-head")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Minecraft Account" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Microsoft account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
@@ -1072,27 +1141,6 @@ describe("Settings", () => {
     render(<App />);
     await waitFor(() => expect(document.documentElement.dataset.reduceMotion).toBe("true"));
   });
-
-  it("adjusts RAM and game window resolution through popup configurator modals", async () => {
-    mocked.loadSettings.mockResolvedValue(settingsState({ memoryMb: 2048, windowWidth: 1280, windowHeight: 720 }));
-    render(<App />);
-    await goToSettings("Memory and RAM");
-    fireEvent.click(await screen.findByRole("button", { name: "Open RAM configurator…" }));
-    const ramDialog = await screen.findByRole("dialog", { name: "RAM allocation" });
-    fireEvent.click(within(ramDialog).getByRole("button", { name: /4 GB/ }));
-    fireEvent.click(within(ramDialog).getByRole("button", { name: "Apply RAM" }));
-    expect(screen.queryByRole("dialog", { name: "RAM allocation" })).toBeNull();
-    expect(((await screen.findByLabelText("Memory in MB")) as HTMLInputElement).value).toBe("4096");
-
-    fireEvent.click(screen.getByRole("tab", { name: "Launch settings" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Window size presets…" }));
-    const winDialog = await screen.findByRole("dialog", { name: "Game window resolution" });
-    fireEvent.click(within(winDialog).getByRole("button", { name: /1920 × 1080/ }));
-    fireEvent.click(within(winDialog).getByRole("button", { name: "Apply resolution" }));
-    expect(screen.queryByRole("dialog", { name: "Game window resolution" })).toBeNull();
-    expect(((await screen.findByLabelText("Window width")) as HTMLInputElement).value).toBe("1920");
-    expect(((await screen.findByLabelText("Window height")) as HTMLInputElement).value).toBe("1080");
-  });
 });
 
 describe("ErrorBoundary", () => {
@@ -1424,27 +1472,18 @@ describe("Modpacks", () => {
 });
 
 describe("Themes", () => {
-  it("offers Classic and Colorful, applies a choice at once and remembers it", async () => {
+  it("offers Classic, Colorful and Light, applies a choice at once and remembers it", async () => {
     initTheme();
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe("classic");
     await goToSettings("Appearance");
-    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(2);
-    expect(screen.queryByText("Website theme link")).toBeNull();
+    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(3);
     fireEvent.click(await screen.findByRole("radio", { name: "Colorful theme" }));
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
     expect(screen.getByRole("radio", { name: "Colorful theme" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Classic theme" }));
     expect(document.documentElement.dataset.theme).toBe("classic");
-  });
-
-  it("syncs with the website theme by default when no custom choice is saved", () => {
-    window.localStorage.removeItem("unlimited.theme");
-    window.localStorage.setItem("maple_theme_v1", "light");
-    initTheme();
-    render(<App />);
-    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("asks first-launch players for a look and remembers the answer", async () => {
@@ -1674,24 +1713,8 @@ describe("Mods", () => {
     render(<App />);
     goTo("Mods");
     expect(await screen.findByText(/Install Minecraft 1.21.11 with Fabric first/)).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Install performance pack" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("installs the HUD pack and says which mods have no build for this version yet", async () => {
-    withInstance();
-    withFabric();
-    mocked.installMod.mockImplementation(async (_p: string, id: string) => {
-      if (id === "cps-plus") throw new Error("No version of this mod is available for the chosen Minecraft version and loader.");
-      return { installed: [`${id}.jar`], present: [] };
-    });
-    render(<App />);
-    goTo("Mods");
-    const pack = await screen.findByRole("button", { name: "Install HUD pack" });
-    await waitFor(() => expect((pack as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(pack);
-    await waitFor(() => expect(mocked.installMod).toHaveBeenCalledTimes(5));
-    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "modern-keystrokes", "1.21.11", "a");
-    expect(await screen.findByText(/HUD & PvP pack installed.*Not available for Minecraft 1.21.11 yet: CPS\+/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Install performance pack" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Install HUD pack" })).toBeNull();
   });
 
   it("searches Modrinth for the chosen version and installs a mod", async () => {
@@ -1722,20 +1745,13 @@ describe("Mods", () => {
     expect(within(shelfRow).getByText("2.0 MB")).toBeTruthy();
   });
 
-  it("installs the performance pack and removes an installed mod", async () => {
+  it("removes an installed mod", async () => {
     withInstance();
     withFabric();
-    mocked.installMod.mockResolvedValue({ installed: ["x.jar"], present: [] });
     mocked.listMods.mockResolvedValue([{ fileName: "lithium.jar", size: 1024 }]);
     mocked.removeMod.mockResolvedValue(undefined);
     render(<App />);
     goTo("Mods");
-    const pack = await screen.findByRole("button", { name: "Install performance pack" });
-    await waitFor(() => expect((pack as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(pack);
-    await waitFor(() => expect(mocked.installMod).toHaveBeenCalledTimes(7));
-    expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "sodium", "1.21.11", "a");
-    expect(await screen.findByText(/Performance pack installed/)).toBeTruthy();
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove lithium.jar" }));
     await waitFor(() => expect(mocked.removeMod).toHaveBeenCalledWith("1.21.11", "lithium.jar", "a"));
@@ -1848,35 +1864,6 @@ describe("Mods", () => {
     expect(within(row).getByText(/JellySquid/)).toBeTruthy();
     expect(within(row).getByText("sodium-fabric.jar")).toBeTruthy();
   });
-
-  it("opens an interactive Mod Preview modal with description, versions, and project link", async () => {
-    withFabric();
-    mocked.searchMods.mockResolvedValue({
-      hits: [{ ...sodium, pageUrl: "https://modrinth.com/mod/sodium" }],
-      total: 1,
-    });
-    mocked.modVersions.mockResolvedValue([
-      {
-        id: "ver-1",
-        name: "mc1.21.11-0.6.5",
-        versionType: "release",
-        downloads: 125_000,
-        published: "2026-01-10T00:00:00Z",
-      },
-    ]);
-    render(<App />);
-    goTo("Mods");
-    await browse();
-    fireEvent.click(await screen.findByRole("button", { name: "Preview Sodium" }));
-    const dialog = await screen.findByRole("dialog", { name: "Sodium" });
-    expect(within(dialog).getByText("Fast rendering")).toBeTruthy();
-    expect(await within(dialog).findByText("mc1.21.11-0.6.5")).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "View project page" }).getAttribute("href")).toBe(
-      "https://modrinth.com/mod/sodium",
-    );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog", { name: "Sodium" })).toBeNull();
-  });
 });
 
 describe("Accounts page", () => {
@@ -1938,50 +1925,62 @@ describe("Skins page", () => {
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
   };
 
-  it("shows an empty state when the library has no skins and renders no fake skins or capes", async () => {
+  it("shows an empty state when the library has no skins", async () => {
     render(<App />);
     goTo("Character");
     expect(await screen.findByRole("heading", { level: 2, name: "No skins yet" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Choose a PNG file/ })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "No skin selected" })).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Default skins" })).toBeNull();
-    expect(screen.queryByLabelText("Username or skin link")).toBeNull();
-    expect(screen.queryByText(/Founder's Cape/)).toBeNull();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
   });
 
-  it("opens the Edit skin modal for a selected skin and saves changes", async () => {
-    mocked.listSkins.mockResolvedValue([skin({ id: "alex", name: "Alex", model: "classic" })]);
-    mocked.setSkinModel.mockResolvedValue(skin({ id: "alex", name: "Alex", model: "slim" }));
+  it("adds a skin from a username and a link", async () => {
+    mocked.addSkinPlayer.mockResolvedValue(skin({ id: "notch", name: "Notch", source: "player:Notch" }));
+    mocked.addSkinUrl.mockResolvedValue(skin({ id: "link", name: "Skin from a link", source: "url" }));
     render(<App />);
     goTo("Character");
-    fireEvent.click(await screen.findByRole("button", { name: "Edit skin" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editing skin" });
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Slim" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save skin" }));
-    await waitFor(() => expect(mocked.setSkinModel).toHaveBeenCalledWith("alex", "slim"));
+    const input = await screen.findByLabelText("Username or skin link");
+    fireEvent.change(input, { target: { value: "Notch" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(mocked.addSkinPlayer).toHaveBeenCalledWith("Notch"));
+    expect(await screen.findByText(/Added “Notch”/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Slim for new skins" }));
+    fireEvent.change(screen.getByLabelText("Username or skin link"), {
+      target: { value: "https://textures.minecraft.net/texture/abc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(mocked.addSkinUrl).toHaveBeenCalledWith("https://textures.minecraft.net/texture/abc", "Skin from a link", "slim"),
+    );
   });
 
-  it("lists saved skins without filenames, changes the type and removes one after a second click", async () => {
+  it("asks for something to add when the box is empty", async () => {
+    render(<App />);
+    goTo("Character");
+    await screen.findByLabelText("Username or skin link");
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText(/Enter a Minecraft username or a skin link first/)).toBeTruthy();
+    expect(mocked.addSkinPlayer).not.toHaveBeenCalled();
+  });
+
+  it("lists saved skins, changes the type and removes one after a second click", async () => {
     mocked.listSkins.mockResolvedValue([skin(), skin({ id: "bob", name: "Bob", model: "slim" })]);
     mocked.setSkinModel.mockResolvedValue(skin({ model: "slim" }));
     mocked.removeSkin.mockResolvedValue(undefined);
     render(<App />);
     goTo("Character");
-    expect(await screen.findByRole("button", { name: "Select saved skin 1" })).toBeTruthy();
-    expect(screen.queryByText("Alex")).toBeNull();
-    expect(screen.queryByText("Bob")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Select saved skin 2" }));
-    expect(screen.getByRole("button", { name: "Select saved skin 2" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "Select Alex" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Select Bob" }));
+    expect(screen.getByRole("button", { name: "Select Bob" }).getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Select saved skin 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Alex" }));
     const types = screen.getByRole("radiogroup", { name: "Skin type" });
     fireEvent.click(within(types).getByRole("radio", { name: "Slim" }));
     await waitFor(() => expect(mocked.setSkinModel).toHaveBeenCalledWith("alex", "slim"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove saved skin 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Alex" }));
     expect(mocked.removeSkin).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm removing saved skin 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removing Alex" }));
     await waitFor(() => expect(mocked.removeSkin).toHaveBeenCalledWith("alex"));
   });
 
@@ -2052,17 +2051,20 @@ describe("Skins page", () => {
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("hero"));
   });
 
-  it("animates the character preview on click without camera clutter or touching the account", async () => {
+  it("zooms the character preview without touching the account", async () => {
     signedIn();
     mocked.listSkins.mockResolvedValue([skin()]);
     render(<App />);
     await settled();
     goTo("Character");
-    expect(await screen.findByText("Drag to rotate · click character to animate")).toBeTruthy();
-    expect(screen.queryByText(/3D preview synced/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Front view" })).toBeNull();
-    fireEvent.click(screen.getByRole("img", { name: /Steve/ }));
+    const zoomIn = await screen.findByRole("button", { name: "Zoom in" });
+    const zoomOut = screen.getByRole("button", { name: "Zoom out" });
+    expect(screen.getByText("100%")).toBeTruthy();
+    fireEvent.click(zoomIn);
+    fireEvent.click(zoomIn);
+    expect(screen.getByText("118%")).toBeTruthy();
+    fireEvent.click(zoomOut);
+    expect(screen.getByText("109%")).toBeTruthy();
     expect(mocked.applySkin).not.toHaveBeenCalled();
   });
 
@@ -2081,7 +2083,7 @@ describe("Skins page", () => {
     const restore = await screen.findByRole("button", { name: "Restore previous skin" });
     fireEvent.click(restore);
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
-    expect(await screen.findByText("Previous skin restored.")).toBeTruthy();
+    expect(await screen.findByText("Restored “Alex”.")).toBeTruthy();
   });
 
   it("shows why a skin could not be applied", async () => {
@@ -2414,3 +2416,176 @@ describe("Download notifications", () => {
     expect(await screen.findByRole("button", { name: "Dismiss notification: Game files are ready" })).toBeTruthy();
   });
 });
+
+describe("First-launch performance modpack prompt", () => {
+  it("asks once when performancePackChoice is unset and installs on YES before launching", async () => {
+    mocked.authStatus.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "unset" }));
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ performancePackChoice: "accepted" }),
+    });
+    mocked.installPerfPack.mockResolvedValue({
+      ok: true,
+      minecraft: "1.21.11",
+      loaderVersion: "0.17.0",
+      javaMajor: 21,
+      installed: ["Sodium", "Lithium", "FerriteCore"],
+      updated: [],
+      alreadyPresent: [],
+      skipped: [],
+      removed: [],
+      failed: [],
+      status: {
+        minecraft: "1.21.11",
+        fabric: true,
+        loaderVersion: "0.17.0",
+        javaMajor: 21,
+        supported: true,
+        managedMods: [
+          {
+            slug: "sodium",
+            projectId: "AANobbMI",
+            modId: "sodium",
+            name: "Sodium",
+            versionId: "ver-1",
+            versionNumber: "0.6.0",
+            fileName: "sodium-fabric.jar",
+            sha512: "aaa",
+          },
+        ],
+        installedCount: 1,
+        message: "3 optional performance mods active.",
+      },
+      message: "Installed Sodium, Lithium, FerriteCore.",
+    });
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: null });
+
+    render(<App />);
+    await loaded();
+    fireEvent.click(playButton());
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Would you like us to install performance mods to improve your Minecraft experience?",
+      }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, install performance mods" }));
+
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ performancePackChoice: "accepted" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(mocked.installPerfPack).toHaveBeenCalledWith("1.21.11", "fabric", undefined, 21),
+    );
+    await waitFor(() => expect(mocked.launchGame).toHaveBeenCalledTimes(1));
+  });
+
+  it("saves declined on NO, skips installing performance mods, and continues launching", async () => {
+    mocked.authStatus.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "unset" }));
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ performancePackChoice: "declined" }),
+    });
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: null });
+
+    render(<App />);
+    await loaded();
+    fireEvent.click(playButton());
+
+    fireEvent.click(await screen.findByRole("button", { name: "No, continue without them" }));
+
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ performancePackChoice: "declined" }),
+      ),
+    );
+    expect(mocked.installPerfPack).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocked.launchGame).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("Maple Core settings and unified Maple account", () => {
+  it("shows Maple Core as a built-in component in Minecraft settings and allows verification/repair", async () => {
+    mocked.repairMapleCore.mockResolvedValue({
+      bundled: true,
+      installed: true,
+      verified: true,
+      compatible: true,
+      fabricApiPresent: true,
+      modId: "maple_core",
+      version: "0.3.3",
+      minecraftRange: ">=1.21.11",
+      sha256: "deadbeef1234567890abcdef",
+      status: "ready",
+      message: "Maple Core verified.",
+    });
+
+    render(<App />);
+    await goToSettings("Minecraft");
+    expect(await screen.findByRole("heading", { name: "Maple Core (Built-In)" })).toBeTruthy();
+    expect(screen.getByText("maple_core")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify / Repair Maple Core" }));
+    await waitFor(() => expect(mocked.repairMapleCore).toHaveBeenCalledWith("1.21.11", undefined));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Performance" }));
+    expect(await screen.findByRole("heading", { name: "Performance modpack" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Install performance mods" })).toBeTruthy();
+  });
+
+  it("displays authoritative Maple+, Shards, cosmetics, Discord link, and ignores forged localStorage Maple+", async () => {
+    window.localStorage.setItem("unlimited.subscribed", "1");
+    mocked.mapleRestoreAccount.mockResolvedValue({
+      signedIn: true,
+      websiteUrl: "https://mapleclient.net",
+      accountId: "maple-42",
+      username: "MapleHero",
+      minecraftUuid: "00000000000000000000000000000001",
+      minecraftVerified: true,
+      verifiedBadge: true,
+      role: "member",
+      discord: { linked: true, discordId: "999", username: "maplehero#0001", linkedAt: "2026-12-01" },
+      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2027-01-01", badge: "maple_plus" },
+      shardsBalance: 450,
+      cosmetics: [{ id: "cape-autumn", name: "Autumn Wing", kind: "cape", equipped: false, textureUrl: null }],
+      syncedSettings: null,
+      syncedAt: "2026-12-03T00:00:00Z",
+      message: null,
+    });
+    mocked.mapleTransactions.mockResolvedValue([
+      { id: "tx-1", amount: 250, reason: "Daily streak", createdAt: "2026-12-02" },
+    ]);
+
+    render(<App />);
+    await settled();
+    await goToAccounts();
+
+    expect(await screen.findByRole("heading", { name: "Maple Account & Ecosystem" })).toBeTruthy();
+    expect(screen.getByText("MapleHero")).toBeTruthy();
+    expect(screen.getByText("Verified player")).toBeTruthy();
+    expect(screen.getByText("450 Shards")).toBeTruthy();
+    expect(screen.getByText(/Linked \(maplehero#0001\)/)).toBeTruthy();
+    expect(screen.getByText(/Active · expires 2027-01-01/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
+    expect(await screen.findByText(/\+250 Shards/)).toBeTruthy();
+  });
+
+  it("does not grant Maple+ from localStorage when backend snapshot is free", async () => {
+    window.localStorage.setItem("unlimited.subscribed", "1");
+    render(<App />);
+    await settled();
+    // Header Subscribe button stays shown because authoritative entitlement is false.
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
+  });
+});
+

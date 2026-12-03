@@ -21,7 +21,15 @@ export const MAX_JVM_ARGS_CHARS = 2000;
 export function normalizeDraft(s: Settings): Settings {
   const javaPath = s.javaPath?.trim() ? s.javaPath.trim() : null;
   const msClientId = s.msClientId?.trim() ? s.msClientId.trim() : null;
-  return { ...s, javaPath, msClientId, gameDir: s.gameDir.trim(), jvmArgs: s.jvmArgs.trim() };
+  const performancePackChoice = s.performancePackChoice ?? "unset";
+  return {
+    ...s,
+    javaPath,
+    msClientId,
+    performancePackChoice,
+    gameDir: s.gameDir.trim(),
+    jvmArgs: s.jvmArgs.trim(),
+  };
 }
 
 export function settingsEqual(a: Settings, b: Settings): boolean {
@@ -33,7 +41,8 @@ export function settingsEqual(a: Settings, b: Settings): boolean {
     a.windowHeight === b.windowHeight &&
     a.jvmArgs === b.jvmArgs &&
     a.reduceMotion === b.reduceMotion &&
-    a.msClientId === b.msClientId
+    a.msClientId === b.msClientId &&
+    a.performancePackChoice === b.performancePackChoice
   );
 }
 

@@ -25,6 +25,7 @@ public final class CirrusFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Cirrus Client");
         dev.cirrus.core.log.CoreLog.setSink((message, error) -> coreLog.warn(message, error));
+        dev.cirrus.client.bridge.MapleBridgeClient.startFromEnv();
         ModRegistry.bind(dev.cirrus.client.mod.ClientModContext.INSTANCE);
         ModRegistry.register(new dev.cirrus.core.hud.FpsMod());
         ModRegistry.register(new dev.cirrus.core.hud.PingMod());

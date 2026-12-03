@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { webApi } from "./webClient";
+import { webFallback } from "./webFallback";
 import type {
   OwnedCape,
   SkinEntry,
@@ -15,7 +15,12 @@ import type {
   GameLogChunk,
   GameInstallResult,
   GameProgress,
-  GameStatus, InstanceSummary, InstanceView, InstanceContents, FabricLoaderOption, Profile,
+  GameStatus,
+  InstanceSummary,
+  InstanceView,
+  InstanceContents,
+  FabricLoaderOption,
+  Profile,
   Diagnosis,
   UpdateCheck,
   InstallProgress,
@@ -39,6 +44,12 @@ import type {
   SystemInfo,
   VersionEntry,
   ServerStatus,
+  CoreStatus,
+  CoreUpdateOutcome,
+  PerfPackStatus,
+  PerfPackResult,
+  MapleAccountSnapshot,
+  MapleShardTransaction,
 } from "./types";
 
 export function errorMessage(e: unknown): string {
@@ -51,8 +62,9 @@ function insideTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(command: string, args?: Record<string, unknown>, fallback?: () => Promise<T>): Promise<T> {
   if (!insideTauri()) {
+    if (fallback) return fallback();
     throw new Error(
       "This page is not running inside the Maple Client desktop app, so system features are unavailable.",
     );
@@ -69,38 +81,41 @@ export const GAME_PROGRESS_EVENT = "game-install-progress";
 export const GAME_EXITED_EVENT = "game-exited";
 export const JAVA_INSTALL_PROGRESS_EVENT = "java-install-progress";
 
-const tauriApi = {
-  getAppInfo: () => call<AppInfo>("get_app_info"),
-  getSystemInfo: () => call<SystemInfo>("get_system_info"),
+export const api = {
+  getAppInfo: () => call<AppInfo>("get_app_info", undefined, webFallback.getAppInfo),
+  getSystemInfo: () => call<SystemInfo>("get_system_info", undefined, webFallback.getSystemInfo),
   detectJava: (configuredPath: string | null) =>
-    call<JavaDetectionRaw>("detect_java", { configuredPath }),
-  inspectJava: (path: string) => call<JavaInstallRaw>("inspect_java", { path }),
+    call<JavaDetectionRaw>("detect_java", { configuredPath }, () => webFallback.detectJava(configuredPath)),
+  inspectJava: (path: string) => call<JavaInstallRaw>("inspect_java", { path }, () => webFallback.inspectJava(path)),
   /** Installs a portable runtime; 8, 17 and 21 are supported. */
-  installJava: (major = 21) => call<InstallResult>("install_java", { major }),
-  cancelJavaInstall: () => call<boolean>("cancel_java_install"),
+  installJava: (major = 21) => call<InstallResult>("install_java", { major }, () => webFallback.installJava(major)),
+  cancelJavaInstall: () => call<boolean>("cancel_java_install", undefined, webFallback.cancelJavaInstall),
   /** Subscribe to installer progress. Resolves to an unsubscribe function. */
   onJavaInstallProgress: async (handler: (p: InstallProgress) => void): Promise<() => void> => {
-    if (!insideTauri()) return () => {};
+    if (!insideTauri()) return webFallback.onJavaInstallProgress(handler);
     return listen<InstallProgress>(JAVA_INSTALL_PROGRESS_EVENT, (event) => handler(event.payload));
   },
-  authStatus: () => call<AuthStatus>("auth_status"),
-  authRestore: () => call<AuthStatus>("auth_restore"),
-  authSignIn: () => call<AuthStatus>("auth_sign_in"),
-  authSignInWindow: () => call<AuthStatus>("auth_sign_in_window"),
-  authCancel: () => call<boolean>("auth_cancel"),
+  authStatus: () => call<AuthStatus>("auth_status", undefined, webFallback.authStatus),
+  authRestore: () => call<AuthStatus>("auth_restore", undefined, webFallback.authRestore),
+  authSignIn: () => call<AuthStatus>("auth_sign_in", undefined, webFallback.authSignIn),
+  authSignInWindow: () => call<AuthStatus>("auth_sign_in_window", undefined, webFallback.authSignInWindow),
+  authCancel: () => call<boolean>("auth_cancel", undefined, webFallback.authCancel),
   /** Makes another saved account active and renews its session. */
-  authSwitch: (id: string) => call<AuthStatus>("auth_switch", { id }),
+  authSwitch: (id: string) => call<AuthStatus>("auth_switch", { id }, () => webFallback.authSwitch(id)),
   /** Signs out one account, or the active one when no id is given. */
-  authSignOut: (id?: string | null) => call<AuthStatus>("auth_sign_out", { id: id ?? null }),
-  openMicrosoftLink: (url: string) => call<void>("open_microsoft_link", { url }),
+  authSignOut: (id?: string | null) =>
+    call<AuthStatus>("auth_sign_out", { id: id ?? null }, () => webFallback.authSignOut()),
+  openMicrosoftLink: (url: string) =>
+    call<void>("open_microsoft_link", { url }, () => webFallback.openMicrosoftLink(url)),
   onAuthDeviceCode: async (handler: (info: DeviceCodeInfo) => void): Promise<() => void> => {
-    if (!insideTauri()) return () => {};
+    if (!insideTauri()) return webFallback.onAuthDeviceCode(handler);
     return listen<DeviceCodeInfo>(AUTH_CODE_EVENT, (event) => handler(event.payload));
   },
-  listInstances: () => call<InstanceSummary[]>("list_instances"),
+  listInstances: () => call<InstanceSummary[]>("list_instances", undefined, webFallback.listInstances),
   /** Installed games with their own names, icons, Java, memory and folders. */
-  listInstanceViews: () => call<InstanceView[]>("list_instance_views"),
-  instanceContents: (id: string) => call<InstanceContents>("instance_contents", { id }),
+  listInstanceViews: () => call<InstanceView[]>("list_instance_views", undefined, webFallback.listInstanceViews),
+  instanceContents: (id: string) =>
+    call<InstanceContents>("instance_contents", { id }, () => webFallback.instanceContents(id)),
   /** Saves one instance's settings; the previous file is kept as a backup. */
   saveInstance: (config: {
     id: string;
@@ -115,32 +130,46 @@ const tauriApi = {
     jvmArgs: string;
     lastPlayed: number;
     clonedFrom: string | null;
-  }) => call<InstanceView>("save_instance", { config }),
+  }) => call<InstanceView>("save_instance", { config }, () => webFallback.saveInstance(config)),
   /**
    * Installs an OptiFine jar the person downloaded from optifine.net into one
    * Vanilla instance. The jar is checked on the Rust side before anything is
    * written, so a wrong file is refused with a message.
    */
   installOptifine: (id: string, fileName: string, dataBase64: string) =>
-    call<InstanceView>("install_optifine", { id, fileName, dataBase64 }),
+    call<InstanceView>("install_optifine", { id, fileName, dataBase64 }, () =>
+      webFallback.installOptifine(id, fileName, dataBase64),
+    ),
   /** Stops starting an instance through OptiFine; its jar is kept. */
-  removeOptifine: (id: string) => call<InstanceView>("remove_optifine", { id }),
+  removeOptifine: (id: string) =>
+    call<InstanceView>("remove_optifine", { id }, () => webFallback.removeOptifine(id)),
   cloneInstance: (id: string, name: string, copyData: boolean) =>
-    call<InstanceView>("clone_instance", { id, name, copyData }),
+    call<InstanceView>("clone_instance", { id, name, copyData }, () =>
+      webFallback.cloneInstance(id, name, copyData),
+    ),
   deleteInstance: (id: string, deleteFiles: boolean) =>
-    call<void>("delete_instance", { id, deleteFiles }),
-  repairInstance: (id: string) => call<GameInstallResult>("repair_instance", { id }),
+    call<void>("delete_instance", { id, deleteFiles }, () => webFallback.deleteInstance(id, deleteFiles)),
+  repairInstance: (id: string) =>
+    call<GameInstallResult>("repair_instance", { id }, () => webFallback.repairInstance(id)),
   switchFabricLoader: (id: string, loaderVersion: string) =>
-    call<GameInstallResult>("switch_fabric_loader", { id, loaderVersion }),
+    call<GameInstallResult>("switch_fabric_loader", { id, loaderVersion }, () =>
+      webFallback.switchFabricLoader(id, loaderVersion),
+    ),
   fabricLoaderVersions: (version: string) =>
-    call<FabricLoaderOption[]>("fabric_loader_versions", { version }),
-  gameStatus: (version: string, loader: string) => call<GameStatus>("game_status", { version, loader }),
-  listGameVersions: () => call<string[]>("list_game_versions"),
+    call<FabricLoaderOption[]>("fabric_loader_versions", { version }, () =>
+      webFallback.fabricLoaderVersions(version),
+    ),
+  gameStatus: (version: string, loader: string) =>
+    call<GameStatus>("game_status", { version, loader }, () => webFallback.gameStatus(version, loader)),
+  listGameVersions: () => call<string[]>("list_game_versions", undefined, webFallback.listGameVersions),
   /** Mojang's full list, including snapshots and releases this build cannot install. */
-  listVersionCatalog: () => call<VersionEntry[]>("list_game_version_catalog"),
+  listVersionCatalog: () =>
+    call<VersionEntry[]>("list_game_version_catalog", undefined, webFallback.listVersionCatalog),
   installGame: (version: string, loader: string, loaderVersion: string | null = null) =>
-    call<GameInstallResult>("install_game", { version, loader, loaderVersion }),
-  cancelGameInstall: () => call<boolean>("cancel_game_install"),
+    call<GameInstallResult>("install_game", { version, loader, loaderVersion }, () =>
+      webFallback.installGame(version, loader, loaderVersion),
+    ),
+  cancelGameInstall: () => call<boolean>("cancel_game_install", undefined, webFallback.cancelGameInstall),
   launchGame: (
     javaPath: string,
     mode: "offline" | "microsoft",
@@ -152,66 +181,116 @@ const tauriApi = {
     /** Opens this server on start; the Servers page's Join uses it. */
     server?: string,
   ) =>
-    call<LaunchResult>("launch_game", {
-      javaPath,
-      mode,
-      username,
-      version,
-      loader,
-      profile: profile ?? null,
-      instanceId: instanceId ?? null,
-      server: server ?? null,
-    }),
+    call<LaunchResult>(
+      "launch_game",
+      {
+        javaPath,
+        mode,
+        username,
+        version,
+        loader,
+        profile: profile ?? null,
+        instanceId: instanceId ?? null,
+        server: server ?? null,
+      },
+      () => webFallback.launchGame(javaPath, mode, username, version, loader, profile, instanceId, server),
+    ),
   /** The game's own Server List Ping, run by the launcher. */
-  serverStatus: (address: string) => call<ServerStatus>("server_status", { address }),
-  listProfiles: () => call<Profile[]>("list_profiles"),
+  serverStatus: (address: string) =>
+    call<ServerStatus>("server_status", { address }, () => webFallback.serverStatus(address)),
+  listProfiles: () => call<Profile[]>("list_profiles", undefined, webFallback.listProfiles),
   createProfile: (name: string, version: string, loader: string) =>
-    call<Profile>("create_profile", { name, version, loader }),
-  deleteProfile: (id: string) => call<void>("delete_profile", { id }),
-  openCommunity: () => call<void>("open_community"),
-  openGithub: () => call<void>("open_github"),
+    call<Profile>("create_profile", { name, version, loader }, () =>
+      webFallback.createProfile(name, version, loader),
+    ),
+  deleteProfile: (id: string) => call<void>("delete_profile", { id }, () => webFallback.deleteProfile(id)),
+  openCommunity: () => call<void>("open_community", undefined, webFallback.openCommunity),
+  openGithub: () => call<void>("open_github", undefined, webFallback.openGithub),
   /** The Maple Client website, opened by the header's Subscribe button. */
-  openWebsite: () => call<void>("open_website"),
-  listSkins: () => call<SkinEntry[]>("list_skins"),
+  openWebsite: () => call<void>("open_website", undefined, webFallback.openWebsite),
+  listSkins: () => call<SkinEntry[]>("list_skins", undefined, webFallback.listSkins),
   addSkinFile: (name: string, model: SkinModel, dataBase64: string) =>
-    call<SkinEntry>("add_skin_file", { name, model, dataBase64 }),
-  addSkinPlayer: (player: string) => call<SkinEntry>("add_skin_player", { player }),
-  addSkinUrl: (url: string, name: string, model: SkinModel) => call<SkinEntry>("add_skin_url", { url, name, model }),
-  setSkinModel: (id: string, model: SkinModel) => call<SkinEntry>("set_skin_model", { id, model }),
-  removeSkin: (id: string) => call<void>("remove_skin", { id }),
-  applySkin: (id: string) => call<void>("apply_skin", { id }),
-  playerSkin: (player: string) => call<string | null>("player_skin", { player }),
+    call<SkinEntry>("add_skin_file", { name, model, dataBase64 }, () =>
+      webFallback.addSkinFile(name, model, dataBase64),
+    ),
+  addSkinPlayer: (player: string) =>
+    call<SkinEntry>("add_skin_player", { player }, () => webFallback.addSkinPlayer(player)),
+  addSkinUrl: (url: string, name: string, model: SkinModel) =>
+    call<SkinEntry>("add_skin_url", { url, name, model }, () => webFallback.addSkinUrl(url, name, model)),
+  setSkinModel: (id: string, model: SkinModel) =>
+    call<SkinEntry>("set_skin_model", { id, model }, () => webFallback.setSkinModel(id, model)),
+  removeSkin: (id: string) => call<void>("remove_skin", { id }, () => webFallback.removeSkin(id)),
+  applySkin: (id: string) => call<void>("apply_skin", { id }, () => webFallback.applySkin(id)),
+  playerSkin: (player: string) => call<string | null>("player_skin", { player }, () => webFallback.playerSkin(player)),
   /** Full skin, arm model and own cape of a player, as data addresses. */
   /** `force` bypasses the five-minute skin cache so Refresh really asks Mojang again. */
   playerAppearance: (player: string, force = false) =>
-    call<PlayerAppearance>("player_appearance", { player, force }),
+    call<PlayerAppearance>("player_appearance", { player, force }, () => webFallback.playerAppearance(player)),
   /** Every cape the signed-in account owns, read from Minecraft's own profile. */
-  accountCapes: () => call<OwnedCape[]>("account_capes"),
-  quitApp: () => call<void>("quit_app"),
-  curseforgeAvailable: () => call<boolean>("curseforge_available"),
-  searchMods: (provider: ModProvider, query: string, version: string, offset: number, category?: string, sort?: string) =>
-    call<ModSearchResult>("search_mods", { provider, query, version, offset, category: category ?? null, sort: sort ?? null }),
+  accountCapes: () => call<OwnedCape[]>("account_capes", undefined, webFallback.accountCapes),
+  quitApp: () => call<void>("quit_app", undefined, webFallback.quitApp),
+  curseforgeAvailable: () => call<boolean>("curseforge_available", undefined, webFallback.curseforgeAvailable),
+  searchMods: (
+    provider: ModProvider,
+    query: string,
+    version: string,
+    offset: number,
+    category?: string,
+    sort?: string,
+  ) =>
+    call<ModSearchResult>(
+      "search_mods",
+      { provider, query, version, offset, category: category ?? null, sort: sort ?? null },
+      () => webFallback.searchMods(provider, query, version, offset, category, sort),
+    ),
   installMod: (provider: ModProvider, id: string, version: string, profile?: string) =>
-    call<ModInstallReport>("install_mod", { provider, id, version, profile: profile ?? null }),
-  listMods: (version: string, profile?: string) => call<InstalledMod[]>("list_mods", { version, profile: profile ?? null }),
+    call<ModInstallReport>(
+      "install_mod",
+      { provider, id, version, profile: profile ?? null },
+      () => webFallback.installMod(provider, id, version, profile),
+    ),
+  listMods: (version: string, profile?: string) =>
+    call<InstalledMod[]>("list_mods", { version, profile: profile ?? null }, () =>
+      webFallback.listMods(version, profile),
+    ),
   /** Every published version of one mod for a Minecraft version (`kind` is "shader" for shaders). */
   modVersions: (project: string, version: string, kind: "mod" | "shader" = "mod") =>
-    call<ModVersion[]>("mod_versions", { project, version, kind }),
+    call<ModVersion[]>("mod_versions", { project, version, kind }, () =>
+      webFallback.modVersions(project, version, kind),
+    ),
   /** Installs one chosen version, replacing `replace` (the older copy of the same mod). */
   installModVersion: (id: string, versionId: string, version: string, profile?: string, replace: string[] = []) =>
-    call<ModInstallReport>("install_mod_version", { id, versionId, version, profile: profile ?? null, replace }),
+    call<ModInstallReport>(
+      "install_mod_version",
+      { id, versionId, version, profile: profile ?? null, replace },
+      () => webFallback.installModVersion(id, versionId, version, profile, replace),
+    ),
   /** Modrinth's shader projects (Iris/OptiFine draws them; they are not Fabric mods). */
   searchShaders: (query: string, version: string, offset: number, sort?: string) =>
-    call<ModSearchResult>("search_shaders", { query, version, offset, sort: sort ?? null }),
+    call<ModSearchResult>("search_shaders", { query, version, offset, sort: sort ?? null }, () =>
+      webFallback.searchShaders(query, version, offset, sort),
+    ),
   installShader: (id: string, version: string, profile?: string) =>
-    call<string>("install_shader", { id, version, profile: profile ?? null }),
+    call<string>("install_shader", { id, version, profile: profile ?? null }, () =>
+      webFallback.installShader(id, version, profile),
+    ),
   setModEnabled: (version: string, fileName: string, enabled: boolean, profile?: string) =>
-    call<string>("set_mod_enabled", { version, fileName, enabled, profile: profile ?? null }),
+    call<string>(
+      "set_mod_enabled",
+      { version, fileName, enabled, profile: profile ?? null },
+      () => webFallback.setModEnabled(version, fileName, enabled, profile),
+    ),
   removeMod: (version: string, fileName: string, profile?: string) =>
-    call<void>("remove_mod", { version, fileName, profile: profile ?? null }),
+    call<void>("remove_mod", { version, fileName, profile: profile ?? null }, () =>
+      webFallback.removeMod(version, fileName, profile),
+    ),
   /** Reads a chosen mod jar without writing anything. */
   inspectModFile: (fileName: string, dataBase64: string, version: string, profile?: string) =>
-    call<ModInspection>("inspect_mod_file", { fileName, dataBase64, version, profile: profile ?? null }),
+    call<ModInspection>(
+      "inspect_mod_file",
+      { fileName, dataBase64, version, profile: profile ?? null },
+      () => webFallback.inspectModFile(fileName, dataBase64, version),
+    ),
   /** Installs one chosen mod jar; `overwrite` must be a confirmed choice. */
   installUploadedMod: (
     fileName: string,
@@ -220,13 +299,17 @@ const tauriApi = {
     profile: string | undefined,
     overwrite: boolean,
   ) =>
-    call<UploadOutcome>("install_uploaded_mod", {
-      fileName,
-      dataBase64,
-      version,
-      profile: profile ?? null,
-      overwrite,
-    }),
+    call<UploadOutcome>(
+      "install_uploaded_mod",
+      {
+        fileName,
+        dataBase64,
+        version,
+        profile: profile ?? null,
+        overwrite,
+      },
+      () => webFallback.installUploadedMod(fileName, dataBase64, version, profile, overwrite),
+    ),
   searchResourcePacks: (
     provider: ModProvider,
     query: string,
@@ -235,29 +318,52 @@ const tauriApi = {
     resolution?: string,
     sort?: string,
   ) =>
-    call<PackSearchResult>("search_resource_packs", {
-      provider,
-      query,
-      version,
-      offset,
-      resolution: resolution ?? null,
-      sort: sort ?? null,
-    }),
+    call<PackSearchResult>(
+      "search_resource_packs",
+      {
+        provider,
+        query,
+        version,
+        offset,
+        resolution: resolution ?? null,
+        sort: sort ?? null,
+      },
+      () => webFallback.searchResourcePacks(provider, query, version, offset, resolution, sort),
+    ),
   resourcePackDetails: (provider: ModProvider, id: string, version: string) =>
-    call<PackDetails>("resource_pack_details", { provider, id, version }),
+    call<PackDetails>("resource_pack_details", { provider, id, version }, () =>
+      webFallback.resourcePackDetails(provider, id, version),
+    ),
   installResourcePack: (provider: ModProvider, id: string, version: string, profile?: string) =>
-    call<InstalledPack>("install_resource_pack", { provider, id, version, profile: profile ?? null }),
+    call<InstalledPack>(
+      "install_resource_pack",
+      { provider, id, version, profile: profile ?? null },
+      () => webFallback.installResourcePack(provider, id, version, profile),
+    ),
   listResourcePacks: (version: string, profile?: string) =>
-    call<InstalledPack[]>("list_resource_packs", { version, profile: profile ?? null }),
+    call<InstalledPack[]>("list_resource_packs", { version, profile: profile ?? null }, () =>
+      webFallback.listResourcePacks(version, profile),
+    ),
   setResourcePackEnabled: (version: string, fileName: string, enabled: boolean, profile?: string) =>
-    call<boolean>("set_resource_pack_enabled", { version, fileName, enabled, profile: profile ?? null }),
+    call<boolean>(
+      "set_resource_pack_enabled",
+      { version, fileName, enabled, profile: profile ?? null },
+      () => webFallback.setResourcePackEnabled(version, fileName, enabled, profile),
+    ),
   removeResourcePack: (version: string, fileName: string, profile?: string) =>
-    call<void>("remove_resource_pack", { version, fileName, profile: profile ?? null }),
-  stopGame: () => call<boolean>("stop_game"),
-  readGameLog: (offset: number) => call<GameLogChunk>("read_game_log", { offset }),
-  openGameFolder: (kind: GameFolder) => call<void>("open_game_folder", { kind }),
+    call<void>(
+      "remove_resource_pack",
+      { version, fileName, profile: profile ?? null },
+      () => webFallback.removeResourcePack(version, fileName, profile),
+    ),
+  stopGame: () => call<boolean>("stop_game", undefined, webFallback.stopGame),
+  readGameLog: (offset: number) =>
+    call<GameLogChunk>("read_game_log", { offset }, () => webFallback.readGameLog(offset)),
+  openGameFolder: (kind: GameFolder) =>
+    call<void>("open_game_folder", { kind }, () => webFallback.openGameFolder(kind)),
   /** Opens one instance's own game folder. */
-  openInstanceFolder: (id: string) => call<void>("open_instance_folder", { id }),
+  openInstanceFolder: (id: string) =>
+    call<void>("open_instance_folder", { id }, () => webFallback.openInstanceFolder(id)),
   /** Reads the log end and crash report and explains the most likely cause. */
   diagnoseCrash: (input: {
     logTail: string;
@@ -266,33 +372,81 @@ const tauriApi = {
     loader: string;
     javaMajor: number | null;
     instanceId: string | null;
-  }) => call<Diagnosis>("diagnose_crash", input),
+  }) => call<Diagnosis>("diagnose_crash", input, webFallback.diagnoseCrash),
   /** The newest official launcher release, compared with this build. */
-  checkForUpdates: () => call<UpdateCheck>("check_for_updates"),
-  openUpdatePage: (url: string) => call<void>("open_update_page", { url }),
+  checkForUpdates: () => call<UpdateCheck>("check_for_updates", undefined, webFallback.checkForUpdates),
+  openUpdatePage: (url: string) =>
+    call<void>("open_update_page", { url }, () => webFallback.openUpdatePage(url)),
   onGameProgress: async (handler: (p: GameProgress) => void): Promise<() => void> => {
-    if (!insideTauri()) return () => {};
+    if (!insideTauri()) return webFallback.onGameProgress(handler);
     return listen<GameProgress>(GAME_PROGRESS_EVENT, (event) => handler(event.payload));
   },
   onGameExited: async (handler: (e: GameExit) => void): Promise<() => void> => {
-    if (!insideTauri()) return () => {};
+    if (!insideTauri()) return webFallback.onGameExited(handler);
     return listen<GameExit>(GAME_EXITED_EVENT, (event) => handler(event.payload));
   },
   /** Resolves to "shown", "notConfigured" or "discordClosed". */
-  discordSetPresence: (presence: DiscordPresence) => call<string>("discord_set_presence", { presence }),
-  discordClearPresence: () => call<void>("discord_clear_presence"),
-  discordAvailable: () => call<boolean>("discord_available"),
-  loadSettings: () => call<SettingsState>("load_settings"),
-  saveSettings: (settings: Settings) => call<SaveOutcome>("save_settings", { settings }),
-  resetSettings: () => call<SettingsState>("reset_settings"),
+  discordSetPresence: (presence: DiscordPresence) =>
+    call<string>("discord_set_presence", { presence }, webFallback.discordSetPresence),
+  discordClearPresence: () => call<void>("discord_clear_presence", undefined, webFallback.discordClearPresence),
+  discordAvailable: () => call<boolean>("discord_available", undefined, webFallback.discordAvailable),
+  loadSettings: () => call<SettingsState>("load_settings", undefined, webFallback.loadSettings),
+  saveSettings: (settings: Settings) =>
+    call<SaveOutcome>("save_settings", { settings }, () => webFallback.saveSettings(settings)),
+  resetSettings: () => call<SettingsState>("reset_settings", undefined, webFallback.resetSettings),
+
+  mapleCoreStatus: (version: string, profile?: string) =>
+    call<CoreStatus>("maple_core_status", { version, profile: profile ?? null }, () =>
+      webFallback.mapleCoreStatus(version),
+    ),
+  repairMapleCore: (version: string, profile?: string) =>
+    call<CoreStatus>("repair_maple_core", { version, profile: profile ?? null }, () =>
+      webFallback.repairMapleCore(version),
+    ),
+  checkCoreUpdate: (version: string) =>
+    call<CoreUpdateOutcome>("check_core_update", { version }, () => webFallback.checkCoreUpdate()),
+
+  perfPackStatus: (version: string, loader: string, profile?: string, javaMajor?: number | null) =>
+    call<PerfPackStatus>(
+      "perf_pack_status",
+      { version, loader, profile: profile ?? null, javaMajor: javaMajor ?? null },
+      () => webFallback.perfPackStatus(version, loader, profile, javaMajor),
+    ),
+  installPerfPack: (version: string, loader: string, profile?: string, javaMajor?: number | null) =>
+    call<PerfPackResult>(
+      "install_perf_pack",
+      { version, loader, profile: profile ?? null, javaMajor: javaMajor ?? null },
+      () => webFallback.installPerfPack(version, loader, profile, javaMajor),
+    ),
+  removePerfPack: (version: string, loader: string, profile?: string, javaMajor?: number | null) =>
+    call<PerfPackResult>(
+      "remove_perf_pack",
+      { version, loader, profile: profile ?? null, javaMajor: javaMajor ?? null },
+      () => webFallback.removePerfPack(version, loader, profile, javaMajor),
+    ),
+
+  mapleAccountStatus: () =>
+    call<MapleAccountSnapshot>("maple_account_status", undefined, webFallback.mapleAccountStatus),
+  mapleRestoreAccount: () =>
+    call<MapleAccountSnapshot>("maple_restore_account", undefined, webFallback.mapleRestoreAccount),
+  mapleSignIn: (code: string) =>
+    call<MapleAccountSnapshot>("maple_sign_in", { code }, () => webFallback.mapleSignIn(code)),
+  mapleSignOut: () =>
+    call<MapleAccountSnapshot>("maple_sign_out", undefined, webFallback.mapleSignOut),
+  mapleSyncAccount: () =>
+    call<MapleAccountSnapshot>("maple_sync_account", undefined, webFallback.mapleSyncAccount),
+  mapleVerifyMinecraft: () =>
+    call<MapleAccountSnapshot>("maple_verify_minecraft", undefined, webFallback.mapleVerifyMinecraft),
+  mapleStartDiscordLink: () =>
+    call<string>("maple_start_discord_link", undefined, webFallback.mapleStartDiscordLink),
+  mapleTransactions: () =>
+    call<MapleShardTransaction[]>("maple_transactions", undefined, webFallback.mapleTransactions),
+  mapleEquipCosmetic: (cosmeticId: string, equipped: boolean) =>
+    call<MapleAccountSnapshot>(
+      "maple_equip_cosmetic",
+      { cosmeticId, equipped },
+      () => webFallback.mapleEquipCosmetic(),
+    ),
+  mapleSyncSettings: () =>
+    call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
 };
-
-type Api = typeof tauriApi;
-
-export const api: Api = new Proxy(tauriApi, {
-  get(target, prop: keyof Api) {
-    const impl = insideTauri() ? target : (webApi as Api);
-    return impl[prop];
-  },
-});
-

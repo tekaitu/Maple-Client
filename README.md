@@ -55,7 +55,7 @@ The workflow also uploads a `generated-lockfiles` artifact. No lockfiles are com
 - **Versions:** Minecraft 1.20.5 and newer (all Java 21), with Fabric or plain Vanilla. Each version/loader pair has its own folder under `instances/` for worlds, options and mods. Older versions need Java 8/17 installs, which are not built yet.
 - **Set up & play:** one click installs Java 21 (checksum verified), then Minecraft and Fabric, then starts the game.
 - **Mods:** the Mods tab searches Modrinth (no key needed) and CurseForge (needs `LIMITEDFPS_CF_API_KEY` as a GitHub secret at build time). Downloads come only from the providers' hosts and are checked against published hashes. Required dependencies are installed too.
-- **OptiFine:** not installed automatically (its download requires a manual step and its license forbids redistribution). On Fabric, the Mods tab offers two ready-made packs instead: a **Performance pack** (Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, ModernFix, Dynamic FPS) and a **HUD & PvP pack** (Sodium Extra for the FPS/coordinates overlay, Modern Keystrokes, CPS+, Zoomify, Mod Menu). They are existing open-source Fabric mods from Modrinth; a mod with no build for your Minecraft version is skipped and reported.
+- **Maple Core & Performance Mods:** Maple Core (`maple-core`) is installed, verified, and managed automatically as a built-in Fabric component when launching supported Minecraft versions. On first launch, Maple also offers an optional compatible performance modpack (Sodium, Lithium, FerriteCore, Entity Culling, ImmediatelyFast, Dynamic FPS where supported for your Minecraft version) instead of redistributing OptiFine.
 
 ## Desktop app layout
 

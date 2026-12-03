@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "cirrus_fabric",
+  "id": "maple_core",
   "version": "${version}",
-  "name": "Maple Client",
-  "description": "The in-game companion for Maple Client.",
+  "name": "Maple Core",
+  "description": "Mandatory built-in core component for Maple Client.",
   "authors": ["Maple Client"],
   "license": "All-Rights-Reserved",
   "environment": "client",

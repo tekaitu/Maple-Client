@@ -5,6 +5,7 @@ import { analyzeJava, toJavaView, type JavaView } from "../core/java";
 import { requiredJava } from "../core/instances";
 import { useAuth, type Account } from "./useAuth";
 import { useGame, type Game } from "./useGame";
+import { useMapleAccount, type MapleAccount } from "./useMapleAccount";
 import { useSelection, type Selection } from "./useSelection";
 import { useJavaInstaller, type JavaInstaller } from "./useJavaInstaller";
 import { useResource, type ResourceState } from "./useResource";
@@ -16,6 +17,7 @@ export interface AppData {
   java: ResourceState<JavaView>;
   installer: JavaInstaller;
   account: Account;
+  maple: MapleAccount;
   game: Game;
   selection: Selection;
   /** Every installed game with its own settings; what the Library lists. */
@@ -73,6 +75,7 @@ export function useAppData(): AppData {
   });
 
   const account = useAuth(s.status !== "loading");
+  const maple = useMapleAccount(s.status !== "loading");
 
   const game = useGame(selection.version, selection.loader, selection.instance?.id ?? null);
 
@@ -93,6 +96,7 @@ export function useAppData(): AppData {
   return {
     installer,
     account,
+    maple,
     game,
     selection,
     instances: instances.state,

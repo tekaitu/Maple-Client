@@ -80,3 +80,12 @@ without a game. These numbers are CPU time spent issuing Cirrus draw calls, not 
 Screens and screen widgets, `Gfx`/`CirrusUi`/`Glyphs` wrappers (they take `GuiGraphics`), `McCanvas` internals, `ArmorStatusMod` (item stacks), `ModKeys` (key
 bindings), asset loading (`AssetManager`, Java 11 HTTP) and the dashboard (Gson, Java 11). Vanilla-font text lines in the title and multiplayer screens still call
 `GuiGraphics.drawString` directly.
+
+## Built-In Launcher Integration (`maple_core`)
+
+Inside Fabric installations, the mod ships as built-in component **`maple_core`** (automatically installed, SHA-256 verified, compatibility-checked, and migrated from legacy `cirrus-client-fabric.jar` by Maple Launcher before every Fabric launch):
+
+- **Protected from 3rd-party mod management**: Filtered from the normal third-party Mods manager and blocked from disabling, deletion, or manual JAR overwrite; inspectable and repairable in **Settings › Minecraft › Maple Core (Built-In)**.
+- **Optional performance modpack**: Controlled independently via `performancePackChoice` (`unset` | `accepted` | `declined`) with a first-launch prompt before Minecraft starts and full install/update/remove controls in **Settings › Performance** without affecting `maple_core` or user mods.
+- **Launcher ↔ Mod loopback bridge**: At launch, Maple Launcher binds `127.0.0.1` (`MAPLE_BRIDGE_URL`) with a per-launch random bearer token (`MAPLE_BRIDGE_TOKEN` in process environment only) so `MapleBridgeClient` receives authoritative `MapleIdentity` badges, Maple+ entitlement status, and verified-player lookups without storing backend secrets in client memory or game configs.
+

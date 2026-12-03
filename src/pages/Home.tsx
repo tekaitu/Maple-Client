@@ -40,7 +40,7 @@ function Identity({ data, onOpenAccount }: { data: AppData; onOpenAccount: () =>
       <div className="home-id-text">
         <span className="home-id-name">
           {player ? player.name : offline || (offlineMode ? "No offline name" : "Not signed in")}
-          {player && <small>Minecraft Account</small>}
+          {player && <small>Minecraft: Java Edition</small>}
           {!player && offline && <small>Offline</small>}
         </span>
         <span className="home-id-meta">{facts}</span>
@@ -68,6 +68,12 @@ function Hero({ data, onNavigate, onOpenAccount }: { data: AppData; onNavigate: 
   // When nobody is signed in the Play button already offers sign-in; a second
   // account chip saying the same thing would just repeat it.
   const showIdentity = playAs.mode === "offline" || data.account.state.phase === "signedIn";
+  const loader = instance ? instance.loader : selection.loader;
+  const versionTitle = instance
+    ? `${instance.minecraft} ${loader === "fabric" ? "Fabric" : "Vanilla"}`
+    : selection.version
+      ? `${selection.version} ${selection.loader === "fabric" ? "Fabric" : "Vanilla"}`
+      : "Minecraft: Java Edition";
 
   return (
     <section className="home-hero" aria-labelledby="hero-title">
@@ -80,11 +86,13 @@ function Hero({ data, onNavigate, onOpenAccount }: { data: AppData; onNavigate: 
       <h1 id="hero-title" className="home-title">
         Your world, your way.
       </h1>
-      <p className="home-sub" aria-label="Selected version">
+      <p className="home-version" aria-label="Selected version">
+        {versionTitle}
+        {instance ? <span className="home-version-name">{instance.name}</span> : null}
+      </p>
+      <p className="home-sub">
         {instance ? (
           <>
-            <span className="home-version-name">{instance.name}</span>
-            {" · "}
             Minecraft {instance.minecraft}
             {instance.loader === "fabric" ? ` · Fabric ${instance.loaderVersion ?? ""}`.trimEnd() : " · Vanilla"}
             {instance.lastPlayed > 0 ? ` · ${lastAgo(instance.lastPlayed)}` : ""}
@@ -122,34 +130,57 @@ function Hero({ data, onNavigate, onOpenAccount }: { data: AppData; onNavigate: 
 
 const lastAgo = (at: number) => formatAgo(at);
 
-/** Concise active instance summary with direct jump to mods or library. */
+/** The selected instance and the ones played recently — the quick way back in. */
 function QuickJoin({ data, onNavigate }: { data: AppData; onNavigate: (page: PageId) => void }) {
   const instance = data.selection.instance;
+  const recent = recentlyPlayed(data.instances.status === "ready" ? data.instances.data : [], readRecent());
   return (
     <section className="quick-join" aria-label="Quick join">
       <header className="quick-head">
         <div>
-          <p className="eyebrow">Active setup</p>
-          <h2 id="quick-title">{instance ? instance.name : "No instance selected"}</h2>
+          <p className="eyebrow">Quick join</p>
+          <h2 id="quick-title">{instance ? instance.name : "Your next world"}</h2>
           <p className="muted small">
             {instance
               ? `Minecraft ${instance.minecraft} · ${instance.loader === "fabric" ? "Fabric" : "Vanilla"} · ${
                   instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
                 }`
-              : "Pick an existing instance in the Library or create one from Versions."}
+              : "Everything starts from here. Pick an instance in the Library or install a version."}
           </p>
         </div>
-        <div className="row">
-          {instance && instance.loader === "fabric" && (
-            <Button variant="secondary" size="sm" onClick={() => onNavigate("mods")}>
-              Manage mods
-            </Button>
-          )}
-          <Button variant="secondary" size="sm" onClick={() => onNavigate(instance ? "library" : "versions")}>
-            {instance ? "Switch instance" : "Browse versions"}
+        <button type="button" className="link-inline" onClick={() => onNavigate(instance ? "library" : "versions")}>
+          {instance ? "Change" : "Get started"}
+        </button>
+      </header>
+
+      {recent.length > 0 ? (
+        <div className="quick-recents">
+          <span className="quick-recents-label">Jump back in</span>
+          <div className="quick-recents-row">
+            {recent.slice(0, 4).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`quick-recent ${instance?.id === item.id ? "is-on" : ""}`}
+                aria-pressed={instance?.id === item.id}
+                onClick={() => data.selection.selectInstance(item)}
+              >
+                <strong>{item.name}</strong>
+                <small>
+                  {item.minecraft} · {item.loader === "fabric" ? "Fabric" : "Vanilla"}
+                </small>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="quick-empty">
+          <p className="muted small">Played instances show up here, one click away.</p>
+          <Button variant="secondary" size="sm" onClick={() => onNavigate("versions")}>
+            Install a version
           </Button>
         </div>
-      </header>
+      )}
     </section>
   );
 }

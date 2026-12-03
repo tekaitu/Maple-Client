@@ -543,10 +543,14 @@ pub fn install_version(
     // The old copy goes only now, so a failed download never leaves the mod missing.
     for old in replace {
         let Ok((base, _)) = listed_name(old) else { continue };
-        if base == spec.name {
+        if base == spec.name || crate::cirrus_mod::is_core_file_name(&base) {
             continue;
         }
         for candidate in [mods_dir.join(&base), mods_dir.join(format!("{base}{DISABLED_SUFFIX}"))] {
+            let meta = read_meta(&candidate);
+            if meta.id.as_deref().map(crate::cirrus_mod::is_core_mod_id).unwrap_or(false) {
+                continue;
+            }
             if fs::remove_file(&candidate).is_ok() {
                 report.removed.push(base);
                 break;
@@ -866,19 +870,25 @@ pub fn list_installed(mods_dir: &Path) -> Vec<InstalledMod> {
                     let lower = name.to_ascii_lowercase();
                     let on = lower.ends_with(".jar");
                     let off = lower.ends_with(".jar.disabled");
-                    (meta.is_file() && (on || off)).then(|| {
-                        let info = read_meta(&e.path());
-                        InstalledMod {
-                            file_name: name,
-                            size: meta.len(),
-                            enabled: on,
-                            id: info.id,
-                            name: info.name,
-                            version: info.version,
-                            description: info.description,
-                            authors: info.authors,
-                            icon: info.icon,
-                        }
+                    if !(meta.is_file() && (on || off)) {
+                        return None;
+                    }
+                    let info = read_meta(&e.path());
+                    if crate::cirrus_mod::is_core_file_name(&name)
+                        || info.id.as_deref().map(crate::cirrus_mod::is_core_mod_id).unwrap_or(false)
+                    {
+                        return None;
+                    }
+                    Some(InstalledMod {
+                        file_name: name,
+                        size: meta.len(),
+                        enabled: on,
+                        id: info.id,
+                        name: info.name,
+                        version: info.version,
+                        description: info.description,
+                        authors: info.authors,
+                        icon: info.icon,
                     })
                 })
                 .collect()
@@ -900,10 +910,22 @@ fn listed_name(file_name: &str) -> Result<(String, bool), String> {
     Ok((safe, enabled))
 }
 
+fn is_protected_core(path: &Path, file_name: &str) -> bool {
+    crate::cirrus_mod::is_core_file_name(file_name)
+        || read_meta(path)
+            .id
+            .as_deref()
+            .map(crate::cirrus_mod::is_core_mod_id)
+            .unwrap_or(false)
+}
+
 /// Turns a mod on or off by renaming `x.jar` <-> `x.jar.disabled`. Returns the new file name.
 pub fn set_enabled(mods_dir: &Path, file_name: &str, enabled: bool) -> Result<String, String> {
     let (base, currently) = listed_name(file_name)?;
     let from = mods_dir.join(file_name);
+    if is_protected_core(&from, file_name) {
+        return Err("Maple Core is a mandatory built-in component and cannot be disabled.".to_string());
+    }
     if !from.is_file() {
         return Err("That mod is not installed any more.".to_string());
     }
@@ -922,6 +944,9 @@ pub fn set_enabled(mods_dir: &Path, file_name: &str, enabled: bool) -> Result<St
 pub fn remove(mods_dir: &Path, file_name: &str) -> Result<(), String> {
     listed_name(file_name)?;
     let path: PathBuf = mods_dir.join(file_name);
+    if is_protected_core(&path, file_name) {
+        return Err("Maple Core is a mandatory built-in component and cannot be removed.".to_string());
+    }
     if !path.is_file() {
         return Err("That mod is not installed any more.".to_string());
     }
@@ -1166,5 +1191,34 @@ mod tests {
         assert_eq!(curseforge_sort_field(Some("downloads")), "6");
         assert_eq!(curseforge_sort_field(Some("x")), "2");
         assert!(SORT_MODES.contains(&"newest"));
+    }
+
+    #[test]
+    fn maple_core_is_hidden_from_third_party_list_and_cannot_be_disabled_or_removed() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("sodium.jar"), "xx").unwrap();
+        fs::write(dir.path().join("maple-core.jar"), "core").unwrap();
+        fs::write(dir.path().join("cirrus-client-fabric.jar"), "legacy").unwrap();
+
+        // Even a renamed copy declaring id=maple_core is hidden and protected.
+        let renamed = dir.path().join("sneaky-core.jar");
+        let mut zip = zip::ZipWriter::new(File::create(&renamed).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        zip.start_file("fabric.mod.json", opts).unwrap();
+        zip.write_all(br#"{"schemaVersion":1,"id":"maple_core","name":"Maple Core","version":"0.1.0"}"#)
+            .unwrap();
+        zip.finish().unwrap();
+
+        let listed = list_installed(dir.path());
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].file_name, "sodium.jar");
+
+        assert!(set_enabled(dir.path(), "maple-core.jar", false).is_err());
+        assert!(set_enabled(dir.path(), "sneaky-core.jar", false).is_err());
+        assert!(remove(dir.path(), "maple-core.jar").is_err());
+        assert!(remove(dir.path(), "cirrus-client-fabric.jar").is_err());
+        assert!(remove(dir.path(), "sneaky-core.jar").is_err());
+        assert!(dir.path().join("maple-core.jar").is_file());
     }
 }

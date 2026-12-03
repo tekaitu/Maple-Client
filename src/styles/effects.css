@@ -301,18 +301,9 @@
   color: var(--text);
 }
 
-/* Hovering an interactive card lifts it subtly with an accent highlight. */
-.vc,
-.vc-more,
-.shortcut,
-.news-card,
-.instance-card,
-.mod-card,
-.mod-tile,
-.theme-card {
-  transition: transform 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease), box-shadow 150ms var(--ease);
-}
+/* Hovering a card or tab may change its colour; it never moves it. */
 .vc:hover,
+.vc:hover .vc-art,
 .vc-more:hover,
 .shortcut:hover,
 .news-card:hover,
@@ -320,10 +311,7 @@
 .mod-card:hover,
 .mod-results .mod-card:hover,
 .mod-tile:hover,
-.theme-card:hover {
-  transform: translateY(-2px);
-}
-.vc:hover .vc-art,
+.theme-card:hover,
 .profile-chip:hover .ico-package {
   transform: none;
 }
@@ -355,7 +343,7 @@
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.1)),
     var(--glass);
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 var(--glass-hi);
 }
 .version-mark {
   display: grid;
@@ -447,7 +435,7 @@
     radial-gradient(120% 90% at 15% 0%, rgb(var(--accent-rgb) / 0.16), transparent 60%),
     var(--glass-strong);
   backdrop-filter: blur(var(--blur));
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-hi);
 }
 .install-head {
   display: flex;
@@ -552,7 +540,7 @@
 /* ------------------------------------------------------------ toasts */
 .toast-region {
   position: fixed;
-  z-index: 105;
+  z-index: 75;
   right: 18px;
   bottom: 46px;
   width: min(370px, calc(100vw - 32px));
@@ -576,7 +564,7 @@
   border-radius: 13px;
   border: 1px solid var(--glass-border);
   background: var(--glass-strong);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 var(--glass-hi);
   backdrop-filter: blur(22px) saturate(150%);
   pointer-events: auto;
   animation: toast-in 260ms var(--ease) both;
@@ -671,6 +659,7 @@
   background:
     radial-gradient(85% 65% at 50% 32%, rgb(var(--accent-rgb) / 0.16), transparent 72%),
     linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(0 0 0 / 0.16));
+  box-shadow: inset 0 0 0 1px var(--glass-border);
 }
 /* The figure is still unless the person turns it. */
 .character-stage .skin-stage {
@@ -726,15 +715,14 @@
   width: 100%;
   padding: 44px 18px;
   border-radius: 16px;
-  border: 0;
-  background: rgb(255 255 255 / 0.03);
+  border: 1px dashed var(--border-strong);
 }
 .character-empty {
   align-items: center;
   justify-content: center;
   padding: 28px 18px;
   border-radius: 14px;
-  border: 0;
+  border: 1px dashed var(--border-strong);
   background: var(--glass);
   text-align: center;
 }
@@ -798,8 +786,8 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 0;
-  background: rgb(255 255 255 / 0.04);
+  border: 1px solid var(--border);
+  background: rgb(255 255 255 / 0.035);
 }
 @media (max-width: 760px) {
   .account-profile-card { grid-template-columns: 1fr; }

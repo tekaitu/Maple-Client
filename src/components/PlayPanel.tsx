@@ -11,6 +11,7 @@ import { InstallProgress } from "./InstallProgress";
 import { Button } from "./Button";
 import { LaunchConfig } from "./LaunchConfig";
 import type { PageId } from "./Navigation";
+import { PerfPackPromptDialog } from "./PerfPackPromptDialog";
 
 /** Version, loader and player choice, plus the one button that sets up, signs in, or starts the game. */
 export function PlayPanel({
@@ -36,6 +37,7 @@ export function PlayPanel({
   const setName = playAs.setName;
   const [touched, setTouched] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [perfPrompt, setPerfPrompt] = useState<"closed" | "setupAndPlay" | "play">("closed");
   // When the current download started, so the panel can show a real elapsed time and average speed.
   const [installStartedAt, setInstallStartedAt] = useState(0);
   // Each setup step is tried once per click, so a step that "succeeds" without changing anything cannot repeat forever.
@@ -118,6 +120,16 @@ export function PlayPanel({
     now.game.play(javaPath, now.mode, now.name);
   }, [autoPlay, javaPhase, gamePhase, javaLoading, javaPath, gameInstalled]);
 
+  const needsPerfPrompt =
+    data.settings.status === "ready" &&
+    (data.settings.data.settings.performancePackChoice ?? "unset") === "unset";
+
+  const startSetupAndPlay = () => {
+    tried.current = { java: false, game: false };
+    auto.current = true;
+    setAutoPlay(true);
+  };
+
   let action: { label: string; onClick?: () => void; disabled?: boolean; danger?: boolean; hint?: string };
   if (running) {
     action = { label: "Stop Minecraft", onClick: game.stop, danger: true };
@@ -141,9 +153,8 @@ export function PlayPanel({
     action = {
       label: autoPlay ? "Setting up…" : "Set up & play",
       onClick: () => {
-        tried.current = { java: false, game: false };
-        auto.current = true;
-        setAutoPlay(true);
+        if (needsPerfPrompt) setPerfPrompt("setupAndPlay");
+        else startSetupAndPlay();
       },
       disabled: autoPlay || installing,
       hint: !launchJavaPath
@@ -151,7 +162,13 @@ export function PlayPanel({
         : `Downloads Minecraft ${selection.version}${selection.loader === "fabric" ? " with Fabric" : ""}, then starts the game.`,
     };
   } else if (launchJavaPath) {
-    action = { label: "Play", onClick: () => game.play(launchJavaPath, mode, name) };
+    action = {
+      label: "Play",
+      onClick: () => {
+        if (needsPerfPrompt) setPerfPrompt("play");
+        else game.play(launchJavaPath, mode, name);
+      },
+    };
   } else {
     action = { label: "Play", disabled: true, hint: "Java is needed first. Settings › Java can install it." };
   }
@@ -305,8 +322,8 @@ export function PlayPanel({
               <summary>Why is there no OptiFine?</summary>
               <p className="muted small">
                 OptiFine can&apos;t be downloaded automatically: its own download page requires a person to click
-                through it, and its license does not allow other launchers to redistribute it. On Fabric, the Mods tab
-                can install Sodium, Lithium and similar mods, which give the same kind of FPS boost.
+                through it, and its license does not allow other launchers to redistribute it. On Fabric, Maple can
+                automatically set up compatible performance mods such as Sodium, Lithium, and FerriteCore.
               </p>
             </details>
           </section>
@@ -415,6 +432,21 @@ export function PlayPanel({
           {exitText(game.run.code, game.run.stopped)}
         </Banner>
       )}
+      <PerfPackPromptDialog
+        open={perfPrompt !== "closed"}
+        data={data}
+        javaMajor={java?.major ?? null}
+        onCancel={() => setPerfPrompt("closed")}
+        onContinueLaunch={() => {
+          const modeChoice = perfPrompt;
+          setPerfPrompt("closed");
+          if (modeChoice === "setupAndPlay") {
+            startSetupAndPlay();
+          } else if (launchJavaPath) {
+            game.play(launchJavaPath, mode, name);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod base64;
 pub mod auth;
+pub mod bridge;
 pub mod crashfix;
 pub mod cirrus_mod;
 pub mod crashlog;
@@ -8,10 +9,13 @@ pub mod discord;
 pub mod game;
 pub mod instance;
 pub mod java;
+pub mod maple_auth;
+pub mod migration;
 pub mod mod_upload;
 pub mod mods;
 pub mod optifine;
 pub mod packs;
+pub mod perf_pack;
 pub mod runtime;
 pub mod servers;
 pub mod settings;
@@ -21,6 +25,7 @@ pub mod updater;
 
 use serde::Serialize;
 use auth::SecretStore;
+use maple_auth::MapleSecretStore;
 use settings::{FieldError, LoadStatus, Settings};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -66,7 +71,7 @@ pub struct AppInfo {
     pub name: &'static str,
     pub version: &'static str,
     pub target_minecraft: &'static str,
-    /// False until real Minecraft launching has been implemented and verified.
+    /// True once real Minecraft installation and launching are implemented.
     pub launcher_ready: bool,
 }
 
@@ -75,7 +80,7 @@ pub fn app_info() -> AppInfo {
         name: "Maple Client",
         version: env!("CARGO_PKG_VERSION"),
         target_minecraft: TARGET_MINECRAFT,
-        launcher_ready: false,
+        launcher_ready: true,
     }
 }
 
@@ -1394,6 +1399,8 @@ async fn launch_game(
     app: AppHandle,
     state: State<'_, GameState>,
     auth: State<'_, AuthState>,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    bridge_state: State<'_, bridge::BridgeState>,
     java_path: String,
     mode: String,
     username: Option<String>,
@@ -1497,13 +1504,18 @@ async fn launch_game(
         None => None,
     };
     if fabric {
-        // The Cirrus mod is part of this app: put it (and Fabric API) into the profile before every Fabric launch.
+        // Maple Core is a mandatory built-in component: verify/repair it (and Fabric API) before launch.
         let mods_dir = game::instance_dir(&root, instance_id.as_deref().unwrap_or(&info.profile_id)).join("mods");
         let mc_version = version.clone();
-        match tauri::async_runtime::spawn_blocking(move || cirrus_mod::prepare(&mods_dir, &mc_version)).await {
+        let cache_dir = core_cache_dir(&app).ok();
+        match tauri::async_runtime::spawn_blocking(move || {
+            cirrus_mod::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
+        })
+        .await
+        {
             Ok(Ok(())) => {}
             Ok(Err(m)) => return refuse(&m),
-            Err(_) => return refuse("Preparing the Cirrus mod was interrupted. Try again."),
+            Err(_) => return refuse("Preparing Maple Core was interrupted. Try again."),
         }
     }
     let game_dir = instance_cfg.as_ref().map(|cfg| instance::game_dir(&root, cfg));
@@ -1554,6 +1566,26 @@ async fn launch_game(
         *slot = Some(instance_dir.clone());
     }
 
+    // Start ephemeral loopback IPC bridge for Maple Core runtime identity/cosmetics.
+    // Tokens are passed strictly through child process env vars and never written to launch logs.
+    bridge_state.stop_active();
+    let (maple_session_opt, maple_access) = match maple.session.lock() {
+        Ok(guard) => (guard.clone(), guard.as_ref().map(|s| s.access_token.clone())),
+        Err(_) => (None, None),
+    };
+    let ms_profile = session.as_ref().map(|s| &s.profile);
+    let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
+    let bridge_env = match bridge::start(mod_payload, maple_auth::api_base(), maple_access) {
+        Ok(handle) => {
+            let pair = (handle.url.clone(), handle.token.clone());
+            if let Ok(mut slot) = bridge_state.0.lock() {
+                *slot = Some(handle);
+            }
+            Some(pair)
+        }
+        Err(_) => None,
+    };
+
     let mut command = std::process::Command::new(&spec.program);
     command
         .args(&spec.args)
@@ -1561,6 +1593,10 @@ async fn launch_game(
         .stdin(std::process::Stdio::null())
         .stdout(out)
         .stderr(err);
+    if let Some((url, bridge_token)) = bridge_env {
+        command.env("MAPLE_BRIDGE_URL", url);
+        command.env("MAPLE_BRIDGE_TOKEN", bridge_token);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -1568,7 +1604,10 @@ async fn launch_game(
     }
     let child = match command.spawn() {
         Ok(c) => c,
-        Err(e) => return refuse(&format!("Minecraft could not be started: {e}")),
+        Err(e) => {
+            bridge_state.stop_active();
+            return refuse(&format!("Minecraft could not be started: {e}"));
+        }
     };
     if let Ok(mut slot) = state.child.lock() {
         *slot = Some(child);
@@ -1581,7 +1620,7 @@ async fn launch_game(
         instance::touch(&root, &cfg.id, now);
     }
 
-    // Report when the game closes.
+    // Report when the game closes and shut down the loopback bridge.
     let handle = app.clone();
     let slot = state.child.clone();
     let stopped = state.stopped.clone();
@@ -1603,6 +1642,9 @@ async fn launch_game(
             if let Ok(mut guard) = slot.lock() {
                 *guard = None;
             }
+            if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
+                bs.stop_active();
+            }
             let was_stopped = stopped.load(Ordering::SeqCst);
             let crash = (!was_stopped && code != Some(0)).then(|| {
                 crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
@@ -1619,15 +1661,17 @@ async fn launch_game(
 }
 
 #[tauri::command]
-fn stop_game(state: State<'_, GameState>) -> bool {
+fn stop_game(state: State<'_, GameState>, bridge_state: State<'_, bridge::BridgeState>) -> bool {
     state.stopped.store(true, Ordering::SeqCst);
-    match state.child.lock() {
+    let killed = match state.child.lock() {
         Ok(mut slot) => match slot.as_mut() {
             Some(child) => child.kill().is_ok(),
             None => false,
         },
         Err(_) => false,
-    }
+    };
+    bridge_state.stop_active();
+    killed
 }
 
 /// New text of the game's launch log, from `offset` on (0 at the start). Access tokens are hidden.
@@ -2033,14 +2077,378 @@ fn discord_available() -> bool {
     discord::builtin_app_id().is_some()
 }
 
+// -------------------------------------------------- Maple Core / Perf / Account
+
+fn core_cache_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(|dir| dir.join("core-cache"))
+        .map_err(|e| format!("Could not find app local data folder: {e}"))
+}
+
+fn instance_dirs_for_tools(
+    app: &AppHandle,
+    version: &str,
+    loader: &str,
+    profile: Option<&str>,
+) -> Result<(PathBuf, PathBuf, bool, Option<String>, Option<u32>), String> {
+    check_version(version)?;
+    let fabric = parse_loader(loader)?;
+    let (root, _) = game_root(app)?;
+    let cfg = profile.and_then(|id| instance::find(&root, id));
+    let info = game::installed(&root, version, fabric);
+    let inst_dir = if let Some(ref c) = cfg {
+        instance::game_dir(&root, c)
+    } else if let Some(ref i) = info {
+        game::instance_dir(&root, &i.profile_id)
+    } else {
+        let fallback_id = profile.unwrap_or(version);
+        game::instance_dir(&root, fallback_id)
+    };
+    let mods_dir = inst_dir.join("mods");
+    let loader_version = cfg
+        .as_ref()
+        .and_then(|c| c.loader_version.clone())
+        .or_else(|| info.as_ref().and_then(|i| i.loader.clone()));
+    let java_major = info.and_then(|i| i.java_major);
+    Ok((inst_dir, mods_dir, fabric, loader_version, java_major))
+}
+
+#[tauri::command]
+fn maple_core_status(app: AppHandle, version: String, profile: Option<String>) -> Result<cirrus_mod::CoreStatus, String> {
+    let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
+    let cache = core_cache_dir(&app).ok();
+    Ok(cirrus_mod::status(&mods_dir, cache.as_deref(), &version))
+}
+
+#[tauri::command]
+async fn repair_maple_core(
+    app: AppHandle,
+    version: String,
+    profile: Option<String>,
+) -> Result<cirrus_mod::CoreStatus, String> {
+    let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
+    let cache = core_cache_dir(&app).ok();
+    tauri::async_runtime::spawn_blocking(move || cirrus_mod::repair(&mods_dir, cache.as_deref(), &version))
+        .await
+        .map_err(|e| format!("Maple Core repair stopped unexpectedly: {e}"))?
+}
+
+#[tauri::command]
+async fn check_core_update(app: AppHandle, version: String) -> Result<updater::CoreUpdateOutcome, String> {
+    check_version(&version)?;
+    let cache = core_cache_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || updater::check_core_update(&cache, &version))
+        .await
+        .map_err(|e| format!("Core update check stopped unexpectedly: {e}"))?
+}
+
+#[tauri::command]
+fn perf_pack_status(
+    app: AppHandle,
+    version: String,
+    loader: String,
+    profile: Option<String>,
+    java_major: Option<u32>,
+) -> Result<perf_pack::PerfPackStatus, String> {
+    let (inst_dir, mods_dir, fabric, loader_version, detected_java) =
+        instance_dirs_for_tools(&app, &version, &loader, profile.as_deref())?;
+    Ok(perf_pack::inspect_status(
+        &mods_dir,
+        &inst_dir,
+        &version,
+        fabric,
+        loader_version.as_deref(),
+        java_major.or(detected_java),
+    ))
+}
+
+#[tauri::command]
+async fn install_perf_pack(
+    app: AppHandle,
+    version: String,
+    loader: String,
+    profile: Option<String>,
+    java_major: Option<u32>,
+) -> Result<perf_pack::PerfPackResult, String> {
+    let (inst_dir, mods_dir, fabric, loader_version, detected_java) =
+        instance_dirs_for_tools(&app, &version, &loader, profile.as_deref())?;
+    let jm = java_major.or(detected_java);
+    tauri::async_runtime::spawn_blocking(move || {
+        perf_pack::install_or_update(&mods_dir, &inst_dir, &version, fabric, loader_version.as_deref(), jm)
+    })
+    .await
+    .map_err(|e| format!("Performance modpack installation stopped unexpectedly: {e}"))
+}
+
+#[tauri::command]
+async fn remove_perf_pack(
+    app: AppHandle,
+    version: String,
+    loader: String,
+    profile: Option<String>,
+    java_major: Option<u32>,
+) -> Result<perf_pack::PerfPackResult, String> {
+    let (inst_dir, mods_dir, fabric, loader_version, detected_java) =
+        instance_dirs_for_tools(&app, &version, &loader, profile.as_deref())?;
+    let jm = java_major.or(detected_java);
+    tauri::async_runtime::spawn_blocking(move || {
+        perf_pack::remove_managed(&mods_dir, &inst_dir, &version, fabric, loader_version.as_deref(), jm)
+    })
+    .await
+    .map_err(|e| format!("Removing performance mods stopped unexpectedly: {e}"))
+}
+
+fn push_bridge_update(app: &AppHandle) {
+    let Some(bs) = app.try_state::<bridge::BridgeState>() else { return };
+    let Ok(slot) = bs.0.lock() else { return };
+    let Some(handle) = slot.as_ref() else { return };
+    let maple_sess = app
+        .try_state::<maple_auth::MapleAuthState>()
+        .and_then(|s| s.session.lock().ok().and_then(|g| g.clone()));
+    let ms_profile = app
+        .try_state::<AuthState>()
+        .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
+    handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
+}
+
+#[tauri::command]
+fn maple_account_status(maple: State<'_, maple_auth::MapleAuthState>) -> maple_auth::MapleAccountSnapshot {
+    maple.snapshot()
+}
+
+#[tauri::command]
+async fn maple_restore_account(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::restore_session(&base, &store)
+    })
+    .await
+    .map_err(|e| format!("Maple session check stopped: {e}"))?;
+    match res {
+        Ok(Some(session)) => {
+            let snap = session.snapshot.clone();
+            maple.set_session(session);
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Ok(None) => Ok(maple.snapshot()),
+        Err(e) => {
+            maple.clear(Some(e));
+            Ok(maple.snapshot())
+        }
+    }
+}
+
+#[tauri::command]
+async fn maple_sign_in(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    code: String,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let session = tauri::async_runtime::spawn_blocking(move || {
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::sign_in_with_code(&base, &code, &store)
+    })
+    .await
+    .map_err(|e| format!("Maple sign-in stopped: {e}"))??;
+    let snap = session.snapshot.clone();
+    maple.set_session(session);
+    push_bridge_update(&app);
+    Ok(snap)
+}
+
+#[tauri::command]
+fn maple_sign_out(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> maple_auth::MapleAccountSnapshot {
+    let _ = maple_auth::MapleKeyringStore.clear();
+    maple.clear(None);
+    push_bridge_update(&app);
+    maple.snapshot()
+}
+
+#[tauri::command]
+async fn maple_sync_account(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let base = maple_auth::api_base();
+    let snap = tauri::async_runtime::spawn_blocking(move || maple_auth::sync_account(&base, &session))
+        .await
+        .map_err(|e| format!("Maple sync stopped: {e}"))??;
+    if let Ok(mut guard) = maple.session.lock() {
+        if let Some(ref mut s) = *guard {
+            s.snapshot = snap.clone();
+        }
+    }
+    push_bridge_update(&app);
+    Ok(snap)
+}
+
+#[tauri::command]
+async fn maple_verify_minecraft(
+    app: AppHandle,
+    auth: State<'_, AuthState>,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let profile = auth
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|x| x.profile.clone()))
+        .ok_or("Sign in with Microsoft first so your Minecraft account can be verified.")?;
+    if !profile.owns_minecraft {
+        return Err("Minecraft: Java Edition ownership was not confirmed on this Microsoft account.".to_string());
+    }
+    let base = maple_auth::api_base();
+    let snap = tauri::async_runtime::spawn_blocking(move || {
+        maple_auth::verify_minecraft_account(&base, &session, &profile.id, &profile.name)
+    })
+    .await
+    .map_err(|e| format!("Minecraft verification stopped: {e}"))??;
+    if let Ok(mut guard) = maple.session.lock() {
+        if let Some(ref mut s) = *guard {
+            s.snapshot = snap.clone();
+        }
+    }
+    push_bridge_update(&app);
+    Ok(snap)
+}
+
+#[tauri::command]
+async fn maple_start_discord_link(maple: State<'_, maple_auth::MapleAuthState>) -> Result<String, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let base = maple_auth::api_base();
+    let url = tauri::async_runtime::spawn_blocking(move || maple_auth::start_discord_link(&base, &session))
+        .await
+        .map_err(|e| format!("Discord linking stopped: {e}"))??;
+    let _ = open_in_browser(&url);
+    Ok(url)
+}
+
+#[tauri::command]
+async fn maple_transactions(
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<Vec<maple_auth::MapleShardTransaction>, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let base = maple_auth::api_base();
+    tauri::async_runtime::spawn_blocking(move || maple_auth::fetch_transactions(&base, &session))
+        .await
+        .map_err(|e| format!("Could not load Shards history: {e}"))?
+}
+
+#[tauri::command]
+async fn maple_equip_cosmetic(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    cosmetic_id: String,
+    equipped: bool,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let base = maple_auth::api_base();
+    let snap = tauri::async_runtime::spawn_blocking(move || {
+        maple_auth::equip_cosmetic(&base, &session, &cosmetic_id, equipped)
+    })
+    .await
+    .map_err(|e| format!("Cosmetic update stopped: {e}"))??;
+    if let Ok(mut guard) = maple.session.lock() {
+        if let Some(ref mut s) = *guard {
+            s.snapshot = snap.clone();
+        }
+    }
+    push_bridge_update(&app);
+    Ok(snap)
+}
+
+#[tauri::command]
+async fn maple_sync_settings(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let session = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.clone())
+        .ok_or("Sign in with your Maple account first.")?;
+    let total = system::total_ram_mb();
+    let defaults = default_settings(&app, total)?;
+    let loaded = settings::load(&settings_file(&app)?, &defaults).settings;
+    let choice_str = match loaded.performance_pack_choice {
+        settings::PerfPackChoice::Unset => "unset",
+        settings::PerfPackChoice::Accepted => "accepted",
+        settings::PerfPackChoice::Declined => "declined",
+    }
+    .to_string();
+    let reduce = loaded.reduce_motion;
+    let base = maple_auth::api_base();
+    let snap = tauri::async_runtime::spawn_blocking(move || {
+        maple_auth::sync_remote_settings(&base, &session, reduce, &choice_str)
+    })
+    .await
+    .map_err(|e| format!("Settings sync stopped: {e}"))??;
+    if let Ok(mut guard) = maple.session.lock() {
+        if let Some(ref mut s) = *guard {
+            s.snapshot = snap.clone();
+        }
+    }
+    Ok(snap)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(InstallState::default())
         .manage(AuthState::default())
+        .manage(maple_auth::MapleAuthState::default())
+        .manage(bridge::BridgeState::default())
         .manage(AppearanceCache::default())
         .manage(GameState::default())
         .manage(discord::DiscordState::default())
+        .setup(|app| {
+            let handle = app.handle();
+            if let (Ok(data_dir), Ok(config_dir)) =
+                (handle.path().app_data_dir(), handle.path().app_config_dir())
+            {
+                let game_dir = data_dir.join("game");
+                let _ = migration::migrate_legacy_layout(&data_dir, &config_dir, &game_dir);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             get_system_info,
@@ -2055,6 +2463,22 @@ pub fn run() {
             auth_cancel,
             auth_switch,
             auth_sign_out,
+            maple_account_status,
+            maple_restore_account,
+            maple_sign_in,
+            maple_sign_out,
+            maple_sync_account,
+            maple_verify_minecraft,
+            maple_start_discord_link,
+            maple_transactions,
+            maple_equip_cosmetic,
+            maple_sync_settings,
+            maple_core_status,
+            repair_maple_core,
+            check_core_update,
+            perf_pack_status,
+            install_perf_pack,
+            remove_perf_pack,
             discord_set_presence,
             discord_clear_presence,
             discord_available,
@@ -2137,8 +2561,8 @@ mod tests {
     }
 
     #[test]
-    fn launcher_is_not_marked_ready_yet() {
-        assert!(!app_info().launcher_ready);
+    fn launcher_is_marked_ready() {
+        assert!(app_info().launcher_ready);
     }
 
     #[test]

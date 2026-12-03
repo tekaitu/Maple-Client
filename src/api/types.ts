@@ -35,6 +35,8 @@ export interface JavaDetectionRaw {
   notes?: string[];
 }
 
+export type PerfPackChoice = "unset" | "accepted" | "declined";
+
 export interface Settings {
   version: number;
   javaPath: string | null;
@@ -48,6 +50,8 @@ export interface Settings {
   reduceMotion: boolean;
   /** Azure Application (client) ID for Microsoft sign-in; public, not a secret. */
   msClientId: string | null;
+  /** First-launch performance modpack prompt preference. */
+  performancePackChoice: PerfPackChoice;
 }
 
 export type LoadStatus = "loaded" | "createdDefaults" | "recoveredFromCorruption";
@@ -490,4 +494,117 @@ export interface ServerStatus {
   icon: string | null;
   /** Set only when `online` is false: the reason the check failed. */
   error: string | null;
+}
+
+/** Built-in Maple Core integrity and compatibility status. */
+export interface CoreStatus {
+  bundled: boolean;
+  installed: boolean;
+  verified: boolean;
+  compatible: boolean;
+  fabricApiPresent: boolean;
+  modId: string | null;
+  version: string | null;
+  minecraftRange: string | null;
+  sha256: string | null;
+  status: "ready" | "needsRepair" | "incompatible" | "notBundled";
+  message: string;
+}
+
+export interface CoreUpdateOutcome {
+  checked: boolean;
+  updated: boolean;
+  currentVersion: string | null;
+  latestVersion: string | null;
+  message: string;
+}
+
+export interface ManagedPerfMod {
+  slug: string;
+  projectId: string;
+  modId: string;
+  name: string;
+  versionId: string;
+  versionNumber: string;
+  fileName: string;
+  sha512: string | null;
+}
+
+export interface PerfPackStatus {
+  minecraft: string;
+  fabric: boolean;
+  loaderVersion: string | null;
+  javaMajor: number | null;
+  supported: boolean;
+  installedCount: number;
+  managedMods: ManagedPerfMod[];
+  message: string;
+}
+
+export interface PerfPackResult {
+  ok: boolean;
+  minecraft: string;
+  loaderVersion: string | null;
+  javaMajor: number | null;
+  installed: string[];
+  updated: string[];
+  alreadyPresent: string[];
+  skipped: string[];
+  removed: string[];
+  failed: string[];
+  message: string;
+  status: PerfPackStatus;
+}
+
+export interface MapleDiscordLink {
+  linked: boolean;
+  discordId: string | null;
+  username: string | null;
+  linkedAt: string | null;
+}
+
+export interface MapleEntitlement {
+  maplePlus: boolean;
+  tier: string;
+  expiresAt: string | null;
+  badge: string;
+}
+
+export interface MapleCosmeticItem {
+  id: string;
+  kind: string;
+  name: string;
+  equipped: boolean;
+  textureUrl: string | null;
+}
+
+export interface MapleShardTransaction {
+  id: string;
+  amount: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface MapleSyncedSettings {
+  reduceMotion: boolean | null;
+  performancePackChoice: string | null;
+  updatedAt: string | null;
+}
+
+export interface MapleAccountSnapshot {
+  signedIn: boolean;
+  websiteUrl: string;
+  accountId: string | null;
+  username: string | null;
+  minecraftUuid: string | null;
+  minecraftVerified: boolean;
+  verifiedBadge: boolean;
+  role: string | null;
+  discord: MapleDiscordLink;
+  entitlement: MapleEntitlement;
+  shardsBalance: number;
+  cosmetics: MapleCosmeticItem[];
+  syncedSettings: MapleSyncedSettings | null;
+  syncedAt: string | null;
+  message: string | null;
 }

@@ -184,19 +184,16 @@ button.chip:hover { border-color: var(--border-strong); color: var(--text); }
 .mini-spinner { width: 13px; height: 13px; }
 
 /* ---------------------------------------------------------------- dialogs and menus */
-.modal-backdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(8px); animation: fade 0.18s ease both; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(8px); animation: fade 0.18s ease both; }
 .modal { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 24px; overflow: auto; border-radius: var(--radius-lg); border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--shadow-lg), inset 0 1px 0 var(--glass-hi); backdrop-filter: blur(28px) saturate(150%); animation: pop-center 0.26s var(--ease) both; }
 .modal-title { font-size: 1.25rem; font-weight: 750; }
-.popover { position: absolute; z-index: 60; top: 62px; right: 16px; width: min(380px, calc(100% - 28px)); max-height: calc(100% - 80px); overflow: auto; border-radius: var(--radius); border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--shadow-lg); backdrop-filter: blur(28px) saturate(150%); animation: pop 0.2s var(--ease) both; }
+.popover { position: absolute; z-index: 40; top: 62px; right: 16px; width: min(380px, calc(100% - 28px)); max-height: calc(100% - 80px); overflow: auto; border-radius: var(--radius); border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--shadow-lg); backdrop-filter: blur(28px) saturate(150%); animation: pop 0.2s var(--ease) both; }
 .popover-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .popover-close:hover { color: var(--text); background: var(--raised); }
 .popover .card { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
 [data-tip] { position: relative; }
-[data-tip]::after { content: attr(data-tip); position: absolute; z-index: 110; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -3px); padding: 4px 9px; border-radius: 7px; background: var(--tooltip); color: var(--tooltip-text); font-size: 0.72rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--fast), transform var(--fast) var(--ease); }
+[data-tip]::after { content: attr(data-tip); position: absolute; z-index: 80; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -3px); padding: 4px 9px; border-radius: 7px; background: var(--tooltip); color: var(--tooltip-text); font-size: 0.72rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--fast), transform var(--fast) var(--ease); }
 [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.35s; }
-.bell .hdr-tool[data-tip]::after { left: auto; right: 0; transform: translateY(-3px); }
-.bell .hdr-tool[data-tip]:hover::after, .bell .hdr-tool[data-tip]:focus-visible::after { transform: translateY(0); }
-.bell .hdr-tool[aria-expanded="true"][data-tip]::after { opacity: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

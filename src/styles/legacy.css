@@ -863,8 +863,6 @@ input[type="text"], input[type="number"], select, textarea { border-radius: 8px;
 .toggle { width: 38px; height: 22px; }
 .toggle::after { width: 16px; height: 16px; top: 3px; left: 3px; }
 .toggle[aria-checked="true"]::after { transform: translateX(16px); }
-.packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
-.pack-list li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; background: var(--raised); }
 
 .browse { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
 .browse-filters { position: sticky; top: 0; display: flex; flex-direction: column; gap: 18px; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }

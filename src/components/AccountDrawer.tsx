@@ -48,7 +48,7 @@ export function AccountDrawer({
           </button>
         </header>
         <div className="acct-body">
-          <AccountPanel account={account} title="Minecraft Account" compact onManage={onManage} />
+          <AccountPanel account={account} title="Microsoft account" compact onManage={onManage} />
           <OfflineAccount />
         </div>
       </aside>

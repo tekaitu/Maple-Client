@@ -13,7 +13,7 @@ loom {
     accessWidenerPath = file("src/main/resources/cirrus_fabric.accesswidener")
 
     mods {
-        "cirrus_fabric" {
+        "maple_core" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -31,7 +31,7 @@ sourceSets {
 fabricApi {
     configureTests {
         createSourceSet = false
-        modId = "cirrus_fabric"
+        modId = "maple_core"
         enableGameTests = false
         enableClientGameTests = true
         eula = true

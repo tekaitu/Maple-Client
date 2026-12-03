@@ -1,12 +1,13 @@
 import type { PageId } from "../components/Navigation";
 import { AccountPanel } from "../components/AccountPanel";
 import { CharacterPreview } from "../components/CharacterPreview";
-import { PlayArrowIcon, PlusIcon, ShieldIcon, UserIcon, WarningIcon } from "../components/Icons";
+import { CheckIcon, PlayArrowIcon, PlusIcon, RefreshArrowIcon, ShieldIcon, SparkIcon, UserIcon, WarningIcon } from "../components/Icons";
 import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
-import { Badge, Card } from "../components/ui";
+import { api } from "../api/client";
+import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { formatUuid } from "../core/auth";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 
@@ -26,7 +27,7 @@ function ProfileCard({
   const character = appearance.appearance;
   return (
     <Card
-      title="Minecraft Account"
+      title="Minecraft profile"
       icon={<UserIcon />}
       description="The account Maple will start Minecraft with."
       action={<Badge tone="good">Active account</Badge>}
@@ -164,6 +165,182 @@ function SavedAccounts({ data }: { data: AppData }) {
   );
 }
 
+/** Authoritative Maple account: Maple+, Shards, cosmetics, Discord linking, and Minecraft badge verification. */
+function MapleEcosystemCard({ data }: { data: AppData }) {
+  const maple = data.maple;
+  const snap = maple?.snapshot;
+  const [code, setCode] = useState("");
+  const [showTx, setShowTx] = useState(false);
+
+  if (!maple) return null;
+
+  const submitCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return;
+    void maple.signIn(code.trim()).then(() => setCode(""));
+  };
+
+  return (
+    <Card
+      title="Maple Account & Ecosystem"
+      icon={<SparkIcon />}
+      description="Unified account synced with mapleclient.net for Maple+, Shards, cosmetics, Discord link, and verified badge."
+      action={
+        <Badge tone={snap?.signedIn ? "good" : "neutral"}>
+          {snap?.signedIn ? (snap.entitlement.maplePlus ? "Maple+" : "Connected") : "Not connected"}
+        </Badge>
+      }
+    >
+      {maple.error && (
+        <Banner tone="bad" title="Maple account notice">
+          {maple.error}
+        </Banner>
+      )}
+
+      {!snap?.signedIn ? (
+        <div className="maple-account-signin">
+          <p className="muted small">
+            Sign in on mapleclient.net and paste your launcher link code below. Ownership, Maple+, Shards, and
+            cosmetics are always verified securely by the Maple backend.
+          </p>
+          <form className="row" onSubmit={submitCode}>
+            <input
+              type="text"
+              aria-label="Maple launcher link code"
+              placeholder="Paste launcher link code from mapleclient.net"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+            <Button type="submit" variant="primary" size="md" loading={maple.busy} disabled={!code.trim()}>
+              Connect Maple account
+            </Button>
+            <Button type="button" variant="secondary" size="md" onClick={() => void api.openWebsite().catch(() => {})}>
+              Open mapleclient.net
+            </Button>
+          </form>
+        </div>
+      ) : (
+        <div className="maple-account-details">
+          <dl className="account-details">
+            <div>
+              <dt>Maple User</dt>
+              <dd>
+                <strong>{snap.username ?? snap.accountId ?? "Player"}</strong>
+                {snap.verifiedBadge && (
+                  <Badge tone="good">
+                    <CheckIcon /> Verified player
+                  </Badge>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Maple+</dt>
+              <dd>
+                {snap.entitlement.maplePlus
+                  ? `Active${snap.entitlement.expiresAt ? ` · expires ${snap.entitlement.expiresAt}` : ""}`
+                  : "Free tier"}
+              </dd>
+            </div>
+            <div>
+              <dt>Maple Shards</dt>
+              <dd>{snap.shardsBalance} Shards</dd>
+            </div>
+            <div>
+              <dt>Minecraft Verification</dt>
+              <dd>{snap.minecraftVerified ? "Verified Java Edition profile" : "Not verified yet"}</dd>
+            </div>
+            <div>
+              <dt>Discord Account</dt>
+              <dd>
+                {snap.discord.linked
+                  ? `Linked (${snap.discord.username ?? snap.discord.discordId ?? "Discord user"})`
+                  : "Not linked"}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="row">
+            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()}>
+              <RefreshArrowIcon /> Sync account
+            </Button>
+            {!snap.minecraftVerified && data.account.state.phase === "signedIn" && (
+              <Button type="button" variant="primary" size="sm" loading={maple.busy} onClick={() => void maple.verifyMinecraft()}>
+                Verify Microsoft account
+              </Button>
+            )}
+            {!snap.discord.linked && (
+              <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.startDiscordLink()}>
+                Link Discord
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={maple.busy}
+              onClick={() => {
+                const next = !showTx;
+                setShowTx(next);
+                if (next) void maple.loadTransactions();
+              }}
+            >
+              {showTx ? "Hide Shards history" : "Shards history"}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.syncSettings()}>
+              Sync settings
+            </Button>
+            <Button type="button" variant="ghost" size="sm" loading={maple.busy} onClick={() => void maple.signOut()}>
+              Disconnect
+            </Button>
+          </div>
+
+          {showTx && (
+            <div className="maple-transactions">
+              <p className="field-label">Recent Shards transactions</p>
+              {maple.transactions.length === 0 ? (
+                <p className="muted small">No Shards transactions recorded yet.</p>
+              ) : (
+                <ul className="muted small">
+                  {maple.transactions.slice(0, 10).map((t) => (
+                    <li key={t.id}>
+                      <strong>{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong> · {t.reason} ({t.createdAt})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {snap.cosmetics.length > 0 && (
+            <div className="maple-cosmetics">
+              <p className="field-label">Maple Cosmetics</p>
+              <ul className="account-list">
+                {snap.cosmetics.map((c) => (
+                  <li key={c.id} className={c.equipped ? "on" : ""}>
+                    <div className="account-list-text">
+                      <strong>{c.name}</strong>
+                      <span className="muted small">{c.kind}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant={c.equipped ? "secondary" : "primary"}
+                      size="sm"
+                      disabled={maple.busy}
+                      onClick={() => void maple.equipCosmetic(c.id, !c.equipped)}
+                    >
+                      {c.equipped ? "Unequip" : "Equip"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /** Microsoft sign-in, saved accounts, offline play guidance and credential handling. */
 export function AccountsPage({
   data,
@@ -211,8 +388,9 @@ export function AccountsPage({
               </div>
             </div>
           )}
+          <MapleEcosystemCard data={data} />
           <SavedAccounts data={data} />
-          <AccountPanel account={data.account} title="Minecraft Account" />
+          <AccountPanel account={data.account} />
         </div>
 
         <aside className="accounts-side" aria-label="Account information">

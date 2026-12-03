@@ -3,42 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Maple Client — Built for Maximum FPS</title>
-    <meta
-      name="description"
-      content="Maple Client — built for maximum FPS, clean HUD customization, and seamless support across all Minecraft versions."
-    />
+    <title>Maple Client</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="theme-color" content="#e25303" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-    <script>
-      try {
-        var params = new URLSearchParams(window.location.search);
-        var urlTheme = params.get("theme") || params.get("maple_theme");
-        var linked = window.localStorage.getItem("maple.themeLink") !== "off";
-        var saved = window.localStorage.getItem("unlimited.theme");
-        var webTheme = window.localStorage.getItem("maple_theme_v1");
-        var resolved = saved;
-        if ((urlTheme === "light" || urlTheme === "dark") && linked) {
-          resolved = urlTheme === "light" ? "light" : (window.localStorage.getItem("maple.darkThemeVariant") === "colorful" ? "colorful" : "classic");
-          window.localStorage.setItem("maple_theme_v1", urlTheme);
-          window.localStorage.setItem("unlimited.theme", resolved);
-        } else if (!resolved && linked && (webTheme === "light" || webTheme === "dark")) {
-          resolved = webTheme === "light" ? "light" : (window.localStorage.getItem("maple.darkThemeVariant") === "colorful" ? "colorful" : "classic");
-        }
-        if (resolved === "light") {
-          document.documentElement.dataset.theme = "light";
-          document.documentElement.classList.remove("dark");
-        } else {
-          document.documentElement.classList.add("dark");
-        }
-      } catch (e) {}
-    </script>
   </head>
   <body>
     <div id="root"><p class="boot">Starting Maple Client…</p></div>

@@ -8,14 +8,21 @@
 //! HTTPS on GitHub's own hosts, and a version is only offered when it is newer,
 //! so a stale or hostile answer cannot trigger a downgrade.
 
+use crate::cirrus_mod::{self, CoreCacheManifest};
 use reqwest::Url;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::Read;
+use std::path::Path;
 use std::time::Duration;
 
-/// Official releases only: the GitHub API and the pages its assets live on.
+/// Official releases only: Maple Client CDN/API first, plus GitHub public release endpoints.
+const MAPLE_LAUNCHER_FEED: Option<&str> = option_env!("MAPLE_RELEASE_FEED_URL");
+const MAPLE_CORE_MANIFEST: Option<&str> = option_env!("MAPLE_CORE_MANIFEST_URL");
 const API_URL: &str = "https://api.github.com/repos/tekaitu/Maple-Client/releases/latest";
 const ALLOWED_HOSTS: &[&str] = &[
+    "mapleclient.net",
+    "cdn.mapleclient.net",
+    "api.mapleclient.net",
     "api.github.com",
     "github.com",
     "objects.githubusercontent.com",
@@ -43,6 +50,33 @@ pub struct UpdateCheck {
     /// Why downloading can or cannot happen in this build.
     pub install_ready: bool,
     pub install_message: String,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct CoreManifestTarget {
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+    pub min_fabric_loader: Option<String>,
+    #[serde(default)]
+    pub file_name: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteCoreManifest {
+    pub targets: std::collections::HashMap<String, CoreManifestTarget>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CoreUpdateOutcome {
+    pub checked: bool,
+    pub updated: bool,
+    pub current_version: Option<String>,
+    pub latest_version: Option<String>,
+    pub message: String,
 }
 
 fn host_allowed(url: &Url) -> bool {
@@ -192,9 +226,119 @@ pub fn from_release_json(json: &str, current: &str) -> Result<UpdateCheck, Strin
     })
 }
 
-/// Ask GitHub for the newest release. Blocking; the caller runs it off the UI thread.
+/// Parse a Maple Core release manifest JSON document and select the target for `minecraft`.
+pub fn from_core_manifest_json(json: &str, minecraft: &str) -> Result<Option<CoreManifestTarget>, String> {
+    let manifest: RemoteCoreManifest =
+        serde_json::from_str(json).map_err(|e| format!("Maple Core manifest was not understood ({e})."))?;
+    Ok(manifest.targets.get(minecraft).cloned())
+}
+
+fn fetch_limited_bytes(client: &reqwest::blocking::Client, url: &Url, max_bytes: u64) -> Result<Vec<u8>, String> {
+    if !host_allowed(url) {
+        return Err("Refusing to download from an untrusted host.".to_string());
+    }
+    let response = client
+        .get(url.clone())
+        .send()
+        .map_err(|e| format!("Download failed: {e}"))?;
+    if !response.status().is_success() {
+        return Err(format!("Update server answered with status {}.", response.status().as_u16()));
+    }
+    let mut out = Vec::new();
+    response
+        .take(max_bytes)
+        .read_to_end(&mut out)
+        .map_err(|e| format!("Could not read update download: {e}"))?;
+    if out.is_empty() {
+        return Err("Update server sent an empty file.".to_string());
+    }
+    Ok(out)
+}
+
+/// Checks the configured Maple Core release manifest for a newer verified JAR for `minecraft`,
+/// downloads and verifies its SHA-256 + `fabric.mod.json`, and caches it atomically (preserving `.bak`).
+pub fn check_core_update(cache_dir: &Path, minecraft: &str) -> Result<CoreUpdateOutcome, String> {
+    let current_meta = cirrus_mod::resolve_source_bytes(Some(cache_dir), minecraft)?
+        .and_then(|bytes| cirrus_mod::inspect_core_bytes(&bytes).ok());
+    let current_version = current_meta.as_ref().map(|m| m.version.clone());
+
+    let Some(manifest_url_str) = MAPLE_CORE_MANIFEST.filter(|u| !u.trim().is_empty()) else {
+        return Ok(CoreUpdateOutcome {
+            checked: false,
+            updated: false,
+            current_version,
+            latest_version: None,
+            message: "Remote Core manifest is not configured in this build; using the built-in Maple Core."
+                .to_string(),
+        });
+    };
+
+    let manifest_url = Url::parse(manifest_url_str).map_err(|e| format!("Invalid Core manifest URL: {e}"))?;
+    if !host_allowed(&manifest_url) {
+        return Err("Core update manifest URL is not on an official Maple host.".to_string());
+    }
+
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .user_agent("MapleClient")
+        .build()
+        .map_err(|e| format!("Could not prepare Core update check: {e}"))?;
+
+    let manifest_bytes = fetch_limited_bytes(&client, &manifest_url, MAX_BODY_BYTES)?;
+    let manifest_text =
+        String::from_utf8(manifest_bytes).map_err(|_| "Core manifest was not valid UTF-8.".to_string())?;
+    let Some(target) = from_core_manifest_json(&manifest_text, minecraft)? else {
+        return Ok(CoreUpdateOutcome {
+            checked: true,
+            updated: false,
+            current_version,
+            latest_version: None,
+            message: format!("No remote Maple Core update published for Minecraft {minecraft}."),
+        });
+    };
+
+    if let Some(ref cur) = current_version {
+        if !is_newer(&target.version, cur) {
+            return Ok(CoreUpdateOutcome {
+                checked: true,
+                updated: false,
+                current_version,
+                latest_version: Some(target.version),
+                message: "Maple Core is already up to date.".to_string(),
+            });
+        }
+    }
+
+    let jar_url = Url::parse(&target.url).map_err(|e| format!("Invalid Core download URL: {e}"))?;
+    let jar_bytes = fetch_limited_bytes(&client, &jar_url, 16 * 1024 * 1024)?;
+    let cache_manifest = CoreCacheManifest {
+        version: target.version.clone(),
+        minecraft: minecraft.to_string(),
+        min_fabric_loader: target.min_fabric_loader.clone(),
+        sha256: target.sha256.clone(),
+        file_name: target
+            .file_name
+            .clone()
+            .unwrap_or_else(|| cirrus_mod::CORE_FILE_NAME.to_string()),
+        updated_at: "verified".to_string(),
+    };
+    cirrus_mod::write_cached_core(cache_dir, minecraft, &jar_bytes, &cache_manifest)?;
+
+    Ok(CoreUpdateOutcome {
+        checked: true,
+        updated: true,
+        current_version,
+        latest_version: Some(target.version.clone()),
+        message: format!("Maple Core updated to {} and verified.", target.version),
+    })
+}
+
+/// Ask Maple's configured release feed (or GitHub) for the newest release. Blocking; run off UI thread.
 pub fn check(current: &str) -> Result<UpdateCheck, String> {
-    let url = Url::parse(API_URL).map_err(|e| e.to_string())?;
+    let raw_url = MAPLE_LAUNCHER_FEED
+        .filter(|u| !u.trim().is_empty())
+        .unwrap_or(API_URL);
+    let url = Url::parse(raw_url).map_err(|e| e.to_string())?;
     if !host_allowed(&url) {
         return Err("The update address is not an official one.".to_string());
     }
@@ -207,12 +351,12 @@ pub fn check(current: &str) -> Result<UpdateCheck, String> {
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()
-        .map_err(|e| format!("Could not reach GitHub: {e}"))?;
+        .map_err(|e| format!("Could not reach update feed: {e}"))?;
     if !response.status().is_success() {
         return Err(match response.status().as_u16() {
             404 => "Maple has no published releases yet, so there is nothing to update to.".to_string(),
             403 => "GitHub is limiting update checks right now. Try again later.".to_string(),
-            code => format!("GitHub answered with status {code}."),
+            code => format!("Update server answered with status {code}."),
         });
     }
     let mut body = String::new();
@@ -221,7 +365,7 @@ pub fn check(current: &str) -> Result<UpdateCheck, String> {
         .read_to_string(&mut body)
         .map_err(|e| format!("Could not read the update answer: {e}"))?;
     if taken == 0 {
-        return Err("GitHub sent an empty answer.".to_string());
+        return Err("Update server sent an empty answer.".to_string());
     }
     from_release_json(&body, current)
 }

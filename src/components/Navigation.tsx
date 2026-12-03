@@ -192,6 +192,13 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
         </div>
       </div>
 
+      {/* The leaf sits in the middle of the strip, the way the site's own bar is laid out. */}
+      <div className="hdr-center" data-tauri-drag-region>
+        <span className="hdr-mark" aria-hidden="true">
+          <LogoMark size={26} />
+        </span>
+      </div>
+
       <div className="hdr-right" data-tauri-drag-region>
         <NotificationBell />
         <button
@@ -200,14 +207,12 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           title={subscribed ? "Maple+ is active" : "Subscribe on mapleclient.net"}
           onClick={() => void api.openWebsite().catch(() => {})}
         >
-          <img
-            src="/assets/aistudio/image_7_592b277a.png"
-            alt=""
-            width={18}
-            height={18}
-            className="hdr-subscribe-icon"
-            aria-hidden="true"
-          />
+          {/* The owner's own leaf, with the Maple+ plus, so the pill wears the
+              brand mark instead of a redrawn icon. */}
+          <span className="hdr-plus" aria-hidden="true">
+            <LogoMark size={17} />
+            <span className="hdr-plus-add">+</span>
+          </span>
           <span>{subscribed ? "Maple+" : "Subscribe"}</span>
         </button>
         <button
@@ -219,9 +224,12 @@ export function Header({ onAccount, onOpenAccount, accountOpen, player }: Header
           onClick={onAccount}
         >
           <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={32} />
+          <span className="hdr-account-mark" aria-hidden="true">
+            <LogoMark size={17} />
+          </span>
           <span className="hdr-account-text">
-            <small>{player?.offline ? "Offline" : "Minecraft Account"}</small>
-            <strong>{player ? player.name : "Sign in with Microsoft"}</strong>
+            <strong>{player ? player.name : "Sign in"}</strong>
+            {player?.offline && <small>Offline</small>}
           </span>
           <ChevronDownIcon />
         </button>

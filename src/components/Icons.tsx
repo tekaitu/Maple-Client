@@ -4,7 +4,7 @@ const common = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.85,
+  strokeWidth: 1.8,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   "aria-hidden": true,
@@ -14,8 +14,8 @@ const common = {
 export function HomeIcon() {
   return (
     <svg {...common}>
-      <path d="M3.5 11.2 12 4.2l8.5 7" />
-      <path d="M5.5 9.8v9.2a1.2 1.2 0 0 0 1.2 1.2h3.6v-5a1.7 1.7 0 0 1 3.4 0v5h3.6a1.2 1.2 0 0 0 1.2-1.2V9.8" />
+      <path d="M3 11.5 12 4l9 7.5" />
+      <path d="M5.5 10v9.5h13V10" />
     </svg>
   );
 }
@@ -23,9 +23,9 @@ export function HomeIcon() {
 export function SettingsIcon() {
   return (
     <svg {...common} className="ico ico-settings">
-      <path d="M4 7.5h8.5M17 7.5H20M4 16.5h3M11.5 16.5H20" />
-      <circle cx="14.75" cy="7.5" r="2.25" />
-      <circle cx="9.25" cy="16.5" r="2.25" />
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
     </svg>
   );
 }
@@ -33,7 +33,7 @@ export function SettingsIcon() {
 export function DiagnosticsIcon() {
   return (
     <svg {...common}>
-      <path d="M3 12h3.8l2.4-6.2 4 12.4 2.6-6.2H21" />
+      <path d="M3 12h4l2.5-6 4 12 2.5-6H21" />
     </svg>
   );
 }
@@ -41,8 +41,8 @@ export function DiagnosticsIcon() {
 export function MemoryIcon() {
   return (
     <svg {...common}>
-      <rect x="3.5" y="6.5" width="17" height="10" rx="2" />
-      <path d="M7.5 6.5v10M12 6.5v10M16.5 6.5v10M6 19.5v-3M10 19.5v-3M14 19.5v-3M18 19.5v-3" />
+      <rect x="3" y="7" width="18" height="10" rx="2" />
+      <path d="M7 7v10M11 7v10M15 7v10M5 20v-3M19 20v-3" />
     </svg>
   );
 }
@@ -51,7 +51,7 @@ export function JavaIcon() {
   return (
     <svg {...common}>
       <path d="M5 10h11v4a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-4Z" />
-      <path d="M16 11h1.8a2 2 0 0 1 0 4H16M8.5 3.2c1 1.1-.8 2 0 3.3M12.5 3.2c1 1.1-.8 2 0 3.3" />
+      <path d="M16 11h1.5a2 2 0 0 1 0 4H16M8 3c1 1.2-1 2 0 3.5M12 3c1 1.2-1 2 0 3.5" />
     </svg>
   );
 }
@@ -59,16 +59,16 @@ export function JavaIcon() {
 export function FolderIcon() {
   return (
     <svg {...common}>
-      <path d="M3 7.5A1.8 1.8 0 0 1 4.8 5.7h4.7l2 2.3h7.7A1.8 1.8 0 0 1 21 9.8v8.4a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 18.2V7.5Z" />
+      <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2.5h7.5A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V7.5Z" />
     </svg>
   );
 }
 
 export function UserIcon() {
   return (
-    <svg {...common} className="ico ico-user">
-      <circle cx="12" cy="8.2" r="3.4" />
-      <path d="M5 19.5c1-3.3 3.6-5 7-5s6 1.7 7 5" />
+    <svg {...common}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c.8-3.6 3.4-5.5 7-5.5s6.2 1.9 7 5.5" />
     </svg>
   );
 }
@@ -77,9 +77,9 @@ export function PaletteIcon() {
   return (
     <svg {...common}>
       <path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.2-1-1.4-1-2.7 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3Z" />
-      <circle cx="7.5" cy="11" r="1" fill="currentColor" stroke="none" />
-      <circle cx="10.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="8" r="1" fill="currentColor" stroke="none" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10.5" cy="7.5" r="1" />
+      <circle cx="15" cy="8" r="1" />
     </svg>
   );
 }
@@ -87,7 +87,7 @@ export function PaletteIcon() {
 export function PlayIcon() {
   return (
     <svg {...common}>
-      <path d="M7.5 5.2v13.6L19 12 7.5 5.2Z" fill="currentColor" />
+      <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" />
     </svg>
   );
 }
@@ -122,7 +122,7 @@ export function UsersIcon() {
 export function CloseIcon() {
   return (
     <svg {...common}>
-      <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+      <path d="M6 6l12 12M18 6 6 18" />
     </svg>
   );
 }
@@ -138,10 +138,10 @@ export function ModsIcon() {
 export function LibraryIcon() {
   return (
     <svg {...common}>
-      <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
-      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
-      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
-      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
     </svg>
   );
 }
@@ -150,36 +150,7 @@ export function CompassIcon() {
   return (
     <svg {...common}>
       <circle cx="12" cy="12" r="8.5" />
-      <path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z" />
-    </svg>
-  );
-}
-
-export function EyeIcon() {
-  return (
-    <svg {...common}>
-      <path d="M2.5 12s3.6-6.2 9.5-6.2S21.5 12 21.5 12s-3.6 6.2-9.5 6.2S2.5 12 2.5 12Z" />
-      <circle cx="12" cy="12" r="2.6" />
-    </svg>
-  );
-}
-
-export function SlidersIcon() {
-  return (
-    <svg {...common}>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-      <circle cx="9" cy="6" r="2" fill="var(--surface-solid, #141418)" />
-      <circle cx="15" cy="12" r="2" fill="var(--surface-solid, #141418)" />
-      <circle cx="10" cy="18" r="2" fill="var(--surface-solid, #141418)" />
-    </svg>
-  );
-}
-
-export function MonitorIcon() {
-  return (
-    <svg {...common}>
-      <rect x="3" y="4.5" width="18" height="12" rx="2" />
-      <path d="M8.5 19.5h7M12 16.5v3" />
+      <path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" />
     </svg>
   );
 }
@@ -473,30 +444,27 @@ export function TerminalIcon() {
 
 export function BellIcon() {
   return (
-    <svg {...common} className="ico ico-bell">
-      <path d="M12 2.5v1.2" />
-      <path d="M17.8 9.2a5.8 5.8 0 0 0-11.6 0c0 4.5-1.9 6.3-1.9 6.3h15.4s-1.9-1.8-1.9-6.3Z" />
-      <path d="M9.8 18.8a2.3 2.3 0 0 0 4.4 0" />
+    <svg {...common}>
+      <path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15L6 16.5Z" />
+      <path d="M10 21a2.2 2.2 0 0 0 4 0" />
     </svg>
   );
 }
 
 export function ChevronDownIcon() {
   return (
-    <svg {...common} className="ico ico-chevron">
-      <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
+    <svg {...common}>
+      <path d="m6 9.5 6 6 6-6" />
     </svg>
   );
 }
 
 export function ServerIcon() {
   return (
-    <svg {...common} className="ico ico-server">
-      <rect x="3.5" y="4" width="17" height="6.5" rx="2" />
-      <rect x="3.5" y="13.5" width="17" height="6.5" rx="2" />
-      <circle cx="7.5" cy="7.25" r="0.8" fill="currentColor" stroke="none" />
-      <circle cx="7.5" cy="16.75" r="0.8" fill="currentColor" stroke="none" />
-      <path d="M14.5 7.25h2.5M14.5 16.75h2.5" />
+    <svg {...common}>
+      <rect x="3.5" y="4" width="17" height="6.5" rx="1.8" />
+      <rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8" />
+      <path d="M7.5 7.25h.01M7.5 16.75h.01" />
     </svg>
   );
 }
@@ -589,15 +557,6 @@ export function NewsIcon() {
       <path d="M4 5h12v14H5.5A1.5 1.5 0 0 1 4 17.5V5Z" />
       <path d="M16 9h3a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2" />
       <path d="M7 8.5h6M7 12h6M7 15.5h4" />
-    </svg>
-  );
-}
-
-export function EditIcon() {
-  return (
-    <svg {...common}>
-      <path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6" />
-      <path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5Z" />
     </svg>
   );
 }

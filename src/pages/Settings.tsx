@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { SettingsState, UpdateCheck } from "../api/types";
+import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
@@ -14,13 +13,13 @@ import {
   JavaIcon,
   KeyboardIcon,
   MemoryIcon,
-  MonitorIcon,
   PaletteIcon,
   PlusIcon,
   RefreshArrowIcon,
   RocketIcon,
   SettingsIcon,
-  SlidersIcon,
+  ShieldIcon,
+  TrashIcon,
   UserIcon,
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
@@ -45,7 +44,7 @@ import {
   type Settings,
   type SettingsErrors,
 } from "../core/settings";
-import { WELCOME_THEMES, getTheme, setTheme, subscribeTheme } from "../core/theme";
+import { THEMES, getTheme, setTheme } from "../core/theme";
 import { readAutoUpdateCheck, writeAutoUpdateCheck } from "../core/updates";
 import { insideTauri, setNativeFrame, useNativeFrame } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
@@ -172,21 +171,15 @@ function SettingsForm({
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
   const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
-  const [ramModalOpen, setRamModalOpen] = useState(false);
-  const [ramModalVal, setRamModalVal] = useState(saved.memoryMb);
-  const [windowModalOpen, setWindowModalOpen] = useState(false);
-  const [winModalSize, setWinModalSize] = useState({ width: saved.windowWidth, height: saved.windowHeight });
-  const [jvmModalOpen, setJvmModalOpen] = useState(false);
-  const [jvmModalArgs, setJvmModalArgs] = useState(saved.jvmArgs);
-
-  useEffect(() => {
-    return subscribeTheme(() => {
-      setLook({ theme: getTheme() });
-    });
-  }, []);
   // Whether a Discord client is actually reachable, so the panel never claims a
   // connection that is not there.
   const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
+  const [coreStatus, setCoreStatus] = useState<CoreStatus | null>(null);
+  const [coreUpdate, setCoreUpdate] = useState<CoreUpdateOutcome | null>(null);
+  const [coreBusy, setCoreBusy] = useState(false);
+  const [perfStatus, setPerfStatus] = useState<PerfPackStatus | null>(null);
+  const [perfBusy, setPerfBusy] = useState(false);
+  const [perfNotice, setPerfNotice] = useState<{ tone: Tone; text: string } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -205,6 +198,31 @@ function SettingsForm({
     };
   }, []);
 
+  const mcVer = data.selection.version;
+  const mcLoader = data.selection.loader;
+  const instId = data.selection.instance?.id;
+
+  useEffect(() => {
+    let alive = true;
+    if (typeof api.mapleCoreStatus === "function" && mcLoader === "fabric") {
+      void api
+        .mapleCoreStatus(mcVer, instId)
+        .then((s) => alive && setCoreStatus(s))
+        .catch(() => alive && setCoreStatus(null));
+    } else {
+      setCoreStatus(null);
+    }
+    if (typeof api.perfPackStatus === "function") {
+      void api
+        .perfPackStatus(mcVer, mcLoader, instId, requiredJava(mcVer))
+        .then((s) => alive && setPerfStatus(s))
+        .catch(() => alive && setPerfStatus(null));
+    }
+    return () => {
+      alive = false;
+    };
+  }, [mcVer, mcLoader, instId]);
+
   // After a successful save or reset the backend hands back a new settings object.
   useEffect(() => {
     setDraft(state.settings);
@@ -212,6 +230,8 @@ function SettingsForm({
   }, [state.settings]);
 
   const dirty = !settingsEqual(normalizeDraft(draft), saved);
+  const detected =
+    data.java.status === "ready" ? data.java.data.analyses.filter((a) => a.status === "compatible") : [];
 
   function edit(patch: Partial<Settings>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -269,6 +289,77 @@ function SettingsForm({
       setJavaTest({ status: "done", result: analyzeJava(await api.inspectJava(path)) });
     } catch (e) {
       setJavaTest({ status: "error", message: errorMessage(e) });
+    }
+  }
+
+  async function savePerfChoice(choice: PerfPackChoice) {
+    const next = normalizeDraft({ ...draft, performancePackChoice: choice });
+    setDraft(next);
+    const outcome = await api.saveSettings(next);
+    if (outcome.ok && outcome.state) {
+      data.applySettings(outcome.state);
+    }
+  }
+
+  async function handleInstallPerfPack() {
+    setPerfBusy(true);
+    setPerfNotice(null);
+    try {
+      await savePerfChoice("accepted");
+      const res = await api.installPerfPack(mcVer, mcLoader, instId, requiredJava(mcVer));
+      setPerfStatus(res.status);
+      data.reloadInstances();
+      setPerfNotice({ tone: res.failed.length > 0 ? "warn" : "good", text: res.message });
+    } catch (e) {
+      setPerfNotice({ tone: "bad", text: errorMessage(e) });
+    } finally {
+      setPerfBusy(false);
+    }
+  }
+
+  async function handleRemovePerfPack() {
+    setPerfBusy(true);
+    setPerfNotice(null);
+    try {
+      await savePerfChoice("declined");
+      const res = await api.removePerfPack(mcVer, mcLoader, instId, requiredJava(mcVer));
+      setPerfStatus(res.status);
+      data.reloadInstances();
+      setPerfNotice({ tone: "good", text: res.message });
+    } catch (e) {
+      setPerfNotice({ tone: "bad", text: errorMessage(e) });
+    } finally {
+      setPerfBusy(false);
+    }
+  }
+
+  async function handleRepairCore() {
+    if (typeof api.repairMapleCore !== "function") return;
+    setCoreBusy(true);
+    setCoreUpdate(null);
+    try {
+      const next = await api.repairMapleCore(mcVer, instId);
+      setCoreStatus(next);
+    } catch (e) {
+      setNotice({ tone: "bad", text: `Could not repair Maple Core: ${errorMessage(e)}` });
+    } finally {
+      setCoreBusy(false);
+    }
+  }
+
+  async function handleCheckCoreUpdate() {
+    if (typeof api.checkCoreUpdate !== "function") return;
+    setCoreBusy(true);
+    try {
+      const outcome = await api.checkCoreUpdate(mcVer);
+      setCoreUpdate(outcome);
+      if (outcome.updated && typeof api.mapleCoreStatus === "function" && mcLoader === "fabric") {
+        setCoreStatus(await api.mapleCoreStatus(mcVer, instId));
+      }
+    } catch (e) {
+      setNotice({ tone: "bad", text: `Could not check Maple Core updates: ${errorMessage(e)}` });
+    } finally {
+      setCoreBusy(false);
     }
   }
 
@@ -366,13 +457,13 @@ function SettingsForm({
           )}
           {tab === "appearance" && (
             <>
-      <Card id="sec-interface" title="Appearance" icon={<PaletteIcon />} description="Syncs with the Maple website by default, or pick Classic or Colorful.">
+      <Card id="sec-interface" title="Appearance" icon={<PaletteIcon />} description="Applied at once.">
         <div className="field">
           <span id="theme-label" className="field-label">
             Theme
           </span>
           <div className="theme-grid" role="radiogroup" aria-labelledby="theme-label">
-            {WELCOME_THEMES.map((t) => (
+            {THEMES.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -424,6 +515,94 @@ function SettingsForm({
           )}
           {tab === "performance" && (
             <>
+      <Card
+        id="sec-perf-pack"
+        title="Performance modpack"
+        tone="green"
+        icon={<CpuIcon />}
+        description="Optional Fabric optimization mods (Sodium, Lithium, FerriteCore) matched to your Minecraft, Fabric Loader, and Java versions."
+        action={
+          <Badge tone={draft.performancePackChoice === "accepted" ? "good" : draft.performancePackChoice === "declined" ? "neutral" : "warn"}>
+            {draft.performancePackChoice === "accepted"
+              ? "Enabled"
+              : draft.performancePackChoice === "declined"
+                ? "Opted out"
+                : "Ask on launch"}
+          </Badge>
+        }
+      >
+        <div className="field">
+          <span id="perf-pack-choice-label" className="field-label">
+            First-launch behavior
+          </span>
+          <div className="seg" role="radiogroup" aria-labelledby="perf-pack-choice-label">
+            {(
+              [
+                { id: "unset", label: "Ask before launch" },
+                { id: "accepted", label: "Use performance pack" },
+                { id: "declined", label: "No performance pack" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={(draft.performancePackChoice ?? "unset") === opt.id}
+                className={(draft.performancePackChoice ?? "unset") === opt.id ? "seg-on" : ""}
+                onClick={() => edit({ performancePackChoice: opt.id })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {perfStatus && (
+          <div className="perf-pack-summary">
+            <p className="muted small">
+              Environment: <strong>Minecraft {perfStatus.minecraft}</strong> ({perfStatus.fabric ? "Fabric" : "Vanilla"}
+              {perfStatus.loaderVersion ? ` ${perfStatus.loaderVersion}` : ""})
+              {perfStatus.javaMajor ? ` · Java ${perfStatus.javaMajor}` : ""}
+            </p>
+            <p className="muted small">{perfStatus.message}</p>
+            {perfStatus.managedMods.length > 0 && (
+              <ul className="muted small">
+                {perfStatus.managedMods.map((m) => (
+                  <li key={m.fileName}>
+                    <strong>{m.name}</strong> ({m.versionNumber}) · <code>{m.fileName}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {perfNotice && (
+          <Banner tone={perfNotice.tone} title={perfNotice.text} />
+        )}
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={perfBusy || mcLoader !== "fabric"}
+            onClick={() => void handleInstallPerfPack()}
+          >
+            <DownloadIcon />
+            {perfBusy ? "Working…" : perfStatus && perfStatus.installedCount > 0 ? "Update / Reinstall performance mods" : "Install performance mods"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={perfBusy || !perfStatus || perfStatus.installedCount === 0}
+            onClick={() => void handleRemovePerfPack()}
+          >
+            <TrashIcon />
+            Remove optional performance mods
+          </button>
+        </div>
+        <p className="muted small">
+          Only verified optional performance mods tracked by Maple are touched. Built-in Maple Core and your other mods
+          are never removed.
+        </p>
+      </Card>
       <Card id="sec-java" title="Java" tone="amber" icon={<JavaIcon />} description="What is installed, what this Minecraft version needs, and which runtime starts it.">
         <Field
           id="java-path"
@@ -442,6 +621,18 @@ function SettingsForm({
         </Field>
 
         <div className="row">
+          {detected.length > 0 && (
+            <Select
+              className="java-pick"
+              ariaLabel="Pick a detected Java"
+              value=""
+              options={[
+                { value: "", label: "Choose a detected Java…" },
+                ...detected.map((a) => ({ value: a.path, label: javaTitle(a), note: a.path })),
+              ]}
+              onChange={(next) => next && edit({ javaPath: next })}
+            />
+          )}
           <button
             type="button"
             className="btn"
@@ -544,31 +735,6 @@ function SettingsForm({
             onChange={(e) => edit({ jvmArgs: e.target.value })}
           />
         </Field>
-        <div className="row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setJvmModalArgs(draft.jvmArgs);
-              setJvmModalOpen(true);
-            }}
-          >
-            <SlidersIcon />
-            Configure JVM flags…
-          </button>
-        </div>
-      </Card>
-      <Card title="Performance mods" tone="cyan" icon={<RocketIcon />} description="More FPS comes mostly from mods, not from launcher settings.">
-        <p className="muted small">
-          The Mods page can install a ready-made performance pack (Sodium, Lithium and others) in one click. It needs
-          Fabric.
-        </p>
-        <div className="row">
-          <button type="button" className="btn" onClick={() => onNavigate("mods")}>
-            <CubeIcon />
-            Open Mods
-          </button>
-        </div>
       </Card>
             </>
           )}
@@ -607,6 +773,74 @@ function SettingsForm({
           Fabric is the mod loader. Vanilla is the plain game and cannot load mods. Each version and loader keeps its own
           worlds and mods.
         </p>
+      </Card>
+      <Card
+        id="sec-maple-core"
+        title="Maple Core (Built-In)"
+        tone="blue"
+        icon={<ShieldIcon />}
+        description="Mandatory internal mod providing Maple's in-game HUD, menu, and account integration."
+        action={
+          <Badge tone={coreStatus?.status === "ready" ? "good" : coreStatus?.status === "incompatible" ? "bad" : "warn"}>
+            {mcLoader !== "fabric"
+              ? "Fabric only"
+              : coreStatus?.status === "ready"
+                ? "Verified"
+                : coreStatus?.status === "incompatible"
+                  ? "Incompatible"
+                  : coreStatus?.status === "notBundled"
+                    ? "Dev build"
+                    : "Needs repair"}
+          </Badge>
+        }
+      >
+        <p className="muted small">
+          Maple Core is built into Maple Client, verified automatically before launching Fabric, and protected from
+          accidental disabling or removal in the third-party Mods manager.
+        </p>
+        {coreStatus && (
+          <dl className="config-list">
+            <div>
+              <dt>Component ID</dt>
+              <dd><code>{coreStatus.modId ?? "maple_core"}</code></dd>
+            </div>
+            <div>
+              <dt>Version</dt>
+              <dd>{coreStatus.version ?? "Bundled"}{coreStatus.minecraftRange ? ` (${coreStatus.minecraftRange})` : ""}</dd>
+            </div>
+            <div>
+              <dt>Fabric API</dt>
+              <dd>{coreStatus.fabricApiPresent ? "Installed & active" : "Will restore automatically before launch"}</dd>
+            </div>
+            {coreStatus.sha256 && (
+              <div>
+                <dt>Integrity SHA-256</dt>
+                <dd><code>{coreStatus.sha256.slice(0, 16)}…</code></dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {coreUpdate && <p className="muted small">{coreUpdate.message}</p>}
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            disabled={coreBusy || mcLoader !== "fabric"}
+            onClick={() => void handleRepairCore()}
+          >
+            <RefreshArrowIcon />
+            {coreBusy ? "Verifying…" : "Verify / Repair Maple Core"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={coreBusy}
+            onClick={() => void handleCheckCoreUpdate()}
+          >
+            <DownloadIcon />
+            Check Core update
+          </button>
+        </div>
       </Card>
       <Card title="Why no OptiFine?" icon={<InfoIcon />} description="Short answer: it cannot be downloaded automatically.">
         <p className="muted small">
@@ -663,19 +897,6 @@ function SettingsForm({
                   Use {mb / 1024} GB
                 </button>
               ))}
-          </div>
-          <div className="row" style={{ marginTop: 8 }}>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setRamModalVal(clampMemory(draft.memoryMb, limits));
-                setRamModalOpen(true);
-              }}
-            >
-              <SlidersIcon />
-              Open RAM configurator…
-            </button>
           </div>
         </Field>
       </Card>
@@ -747,6 +968,18 @@ function SettingsForm({
           </p>
         </div>
       </Card>
+      <Card title="Java for launching" icon={<JavaIcon />} description="Which Java starts the game.">
+        <p className="muted small">
+          Maple finds Java 21 automatically and can install it for you. To pick one yourself or test a path, open
+          Performance.
+        </p>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => setTab("performance")}>
+            <CpuIcon />
+            Open Performance
+          </button>
+        </div>
+      </Card>
       <Card title="Game window" icon={<RocketIcon />} description="The size Minecraft opens at.">
         <div className="resolution-row">
           <Field id="window-width" label="Window width" error={errors.windowWidth}>
@@ -777,22 +1010,6 @@ function SettingsForm({
           </Field>
         </div>
         <p className="muted small">Passed to Minecraft as --width and --height. Press F11 in game for fullscreen.</p>
-        <div className="row">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              setWinModalSize({
-                width: Number.isFinite(draft.windowWidth) ? draft.windowWidth : 1280,
-                height: Number.isFinite(draft.windowHeight) ? draft.windowHeight : 720,
-              });
-              setWindowModalOpen(true);
-            }}
-          >
-            <MonitorIcon />
-            Window size presets…
-          </button>
-        </div>
       </Card>
             </>
           )}
@@ -828,6 +1045,27 @@ function SettingsForm({
           Sign-ins are kept in Windows Credential Manager, one entry per account. No token is ever written to the
           settings file or shown here.
         </p>
+      </Card>
+      <Card
+        title="Unified Maple account"
+        icon={<ShieldIcon />}
+        description="Synchronizes Maple+, Shards, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
+        action={
+          <Badge tone={data.maple?.snapshot?.signedIn ? "good" : "neutral"}>
+            {data.maple?.snapshot?.signedIn ? "Connected" : "Not linked"}
+          </Badge>
+        }
+      >
+        <p className="muted small">
+          {data.maple?.snapshot?.signedIn
+            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"} · ${data.maple.snapshot.shardsBalance} Shards.`
+            : "Link your Maple account on the Accounts page to sync entitlements, cosmetics, and verified player badges into Minecraft."}
+        </p>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => onNavigate("accounts")}>
+            Open Maple account
+          </button>
+        </div>
       </Card>
             </>
           )}
@@ -996,307 +1234,6 @@ function SettingsForm({
         </button>
         {dirty && <span className="unsaved small">Unsaved changes</span>}
       </div>
-
-      {ramModalOpen && createPortal(
-        <div className="modal-backdrop" role="presentation" onClick={() => setRamModalOpen(false)}>
-          <div
-            className="modal settings-adj-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ram-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="settings-adj-head">
-              <h2 id="ram-modal-title">RAM allocation</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Close RAM configurator"
-                onClick={() => setRamModalOpen(false)}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="settings-adj-body">
-              <div className="ram-meter-wrap">
-                <div className="ram-meter-head">
-                  <strong>{formatMemory(ramModalVal)} allocated to Minecraft</strong>
-                  <span className="muted small">of {formatMemory(state.totalRamMb)} installed</span>
-                </div>
-                <div className="ram-meter-track" aria-hidden="true">
-                  <div
-                    className="ram-meter-fill"
-                    style={{
-                      width: `${Math.min(100, Math.max(4, Math.round((ramModalVal / Math.max(1, state.totalRamMb)) * 100)))}%`,
-                    }}
-                  />
-                </div>
-                <span className="muted small">
-                  {ramModalVal <= 4096
-                    ? "Great for vanilla, PvP, and light optimization mods."
-                    : ramModalVal <= 6144
-                      ? "Balanced allocation for larger Fabric modpacks and shaders."
-                      : "High allocation for heavy modpacks — keep enough RAM free for your OS."}
-                </span>
-              </div>
-
-              <div className="adj-presets" role="group" aria-label="RAM preset options">
-                {[
-                  { mb: 2048, label: "2 GB", desc: "Light / Vanilla" },
-                  { mb: 4096, label: "4 GB", desc: "Recommended" },
-                  { mb: 6144, label: "6 GB", desc: "Modpacks" },
-                  { mb: 8192, label: "8 GB", desc: "Heavy Shaders" },
-                ]
-                  .filter((p) => p.mb >= limits.min && p.mb <= limits.max)
-                  .map((p) => (
-                    <button
-                      key={p.mb}
-                      type="button"
-                      className={`adj-preset-card ${ramModalVal === p.mb ? "is-on" : ""}`}
-                      onClick={() => setRamModalVal(p.mb)}
-                    >
-                      <strong>{p.label}</strong>
-                      <small>{p.desc}</small>
-                    </button>
-                  ))}
-              </div>
-
-              <div className="memory-row">
-                <input
-                  type="range"
-                  aria-label="Modal memory slider"
-                  min={limits.min}
-                  max={limits.max}
-                  step={MEMORY_STEP_MB}
-                  value={clampMemory(ramModalVal, limits)}
-                  onChange={(e) => setRamModalVal(Number(e.target.value))}
-                />
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  aria-label="Modal memory in MB"
-                  min={limits.min}
-                  max={limits.max}
-                  step={MEMORY_STEP_MB}
-                  value={ramModalVal}
-                  onChange={(e) => setRamModalVal(Number(e.target.value) || limits.min)}
-                />
-                <span className="muted">MB</span>
-              </div>
-            </div>
-            <div className="settings-adj-foot">
-              <button type="button" className="btn" onClick={() => setRamModalOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  edit({ memoryMb: clampMemory(ramModalVal, limits) });
-                  setRamModalOpen(false);
-                }}
-              >
-                Apply RAM
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
-
-      {windowModalOpen && createPortal(
-        <div className="modal-backdrop" role="presentation" onClick={() => setWindowModalOpen(false)}>
-          <div
-            className="modal settings-adj-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="window-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="settings-adj-head">
-              <h2 id="window-modal-title">Game window resolution</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Close window resolution configurator"
-                onClick={() => setWindowModalOpen(false)}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="settings-adj-body">
-              <div className="res-preview-stage" aria-hidden="true">
-                {(() => {
-                  const safeW = Math.max(640, Math.min(7680, winModalSize.width || 1280));
-                  const safeH = Math.max(480, Math.min(7680, winModalSize.height || 720));
-                  const scale = Math.min(180 / safeW, 106 / safeH);
-                  return (
-                    <div
-                      className="res-preview-frame"
-                      style={{
-                        width: Math.max(64, Math.round(safeW * scale)),
-                        height: Math.max(44, Math.round(safeH * scale)),
-                      }}
-                    >
-                      <span>
-                        {safeW} × {safeH}
-                      </span>
-                    </div>
-                  );
-                })()}
-              </div>
-
-              <div className="adj-presets" role="group" aria-label="Resolution preset options">
-                {[
-                  { width: 854, height: 480, label: "854 × 480", desc: "Classic" },
-                  { width: 1280, height: 720, label: "1280 × 720", desc: "720p HD" },
-                  { width: 1600, height: 900, label: "1600 × 900", desc: "900p" },
-                  { width: 1920, height: 1080, label: "1920 × 1080", desc: "1080p FHD" },
-                  { width: 2560, height: 1440, label: "2560 × 1440", desc: "1440p QHD" },
-                ].map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    className={`adj-preset-card ${
-                      winModalSize.width === preset.width && winModalSize.height === preset.height ? "is-on" : ""
-                    }`}
-                    onClick={() => setWinModalSize({ width: preset.width, height: preset.height })}
-                  >
-                    <strong>{preset.label}</strong>
-                    <small>{preset.desc}</small>
-                  </button>
-                ))}
-              </div>
-
-              <div className="resolution-row">
-                <div className="field">
-                  <label htmlFor="modal-win-width">Custom width</label>
-                  <input
-                    id="modal-win-width"
-                    type="number"
-                    inputMode="numeric"
-                    min={640}
-                    max={7680}
-                    value={winModalSize.width}
-                    onChange={(e) => setWinModalSize((s) => ({ ...s, width: Number(e.target.value) || 640 }))}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="modal-win-height">Custom height</label>
-                  <input
-                    id="modal-win-height"
-                    type="number"
-                    inputMode="numeric"
-                    min={480}
-                    max={7680}
-                    value={winModalSize.height}
-                    onChange={(e) => setWinModalSize((s) => ({ ...s, height: Number(e.target.value) || 480 }))}
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="settings-adj-foot">
-              <button type="button" className="btn" onClick={() => setWindowModalOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  edit({ windowWidth: winModalSize.width, windowHeight: winModalSize.height });
-                  setWindowModalOpen(false);
-                }}
-              >
-                Apply resolution
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
-
-      {jvmModalOpen && createPortal(
-        <div className="modal-backdrop" role="presentation" onClick={() => setJvmModalOpen(false)}>
-          <div
-            className="modal settings-adj-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="jvm-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="settings-adj-head">
-              <h2 id="jvm-modal-title">JVM performance flags</h2>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Close JVM configurator"
-                onClick={() => setJvmModalOpen(false)}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="settings-adj-body">
-              <div className="jvm-flag-list">
-                {[
-                  { flag: "-XX:+UseG1GC", note: "Low-pause garbage collector (recommended for Minecraft)" },
-                  { flag: "-XX:+ParallelRefProcEnabled", note: "Parallel reference processing across CPU threads" },
-                  { flag: "-XX:+UnlockExperimentalVMOptions", note: "Unlocks G1 tuning flags on modern Java builds" },
-                  { flag: "-XX:+DisableExplicitGC", note: "Prevents mods from triggering full stop-the-world GC pauses" },
-                ].map((item) => {
-                  const tokens = jvmModalArgs.split(/\s+/).filter(Boolean);
-                  const active = tokens.includes(item.flag);
-                  return (
-                    <label key={item.flag} className="jvm-flag-item">
-                      <div>
-                        <code>{item.flag}</code>
-                        <div className="muted small">{item.note}</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="toggle"
-                        checked={active}
-                        onChange={(e) => {
-                          const next = e.target.checked
-                            ? Array.from(new Set([...tokens, item.flag]))
-                            : tokens.filter((t) => t !== item.flag);
-                          setJvmModalArgs(next.join(" "));
-                        }}
-                      />
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className="field">
-                <label htmlFor="modal-jvm-raw">Combined JVM flags</label>
-                <input
-                  id="modal-jvm-raw"
-                  type="text"
-                  value={jvmModalArgs}
-                  placeholder="-XX:+UseG1GC"
-                  onChange={(e) => setJvmModalArgs(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="settings-adj-foot">
-              <button type="button" className="btn" onClick={() => setJvmModalOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  edit({ jvmArgs: jvmModalArgs.trim() });
-                  setJvmModalOpen(false);
-                }}
-              >
-                Apply flags
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
 
     </form>
   );
