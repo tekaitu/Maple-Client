@@ -347,7 +347,7 @@ pub fn check(current: &str) -> Result<UpdateCheck, String> {
         .user_agent("MapleClient")
         .build()
         .map_err(|e| format!("Could not prepare the update check: {e}"))?;
-    let mut response = client
+    let response = client
         .get(url)
         .header("Accept", "application/vnd.github+json")
         .send()

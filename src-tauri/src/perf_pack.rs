@@ -296,7 +296,7 @@ fn verify_and_parse_mod_jar(
     }
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))
         .map_err(|_| "Downloaded file is not a valid JAR archive.".to_string())?;
-    let mut entry = zip
+    let entry = zip
         .by_name("fabric.mod.json")
         .map_err(|_| "Downloaded JAR is missing fabric.mod.json.".to_string())?;
     let mut raw = Vec::new();

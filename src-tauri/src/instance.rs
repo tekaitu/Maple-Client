@@ -405,7 +405,7 @@ fn copy_tree(from: &Path, to: &Path, budget: &mut u64) -> Result<(), String> {
 pub fn clone_instance(root: &Path, id: &str, name: &str, copy_data: bool) -> Result<InstanceConfig, String> {
     let source = find(root, id).ok_or_else(|| "That instance no longer exists.".to_string())?;
     let name = valid_name(name)?;
-    let mut list = load(root);
+    let list = load(root);
     if list.len() >= MAX_INSTANCES {
         return Err(format!("That is the most instances Maple keeps ({MAX_INSTANCES}). Delete one first."));
     }

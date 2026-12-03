@@ -552,7 +552,7 @@ pub fn install_version(
                 continue;
             }
             if fs::remove_file(&candidate).is_ok() {
-                report.removed.push(base);
+                report.removed.push(base.clone());
                 break;
             }
         }

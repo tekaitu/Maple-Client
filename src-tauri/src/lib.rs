@@ -1423,7 +1423,7 @@ async fn launch_game(
             Ok(p) => p,
             Err(m) => return refuse(&m),
         },
-        "microsoft" => match session {
+        "microsoft" => match &session {
             Some(s) => game::Player {
                 name: s.profile.name.clone(),
                 uuid: s.profile.id.clone(),
