@@ -163,7 +163,7 @@
   gap: 12px;
   padding: 12px;
   border-radius: 18px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--depth-edge, var(--glass-border));
   /* Nearly solid so the scene behind never washes out the panels. */
   background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
   box-shadow: var(--shadow);
@@ -180,7 +180,7 @@
   padding: 24px 20px 22px;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid rgb(255 255 255 / 0.06);
+  border: 0;
   background:
     radial-gradient(65% 50% at 50% 26%, rgb(255 255 255 / 0.09), transparent 72%),
     radial-gradient(90% 70% at 50% 100%, rgb(var(--accent-rgb) / 0.12), transparent 70%),
@@ -394,7 +394,7 @@
   gap: 8px;
   padding: 14px;
   border-radius: 14px;
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--depth-edge, var(--glass-border));
   background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
   box-shadow: var(--shadow);
 }
@@ -545,14 +545,13 @@
   align-items: center;
   gap: 4px;
   border-radius: 10px;
-  border: 1px solid transparent;
-  transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
+  border: 0;
+  transition: background-color 120ms var(--ease);
 }
 .studio-library-item:hover {
   background: rgb(255 255 255 / 0.04);
 }
 .studio-library-item.is-selected {
-  border-color: rgb(var(--accent-rgb) / 0.42);
   background: var(--accent-soft);
 }
 .studio-library-main {

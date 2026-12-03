@@ -162,7 +162,7 @@
   align-self: flex-start;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--depth-edge, var(--border));
   border-radius: 10px;
   background: rgb(0 0 0 / 0.22);
 }
@@ -175,7 +175,7 @@
 }
 .create-instance .seg > button.seg-on {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
+  box-shadow: none;
   color: var(--text);
 }
 
@@ -357,7 +357,7 @@
   padding: 6px 8px 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 0;
 }
 .sv-live { display: inline-flex; align-items: center; gap: 7px; font-size: 0.8rem; font-weight: 600; }
 .sv-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--muted); }
@@ -381,16 +381,16 @@
   height: 34px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-strong);
-  background: transparent;
+  border: 0;
+  background: rgba(255, 255, 255, 0.045);
   color: var(--text-soft);
   font: inherit;
   font-size: 0.8rem;
   cursor: pointer;
-  transition: color var(--fast) var(--ease), border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
 .sv-address svg { width: 14px; height: 14px; }
-.sv-address:hover { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.sv-address:hover { color: var(--text); background: var(--accent-soft); }
 .sv-address:focus-visible { outline: none; box-shadow: var(--focus); }
 .sv-join-note { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 0; }
 .sv-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius-lg); }
@@ -479,7 +479,7 @@
 .mod-foot-actions { display: flex; align-items: center; gap: 8px; }
 .mod-versions { padding: 10px 14px 14px; border-top: 1px dashed var(--border); }
 .mv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; max-height: 248px; overflow: auto; list-style: none; }
-.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); }
+.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); border: 0; background: var(--surface); }
 .mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 600; }
 .mv-kind { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .mv-release { color: var(--good); border-color: rgb(79 191 139 / 0.35); }
@@ -553,9 +553,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px;
+  border: 1px solid var(--depth-edge-strong, var(--border));
   border-radius: 12px;
   background: var(--raised-solid);
-  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--depth-edge, var(--border));
+  box-shadow: var(--shadow-lg);
   animation: sel-drop 0.14s var(--ease) both;
 }
 @keyframes sel-drop {
@@ -789,16 +790,16 @@ select { background-image: none; }
   font-weight: 600;
 }
 .mods-bar .mods-sort .sel-btn > svg { width: 14px; height: 14px; color: var(--muted); }
-.mods-pills { gap: 6px; }
+.mods-pills { gap: 4px; }
 .mods-pills > button {
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
   font-size: 0.82rem;
 }
-.mods-pills > button.seg-on { border-color: var(--accent); color: var(--text); }
+.mods-pills > button.seg-on { color: var(--text); }
 .mods-bar-end { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 .mods-bar-link {
   display: inline-flex;
