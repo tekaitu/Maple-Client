@@ -18,6 +18,8 @@ public final class Look {
     public static boolean MINECRAFT_FONT;
     /** True while the Glass theme is chosen: panels and buttons draw a sheen and a rim. */
     public static boolean GLASS;
+    /** The theme resolved by the last {@link #refresh}; components with no theme in scope use it for accent and panel colours. */
+    public static CirrusTheme CURRENT = CirrusTheme.DARK;
 
     /** Applies the current Appearance to the shared tokens. Call at the start of every frame that draws Maple UI or HUD text. */
     public static void refresh(CirrusConfig config) {
@@ -26,6 +28,7 @@ public final class Look {
         TEXT = t.text;
         MINECRAFT_FONT = Appearance.minecraftFont(config);
         GLASS = t.glass;
+        CURRENT = t;
     }
     /** A dark tint for panels that sit straight over a bright scene (title screen), where the white surface tints would wash out. */
     public static final int SCENE = 0x73000000;

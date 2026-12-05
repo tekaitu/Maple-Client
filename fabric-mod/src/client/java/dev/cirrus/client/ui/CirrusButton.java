@@ -66,8 +66,9 @@ public final class CirrusButton extends Button {
         if (style == Style.TAB && selectedBlend > 0.01f) Gfx.fillRound(g, x + 8, y + h - 3, w - 16, 2, 1, Gfx.scaleAlpha(t.accent, selectedBlend));
 
         Font font = mc.font;
-        int textColor = active ? 0xFFFFFFFF : 0xFF7A7A7A;
-        int iconColor = active ? 0xFFFFFFFF : 0xFF7A7A7A;
+        int onAccent = dev.cirrus.core.render.Colors.onColor(t.accent);   // dark ink on a light accent colour, white on a dark one
+        int textColor = active ? (primary ? onAccent : 0xFFFFFFFF) : 0xFF7A7A7A;
+        int iconColor = textColor;
         int ty = y + (h - CirrusUi.LINE) / 2;
         String label = getMessage().getString();
         int pad = w < 90 ? 6 : 8;

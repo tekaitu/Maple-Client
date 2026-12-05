@@ -14,6 +14,18 @@ class AppearanceTest {
     private static Setting setting(String key) { return ModSettings.find(Appearance.settings(), key); }
     private static void set(CirrusConfig c, String key, String value) { ModSettings.set(c, Appearance.ID, setting(key), value); }
 
+    @Test void nametagOptionsDefaultToIconOnAndOwnNametagOff() {
+        CirrusConfig c = config();
+        assertTrue(Appearance.nametagIcon(c), "the Maple leaf shows before verified names by default");
+        assertFalse(Appearance.ownNametag(c), "your own nametag stays hidden unless asked for");
+        set(c, "nametagicon", "false");
+        set(c, "ownnametag", "true");
+        assertFalse(Appearance.nametagIcon(c));
+        assertTrue(Appearance.ownNametag(c));
+        assertTrue(Appearance.nametagIcon(null), "no config means the default");
+        assertFalse(Appearance.ownNametag(null));
+    }
+
     @Test void defaultsAreTheMapleLook() {
         CirrusTheme t = Appearance.theme(config());
         CirrusTheme d = CirrusTheme.DARK;

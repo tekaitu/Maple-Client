@@ -54,6 +54,8 @@ public final class Setting {
     public Setting requires(String otherKey, String value) { return new Setting(key, label, hint, group, kind, def, choices, min, max, step, unit, otherKey, value); }
 
     public String key() { return key; }
+    /** The unit shown after a slider value ("%", "px", ""); never null. */
+    public String unit() { return unit == null ? "" : unit; }
     public String label() { return label; }
     public String hint() { return hint; }
     public String group() { return group; }

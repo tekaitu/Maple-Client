@@ -1,0 +1,96 @@
+package dev.cirrus.client;
+
+import dev.cirrus.client.mod.ClientModContext;
+import dev.cirrus.client.ui.CirrusButton;
+import dev.cirrus.client.ui.CirrusUi;
+import dev.cirrus.client.ui.Gfx;
+import dev.cirrus.core.theme.CirrusTheme;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+
+import java.util.function.Consumer;
+
+/**
+ * Type an exact number for a slider option. Like the colour picker it applies live to the screen behind it, "Done" keeps the value,
+ * "Cancel" puts the old one back and "Default" restores the option's default. Values outside the option's range are pulled into it.
+ */
+public final class ValueEntryScreen extends Screen {
+    private static final int PW = 220, PH = 112;
+
+    private final Screen parent;
+    private final String label, unit, original, defaultValue;
+    private final int min, max;
+    private final Consumer<String> onChange;
+    private EditBox box;
+    private boolean syncing;
+    private int px, py;
+
+    public ValueEntryScreen(Screen parent, String label, String current, String defaultValue, int min, int max, String unit, Consumer<String> onChange) {
+        super(Component.literal(label));
+        this.parent = parent; this.label = label; this.original = current; this.defaultValue = defaultValue;
+        this.min = min; this.max = max; this.unit = unit == null ? "" : unit; this.onChange = onChange;
+    }
+
+    /** The typed text as a number inside the option's range, or null while it is empty or not a number yet. */
+    static Integer parse(String text, int min, int max) {
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty() || t.equals("-")) return null;
+        try {
+            long v = Long.parseLong(t);
+            return (int) Math.max(min, Math.min(max, v));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    @Override protected void init() {
+        px = (width - PW) / 2; py = Math.max(4, (height - PH) / 2);
+        box = new EditBox(font, px + 20, py + 42, 64, 10, Component.literal(label));
+        box.setBordered(false);
+        box.setTextShadow(false);
+        box.setMaxLength(6);
+        box.setFilter(s -> s.matches(min < 0 ? "-?\\d*" : "\\d*"));
+        box.setValue(original);
+        box.setResponder(v -> {
+            if (syncing) return;
+            Integer n = parse(v, min, max);
+            if (n != null) onChange.accept(Integer.toString(n));
+        });
+        addRenderableWidget(box);
+        setInitialFocus(box);
+        int by = py + PH - 30, bw = (PW - 28 - 12) / 3;
+        addRenderableWidget(CirrusButton.of(px + 14, by, bw, 20, Component.literal("Cancel"), b -> { onChange.accept(original); onClose(); }));
+        addRenderableWidget(CirrusButton.of(px + 14 + bw + 6, by, bw, 20, Component.literal("Default"), b -> {
+            syncing = true; box.setValue(defaultValue); syncing = false;
+            onChange.accept(defaultValue);
+        }));
+        addRenderableWidget(CirrusButton.primary(px + 14 + (bw + 6) * 2, by, bw, 20, Component.literal("Done"), b -> onClose()));
+    }
+
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) { }
+
+    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+        parent.render(g, -1, -1, delta);
+        g.fill(0, 0, width, height, 0x88000000);
+        CirrusTheme t = CirrusTheme.current(ClientModContext.INSTANCE.config());
+        CirrusUi.popup(g, px, py, PW, PH, 14, t);
+        CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 12, t.cyan);
+        int fy = py + 36;
+        Gfx.fillRound(g, px + 14, fy, 78, 22, 5, t.surface);
+        Gfx.strokeRound(g, px + 14, fy, 78, 22, 5, 0.5f, box.isFocused() ? t.accentLight : t.border);
+        CirrusUi.text(g, font, unit, px + 100, fy + 6, t.muted, false);
+        String range = "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
+        CirrusUi.smallText(g, font, range, px + 14, fy + 28, t.muted, false);
+        super.render(g, mx, my, delta);
+    }
+
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (event.key() == 257 || event.key() == 335) { onClose(); return true; }     // Enter / keypad Enter
+        return super.keyPressed(event);
+    }
+
+    @Override public void onClose() { minecraft.setScreen(parent); }
+}
