@@ -640,12 +640,9 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
         context.waitTicks(10);
         context.takeScreenshot("menu-fps-midnight-ocean-1280x720-gui2");
-        context.setScreen(() -> {
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            var behind = new CirrusMenuScreen(null).withModule("fps");
-            behind.init(mc, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());   // the dialog draws its parent, which the game normally initialised
-            return new ValueEntryScreen(behind, "Corner radius", "6", "6", 0, 14, "px", v -> { });
-        });
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(5);
+        context.runOnClient(mc -> mc.setScreen(new ValueEntryScreen(mc.screen, "Corner radius", "6", "6", 0, 14, "px", v -> { })));   // opened over the live, initialised screen like in the game
         context.waitTicks(10);
         context.takeScreenshot("value-entry-1280x720-gui2");
         context.setScreen(() -> new CirrusMenuScreen(null));
