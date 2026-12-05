@@ -75,6 +75,30 @@ jobs:
           javap -p -cp "$MC" net.minecraft.client.renderer.texture.DynamicTexture 2>&1 | cut -c1-200
           echo "#### Who reads Minecraft.getMobEffectTextures / effect icons"
           javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "effect|debug" | cut -c1-200
+      - name: Dump hitbox gating and armour overlay (javap, round 3)
+        continue-on-error: true
+        run: |
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          mkdir -p "$RUNNER_TEMP/mc3" && (cd "$RUNNER_TEMP/mc3" && unzip -qo "$MC" 'net/minecraft/client/*' 2>/dev/null)
+          echo "#### DebugRenderer.emitGizmos full"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.debug.DebugRenderer 2>&1 | awk '/public void emitGizmos\(/{f=1} f{print} f&&/^$/{exit}' | cut -c1-220
+          echo "#### LevelRenderer around DebugRenderer.emitGizmos"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.LevelRenderer 2>&1 | grep -n -B45 -A6 "DebugRenderer.emitGizmos" | cut -c1-220
+          echo "#### EntityHitboxDebugRenderer full"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer 2>&1 | cut -c1-200 | head -260
+          echo "#### callers of DebugScreenEntryList load / loadProfile / loadDefaultProfile"
+          (cd "$RUNNER_TEMP/mc3" && for f in $(grep -rlE "DebugScreenEntryList" net | head -80); do c=$(echo "${f%.class}" | tr / .); javap -c -p -cp "$MC" "$c" 2>/dev/null | grep -nE "DebugScreenEntryList\.(load|loadProfile|loadDefaultProfile|rebuildCurrentList):" | sed "s|^|$c |" | cut -c1-220; done)
+          echo "#### armour layer classes"
+          (cd "$RUNNER_TEMP/mc3" && ls net/minecraft/client/renderer/entity/layers | grep -iE "armor|equipment|humanoid" ; ls net/minecraft/client/resources/model 2>/dev/null | grep -iE "equipment" )
+          for c in net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer net.minecraft.client.resources.model.EquipmentAssetManager; do
+            echo "#### $c"; javap -p -cp "$MC" $c 2>&1 | cut -c1-260 | head -30
+            echo "---- overlay/order references in $c"; javap -c -p -cp "$MC" $c 2>&1 | grep -nE "^  [a-z].*\(|OVERLAY|getOverlayCoords|submitModel|renderToBuffer|order\(|ARMOR|Overlay" | cut -c1-260 | head -60
+          done
+          echo "#### SubmitNodeCollector model submit signatures"
+          javap -p -cp "$MC" net.minecraft.client.renderer.SubmitNodeCollector 2>&1 | cut -c1-260 | head -40
+          javap -p -cp "$MC" net.minecraft.client.renderer.entity.layers.RenderLayer 2>&1 | cut -c1-260 | head -20
+          echo "#### LivingEntityRenderer.getOverlayCoords and submit"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.entity.LivingEntityRenderer 2>&1 | awk '/static int getOverlayCoords\(/{f=1} f{print} f&&/^$/{exit}' | cut -c1-200
       - name: Dump vanilla internals the PvP modules hook (javap)
         continue-on-error: true
         run: |
