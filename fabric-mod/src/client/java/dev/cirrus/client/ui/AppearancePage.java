@@ -36,7 +36,7 @@ public final class AppearancePage {
         Font font = Minecraft.getInstance().font;
         CirrusUi.card(g, x, y, w, h, 10, Look.FIELD, t.border);
         int pad = 8;
-        CirrusUi.icon(g, x + pad, y + pad + 2, 16, CirrusUi.ICON_THEMES, t.accentLight);
+        Glyphs.drawColor(g, dev.cirrus.core.render.Icons.SETTINGS, x + pad + 1, y + pad + 3, 14, 255);
         CirrusUi.text(g, font, "Appearance", x + pad + 24, y + pad, 0xFFFFFFFF, false);
         CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 12, t.muted, false);
         if (previewRect != null) drawPreview(g, font, t);
@@ -54,15 +54,19 @@ public final class AppearancePage {
         int px = r.x() + 6, py = r.y() + 6, pw = Math.min(190, r.w() * 60 / 100), ph = r.h() - 12;
         Gfx.fillRound(g, px, py, pw, ph, 6, t.panel);
         Gfx.fillRound(g, px + 5, py + 5, pw - 10, 16, 5, t.surface);
-        CirrusUi.smallText(g, font, "Fly speed", px + 10, py + 9, 0xFFFFFFFF, false);
+        CirrusUi.smallText(g, font, "Fly speed", px + 10, py + 9, t.text, false);
         CirrusUi.toggle(g, px + pw - 31, py + 7, true, 1f, t);
         Gfx.fillRound(g, px + 5, py + ph - 20, 52, 15, 5, t.accent);
-        CirrusUi.centeredSmall(g, font, "Apply", px + 31, py + ph - 17, 0xFFFFFFFF);
+        CirrusUi.centeredSmall(g, font, "Apply", px + 31, py + ph - 17, dev.cirrus.core.render.Colors.onColor(t.accent));
         Gfx.fillRound(g, px + 62, py + ph - 20, pw - 67, 15, 5, t.surfaceHover);
         CirrusUi.smallText(g, font, "Cancel", px + 68, py + ph - 17, t.muted, false);
         int wx = px + pw + 12, wy = r.y() + (r.h() - 18) / 2;
-        Gfx.fillRound(g, wx, wy, 52, 18, 5, Gfx.withAlpha(0xFF000000, 0xB0));
-        CirrusUi.text(g, font, "(144)", wx + 8, wy + 4, 0xFFFFFFFF, true);
+        // the default FPS widget: only the word carries its own colour, the number follows the text colour
+        String word = "FPS", num = " : 144";
+        int ww = CirrusUi.bodyWidth(font, word + num) + 14;
+        Gfx.fillRound(g, wx, wy, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB0));
+        CirrusUi.text(g, font, word, wx + 7, wy + 4, t.accent, true);
+        CirrusUi.text(g, font, num, wx + 7 + CirrusUi.bodyWidth(font, word), wy + 4, t.text, true);
     }
 
     public String tooltip(double mx, double my) {

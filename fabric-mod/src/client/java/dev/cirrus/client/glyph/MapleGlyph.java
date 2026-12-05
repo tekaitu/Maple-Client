@@ -31,6 +31,7 @@ public final class MapleGlyph {
     /** {@code name} with the glyph in front when {@code playerId} is a verified Maple player; {@code name} itself otherwise. */
     public static Component decorate(Component name, UUID playerId) {
         if (name == null || !MapleIdentity.isVerified(playerId)) return name;
+        if (!dev.cirrus.core.theme.Appearance.nametagIcon(dev.cirrus.client.mod.ClientModContext.INSTANCE.config())) return name;
         return Component.empty().append(prefix()).append(name);
     }
 }

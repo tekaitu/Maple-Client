@@ -36,6 +36,9 @@ public abstract class HudMod implements CirrusMod, HudElement {
         Setting.toggle("background", "Background", "Draw a panel behind the text.", false).group("Appearance"),
         HudColors.backgroundSetting(),
         Setting.slider("opacity", "Background opacity", "How solid the background is.", 80, 10, 100, 5, "%").requires("background", "true").group("Appearance"),
+        Setting.slider("radius", "Corner radius", "How round the corners of the background are.", 6, 0, 14, 1, "px").requires("background", "true").group("Appearance"),
+        Setting.toggle("border", "Border", "Thin outline around the background.", true).requires("background", "true").group("Appearance"),
+        Setting.color("bordercolor", "Border colour", "Colour of the outline. The default follows the menu theme.", dev.cirrus.core.settings.ColorValue.hex(0xFFFFFF)).requires("border", "true").group("Appearance"),
         Setting.slider("scale", "Scale", "Size of this element on screen.", 100, 50, 200, 10, "%").group("Appearance")));
 
     /** The colour of the word in front of a number ("FPS : 234"), the Maple orange unless changed. Only used by the Maple format. */
@@ -122,8 +125,16 @@ public abstract class HudMod implements CirrusMod, HudElement {
 
     /** Standard element surface honouring the background and border options. */
     protected final void surface(Canvas canvas, int x, int y, int w, int h, int radius, CirrusConfig c, CirrusTheme t) {
-        if (backgroundOn(c)) Shapes.fillRound(canvas, x, y, w, h, radius, backgroundColor(c, t));
-        if (borderOn(c)) Shapes.strokeRound(canvas, x, y, w, h, radius, 0.5f, t.border);
+        int rad = has("radius") ? num(c, "radius") : radius;
+        if (backgroundOn(c)) Shapes.fillRound(canvas, x, y, w, h, rad, backgroundColor(c, t));
+        if (borderOn(c)) Shapes.strokeRound(canvas, x, y, w, h, rad, 0.5f, borderColor(c, t));
+    }
+
+    /** The outline colour: the theme's own hairline unless the player picked a colour, which is then drawn clearly visible. */
+    protected final int borderColor(CirrusConfig c, CirrusTheme t) {
+        if (!has("bordercolor")) return t.border;
+        String hex = opt(c, "bordercolor");
+        return "#FFFFFF".equalsIgnoreCase(hex) ? t.border : Colors.withAlpha(HudColors.argb(hex), 0xC8);
     }
 
     // ---- size, scale and drawing --------------------------------------------------------------------------------------

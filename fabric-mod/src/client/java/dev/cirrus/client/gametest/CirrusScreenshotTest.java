@@ -7,6 +7,7 @@ import dev.cirrus.client.CirrusMenuScreen;
 import dev.cirrus.client.CirrusJoinMultiplayerScreen;
 import dev.cirrus.client.CirrusTitleScreen;
 import dev.cirrus.client.HudEditorScreen;
+import dev.cirrus.client.ValueEntryScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.Screen;
@@ -629,6 +630,25 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("the font choice reaches the menus", dev.cirrus.client.ui.Look.MINECRAFT_FONT);
         });
         context.takeScreenshot("appearance-midnight-ocean-1280x720-gui2");
+        // The first screen a player sees must follow the theme and accent too, and the colour icons sit on the menu.
+        context.setScreen(CirrusTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-fps-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(5);
+        context.runOnClient(mc -> mc.setScreen(new ValueEntryScreen(mc.screen, "Corner radius", "6", "6", 0, 14, "px", v -> { })));   // opened over the live, initialised screen like in the game
+        context.waitTicks(10);
+        context.takeScreenshot("value-entry-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(3);
+        context.runOnClient(mc -> ((CirrusMenuScreen) mc.screen).showAppearance());
+        context.waitTicks(3);
         // Glass: translucent panels with a sheen and a rim; blur is the game's own and follows the vanilla blur option.
         context.runOnClient(mc -> {
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
@@ -647,6 +667,9 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new CirrusMenuScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("menu-glass-1280x720-gui2");
+        context.setScreen(CirrusTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-glass-1280x720-gui2");
         context.setScreen(() -> null);
         context.runOnClient(mc -> dev.cirrus.core.settings.ModSettings.reset(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.theme.Appearance.settings()));
     }
@@ -684,6 +707,17 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             dev.cirrus.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
             check("a verified player's name is prefixed with the glyph", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals(glyph + " Maple_Verified"));
             check("an unverified player's name is untouched", dev.cirrus.client.glyph.MapleGlyph.decorate(name, PLAIN_ID).getString().equals("Maple_Verified"));
+            // The Appearance toggle really switches the icon off and on again.
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var all = dev.cirrus.core.theme.Appearance.settings();
+            var iconSetting = dev.cirrus.core.settings.ModSettings.find(all, "nametagicon");
+            check("the Maple icon before names is on by default", dev.cirrus.core.theme.Appearance.nametagIcon(cfg));
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, iconSetting, "false");
+            check("with the icon option off a verified name is untouched", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals("Maple_Verified"));
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, iconSetting, "true");
+            check("with the icon option on again the glyph is back", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().startsWith(glyph));
+            check("your own nametag is off by default", !dev.cirrus.core.theme.Appearance.ownNametag(cfg));
+            check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
             var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.cirrus.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
         });

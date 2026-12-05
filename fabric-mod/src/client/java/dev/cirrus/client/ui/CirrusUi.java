@@ -67,7 +67,9 @@ public final class CirrusUi {
             float fade = 1f - (float) i / strips;
             int a = Math.round(strength * fade * fade);
             if (a <= 0) break;
-            c.fill(x + inset, y + 1 + i * step, x + w - inset, y + 1 + (i + 1) * step, Gfx.withAlpha(0xFFFFFFFF, a));
+            int ins = inset + i * step;                         // each strip is a little narrower, so the band tapers instead of ending in hard corners
+            if (x + ins >= x + w - ins) break;
+            c.fill(x + ins, y + 1 + i * step, x + w - ins, y + 1 + (i + 1) * step, Gfx.withAlpha(0xFFFFFFFF, a));
         }
         c.fill(x + inset, y + 1, x + w - inset, y + 2, Gfx.withAlpha(0xFFFFFFFF, Math.min(255, strength * 3)));
     }

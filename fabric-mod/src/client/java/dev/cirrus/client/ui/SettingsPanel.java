@@ -57,7 +57,10 @@ public final class SettingsPanel {
 
     public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     private int rowH() { return stacked ? ROW_STACKED : ROW_WIDE; }
-    private int rowHeight(Row r) { return r.setting() == null ? HEADER_H : rowH(); }
+    private int rowHeight(Row r) { return r.setting() == null ? HEADER_H : rowHeightOf(r.setting()); }
+    /** Switches keep the label and the control on one line even in a narrow panel; the other controls get a second line there. */
+    private boolean oneLine(Setting s) { return !stacked || s.kind() == Setting.Kind.TOGGLE; }
+    private int rowHeightOf(Setting s) { return oneLine(s) ? ROW_WIDE : ROW_STACKED; }
     private int contentHeight() { int t = 0; for (Row r : rows) t += rowHeight(r); return t; }
     private int maxScroll() { return Math.max(0, contentHeight() - h); }
     private int rowTop(int index) { int top = y - scroll; for (int i = 0; i < index; i++) top += rowHeight(rows.get(i)); return top; }
@@ -72,6 +75,41 @@ public final class SettingsPanel {
 
     private int trackX() { return stacked ? x : right() - 34 - 8 - 70; }
     private int trackW() { return stacked ? Math.max(20, right() - x - 40) : 70; }
+
+    // ---- per-option reset and typed values ---------------------------------------------------------------------------
+
+    private static final int RESET = 9;
+
+    private int resetX(Font font, String fittedLabel) { return x + 4 + CirrusUi.bodyWidth(font, fittedLabel) + 6; }
+
+    /** A modified option shows a small reset mark after its label when there is room for it. */
+    private boolean resetVisible(Font font, Setting s, String value, String fittedLabel) {
+        if (value.equals(s.defaultValue()) || !active(s)) return false;
+        int limit = !stacked ? right() - 124 : (s.kind() == Setting.Kind.TOGGLE ? right() - 34 : right() - 6);
+        return resetX(font, fittedLabel) + RESET <= limit;
+    }
+
+    private boolean overReset(Font font, Setting s, int rowIndex, double mx, double my) {
+        String v = value(s);
+        int rh = rowHeightOf(s), top = rowTop(rowIndex);
+        String fitted = CirrusUi.fitBody(font, s.label(), labelMax(s));
+        if (!resetVisible(font, s, v, fitted)) return false;
+        int labelY = oneLine(s) ? top + (rh - CirrusUi.LINE) / 2 : top + 4;
+        int rx = resetX(font, fitted), ry = labelY + (CirrusUi.LINE - RESET) / 2;
+        return mx >= rx - 2 && mx < rx + RESET + 2 && my >= ry - 2 && my < ry + RESET + 2;
+    }
+
+    /** True when the pointer is on a slider's value text (its right edge), which opens the typed-value dialog. */
+    private int labelMax(Setting s) {
+        if (!stacked) return right() - x - 126;
+        return s.kind() == Setting.Kind.TOGGLE ? right() - x - 40 : right() - x - 8;
+    }
+
+    private boolean overSliderValue(Setting s, int rowIndex, double mx, double my) {
+        if (s.kind() != Setting.Kind.SLIDER) return false;
+        int rh = rowHeightOf(s), top = rowTop(rowIndex), cy = oneLine(s) ? top + rh / 2 : top + rh - 10;
+        return mx >= right() - 36 && mx < right() && my >= cy - 8 && my < cy + 8;
+    }
 
     // ---- drawing -----------------------------------------------------------------------------------------------------
 
@@ -110,15 +148,20 @@ public final class SettingsPanel {
 
     private void drawRow(GuiGraphics g, Font font, Setting s, int top, boolean sel, int mx, int my, CirrusTheme t) {
         boolean active = active(s);
-        int rh = rowH(), r = right();
+        int rh = rowHeightOf(s), r = right();
         boolean hover = mx >= x && mx < r && my >= top && my < top + rh && my >= y && my < y + h;
         if (sel || hover) Gfx.fillRound(g, x, top + 1, r - x, rh - 2, 6, sel ? Look.SURFACE_HOVER : Look.SURFACE);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
         String v = value(s);
-        int cy = stacked ? top + rh - 10 : top + rh / 2;
-        int labelY = stacked ? top + 4 : top + (rh - CirrusUi.LINE) / 2;
-        int labelMax = stacked ? r - x - 8 : r - x - 126;
-        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), labelMax), x + 4, labelY, textColor, false);
+        int cy = oneLine(s) ? top + rh / 2 : top + rh - 10;
+        int labelY = oneLine(s) ? top + (rh - CirrusUi.LINE) / 2 : top + 4;
+        String fittedLabel = CirrusUi.fitBody(font, s.label(), labelMax(s));
+        CirrusUi.text(g, font, fittedLabel, x + 4, labelY, textColor, false);
+        if (resetVisible(font, s, v, fittedLabel)) {
+            int rx = resetX(font, fittedLabel), ry = labelY + (CirrusUi.LINE - RESET) / 2;
+            boolean overReset = mx >= rx - 2 && mx < rx + RESET + 2 && my >= ry - 2 && my < ry + RESET + 2;
+            Glyphs.draw(g, dev.cirrus.core.render.Icons.REFRESH, rx, ry, RESET, overReset ? t.accentLight : Gfx.scaleAlpha(t.muted, hover || sel ? 0.95f : 0.55f));
+        }
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
@@ -170,6 +213,12 @@ public final class SettingsPanel {
         Setting s = rows.get(i).setting();
         selected = i;
         if (!active(s)) return true;
+        if (button == 0 && overReset(font(), s, i, mx, my)) { set(s, s.defaultValue()); return true; }
+        if (button == 0 && overSliderValue(s, i, mx, my)) {
+            Minecraft mc = Minecraft.getInstance();
+            mc.setScreen(new dev.cirrus.client.ValueEntryScreen(mc.screen, s.label(), value(s), s.defaultValue(), s.min(), s.max(), s.unit(), v -> set(s, v)));
+            return true;
+        }
         if (s.kind() == Setting.Kind.SLIDER) { dragging = s; slideTo(s, mx); }
         else if (s.kind() == Setting.Kind.COLOR) {
             Minecraft mc = Minecraft.getInstance();
@@ -207,6 +256,6 @@ public final class SettingsPanel {
         selected = i;
         int top = rowTop(i);
         if (top < y) scroll = Math.max(0, scroll - (y - top));
-        else if (top + rowH() > y + h) scroll = Math.min(maxScroll(), scroll + (top + rowH() - (y + h)));
+        else if (top + rowHeight(rows.get(i)) > y + h) scroll = Math.min(maxScroll(), scroll + (top + rowHeight(rows.get(i)) - (y + h)));
     }
 }

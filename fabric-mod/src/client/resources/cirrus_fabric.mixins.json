@@ -6,6 +6,7 @@
   "client": [
     "PlayerTabOverlayMixin",
     "EntityRendererMixin",
+    "AvatarRendererMixin",
     "GameRendererMixin",
     "ScreenEffectRendererMixin",
     "GuiMixin"

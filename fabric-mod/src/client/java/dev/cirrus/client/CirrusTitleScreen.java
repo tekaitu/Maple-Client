@@ -11,6 +11,7 @@ import dev.cirrus.core.theme.CirrusTheme;
 import dev.cirrus.client.ui.CirrusUi;
 import dev.cirrus.client.ui.Glyphs;
 import dev.cirrus.client.ui.Gfx;
+import dev.cirrus.client.ui.Look;
 import dev.cirrus.client.ui.MenuButton;
 import dev.cirrus.core.layout.MenuLayout;
 import dev.cirrus.client.ui.PartnerTile;
@@ -116,14 +117,41 @@ public final class CirrusTitleScreen extends TitleScreen {
     }
 
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
-        dev.cirrus.client.ui.Look.refresh(dev.cirrus.core.config.CirrusConfig.get(minecraft.gameDirectory.toPath()));
+        Look.refresh(dev.cirrus.core.config.CirrusConfig.get(minecraft.gameDirectory.toPath()));
         CirrusTheme t = theme();
+        drawVignette(g);
+        drawCard(g, t);
         drawLogo(g, t);
         drawStrip(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
         CirrusUi.centeredSmall(g, font, versionLine, width / 2, layout.versionY, Gfx.scaleAlpha(t.muted, 0.8f));
         drawProfile(g, t);
         drawBanner(g, t);
+    }
+
+    /** Soft shading along the top and bottom edges so the profile cluster, version line and banner stay readable over any panorama. */
+    private void drawVignette(GuiGraphics g) {
+        int band = Math.max(24, height / 4);
+        g.fillGradient(0, 0, width, band, 0x70000000, 0x00000000);
+        g.fillGradient(0, height - band, width, height, 0x00000000, 0x88000000);
+    }
+
+    /** A translucent card behind the logo and the button column, so the menu reads as one object and not loose buttons on the scenery. */
+    private void drawCard(GuiGraphics g, CirrusTheme t) {
+        MenuLayout.Rect first = layout.buttons[0], quit = layout.quit, mark = layout.logoMark;
+        int pad = Math.max(8, Math.round(layout.scale * 14));
+        int x = Math.max(2, first.x() - pad), right = Math.min(width - 2, first.right() + pad);
+        int top = Math.max(2, Math.min(mark.y(), layout.logoText ? layout.logoTextY : mark.y()) - pad);
+        int bottom = Math.min(height - 2, quit.bottom() + pad);
+        float radius = Math.min(14f, pad * 1.1f);
+        int shade = 0xFF000000 | (t.panel & 0xFFFFFF);
+        Gfx.fillRound(g, x, top, right - x, bottom - top, radius, Gfx.withAlpha(shade, 0x5C));
+        if (Look.GLASS) CirrusUi.glassSheen(g, x, top, right - x, bottom - top, radius, 0x12);
+        Gfx.strokeRound(g, x, top, right - x, bottom - top, radius, 0.75f, Gfx.withAlpha(t.border, Math.min(0xFF, (t.border >>> 24) + 0x18)));
+        // a short accent rule under the logo ties the card to the active accent colour
+        int ruleY = first.y() - Math.max(4, pad / 2);
+        int ruleW = Math.max(18, first.w() / 6);
+        Gfx.fillRound(g, width / 2f - ruleW / 2f, ruleY, ruleW, 2, 1, t.accent);
     }
 
     private void drawLogo(GuiGraphics g, CirrusTheme t) {
@@ -135,7 +163,7 @@ public final class CirrusTitleScreen extends TitleScreen {
     private void drawStrip(GuiGraphics g, CirrusTheme t) {
         MenuLayout.Rect s = layout.sidebar;
         if (s == null) return;
-        Gfx.fillRound(g, s.x(), s.y(), s.w(), s.h(), 7, dev.cirrus.client.ui.Look.SCENE);
+        Gfx.fillRound(g, s.x(), s.y(), s.w(), s.h(), 7, Look.SCENE);
         Gfx.strokeRound(g, s.x(), s.y(), s.w(), s.h(), 7, 0.5f, t.border);
     }
 
@@ -143,7 +171,7 @@ public final class CirrusTitleScreen extends TitleScreen {
         MenuLayout.Rect p = layout.profile;
         if (p == null) return;
         float radius = Math.min(p.h() * 0.24f, 8f);
-        Gfx.fillRound(g, p.x(), p.y(), p.w(), p.h(), radius, dev.cirrus.client.ui.Look.SCENE);
+        Gfx.fillRound(g, p.x(), p.y(), p.w(), p.h(), radius, Look.SCENE);
         Gfx.strokeRound(g, p.x(), p.y(), p.w(), p.h(), radius, 0.5f, t.border);
         int face = Math.max(10, p.h() - 8), pad = Math.max(4, Math.round(layout.scale * 6));
         PlayerFaceRenderer.draw(g, skin.get(), p.x() + pad - 1, p.y() + (p.h() - face) / 2, face);
@@ -159,7 +187,7 @@ public final class CirrusTitleScreen extends TitleScreen {
         DashboardConfig.Banner b = banners.get(index);
         float radius = Math.min(8f, r.h() * 0.1f);
         // Flat black card with a thin outline; the dashboard's colours are deliberately not used for fills.
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), radius, dev.cirrus.client.ui.Look.SCENE);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), radius, Look.SCENE);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), radius, 0.5f, t.border);
         int pad = Math.max(6, Math.round(layout.scale * 8)), tw = r.w() - pad * 2;
         int y = r.y() + pad;
@@ -172,7 +200,7 @@ public final class CirrusTitleScreen extends TitleScreen {
         }
         if (!b.cta().isEmpty()) {
             int cw = CirrusUi.bodyWidth(font, b.cta()) + 14, ch = 13, cy = r.bottom() - pad - ch + 3;
-            Gfx.fillRound(g, r.x() + pad, cy, cw, ch, ch / 2f, dev.cirrus.client.ui.Look.SCENE);
+            Gfx.fillRound(g, r.x() + pad, cy, cw, ch, ch / 2f, Look.SCENE);
             Gfx.strokeRound(g, r.x() + pad, cy, cw, ch, ch / 2f, 0.5f, 0xFFFFFFFF);
             CirrusUi.text(g, font, b.cta(), r.x() + pad + 7, cy + 2, 0xFFFFFFFF, false);
         }
@@ -198,5 +226,6 @@ public final class CirrusTitleScreen extends TitleScreen {
     @Override public void added() { }
     @Override public void removed() { }
 
-    private CirrusTheme theme() { return CirrusTheme.DARK; }   // main-menu screens keep the dark Cirrus identity in every theme
+    /** The chosen theme: the menu's accent, borders and text follow Appearance (button surfaces stay dark over the bright panorama). */
+    private CirrusTheme theme() { return Look.CURRENT; }
 }

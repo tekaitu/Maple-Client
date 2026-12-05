@@ -26,7 +26,15 @@ public final class ModSettings {
 
     /** Whether the option's dependency is met right now (an unmet option is shown disabled and treated as off). */
     public static boolean active(CirrusConfig c, String modId, List<Setting> all, Setting s) {
-        return s.active(k -> get(c, modId, all, k));
+        // An option is active when what it depends on holds and that option is itself active (Border colour needs Border, which needs Background).
+        for (int depth = 0; depth < 8; depth++) {
+            if (!s.active(k -> get(c, modId, all, k))) return false;
+            if (s.requiresKey() == null) return true;
+            Setting dep = find(all, s.requiresKey());
+            if (dep == null) return true;
+            s = dep;
+        }
+        return true;
     }
 
     public static void set(CirrusConfig c, String modId, Setting s, String value) {

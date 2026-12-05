@@ -197,8 +197,22 @@ class HudEditingTest {
             assertEquals("background", m.settings().get(2 + o).key());
             assertEquals("bgcolor", m.settings().get(3 + o).key());
             assertEquals("opacity", m.settings().get(4 + o).key());
-            assertEquals("scale", m.settings().get(5 + o).key());
+            assertEquals("radius", m.settings().get(5 + o).key());
+            assertEquals("border", m.settings().get(6 + o).key());
+            assertEquals("bordercolor", m.settings().get(7 + o).key());
+            assertEquals("scale", m.settings().get(8 + o).key());
         }
+    }
+
+    @Test void borderColourNeedsTheBorderAndTheBackground() {
+        FpsMod m = new FpsMod();
+        TestContext ctx = new TestContext();
+        dev.cirrus.core.settings.Setting colour = dev.cirrus.core.settings.ModSettings.find(m.settings(), "bordercolor");
+        assertFalse(dev.cirrus.core.settings.ModSettings.active(ctx.config(), m.id(), m.settings(), colour), "no background, no border colour");
+        dev.cirrus.core.settings.ModSettings.set(ctx.config(), m.id(), dev.cirrus.core.settings.ModSettings.find(m.settings(), "background"), "true");
+        assertTrue(dev.cirrus.core.settings.ModSettings.active(ctx.config(), m.id(), m.settings(), colour));
+        dev.cirrus.core.settings.ModSettings.set(ctx.config(), m.id(), dev.cirrus.core.settings.ModSettings.find(m.settings(), "border"), "false");
+        assertFalse(dev.cirrus.core.settings.ModSettings.active(ctx.config(), m.id(), m.settings(), colour), "the border is off, so its colour is not offered");
     }
 
     @Test void textColourIsAppliedToTheDrawnText() {
