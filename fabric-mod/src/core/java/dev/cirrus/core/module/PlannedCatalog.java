@@ -48,7 +48,6 @@ public final class PlannedCatalog {
         new Entry("chat_tools", "Chat Tools", "Chat timestamps, filters and quick copy.", ModCategory.UTILITY, Icons.CHAT, ""),
         new Entry("clip_system", "Lightweight Clip System", "Save the last moments as a short clip with low overhead.", ModCategory.UTILITY, Icons.FILM, ""),
 
-        new Entry("friends", "Friends", "Friends list and joining friends.", ModCategory.SOCIAL, Icons.MULTIPLAYER, PLATFORM),
         new Entry("private_chats", "Private Chats", "Direct messages with friends.", ModCategory.SOCIAL, Icons.LOCKCHAT, PLATFORM),
         new Entry("voice_chat", "Voice Chat", "Talk to friends while you play.", ModCategory.SOCIAL, Icons.MIC, PLATFORM),
         new Entry("proximity_voice", "3D Proximity Voice Chat", "Hear nearby players from their direction and distance.", ModCategory.SOCIAL, Icons.HEADSET, PLATFORM)));

@@ -5,6 +5,11 @@ on:
   push:
     branches: [fabric-ui-rendering]
   workflow_dispatch:
+    inputs:
+      world_tests:
+        description: 'Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags). Slow on the software-GL runner and may time out.'
+        type: boolean
+        default: false
 
 jobs:
   screenshots:
@@ -97,6 +102,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MESA_GL_VERSION_OVERRIDE: "4.6"
           MESA_GLSL_VERSION_OVERRIDE: "460"
+          JAVA_TOOL_OPTIONS: ${{ inputs.world_tests && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
         run: |
           set +e
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
@@ -104,11 +110,30 @@ jobs:
           wc -l "$RUNNER_TEMP/game.log"
           echo "---- game output (errors and Cirrus lines)"
           grep -nE "ERROR|FATAL|Exception|Caused by|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
+          echo "---- mixin messages about the armour hooks"
+          grep -nE "probe|armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -30
           echo "---- first exception with stack"
           grep -n -m1 -A22 "Reported exception thrown" "$RUNNER_TEMP/game.log" | cut -c1-200
           echo "---- last 40 lines"
           tail -40 "$RUNNER_TEMP/game.log" | cut -c1-260
           find . -name '*.png' -path '*screenshots*' | head -80
+      - name: Check the armour tint hooks reached the game's bytecode
+        if: always()
+        continue-on-error: true
+        run: |
+          for c in EquipmentLayerRenderer HumanoidArmorLayer; do
+            F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "$c.class" 2>/dev/null | head -1)
+            echo "#### $c exported: ${F:-NOT FOUND}"
+            [ -n "$F" ] && javap -c -p "$F" | grep -E "^  [a-z].*\\(|maple\\$|NO_OVERLAY|ArmorTint" | cut -c1-200
+          done
+          F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EquipmentLayerRenderer.class" 2>/dev/null | head -1)
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          echo "#### OrderedSubmitNodeCollector.submitModel descriptors"
+          javap -p -s -cp "$MC" net.minecraft.client.renderer.OrderedSubmitNodeCollector | grep -A1 "submitModel" | cut -c1-700
+          echo "#### renderLayers descriptors"
+          [ -n "$F" ] && echo skipped
+          echo "#### renderLayers bytecode (calls only)"
+          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-200
       - name: Publish screenshots to the ingame-shots branch
         if: always()
         working-directory: .

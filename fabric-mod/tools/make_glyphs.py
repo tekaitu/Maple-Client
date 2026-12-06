@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 CELL, COLS, ROWS, SS = 64, 8, 8, 8          # supersample factor
 K = SS                                       # 1 unit of the 64 grid in supersampled pixels
 STROKE = 4.6                                 # stroke width in 64-grid units
+BOLD = 1.3                                   # every stroke is widened by this factor: heavier, crisper icons that stay readable at 12-14 px
 OUT = Path(__file__).resolve().parent.parent / "src/main/resources/assets/cirrus_fabric/textures/gui/glyphs.png"
 
 class Pen:
@@ -19,12 +20,12 @@ class Pen:
         self.d = ImageDraw.Draw(img); self.ox = ox; self.oy = oy
     def p(self, x, y): return (self.ox + x * K, self.oy + y * K)
     def line(self, pts, w=STROKE):
-        pts = [self.p(*a) for a in pts]; wp = w * K
+        pts = [self.p(*a) for a in pts]; wp = w * BOLD * K
         self.d.line(pts, fill=(255, 255, 255, 255), width=int(wp), joint="curve")
         for x, y in (pts[0], pts[-1]) + tuple(pts[1:-1]):
             self.d.ellipse((x - wp / 2, y - wp / 2, x + wp / 2, y + wp / 2), fill=(255, 255, 255, 255))
     def arc(self, box, a0, a1, w=STROKE):
-        x0, y0 = self.p(box[0], box[1]); x1, y1 = self.p(box[2], box[3]); wp = int(w * K)
+        x0, y0 = self.p(box[0], box[1]); x1, y1 = self.p(box[2], box[3]); wp = int(w * BOLD * K)
         self.d.arc((x0, y0, x1, y1), a0, a1, fill=(255, 255, 255, 255), width=wp)
         cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 - wp / 2, (y1 - y0) / 2 - wp / 2
         for a in (a0, a1):
@@ -33,11 +34,11 @@ class Pen:
     def circle(self, c, r, w=STROKE, fill=False):
         x, y = self.p(*c); rp = r * K
         if fill: self.d.ellipse((x - rp, y - rp, x + rp, y + rp), fill=(255, 255, 255, 255))
-        else: self.d.ellipse((x - rp, y - rp, x + rp, y + rp), outline=(255, 255, 255, 255), width=int(w * K))
+        else: self.d.ellipse((x - rp, y - rp, x + rp, y + rp), outline=(255, 255, 255, 255), width=int(w * BOLD * K))
     def rrect(self, box, r, w=STROKE, erase=False):
         a = self.p(box[0], box[1]); b = self.p(box[2], box[3])
         if erase: self.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=r * K, fill=(0, 0, 0, 0))
-        else: self.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=r * K, outline=(255, 255, 255, 255), width=int(w * K))
+        else: self.d.rounded_rectangle((a[0], a[1], b[0], b[1]), radius=r * K, outline=(255, 255, 255, 255), width=int(w * BOLD * K))
     def poly(self, pts, close=True, w=STROKE):
         self.line(pts + ([pts[0]] if close else []), w)
     def fillpoly(self, pts): self.d.polygon([self.p(*a) for a in pts], fill=(255, 255, 255, 255))

@@ -23,7 +23,7 @@ import dev.cirrus.client.asset.CirrusInitializationScreen;
 public final class CirrusFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Cirrus Client");
+        final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Maple Client");
         dev.cirrus.core.log.CoreLog.setSink((message, error) -> coreLog.warn(message, error));
         dev.cirrus.client.bridge.MapleBridgeClient.startFromEnv();
         ModRegistry.bind(dev.cirrus.client.mod.ClientModContext.INSTANCE);
@@ -35,6 +35,9 @@ public final class CirrusFabricClient implements ClientModInitializer {
         ModRegistry.register(new dev.cirrus.core.hud.CoordinatesMod());
         ModRegistry.register(new dev.cirrus.core.hud.PotionEffectsMod());
         for (var pvp : dev.cirrus.client.mod.PvpHooks.modules()) ModRegistry.register(pvp);
+        // On hold: their HUD bases are built but wait for the Maple platform, so they are listed, cannot be switched on and are not on the HUD.
+        ModRegistry.register(new dev.cirrus.core.hud.FriendsListMod());
+        ModRegistry.register(new dev.cirrus.core.hud.CosmeticsMod());
         dev.cirrus.core.module.PlannedCatalog.registerAll();
         dev.cirrus.client.mod.ModKeys.registerAll();
         dev.cirrus.client.mod.PvpHooks.register();

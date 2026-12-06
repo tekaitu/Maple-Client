@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Instance-local, content-verified visual assets. Downloads never run on the render thread. */
 public final class AssetManager {
-    private static final Logger LOG = LoggerFactory.getLogger("Cirrus Assets");
+    private static final Logger LOG = LoggerFactory.getLogger("Maple Assets");
     private static final String MANIFEST_URL = "https://raw.githubusercontent.com/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/manifest.json";
     private static final String TRUSTED_PREFIX = "https://raw.githubusercontent.com/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/";
     private static final String FALLBACK_MANIFEST = "/assets/cirrus_fabric/asset-manifest.json";
@@ -43,7 +43,7 @@ public final class AssetManager {
     private static final AtomicReference<AssetManager> INSTANCE = new AtomicReference<>();
     private final Path root;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "Cirrus asset downloads");
+        Thread thread = new Thread(r, "Maple asset downloads");
         thread.setDaemon(true);
         return thread;
     });
@@ -92,7 +92,7 @@ public final class AssetManager {
                 manifestBytes = fetch(MANIFEST_URL, MAX_MANIFEST_BYTES);
                 manifest = readManifest(manifestBytes);
             } catch (Exception networkError) {
-                LOG.info("Cirrus asset manifest unavailable; using bundled fallback manifest.");
+                LOG.info("Maple asset manifest unavailable; using bundled fallback manifest.");
                 manifestBytes = bundledManifestBytes();
                 manifest = manifestBytes == null ? List.of() : readManifest(manifestBytes);
                 if (manifest.isEmpty()) throw networkError;
@@ -125,9 +125,9 @@ public final class AssetManager {
                 snapshot = new Snapshot(State.DOWNLOADING, category(asset.path), finished, required,
                     "Processed " + asset.id, manifest);
             }
-            snapshot = new Snapshot(State.READY, "Complete", required, required, "Cirrus is ready", manifest);
+            snapshot = new Snapshot(State.READY, "Complete", required, required, "Maple is ready", manifest);
         } catch (Exception e) {
-            LOG.warn("Asset initialization failed safely; Cirrus will use bundled resources.", e);
+            LOG.warn("Asset initialization failed safely; Maple will use bundled resources.", e);
             snapshot = new Snapshot(State.OFFLINE, "Offline", 0, 0, "Using built-in resources", List.of());
         }
     }
@@ -141,7 +141,7 @@ public final class AssetManager {
         URI uri = URI.create(value);
         if (!isTrustedUri(uri)) throw new IOException("Untrusted asset URL");
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(25))
-            .header("User-Agent", "Cirrus-Client-Fabric/1").GET().build();
+            .header("User-Agent", "Maple-Client-Fabric/1").GET().build();
         HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() != 200) {
             response.body().close();

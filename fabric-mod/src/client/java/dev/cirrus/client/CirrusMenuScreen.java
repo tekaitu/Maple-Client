@@ -289,8 +289,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void iconButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        if (glyph == Icons.CLOSE) Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, WHITE);
-        else Glyphs.drawColor(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, 255);
+        Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, hover ? WHITE : 0xFFE6E6E6);
         if (hover) tooltip = tip;
     }
 
@@ -324,9 +323,9 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        if (label == null) Glyphs.drawColor(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, 255);
+        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, WHITE);
         else {
-            Glyphs.drawColor(g, glyph, r.x() + 6, r.y() + (r.h() - 12) / 2, 12, 255);
+            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 12) / 2, 12, WHITE);
             CirrusUi.smallText(g, font, label, r.x() + 22, r.y() + (r.h() - CirrusUi.LINE) / 2, WHITE, false);
         }
         if (hover) tooltip = tip;
@@ -347,10 +346,10 @@ public final class CirrusMenuScreen extends CirrusScreen {
             if (on) Gfx.fillRound(g, x, y + 5, 2, ih - 10, 1, t.accent);
             int fg = on || hover ? WHITE : t.muted;
             if (layout.rail) {
-                Glyphs.drawColor(g, s.glyph(), x + (w - 12) / 2, y + (ih - 12) / 2, 12, on || hover ? 255 : 185);
+                Glyphs.draw(g, s.glyph(), x + (w - 12) / 2, y + (ih - 12) / 2, 12, on ? t.accent : fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
-                Glyphs.drawColor(g, s.glyph(), x + 6, y + (ih - 12) / 2, 12, on || hover ? 255 : 185);
+                Glyphs.draw(g, s.glyph(), x + 6, y + (ih - 12) / 2, 12, on ? t.accent : fg);
                 CirrusUi.smallText(g, font, s.label(), x + 23, y + (ih - CirrusUi.LINE) / 2, fg, false);
                 if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, GRAY);
             }
@@ -380,7 +379,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
         }
     }
 
-    private int toggleX(CirrusMod m, int x, int w) { return m.available() ? x + w - 6 - 24 : x + w - 6 - (CirrusUi.smallWidth(font, "Planned") + 12); }
+    private int toggleX(CirrusMod m, int x, int w) { return m.available() ? x + w - 6 - 24 : x + w - 6 - (CirrusUi.smallWidth(font, m.statusLabel()) + 12); }
 
     private void drawRow(GuiGraphics g, CirrusMod m, int x, int y, int w, int mx, int my, float dt, CirrusTheme t) {
         CirrusConfig cfg = config();
@@ -401,17 +400,16 @@ public final class CirrusMenuScreen extends CirrusScreen {
         if (twoLine) CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, m.description(), textW), tx, h >= 34 ? y + 18 : y + 15, avail ? t.muted : 0xFF6E6E6E, false);
         boolean fav = m.favorite(cfg);
         boolean starHover = hover && mx >= starX - 2 && mx < starX + 14;
-        if (fav) Glyphs.drawColor(g, Icons.STAR, starX, y + (h - 12) / 2, 12, 255);
-        else if (hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, starHover ? WHITE : 0xFF5A5A5A);
+        if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? t.accent : (starHover ? WHITE : 0xFF5A5A5A));
         if (avail) CirrusUi.toggle(g, toggleX, y + (h - 12) / 2, on, prog, t);
         else {
-            int tw = CirrusUi.smallWidth(font, "Planned") + 12;
+            int tw = CirrusUi.smallWidth(font, m.statusLabel()) + 12;
             Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, 0xFF4A4A4A);
-            CirrusUi.smallText(g, font, "Planned", toggleX + 6, y + (h - CirrusUi.LINE) / 2, GRAY, false);
+            CirrusUi.smallText(g, font, m.statusLabel(), toggleX + 6, y + (h - CirrusUi.LINE) / 2, GRAY, false);
         }
         if (hover) {
             if (starHover) tooltip = fav ? "Remove from favorites" : "Add to favorites";
-            else if (!avail && mx >= toggleX) tooltip = "Planned: not available yet.";
+            else if (!avail && mx >= toggleX) tooltip = m.statusLabel() + ": not available yet.";
             else if (avail && mx >= toggleX - 2) tooltip = on ? "Turn off" : "Turn on";
             else if (!twoLine) tooltip = null;
             else tooltip = m.description() + (m.note().isEmpty() ? "" : " " + m.note());

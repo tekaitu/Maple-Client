@@ -39,10 +39,10 @@ public final class CirrusAssetTextures {
             try (InputStream input = Files.newInputStream(path)) {
                 NativeImage image = NativeImage.read(input);
                 Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic-assets/" + entry.getKey());
-                client.getTextureManager().register(id, new DynamicTexture(() -> "Cirrus " + entry.getKey(), image));
+                client.getTextureManager().register(id, new DynamicTexture(() -> "Maple " + entry.getKey(), image));
                 TEXTURES.put(entry.getKey(), id);
             } catch (Exception e) {
-                LoggerFactory.getLogger("Cirrus Assets").warn("Could not register Cirrus visual asset {}; bundled fallback will be used.", entry.getKey(), e);
+                LoggerFactory.getLogger("Maple Assets").warn("Could not register Maple visual asset {}; bundled fallback will be used.", entry.getKey(), e);
             }
         }
     }

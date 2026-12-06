@@ -718,6 +718,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("with the icon option on again the glyph is back", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().startsWith(glyph));
             check("your own nametag is off by default", !dev.cirrus.core.theme.Appearance.ownNametag(cfg));
             check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
+            check("the armour hit-tint hooks are applied", hasHook("net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "maple$armorBegin") && hasHook("net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer", "maple$armorOverlay"));
             var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.cirrus.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
         });
@@ -743,6 +744,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             System.out.println("[maple-world] SKIPPED: in-world checks are opt-in (-Dmaple.worldTests=true); tab list and name tag were not exercised in a world");
             return;
         }
+        registerHurtHook();
         var world = createWorldOrNull(() -> context.worldBuilder().create());
         if (world == null) return;
         try (world) {
@@ -790,8 +792,47 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 }
             });
             context.takeScreenshot("world-nametags-1280x720-gui2");
+            // Hit Color on worn armour and the Hitboxes display, in a real world, on two remote players in diamond armour that are held in the "just hit" state.
+            context.runOnClient(mc -> {
+                var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+                for (var p : mc.level.players()) {
+                    if (p == mc.player) continue;
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                }
+                FORCE_HURT = true;
+                var hit = dev.cirrus.core.module.ModRegistry.find("hit_color").orElseThrow();
+                dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "color"), "#2E8BE6");
+                hit.setEnabled(cfg, true);
+                dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(cfg, true);
+            });
+            context.waitTicks(15);
+            context.runOnClient(mc -> check("Hitboxes turns the game's hitbox display on inside a world", Boolean.TRUE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc))));
+            context.takeScreenshot("world-hit-tint-armor-on-hitboxes-1280x720-gui2");
+            context.runOnClient(mc -> dev.cirrus.core.module.ModRegistry.find("hit_color").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false));
+            context.waitTicks(10);
+            context.takeScreenshot("world-hit-tint-armor-off-1280x720-gui2");
+            context.runOnClient(mc -> {
+                FORCE_HURT = false;
+                dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false);
+            });
         }
         context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(null));
+    }
+
+    /** While true every remote player is kept in the "just hit" state, so the hurt overlay can be looked at. */
+    private static volatile boolean FORCE_HURT;
+    private static boolean hurtHookRegistered;
+
+    private static void registerHurtHook() {
+        if (hurtHookRegistered) return;
+        hurtHookRegistered = true;
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!FORCE_HURT || mc.level == null) return;
+            for (var p : mc.level.players()) if (p != mc.player) { p.hurtTime = 10; p.hurtDuration = 10; }
+        });
     }
 
     private static <T> T createWorldOrNull(java.util.function.Supplier<T> create) {

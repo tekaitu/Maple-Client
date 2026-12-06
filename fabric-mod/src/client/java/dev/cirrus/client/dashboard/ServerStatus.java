@@ -16,7 +16,7 @@ import java.util.Map;
  * most every {@link #REFRESH_MS}, and a ping that never answers is reported as offline after {@link #GIVE_UP_MS}.
  */
 public final class ServerStatus {
-    private static final Logger LOG = LoggerFactory.getLogger("Cirrus Client");
+    private static final Logger LOG = LoggerFactory.getLogger("Maple Client");
     public static final long REFRESH_MS = 90_000, GIVE_UP_MS = 12_000;
     public enum State { CHECKING, ONLINE, OFFLINE }
 

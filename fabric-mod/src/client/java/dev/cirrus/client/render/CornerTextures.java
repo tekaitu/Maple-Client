@@ -23,7 +23,7 @@ final class CornerTextures {
         NativeImage image = new NativeImage(size, size, false);
         for (int j = 0; j < size; j++) for (int i = 0; i < size; i++) image.setPixel(i, j, (alpha[j * size + i] << 24) | 0xFFFFFF);
         Identifier id = Identifier.fromNamespaceAndPath("cirrus_fabric", "generated/corner_" + r + "_" + t);
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Cirrus corner " + id.getPath(), image));
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Maple corner " + id.getPath(), image));
         CACHE.put(key, id);
         return id;
     }

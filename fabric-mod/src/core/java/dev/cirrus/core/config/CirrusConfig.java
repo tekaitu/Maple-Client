@@ -60,24 +60,24 @@ public final class CirrusConfig {
                     values.setProperty("enabled.local_status", old.getProperty("enabled", "false"));
                     values.setProperty("hud.anchor.local_status", Boolean.parseBoolean(old.getProperty("rightAligned", "false")) ? "TOP_RIGHT" : "TOP_LEFT");
                     save();
-                } catch (IOException e) { CoreLog.warn("Could not import existing Cirrus settings.", e); }
+                } catch (IOException e) { CoreLog.warn("Could not import existing Maple settings.", e); }
             }
             return;
         }
         try (InputStream in = Files.newInputStream(file)) {
             values.load(in);
             int version = Integer.parseInt(values.getProperty("schema", "0"));
-            if (version > VERSION) { CoreLog.warn("Cirrus settings were created by a newer version; using safe defaults.", null); values.clear(); }
-        } catch (IOException | NumberFormatException e) { CoreLog.warn("Could not load Cirrus settings; using defaults.", e); values.clear(); }
+            if (version > VERSION) { CoreLog.warn("Maple settings were created by a newer version; using safe defaults.", null); values.clear(); }
+        } catch (IOException | NumberFormatException e) { CoreLog.warn("Could not load Maple settings; using defaults.", e); values.clear(); }
     }
     private void save() {
         values.setProperty("schema", Integer.toString(VERSION));
         Path temp = file.resolveSibling("settings.properties.tmp");
         try {
             Files.createDirectories(file.getParent());
-            try (OutputStream out = Files.newOutputStream(temp)) { values.store(out, "Cirrus Client settings"); }
+            try (OutputStream out = Files.newOutputStream(temp)) { values.store(out, "Maple Client settings"); }
             try { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
             catch (AtomicMoveNotSupportedException e) { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING); }
-        } catch (IOException e) { CoreLog.warn("Could not save Cirrus settings.", e); }
+        } catch (IOException e) { CoreLog.warn("Could not save Maple settings.", e); }
     }
 }

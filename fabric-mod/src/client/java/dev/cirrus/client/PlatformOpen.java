@@ -24,7 +24,7 @@ public final class PlatformOpen {
             Files.createDirectories(dir);
             net.minecraft.util.Util.getPlatform().openPath(dir);
         } catch (Exception e) {
-            org.slf4j.LoggerFactory.getLogger("Cirrus Client").warn("Could not open {}: {}", dir, e.toString());
+            org.slf4j.LoggerFactory.getLogger("Maple Client").warn("Could not open {}: {}", dir, e.toString());
         }
     }
 

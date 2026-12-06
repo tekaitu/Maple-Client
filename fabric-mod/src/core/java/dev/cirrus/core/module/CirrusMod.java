@@ -22,6 +22,8 @@ public interface CirrusMod {
     /** AVAILABLE modules work in game; PLANNED ones are catalogue entries that can never be switched on. */
     default ModStatus status() { return ModStatus.AVAILABLE; }
     default boolean available() { return status() == ModStatus.AVAILABLE; }
+    /** "Planned" or "On hold": what the menu shows instead of a switch while the module is not available. */
+    default String statusLabel() { return status().label; }
 
     /** Optional one-line note shown with the module, for example who provides a platform feature. */
     default String note() { return ""; }

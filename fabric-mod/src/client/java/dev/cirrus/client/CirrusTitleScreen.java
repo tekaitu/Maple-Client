@@ -119,39 +119,12 @@ public final class CirrusTitleScreen extends TitleScreen {
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(dev.cirrus.core.config.CirrusConfig.get(minecraft.gameDirectory.toPath()));
         CirrusTheme t = theme();
-        drawVignette(g);
-        drawCard(g, t);
         drawLogo(g, t);
         drawStrip(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
         CirrusUi.centeredSmall(g, font, versionLine, width / 2, layout.versionY, Gfx.scaleAlpha(t.muted, 0.8f));
         drawProfile(g, t);
         drawBanner(g, t);
-    }
-
-    /** Soft shading along the top and bottom edges so the profile cluster, version line and banner stay readable over any panorama. */
-    private void drawVignette(GuiGraphics g) {
-        int band = Math.max(24, height / 4);
-        g.fillGradient(0, 0, width, band, 0x70000000, 0x00000000);
-        g.fillGradient(0, height - band, width, height, 0x00000000, 0x88000000);
-    }
-
-    /** A translucent card behind the logo and the button column, so the menu reads as one object and not loose buttons on the scenery. */
-    private void drawCard(GuiGraphics g, CirrusTheme t) {
-        MenuLayout.Rect first = layout.buttons[0], quit = layout.quit, mark = layout.logoMark;
-        int pad = Math.max(8, Math.round(layout.scale * 14));
-        int x = Math.max(2, first.x() - pad), right = Math.min(width - 2, first.right() + pad);
-        int top = Math.max(2, Math.min(mark.y(), layout.logoText ? layout.logoTextY : mark.y()) - pad);
-        int bottom = Math.min(height - 2, quit.bottom() + pad);
-        float radius = Math.min(14f, pad * 1.1f);
-        int shade = 0xFF000000 | (t.panel & 0xFFFFFF);
-        Gfx.fillRound(g, x, top, right - x, bottom - top, radius, Gfx.withAlpha(shade, 0x5C));
-        if (Look.GLASS) CirrusUi.glassSheen(g, x, top, right - x, bottom - top, radius, 0x12);
-        Gfx.strokeRound(g, x, top, right - x, bottom - top, radius, 0.75f, Gfx.withAlpha(t.border, Math.min(0xFF, (t.border >>> 24) + 0x18)));
-        // a short accent rule under the logo ties the card to the active accent colour
-        int ruleY = first.y() - Math.max(4, pad / 2);
-        int ruleW = Math.max(18, first.w() / 6);
-        Gfx.fillRound(g, width / 2f - ruleW / 2f, ruleY, ruleW, 2, 1, t.accent);
     }
 
     private void drawLogo(GuiGraphics g, CirrusTheme t) {
