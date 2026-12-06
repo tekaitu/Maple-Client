@@ -38,7 +38,7 @@ public final class ModRegistry {
     }
 
     public static synchronized void register(CirrusMod mod) {
-        if (MODS.containsKey(mod.id())) throw new IllegalArgumentException("Duplicate Cirrus mod id: " + mod.id());
+        if (MODS.containsKey(mod.id())) throw new IllegalArgumentException("Duplicate Maple mod id: " + mod.id());
         MODS.put(mod.id(), mod);
         snapshot = Collections.unmodifiableList(new ArrayList<CirrusMod>(MODS.values()));
     }

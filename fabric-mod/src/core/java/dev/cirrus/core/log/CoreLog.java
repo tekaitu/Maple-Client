@@ -11,7 +11,7 @@ public final class CoreLog {
     /** Receives warnings from Core. {@code error} may be null. */
     public interface Sink { void warn(String message, Throwable error); }
 
-    private static final Logger FALLBACK = Logger.getLogger("Cirrus Client");
+    private static final Logger FALLBACK = Logger.getLogger("Maple Client");
     private static volatile Sink sink = new Sink() {
         @Override public void warn(String message, Throwable error) { FALLBACK.log(Level.WARNING, message, error); }
     };

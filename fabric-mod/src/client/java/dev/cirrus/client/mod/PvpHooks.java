@@ -47,12 +47,16 @@ public final class PvpHooks {
     private static boolean sprintApplied, sneakApplied, rawApplied, hitboxApplied;
     private static boolean prevSprint, prevSneak, prevRaw;
     private static Object prevHitbox;
+    private static Object boxesLevel;
 
     private PvpHooks() { }
 
     public static CirrusMod[] modules() { return new CirrusMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES}; }
 
     private static CirrusConfig cfg() { return ClientModContext.INSTANCE.config(); }
+    /** Whether the Hit Color module is on (armour takes its tint too). */
+    public static boolean hitColorOn() { return on(HIT_COLOR); }
+
     private static boolean on(CirrusMod m) { return m.enabled(cfg()); }
 
     /** Registers the zoom key and the tick that applies option-based modules. Call once at client start, after the modules are registered. */
@@ -132,6 +136,8 @@ public final class PvpHooks {
         applyHitColor(mc);
         boolean wantBoxes = on(HITBOXES);
         if (wantBoxes != hitboxApplied) { setHitboxes(mc, wantBoxes); hitboxApplied = wantBoxes; }
+        else if (wantBoxes && mc.level != null && mc.level != boxesLevel && !Boolean.TRUE.equals(hitboxesShown(mc))) setHitboxes(mc, true);   // a new world or dimension: make sure the display is still on
+        boxesLevel = mc.level;
     }
 
     /** Puts every changed option back (game closing). */
@@ -215,7 +221,7 @@ public final class PvpHooks {
             if (list == null) return;
             Identifier id = hitboxId();
             if (on) {
-                prevHitbox = list.getStatus(id);
+                if (prevHitbox == null) prevHitbox = list.getStatus(id);   // keep what the player had, even when switching on twice
                 list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) Enum.valueOf((Class) net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.class, "ALWAYS_ON"));
             } else if (prevHitbox != null) {
                 list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) prevHitbox);

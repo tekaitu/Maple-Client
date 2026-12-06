@@ -1,0 +1,82 @@
+package dev.cirrus.core.hud;
+
+import dev.cirrus.core.module.ModCategory;
+import dev.cirrus.core.module.ModRegistry;
+import dev.cirrus.core.module.ModStatus;
+import dev.cirrus.core.social.FriendEntry;
+import dev.cirrus.core.social.SocialData;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The Friends List and Cosmetics HUD bases: built and drawable, but on hold (never switchable, never on the HUD) until the platform is online. */
+class OnHoldHudTest {
+    private TestContext ctx;
+    private final FriendsListMod friends = new FriendsListMod();
+    private final CosmeticsMod cosmetics = new CosmeticsMod();
+
+    @BeforeEach void setUp() { ModRegistry.reset(); HudElementRegistry.reset(); ctx = new TestContext(); ModRegistry.bind(ctx); }
+    @AfterEach void tearDown() { SocialData.setFriends(null); SocialData.setCosmetics(null); ModRegistry.reset(); HudElementRegistry.reset(); }
+
+    @Test void bothAreOnHoldAndCanNeverBeSwitchedOn() {
+        for (dev.cirrus.core.module.CirrusMod m : new dev.cirrus.core.module.CirrusMod[] {friends, cosmetics}) {
+            assertEquals(ModStatus.ON_HOLD, m.status());
+            assertEquals("On hold", m.statusLabel());
+            assertFalse(m.available());
+            m.setEnabled(ctx.config(), true);
+            assertFalse(m.enabled(ctx.config()), m.id() + " stays off");
+            assertFalse(m.note().isEmpty(), "says what it waits for");
+        }
+        assertEquals(ModCategory.SOCIAL, friends.category());
+        assertEquals(ModCategory.PLAYER, cosmetics.category());
+    }
+
+    @Test void withNoPlatformThereAreNoFriendsAndNoCosmeticsAndNothingIsInvented() {
+        assertTrue(SocialData.friends().isEmpty());
+        assertTrue(SocialData.equippedCosmetics().isEmpty());
+        assertTrue(friends.rows(ctx.config()).isEmpty());
+        TestContext.Rec rec = new TestContext.Rec();
+        friends.render(rec, 0, 0, 0f, ctx);
+        assertTrue(rec.line().contains("No friends online"));
+        TestContext.Rec rec2 = new TestContext.Rec();
+        cosmetics.render(rec2, 0, 0, 0f, ctx);
+        assertTrue(rec2.line().contains("Nothing equipped"));
+    }
+
+    @Test void theFriendsListShowsOnlineFriendsFirstAndHonoursItsOptions() {
+        SocialData.setFriends(() -> Arrays.asList(
+            new FriendEntry("Off1", FriendEntry.Presence.OFFLINE, ""),
+            new FriendEntry("On1", FriendEntry.Presence.ONLINE, ""),
+            new FriendEntry("On2", FriendEntry.Presence.IN_GAME, "Some server"),
+            new FriendEntry("Away1", FriendEntry.Presence.AWAY, "")));
+        List<FriendEntry> rows = friends.rows(ctx.config());
+        assertEquals(3, rows.size(), "offline friends are hidden by default");
+        assertEquals("On1", rows.get(0).name());
+        dev.cirrus.core.settings.ModSettings.set(ctx.config(), "friends", dev.cirrus.core.settings.ModSettings.find(friends.settings(), "offline"), "true");
+        assertEquals(4, friends.rows(ctx.config()).size());
+        assertEquals("Off1", friends.rows(ctx.config()).get(3).name(), "offline ones come last");
+        dev.cirrus.core.settings.ModSettings.set(ctx.config(), "friends", dev.cirrus.core.settings.ModSettings.find(friends.settings(), "maxrows"), "3");
+        assertEquals(3, friends.rows(ctx.config()).size(), "at most 'Friends shown'");
+        TestContext.Rec rec = new TestContext.Rec();
+        friends.render(rec, 0, 0, 0f, ctx);
+        assertTrue(rec.line().contains("On1") && rec.line().contains("3 online"), rec.line());
+    }
+
+    @Test void cosmeticsListIsCappedAndTitleCanBeHidden() {
+        SocialData.setCosmetics(() -> Arrays.asList("A", "B", "C", "D", "E", "F"));
+        assertEquals(4, cosmetics.rows(ctx.config()).size(), "default cap");
+        int withTitle = cosmetics.height();
+        dev.cirrus.core.settings.ModSettings.set(ctx.config(), "cosmetics", dev.cirrus.core.settings.ModSettings.find(cosmetics.settings(), "title"), "false");
+        assertTrue(cosmetics.height() < withTitle);
+    }
+
+    @Test void presenceColoursDiffer() {
+        java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
+        for (FriendEntry.Presence p : FriendEntry.Presence.values()) assertTrue(seen.add(FriendsListMod.dotColor(p)), p.name());
+    }
+}

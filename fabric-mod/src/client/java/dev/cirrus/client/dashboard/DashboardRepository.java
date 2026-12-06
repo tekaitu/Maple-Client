@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * website dashboard can be connected later by publishing one JSON file at an https URL.
  */
 public final class DashboardRepository {
-    private static final Logger LOG = LoggerFactory.getLogger("Cirrus Client");
+    private static final Logger LOG = LoggerFactory.getLogger("Maple Client");
     public static final String FALLBACK_RESOURCE = "/assets/cirrus_fabric/dashboard/default-dashboard.json";
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
 
@@ -72,7 +72,7 @@ public final class DashboardRepository {
         if (checked.isEmpty() || refreshing) return CompletableFuture.completedFuture(false);
         refreshing = true;
         HttpRequest request = HttpRequest.newBuilder(URI.create(checked)).timeout(TIMEOUT).header("Accept", "application/json")
-            .header("User-Agent", "CirrusClient-Fabric").GET().build();
+            .header("User-Agent", "Maple-Client-Fabric").GET().build();
         HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
         return client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(response -> {
             try (InputStream in = response.body()) {

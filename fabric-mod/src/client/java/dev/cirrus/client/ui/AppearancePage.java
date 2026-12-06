@@ -36,7 +36,7 @@ public final class AppearancePage {
         Font font = Minecraft.getInstance().font;
         CirrusUi.card(g, x, y, w, h, 10, Look.FIELD, t.border);
         int pad = 8;
-        Glyphs.drawColor(g, dev.cirrus.core.render.Icons.SETTINGS, x + pad + 1, y + pad + 3, 14, 255);
+        Glyphs.draw(g, dev.cirrus.core.render.Icons.SETTINGS, x + pad + 1, y + pad + 3, 14, t.accent);
         CirrusUi.text(g, font, "Appearance", x + pad + 24, y + pad, 0xFFFFFFFF, false);
         CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 12, t.muted, false);
         if (previewRect != null) drawPreview(g, font, t);

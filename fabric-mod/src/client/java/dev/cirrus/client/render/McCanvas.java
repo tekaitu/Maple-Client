@@ -20,8 +20,6 @@ import net.minecraft.resources.Identifier;
 public final class McCanvas implements Canvas {
     /** Cirrus' glyph sheet (tools/make_glyphs.py): white 64px cells, 8 columns x 8 rows, tinted when drawn. Indices are {@code Icons}. */
     private static final Identifier GLYPH_SHEET = Identifier.fromNamespaceAndPath("cirrus_fabric", "textures/gui/glyphs.png");
-    /** The same layout in full colour (tools/make_glyphs_color.py, colours in IconColors); drawn untinted apart from alpha. */
-    private static final Identifier GLYPH_COLOR_SHEET = Identifier.fromNamespaceAndPath("cirrus_fabric", "textures/gui/glyphs_color.png");
     private static final int GLYPH_COLS = 8, GLYPH_ROWS = 8, GLYPH_CELL = 64;
     private static final McCanvas INSTANCE = new McCanvas();
     private GuiGraphics g;
@@ -62,12 +60,6 @@ public final class McCanvas implements Canvas {
             GLYPH_COLS * GLYPH_CELL, GLYPH_ROWS * GLYPH_CELL, argb);
     }
 
-    @Override public void colorIcon(int index, int x, int y, int size, int alpha) {
-        PerfCounters.icons++;
-        int i = Math.floorMod(index, GLYPH_COLS * GLYPH_ROWS);
-        Gfx.region(g, GLYPH_COLOR_SHEET, x, y, size, size, (i % GLYPH_COLS) * GLYPH_CELL, (i / GLYPH_COLS) * GLYPH_CELL, GLYPH_CELL, GLYPH_CELL,
-            GLYPH_COLS * GLYPH_CELL, GLYPH_ROWS * GLYPH_CELL, (Math.max(0, Math.min(255, alpha)) << 24) | 0xFFFFFF);
-    }
 
     @Override public boolean effectIcon(String sprite, int x, int y, int size) {
         if (sprite == null || sprite.isEmpty()) return false;

@@ -109,13 +109,13 @@ public final class ModPane {
         // header
         ModTile.draw(g, mod, on, x + pad, cy, 24);
         CirrusUi.text(g, font, CirrusUi.fitBody(font, mod.name(), w - pad * 2 - 30), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
-        String sub = mod.category().label + (mod.available() ? (on ? " · On" : " · Off") : " · Planned");
+        String sub = mod.category().label + (mod.available() ? (on ? " · On" : " · Off") : " · " + mod.statusLabel());
         CirrusUi.smallText(g, font, sub, x + pad + 30, cy + 14, t.muted, false);
         cy += 28;
         for (String line : descLines) { CirrusUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
         for (String line : noteLines) { CirrusUi.smallText(g, font, line, x + pad, cy + 2, 0xFF8C8C8C, false); cy += 10; }
         if (!mod.available()) {
-            CirrusUi.smallText(g, font, "Not available yet.", x + pad, y + h - pad - 8, 0xFF8C8C8C, false);
+            CirrusUi.smallText(g, font, mod.status() == dev.cirrus.core.module.ModStatus.ON_HOLD ? "On hold: built, waiting for the Maple platform." : "Not available yet.", x + pad, y + h - pad - 8, 0xFF8C8C8C, false);
             return;
         }
         if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());

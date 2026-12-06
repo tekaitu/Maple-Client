@@ -38,12 +38,6 @@ public final class MenuButton extends Button {
         return b;
     }
 
-    /** List and square buttons show the icon in its own colours; the primary (accent-filled) and quiet quit buttons keep a plain tint. */
-    private void glyph(GuiGraphics g, int x, int y, int size, int tint) {
-        if (kind == Kind.LIST || kind == Kind.SQUARE) Glyphs.drawColor(g, glyph, x, y, size, active ? 255 : 150);
-        else Glyphs.draw(g, glyph, x, y, size, tint);
-    }
-
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
         CirrusTheme t = Look.CURRENT;       // accent, border and text follow the chosen theme; the button surfaces stay dark over the bright panorama
@@ -86,7 +80,7 @@ public final class MenuButton extends Button {
         Font font = mc.font;
         if (kind == Kind.SQUARE) {
             int s = Math.max(9, Math.round(h * 0.52f));
-            glyph(g, x + (w - s) / 2, y + (h - s) / 2, s, icon);
+            Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
             return;
         }
         String label = getMessage().getString();
@@ -95,7 +89,7 @@ public final class MenuButton extends Button {
             if (need > w) {
                 setTooltip(Tooltip.create(getMessage()));
                 int s = Math.max(9, Math.round(h * 0.55f));
-                glyph(g, x + (w - s) / 2, y + (h - s) / 2, s, icon);
+                Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
                 return;
             }
             setTooltip(null);
@@ -108,7 +102,7 @@ public final class MenuButton extends Button {
         String fitted = bold ? CirrusUi.fit(font, label, maxText, CirrusUi::heading) : CirrusUi.fitBody(font, label, maxText);
         int cx = x + w / 2;
         if (glyph >= 0) {
-            glyph(g, x + pad, y + (h - gs) / 2, gs, icon);
+            Glyphs.draw(g, glyph, x + pad, y + (h - gs) / 2, gs, icon);
             cx = x + (w + pad + gs) / 2;
         }
         if (bold) CirrusUi.centeredHeading(g, font, fitted, cx, ty, text);

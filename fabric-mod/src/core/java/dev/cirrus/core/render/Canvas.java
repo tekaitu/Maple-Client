@@ -32,11 +32,6 @@ public interface Canvas {
     /** One glyph of the Cirrus icon sheet (see {@link Icons}), tinted, {@code size x size} GUI units. */
     void icon(int index, int x, int y, int size, int argb);
 
-    /**
-     * One glyph of the full-colour icon sheet ({@link IconColors}), drawn in its own colours and shading, {@code size x size} GUI units.
-     * {@code alpha} (0-255) fades it. Canvases without a colour sheet fall back to the tinted white glyph.
-     */
-    default void colorIcon(int index, int x, int y, int size, int alpha) { icon(index, x, y, size, (alpha << 24) | 0xFFFFFF); }
 
     /**
      * Draws the game's own icon for a potion effect ({@code sprite} is its short id such as {@code speed}) at {@code (x, y)},

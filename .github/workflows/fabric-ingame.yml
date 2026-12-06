@@ -5,6 +5,11 @@ on:
   push:
     branches: [fabric-ui-rendering]
   workflow_dispatch:
+    inputs:
+      world_tests:
+        description: 'Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags). Slow on the software-GL runner and may time out.'
+        type: boolean
+        default: false
 
 jobs:
   screenshots:
@@ -121,6 +126,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MESA_GL_VERSION_OVERRIDE: "4.6"
           MESA_GLSL_VERSION_OVERRIDE: "460"
+          JAVA_TOOL_OPTIONS: ${{ inputs.world_tests && '-Dmaple.worldTests=true' || '' }}
         run: |
           set +e
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1

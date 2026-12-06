@@ -9,7 +9,9 @@
     "AvatarRendererMixin",
     "GameRendererMixin",
     "ScreenEffectRendererMixin",
-    "GuiMixin"
+    "GuiMixin",
+    "HumanoidArmorLayerMixin",
+    "EquipmentLayerRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0
