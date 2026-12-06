@@ -133,7 +133,7 @@ jobs:
           echo "#### renderLayers descriptors"
           [ -n "$F" ] && echo skipped
           echo "#### renderLayers bytecode (calls only)"
-          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,12p | cut -c1-260
+          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-200
       - name: Publish screenshots to the ingame-shots branch
         if: always()
         working-directory: .
