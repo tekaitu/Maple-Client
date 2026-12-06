@@ -10,15 +10,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** TEMPORARY diagnostic: which part of the armour Redirect fails to resolve (method name, regex name, or the FIELD point). */
 @Mixin(EquipmentLayerRenderer.class)
 public abstract class EquipmentProbeMixin {
-    @Inject(method = "renderLayers", at = @At("HEAD"), require = 0, expect = 1)
-    private void maple$probeName(CallbackInfo ci) {
+    @Inject(method = "renderLayers", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/texture/OverlayTexture;NO_OVERLAY:I"), require = 0, expect = 1)
+    private void maple$probeFieldNoOpcode(CallbackInfo ci) {
     }
 
-    @Inject(method = "/^renderLayers$/", at = @At("HEAD"), require = 0, expect = 1)
-    private void maple$probeRegex(CallbackInfo ci) {
+    @Inject(method = "renderLayers", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/texture/OverlayTexture;NO_OVERLAY"), require = 0, expect = 1)
+    private void maple$probeFieldNoDesc(CallbackInfo ci) {
     }
 
-    @Inject(method = "renderLayers", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/texture/OverlayTexture;NO_OVERLAY:I", opcode = Opcodes.GETSTATIC), require = 0, expect = 1)
-    private void maple$probeField(CallbackInfo ci) {
+    @Inject(method = "renderLayers", at = @At(value = "FIELD", target = "NO_OVERLAY"), require = 0, expect = 1)
+    private void maple$probeFieldNameOnly(CallbackInfo ci) {
+    }
+
+    @Inject(method = "renderLayers", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/OrderedSubmitNodeCollector;submitModel"), require = 0, expect = 1)
+    private void maple$probeInvoke(CallbackInfo ci) {
     }
 }

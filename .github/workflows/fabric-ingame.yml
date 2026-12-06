@@ -127,8 +127,11 @@ jobs:
             [ -n "$F" ] && javap -c -p "$F" | grep -E "^  [a-z].*\\(|maple\\$|NO_OVERLAY|ArmorTint" | cut -c1-200
           done
           F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EquipmentLayerRenderer.class" 2>/dev/null | head -1)
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          echo "#### OrderedSubmitNodeCollector.submitModel descriptors"
+          javap -p -s -cp "$MC" net.minecraft.client.renderer.OrderedSubmitNodeCollector | grep -A1 "submitModel" | cut -c1-700
           echo "#### renderLayers descriptors"
-          [ -n "$F" ] && javap -p -s "$F" | grep -A1 "renderLayers" | cut -c1-600
+          [ -n "$F" ] && echo skipped
           echo "#### renderLayers bytecode (calls only)"
           [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,12p | cut -c1-260
       - name: Publish screenshots to the ingame-shots branch
