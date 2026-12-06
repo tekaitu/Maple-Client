@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(EquipmentLayerRenderer.class)
 public abstract class EquipmentLayerRendererMixin {
-    @Redirect(method = "renderLayers", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/texture/OverlayTexture;NO_OVERLAY:I", opcode = Opcodes.GETSTATIC), require = 0)
+    @Redirect(method = "renderLayers", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/texture/OverlayTexture;NO_OVERLAY:I", opcode = Opcodes.GETSTATIC), require = 0, expect = 1)
     private int maple$armorOverlay() {
         return ArmorTint.overlay(OverlayTexture.NO_OVERLAY);
     }
