@@ -111,7 +111,7 @@ jobs:
           echo "---- game output (errors and Cirrus lines)"
           grep -nE "ERROR|FATAL|Exception|Caused by|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
           echo "---- mixin messages about the armour hooks"
-          grep -nE "armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -30
+          grep -nE "probe|armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -30
           echo "---- first exception with stack"
           grep -n -m1 -A22 "Reported exception thrown" "$RUNNER_TEMP/game.log" | cut -c1-200
           echo "---- last 40 lines"
@@ -127,8 +127,10 @@ jobs:
             [ -n "$F" ] && javap -c -p "$F" | grep -E "^  [a-z].*\\(|maple\\$|NO_OVERLAY|ArmorTint" | cut -c1-200
           done
           F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EquipmentLayerRenderer.class" 2>/dev/null | head -1)
+          echo "#### renderLayers descriptors"
+          [ -n "$F" ] && javap -p -s "$F" | grep -A1 "renderLayers" | cut -c1-600
           echo "#### renderLayers bytecode (calls only)"
-          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-260
+          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,12p | cut -c1-260
       - name: Publish screenshots to the ingame-shots branch
         if: always()
         working-directory: .
