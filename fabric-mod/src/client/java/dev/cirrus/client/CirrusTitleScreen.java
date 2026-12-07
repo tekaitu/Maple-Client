@@ -68,7 +68,7 @@ public final class CirrusTitleScreen extends TitleScreen {
         versionLine = dev.cirrus.core.theme.Brand.SHORT + " " + coreVer + "  ·  Minecraft " + modVersion("minecraft");
         if (openedAt == 0) openedAt = System.currentTimeMillis();
 
-        int nameWidth = CirrusUi.bodyWidth(font, playerName);
+        int nameWidth = CirrusUi.bodyWidth(font, playerName) + leafSlot();
         layout = new MenuLayout(width, height, dashboard.partners().size(), CirrusUi.headingWidth(font, dev.cirrus.core.theme.Brand.NAME.toUpperCase(java.util.Locale.ROOT)), nameWidth);
         MenuLayout.Rect[] b = layout.buttons;
         DashboardConfig.Store store = dashboard.store();
@@ -149,8 +149,15 @@ public final class CirrusTitleScreen extends TitleScreen {
         int face = Math.max(10, p.h() - 8), pad = Math.max(4, Math.round(layout.scale * 6));
         PlayerFaceRenderer.draw(g, skin.get(), p.x() + pad - 1, p.y() + (p.h() - face) / 2, face);
         int tx = p.x() + pad - 1 + face + pad;
+        // The Maple leaf goes right before the username. It is this client's own mark on the local account chip, not a verification badge.
+        int leaf = leafSlot() - 4;
+        CirrusUi.mark(g, tx, p.y() + (p.h() - leaf) / 2, leaf, t);
+        tx += leafSlot();
         CirrusUi.text(g, font, CirrusUi.fitBody(font, playerName, p.right() - pad - tx), tx, p.y() + (p.h() - CirrusUi.LINE) / 2, t.text, false);
     }
+
+    /** Width reserved for the leaf in front of the username: the leaf (10 px) and a gap. */
+    private static int leafSlot() { return dev.cirrus.core.theme.Brand.markWidth(10) + 4; }
 
     private void drawBanner(GuiGraphics g, CirrusTheme t) {
         MenuLayout.Rect r = layout.banner;
