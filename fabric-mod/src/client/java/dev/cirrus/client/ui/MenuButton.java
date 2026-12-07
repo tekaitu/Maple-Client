@@ -79,7 +79,7 @@ public final class MenuButton extends Button {
 
         Font font = mc.font;
         if (kind == Kind.SQUARE) {
-            int s = Math.max(9, Math.round(h * 0.52f));
+            int s = Math.max(9, Math.round(h * 0.6f));
             Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
             return;
         }
@@ -88,14 +88,14 @@ public final class MenuButton extends Button {
             int need = CirrusUi.bodyWidth(font, label) + Math.max(9, Math.round(h * 0.5f)) + Math.max(6, Math.round(h * 0.5f)) * 2 + 4;
             if (need > w) {
                 setTooltip(Tooltip.create(getMessage()));
-                int s = Math.max(9, Math.round(h * 0.55f));
+                int s = Math.max(9, Math.round(h * 0.6f));
                 Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
                 return;
             }
             setTooltip(null);
         }
         int ty = y + (h - CirrusUi.LINE) / 2 + (kind == Kind.PRIMARY ? 1 : 0);
-        int gs = Math.max(9, Math.round(h * 0.5f));
+        int gs = Math.max(9, Math.round(h * 0.6f));
         int pad = Math.max(6, Math.round(h * 0.5f));
         int maxText = w - (glyph >= 0 ? pad * 2 + gs + 4 : pad * 2);
         boolean bold = kind == Kind.PRIMARY;

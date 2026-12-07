@@ -289,7 +289,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void iconButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, hover ? WHITE : 0xFFE6E6E6);
+        Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, hover ? WHITE : 0xFFE6E6E6);
         if (hover) tooltip = tip;
     }
 
@@ -323,10 +323,10 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, WHITE);
+        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, WHITE);
         else {
-            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 12) / 2, 12, WHITE);
-            CirrusUi.smallText(g, font, label, r.x() + 22, r.y() + (r.h() - CirrusUi.LINE) / 2, WHITE, false);
+            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 14) / 2, 14, WHITE);
+            CirrusUi.smallText(g, font, label, r.x() + 24, r.y() + (r.h() - CirrusUi.LINE) / 2, WHITE, false);
         }
         if (hover) tooltip = tip;
     }
@@ -346,11 +346,11 @@ public final class CirrusMenuScreen extends CirrusScreen {
             if (on) Gfx.fillRound(g, x, y + 5, 2, ih - 10, 1, t.accent);
             int fg = on || hover ? WHITE : t.muted;
             if (layout.rail) {
-                Glyphs.draw(g, s.glyph(), x + (w - 12) / 2, y + (ih - 12) / 2, 12, on ? t.accent : fg);
+                Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? t.accent : fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
-                Glyphs.draw(g, s.glyph(), x + 6, y + (ih - 12) / 2, 12, on ? t.accent : fg);
-                CirrusUi.smallText(g, font, s.label(), x + 23, y + (ih - CirrusUi.LINE) / 2, fg, false);
+                Glyphs.draw(g, s.glyph(), x + 6, y + (ih - 14) / 2, 14, on ? t.accent : fg);
+                CirrusUi.smallText(g, font, s.label(), x + 25, y + (ih - CirrusUi.LINE) / 2, fg, false);
                 if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, GRAY);
             }
         }
