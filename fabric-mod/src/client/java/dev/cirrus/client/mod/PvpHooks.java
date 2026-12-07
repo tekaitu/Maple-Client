@@ -211,8 +211,8 @@ public final class PvpHooks {
     }
 
     /**
-     * Turns the game's own hitbox display on, or puts it back to what the player had. Looked up by type and name so a renamed field
-     * in another game version disables the module instead of breaking the game.
+     * Turns the game's own hitbox display on, or puts it back to what the player had. The game's list is found by its type, never by a
+     * field name, so it works under the real game's names as well as the development names.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void setHitboxes(Minecraft mc, boolean on) {
@@ -222,7 +222,7 @@ public final class PvpHooks {
             Identifier id = hitboxId();
             if (on) {
                 if (prevHitbox == null) prevHitbox = list.getStatus(id);   // keep what the player had, even when switching on twice
-                list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) Enum.valueOf((Class) net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.class, "ALWAYS_ON"));
+                list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) net.minecraft.client.gui.components.debug.DebugScreenEntryStatus.ALWAYS_ON);
             } else if (prevHitbox != null) {
                 list.setStatus(id, (net.minecraft.client.gui.components.debug.DebugScreenEntryStatus) prevHitbox);
                 prevHitbox = null;
@@ -254,10 +254,13 @@ public final class PvpHooks {
         }
     }
 
-    private static Identifier hitboxId() throws ReflectiveOperationException {
-        Field f = net.minecraft.client.gui.components.debug.DebugScreenEntries.class.getDeclaredField("ENTITY_HITBOXES");
-        f.setAccessible(true);
-        return (Identifier) f.get(null);
+    /**
+     * The game's own hitbox entry. It is a direct reference on purpose: the field used to be looked up by its name, and a name written as
+     * a string is not translated when the mod is built for the real game (whose names differ from the development names), so Hitboxes
+     * worked in every check and never in the launcher.
+     */
+    private static Identifier hitboxId() {
+        return net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES;
     }
 
     private static net.minecraft.client.gui.components.debug.DebugScreenEntryList debugList(Minecraft mc) throws ReflectiveOperationException {
