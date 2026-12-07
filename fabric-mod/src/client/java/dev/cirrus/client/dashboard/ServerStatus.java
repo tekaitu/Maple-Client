@@ -48,11 +48,11 @@ public final class ServerStatus {
         e.everPinged = true;
         e.startedAt = now;
         try {
-            try { e.data.setState(ServerData.State.valueOf("PINGING")); } catch (IllegalArgumentException ignored) { }
+            e.data.setState(ServerData.State.PINGING);
             PINGER.pingServer(e.data, () -> { }, () -> { }, EventLoopGroupHolder.remote(Minecraft.getInstance().options.useNativeTransport()));
         } catch (Exception ex) {
             LOG.debug("Ping failed for {}: {}", address, ex.toString());
-            try { e.data.setState(ServerData.State.valueOf("UNREACHABLE")); } catch (IllegalArgumentException ignored) { }
+            e.data.setState(ServerData.State.UNREACHABLE);
         }
     }
 
@@ -61,7 +61,7 @@ public final class ServerStatus {
         Entry e = entry(name, address);
         e.everPinged = false;
         e.startedAt = 0;
-        try { e.data.setState(ServerData.State.valueOf("INITIAL")); } catch (IllegalArgumentException ignored) { }
+        e.data.setState(ServerData.State.INITIAL);
         ensurePinged(name, address);
     }
 

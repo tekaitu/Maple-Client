@@ -134,6 +134,21 @@ jobs:
           [ -n "$F" ] && echo skipped
           echo "#### renderLayers bytecode (calls only)"
           [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-200
+      - name: Check the mod as built for the real game (names translated)
+        if: always()
+        continue-on-error: true
+        run: |
+          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain remapJar --no-daemon -q
+          J=$(ls build/libs/maple-client-fabric-*.jar | grep -v sources | head -1)
+          echo "#### jar: $J"
+          unzip -Z1 "$J" | grep -i -E "refmap|mixins\.json|accesswidener|fabric.mod.json"
+          echo "#### mixin config inside the jar"
+          unzip -p "$J" cirrus_fabric.mixins.json
+          echo "#### refmap inside the jar"
+          for r in $(unzip -Z1 "$J" | grep -i refmap); do unzip -p "$J" "$r" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=1))" | cut -c1-330; done
+          echo "#### mixin classes in the jar: does any still mention development names?"
+          T=$(mktemp -d); unzip -q "$J" 'dev/cirrus/client/mixin/*' -d "$T"
+          for f in "$T"/dev/cirrus/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
       - name: Publish screenshots to the ingame-shots branch
         if: always()
         working-directory: .

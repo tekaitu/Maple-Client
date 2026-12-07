@@ -108,12 +108,14 @@ public abstract class CirrusScreen extends Screen {
         if (twoRowHeader && !playerName.isEmpty()) {
             int closeSize = 22, chipH = 22;
             int nameW = CirrusUi.bodyWidth(font, playerName);
-            int chipW = nameW + 34;
+            int leafSlot = dev.cirrus.core.theme.Brand.markWidth(10) + 4;
+            int chipW = nameW + 34 + leafSlot;
             int cx = width - margin - closeSize - 6 - chipW, cy = y + (headerMark - chipH) / 2;
             CirrusUi.card(g, cx, cy, chipW, chipH, 8, t.surface, t.border);
             Gfx.fillRound(g, cx + 4, cy + 4, 14, 14, 4, 0xFF2A2A2A);
             CirrusUi.centeredSmall(g, font, playerName.substring(0, 1).toUpperCase(java.util.Locale.ROOT), cx + 11, cy + 7, 0xFFFFFFFF);
-            CirrusUi.text(g, font, playerName, cx + 24, cy + 6, t.text, false);
+            CirrusUi.mark(g, cx + 24, cy + (chipH - 10) / 2, 10, t);
+            CirrusUi.text(g, font, playerName, cx + 24 + leafSlot, cy + 6, t.text, false);
         }
     }
 
