@@ -70,6 +70,7 @@ public final class PvpHooks {
 
     /** The field of view after zoom. Cheap when the module is off. */
     public static float applyZoom(float fov) {
+        HookHealth.zoomRan = true;
         if (!on(ZOOM)) { if (ZOOM.state.active()) ZOOM.state.reset(); return fov; }
         Minecraft mc = Minecraft.getInstance();
         boolean held = testHoldZoom || (zoomKey != null && zoomKey.isDown() && mc.screen == null);
@@ -107,6 +108,7 @@ public final class PvpHooks {
 
     /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */
     public static boolean drawCrosshair(GuiGraphics g) {
+        HookHealth.crosshairRan = true;
         if (!on(CROSSHAIR) || CrosshairMod.isNative(cfg())) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return false;
@@ -134,6 +136,7 @@ public final class PvpHooks {
             rawApplied = wantRaw;
         }
         applyHitColor(mc);
+        HookHealth.tick(mc);
         boolean wantBoxes = on(HITBOXES);
         if (wantBoxes != hitboxApplied) { setHitboxes(mc, wantBoxes); hitboxApplied = wantBoxes; }
         else if (wantBoxes && mc.level != null && mc.level != boxesLevel && !Boolean.TRUE.equals(hitboxesShown(mc))) setHitboxes(mc, true);   // a new world or dimension: make sure the display is still on
