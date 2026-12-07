@@ -138,7 +138,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          ./gradlew remapJar --no-daemon -q
+          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain remapJar --no-daemon -q
           J=$(ls build/libs/maple-client-fabric-*.jar | grep -v sources | head -1)
           echo "#### jar: $J"
           unzip -Z1 "$J" | grep -i -E "refmap|mixins\.json|accesswidener|fabric.mod.json"
