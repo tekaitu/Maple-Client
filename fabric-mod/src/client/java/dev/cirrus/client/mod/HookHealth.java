@@ -16,7 +16,6 @@ import java.util.List;
  */
 public final class HookHealth {
     private static final Logger LOG = LoggerFactory.getLogger("Maple Client");
-    private static final Logger LOG = LoggerFactory.getLogger("Maple Client");
     private static final int WAIT_TICKS = 400;
     static volatile boolean zoomRan, crosshairRan;
     private static int worldTicks;
