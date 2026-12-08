@@ -80,6 +80,16 @@ jobs:
           javap -p -cp "$MC" net.minecraft.client.renderer.texture.DynamicTexture 2>&1 | cut -c1-200
           echo "#### Who reads Minecraft.getMobEffectTextures / effect icons"
           javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "effect|debug" | cut -c1-200
+      - name: Dump the gizmo (debug drawing) API (javap, round 3)
+        continue-on-error: true
+        run: |
+          CP=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-(common|clientonly|merged)' | grep -v sources | tr '\n' ':')
+          echo "#### jars"; echo "$CP" | tr ':' '\n' | sed 's|.*/||'
+          for c in net.minecraft.gizmos.Gizmos net.minecraft.gizmos.GizmoStyle net.minecraft.gizmos.GizmoPrimitives net.minecraft.gizmos.GizmoCollector net.minecraft.gizmos.Gizmo net.minecraft.gizmos.CuboidGizmo net.minecraft.gizmos.LineGizmo; do echo "#### $c"; javap -p -cp "$CP" $c 2>&1 | sed 's/net\.minecraft\.//g' | cut -c1-200; done
+          echo "#### EntityHitboxDebugRenderer.emitGizmos bytecode"
+          javap -c -p -cp "$CP" net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer 2>&1 | sed 's/net\/minecraft\///g' | cut -c1-200 | head -260
+          echo "#### classes using Gizmos in client renderer"
+          for c in $(echo "$CP" | tr ':' '\n' | head -3); do unzip -l "$c" 2>/dev/null | grep -i gizmo | awk '{print $4}'; done | head -40
       - name: Dump vanilla internals the PvP modules hook (javap)
         continue-on-error: true
         run: |
