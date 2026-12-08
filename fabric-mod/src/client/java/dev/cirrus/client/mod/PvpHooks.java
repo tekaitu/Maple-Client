@@ -85,6 +85,52 @@ public final class PvpHooks {
 
     public static boolean fireWasShifted() { boolean s = fireShifted; fireShifted = false; return s; }
 
+    // ---- Hitboxes: how the game's own boxes are drawn -----------------------------------------------------------------------
+
+    /** Whether the game's hitbox display should skip this entity, because its kind is switched off. False whenever the module is off. */
+    public static boolean hitboxHidden(net.minecraft.world.entity.Entity entity) {
+        if (!on(HITBOXES)) return false;
+        HitboxesMod.Kind kind = entity instanceof net.minecraft.world.entity.player.Player ? HitboxesMod.Kind.PLAYER
+            : entity instanceof net.minecraft.world.entity.monster.Enemy ? HitboxesMod.Kind.HOSTILE
+            : entity instanceof net.minecraft.world.entity.Mob ? HitboxesMod.Kind.PASSIVE : HitboxesMod.Kind.OTHER;
+        return !HITBOXES.shows(cfg(), kind);
+    }
+
+    /**
+     * One box of the game's hitbox display, with the chosen colour, opacity and line width. The game's white box takes the chosen colour;
+     * the other boxes (the seat of a rider, the eye height box) keep their own colour and only take opacity and width. The eye height box
+     * can be switched off. Anything passes through unchanged while the module is off, so the game's own F3+B looks as it always does.
+     */
+    public static net.minecraft.gizmos.GizmoProperties hitboxCuboid(net.minecraft.world.phys.AABB box, net.minecraft.gizmos.GizmoStyle style) {
+        if (!on(HITBOXES)) return net.minecraft.gizmos.Gizmos.cuboid(box, style);
+        CirrusConfig c = cfg();
+        int own = style.stroke();
+        if ((own & 0xFFFFFF) == 0xFF0000 && !HITBOXES.eyeLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
+        int mine = HITBOXES.argb(c);
+        int rgb = own == -1 ? (mine & 0xFFFFFF) : (own & 0xFFFFFF);
+        return net.minecraft.gizmos.Gizmos.cuboid(box, net.minecraft.gizmos.GizmoStyle.stroke((mine & 0xFF000000) | rgb, (float) HITBOXES.lineWidth(c)));
+    }
+
+    /** One line of the game's hitbox display (the look direction): chosen opacity and width, or none when switched off. */
+    public static net.minecraft.gizmos.GizmoProperties hitboxLine(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, int color) {
+        if (!on(HITBOXES)) return net.minecraft.gizmos.Gizmos.line(from, to, color);
+        CirrusConfig c = cfg();
+        int rgb = color & 0xFFFFFF;
+        if (rgb == 0x0000FF && !HITBOXES.lookLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
+        if (rgb == 0xFF0000 && !HITBOXES.eyeLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
+        return net.minecraft.gizmos.Gizmos.line(from, to, (HITBOXES.argb(c) & 0xFF000000) | rgb, (float) HITBOXES.lineWidth(c));
+    }
+
+    /** Same as {@link #hitboxLine} for a line the game draws as an arrow. */
+    public static net.minecraft.gizmos.GizmoProperties hitboxArrow(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, int color) {
+        if (!on(HITBOXES)) return net.minecraft.gizmos.Gizmos.arrow(from, to, color);
+        CirrusConfig c = cfg();
+        int rgb = color & 0xFFFFFF;
+        if (rgb == 0x0000FF && !HITBOXES.lookLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
+        if (rgb == 0xFF0000 && !HITBOXES.eyeLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
+        return net.minecraft.gizmos.Gizmos.arrow(from, to, (HITBOXES.argb(c) & 0xFF000000) | rgb, (float) HITBOXES.lineWidth(c));
+    }
+
     private static final Identifier CROSSHAIR_SPRITE = Identifier.fromNamespaceAndPath("minecraft", "hud/crosshair");
 
     /**
