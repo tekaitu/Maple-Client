@@ -6,7 +6,7 @@ import dev.cirrus.core.text.TextMetrics;
 import dev.cirrus.core.text.TextStyle;
 import net.minecraft.client.Minecraft;
 
-/** {@link TextMetrics} for Minecraft 1.21.11, measuring with the game's font renderer and the Cirrus Inter font styles. */
+/** {@link TextMetrics} for Minecraft 1.21.11, measuring with the game's font renderer and the Maple Inter font styles. */
 public final class McTextMetrics implements TextMetrics {
     public static final McTextMetrics INSTANCE = new McTextMetrics();
     private McTextMetrics() { }

@@ -38,7 +38,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Cirrus main menu, laid out like the Feather client's: centred logo and button column, profile chip with six icon buttons
+ * Maple main menu, laid out like the Feather client's: centred logo and button column, profile chip with six icon buttons
  * top right, a vertical partner strip on the left and a promotion banner bottom right. All dynamic content (partners,
  * banners, store link) comes from {@link CirrusDashboard}. It extends the vanilla TitleScreen so other mods and the game still
  * see a title screen, but it owns its layout and draws every element exactly once, back to front.

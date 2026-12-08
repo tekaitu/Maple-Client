@@ -1,6 +1,6 @@
 package dev.cirrus.core.perf;
 
-/** Counts Cirrus draw operations on the render thread. Cheap increments; read by {@link PerfMeter}. Single-threaded by design. */
+/** Counts Maple draw operations on the render thread. Cheap increments; read by {@link PerfMeter}. Single-threaded by design. */
 public final class PerfCounters {
     public static int fills, masks, icons, texts, clips;
     private PerfCounters() { }

@@ -26,7 +26,7 @@ import net.minecraft.network.chat.Component;
 import java.util.*;
 
 /**
- * The Cirrus Click GUI: one window with a category sidebar and a content area. The content area shows a two-column grid of
+ * The Maple Click GUI: one window with a category sidebar and a content area. The content area shows a two-column grid of
  * modules (with search, profile and HUD editor buttons above it), or the settings of one module, or the Profiles page.
  * Everything is generated from {@link ModRegistry}, so a new module shows up in its category automatically.
  */

@@ -168,7 +168,7 @@ public final class ModPane {
         if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
         if (resetBtn != null && resetBtn.contains(mx, my)) { settings.reset(); return true; }
         if (editBtn != null && editBtn.contains(mx, my)) { editPosition.run(); return true; }
-        if (settingsRect != null && settingsRect.contains(mx, my)) settings.mouseClicked(mx, my, button);
+        if (settings.dropdownOpen() || (settingsRect != null && settingsRect.contains(mx, my))) settings.mouseClicked(mx, my, button);
         return true;
     }
 

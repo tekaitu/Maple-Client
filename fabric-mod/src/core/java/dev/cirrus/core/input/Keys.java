@@ -1,7 +1,7 @@
 package dev.cirrus.core.input;
 
 /**
- * Cirrus key and modifier codes. The values equal GLFW's, which every modern Minecraft (1.13+) uses, so the Minecraft adapter
+ * Maple key and modifier codes. The values equal GLFW's, which every modern Minecraft (1.13+) uses, so the Minecraft adapter
  * passes them through unchanged. LWJGL 2 (Minecraft 1.8.9) numbers keys differently; that adapter must translate at the edge
  * and Core code must only ever use these names, never raw numbers or a windowing library's constants.
  */
