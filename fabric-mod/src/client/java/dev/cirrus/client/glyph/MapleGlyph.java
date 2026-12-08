@@ -28,9 +28,19 @@ public final class MapleGlyph {
                 .append(Component.literal(" "));
     }
 
-    /** {@code name} with the glyph in front when {@code playerId} is a verified Maple player; {@code name} itself otherwise. */
+    /**
+     * Your own name on your own screen. The game is running this client, so the leaf is true here; it is drawn only locally and says
+     * nothing to anyone else. Other players still get it only when {@link MapleIdentity} vouches for them.
+     */
+    private static boolean isLocalPlayer(UUID playerId) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return mc != null && mc.getGameProfile() != null && playerId.equals(mc.getGameProfile().id());
+    }
+
+    /** {@code name} with the glyph in front when {@code playerId} is a verified Maple player or the local player; {@code name} itself otherwise. */
     public static Component decorate(Component name, UUID playerId) {
-        if (name == null || !MapleIdentity.isVerified(playerId)) return name;
+        if (name == null || playerId == null) return name;
+        if (!MapleIdentity.isVerified(playerId) && !isLocalPlayer(playerId)) return name;
         if (!dev.cirrus.core.theme.Appearance.nametagIcon(dev.cirrus.client.mod.ClientModContext.INSTANCE.config())) return name;
         return Component.empty().append(prefix()).append(name);
     }

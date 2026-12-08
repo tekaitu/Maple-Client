@@ -11,7 +11,8 @@
     "ScreenEffectRendererMixin",
     "GuiMixin",
     "HumanoidArmorLayerMixin",
-    "EquipmentLayerRendererMixin"
+    "EquipmentLayerRendererMixin",
+    "EntityHitboxDebugRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -151,6 +151,28 @@ class PvpModsTest {
         assertFalse(rec.texts.isEmpty());
     }
 
+    @Test void hitboxesStartLikeTheGamesOwnDisplayAndFollowTheSettings() {
+        HitboxesMod m = new HitboxesMod();
+        CirrusConfig c = ctx.config();
+        List<Setting> s = m.settings();
+        assertEquals(0xFFFFFFFF, m.argb(c), "white and solid by default");
+        for (HitboxesMod.Kind k : HitboxesMod.Kind.values()) assertTrue(m.shows(c, k), "every kind is shown by default: " + k);
+        assertTrue(m.eyeLine(c));
+        assertTrue(m.lookLine(c));
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "color"), "#5AA9FF");
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "opacity"), "50");
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "width"), "4");
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "hostile"), "false");
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "eyeline"), "false");
+        assertEquals(0x7F5AA9FF, m.argb(c) & 0xFFFFFFFF, "colour at half opacity");
+        assertEquals(4, m.lineWidth(c));
+        assertFalse(m.shows(c, HitboxesMod.Kind.HOSTILE));
+        assertTrue(m.shows(c, HitboxesMod.Kind.PLAYER));
+        assertFalse(m.eyeLine(c));
+        ModSettings.set(c, "hitboxes", ModSettings.find(s, "width"), "99");
+        assertEquals(10, m.lineWidth(c), "a hand-edited width stays inside the slider range");
+    }
+
     // ---- Crosshair ------------------------------------------------------------------------------------------------------------
 
     @Test void hitColorStartsExactlyLikeTheGamesOwnFlashAndFollowsTheSettings() {

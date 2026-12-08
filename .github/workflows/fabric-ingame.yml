@@ -80,6 +80,16 @@ jobs:
           javap -p -cp "$MC" net.minecraft.client.renderer.texture.DynamicTexture 2>&1 | cut -c1-200
           echo "#### Who reads Minecraft.getMobEffectTextures / effect icons"
           javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "effect|debug" | cut -c1-200
+      - name: Dump the gizmo (debug drawing) API (javap, round 3)
+        continue-on-error: true
+        run: |
+          CP=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-(common|clientonly|merged)' | grep -v sources | tr '\n' ':')
+          echo "#### jars"; echo "$CP" | tr ':' '\n' | sed 's|.*/||'
+          for c in net.minecraft.gizmos.Gizmos net.minecraft.gizmos.GizmoStyle net.minecraft.gizmos.GizmoPrimitives net.minecraft.gizmos.GizmoCollector net.minecraft.gizmos.Gizmo net.minecraft.gizmos.CuboidGizmo net.minecraft.gizmos.LineGizmo; do echo "#### $c"; javap -p -cp "$CP" $c 2>&1 | sed 's/net\.minecraft\.//g' | cut -c1-200; done
+          echo "#### EntityHitboxDebugRenderer.emitGizmos bytecode"
+          javap -c -p -cp "$CP" net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer 2>&1 | sed 's/net\/minecraft\///g' | cut -c1-200 | head -260
+          echo "#### classes using Gizmos in client renderer"
+          for c in $(echo "$CP" | tr ':' '\n' | head -3); do unzip -l "$c" 2>/dev/null | grep -i gizmo | awk '{print $4}'; done | head -40
       - name: Dump vanilla internals the PvP modules hook (javap)
         continue-on-error: true
         run: |
@@ -134,6 +144,15 @@ jobs:
           [ -n "$F" ] && echo skipped
           echo "#### renderLayers bytecode (calls only)"
           [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-200
+      - name: Check the hitbox style hooks reached the game's bytecode
+        if: always()
+        continue-on-error: true
+        run: |
+          F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EntityHitboxDebugRenderer.class" 2>/dev/null | head -1)
+          echo "#### EntityHitboxDebugRenderer exported: ${F:-NOT FOUND}"
+          [ -n "$F" ] && javap -c -p "$F" | awk '/ showHitboxes\(/{f=1} f&&/invoke|maple|ldc|bipush|sipush|iconst|^$/{print} f&&/^$/{exit}' | cut -c1-220
+          echo "#### unmet injections reported by the Mixin log"
+          grep -h -i "expected .* invocation\|maple\$" fabric-mod/build/run/clientGameTest/logs/latest.log 2>/dev/null | head -20
       - name: Check the mod as built for the real game (names translated)
         if: always()
         continue-on-error: true
