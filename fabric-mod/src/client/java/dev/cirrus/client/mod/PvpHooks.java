@@ -25,7 +25,7 @@ import java.lang.reflect.Field;
 
 /**
  * Where the PvP modules meet the game. The mixins and the client tick only ask this class; it reads the module switches from the
- * Cirrus config. Everything that changes a vanilla option remembers the player's own value and puts it back when the module is
+ * Maple config. Everything that changes a vanilla option remembers the player's own value and puts it back when the module is
  * switched off or the game closes, so turning a module off always leaves the game as the player had it.
  */
 public final class PvpHooks {
@@ -36,6 +36,7 @@ public final class PvpHooks {
     public static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
     public static final RawInputMod RAW = new RawInputMod();
     public static final HitboxesMod HITBOXES = new HitboxesMod();
+    public static final dev.cirrus.core.player.NametagMod NAMETAG = new dev.cirrus.core.player.NametagMod();
 
     private static KeyMapping zoomKey;
     /** Lets the in-game check hold the zoom key without a keyboard. Never set by the game itself. */
@@ -51,13 +52,16 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static CirrusMod[] modules() { return new CirrusMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES}; }
+    public static CirrusMod[] modules() { return new CirrusMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, NAMETAG}; }
 
     private static CirrusConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
     public static boolean hitColorOn() { return on(HIT_COLOR); }
 
     private static boolean on(CirrusMod m) { return m.enabled(cfg()); }
+
+    /** Whether your own nametag is drawn in third person (the Nametag module and its option are on). */
+    public static boolean showOwnNametag() { return NAMETAG.showOwn(cfg()); }
 
     /** Registers the zoom key and the tick that applies option-based modules. Call once at client start, after the modules are registered. */
     public static void register() {

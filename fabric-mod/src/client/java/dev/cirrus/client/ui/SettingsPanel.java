@@ -26,16 +26,20 @@ public final class SettingsPanel {
     private record Row(String header, Setting setting) { }
 
     private final String modId;
+    private final CirrusMod mod;
     private final List<Setting> settings;
     private final List<Row> rows = new ArrayList<>();
     private int x, y, w, h, scroll, selected = -1;
     private boolean stacked;
     private Setting dragging;
 
-    public SettingsPanel(CirrusMod mod) { this(mod.id(), mod.settings()); }
+    public SettingsPanel(CirrusMod mod) { this(mod, mod.id(), mod.settings()); }
 
     /** A settings list that is not a module (the Appearance page): {@code id} is the key prefix, as in {@code mod.<id>.<key>}. */
-    public SettingsPanel(String id, List<Setting> settings) {
+    public SettingsPanel(String id, List<Setting> settings) { this(null, id, settings); }
+
+    private SettingsPanel(CirrusMod mod, String id, List<Setting> settings) {
+        this.mod = mod;
         this.modId = id;
         this.settings = settings;
         String group = null;
@@ -142,6 +146,7 @@ public final class SettingsPanel {
             else drawRow(g, font, r.setting(), top, focused && i == selected, mx, my, t);
         }
         McCanvas.of(g).popClip();
+        if (dd != null) drawDropdown(g, font, mx, my, t);
         lastAnimNanos = System.nanoTime();
         if (maxScroll() > 0) CirrusUi.scrollbar(g, x + w - 3, y, h, scroll / (float) maxScroll(), h / (float) contentHeight(), t);
     }
@@ -170,9 +175,18 @@ public final class SettingsPanel {
             }
             case CHOICE -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
+                boolean isOpen = dd == s;
                 Gfx.fillRound(g, px, cy - 9, pillW, 18, 5, active ? t.surface : Gfx.scaleAlpha(t.surface, 0.5f));
-                Gfx.strokeRound(g, px, cy - 9, pillW, 18, 5, 0.5f, t.border);
-                CirrusUi.centered(g, font, CirrusUi.fitBody(font, s.display(v), pillW - 8), px + pillW / 2, cy - CirrusUi.LINE / 2, textColor);
+                Gfx.strokeRound(g, px, cy - 9, pillW, 18, 5, 0.5f, isOpen ? t.accentLight : t.border);
+                String shown = CirrusUi.fitBody(font, previewText(s, v), pillW - 24);
+                CirrusUi.text(g, font, shown, px + 7, cy - CirrusUi.LINE / 2, textColor, false);
+                // A small arrow says the pill opens a list.
+                var pose = g.pose();
+                pose.pushMatrix();
+                pose.translate(px + pillW - 10, cy);
+                pose.rotate((float) (isOpen ? -Math.PI / 2 : Math.PI / 2));
+                Glyphs.draw(g, dev.cirrus.core.render.Icons.CHEVRON, -4, -4, 8, active ? t.muted : Gfx.scaleAlpha(t.muted, 0.5f));
+                pose.popMatrix();
             }
             case COLOR -> {
                 int fw = stacked ? r - x - 8 : 92, fx = r - fw - 4;
@@ -208,6 +222,7 @@ public final class SettingsPanel {
     public Setting selectedSetting() { return selected >= 0 ? rows.get(selected).setting() : null; }
 
     public boolean mouseClicked(double mx, double my, int button) {
+        if (dd != null) return clickDropdown(mx, my, button);
         int i = rowAt(mx, my);
         if (i < 0 || rows.get(i).setting() == null) return false;
         Setting s = rows.get(i).setting();
@@ -224,7 +239,7 @@ public final class SettingsPanel {
             Minecraft mc = Minecraft.getInstance();
             mc.setScreen(new dev.cirrus.client.ColorPickerScreen(mc.screen, s.label(), value(s), s.defaultValue(), hexValue -> set(s, hexValue)));
         }
-        else set(s, s.step(value(s), button == 1 ? -1 : 1));
+        else openDropdown(s, i);
         return true;
     }
 
@@ -234,14 +249,26 @@ public final class SettingsPanel {
     public void mouseReleased() { dragging = null; }
 
     public boolean mouseScrolled(double mx, double my, double v) {
+        if (dd != null) {
+            int n = dd.choices().size();
+            if (n > DD_MAX) ddScroll = Math.max(0, Math.min(n - DD_MAX, ddScroll - (int) Math.signum(v)));
+            return true;
+        }
         if (!contains(mx, my) || maxScroll() == 0) return false;
         scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) (v * rowH())));
         return true;
     }
 
     public boolean keyPressed(int key) {
+        if (dd != null) {
+            int n = dd.choices().size();
+            if (key == Keys.UP || key == Keys.DOWN) { ddCursor = Math.floorMod(ddCursor + (key == Keys.UP ? -1 : 1), n); keepCursorVisible(); }
+            else if (key == Keys.ENTER || key == Keys.SPACE) { set(dd, dd.choices().get(ddCursor)); closeDropdown(); }
+            return true;
+        }
         if (key == Keys.UP || key == Keys.DOWN) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
         Setting s = selectedSetting();
+        if (s != null && active(s) && s.kind() == Setting.Kind.CHOICE && (key == Keys.ENTER || key == Keys.SPACE)) { openDropdown(s, selected); return true; }
         if (s != null && active(s) && (key == Keys.LEFT || key == Keys.RIGHT || key == Keys.ENTER || key == Keys.SPACE)) {
             set(s, s.step(value(s), key == Keys.LEFT ? -1 : 1));
             return true;
@@ -257,5 +284,130 @@ public final class SettingsPanel {
         int top = rowTop(i);
         if (top < y) scroll = Math.max(0, scroll - (y - top));
         else if (top + rowHeight(rows.get(i)) > y + h) scroll = Math.min(maxScroll(), scroll + (top + rowHeight(rows.get(i)) - (y + h)));
+    }
+
+    // ---- the dropdown of a choice option: every choice shown as it will look ------------------------------------------------
+
+    private static final int DD_ROW = 20, DD_MAX = 8, DD_MS = 130;
+    private static SettingsPanel openOwner;
+    private Setting dd;
+    private int ddRow, ddScroll, ddCursor;
+    private long ddOpenedAt;
+
+    public boolean dropdownOpen() { return dd != null; }
+
+    /** Closes whichever dropdown is open (Esc). True when one was. */
+    public static boolean closeOpenDropdown() {
+        if (openOwner == null) return false;
+        openOwner.dd = null;
+        openOwner = null;
+        return true;
+    }
+
+    /** Screens send input here first: while a dropdown is open it takes every click, scroll and key. */
+    public static boolean routeClick(double mx, double my, int button) { return openOwner != null && openOwner.clickDropdown(mx, my, button); }
+    public static boolean routeScroll(double mx, double my, double v) { return openOwner != null && openOwner.mouseScrolled(mx, my, v); }
+    public static boolean routeKey(int key) {
+        if (openOwner == null) return false;
+        if (key == 256) { closeOpenDropdown(); return true; }
+        return openOwner.keyPressed(key);
+    }
+
+    /** Opens the dropdown of the named choice setting without a click (used by the in-game screenshot test). False when there is no such row. */
+    public boolean openChoiceForTest(String key) {
+        for (int i = 0; i < rows.size(); i++) {
+            Setting s = rows.get(i).setting();
+            if (s != null && s.key().equals(key) && s.kind() == Setting.Kind.CHOICE) { openDropdown(s, i); return true; }
+        }
+        return false;
+    }
+
+    private void closeDropdown() { dd = null; if (openOwner == this) openOwner = null; }
+
+    private void openDropdown(Setting s, int rowIndex) {
+        closeOpenDropdown();
+        dd = s; ddRow = rowIndex; ddOpenedAt = System.nanoTime(); openOwner = this;
+        ddCursor = Math.max(0, s.choices().indexOf(value(s)));
+        ddScroll = 0;
+        keepCursorVisible();
+    }
+
+    private void keepCursorVisible() {
+        if (ddCursor < ddScroll) ddScroll = ddCursor;
+        else if (ddCursor >= ddScroll + DD_MAX) ddScroll = ddCursor - DD_MAX + 1;
+    }
+
+    /** What a choice looks like in the list: its preview when the feature has one, otherwise its name. */
+    private dev.cirrus.core.settings.SettingPreview previewOf(Setting s, String choice) {
+        dev.cirrus.core.settings.SettingPreview p = mod == null ? null : mod.preview(s, choice);
+        return p != null ? p : dev.cirrus.core.settings.SettingPreview.of(s.display(choice));
+    }
+
+    private String previewText(Setting s, String choice) { return previewOf(s, choice).text; }
+
+    private int[] pillRect(Setting s, int rowIndex) {
+        int rh = rowHeightOf(s), top = rowTop(rowIndex), r = right();
+        int cy = oneLine(s) ? top + rh / 2 : top + rh - 10;
+        int pillW = stacked ? r - x - 8 : 92;
+        return new int[] { r - pillW - 4, cy - 9, pillW, 18 };
+    }
+
+    /** The open list: x, y, width, height (full size, before it finishes unfolding). */
+    private int[] ddRect() {
+        Font font = font();
+        int[] pill = pillRect(dd, ddRow);
+        int widest = 0;
+        for (String c : dd.choices()) widest = Math.max(widest, CirrusUi.bodyWidth(font, previewText(dd, c)));
+        int n = Math.min(dd.choices().size(), DD_MAX);
+        int w = Math.max(pill[2], widest + 30), h = n * DD_ROW + 8;
+        int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int px = pill[0] + pill[2] - w, py = pill[1] + pill[3] + 2;
+        if (py + h > screenH - 4) py = pill[1] - h - 2;
+        return new int[] { Math.max(4, px), Math.max(4, py), w, h };
+    }
+
+    private boolean clickDropdown(double mx, double my, int button) {
+        int[] r = ddRect();
+        if (button == 0 && mx >= r[0] && mx < r[0] + r[2] && my >= r[1] + 4 && my < r[1] + r[3] - 4) {
+            int idx = ddScroll + (int) ((my - r[1] - 4) / DD_ROW);
+            if (idx >= 0 && idx < dd.choices().size()) set(dd, dd.choices().get(idx));
+        }
+        closeDropdown();
+        return true;
+    }
+
+    private void drawDropdown(GuiGraphics g, Font font, int mx, int my, CirrusTheme t) {
+        int[] r = ddRect();
+        float p = Math.min(1f, (System.nanoTime() - ddOpenedAt) / (DD_MS * 1e6f));
+        float e = 1f - (1f - p) * (1f - p) * (1f - p);            // ease out: opens quickly, settles softly
+        int shownH = Math.max(1, Math.round(r[3] * (0.55f + 0.45f * e)));
+        McCanvas.of(g).pushClip(r[0] - 2, r[1], r[2] + 4, shownH);
+        CirrusUi.popup(g, r[0], r[1], r[2], r[3], 7, t);
+        String current = value(dd);
+        int n = Math.min(dd.choices().size(), DD_MAX);
+        for (int i = 0; i < n; i++) {
+            int idx = ddScroll + i;
+            String choice = dd.choices().get(idx);
+            int ry = r[1] + 4 + i * DD_ROW;
+            boolean hover = mx >= r[0] && mx < r[0] + r[2] && my >= ry && my < ry + DD_ROW;
+            if (hover) ddCursor = idx;
+            boolean cur = choice.equals(current);
+            if (idx == ddCursor) Gfx.fillRound(g, r[0] + 3, ry, r[2] - 6, DD_ROW - 2, 5, Look.SURFACE_HOVER);
+            if (cur) Gfx.fillRound(g, r[0] + 3, ry + 4, 2, DD_ROW - 10, 1, t.accent);
+            drawPreview(g, font, previewOf(dd, choice), r[0] + 12, ry + (DD_ROW - 2 - CirrusUi.LINE) / 2, cur ? t.text : Gfx.scaleAlpha(t.text, 0.85f), t.accent);
+        }
+        if (dd.choices().size() > DD_MAX) CirrusUi.scrollbar(g, r[0] + r[2] - 4, r[1] + 4, n * DD_ROW, ddScroll / (float) (dd.choices().size() - DD_MAX), n / (float) dd.choices().size(), t);
+        McCanvas.of(g).popClip();
+    }
+
+    /** The preview text with its accent part (the widget's name in the Maple style) in the accent colour. */
+    private static void drawPreview(GuiGraphics g, Font font, dev.cirrus.core.settings.SettingPreview pv, int px, int py, int color, int accent) {
+        int at = pv.accent.isEmpty() ? -1 : pv.text.indexOf(pv.accent);
+        if (at < 0) { CirrusUi.text(g, font, pv.text, px, py, color, false); return; }
+        String a = pv.text.substring(0, at), b = pv.text.substring(at + pv.accent.length());
+        int cx = px;
+        if (!a.isEmpty()) { CirrusUi.text(g, font, a, cx, py, color, false); cx += CirrusUi.bodyWidth(font, a); }
+        CirrusUi.text(g, font, pv.accent, cx, py, accent, false); cx += CirrusUi.bodyWidth(font, pv.accent);
+        if (!b.isEmpty()) CirrusUi.text(g, font, b, cx, py, color, false);
     }
 }

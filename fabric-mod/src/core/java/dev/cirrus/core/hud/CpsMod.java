@@ -23,6 +23,8 @@ public final class CpsMod extends HudMod {
         OWN = Collections.unmodifiableList(l);
     }
 
+    @Override protected String formatSample() { return "8"; }
+
     private final FormatTemplate.Cache text = new FormatTemplate.Cache();
     private final ClickCounter left = new ClickCounter(), right = new ClickCounter();
 

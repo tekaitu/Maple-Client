@@ -1,0 +1,186 @@
+package dev.cirrus.client.ui;
+
+import dev.cirrus.client.CirrusJoinMultiplayerScreen;
+import dev.cirrus.client.CirrusMenuScreen;
+import dev.cirrus.client.CirrusTitleScreen;
+import dev.cirrus.core.anim.Anim;
+import dev.cirrus.core.config.CirrusConfig;
+import dev.cirrus.core.theme.Brand;
+import dev.cirrus.core.theme.CirrusTheme;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * The strip along the top of the Esc menu and the Maple menu: Menu, Multiplayer, Mods and Options, with the local player on the right.
+ * Every tab opens a real screen. Tabs are ordinary buttons, so clicks, keyboard focus and rendering use the game's own widget handling.
+ * Its pixel icons are in {@code textures/gui/nav_icons.png} (four 16x16 cells, drawn by {@code tools/make_nav_icons.py}).
+ */
+public final class TopNavBar {
+    private TopNavBar() { }
+
+    public enum Tab { MENU, MULTIPLAYER, MODS, OPTIONS }
+
+    public static final int HEIGHT = 22;
+    private static final Identifier ICONS = Identifier.fromNamespaceAndPath("cirrus_fabric", "textures/gui/nav_icons.png");
+    private static final int MIN_SCREEN_H = 200;
+
+    /** GUI units to keep free at the top of a screen that shows the bar (0 when the screen is too short for it). */
+    public static int reserve(int screenHeight) { return screenHeight >= MIN_SCREEN_H ? HEIGHT : 0; }
+
+    /**
+     * Adds the bar to {@code host}.
+     *
+     * @param active    the tab that is the current screen
+     * @param menuTarget what the Menu tab opens; {@code null} opens the pause menu in a world and the title screen outside one
+     * @param add       adds a widget to the host (render order is add order)
+     */
+    public static void attach(Screen host, Tab active, Screen menuTarget, Consumer<AbstractWidget> add) {
+        Minecraft mc = Minecraft.getInstance();
+        int sw = host.width;
+        if (reserve(host.height) == 0) return;
+        Font font = mc.font;
+        boolean inWorld = mc.level != null;
+        Skin skin = new Skin(mc);
+
+        // The wide chip (face, leaf, name) is only shown when there is room for it next to the tabs.
+        String name = mc.getUser().getName();
+        int chipW = 4 + 12 + 5 + Brand.markWidth(10) + 4 + CirrusUi.bodyWidth(font, name) + 8;
+        boolean chip = sw >= 380;
+        String[] labels = {"Menu", "Multiplayer", "Mods", "Options"};
+        int gap = 2, pad = 8, icon = iconSize(), iconGap = 5;
+        int full = 0;
+        for (String l : labels) full += pad * 2 + icon + iconGap + CirrusUi.bodyWidth(font, l);
+        full += gap * 3;
+        boolean text = full <= sw - 16 - (chip ? (chipW + 8) * 2 : 0);   // centred tabs must clear the chip on the right (mirrored on the left)
+        int tabW = icon + pad * 2;
+        int total = 0;
+        int[] widths = new int[4];
+        for (int i = 0; i < 4; i++) { widths[i] = text ? pad * 2 + icon + iconGap + CirrusUi.bodyWidth(font, labels[i]) : tabW; total += widths[i]; }
+        total += gap * 3;
+
+        add.accept(new Strip(sw, chip, chipW, name, skin));
+        int x = (sw - total) / 2;
+        for (int i = 0; i < 4; i++) {
+            Tab tab = Tab.values()[i];
+            NavTab b = new NavTab(x, 1, widths[i], HEIGHT - 2, i, text ? labels[i] : "", tab == active, () -> open(mc, host, tab, menuTarget));
+            if (tab == Tab.MULTIPLAYER && inWorld) {
+                b.active = false;
+                b.setTooltip(Tooltip.create(Component.literal("Leave the world to browse servers")));
+            } else if (!text) {
+                b.setTooltip(Tooltip.create(Component.literal(labels[i])));
+            }
+            add.accept(b);
+            x += widths[i] + gap;
+        }
+    }
+
+    private static int iconSize() { return Gfx.scale() == 1 ? 16 : 8; }
+
+    private static void open(Minecraft mc, Screen host, Tab tab, Screen menuTarget) {
+        switch (tab) {
+            case MENU -> {
+                if (host instanceof PauseScreen) return;
+                if (menuTarget != null) mc.setScreen(menuTarget);
+                else mc.setScreen(mc.level != null ? new PauseScreen(true) : new CirrusTitleScreen());
+            }
+            case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new CirrusJoinMultiplayerScreen(host)); }
+            case MODS -> { if (!(host instanceof CirrusMenuScreen)) mc.setScreen(new CirrusMenuScreen(host)); }
+            case OPTIONS -> mc.setScreen(new OptionsScreen(host, mc.options));
+        }
+    }
+
+    /** The local player's skin, looked up once. */
+    private static final class Skin {
+        private final Supplier<PlayerSkin> lookup;
+        Skin(Minecraft mc) { this.lookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false); }
+        PlayerSkin get() { return lookup.get(); }
+    }
+
+    /** One tab: a pixel icon and a label. The current tab keeps a short accent underline. */
+    private static final class NavTab extends Button {
+        private final int cell;
+        private final boolean selected;
+        private float hover, selectedBlend;
+        private final Anim.Clock clock = new Anim.Clock();
+
+        NavTab(int x, int y, int w, int h, int cell, String label, boolean selected, Runnable action) {
+            super(x, y, w, h, Component.literal(label), b -> action.run(), DEFAULT_NARRATION);
+            this.cell = cell;
+            this.selected = selected;
+            this.selectedBlend = selected ? 1f : 0f;
+        }
+
+        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            Minecraft mc = Minecraft.getInstance();
+            CirrusTheme t = CirrusTheme.current(CirrusConfig.get(mc.gameDirectory.toPath()));
+            float dt = clock.tick();
+            hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
+            selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            int fill = Gfx.mix(0x00FFFFFF, t.surfaceHover, Math.max(hover, selectedBlend * 0.6f));
+            Gfx.fillRound(g, x, y, w, h, 5, fill);
+            if (selectedBlend > 0.01f) Gfx.fillRound(g, x + 8, y + h - 2, w - 16, 2, 1, Gfx.scaleAlpha(t.accent, selectedBlend));
+
+            int tint = !active ? 0x66FFFFFF : Gfx.mix(0xFFC4C4C4, 0xFFFFFFFF, Math.max(hover, selectedBlend));
+            int is = iconSize();
+            String label = getMessage().getString();
+            int textW = label.isEmpty() ? 0 : CirrusUi.bodyWidth(mc.font, label);
+            int contentW = is + (textW > 0 ? 5 + textW : 0);
+            int cx = x + (w - contentW) / 2;
+            Gfx.region(g, ICONS, cx, y + (h - is) / 2 - 1, is, is, cell * 16, 0, 16, 16, 64, 16, tint);
+            if (textW > 0) {
+                int color = !active ? 0xFF7A7A7A : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
+                CirrusUi.text(g, mc.font, label, cx + is + 5, y + (h - CirrusUi.LINE) / 2 - 1, color, false);
+            }
+        }
+    }
+
+    /** The bar's background and the player chip. It is not interactive. */
+    private static final class Strip extends Button {
+        private final boolean chip;
+        private final int chipW;
+        private final String name;
+        private final Skin skin;
+
+        Strip(int width, boolean chip, int chipW, String name, Skin skin) {
+            super(0, 0, width, HEIGHT, Component.empty(), b -> { }, DEFAULT_NARRATION);
+            this.chip = chip; this.chipW = chipW; this.name = name; this.skin = skin;
+            this.active = false;
+        }
+
+        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            Minecraft mc = Minecraft.getInstance();
+            CirrusTheme t = CirrusTheme.current(CirrusConfig.get(mc.gameDirectory.toPath()));
+            int w = getWidth();
+            g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.panel, Math.max(0xB0, Gfx.alpha(t.panel))));
+            g.fill(0, HEIGHT - 1, w, HEIGHT, t.border);
+            if (!chip) return;
+            int cx = w - chipW - 6, cy = 3, ch = HEIGHT - 6;
+            Gfx.fillRound(g, cx, cy, chipW, ch, 5, t.surface);
+            int face = 12;
+            PlayerFaceRenderer.draw(g, skin.get(), cx + 4, cy + (ch - face) / 2, face);
+            int tx = cx + 4 + face + 5;
+            // The Maple leaf goes right before the username, the same as on the title screen's account chip.
+            int leaf = Brand.markWidth(10);
+            CirrusUi.mark(g, tx, cy + (ch - leaf) / 2, leaf, t);
+            tx += leaf + 4;
+            CirrusUi.text(g, mc.font, name, tx, cy + (ch - CirrusUi.LINE) / 2, t.text, false);
+        }
+
+        @Override public boolean isMouseOver(double x, double y) { return false; }
+    }
+}

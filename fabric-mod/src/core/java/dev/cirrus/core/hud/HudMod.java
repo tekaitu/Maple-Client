@@ -57,6 +57,16 @@ public abstract class HudMod implements CirrusMod, HudElement {
     @Override public void setEnabled(CirrusConfig c, boolean value) { CirrusMod.super.setEnabled(c, value); }
     @Override public String label() { return name(); }
 
+    /** What follows the number in the text formats ("ms" for ping), or empty. */
+    protected String formatUnit() { return ""; }
+    /** The number shown in the Format dropdown so each style can be seen as it will look. */
+    protected String formatSample() { return "144"; }
+
+    @Override public dev.cirrus.core.settings.SettingPreview preview(Setting setting, String choice) {
+        if (!"format".equals(setting.key())) return null;
+        return FormatTemplate.preview(choice, label(), formatUnit(), formatSample());
+    }
+
     /** The shared appearance options; simple elements return {@link #SIMPLE} instead. */
     protected List<Setting> appearance() { return APPEARANCE; }
 

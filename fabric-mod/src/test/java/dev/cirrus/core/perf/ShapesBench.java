@@ -7,7 +7,7 @@ import dev.cirrus.core.text.TextStyle;
 import java.util.Locale;
 
 /**
- * Micro-benchmark of Core's rounded-shape planner against a Canvas that discards everything. It measures only Cirrus' own CPU
+ * Micro-benchmark of Core's rounded-shape planner against a Canvas that discards everything. It measures only Maple' own CPU
  * work (rounding, clamping, deciding which fills and corner masks to issue) and counts the draw operations a shape costs. It does
  * not measure Minecraft, the GPU or a real frame. Run with:
  * {@code java -cp <classes> dev.cirrus.core.perf.ShapesBench}. Not a JUnit test, so it never slows the build.
