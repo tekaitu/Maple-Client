@@ -150,7 +150,7 @@ jobs:
         run: |
           F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EntityHitboxDebugRenderer.class" 2>/dev/null | head -1)
           echo "#### EntityHitboxDebugRenderer exported: ${F:-NOT FOUND}"
-          [ -n "$F" ] && javap -c -p "$F" | awk '/ showHitboxes\(/{f=1} f&&/invoke|maple|^$/{print} f&&/^$/{exit}' | cut -c1-220
+          [ -n "$F" ] && javap -c -p "$F" | awk '/ showHitboxes\(/{f=1} f&&/invoke|maple|ldc|bipush|sipush|iconst|^$/{print} f&&/^$/{exit}' | cut -c1-220
           echo "#### unmet injections reported by the Mixin log"
           grep -h -i "expected .* invocation\|maple\$" fabric-mod/build/run/clientGameTest/logs/latest.log 2>/dev/null | head -20
       - name: Check the mod as built for the real game (names translated)

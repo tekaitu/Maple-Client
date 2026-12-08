@@ -32,12 +32,7 @@ public abstract class EntityHitboxDebugRendererMixin {
         return PvpHooks.hitboxCuboid(box, style);
     }
 
-    @Redirect(method = SHOW, at = @At(value = "INVOKE", target = "Lnet/minecraft/gizmos/Gizmos;line(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lnet/minecraft/gizmos/GizmoProperties;"), require = 0)
-    private GizmoProperties maple$line(Vec3 from, Vec3 to, int color) {
-        return PvpHooks.hitboxLine(from, to, color);
-    }
-
-    @Redirect(method = SHOW, at = @At(value = "INVOKE", target = "Lnet/minecraft/gizmos/Gizmos;arrow(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lnet/minecraft/gizmos/GizmoProperties;"), require = 0)
+    @Redirect(method = SHOW, at = @At(value = "INVOKE", target = "Lnet/minecraft/gizmos/Gizmos;arrow(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;I)Lnet/minecraft/gizmos/GizmoProperties;"), require = 0, expect = 2)
     private GizmoProperties maple$arrow(Vec3 from, Vec3 to, int color) {
         return PvpHooks.hitboxArrow(from, to, color);
     }

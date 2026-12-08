@@ -111,17 +111,7 @@ public final class PvpHooks {
         return net.minecraft.gizmos.Gizmos.cuboid(box, net.minecraft.gizmos.GizmoStyle.stroke((mine & 0xFF000000) | rgb, (float) HITBOXES.lineWidth(c)));
     }
 
-    /** One line of the game's hitbox display (the look direction): chosen opacity and width, or none when switched off. */
-    public static net.minecraft.gizmos.GizmoProperties hitboxLine(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, int color) {
-        if (!on(HITBOXES)) return net.minecraft.gizmos.Gizmos.line(from, to, color);
-        CirrusConfig c = cfg();
-        int rgb = color & 0xFFFFFF;
-        if (rgb == 0x0000FF && !HITBOXES.lookLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
-        if (rgb == 0xFF0000 && !HITBOXES.eyeLine(c)) return net.minecraft.gizmos.GizmoCollector.IGNORED;
-        return net.minecraft.gizmos.Gizmos.line(from, to, (HITBOXES.argb(c) & 0xFF000000) | rgb, (float) HITBOXES.lineWidth(c));
-    }
-
-    /** Same as {@link #hitboxLine} for a line the game draws as an arrow. */
+    /** One arrow of the game's hitbox display (the look direction and the movement): chosen opacity and width, or none when switched off. */
     public static net.minecraft.gizmos.GizmoProperties hitboxArrow(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to, int color) {
         if (!on(HITBOXES)) return net.minecraft.gizmos.Gizmos.arrow(from, to, color);
         CirrusConfig c = cfg();
