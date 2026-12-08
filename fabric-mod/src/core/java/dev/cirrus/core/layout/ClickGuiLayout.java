@@ -33,12 +33,16 @@ public final class ClickGuiLayout {
     public final int columns;
 
     /** @param prefW,prefH the user's saved window size (0 = default); @param brandW width of the brand lockup, 0 for the mark only */
-    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW) {
+    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW) { this(sw, sh, prefW, prefH, brandW, 0); }
+
+    /** @param reserveTop GUI units kept free along the top edge of the screen (for the navigation bar); the window is centred in what is left */
+    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW, int reserveTop) {
         int margin = sw < 360 || sh < 210 ? 4 : 8;
-        int maxW = Math.max(1, sw - margin * 2), maxH = Math.max(1, sh - margin * 2);
+        int top = Math.max(0, reserveTop);
+        int maxW = Math.max(1, sw - margin * 2), maxH = Math.max(1, sh - margin * 2 - top);
         int w = prefW > 0 ? clamp(prefW, Math.min(MIN_W, maxW), maxW) : Math.min(maxW, DEFAULT_W);
         int h = prefH > 0 ? clamp(prefH, Math.min(MIN_H, maxH), maxH) : Math.min(maxH, DEFAULT_H);
-        int x = (sw - w) / 2, y = (sh - h) / 2;
+        int x = (sw - w) / 2, y = top + margin + (maxH - h) / 2;
         window = new Rect(x, y, w, h);
         int topH = Math.min(TOP_H, h / 4);
         topBar = new Rect(x, y, w, topH);

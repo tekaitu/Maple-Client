@@ -78,6 +78,9 @@ public final class CirrusMenuScreen extends CirrusScreen {
     /** Opens straight onto one module's settings (used by the in-game screenshot test). */
     public CirrusMenuScreen withModule(String id) { pendingModule = id; return this; }
 
+    /** Opens a choice dropdown in the module settings that are showing (used by the in-game screenshot test). */
+    public boolean openChoiceForTest(String key) { return pane != null && pane.openChoiceForTest(key); }
+
     @Override protected Tab activeTab() { return null; }
 
     // ---- layout ------------------------------------------------------------------------------------------------------
@@ -92,6 +95,8 @@ public final class CirrusMenuScreen extends CirrusScreen {
         search.setResponder(v -> { query = v; dirty = true; cellsDirty = true; scrollTarget = 0; });
         addRenderableWidget(search);
         addRenderableWidget(profiles.nameBox());
+        // The top bar sits above the window. Its Menu tab returns to the screen this menu was opened from.
+        dev.cirrus.client.ui.TopNavBar.attach(this, dev.cirrus.client.ui.TopNavBar.Tab.MODS, parent, this::addRenderableWidget);
         applyLayout();
         if (!pendingModule.isEmpty()) { var id = pendingModule; pendingModule = ""; ModRegistry.find(id).ifPresent(this::select); }
         else if (pane != null) select(pane.mod());
@@ -99,8 +104,9 @@ public final class CirrusMenuScreen extends CirrusScreen {
     }
 
     private void applyLayout() {
-        ClickGuiLayout l = new ClickGuiLayout(width, height, prefW, prefH, 0);
-        if (!l.rail) l = new ClickGuiLayout(width, height, prefW, prefH, CirrusUi.brandWidth(font, 14));
+        int top = dev.cirrus.client.ui.TopNavBar.reserve(height);
+        ClickGuiLayout l = new ClickGuiLayout(width, height, prefW, prefH, 0, top);
+        if (!l.rail) l = new ClickGuiLayout(width, height, prefW, prefH, CirrusUi.brandWidth(font, 14), top);
         layout = l;
         var s = l.search;
         search.setX(s.x() + 20);
@@ -545,7 +551,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
     @Override protected boolean onMouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (resizing) {
             prefW = (int) Math.round((event.x() - width / 2.0 + 6) * 2);
-            prefH = (int) Math.round((event.y() - height / 2.0 + 6) * 2);
+            prefH = (int) Math.round((event.y() - (height + dev.cirrus.client.ui.TopNavBar.reserve(height)) / 2.0 + 6) * 2);
             applyLayout();
             prefW = layout.window.w(); prefH = layout.window.h();   // keep the stored size equal to what the layout allowed
             return true;

@@ -43,6 +43,8 @@ public final class ModPane {
 
     public CirrusMod mod() { return mod; }
     public boolean isListening() { return listening; }
+    /** See {@link SettingsPanel#openChoiceForTest}. */
+    public boolean openChoiceForTest(String key) { return settings.openChoiceForTest(key); }
     public boolean focused() { return focused; }
     public void setFocused(boolean f) { focused = f; }
     public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }

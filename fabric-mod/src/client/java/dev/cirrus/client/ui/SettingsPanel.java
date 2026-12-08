@@ -313,6 +313,15 @@ public final class SettingsPanel {
         return openOwner.keyPressed(key);
     }
 
+    /** Opens the dropdown of the named choice setting without a click (used by the in-game screenshot test). False when there is no such row. */
+    public boolean openChoiceForTest(String key) {
+        for (int i = 0; i < rows.size(); i++) {
+            Setting s = rows.get(i).setting();
+            if (s != null && s.key().equals(key) && s.kind() == Setting.Kind.CHOICE) { openDropdown(s, i); return true; }
+        }
+        return false;
+    }
+
     private void closeDropdown() { dd = null; if (openOwner == this) openOwner = null; }
 
     private void openDropdown(Setting s, int rowIndex) {

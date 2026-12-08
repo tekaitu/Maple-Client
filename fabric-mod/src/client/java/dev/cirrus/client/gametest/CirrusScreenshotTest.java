@@ -295,6 +295,12 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR));
         context.waitTicks(8);
         context.takeScreenshot("crosshair-settings-1280x720-gui2");
+        // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(8);
+        context.runOnClient(mc -> check("the FPS format dropdown opens", ((CirrusMenuScreen) mc.screen).openChoiceForTest("format")));
+        context.waitTicks(8);
+        context.takeScreenshot("dropdown-fps-format-1280x720-gui2");
         context.setScreen(() -> new dev.cirrus.client.ColorPickerScreen(new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR),
             "Colour", "#E25303", "#FFFFFF", hex -> { }));
         context.waitTicks(8);
