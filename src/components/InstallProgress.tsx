@@ -37,7 +37,7 @@ export function InstallProgress({
           <span className="install-pulse" aria-hidden="true" />
           {view.stageLabel}
         </span>
-        {percentText && <strong className="install-percent">{percentText}</strong>}
+        {percentText && <strong className="install-percent mono">{percentText}</strong>}
       </div>
 
       <div className={`install-bar ${view.percent === null ? "is-indeterminate" : ""}`}>
@@ -54,7 +54,7 @@ export function InstallProgress({
         {view.bytesTotal > 0 && (
           <div>
             <dt>Downloaded</dt>
-            <dd>
+            <dd className="mono">
               {formatSize(view.bytesDone)} of {formatSize(view.bytesTotal)}
             </dd>
           </div>
@@ -62,18 +62,18 @@ export function InstallProgress({
         {rate && (
           <div>
             <dt>Speed</dt>
-            <dd>{rate}</dd>
+            <dd className="mono">{rate}</dd>
           </div>
         )}
         {remaining && (
           <div>
             <dt>Time left</dt>
-            <dd>{remaining}</dd>
+            <dd className="mono">{remaining}</dd>
           </div>
         )}
         <div>
           <dt>Elapsed</dt>
-          <dd>{formatElapsed(view.elapsedSeconds)}</dd>
+          <dd className="mono">{formatElapsed(view.elapsedSeconds)}</dd>
         </div>
       </dl>
 

@@ -49,7 +49,7 @@ function ProfileCard({
             </div>
             <div>
               <dt>Minecraft UUID</dt>
-              <dd className="account-uuid">{formatUuid(player.id)}</dd>
+              <dd className="account-uuid mono">{formatUuid(player.id)}</dd>
             </div>
             <div>
               <dt>Ownership</dt>
@@ -243,7 +243,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             </div>
             <div>
               <dt>Maple Shards</dt>
-              <dd>{snap.shardsBalance} Shards</dd>
+              <dd className="mono">{snap.shardsBalance} Shards</dd>
             </div>
             <div>
               <dt>Minecraft Verification</dt>
@@ -303,7 +303,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                 <ul className="muted small">
                   {maple.transactions.slice(0, 10).map((t) => (
                     <li key={t.id}>
-                      <strong>{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong> · {t.reason} ({t.createdAt})
+                      <strong className="mono">{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong> · {t.reason} (
+                      <span className="mono">{t.createdAt}</span>)
                     </li>
                   ))}
                 </ul>

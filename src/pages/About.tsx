@@ -15,10 +15,9 @@ const CREDITS: Array<{ name: string; what: string }> = [
   { name: "Tauri, React and Rust", what: "What Maple Client is built with" },
 ];
 
-/** Version, update information, credits and links. */
+/** Update information, credits and links. */
 export function AboutPage({ data, onLicense }: { data: AppData; onLicense: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const version = data.app.status === "ready" ? data.app.data.version : null;
   const target = data.app.status === "ready" ? data.app.data.target_minecraft : null;
 
   const open = (action: () => Promise<void>) => {
@@ -39,10 +38,7 @@ export function AboutPage({ data, onLicense }: { data: AppData; onLicense: () =>
         <div>
           <Wordmark height={34} />
           <p className="about-tagline">Your world, your way.</p>
-          <p className="muted small">
-            {version ? `Version ${version}` : "Version unknown"}
-            {target ? ` · built for Minecraft ${target}` : ""}
-          </p>
+          {target && <p className="muted small mono">{`Built for Minecraft ${target}`}</p>}
         </div>
       </section>
 

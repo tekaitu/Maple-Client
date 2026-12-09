@@ -340,20 +340,63 @@ export function PlayPanel({
         />
       ) : (
         <div className="hero-actions">
-          <Button
-            variant={action.danger ? "danger" : "primary"}
-            size="lg"
-            className={`lp-go ${launching ? "is-launching" : ""}`.trim()}
-            disabled={action.disabled}
-            loading={launching}
-            loadingLabel="Launching…"
-            onClick={action.onClick}
-            icon={
-              action.danger ? <StopIcon /> : action.label.startsWith("Sign in") ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
-            }
-          >
-            {action.label}
-          </Button>
+          {variant === "quick" ? (
+            <Button
+              variant={action.danger ? "danger" : "primary"}
+              size="lg"
+              aria-label={action.label}
+              className={`lp-go lp-go-hero ${launching ? "is-launching" : ""}`.trim()}
+              disabled={action.disabled}
+              loading={launching}
+              loadingLabel="Launching…"
+              onClick={action.onClick}
+            >
+              <span className="lp-go-quick-content">
+                <span className="lp-go-tile" aria-hidden="true">
+                  {action.danger ? (
+                    <StopIcon />
+                  ) : action.label.startsWith("Sign in") ? (
+                    <BrandIcon name="microsoft" size={18} />
+                  ) : (
+                    <PlayArrowIcon />
+                  )}
+                </span>
+                <span className="lp-go-copy">
+                  <span className="lp-go-kicker">
+                    {action.danger
+                      ? "RUNNING"
+                      : action.label.startsWith("Sign in")
+                        ? "ACCOUNT"
+                        : needsSetup || autoPlay
+                          ? "SET UP & PLAY"
+                          : "LAUNCH"}
+                  </span>
+                  <strong className="lp-go-title">
+                    {action.danger
+                      ? "Stop Minecraft"
+                      : action.label.startsWith("Sign in")
+                        ? "Sign in to play"
+                        : selection.instance?.name ?? `Maple ${selection.version}`}
+                  </strong>
+                </span>
+              </span>
+            </Button>
+          ) : (
+            <Button
+              variant={action.danger ? "danger" : "primary"}
+              size="lg"
+              className={`lp-go ${launching ? "is-launching" : ""}`.trim()}
+              disabled={action.disabled}
+              loading={launching}
+              loadingLabel="Launching…"
+              onClick={action.onClick}
+              icon={
+                action.danger ? <StopIcon /> : action.label.startsWith("Sign in") ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
+              }
+            >
+              {action.label}
+            </Button>
+          )}
           {game.run.phase === "starting" || running ? (
             <Button variant="secondary" size="lg" onClick={game.openLog} icon={<TerminalIcon />}>
               View log

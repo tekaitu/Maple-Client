@@ -1,7 +1,6 @@
 package dev.cirrus.core.hud;
 
 import dev.cirrus.core.settings.Setting;
-import dev.cirrus.core.settings.SettingPreview;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,11 +44,6 @@ public final class FormatTemplate {
         if (BRACKETS.equals(style)) return "[" + VALUE + "]";
         if (MAPLE.equals(style)) return l + " : " + VALUE + (u.isEmpty() ? "" : " " + u);
         return "(" + VALUE + ")";
-    }
-
-    /** How a style looks for a widget: the template with a sample value in it. In the Maple style the widget's name is drawn in the accent colour. */
-    public static SettingPreview preview(String style, String label, String unit, String sample) {
-        return new SettingPreview(apply(template(style, label, unit), sample), MAPLE.equals(style) ? label : "");
     }
 
     /** True when the template has exactly one placeholder, is not too long and has no control characters. */

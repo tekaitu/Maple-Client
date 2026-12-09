@@ -1,7 +1,7 @@
 package dev.cirrus.core.render;
 
 /**
- * Indices into the Maple glyph sheet (tools/make_glyphs.py): white 64px cells, {@value #COLUMNS} columns by {@value #ROWS} rows,
+ * Indices into the Cirrus glyph sheet (tools/make_glyphs.py): white 64px cells, {@value #COLUMNS} columns by {@value #ROWS} rows,
  * tinted when drawn. Owned by Core so modules and categories can name an icon without touching Minecraft.
  */
 public final class Icons {

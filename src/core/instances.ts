@@ -1,14 +1,6 @@
 import type { InstanceView, VersionEntry } from "../api/types";
+import { LEGACY_ART, versionArt } from "./art";
 import { formatAgo, type RecentPlay } from "./recent";
-import art121 from "../assets/art/families/v121.jpg";
-import art120 from "../assets/art/families/v120.jpg";
-import art119 from "../assets/art/families/v119.jpg";
-import art118 from "../assets/art/families/v118.jpg";
-import art117 from "../assets/art/families/v117.jpg";
-import art116 from "../assets/art/families/v116.jpg";
-import art112 from "../assets/art/families/v112.jpg";
-import art18 from "../assets/art/families/v18.jpg";
-import artLegacy from "../assets/art/families/legacy.jpg";
 
 /** One group of Minecraft releases on the Versions page. */
 export interface VersionFamily {
@@ -30,63 +22,63 @@ export const FAMILIES: VersionFamily[] = [
     key: "1.21",
     title: "Minecraft 1.21",
     blurb: "The newest releases: bundles, trial chambers and the latest engine.",
-    art: art121,
+    art: versionArt("1.21.0") ?? LEGACY_ART,
     minor: 21,
   },
   {
     key: "1.20",
     title: "Minecraft 1.20",
     blurb: "Trails & Tales: cherry groves, archaeology and camels.",
-    art: art120,
+    art: versionArt("1.20.0") ?? LEGACY_ART,
     minor: 20,
   },
   {
     key: "1.19",
     title: "Minecraft 1.19",
     blurb: "The Wild Update: the deep dark, ancient cities and mangroves.",
-    art: art119,
+    art: versionArt("1.19.0") ?? LEGACY_ART,
     minor: 19,
   },
   {
     key: "1.18",
     title: "Minecraft 1.18",
     blurb: "Caves & Cliffs part two: taller mountains and bigger caves.",
-    art: art118,
+    art: versionArt("1.18.0") ?? LEGACY_ART,
     minor: 18,
   },
   {
     key: "1.17",
     title: "Minecraft 1.17",
     blurb: "Caves & Cliffs part one: copper, axolotls and goats.",
-    art: art117,
+    art: versionArt("1.17.0") ?? LEGACY_ART,
     minor: 17,
   },
   {
     key: "1.16",
     title: "Minecraft 1.16",
     blurb: "The Nether Update: new biomes, bastions and netherite.",
-    art: art116,
+    art: versionArt("1.16.0") ?? LEGACY_ART,
     minor: 16,
   },
   {
     key: "1.12",
     title: "Minecraft 1.12",
     blurb: "The classic modding era, still the home of many packs.",
-    art: art112,
+    art: versionArt("1.12.0") ?? LEGACY_ART,
     minor: 12,
   },
   {
     key: "1.8",
     title: "Minecraft 1.8",
     blurb: "The PvP standard: combat, practice servers and old clients.",
-    art: art18,
+    art: versionArt("1.8.0") ?? LEGACY_ART,
     minor: 8,
   },
   {
     key: "other",
     title: "Other releases",
     blurb: "Everything else from 1.9 to 1.15, for older worlds and servers.",
-    art: artLegacy,
+    art: LEGACY_ART,
     minor: "other",
   },
 ];

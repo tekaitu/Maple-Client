@@ -1,4 +1,4 @@
-/* Cirrus Client: a flat, dark, card-based look, monochrome: black, white and gray. */
+/* Maple Client: legacy flat, dark, card-based ruleset. */
 :root {
   color-scheme: dark;
   --bg: #0d0d0d;
@@ -483,7 +483,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 @keyframes wobble { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-12deg) scale(1.15); } 50% { transform: rotate(10deg) scale(1.15); } 80% { transform: rotate(-4deg); } }
 .logo-mark { display: block; border-radius: 22%; filter: none; }
 
-/* ============================================================ Cirrus Client branding */
+/* ============================================================ Maple Client branding */
 .wordmark { display: block; width: auto; max-width: 100%; margin-bottom: 4px; }
 :root[data-theme="light"] .wordmark, :root[data-theme="light"] .cloud-mark { filter: invert(1); }
 .hero { position: relative; overflow: hidden; }
@@ -599,7 +599,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; text-align: cent
 }
 
 
-/* ============================================================ top navigation (Cirrus layout) */
+/* ============================================================ top navigation (legacy layout) */
 .topnav { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 clamp(14px, 2.4vw, 28px); background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: 10px; flex: none; }
 .brand-name { font-size: 0.94rem; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; }
@@ -722,7 +722,7 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; text-align: cent
 
 
 /* ====================================================================================================
-   Cirrus v3: one design system for the Dark and Light appearance.
+   Maple v3: unified design base for the Dark and Light appearance.
    Surfaces are flat, corners 8-10px, white marks what is active, and the Play area gets its own sky.
    ==================================================================================================== */
 body { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; letter-spacing: 0.005em; }

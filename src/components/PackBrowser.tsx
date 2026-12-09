@@ -303,7 +303,7 @@ export function PackBrowser({
             </div>
             <div className="filter-block">
               <h2 className="filter-title">Minecraft version</h2>
-              <p className="chip chip-wide">{version}</p>
+              <p className="chip chip-wide mono">{version}</p>
             </div>
             <div className="filter-block">
               <div className="filter-title-row">
@@ -413,7 +413,7 @@ export function PackBrowser({
                         ) : (
                           <span className="pack-card-fallback">{hit.title.slice(0, 1).toUpperCase()}</span>
                         )}
-                        {hit.resolution && <span className="pack-card-res">{hit.resolution}</span>}
+                        {hit.resolution && <span className="pack-card-res mono">{hit.resolution}</span>}
                       </span>
                       <span className="pack-card-body">
                         <span className="pack-card-title">{hit.title}</span>
@@ -421,7 +421,7 @@ export function PackBrowser({
                         <span className="pack-card-desc">{hit.description}</span>
                         <span className="pack-card-foot muted small">
                           <DownloadIcon />
-                          {formatDownloads(hit.downloads)}
+                          <span className="mono">{formatDownloads(hit.downloads)}</span>
                           <span className="pack-card-site"> · {packSiteName(hit.provider)}</span>
                         </span>
                       </span>

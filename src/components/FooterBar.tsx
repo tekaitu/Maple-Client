@@ -14,14 +14,13 @@ import type { PageId } from "./Navigation";
  * opens a menu drawn by the launcher rather than the browser's.
  */
 export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (page: PageId) => void; onLicense?: () => void }) {
-  const version = data.app.status === "ready" ? data.app.data.version : null;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const javaProblem =
     data.java.status === "error" || (data.java.status === "ready" && !data.java.data.selected && data.installer.state.phase !== "running");
   return (
     <footer className="footbar">
       <div className="foot-left">
-        <span className="pill">{version ? `Maple Client ${version}` : "Maple Client"}</span>
+        <span className="pill pill-version mono">Maple Client</span>
         <button type="button" className="pill pill-button" onClick={() => onNavigate("about")}>
           About
         </button>

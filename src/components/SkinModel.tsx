@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { SkinModel as Model } from "../api/types";
-import { FACE_SHADE, faceRect, partSize, skinParts, type SkinPart } from "../core/skinGeometry";
+import { FACE_SHADE, faceRect, groupSkinParts, partSize, type SkinPart } from "../core/skinGeometry";
 
 /** The still views the figure can be put in, plus the slow turn. */
 export type SkinView = "spin" | "front" | "back" | "left" | "right";
+export type SkinPose = "idle" | "walk" | "still";
 
 /**
  * Degrees per view. `front` is turned slightly so the face and one cheek are
  * both visible, which reads as a model rather than a flat picture.
  */
 const PRESET_ANGLE: Record<Exclude<SkinView, "spin">, number> = {
-  front: -20,
-  back: 160,
-  left: 70,
-  right: -110,
+  front: -24,
+  back: 156,
+  left: 66,
+  right: -114,
 };
 
 function reducedMotion(): boolean {
@@ -24,10 +25,15 @@ function reducedMotion(): boolean {
   }
 }
 
+function brightnessFilter(shade: number): string | undefined {
+  if (!shade) return undefined;
+  return `brightness(${(1 - shade).toFixed(2)})`;
+}
+
 /**
  * One box of the figure. Each of its six sides shows the part of the skin that
- * belongs to it, scaled to the box, and is lit from the upper left, which is
- * what makes the flat pixels read as a solid body.
+ * belongs to it, scaled to the box, and is lit from the upper left so flat pixels
+ * read as a solid 3D model without painting shading boxes over transparent outer pixels.
  */
 function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
   const size = partSize(part);
@@ -53,15 +59,10 @@ function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
           height: drawH * s,
           backgroundSize: `${64 * s * (drawW / rect.w)}px ${64 * s * (drawH / rect.h)}px`,
           backgroundPosition: `-${rect.u * s * (drawW / rect.w)}px -${rect.v * s * (drawH / rect.h)}px`,
+          filter: brightnessFilter(shade),
           ...extra,
         }}
-      >
-        <span
-          className={`skin-shade ${shade < 0 ? "skin-shade-light" : ""}`}
-          style={{ opacity: Math.abs(shade) }}
-          aria-hidden="true"
-        />
-      </span>
+      />
     );
   };
   return (
@@ -102,18 +103,41 @@ function Box({ part, skin, s }: { part: SkinPart; skin: string; s: number }) {
 }
 
 /**
+ * A grounded 3D floor contact shadow anchored directly beneath the soles of the
+ * character's boots (y = +16.05 * s on the horizontal XZ plane) so the figure
+ * stands firmly on the studio floor without a physical terrain slab.
+ */
+function StandingShadow({ s }: { s: number }) {
+  const w = 24 * s;
+  const d = 18 * s;
+  const floorY = 16.05 * s;
+
+  return (
+    <span
+      className="skin-floor-shadow"
+      aria-hidden="true"
+      style={{
+        width: w,
+        height: d,
+        transform: `translate3d(${-w / 2}px, ${floorY - d / 2}px, 0px) rotateX(90deg)`,
+      }}
+    >
+      <span className="skin-floor-ambient" />
+      <span className="skin-floor-cast" />
+      <span className="skin-floor-foot skin-floor-foot-r" />
+      <span className="skin-floor-foot skin-floor-foot-l" />
+    </span>
+  );
+}
+
+/**
  * The cape hanging from the shoulders, built as a real 10 x 16 x 1 box so it
  * keeps its thickness from every angle instead of reading as a sheet of paper.
- * Minecraft lays a cape out on a 64 x 32 sheet: the front at (1, 1), the back
- * at (12, 1), one-pixel edges down either side, and a one-pixel hem top and
- * bottom. It turns with the figure and sways a little; with reduce motion on it
- * stays still.
  */
 const CAPE_W = 10;
 const CAPE_H = 16;
 const CAPE_D = 1;
 
-/** Each face of the cape box: where its pixels are on the sheet, and its size. */
 const CAPE_FACES: Array<{
   name: "front" | "back" | "right" | "left" | "top" | "bottom";
   u: number;
@@ -136,7 +160,6 @@ function Cape({ texture, s }: { texture: string; s: number }) {
     backgroundRepeat: "no-repeat",
   };
   const place = (face: (typeof CAPE_FACES)[number]) => {
-    // One pixel of thickness runs along z; the faces sit half a pixel either side.
     const halfDepth = (CAPE_D * s) / 2;
     const common = {
       ...sheet,
@@ -144,6 +167,7 @@ function Cape({ texture, s }: { texture: string; s: number }) {
       height: face.h * s,
       backgroundSize: `${64 * s}px ${32 * s}px`,
       backgroundPosition: `-${face.u * s}px -${face.v * s}px`,
+      filter: brightnessFilter(FACE_SHADE[face.name] ?? 0),
       left: "50%" as const,
       top: "50%" as const,
       marginLeft: -(face.w * s) / 2,
@@ -172,13 +196,7 @@ function Cape({ texture, s }: { texture: string; s: number }) {
       <span className="skin-cape-sway">
         <span className="skin-cape-box" style={{ width: CAPE_W * s, height: CAPE_H * s }}>
           {CAPE_FACES.map((face) => (
-            <span key={face.name} className="skin-cape" style={place(face)}>
-              <span
-                className={`skin-shade ${(FACE_SHADE[face.name] ?? 0) < 0 ? "skin-shade-light" : ""}`}
-                style={{ opacity: Math.abs(FACE_SHADE[face.name] ?? 0) }}
-                aria-hidden="true"
-              />
-            </span>
+            <span key={face.name} className="skin-cape" style={place(face)} />
           ))}
         </span>
       </span>
@@ -187,15 +205,15 @@ function Cape({ texture, s }: { texture: string; s: number }) {
 }
 
 /**
- * A turnable Minecraft figure built from the skin's own pixels with CSS 3D (no
- * canvas, no WebGL). Dragging turns it with a little momentum; arrow keys turn
- * it too, and double-click, Home or Escape puts the view back. `autoRotate`
- * uses one GPU transform animation, so a turning figure costs no JavaScript.
+ * A turnable, live-animated Minecraft figure built from the skin's own pixels
+ * with pure GPU CSS 3D (no canvas or WebGL required), grounded on a stage floor shadow.
  */
 export function SkinFigure({
   skin,
   model,
   view = "spin",
+  pose = "idle",
+  showGround = true,
   scale = 6,
   legacy = false,
   label,
@@ -208,6 +226,8 @@ export function SkinFigure({
   skin: string;
   model: Model;
   view?: SkinView;
+  pose?: SkinPose;
+  showGround?: boolean;
   /** Screen pixels per skin pixel. */
   scale?: number;
   /** A 64 x 32 skin has no separate left arm/leg or second layer. */
@@ -223,7 +243,6 @@ export function SkinFigure({
   resetToken?: number;
   className?: string;
 }) {
-  // While the player drags, `yaw` is the angle in degrees and replaces the preset view.
   const [yaw, setYaw] = useState<number | null>(null);
   const drag = useRef<{ x: number; angle: number; lastX: number; lastT: number; velocity: number } | null>(null);
   const inertia = useRef<number | null>(null);
@@ -236,7 +255,7 @@ export function SkinFigure({
     [],
   );
 
-  const parts = useMemo(() => skinParts(model, legacy), [model, legacy]);
+  const limbGroups = useMemo(() => groupSkinParts(model, legacy), [model, legacy]);
 
   const stopInertia = () => {
     if (inertia.current !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(inertia.current);
@@ -276,15 +295,17 @@ export function SkinFigure({
     inertia.current = requestAnimationFrame(step);
   };
 
-  const spinning = (autoRotate || view === "spin") && yaw === null && !reducedMotion();
+  const noMotion = reducedMotion();
+  const spinning = (autoRotate || view === "spin") && yaw === null && !noMotion;
+  const activePose: SkinPose = noMotion ? "still" : pose;
 
   return (
     <span
-      className={`skin-stage ${draggable ? "skin-draggable" : ""} ${className}`.trim()}
+      className={`skin-stage ${draggable ? "skin-draggable" : ""} ${showGround ? "skin-has-ground" : ""} skin-pose-${activePose} ${className}`.trim()}
       role="img"
       aria-label={label}
       tabIndex={draggable ? 0 : undefined}
-      style={{ width: 22 * scale, height: 34 * scale }}
+      style={{ width: 24 * scale, height: (showGround ? 36 : 34) * scale }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -313,17 +334,39 @@ export function SkinFigure({
             ? undefined
             : {
                 animation: "none",
-                transform: `rotateX(-6deg) rotateY(${yaw ?? baseAngle}deg)`,
+                transform: `rotateX(-13deg) rotateY(${yaw ?? baseAngle}deg)`,
               }
         }
       >
         <span className="skin-center">
-          {cape && <Cape texture={cape} s={scale} />}
-          {parts.map((part) => (
-            <Box key={part.id} part={part} skin={skin} s={scale} />
-          ))}
+          {showGround && <StandingShadow s={scale} />}
+          {limbGroups.map((group) => {
+            const px = group.pivot.x * scale;
+            const py = group.pivot.y * scale;
+            const pz = group.pivot.z * scale;
+            return (
+              <span
+                key={group.id}
+                className={`skin-limb skin-limb-${group.id}`}
+                style={{ transform: `translate3d(${px}px, ${py}px, ${pz}px)` }}
+              >
+                <span className="skin-limb-joint">
+                  <span
+                    className="skin-limb-offset"
+                    style={{ transform: `translate3d(${-px}px, ${-py}px, ${-pz}px)` }}
+                  >
+                    {group.id === "body" && cape && <Cape texture={cape} s={scale} />}
+                    {group.parts.map((part) => (
+                      <Box key={part.id} part={part} skin={skin} s={scale} />
+                    ))}
+                  </span>
+                </span>
+              </span>
+            );
+          })}
         </span>
       </span>
     </span>
   );
 }
+

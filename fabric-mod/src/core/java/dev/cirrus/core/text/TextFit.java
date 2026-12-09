@@ -5,7 +5,7 @@ import java.util.List;
 
 /** Text fitting built only on {@link TextMetrics}: ellipsis and word-wrap that behave the same on every Minecraft version. */
 public final class TextFit {
-    /** Nominal line box of the Maple UI fonts in GUI units. */
+    /** Nominal line box of the Cirrus UI fonts in GUI units. */
     public static final int LINE = 9;
     public static final String ELLIPSIS = "…";
     private TextFit() { }

@@ -4,7 +4,7 @@ const common = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 2,
   strokeLinecap: "round" as const,
   strokeLinejoin: "round" as const,
   "aria-hidden": true,
@@ -557,6 +557,15 @@ export function NewsIcon() {
       <path d="M4 5h12v14H5.5A1.5 1.5 0 0 1 4 17.5V5Z" />
       <path d="M16 9h3a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2" />
       <path d="M7 8.5h6M7 12h6M7 15.5h4" />
+    </svg>
+  );
+}
+
+export function PanelCollapseIcon() {
+  return (
+    <svg {...common}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
     </svg>
   );
 }

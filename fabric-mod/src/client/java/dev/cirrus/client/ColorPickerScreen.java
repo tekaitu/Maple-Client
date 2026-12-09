@@ -31,8 +31,6 @@ public final class ColorPickerScreen extends Screen {
     private boolean syncing;
     private int drag;   // 0 none, 1 square, 2 hue strip
     private int px, py, svX, svY, barX;
-    private long openedAt;
-    private static final float POP_MS = 190f;
 
     public ColorPickerScreen(Screen parent, String label, String currentHex, String defaultHex, Consumer<String> onChange) {
         super(Component.literal(label));
@@ -46,7 +44,6 @@ public final class ColorPickerScreen extends Screen {
     private int rgb() { return ColorValue.fromHsv(hue, sat, val); }
 
     @Override protected void init() {
-        if (openedAt == 0) openedAt = System.nanoTime();
         px = (width - PW) / 2; py = Math.max(4, (height - PH) / 2);
         svX = px + 14; svY = py + 32; barX = svX + SV_W + 12;
         int fy = svY + SV_H + 12;
@@ -90,16 +87,7 @@ public final class ColorPickerScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         parent.render(g, -1, -1, delta);                         // the screen behind, drawn once, so changes show live
-        // The picker pops in: it grows from a little under full size with a small overshoot, while the screen behind dims.
-        float p = Math.min(1f, (System.nanoTime() - openedAt) / (POP_MS * 1e6f));
-        float back = 1f + 2.70158f * (float) Math.pow(p - 1f, 3) + 1.70158f * (float) Math.pow(p - 1f, 2);
-        float scale = 0.86f + 0.14f * back;
-        g.fill(0, 0, width, height, (int) (0x88 * Math.min(1f, p * 1.6f)) << 24);
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(px + PW / 2f, py + PH / 2f);
-        pose.scale(scale, scale);
-        pose.translate(-(px + PW / 2f), -(py + PH / 2f));
+        g.fill(0, 0, width, height, 0x88000000);
         CirrusTheme t = CirrusTheme.current(ClientModContext.INSTANCE.config());
         CirrusUi.popup(g, px, py, PW, PH, 14, t);
         CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 12, t.cyan);
@@ -136,7 +124,6 @@ public final class ColorPickerScreen extends Screen {
         CirrusUi.smallText(g, font, "Old", sw + 4, fy + 24, t.muted, false);
         CirrusUi.smallText(g, font, "New", sw + 34, fy + 24, t.muted, false);
         super.render(g, mx, my, delta);
-        pose.popMatrix();
     }
 
     private void pick(double mx, double my) {

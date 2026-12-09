@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "../api/types";
-import { SkinFigure, type SkinView } from "./SkinModel";
+import { SkinFigure, type SkinPose, type SkinView } from "./SkinModel";
 
 type StillView = Exclude<SkinView, "spin">;
 
@@ -11,8 +11,14 @@ const VIEW_LABEL: Record<StillView, string> = {
   right: "Right side",
 };
 
+const POSE_LABEL: Record<SkinPose, string> = {
+  idle: "Idle",
+  walk: "Walk",
+  still: "Still",
+};
+
 const MIN_ZOOM = 6;
-const MAX_ZOOM = 22;
+const MAX_ZOOM = 20;
 
 function clampScale(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
@@ -68,11 +74,9 @@ function ZoomIcon({ out = false }: { out?: boolean }) {
 }
 
 /**
- * The Minecraft character viewer: a dark stage, the figure itself, and one row
- * of small controls. It turns the model with the same Physics-free maths as
- * everywhere else (CSS 3D, no canvas), so zooming changes the texture scale
- * rather than stretching it, and auto-rotation is a single GPU animation
- * instead of a per-frame React update.
+ * The Minecraft character viewer: a real-time animated CSS 3D model standing on
+ * a grounded stage floor shadow, with pose controls (Idle, Walk, Still), viewing
+ * angles, turn toggle, and zoom.
  */
 export function SkinViewer({
   skin,
@@ -97,6 +101,7 @@ export function SkinViewer({
   className?: string;
 }) {
   const [view, setView] = useState<StillView>("front");
+  const [pose, setPose] = useState<SkinPose>("idle");
   const [auto, setAuto] = useState(false);
   const [scale, setScale] = useState(() => clampScale(initialScale, minScale, maxScale));
   const [resetToken, setResetToken] = useState(0);
@@ -122,6 +127,7 @@ export function SkinViewer({
   const changeZoom = (delta: number) => setScale((current) => clampScale(current + delta, minScale, maxScale));
   const reset = () => {
     setView("front");
+    setPose("idle");
     setAuto(false);
     setScale(clampScale(initialScale, minScale, maxScale));
     setResetToken((token) => token + 1);
@@ -135,6 +141,8 @@ export function SkinViewer({
           skin={skin}
           model={model}
           view={auto ? "spin" : view}
+          pose={pose}
+          showGround
           scale={scale}
           legacy={legacy}
           draggable
@@ -143,13 +151,26 @@ export function SkinViewer({
           resetToken={resetToken}
           label={label}
         />
-        <span className="skin-viewer-floor" aria-hidden="true" />
         <span className="skin-viewer-status small" aria-live="polite">
-          {auto ? "Turning" : VIEW_LABEL[view]}
+          {auto ? "Turning" : `${POSE_LABEL[pose]} · ${VIEW_LABEL[view]}`}
         </span>
       </div>
 
       <div className="skin-viewer-bar" role="toolbar" aria-label="Character preview controls">
+        <div className="skin-viewer-group skin-viewer-poses" role="group" aria-label="Animation pose">
+          {(["idle", "walk", "still"] as SkinPose[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`skin-viewer-pose-btn ${pose === option ? "is-on" : ""}`}
+              aria-pressed={pose === option}
+              onClick={() => setPose(option)}
+            >
+              {POSE_LABEL[option]}
+            </button>
+          ))}
+        </div>
+
         <div className="skin-viewer-group" role="group" aria-label="Viewing angle">
           {(Object.keys(VIEW_LABEL) as StillView[]).map((option) => (
             <button
@@ -222,3 +243,4 @@ export function SkinViewer({
     </div>
   );
 }
+

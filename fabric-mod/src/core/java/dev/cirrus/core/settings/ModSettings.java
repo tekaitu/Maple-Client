@@ -4,7 +4,7 @@ import dev.cirrus.core.config.CirrusConfig;
 
 import java.util.List;
 
-/** Reads and writes feature options in the Maple config as {@code mod.<modId>.<key>}, always normalized by their {@link Setting}. */
+/** Reads and writes feature options in the Cirrus config as {@code mod.<modId>.<key>}, always normalized by their {@link Setting}. */
 public final class ModSettings {
     private ModSettings() { }
 

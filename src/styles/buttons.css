@@ -1,16 +1,5 @@
 /* ==========================================================================
-   One button system for the launcher, loaded last.
-
-   The earlier passes each styled their own flavour of `.btn` and `.ui-btn`,
-   which is why some buttons had no visible surface and their icons sat a
-   pixel or two above the label. This layer settles that:
-
-   • every button is one inline-flex box, so the icon, the label and the
-     spinner share a single vertical centre;
-   • a button always has a surface — even the quiet ones — so an action over
-     artwork is still recognisably a button;
-   • hover changes colour only, pressed moves one pixel, disabled fades;
-   • shape is consistent: 10px corners, 32/38/50px heights, one gap.
+   Unified Core Obsidian Button System
    ========================================================================== */
 
 #root .ui-btn,
@@ -22,38 +11,39 @@
   justify-content: center;
   gap: 8px;
   flex: none;
-  height: 38px;
-  min-width: 38px;
-  padding: 0 16px;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.12);
+  height: 36px;
+  min-width: 36px;
+  padding: 0 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--raised);
   color: var(--text);
   font-family: var(--font);
-  font-size: 0.83rem;
-  font-weight: 650;
+  font-size: 0.84rem;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.005em;
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 1px 0 var(--glass-hi);
   transform: none;
   transition:
-    background-color 120ms var(--ease),
-    border-color 120ms var(--ease),
-    color 120ms var(--ease),
-    box-shadow 120ms var(--ease),
-    opacity 120ms linear;
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    opacity var(--fast) linear,
+    transform 80ms var(--ease);
 }
 
 #root .ui-btn:hover:not(:disabled),
 #root .btn:hover:not(:disabled),
 #root .btn-pill:hover:not(:disabled),
 #root .btn-small:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.15);
-  border-color: rgb(255 255 255 / 0.28);
+  background: var(--raised-2);
+  border-color: var(--border-strong);
   transform: none;
 }
 
@@ -61,8 +51,7 @@
 #root .btn:active:not(:disabled),
 #root .btn-pill:active:not(:disabled),
 #root .btn-small:active:not(:disabled) {
-  background: rgb(255 255 255 / 0.19);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.3);
+  background: var(--surface);
   transform: translateY(1px);
 }
 
@@ -92,16 +81,16 @@
   min-width: 30px;
   padding: 0 12px;
   gap: 6px;
-  border-radius: 9px;
+  border-radius: 8px;
   font-size: 0.78rem;
 }
 #root .ui-btn-lg {
-  height: 50px;
-  min-width: 50px;
-  padding: 0 24px;
+  height: 48px;
+  min-width: 48px;
+  padding: 0 22px;
   gap: 9px;
-  border-radius: 11px;
-  font-size: 0.95rem;
+  border-radius: 12px;
+  font-size: 0.94rem;
   font-weight: 700;
 }
 #root .ui-btn-icon,
@@ -112,22 +101,24 @@
   height: 32px;
   min-width: 32px;
   padding: 0;
-  border-radius: 9px;
-  border-color: rgb(255 255 255 / 0.1);
-  background: rgb(255 255 255 / 0.06);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text-soft);
+  box-shadow: none;
 }
 #root .ui-btn-icon svg,
 #root .icon-btn svg { display: block; width: 16px; height: 16px; }
+#root .ui-btn-icon:hover:not(:disabled),
 #root .icon-btn:hover:not(:disabled) {
-  border-color: rgb(255 255 255 / 0.22);
-  background: rgb(255 255 255 / 0.12);
+  border-color: var(--border-strong);
+  background: var(--raised);
   color: var(--text);
 }
 #root .icon-btn-danger:hover:not(:disabled) {
-  border-color: rgb(224 106 106 / 0.5);
-  background: rgb(224 106 106 / 0.16);
-  color: #ffb4b4;
+  border-color: rgb(239 83 80 / 0.48);
+  background: rgb(239 83 80 / 0.14);
+  color: var(--bad);
 }
 
 /* ------------------------------------------------------------ variants */
@@ -136,20 +127,35 @@
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 4px 14px rgb(var(--accent-rgb) / 0.24);
 }
 #root .ui-btn-primary:hover:not(:disabled),
 #root .btn-primary:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--accent-strong);
+  background: var(--accent-bright);
+  color: var(--on-accent);
 }
 #root .ui-btn-primary:active:not(:disabled),
-#root .btn-primary:active:not(:disabled) { background: var(--accent-strong); }
+#root .btn-primary:active:not(:disabled) {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+:root[data-theme="light"] #root .ui-btn-primary,
+:root[data-theme="light"] #root .btn-primary {
+  background: var(--accent);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+:root[data-theme="light"] #root .ui-btn-primary:hover:not(:disabled),
+:root[data-theme="light"] #root .btn-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  color: #FFFFFF;
+}
 
 #root .ui-btn-secondary,
 #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin) {
-  border-color: rgb(255 255 255 / 0.18);
-  background: rgb(255 255 255 / 0.12);
+  border-color: var(--border);
+  background: var(--raised);
   color: var(--text);
 }
 
@@ -162,26 +168,29 @@
 }
 #root .ui-btn-ghost:hover:not(:disabled),
 #root .btn-quiet:hover:not(:disabled) {
-  border-color: rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.07);
+  border-color: var(--border);
+  background: var(--raised);
   color: var(--text);
 }
 
 #root .ui-btn-danger,
 #root .btn-danger {
   border-color: transparent;
-  background: #bf3b3c;
-  color: #ffffff;
+  background: #C62828;
+  color: #FFFFFF;
+  box-shadow: none;
 }
 #root .ui-btn-danger:hover:not(:disabled),
-#root .btn-danger:hover:not(:disabled) { background: #cd4748; border-color: transparent; }
+#root .btn-danger:hover:not(:disabled) {
+  background: #D32F2F;
+  border-color: transparent;
+}
 #root .ui-btn-danger:active:not(:disabled),
-#root .btn-danger:active:not(:disabled) { background: #a52f30; }
+#root .btn-danger:active:not(:disabled) {
+  background: #B71C1C;
+}
 
-/* ------------------------------------------------------------ icon + label
-   The icon slot is a grid, so an SVG can never sit on the text baseline; the
-   label is a block with no extra line box under it. This is what makes the
-   pair look centred instead of "icon up, text down". */
+/* ------------------------------------------------------------ icon + label alignment */
 #root .ui-btn-icon-slot,
 #root .btn > svg,
 #root .btn-pill > svg,
@@ -213,9 +222,8 @@
 #root .ui-btn-sm .ui-btn-icon-slot svg,
 #root .btn-small > svg { width: 14px; height: 14px; }
 #root .ui-btn-lg .ui-btn-icon-slot,
-#root .ui-btn-lg .ui-btn-icon-slot svg { width: 19px; height: 19px; }
+#root .ui-btn-lg .ui-btn-icon-slot svg { width: 18px; height: 18px; }
 
-/* A spinner keeps the button's width where the icon was. */
 #root .ui-btn-spinner {
   width: 14px;
   height: 14px;
@@ -226,7 +234,6 @@
   animation: spin 700ms linear infinite;
 }
 
-/* Segmented controls have the same centre as buttons. */
 #root .seg button {
   display: inline-flex;
   align-items: center;
@@ -236,26 +243,22 @@
 }
 #root .seg button svg { display: block; }
 
-/* The light appearance: the same control, inverted. */
-:root[data-theme="light"] #root .ui-btn,
-:root[data-theme="light"] #root .btn,
+:root[data-theme="light"] #root .ui-btn:not(.ui-btn-primary):not(.ui-btn-danger):not(.ui-btn-ghost),
+:root[data-theme="light"] #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin),
 :root[data-theme="light"] #root .btn-pill,
-:root[data-theme="light"] #root .btn-small {
-  border-color: rgb(12 12 12 / 0.16);
-  background: rgb(12 12 12 / 0.06);
-  color: #111111;
+:root[data-theme="light"] #root .btn-small:not(.btn-primary):not(.btn-danger):not(.btn-quiet) {
+  border-color: var(--border);
+  background: var(--raised);
+  color: var(--text);
 }
-:root[data-theme="light"] #root .ui-btn:hover:not(:disabled),
-:root[data-theme="light"] #root .btn:hover:not(:disabled),
+:root[data-theme="light"] #root .ui-btn:not(.ui-btn-primary):not(.ui-btn-danger):not(.ui-btn-ghost):hover:not(:disabled),
+:root[data-theme="light"] #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin):hover:not(:disabled),
 :root[data-theme="light"] #root .btn-pill:hover:not(:disabled) {
-  background: rgb(12 12 12 / 0.12);
-  border-color: rgb(12 12 12 / 0.3);
-}
-:root[data-theme="light"] #root .ui-btn-primary,
-:root[data-theme="light"] #root .btn-primary {
-  background: #0c0c0c;
-  color: #ffffff;
-  border-color: transparent;
+  background: var(--bg-2);
+  border-color: var(--border-strong);
 }
 :root[data-theme="light"] #root .ui-btn-ghost,
-:root[data-theme="light"] #root .btn-quiet { background: transparent; color: #333333; }
+:root[data-theme="light"] #root .btn-quiet {
+  background: transparent;
+  color: var(--text-soft);
+}

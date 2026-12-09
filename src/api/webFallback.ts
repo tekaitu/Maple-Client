@@ -49,7 +49,7 @@ import type {
   UploadOutcome,
   VersionEntry,
 } from "./types";
-import { fallbackSkin } from "../core/fallbackSkin";
+import { defaultSkinForModel } from "../core/defaultSkins";
 
 const STORAGE_SETTINGS = "maple.web.settings";
 const STORAGE_INSTANCES = "maple.web.instances";
@@ -62,11 +62,11 @@ const STORAGE_PERF_PACK = "maple.web.perfPack";
 
 const APP_VERSION = "0.4.0";
 const TARGET_MC = "1.21.11";
-const DEFAULT_GAME_DIR = "/home/player/.maple-client";
+const DEFAULT_GAME_DIR = "/maple-client";
 
 const DEFAULT_SETTINGS: Settings = {
   version: 2,
-  javaPath: "/usr/lib/jvm/temurin-21-jdk/bin/java",
+  javaPath: null,
   memoryMb: 4096,
   gameDir: DEFAULT_GAME_DIR,
   windowWidth: 1280,
@@ -216,14 +216,10 @@ function settingsStateOf(settings: Settings, status: SettingsState["status"] = "
 function javaRawForMajor(major: number): JavaInstallRaw {
   const ver = major === 8 ? "1.8.0_432" : major === 17 ? "17.0.13" : "21.0.5";
   return {
-    path: `/usr/lib/jvm/temurin-${major}-jdk/bin/java`,
-    source: "Maple Client runtime",
+    path: `maple-runtime://temurin-${major}`,
+    source: "Maple Managed Runtime",
     ran: true,
-    output: [
-      `openjdk version "${ver}" 2024-10-15 LTS`,
-      `OpenJDK Runtime Environment Temurin-${ver}+11 (build ${ver}+11-LTS)`,
-      `OpenJDK 64-Bit Server VM Temurin-${ver}+11 (build ${ver}+11-LTS, mixed mode, sharing)`,
-    ].join("\n"),
+    output: `openjdk version "${ver}" LTS\nMaple Browser Preview Runtime`,
     error: null,
   };
 }
@@ -335,7 +331,7 @@ export const webFallback = {
 
   getSystemInfo: async (): Promise<SystemInfo> => {
     const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }) : null;
-    const totalRamMb = nav?.deviceMemory ? Math.max(4096, Math.round(nav.deviceMemory * 1024)) : 16384;
+    const totalRamMb = nav?.deviceMemory ? Math.max(4096, Math.round(nav.deviceMemory * 1024)) : 8192;
     const ua = nav?.userAgent ?? "";
     const osName = ua.includes("Win")
       ? "Windows"
@@ -347,12 +343,12 @@ export const webFallback = {
     return {
       osName,
       osVersion: "Web Preview",
-      osLongVersion: `${osName} (Browser Preview)`,
+      osLongVersion: `${osName} (Web Preview)`,
       kernelVersion: null,
-      arch: "x86_64",
-      cpuBrand: "Browser Host Environment",
-      cpuLogicalCores: nav?.hardwareConcurrency ?? 8,
-      cpuPhysicalCores: Math.max(1, Math.floor((nav?.hardwareConcurrency ?? 8) / 2)),
+      arch: "Browser",
+      cpuBrand: "Web Browser Runtime",
+      cpuLogicalCores: nav?.hardwareConcurrency ?? 4,
+      cpuPhysicalCores: null,
       totalRamMb,
       availableRamMb: Math.round(totalRamMb * 0.6),
     };
@@ -371,10 +367,9 @@ export const webFallback = {
     }
     return {
       installs,
-      candidatesChecked: installs.length + 2,
+      candidatesChecked: installs.length,
       notes: [
-        "Browser preview mode: reporting bundled portable runtimes.",
-        ...installs.map((j) => `${j.source}: ${j.path}`),
+        "Browser preview mode: local JVM scanning is available in the desktop app.",
       ],
     };
   },
@@ -865,7 +860,7 @@ export const webFallback = {
       name: player,
       model: "classic",
       source: `player:${player}`,
-      dataUrl: fallbackSkin("classic"),
+      dataUrl: defaultSkinForModel("classic").texture,
     };
     writeJson(STORAGE_SKINS, [entry, ...list]);
     return entry;
@@ -878,7 +873,7 @@ export const webFallback = {
       name,
       model,
       source: "url",
-      dataUrl: url.startsWith("data:") ? url : fallbackSkin(model),
+      dataUrl: url.startsWith("data:") ? url : defaultSkinForModel(model).texture,
     };
     writeJson(STORAGE_SKINS, [entry, ...list]);
     return entry;
@@ -914,7 +909,7 @@ export const webFallback = {
     id: player,
     name: player,
     model: "classic",
-    skin: fallbackSkin("classic"),
+    skin: defaultSkinForModel("classic").texture,
     cape: null,
   }),
 
@@ -944,13 +939,58 @@ export const webFallback = {
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
     const current = map[key] ?? [];
-    const fileName = `${id}-${version}.jar`;
+
+    let title = id;
+    let description: string | null = null;
+    let icon: string | null = null;
+    let resolvedVersion = version;
+    let fileName = `${id}-${version}.jar`;
+    let fileSize = 128_000;
+
+    try {
+      const params = new URLSearchParams({
+        game_versions: JSON.stringify([version]),
+        loaders: `["fabric"]`,
+      });
+      const [project, vers] = await Promise.all([
+        fetchJsonWithTimeout<ModrinthProjectResponse>(
+          `https://api.modrinth.com/v2/project/${encodeURIComponent(id)}`,
+        ),
+        fetchJsonWithTimeout<ModrinthVersionResponse[]>(
+          `https://api.modrinth.com/v2/project/${encodeURIComponent(id)}/version?${params}`,
+        ).catch(() => [] as ModrinthVersionResponse[]),
+      ]);
+      title = project.title || title;
+      description = project.description || null;
+      icon = project.icon_url ?? null;
+      const latest = vers.find((v) => v.version_type === "release") ?? vers[0];
+      if (latest) {
+        resolvedVersion = latest.version_number || latest.name || resolvedVersion;
+        const primary = latest.files.find((f) => f.primary) ?? latest.files[0];
+        if (primary) {
+          fileName = primary.filename || fileName;
+          fileSize = primary.size || fileSize;
+        }
+      }
+    } catch {
+      /* fallback when Modrinth API is offline or unreachable */
+    }
+
     if (current.some((m) => m.id === id || m.fileName === fileName)) {
       return { installed: [], present: [fileName] };
     }
     const next: InstalledMod[] = [
       ...current,
-      { fileName, size: 128_000, enabled: true, id, name: id, version },
+      {
+        fileName,
+        size: fileSize,
+        enabled: true,
+        id,
+        name: title,
+        version: resolvedVersion,
+        description,
+        icon,
+      },
     ];
     map[key] = next;
     saveModsMap(map);
@@ -994,9 +1034,56 @@ export const webFallback = {
   ): Promise<ModInstallReport> => {
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
-    const filtered = (map[key] ?? []).filter((m) => !replace.includes(m.fileName));
-    const fileName = `${id}-${versionId}.jar`;
-    const next = [...filtered, { fileName, size: 128_000, enabled: true, id, name: id, version: versionId }];
+    const existingList = map[key] ?? [];
+    const oldEntry = existingList.find((m) => replace.includes(m.fileName));
+    const filtered = existingList.filter((m) => !replace.includes(m.fileName));
+
+    let title = oldEntry?.name ?? id;
+    let description = oldEntry?.description ?? null;
+    let icon = oldEntry?.icon ?? null;
+    let resolvedVersion = versionId;
+    let fileName = `${id}-${versionId}.jar`;
+    let fileSize = oldEntry?.size ?? 128_000;
+
+    try {
+      const [project, modVer] = await Promise.all([
+        oldEntry?.name && oldEntry?.icon
+          ? Promise.resolve(null)
+          : fetchJsonWithTimeout<ModrinthProjectResponse>(
+              `https://api.modrinth.com/v2/project/${encodeURIComponent(id)}`,
+            ).catch(() => null),
+        fetchJsonWithTimeout<ModrinthVersionResponse>(
+          `https://api.modrinth.com/v2/version/${encodeURIComponent(versionId)}`,
+        ),
+      ]);
+      if (project) {
+        title = project.title || title;
+        description = project.description || description;
+        icon = project.icon_url ?? icon;
+      }
+      resolvedVersion = modVer.version_number || modVer.name || resolvedVersion;
+      const primary = modVer.files.find((f) => f.primary) ?? modVer.files[0];
+      if (primary) {
+        fileName = primary.filename || fileName;
+        fileSize = primary.size || fileSize;
+      }
+    } catch {
+      /* fallback when Modrinth API is offline or unreachable */
+    }
+
+    const next: InstalledMod[] = [
+      ...filtered,
+      {
+        fileName,
+        size: fileSize,
+        enabled: true,
+        id,
+        name: title,
+        version: resolvedVersion,
+        description,
+        icon,
+      },
+    ];
     map[key] = next;
     saveModsMap(map);
     syncInstanceModCount(version, profile, next.length);

@@ -18,19 +18,6 @@ class ClickGuiLayoutTest {
         }
     }
 
-    @Test void reservedTopSpaceStaysFreeAndTheWindowIsCentredInTheRest() {
-        for (int[] s : SIZES) for (int pw : new int[] {0, 900}) {
-            int bar = 22;
-            var l = new ClickGuiLayout(s[0], s[1], pw, 0, 90, bar);
-            String at = s[0] + "x" + s[1] + " pref " + pw;
-            assertTrue(l.window.y() >= bar, at + " window starts below the bar");
-            assertTrue(l.window.bottom() <= s[1], at + " window inside the screen");
-            assertEquals(l.window.y() - bar, s[1] - l.window.bottom(), 1, at + " centred in the space below the bar");
-            assertEquals(new ClickGuiLayout(s[0], s[1], pw, 0, 90).window.x(), l.window.x(), at + " horizontal position unchanged");
-        }
-        assertEquals(new ClickGuiLayout(854, 480, 0, 0, 90).window, new ClickGuiLayout(854, 480, 0, 0, 90, 0).window, "no reserve = old layout");
-    }
-
     @Test void partsStayInsideTheWindowAndDoNotOverlap() {
         for (int[] s : SIZES) for (int pw : new int[] {0, 300, 900}) {
             var l = new ClickGuiLayout(s[0], s[1], pw, pw == 0 ? 0 : pw / 2, 90);

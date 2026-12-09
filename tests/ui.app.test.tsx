@@ -888,6 +888,7 @@ describe("Settings layout", () => {
       "Keybinds",
       "Updates",
       "Discord",
+      "Info",
     ];
     for (const name of names) expect(within(nav).getByRole("tab", { name })).toBeTruthy();
     expect(within(nav).getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
@@ -1040,18 +1041,20 @@ describe("Settings", () => {
     render(<App />);
     await goToSettings("Memory and RAM");
     const memory = await screen.findByLabelText("Memory in MB");
-    const save = screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true); // nothing changed yet
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
 
     fireEvent.change(memory, { target: { value: "6144" } });
+    const save = screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement;
     expect(save.disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Discard changes" })).toBeTruthy();
     fireEvent.click(save);
 
     await waitFor(() =>
       expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ memoryMb: 6144 })),
     );
     expect(await screen.findByText("Settings saved.")).toBeTruthy();
-    await waitFor(() => expect(save.disabled).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull());
   });
 
   it("blocks invalid memory before calling the backend", async () => {
@@ -2101,16 +2104,19 @@ describe("Skins page", () => {
 });
 
 describe("About page", () => {
-  it("shows the version, the tagline and the community link", async () => {
+  it("keeps the client version in Settings Info while showing the tagline and community link on About", async () => {
     render(<App />);
     goToAbout();
-    expect(await screen.findByText(/Version 0\.1\.0/)).toBeTruthy();
-    expect(screen.getByText("Your world, your way.")).toBeTruthy();
+    await screen.findByText("Your world, your way.");
+    expect(screen.queryByText(/Version 0\.1\.0/)).toBeNull();
     expect(screen.getByText(/no GitHub page to visit/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Discord" }));
     expect(mocked.openCommunity).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /GitHub/i })).toBeNull();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
+
+    await goToSettings("Info");
+    expect(await screen.findByText(/v0\.1\.0/)).toBeTruthy();
   });
 
   it("opens the license from About", async () => {
@@ -2584,8 +2590,8 @@ describe("Maple Core settings and unified Maple account", () => {
     window.localStorage.setItem("unlimited.subscribed", "1");
     render(<App />);
     await settled();
-    // Header Subscribe button stays shown because authoritative entitlement is false.
-    expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
+    // Sidebar Maple+ button stays shown because authoritative entitlement is false.
+    expect(screen.getByRole("button", { name: "Maple+" })).toBeTruthy();
   });
 });
 

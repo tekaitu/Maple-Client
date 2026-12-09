@@ -143,7 +143,7 @@ class DashboardParserTest {
     }
 
     @Test void repositoryPrefersAValidCacheAndIgnoresACorruptOne(@TempDir Path dir) throws Exception {
-        Path cache = dir.resolve("config/maple-client/dashboard-cache.json");
+        Path cache = dir.resolve("config/cirrus-client/dashboard-cache.json");
         Files.createDirectories(cache.getParent());
         Files.writeString(cache, "{\"schema\":1,\"revision\":7,\"partners\":[{\"id\":\"c\",\"name\":\"Cached\",\"address\":\"c.example.com\"}]}");
         DashboardConfig cached = new DashboardRepository(dir).get();

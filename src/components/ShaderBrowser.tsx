@@ -197,7 +197,7 @@ export function ShaderBrowser({
               <div className="mod-foot">
                 <span className="mod-downloads">
                   <DownloadIcon />
-                  {formatDownloads(hit.downloads)}
+                  <span className="mono">{formatDownloads(hit.downloads)}</span>
                   <span className="visually-hidden"> downloads</span>
                 </span>
                 <button

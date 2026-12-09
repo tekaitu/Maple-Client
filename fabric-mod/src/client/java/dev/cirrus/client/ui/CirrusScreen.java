@@ -14,7 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * Base for every Maple screen. It fixes the render order once: backdrop (renderBackground, called by the game exactly once),
+ * Base for every Cirrus screen. It fixes the render order once: backdrop (renderBackground, called by the game exactly once),
  * then the screen's own surfaces, then the widgets, then overlays. No screen calls renderBackground itself.
  */
 public abstract class CirrusScreen extends Screen {
@@ -31,7 +31,7 @@ public abstract class CirrusScreen extends Screen {
     /** True when there is not much room; layouts drop optional elements instead of overlapping. */
     protected final boolean compact() { return width < 360 || height < 210; }
 
-    /** Main navigation. Screens that return a tab get the shared Maple header (brand, tabs, player, close). */
+    /** Main navigation. Screens that return a tab get the shared Cirrus header (brand, tabs, player, close). */
     public enum Tab { MODS, HUD, HOME, FRIENDS }
     protected Tab activeTab() { return null; }
     /** Content area below the header, filled in by buildHeader(). */
@@ -90,7 +90,7 @@ public abstract class CirrusScreen extends Screen {
         });
     }
 
-    /** Leaves the whole Maple flow: back to the game or to whichever vanilla screen opened it. */
+    /** Leaves the whole Cirrus flow: back to the game or to whichever vanilla screen opened it. */
     protected final void closeAll() {
         Screen root = this;
         while (root instanceof CirrusScreen cs && cs.parent != null) root = cs.parent;
@@ -171,7 +171,6 @@ public abstract class CirrusScreen extends Screen {
 
     @Override public final boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         McInput.INSTANCE.mousePressed(event);
-        if (SettingsPanel.routeClick(event.x(), event.y(), event.button())) return true;
         return onMouseClicked(event, doubleClick);
     }
 
@@ -187,13 +186,11 @@ public abstract class CirrusScreen extends Screen {
 
     @Override public final boolean mouseScrolled(double x, double y, double h, double v) {
         McInput.INSTANCE.mouseScrolled(x, y, h, v);
-        if (SettingsPanel.routeScroll(x, y, v)) return true;
         return onMouseScrolled(x, y, h, v);
     }
 
     @Override public final boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
         McInput.INSTANCE.keyPressed(event);
-        if (SettingsPanel.routeKey(event.key())) return true;
         return onKeyPressed(event);
     }
 
@@ -207,7 +204,7 @@ public abstract class CirrusScreen extends Screen {
     protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) { return super.mouseDragged(event, dx, dy); }
     protected boolean onMouseScrolled(double x, double y, double h, double v) { return super.mouseScrolled(x, y, h, v); }
 
-    /** Right Shift closes any Maple screen straight back to the game (or to the screen that opened the menu). */
+    /** Right Shift closes any Cirrus screen straight back to the game (or to the screen that opened the menu). */
     protected boolean onKeyPressed(net.minecraft.client.input.KeyEvent event) {
         if (event.key() == Keys.RIGHT_SHIFT && !(getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused())) {
             closeAll();
@@ -216,5 +213,5 @@ public abstract class CirrusScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void onClose() { SettingsPanel.closeOpenDropdown(); McInput.INSTANCE.reset(); minecraft.setScreen(parent); }
+    @Override public void onClose() { McInput.INSTANCE.reset(); minecraft.setScreen(parent); }
 }

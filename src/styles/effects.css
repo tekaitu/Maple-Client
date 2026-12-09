@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Cirrus 0.3.1 interface layer: the shared control system, download panel,
+   Maple interface layer: the shared control system, download panel,
    toasts, the 3D character stage, grouped settings and navigation polish.
    Everything here uses tokens, needs no continuous JavaScript and turns
    itself off when reduced motion is on.

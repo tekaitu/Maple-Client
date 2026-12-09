@@ -22,7 +22,7 @@ import { Pagination } from "../components/Pagination";
 import { Select } from "../components/Select";
 import { ShaderBrowser } from "../components/ShaderBrowser";
 import type { PageId } from "../components/Navigation";
-import { Banner, Card, Spinner } from "../components/ui";
+import { Badge, Banner, Card, Spinner } from "../components/ui";
 import {
   MOD_CATEGORIES,
   MOD_SORTS,
@@ -510,7 +510,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         </span>
                         <span className="pack-pick-main">
                           <strong>{pack.name}</strong>
-                          <small>
+                          <small className="mono">
                             {pack.minecraft} · {pack.loader === "fabric" ? "Fabric" : "Vanilla"} · {pack.modCount}{" "}
                             {pack.modCount === 1 ? "mod" : "mods"}
                           </small>
@@ -531,6 +531,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             id="mod-manager"
             title="Installed mods"
             icon={<ModsIcon />}
+            description="Connected with Modrinth for one-click installs, version switching, and automatic updates."
+            action={
+              <div className="row">
+                <Badge tone="good">Modrinth connected</Badge>
+                <button type="button" className="btn btn-small" onClick={() => onNavigate("browse")}>
+                  <CompassIcon /> Browse Modrinth
+                </button>
+              </div>
+            }
           >
             {installed.length === 0 ? (
               <div className="empty empty-big">
@@ -540,7 +549,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                 </p>
                 <p className="muted small">
                   {fabricReady
-                    ? "Install a pack below or browse for a mod. Installed mods appear here, where you can switch them off or remove them."
+                    ? "Browse Modrinth to install Fabric mods into your instance. Installed mods appear here, where you can check updates, switch versions, or toggle them."
                     : "Install Minecraft with Fabric first. Then your mods show up here."}
                 </p>
                 {fabricReady && (
@@ -638,14 +647,20 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           <span className="mods-row-text">
                             <strong title={title}>{title}</strong>
                             <small title={m.description ?? undefined}>
-                              {m.authors && m.authors.length > 0 ? `by ${m.authors.join(", ")}` : "Installed file"}
+                              {m.authors && m.authors.length > 0
+                                ? `by ${m.authors.join(", ")}`
+                                : m.description
+                                  ? m.description
+                                  : m.id
+                                    ? "Synced with Modrinth"
+                                    : "Installed file"}
                             </small>
                           </span>
                         </div>
                         <div className="mods-row-version">
-                          <strong>{m.version ?? formatFileSize(m.size)}</strong>
+                          <strong className="mono">{m.version ?? formatFileSize(m.size)}</strong>
                           {label !== title && (
-                            <small title={label}>
+                            <small className="mono" title={label}>
                               {label}
                             </small>
                           )}
@@ -860,7 +875,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                       <div className="mod-foot">
                         <span className="mod-downloads">
                           <DownloadIcon />
-                          {formatDownloads(h.downloads)}
+                          <span className="mono">{formatDownloads(h.downloads)}</span>
                           <span className="visually-hidden"> downloads</span>
                         </span>
                         <div className="mod-foot-actions">
@@ -965,7 +980,7 @@ function VersionList({
     <ul className="mv-list" aria-label={`Versions for Minecraft ${version}`}>
       {versions.slice(0, 24).map((v) => (
         <li key={v.id} className="mv-row">
-          <span className="mv-name">{v.name}</span>
+          <span className="mv-name mono">{v.name}</span>
           <span className={`mv-kind mv-${v.versionType}`}>{v.versionType}</span>
           <button type="button" className="btn btn-small" disabled={busy} onClick={() => onPick(v)}>
             Use this

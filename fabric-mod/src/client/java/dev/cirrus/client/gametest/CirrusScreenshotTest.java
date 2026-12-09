@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Runs the real Minecraft client and photographs every Maple screen at several window sizes and GUI scales.
+ * Runs the real Minecraft client and photographs every Cirrus screen at several window sizes and GUI scales.
  * Only used by CI (runClientGameTest); it never runs for players.
  */
 public final class CirrusScreenshotTest implements FabricClientGameTest {
@@ -47,7 +47,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         // Minecraft server in CI), so their rows honestly show as unreachable; nothing here ships in the mod.
         context.runOnClient(mc -> {
             try {
-                var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+                var cache = mc.gameDirectory.toPath().resolve("config/cirrus-client/dashboard-cache.json");
                 java.nio.file.Files.createDirectories(cache.getParent());
                 java.nio.file.Files.writeString(cache, FIXTURE);
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
@@ -295,12 +295,6 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR));
         context.waitTicks(8);
         context.takeScreenshot("crosshair-settings-1280x720-gui2");
-        // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
-        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
-        context.waitTicks(8);
-        context.runOnClient(mc -> check("the FPS format dropdown opens", ((CirrusMenuScreen) mc.screen).openChoiceForTest("format")));
-        context.waitTicks(8);
-        context.takeScreenshot("dropdown-fps-format-1280x720-gui2");
         context.setScreen(() -> new dev.cirrus.client.ColorPickerScreen(new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR),
             "Colour", "#E25303", "#FFFFFF", hex -> { }));
         context.waitTicks(8);
@@ -384,7 +378,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("dragging moves and persists the widget", fps.x(cfg, ctx.screenWidth()) == 200 && fps.y(cfg, ctx.screenHeight()) == 90);
             dev.cirrus.core.hud.HudLayout.resetPosition(fps, cfg, ctx.screenWidth(), ctx.screenHeight());
         });
-        // Real key events through a Maple screen must reach the Core input model.
+        // Real key events through a Cirrus screen must reach the Core input model.
         final int[] pressed = {0};
         final dev.cirrus.core.input.InputAdapter counter = new dev.cirrus.core.input.InputAdapter() {
             @Override public void onKeyPressed(int key, int modifiers) { if (key == Keys.DOWN) pressed[0]++; }
@@ -713,12 +707,16 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             dev.cirrus.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
             check("a verified player's name is prefixed with the glyph", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals(glyph + " Maple_Verified"));
             check("an unverified player's name is untouched", dev.cirrus.client.glyph.MapleGlyph.decorate(name, PLAIN_ID).getString().equals("Maple_Verified"));
-            // The leaf is part of the client: no setting turns it off, and the Nametag module starts on with your own name shown.
+            // The Appearance toggle really switches the icon off and on again.
             var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
-            check("no Appearance option can switch the Maple leaf off", dev.cirrus.core.theme.Appearance.settings().stream().noneMatch(o -> o.key().equals("nametagicon")));
-            check("the Nametag module is on by default", dev.cirrus.client.mod.PvpHooks.NAMETAG.enabled(cfg));
-            check("your own nametag is on by default", dev.cirrus.client.mod.PvpHooks.showOwnNametag());
-            check("the Nametag module is in the module list", java.util.Arrays.stream(dev.cirrus.client.mod.PvpHooks.modules()).anyMatch(m -> m.id().equals("nametag")));
+            var all = dev.cirrus.core.theme.Appearance.settings();
+            var iconSetting = dev.cirrus.core.settings.ModSettings.find(all, "nametagicon");
+            check("the Maple icon before names is on by default", dev.cirrus.core.theme.Appearance.nametagIcon(cfg));
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, iconSetting, "false");
+            check("with the icon option off a verified name is untouched", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals("Maple_Verified"));
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, iconSetting, "true");
+            check("with the icon option on again the glyph is back", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().startsWith(glyph));
+            check("your own nametag is off by default", !dev.cirrus.core.theme.Appearance.ownNametag(cfg));
             check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
             check("the armour hit-tint hooks are applied", hasHook("net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "maple$armorBegin") && hasHook("net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer", "maple$armorOverlay"));
             var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -887,7 +885,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
     }
 
     /**
-     * Phase 1 performance prototype: times how long Maple spends issuing its own draw calls per frame on three screens at 1280x720,
+     * Phase 1 performance prototype: times how long Cirrus spends issuing its own draw calls per frame on three screens at 1280x720,
      * GUI scale 2. The numbers are printed to the log as "[cirrus-perf]" lines. They are CPU time on the CI machine's software
      * renderer, so they say nothing about a player's GPU; the draw-operation counts per frame are meaningful on any machine.
      */

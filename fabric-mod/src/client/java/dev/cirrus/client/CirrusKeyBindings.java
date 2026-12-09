@@ -12,13 +12,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import com.mojang.blaze3d.platform.InputConstants;
 
-/** Right Shift opens/closes Maple in gameplay and vanilla navigation screens, never while typing. */
+/** Right Shift opens/closes Cirrus in gameplay and vanilla navigation screens, never while typing. */
 final class CirrusKeyBindings {
     private CirrusKeyBindings(){}
     static void register(){
         KeyMapping key=KeyBindingHelper.registerKeyBinding(new KeyMapping("key.cirrus.open_gui",InputConstants.Type.KEYSYM,Keys.RIGHT_SHIFT,new KeyMapping.Category(Identifier.fromNamespaceAndPath("cirrus_fabric","general"))));
         ClientTickEvents.END_CLIENT_TICK.register(client->{while(key.consumeClick()){
-            // In gameplay and vanilla navigation screens Right Shift opens the mod menu. Inside Maple screens CirrusScreen closes itself.
+            // In gameplay and vanilla navigation screens Right Shift opens the mod menu. Inside Cirrus screens CirrusScreen closes itself.
             if(client.screen==null||client.screen instanceof TitleScreen||client.screen instanceof PauseScreen){client.setScreen(new CirrusMenuScreen(client.screen));}
         }});
     }

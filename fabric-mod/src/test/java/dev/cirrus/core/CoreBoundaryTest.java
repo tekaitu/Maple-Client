@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The architecture boundary. Maple Core (src/core/java, package dev.cirrus.core) must not know Minecraft, a loader, a graphics or
+ * The architecture boundary. Cirrus Core (src/core/java, package dev.cirrus.core) must not know Minecraft, a loader, a graphics or
  * windowing library, a logging library or the 1.21.11 client code, and must stay buildable at the Java 8 level so it can later be
  * shared with Minecraft 1.8.9. These checks fail the build if someone breaks that.
  */

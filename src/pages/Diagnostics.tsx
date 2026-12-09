@@ -6,6 +6,7 @@ import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
 import { formatMemory, joinParts } from "../core/format";
 import { requiredJava } from "../core/instances";
 import { buildReport } from "../core/report";
+import { insideTauri } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
 import type { ResourceState } from "../hooks/useResource";
 
@@ -33,13 +34,13 @@ function SystemCard({ data }: { data: AppData }) {
           <Stat label="Processor" value={s.data.cpuBrand ?? "Unknown"} />
           <Stat
             label="Cores"
-            value={`${s.data.cpuLogicalCores} logical`}
-            hint={s.data.cpuPhysicalCores ? `${s.data.cpuPhysicalCores} physical` : undefined}
+            value={<span className="mono">{s.data.cpuLogicalCores} logical</span>}
+            hint={s.data.cpuPhysicalCores ? <span className="mono">{s.data.cpuPhysicalCores} physical</span> : undefined}
           />
           <Stat
             label="Memory"
-            value={formatMemory(s.data.totalRamMb)}
-            hint={`${formatMemory(s.data.availableRamMb)} available right now`}
+            value={<span className="mono">{formatMemory(s.data.totalRamMb)}</span>}
+            hint={<span className="mono">{formatMemory(s.data.availableRamMb)} available right now</span>}
           />
         </dl>
       )}
@@ -101,7 +102,12 @@ function JavaCard({ data }: { data: AppData }) {
         <dl className="stats selected-java">
           <Stat
             label="Java in use"
-            value={`${javaTitle(j.data.selected)}${j.data.selected.versionString ? ` (${j.data.selected.versionString})` : ""}`}
+            value={
+              <span className="mono">
+                {javaTitle(j.data.selected)}
+                {j.data.selected.versionString ? ` (${j.data.selected.versionString})` : ""}
+              </span>
+            }
             hint={j.data.selected.source}
           />
           <Stat label="Executable" value={<span className="path">{j.data.selected.path}</span>} />
@@ -211,9 +217,9 @@ function SettingsCard({ data }: { data: AppData }) {
       )}
       {s.status === "ready" && (
         <>
-          <p className="path">{s.data.filePath}</p>
+          {insideTauri() && <p className="path">{s.data.filePath}</p>}
           <p>
-            {s.data.status === "loaded" && <Badge tone="good">Loaded from disk</Badge>}
+            {s.data.status === "loaded" && <Badge tone="good">{insideTauri() ? "Loaded from disk" : "Saved in preview"}</Badge>}
             {s.data.status === "createdDefaults" && <Badge>Using defaults (nothing saved yet)</Badge>}
             {s.data.status === "recoveredFromCorruption" && <Badge tone="warn">Recovered to defaults</Badge>}
           </p>
@@ -231,8 +237,8 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
       <header className="page-head">
         <h1>Diagnostics</h1>
         <p className="muted">
-          Live results from this PC.
-          {app && ` Maple Client v${app.version}, target Minecraft ${app.target_minecraft}.`}
+          {insideTauri() ? "Live results from this PC." : "Runtime summary for this preview."}
+          {app && <span className="mono">{` Target Minecraft ${app.target_minecraft}.`}</span>}
         </p>
       </header>
       {data.app.status === "error" && (

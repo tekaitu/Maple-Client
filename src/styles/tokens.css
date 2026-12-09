@@ -1,231 +1,202 @@
 /* ==========================================================================
-   Maple design tokens. Every colour, radius, blur and timing used by the
-   interface lives here, once, for both appearances (Dark and Light).
-
-   The palette is a warm ember system: near-black warm neutrals, cream type,
-   and an orange -> amber -> red accent used for selection, primary actions,
-   progress and focus. Surfaces are washes of light over the page colour, and
-   their edges are drawn by an overlay (see ember.css), never a painted border.
+   Maple Client Design Tokens
+   Applies the new warm parchment light theme and deep botanical dark theme
+   while mapping all semantic launcher variables cleanly across all pages.
    ========================================================================== */
 :root {
   color-scheme: dark;
 
-  /* surfaces - warm near-black, never neutral grey */
-  --bg: #0b0908;
-  --bg-2: #121010;
-  /* Panels are a wash over the page, not another plate on top of it.
-     Only overlays (menus, dialogs, the account drawer) are solid. */
-  --surface: rgba(255, 255, 255, 0.028);
-  --surface-solid: #121010;
-  --raised: rgba(255, 255, 255, 0.045);
-  --raised-solid: #191514;
-  --raised-2: rgba(255, 255, 255, 0.075);
-  --glass: rgba(255, 255, 255, 0.03);
-  --glass-strong: rgba(15, 12, 11, 0.93);
-  --glass-border: rgba(255, 236, 224, 0.08);
+  /* New Front Design Dark Palette (.theme-dark) */
+  --bg: #111312;
+  --shell: #181b19;
+  --sidebar: #141715;
+  --surface: #202421;
+  --surface-solid: #202421;
+  --surface-soft: #191d1a;
+  --surface-strong: #2a2f2b;
+  --bg-2: #141715;
+  --raised: #2a2f2b;
+  --raised-solid: #2a2f2b;
+  --raised-2: #323833;
+  --glass: rgba(24, 27, 25, 0.88);
+  --glass-strong: #181b19;
+  --glass-border: rgba(255, 255, 255, 0.085);
   --glass-hi: rgba(255, 255, 255, 0.05);
-  --blur: 18px;
+  --blur: 16px;
 
-  /* hairlines are warm cream, not white */
-  --border: rgba(255, 236, 224, 0.08);
-  --border-strong: rgba(255, 236, 224, 0.14);
+  /* Borders */
+  --line: rgba(255, 255, 255, 0.085);
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --depth-edge: rgba(255, 255, 255, 0.085);
+  --depth-edge-strong: rgba(255, 255, 255, 0.16);
+  --depth-edge-hover: rgba(255, 100, 31, 0.35);
 
-  /* text: cream for what matters, warm greys for what supports it */
-  --text: #f3ede8;
-  --text-soft: #d9cfc7;
-  --muted: #a89e97;
-  --faint: #746a64;
+  /* Typography colors */
+  --ink: #f1eee8;
+  --text: #f1eee8;
+  --text-soft: #d2cfc8;
+  --muted: #999f99;
+  --faint: #727a73;
 
-  /* the ember accent: orange, amber and red */
-  --brand: #ff7a45;
-  --accent: #ff7a45;
-  --accent-strong: #ff5f28;
-  --accent-bright: #ffa276;
-  --accent-2: #ffb547;
-  --accent-3: #ff4d6d;
-  --violet: #c9a3a3;
-  --accent-rgb: 255 122 69;
+  /* Brand accents */
+  --maple: #ff641f;
+  --maple-dark: #d74a0e;
+  --green: #71927c;
+  --brand: #ff641f;
+  --accent: #ff641f;
+  --accent-strong: #d74a0e;
+  --accent-bright: #ff7a3d;
+  --accent-soft-text: #ff9c6e;
+  --accent-2: #ff9c6e;
+  --accent-3: #ff7a3d;
+  --violet: #999f99;
+  --accent-rgb: 255 100 31;
   --accent-soft: rgb(var(--accent-rgb) / 0.14);
-  --on-accent: #1b0f09;
-  /* status only, never decoration */
-  --good: #63d6a0;
-  --warn: #ffb547;
-  --bad: #ff5f78;
+  --on-accent: #ffffff;
 
-  /* shape and depth: control 14/16, card 24/18, window 20 */
+  /* Semantic status */
+  --good: #71927c;
+  --warn: #f0a54a;
+  --bad: #ef5350;
+
+  /* Shape & Depth */
   --radius: 14px;
   --radius-sm: 10px;
-  --radius-lg: 24px;
-  --radius-control: 14px;
-  --radius-control-lg: 16px;
-  --radius-card: 24px;
-  --radius-card-sm: 18px;
-  --radius-window: 20px;
-  --shadow: 0 14px 40px -18px rgba(0, 0, 0, 0.7);
-  --shadow-lg: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
-  --focus: 0 0 0 3px rgb(var(--accent-rgb) / 0.28);
-  --tooltip: #1a1513;
-  --tooltip-text: #f3ede8;
-  --scrim: rgba(6, 4, 3, 0.72);
+  --radius-lg: 22px;
+  --radius-control: 12px;
+  --radius-control-lg: 14px;
+  --radius-card: 18px;
+  --radius-card-sm: 12px;
+  --radius-window: 22px;
+  --shadow-token: rgba(0, 0, 0, 0.35);
+  --shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.45);
+  --focus: 0 0 0 3px rgba(255, 100, 31, 0.22);
+  --tooltip: #202421;
+  --tooltip-text: #f1eee8;
+  --scrim: rgba(11, 13, 12, 0.72);
 
-  /* type: a geometric grotesque, tight tracking, tabular numerals */
-  --font: "Google Sans", "Google Sans Text", "Product Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Google Sans", "Google Sans Display", "Product Sans", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  /* Typography */
+  --font: "Manrope", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* motion */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Canonical Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 150ms;
-  --med: 220ms;
+  --med: 240ms;
 
-  /* the picture behind the window: warmed and held back so type stays loud */
-  --scene-veil: linear-gradient(180deg, rgba(10, 8, 7, 0.62) 0%, rgba(10, 8, 7, 0.36) 42%, rgba(9, 7, 6, 0.92) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 36%, rgba(8, 6, 5, 0.8) 100%);
-  --scene-filter: saturate(0.9) sepia(0.12) contrast(1.03) brightness(0.94);
+  /* Ambient scene layering */
+  --scene-veil: linear-gradient(180deg, rgba(17, 19, 18, 0.72) 0%, rgba(17, 19, 18, 0.45) 45%, rgba(17, 19, 18, 0.94) 100%);
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(17, 19, 18, 0.86) 100%);
+  --scene-filter: saturate(0.88) contrast(1.04) brightness(0.9);
+  --hero-scrim: linear-gradient(90deg, rgba(17, 19, 18, 0.88), rgba(17, 19, 18, 0.35));
+  --dock-bg: #141715;
+  --dock-border: rgba(255, 255, 255, 0.085);
 
-  /* names the older stylesheet still uses */
-  --hero-scrim: linear-gradient(90deg, rgba(12, 9, 7, 0.86), rgba(12, 9, 7, 0.3));
-  --dock-bg: var(--glass-strong);
-  --dock-border: var(--glass-border);
-  --sky-top: #0b0908;
-  --sky-mid: #2a211c;
-  --sky-bottom: #3a2a20;
-  --sky-glow: #ffb577;
-  --sky-cloud: #f0d9cc;
-  --sky-cloud-far: 0.07;
-  --sky-cloud-near: 0.13;
-  --sky-hills: #0b0807;
-  --sky-stars: 0.55;
-  --sky-sun: #ffd9bf;
+  --sky-top: #111312;
+  --sky-mid: #181b19;
+  --sky-bottom: #202421;
+  --sky-glow: #ff641f;
+  --sky-cloud: #f1eee8;
+  --sky-cloud-far: 0.06;
+  --sky-cloud-near: 0.12;
+  --sky-hills: #111312;
+  --sky-stars: 0.5;
+  --sky-sun: #f0a54a;
 }
 
-/* Light appearance: warm paper and ink. The same warm neutrals the other way
-   round, with a deeper orange so it still passes contrast on white. */
+/* ==========================================================================
+   Warm Parchment Light Theme
+   ========================================================================== */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4ede7;
-  --bg-2: #fbf7f3;
-  --surface: rgba(255, 255, 255, 0.66);
-  --surface-solid: #fffaf6;
-  --raised: rgba(255, 255, 255, 0.82);
-  --raised-solid: #fff6ef;
-  --raised-2: rgba(255, 240, 228, 0.94);
-  --glass: rgba(255, 252, 249, 0.6);
-  --glass-strong: rgba(255, 252, 249, 0.94);
-  --glass-border: rgba(66, 34, 18, 0.12);
-  --glass-hi: rgba(255, 255, 255, 0.85);
-  --border: rgba(66, 34, 18, 0.11);
-  --border-strong: rgba(66, 34, 18, 0.24);
-  --text: #1d1410;
-  --text-soft: #3d2c24;
-  --muted: #6f6058;
-  --faint: #93837a;
-  --brand: #d24d0f;
-  --accent: #d24d0f;
-  --accent-strong: #b73f0a;
-  --accent-bright: #e25303;
-  --accent-2: #b96a12;
-  --accent-3: #c22a45;
-  --violet: #8a6a6a;
-  --accent-rgb: 210 77 15;
-  --accent-soft: rgb(var(--accent-rgb) / 0.12);
+
+  --bg: #eae5dc;
+  --shell: #f7f4ed;
+  --sidebar: #eee8dd;
+  --surface: #fffdf9;
+  --surface-solid: #fffdf9;
+  --surface-soft: #f3eee6;
+  --surface-strong: #e9e2d8;
+  --bg-2: #eee8dd;
+  --raised: #f3eee6;
+  --raised-solid: #f3eee6;
+  --raised-2: #e9e2d8;
+  --glass: rgba(247, 244, 237, 0.9);
+  --glass-strong: #f7f4ed;
+  --glass-border: rgba(68, 55, 43, 0.11);
+  --glass-hi: rgba(255, 253, 249, 0.9);
+
+  --line: rgba(68, 55, 43, 0.11);
+  --border: rgba(68, 55, 43, 0.11);
+  --border-strong: rgba(68, 55, 43, 0.22);
+  --depth-edge: rgba(68, 55, 43, 0.11);
+  --depth-edge-strong: rgba(68, 55, 43, 0.22);
+  --depth-edge-hover: rgba(229, 84, 22, 0.32);
+
+  --ink: #2d2822;
+  --text: #2d2822;
+  --text-soft: #594f45;
+  --muted: #8d8378;
+  --faint: #aaa095;
+
+  --maple: #e55416;
+  --maple-dark: #bd3d0c;
+  --green: #476e58;
+  --brand: #e55416;
+  --accent: #e55416;
+  --accent-strong: #bd3d0c;
+  --accent-bright: #f06120;
+  --accent-soft-text: #bd3d0c;
+  --accent-2: #bd3d0c;
+  --accent-3: #f06120;
+  --violet: #8d8378;
+  --accent-rgb: 229 84 22;
+  --accent-soft: rgb(var(--accent-rgb) / 0.11);
   --on-accent: #ffffff;
-  --good: #10855a;
-  --warn: #94621b;
-  --bad: #bf3b3b;
-  --shadow: 0 12px 34px rgba(74, 42, 24, 0.14);
-  --shadow-lg: 0 28px 70px rgba(74, 42, 24, 0.2);
-  --tooltip: #1d1410;
-  --tooltip-text: #fffaf6;
-  --scrim: rgba(30, 18, 12, 0.4);
-  --scene-veil: linear-gradient(180deg, rgba(250, 245, 240, 0.6) 0%, rgba(250, 245, 240, 0.42) 40%, rgba(246, 240, 234, 0.9) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(222, 208, 197, 0.72));
-  --scene-filter: saturate(0.92) sepia(0.06) contrast(1.02) brightness(1.06);
-  --hero-scrim: linear-gradient(90deg, rgba(255, 250, 246, 0.84), rgba(255, 250, 246, 0.24));
-  --sky-top: #e9d6c8;
-  --sky-mid: #f2e2d6;
-  --sky-bottom: #fbf3ec;
+
+  --good: #476e58;
+  --warn: #ad682b;
+  --bad: #c63d2d;
+
+  --shadow-token: rgba(74, 55, 36, 0.14);
+  --shadow: 0 13px 27px rgba(74, 55, 36, 0.1);
+  --shadow-lg: 0 30px 80px rgba(74, 55, 36, 0.16);
+  --focus: 0 0 0 3px rgba(229, 84, 22, 0.16);
+  --tooltip: #2d2822;
+  --tooltip-text: #fffdf9;
+  --scrim: rgba(45, 40, 34, 0.36);
+
+  --scene-veil: linear-gradient(180deg, rgba(234, 229, 220, 0.68) 0%, rgba(234, 229, 220, 0.48) 40%, rgba(234, 229, 220, 0.94) 100%);
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(234, 229, 220, 0.76));
+  --scene-filter: saturate(0.95) contrast(1.02) brightness(1.02);
+  --hero-scrim: linear-gradient(90deg, rgba(247, 244, 237, 0.92), rgba(247, 244, 237, 0.35));
+  --dock-bg: #eee8dd;
+  --dock-border: rgba(68, 55, 43, 0.11);
+
+  --sky-top: #eae5dc;
+  --sky-mid: #f7f4ed;
+  --sky-bottom: #fffdf9;
   --sky-glow: #ffffff;
   --sky-cloud: #ffffff;
   --sky-cloud-far: 0.55;
   --sky-cloud-near: 0.9;
-  --sky-hills: #b8a094;
+  --sky-hills: #c8bfb2;
   --sky-stars: 0;
   --sky-sun: #ffffff;
 }
 
-/* Offline mode keeps its own quieter, desaturated take on the system. */
+/* Offline mode keeps readability while desaturating backdrop imagery. */
 :root[data-play-mode="offline"] {
-  color-scheme: dark;
-  --bg: #14120f;
-  --bg-2: #191612;
-  --surface: rgba(255, 255, 255, 0.045);
-  --surface-solid: #1b1815;
-  --raised: rgba(255, 255, 255, 0.07);
-  --raised-solid: #23201c;
-  --raised-2: rgba(255, 255, 255, 0.11);
-  --glass: rgba(255, 255, 255, 0.045);
-  --glass-strong: rgba(24, 21, 18, 0.93);
-  --glass-border: rgba(255, 236, 224, 0.16);
-  --glass-hi: rgba(255, 255, 255, 0.07);
-  --border: rgba(255, 236, 224, 0.14);
-  --border-strong: rgba(255, 236, 224, 0.3);
-  --text: #f3eee9;
-  --text-soft: #d6cdc6;
-  --muted: #a89e97;
-  --accent: #f3eee9;
-  --accent-strong: #e6dfd8;
-  --accent-2: #cbc2ba;
-  --accent-rgb: 255 236 224;
-  --accent-soft: rgb(255 236 224 / 0.12);
-  --on-accent: #14110f;
-  --scene-veil: linear-gradient(180deg, rgba(20, 18, 15, 0.36) 0%, rgba(20, 18, 15, 0.62) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(12, 10, 8, 0.55) 100%);
-  --scene-filter: grayscale(0.9) sepia(0.08) contrast(1.02) brightness(1);
-  --hero-scrim: linear-gradient(90deg, rgba(20, 18, 15, 0.86), rgba(20, 18, 15, 0.5));
-  --dock-bg: rgba(24, 21, 18, 0.94);
-  --dock-border: rgba(255, 236, 224, 0.18);
-  --tooltip: #f3eee9;
-  --tooltip-text: #14120f;
-  --scrim: rgba(10, 9, 7, 0.72);
-  --sky-filter: grayscale(1);
+  --scene-filter: grayscale(0.85) contrast(1.04) brightness(0.86);
+  --sky-filter: grayscale(0.85);
 }
-
-/* Offline in the light appearance is paper and ink. */
 :root[data-theme="light"][data-play-mode="offline"] {
-  color-scheme: light;
-  --bg: #f5f1ec;
-  --bg-2: #fbf8f5;
-  --surface: rgba(255, 255, 255, 0.88);
-  --surface-solid: #ffffff;
-  --raised: rgba(251, 248, 245, 0.95);
-  --raised-solid: #ffffff;
-  --raised-2: #efe9e3;
-  --glass: rgba(255, 255, 255, 0.86);
-  --glass-strong: rgba(255, 255, 255, 0.96);
-  --glass-border: rgba(40, 28, 20, 0.2);
-  --border: rgba(40, 28, 20, 0.16);
-  --border-strong: rgba(40, 28, 20, 0.36);
-  --text: #191410;
-  --text-soft: #33291f;
-  --muted: #665b52;
-  --accent: #191410;
-  --accent-strong: #33291f;
-  --accent-2: #665b52;
-  --accent-rgb: 25 20 16;
-  --accent-soft: rgb(25 20 16 / 0.1);
-  --on-accent: #ffffff;
-  --scene-veil: linear-gradient(180deg, rgba(250, 247, 244, 0.7) 0%, rgba(245, 241, 236, 0.86) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(224, 216, 209, 0.6));
-  --scene-filter: grayscale(1) contrast(1) brightness(1.08);
-  --hero-scrim: linear-gradient(90deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.55));
-  --dock-bg: rgba(255, 255, 255, 0.96);
-  --dock-border: rgba(40, 28, 20, 0.16);
-  --tooltip: #191410;
-  --tooltip-text: #ffffff;
-  --scrim: rgba(30, 20, 14, 0.45);
+  --scene-filter: grayscale(0.85) contrast(1.02) brightness(1.03);
 }
 
-/* Mode changes are a calm fade rather than a flash between palettes. */
 :root {
   transition: background-color var(--med) var(--ease), color var(--med) var(--ease);
 }
@@ -233,4 +204,7 @@
   :root {
     transition: none;
   }
+}
+:root[data-reduce-motion="true"] {
+  transition: none;
 }

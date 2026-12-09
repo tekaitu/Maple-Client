@@ -92,7 +92,7 @@ function PartnerCard({
       <div className="sv-body">
         <div className="sv-status" role="status">
           <LiveStatus state={state} />
-          <span className="sv-status-detail" title={line.hint ?? undefined}>
+          <span className="sv-status-detail mono" title={line.hint ?? undefined}>
             {line.detail ?? ""}
           </span>
           <button
@@ -120,7 +120,7 @@ function PartnerCard({
           </Button>
           <button type="button" className="sv-address" onClick={onCopy} title="Copy the server address">
             <CopyIcon />
-            <span>{copied ? "Address copied" : server.address}</span>
+            <span className="mono">{copied ? "Address copied" : server.address}</span>
           </button>
         </div>
       </div>

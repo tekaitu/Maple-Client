@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SkinModel } from "../api/types";
-import { FALLBACK_LABEL, fallbackSkin } from "../core/fallbackSkin";
+import { defaultSkinForModel } from "../core/defaultSkins";
+import { FALLBACK_LABEL } from "../core/fallbackSkin";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { RefreshArrowIcon, WarningIcon } from "./Icons";
 import { SkinFigure } from "./SkinModel";
@@ -67,7 +68,7 @@ export function CharacterPreview({
 
   const model: SkinModel = appearance?.model ?? "classic";
   const usingFallback = !appearance;
-  const texture = appearance?.skin ?? fallbackSkin(model);
+  const texture = appearance?.skin ?? defaultSkinForModel(model).texture;
   const label = appearance
     ? `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${showCape && appearance.cape ? ", cape" : ""}`
     : `${player.name}, ${FALLBACK_LABEL}`;

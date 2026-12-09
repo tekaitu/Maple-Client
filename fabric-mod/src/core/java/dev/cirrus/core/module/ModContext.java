@@ -11,7 +11,7 @@ import dev.cirrus.core.text.TextMetrics;
  * method is added only when a real module needs it.
  */
 public interface ModContext {
-    /** The player's Maple settings for this instance. */
+    /** The player's Cirrus settings for this instance. */
     CirrusConfig config();
 
     /** Live keyboard and mouse state. */
@@ -49,7 +49,7 @@ public interface ModContext {
     default java.util.List<EffectInfo> effects() { return java.util.Collections.emptyList(); }
 
     /**
-     * Whether Maple is showing widgets for arranging or previewing (a menu or the HUD editor is open) rather than the live HUD.
+     * Whether Cirrus is showing widgets for arranging or previewing (a menu or the HUD editor is open) rather than the live HUD.
      * Widgets that normally show nothing (potion effects when none are active) show an example so they can be found and placed.
      */
     default boolean editing() { return false; }

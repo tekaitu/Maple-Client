@@ -240,7 +240,9 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
           </span>
           <div>
             <h2 className="modal-title">Minecraft closed unexpectedly</h2>
-            <p className="muted small">It stopped with {code}.</p>
+            <p className="muted small">
+              It stopped with <span className="mono">{code}</span>.
+            </p>
           </div>
           <button type="button" className="icon-btn" aria-label="Close dialog" onClick={game.closePanel}>
             <CloseIcon />

@@ -12,13 +12,41 @@ import {
 } from "../components/Icons";
 import { SkinViewer } from "../components/SkinViewer";
 import { SkinHead } from "../components/SkinHead";
+import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
+import {
+  OFFICIAL_DEFAULT_SKINS,
+  defaultSkinById,
+  readSelectedDefaultSkinId,
+  textureToBase64,
+  writeSelectedDefaultSkinId,
+  type DefaultSkin,
+  type DefaultSkinId,
+} from "../core/defaultSkins";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import type { AppData } from "../hooks/useAppData";
+import { usePlayAs } from "../hooks/usePlayAs";
 import type { PageId } from "../components/Navigation";
 
 const APPLIED_KEY = "cirrus.appliedSkin";
 const PREVIOUS_KEY = "cirrus.previousSkin";
+const MODEL_PREF_KEY = "maple.playerModel";
+
+function readModelPref(): "Steve" | "Alex" {
+  try {
+    return window.localStorage.getItem(MODEL_PREF_KEY) === "Steve" ? "Steve" : "Alex";
+  } catch {
+    return "Alex";
+  }
+}
+
+function writeModelPref(model: "Steve" | "Alex") {
+  try {
+    window.localStorage.setItem(MODEL_PREF_KEY, model);
+  } catch {
+    /* local convenience only */
+  }
+}
 
 function read(key: string): string | null {
   try {
@@ -84,8 +112,15 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   const [previewModel, setPreviewModel] = useState<SkinModel | null>(null);
   const [capes, setCapes] = useState<OwnedCape[] | null>(null);
   const [capeId, setCapeId] = useState<string | null>(null);
+  const [modelPref, setModelPref] = useState<"Steve" | "Alex">(readModelPref);
+  const [defaultSkinId, setDefaultSkinId] = useState<DefaultSkinId>(readSelectedDefaultSkinId);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const activeDefaultSkin = defaultSkinById(defaultSkinId);
+
+  const playAs = usePlayAs();
+  const offlineMode = playAs.mode === "offline";
+  const offlineName = offlineMode ? playAs.name.trim() : "";
   const account = data.account.state;
   const player = account.phase === "signedIn" ? account.profile : null;
   const { appearance, loading, error, reload } = usePlayerAppearance(player?.id ?? null);
@@ -139,6 +174,16 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   const stageModel: SkinModel = showingLibrary
     ? (previewModel ?? selected?.model ?? accountModel)
     : accountModel;
+
+  const effectiveModel: "Steve" | "Alex" = showingLibrary
+    ? stageModel === "classic"
+      ? "Steve"
+      : "Alex"
+    : player && appearance
+      ? appearance.model === "classic"
+        ? "Steve"
+        : "Alex"
+      : modelPref;
 
   // Every cape this account can show: the full library when Minecraft lists
   // it, otherwise the one cape the session profile reports as equipped.
@@ -236,6 +281,40 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
         setNotice({ tone: "bad", text: errorMessage(e) });
       })
       .finally(() => setBusy(false));
+  };
+
+  const chooseModelPref = (model: "Steve" | "Alex") => {
+    setModelPref(model);
+    writeModelPref(model);
+    const nextDefault: DefaultSkinId = model === "Steve" ? "steve" : "alex";
+    setDefaultSkinId(nextDefault);
+    writeSelectedDefaultSkinId(nextDefault);
+    if (selected && showingLibrary) {
+      changeModel(model === "Steve" ? "classic" : "slim");
+    }
+  };
+
+  const selectDefaultSkin = (skin: DefaultSkin) => {
+    setDefaultSkinId(skin.id);
+    writeSelectedDefaultSkinId(skin.id);
+    const nextModelPref = skin.model === "classic" ? "Steve" : "Alex";
+    setModelPref(nextModelPref);
+    writeModelPref(nextModelPref);
+    setPreview("account");
+  };
+
+  const saveDefaultToLibrary = (skin: DefaultSkin) => {
+    void run(
+      async () => {
+        const base64 = await textureToBase64(skin.texture);
+        const added = await api.addSkinFile(skin.name, skin.model, base64);
+        await reloadLibrary();
+        setSelectedId(added.id);
+        setPreview("library");
+        return added;
+      },
+      (r) => `Added official “${(r as SkinEntry).name}” skin to your library.`,
+    );
   };
 
   const apply = () => {
@@ -344,20 +423,51 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             onDragLeave={() => setDropping(false)}
             onDrop={onDrop}
           >
-            {!player ? (
-              <div className="studio-stage-empty">
-                <span className="studio-stage-icon" aria-hidden="true">
-                  <ShirtIcon />
-                </span>
-                <h2>No account connected</h2>
-                <p className="muted small">
-                  Your character, its skin and its cape come from your own Minecraft account. Sign in with Microsoft to
-                  load them.
-                </p>
-                <Button variant="primary" size="md" onClick={() => onNavigate("accounts")}>
-                  Sign in with Microsoft
-                </Button>
-              </div>
+            {!player && !showingLibrary ? (
+              <>
+                <div className="studio-figure">
+                  <SkinViewer
+                    key="default-preview"
+                    skin={activeDefaultSkin.texture}
+                    model={activeDefaultSkin.model}
+                    initialScale={11}
+                    label={`${activeDefaultSkin.name} official Minecraft default character preview`}
+                  />
+                </div>
+                <div className="studio-badge-row">
+                  <span className="studio-badge">
+                    {activeDefaultSkin.name} · {activeDefaultSkin.model === "classic" ? "Classic" : "Slim"} model
+                  </span>
+                  <span className="studio-badge">Official Minecraft default</span>
+                </div>
+                <div className="studio-stage-signedout">
+                  <p className="muted small">Sign in with Microsoft to load your own skin and cape, or save a default look.</p>
+                  <Button variant="primary" size="sm" onClick={() => onNavigate("accounts")}>
+                    Sign in with Microsoft
+                  </Button>
+                </div>
+              </>
+            ) : !player && showingLibrary && selected ? (
+              <>
+                <div className="studio-figure">
+                  <SkinViewer
+                    key={`library-${selected.id}`}
+                    skin={selected.dataUrl}
+                    model={stageModel}
+                    legacy={false}
+                    cape={null}
+                    initialScale={11}
+                    label={`${selected.name}, ${MODEL_LABEL[stageModel]} model, preview`}
+                  />
+                </div>
+                <div className="studio-badge-row">
+                  <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
+                  <span className="studio-badge">Preview only</span>
+                  {applied !== selected.id && (
+                    <span className="studio-badge studio-badge-accent">Not applied yet</span>
+                  )}
+                </div>
+              </>
             ) : loading && !appearance ? (
               <div className="studio-stage-loading" role="status" aria-label="Loading your Minecraft character">
                 <Skeleton lines={4} label="Loading your Minecraft character" />
@@ -471,6 +581,110 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
               </p>
             )}
           </section>
+
+          <section className="studio-panel" aria-label="Character model">
+            <div className="panel-top">
+              <div>
+                <span className="section-kicker">PLAYER PROFILE</span>
+                <h2>Character model</h2>
+              </div>
+              <span className={`connected-pill ${!player && !offlineMode ? "is-off" : ""}`}>
+                <i /> {player ? "Connected" : offlineMode ? "Offline" : "Signed out"}
+              </span>
+            </div>
+
+            <div className="player-profile">
+              <div className="avatar-large">
+                <SkinHead
+                  uuid={player?.id ?? null}
+                  name={player?.name ?? (offlineName || activeDefaultSkin.name)}
+                  size={57}
+                  model={effectiveModel}
+                  skinUrl={!player && !showingLibrary ? activeDefaultSkin.texture : undefined}
+                />
+              </div>
+              <div className="player-copy">
+                <strong>
+                  {player ? player.name : offlineName || (offlineMode ? "No offline name" : activeDefaultSkin.name)}
+                </strong>
+                <small>
+                  {player
+                    ? "UUID synced with Microsoft"
+                    : offlineMode
+                      ? "Offline identity · singleplayer & offline servers"
+                      : `${activeDefaultSkin.tagline} · official Minecraft default`}
+                </small>
+              </div>
+            </div>
+
+            <div className="model-selector" aria-label="Choose player model">
+              {(["Steve", "Alex"] as const).map((model) => (
+                <button
+                  key={model}
+                  type="button"
+                  className={effectiveModel === model ? "is-selected" : ""}
+                  onClick={() => chooseModelPref(model)}
+                >
+                  <PixelHead small model={model} />
+                  <span>
+                    <strong>{model}</strong>
+                    <small>{model === "Steve" ? "Classic arms" : "Slim arms"}</small>
+                  </span>
+                  {effectiveModel === model && <FrontIcon name="check" size={15} />}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {!player && (
+            <section className="studio-panel" aria-label="Official default skins">
+              <div className="studio-panel-head">
+                <h2>Default Minecraft skins</h2>
+                <Badge tone="neutral">{OFFICIAL_DEFAULT_SKINS.length}</Badge>
+              </div>
+              <p className="muted small">
+                Official Minecraft cast shown as skin heads while signed out. Select one to preview or save it.
+              </p>
+              <div className="default-heads-grid" role="list" aria-label="Official Minecraft default skins">
+                {OFFICIAL_DEFAULT_SKINS.map((skin) => {
+                  const isCurrent = !showingLibrary && activeDefaultSkin.id === skin.id;
+                  return (
+                    <button
+                      key={skin.id}
+                      type="button"
+                      role="listitem"
+                      className={`default-head-btn ${isCurrent ? "is-selected" : ""}`.trim()}
+                      aria-label={`Preview ${skin.name} default skin`}
+                      aria-pressed={isCurrent}
+                      title={`${skin.name} · ${skin.tagline}`}
+                      onClick={() => selectDefaultSkin(skin)}
+                    >
+                      <PixelHead
+                        model={skin.model === "classic" ? "Steve" : "Alex"}
+                        skinUrl={skin.texture}
+                        label={`${skin.name} head`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="default-heads-footer">
+                <span className="default-heads-active">
+                  <strong>{activeDefaultSkin.name}</strong>
+                  <small>{activeDefaultSkin.tagline}</small>
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={<PlusIcon />}
+                  disabled={busy}
+                  onClick={() => saveDefaultToLibrary(activeDefaultSkin)}
+                >
+                  Save to library
+                </Button>
+              </div>
+            </section>
+          )}
 
           <section className="studio-panel" aria-label="Capes">
             <div className="studio-panel-head">
@@ -637,7 +851,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
           <section className="studio-panel" aria-label="Skin library">
             <div className="studio-panel-head">
               <h2>Library</h2>
-              {skins && skins.length > 0 && <span className="muted small">{skins.length}</span>}
+              {skins && skins.length > 0 && <span className="muted small mono">{skins.length}</span>}
             </div>
 
             {skins === null && <Skeleton label="Loading skins" lines={2} />}

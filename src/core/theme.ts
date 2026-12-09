@@ -22,29 +22,29 @@ export interface ThemeInfo {
   accent: string;
 }
 
-export const BRAND_ORANGE = "#ff7a45";
+export const BRAND_ORANGE = "#e55416";
 
 export const THEMES: readonly ThemeInfo[] = [
   {
     id: "classic",
     label: "Classic",
-    blurb: "Warm near-black surfaces, full-bleed instance art and one ember accent",
-    swatch: ["#0b0908", "#191514", "#211b19"],
-    accent: "#ff7a45",
+    blurb: "Deep botanical charcoal surfaces (#111312 / #181b19), warm cream ink, and Maple ember accents",
+    swatch: ["#111312", "#181b19", "#202421"],
+    accent: "#ff641f",
   },
   {
     id: "colorful",
     label: "Colorful",
-    blurb: "The bright Minecraft key art fills the window, with translucent panels and ember accents",
-    swatch: ["#141010", "#221b18", "#2f2521"],
-    accent: "#ff7a45",
+    blurb: "Deep botanical surfaces with warm forest greens and Maple ember accents",
+    swatch: ["#111312", "#25392f", "#202421"],
+    accent: "#ff641f",
   },
   {
     id: "light",
     label: "Light",
-    blurb: "Bright and clean",
-    swatch: ["#f4ede7", "#fffaf6", "#efe4da"],
-    accent: "#d24d0f",
+    blurb: "Warm parchment shell (#eae5dc / #f7f4ed), crisp ivory cards, and Maple ember accents",
+    swatch: ["#eae5dc", "#f7f4ed", "#fffdf9"],
+    accent: "#e55416",
   },
 ];
 

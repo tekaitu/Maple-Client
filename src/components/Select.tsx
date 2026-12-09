@@ -88,12 +88,16 @@ export function Select({
     const follow = () => {
       const rect = button.current?.getBoundingClientRect();
       if (!rect) return;
+      const width = Math.max(rect.width, 196);
+      const rawLeft = align === "end" ? rect.right - width : rect.left;
       setBox((current) =>
         current
           ? {
               ...current,
+              left: Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8)),
               top: rect.bottom + 6,
               bottom: current.bottom === null ? null : window.innerHeight - rect.top + 6,
+              width,
             }
           : current,
       );
@@ -105,7 +109,7 @@ export function Select({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", follow, true);
     };
-  }, [open]);
+  }, [open, align]);
 
   // Keep the moving highlight inside the list. Scrolling the list itself, rather
   // than asking the page to reveal the row, keeps the page where it was.
@@ -135,6 +139,7 @@ export function Select({
     }
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       close();
       return;
     }

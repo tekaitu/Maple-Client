@@ -28,12 +28,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Minecraft's own Multiplayer screen, unchanged, with the Maple partner servers from the dashboard appended to its list.
+ * Minecraft's own Multiplayer screen, unchanged, with the Cirrus partner servers from the dashboard appended to its list.
  *
  * <ul>
  *   <li>Everything vanilla keeps working: saved servers, Direct Connection, Add / Edit / Delete, Refresh, Back, LAN servers.</li>
  *   <li>Partner rows are real server-list rows (so they ping and connect through Minecraft's own code). They are never written
- *       to {@code servers.dat}, cannot be edited or deleted, and show the Maple mark and a star before the name.</li>
+ *       to {@code servers.dat}, cannot be edited or deleted, and show the Cirrus mark and a star before the name.</li>
  *   <li>The one partner the dashboard advertises gets an outline and a START button that connects immediately.</li>
  * </ul>
  * The list of partners and the advertised server come only from {@link CirrusDashboard}; with no dashboard data this screen is
@@ -156,7 +156,7 @@ public class CirrusJoinMultiplayerScreen extends JoinMultiplayerScreen {
         return super.keyPressed(event);
     }
 
-    /** A partner row: a normal vanilla server row plus the Maple mark, a star and (when advertised) a START button. */
+    /** A partner row: a normal vanilla server row plus the Cirrus mark, a star and (when advertised) a START button. */
     static final class PartnerEntry extends ServerSelectionList.OnlineServerEntry {
         private static final int MARK_H = 8, GAP = 3, START_W = 46, START_H = 18;
         private final JoinMultiplayerScreen screen;
@@ -175,7 +175,7 @@ public class CirrusJoinMultiplayerScreen extends JoinMultiplayerScreen {
             this.advertised = advertised;
             this.startLabel = startLabel;
             this.partnerName = partner.name();
-            // Reserve room before the name (vanilla draws it at a fixed offset) for the Maple mark and the star.
+            // Reserve room before the name (vanilla draws it at a fixed offset) for the Cirrus mark and the star.
             int space = Math.max(1, Minecraft.getInstance().font.width(" "));
             int reserve = markW + 2 + 9 + GAP;
             this.data.name = " ".repeat((reserve + space - 1) / space) + partner.name();

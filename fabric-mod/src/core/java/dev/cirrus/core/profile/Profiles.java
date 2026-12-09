@@ -21,10 +21,10 @@ public final class Profiles {
     private final ProfileStore store;
     private final CirrusConfig config;
 
-    /** @param gameDir the instance's game directory; settings and profiles live under {@code config/maple-client}. */
+    /** @param gameDir the instance's game directory; settings and profiles live under {@code config/cirrus-client}. */
     public Profiles(Path gameDir) {
         this.config = CirrusConfig.get(gameDir);
-        this.store = new ProfileStore(dev.cirrus.core.config.DataDir.configDir(gameDir).resolve("profiles"));
+        this.store = new ProfileStore(gameDir.resolve("config/cirrus-client/profiles"));
     }
 
     public List<String> names() { return store.names(); }

@@ -299,7 +299,7 @@ export function VersionsPage({
                   </p>
                   <div className="vx-snap-row">
                     {snapshotIds.map((id) => (
-                      <span key={id} className="vx-chip is-off" title="Snapshots cannot be installed by this build.">
+                      <span key={id} className="vx-chip mono is-off" title="Snapshots cannot be installed by this build.">
                         {id}
                       </span>
                     ))}
@@ -338,9 +338,9 @@ export function VersionsPage({
                     >
                       <img className="vx-card-art" src={family.art} alt="" aria-hidden="true" loading="lazy" />
                       <span className="vx-card-shade" aria-hidden="true" />
-                      <span className="vx-card-title">{familyLabel(family.key)}</span>
+                      <span className="vx-card-title mono">{familyLabel(family.key)}</span>
                       {installedInFamily > 0 && (
-                        <span className="vx-card-installed">
+                        <span className="vx-card-installed mono">
                           <LibraryIcon /> {installedInFamily}
                         </span>
                       )}
@@ -350,7 +350,7 @@ export function VersionsPage({
                         <button
                           key={v.id}
                           type="button"
-                          className={`vx-chip ${v.id === version ? "is-on" : ""}`.trim()}
+                          className={`vx-chip mono ${v.id === version ? "is-on" : ""}`.trim()}
                           aria-pressed={v.id === version}
                           title={instances.some((i) => i.minecraft === v.id) ? `${v.id} · installed` : v.id}
                           onClick={() => selection.setVersion(v.id)}
@@ -444,11 +444,11 @@ export function VersionsPage({
             <img className="vx-rail-art" src={currentFamily.art} alt="" aria-hidden="true" />
             <span className="vx-rail-shade" aria-hidden="true" />
             <div className="vx-rail-title">
-              <strong>{version}</strong>
+              <strong className="mono">{version}</strong>
               <span className="vx-rail-badges">
                 <span className="vx-badge">{loader === "fabric" ? "Fabric" : "Vanilla"}</span>
                 {installed && <span className="vx-badge vx-badge-good">Installed</span>}
-                {released && <span className="vx-badge vx-badge-quiet">{new Date(released).toLocaleDateString()}</span>}
+                {released && <span className="vx-badge vx-badge-quiet mono">{new Date(released).toLocaleDateString()}</span>}
               </span>
             </div>
           </div>

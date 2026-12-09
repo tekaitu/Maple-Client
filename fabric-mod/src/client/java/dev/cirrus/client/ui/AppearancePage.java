@@ -78,7 +78,7 @@ public final class AppearancePage {
     public boolean mouseClicked(double mx, double my, int button) {
         if (!contains(mx, my)) return false;
         if (resetBtn.contains(mx, my)) { settings.reset(); return true; }
-        if (settings.dropdownOpen() || settingsRect.contains(mx, my)) settings.mouseClicked(mx, my, button);
+        if (settingsRect.contains(mx, my)) settings.mouseClicked(mx, my, button);
         return true;
     }
 

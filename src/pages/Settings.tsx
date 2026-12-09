@@ -93,7 +93,8 @@ export type SettingsTab =
   | "account"
   | "keybinds"
   | "discord"
-  | "updates";
+  | "updates"
+  | "info";
 
 /**
  * The sections, grouped the way people think about them: what the game is,
@@ -111,6 +112,7 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: ReactNode; group: stri
   { id: "updates", label: "Updates", icon: <DownloadIcon />, group: "Downloads and updates" },
   { id: "account", label: "Account", icon: <UserIcon />, group: "Account" },
   { id: "discord", label: "Discord", icon: <BrandIcon name="discord" />, group: "Discord" },
+  { id: "info", label: "Info", icon: <InfoIcon />, group: "Info" },
 ];
 
 const TAB_GROUPS = TABS.reduce<Array<{ label: string; tabs: typeof TABS }>>((groups, tab) => {
@@ -144,12 +146,14 @@ function SettingsForm({
   data,
   initialTab,
   onNavigate,
+  onClose,
   discord,
 }: {
   state: SettingsState;
   data: AppData;
   initialTab: SettingsTab;
   onNavigate: (page: PageId, section?: string) => void;
+  onClose?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -377,8 +381,15 @@ function SettingsForm({
           <SettingsIcon />
         </span>
         <h1 className="settings-winbar-title">Settings</h1>
-        <span className="settings-winbar-sub">Saved on this PC and used the next time you start the game.</span>
-        <button type="button" className="settings-winbar-close" aria-label="Close settings" onClick={() => onNavigate("home")}>
+        <span className="settings-winbar-sub">
+          {insideTauri() ? "Saved on this PC and used the next time you start the game." : "Saved in this browser preview."}
+        </span>
+        <button
+          type="button"
+          className="settings-winbar-close"
+          aria-label="Close settings"
+          onClick={() => (onClose ? onClose() : onNavigate("home"))}
+        >
           <CloseIcon />
         </button>
       </header>
@@ -450,9 +461,11 @@ function SettingsForm({
           </button>
         </div>
       </Card>
-      <Card title="Settings file" icon={<InfoIcon />} description="Everything on the other tabs is stored here.">
-        <p className="path">{state.filePath}</p>
-      </Card>
+      {insideTauri() && (
+        <Card title="Settings file" icon={<InfoIcon />} description="Everything on the other tabs is stored here.">
+          <p className="path">{state.filePath}</p>
+        </Card>
+      )}
             </>
           )}
           {tab === "appearance" && (
@@ -613,7 +626,7 @@ function SettingsForm({
           <input
             id="java-path"
             type="text"
-            placeholder="Automatic (e.g. C:\Program Files\Eclipse Adoptium\jdk-21\bin\java.exe)"
+            placeholder={insideTauri() ? "Automatic (e.g. C:\\Program Files\\Eclipse Adoptium\\jdk-21\\bin\\java.exe)" : "Automatic (managed by Maple)"}
             value={draft.javaPath ?? ""}
             aria-invalid={errors.javaPath ? true : undefined}
             onChange={(e) => edit({ javaPath: e.target.value })}
@@ -806,13 +819,13 @@ function SettingsForm({
             </div>
             <div>
               <dt>Version</dt>
-              <dd>{coreStatus.version ?? "Bundled"}{coreStatus.minecraftRange ? ` (${coreStatus.minecraftRange})` : ""}</dd>
+              <dd className="mono">{coreStatus.version ?? "Bundled"}{coreStatus.minecraftRange ? ` (${coreStatus.minecraftRange})` : ""}</dd>
             </div>
             <div>
               <dt>Fabric API</dt>
               <dd>{coreStatus.fabricApiPresent ? "Installed & active" : "Will restore automatically before launch"}</dd>
             </div>
-            {coreStatus.sha256 && (
+            {insideTauri() && coreStatus.sha256 && (
               <div>
                 <dt>Integrity SHA-256</dt>
                 <dd><code>{coreStatus.sha256.slice(0, 16)}…</code></dd>
@@ -856,7 +869,7 @@ function SettingsForm({
         <Field
           id="memory"
           label="Memory for Minecraft"
-          hint={`${formatMemory(draft.memoryMb)} of ${formatMemory(state.totalRamMb)} installed. More memory is not automatically faster; leave room for Windows.`}
+          hint={`${formatMemory(draft.memoryMb)} of ${formatMemory(state.totalRamMb)} installed. More memory is not automatically faster; leave room for ${insideTauri() ? "Windows" : "your system"}.`}
           error={errors.memoryMb}
         >
           <div className="memory-row">
@@ -871,6 +884,7 @@ function SettingsForm({
             />
             <input
               id="memory"
+              className="mono"
               type="number"
               inputMode="numeric"
               aria-label="Memory in MB"
@@ -881,7 +895,7 @@ function SettingsForm({
               aria-invalid={errors.memoryMb ? true : undefined}
               onChange={(e) => edit({ memoryMb: e.target.value === "" ? Number.NaN : Number(e.target.value) })}
             />
-            <span className="muted">MB</span>
+            <span className="muted mono">MB</span>
           </div>
           <div className="presets" role="group" aria-label="Memory presets">
             {[2048, 4096, 6144, 8192]
@@ -985,6 +999,7 @@ function SettingsForm({
           <Field id="window-width" label="Window width" error={errors.windowWidth}>
             <input
               id="window-width"
+              className="mono"
               type="number"
               inputMode="numeric"
               min={640}
@@ -998,6 +1013,7 @@ function SettingsForm({
           <Field id="window-height" label="Window height" error={errors.windowHeight}>
             <input
               id="window-height"
+              className="mono"
               type="number"
               inputMode="numeric"
               min={480}
@@ -1042,7 +1058,7 @@ function SettingsForm({
           </button>
         </div>
         <p className="muted small">
-          Sign-ins are kept in Windows Credential Manager, one entry per account. No token is ever written to the
+          Sign-ins are kept in {insideTauri() ? "Windows Credential Manager" : "protected desktop credential storage"}, one entry per account. No token is ever written to the
           settings file or shown here.
         </p>
       </Card>
@@ -1145,23 +1161,6 @@ function SettingsForm({
           )}
           {tab === "updates" && (
             <>
-      <Card title="Version" icon={<DownloadIcon />} description="What is installed right now.">
-        <dl className="config-list">
-          <div>
-            <dt>Maple Client</dt>
-            <dd>
-              <strong>{data.app.status === "ready" ? `v${data.app.data.version}` : "…"}</strong>
-              <span className="muted small"> · early build</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Built for</dt>
-            <dd>
-              <strong>{data.app.status === "ready" ? `Minecraft ${data.app.data.target_minecraft}` : "…"}</strong>
-            </dd>
-          </div>
-        </dl>
-      </Card>
       <Card title="Launcher updates" icon={<DownloadIcon />} description="Checked against Maple's release feed over HTTPS.">
         <label className="check switch">
           <input
@@ -1185,6 +1184,36 @@ function SettingsForm({
           Maple Client is distributed privately. Updates arrive through the launcher itself; there is no repository page
           to visit and no source download to install.
         </p>
+      </Card>
+            </>
+          )}
+          {tab === "info" && (
+            <>
+      <Card title="Maple Client" icon={<InfoIcon />} description="Installed client version and release details.">
+        <dl className="config-list">
+          <div>
+            <dt>Version</dt>
+            <dd>
+              <strong className="mono">{data.app.status === "ready" ? `v${data.app.data.version}` : "…"}</strong>
+            </dd>
+          </div>
+          <div>
+            <dt>Target Minecraft</dt>
+            <dd>
+              <strong className="mono">{data.app.status === "ready" ? `Minecraft ${data.app.data.target_minecraft}` : "…"}</strong>
+            </dd>
+          </div>
+          <div>
+            <dt>Mode</dt>
+            <dd>{insideTauri() ? "Desktop application" : "Web preview"}</dd>
+          </div>
+        </dl>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => onNavigate("about")}>
+            <InfoIcon />
+            Open About
+          </button>
+        </div>
       </Card>
             </>
           )}
@@ -1213,22 +1242,26 @@ function SettingsForm({
       )}
 
       <div className="actions action-bar settings-glass-actions">
-        <Button type="submit" variant="primary" size="md" disabled={!dirty} loading={saving} loadingLabel="Saving…" icon={<CheckIcon />}>
-          Save settings
-        </Button>
-        <button
-          type="button"
-          className="btn"
-          disabled={!dirty || saving}
-          onClick={() => {
-            setDraft(saved);
-            setErrors({});
-            setNotice(null);
-          }}
-        >
-          <RefreshArrowIcon />
-          Discard changes
-        </button>
+        {dirty && (
+          <>
+            <Button type="submit" variant="primary" size="md" loading={saving} loadingLabel="Saving…" icon={<CheckIcon />}>
+              Save settings
+            </Button>
+            <button
+              type="button"
+              className="btn"
+              disabled={saving}
+              onClick={() => {
+                setDraft(saved);
+                setErrors({});
+                setNotice(null);
+              }}
+            >
+              <RefreshArrowIcon />
+              Discard changes
+            </button>
+          </>
+        )}
         <button type="button" className="btn btn-quiet" disabled={saving} onClick={() => setConfirmReset(true)}>
           Reset to defaults
         </button>
@@ -1266,14 +1299,15 @@ function UpdateCheckPanel() {
       {state.phase === "done" && state.check && (
         <>
           <p>
-            <strong>v{state.check.current}</strong>
             {state.check.available ? (
               <>
-                {" → "}
                 <strong>v{state.check.latest} available</strong>
               </>
             ) : (
-              <span className="muted"> · you are on the newest release</span>
+              <>
+                <strong>Up to date</strong>
+                <span className="muted"> · you are on the newest release</span>
+              </>
             )}
           </p>
           {state.check.available && state.check.notes && (
@@ -1318,39 +1352,80 @@ export function SettingsPage({
   data,
   section,
   onNavigate,
+  onClose,
   discord,
 }: {
   data: AppData;
   section?: string;
   onNavigate: (page: PageId, section?: string) => void;
+  onClose?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
   const s = data.settings;
   if (s.status === "loading") {
     return (
-      <div className="page">
-        <h1>Settings</h1>
-        <Skeleton label="Loading settings" lines={4} />
+      <div className="page settings-page settings-glass-page">
+        <header className="settings-winbar">
+          <span className="settings-winbar-icon" aria-hidden="true">
+            <SettingsIcon />
+          </span>
+          <h1 className="settings-winbar-title">Settings</h1>
+          <button
+            type="button"
+            className="settings-winbar-close"
+            aria-label="Close settings"
+            onClick={() => (onClose ? onClose() : onNavigate("home"))}
+          >
+            <CloseIcon />
+          </button>
+        </header>
+        <div className="settings-glass-loading">
+          <Skeleton label="Loading settings" lines={4} />
+        </div>
       </div>
     );
   }
   if (s.status === "error") {
     return (
-      <div className="page">
-        <h1>Settings</h1>
-        <Banner
-          tone="bad"
-          title="Settings could not be loaded"
-          actions={
-            <button type="button" className="btn" onClick={data.reloadSettings}>
-              Try again
-            </button>
-          }
-        >
-          {s.message}
-        </Banner>
+      <div className="page settings-page settings-glass-page">
+        <header className="settings-winbar">
+          <span className="settings-winbar-icon" aria-hidden="true">
+            <SettingsIcon />
+          </span>
+          <h1 className="settings-winbar-title">Settings</h1>
+          <button
+            type="button"
+            className="settings-winbar-close"
+            aria-label="Close settings"
+            onClick={() => (onClose ? onClose() : onNavigate("home"))}
+          >
+            <CloseIcon />
+          </button>
+        </header>
+        <div className="settings-glass-loading">
+          <Banner
+            tone="bad"
+            title="Settings could not be loaded"
+            actions={
+              <button type="button" className="btn" onClick={data.reloadSettings}>
+                Try again
+              </button>
+            }
+          >
+            {s.message}
+          </Banner>
+        </div>
       </div>
     );
   }
-  return <SettingsForm state={s.data} data={data} initialTab={isSettingsTab(section) ? section : "general"} onNavigate={onNavigate} discord={discord} />;
+  return (
+    <SettingsForm
+      state={s.data}
+      data={data}
+      initialTab={isSettingsTab(section) ? section : "general"}
+      onNavigate={onNavigate}
+      onClose={onClose}
+      discord={discord}
+    />
+  );
 }

@@ -311,8 +311,10 @@ describe("character viewer", () => {
   it("shows the back and side of the figure when asked", () => {
     render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" />);
     fireEvent.click(screen.getByRole("button", { name: "Back view" }));
-    expect(screen.getByText("Back")).toBeTruthy();
+    expect(screen.getByText("Idle · Back")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Left side view" }));
-    expect(screen.getByText("Left side")).toBeTruthy();
+    expect(screen.getByText("Idle · Left side")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Walk" }));
+    expect(screen.getByText("Walk · Left side")).toBeTruthy();
   });
 });

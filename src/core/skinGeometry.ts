@@ -135,3 +135,41 @@ export function partSize(part: SkinPart): { w: number; h: number; d: number } {
     d: part.d + part.grow,
   };
 }
+
+export type SkinLimbId = "head" | "body" | "right-arm" | "left-arm" | "right-leg" | "left-leg";
+
+export interface SkinLimbGroup {
+  id: SkinLimbId;
+  pivot: { x: number; y: number; z: number };
+  parts: SkinPart[];
+}
+
+export function limbPivot(id: SkinLimbId, model: SkinModel): { x: number; y: number; z: number } {
+  const aw = armWidth(model);
+  switch (id) {
+    case "head":
+      return { x: 0, y: -8, z: 0 };
+    case "body":
+      return { x: 0, y: 4, z: 0 };
+    case "right-arm":
+      return { x: -(4 + aw / 2), y: -6, z: 0 };
+    case "left-arm":
+      return { x: 4 + aw / 2, y: -6, z: 0 };
+    case "right-leg":
+      return { x: -2, y: 4, z: 0 };
+    case "left-leg":
+      return { x: 2, y: 4, z: 0 };
+  }
+}
+
+const LIMB_ORDER: ReadonlyArray<SkinLimbId> = ["right-leg", "left-leg", "body", "right-arm", "left-arm", "head"];
+
+export function groupSkinParts(model: SkinModel, legacy: boolean): SkinLimbGroup[] {
+  const all = skinParts(model, legacy);
+  return LIMB_ORDER.map((id) => ({
+    id,
+    pivot: limbPivot(id, model),
+    parts: all.filter((part) => part.id.startsWith(`${id}:`)),
+  }));
+}
+

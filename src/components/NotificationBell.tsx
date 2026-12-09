@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { clearNotifications, markAllRead, useNotifications } from "../core/notifications";
 import { formatAgo } from "../core/recent";
-import { BellIcon } from "./Icons";
+import { FrontIcon } from "./FrontPrimitives";
 
 /** The bell in the top bar: a dot when there is something new, a list of what happened when opened. */
 export function NotificationBell() {
@@ -37,14 +37,14 @@ export function NotificationBell() {
     <div className="bell" ref={root}>
       <button
         type="button"
-        className={`hdr-tool ${open ? "active" : ""}`}
+        className={`icon-button notification ${open ? "active" : ""}`.trim()}
         aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
         data-tip="Notifications"
         onClick={toggle}
       >
-        <BellIcon />
+        <FrontIcon name="bell" size={18} />
         {unread > 0 && <span className="bell-dot" aria-hidden="true" />}
       </button>
       {open && (

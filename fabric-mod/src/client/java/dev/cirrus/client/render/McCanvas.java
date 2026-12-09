@@ -12,13 +12,13 @@ import net.minecraft.resources.Identifier;
 
 /**
  * The Minecraft 1.21.11 implementation of {@link Canvas}: every call is forwarded to {@link GuiGraphics}, i.e. Minecraft's own
- * GUI pipeline. Maple owns no renderer, so a change of graphics backend underneath (OpenGL to Vulkan) is Mojang's to absorb.
+ * GUI pipeline. Cirrus owns no renderer, so a change of graphics backend underneath (OpenGL to Vulkan) is Mojang's to absorb.
  *
  * <p>A single instance is reused (no allocation per draw call); it is bound to the frame's {@code GuiGraphics} by {@link #of}.
  * Render thread only.
  */
 public final class McCanvas implements Canvas {
-    /** Maple' glyph sheet (tools/make_glyphs.py): white 64px cells, 8 columns x 8 rows, tinted when drawn. Indices are {@code Icons}. */
+    /** Cirrus' glyph sheet (tools/make_glyphs.py): white 64px cells, 8 columns x 8 rows, tinted when drawn. Indices are {@code Icons}. */
     private static final Identifier GLYPH_SHEET = Identifier.fromNamespaceAndPath("cirrus_fabric", "textures/gui/glyphs.png");
     private static final int GLYPH_COLS = 8, GLYPH_ROWS = 8, GLYPH_CELL = 64;
     private static final McCanvas INSTANCE = new McCanvas();

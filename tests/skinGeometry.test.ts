@@ -5,6 +5,8 @@ import {
   OUTER_GROW,
   armWidth,
   faceRect,
+  groupSkinParts,
+  limbPivot,
   partSize,
   skinParts,
 } from "../src/core/skinGeometry";
@@ -81,5 +83,16 @@ describe("skin geometry", () => {
     expect(FACE_SHADE.right).toBeLessThan(FACE_SHADE.back);
     expect(FACE_SHADE.bottom).toBeGreaterThan(FACE_SHADE.back);
     expect(FACE_SHADE.top).toBeLessThan(0);
+  });
+
+  it("groups skin parts into six anatomical limb pivots", () => {
+    const groups = groupSkinParts("classic", false);
+    expect(groups.map((g) => g.id)).toEqual(["right-leg", "left-leg", "body", "right-arm", "left-arm", "head"]);
+    for (const g of groups) {
+      expect(g.parts).toHaveLength(2);
+    }
+    expect(limbPivot("head", "classic")).toEqual({ x: 0, y: -8, z: 0 });
+    expect(limbPivot("right-leg", "classic")).toEqual({ x: -2, y: 4, z: 0 });
+    expect(limbPivot("right-arm", "slim").x).toBeGreaterThan(limbPivot("right-arm", "classic").x);
   });
 });

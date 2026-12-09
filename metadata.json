@@ -1,0 +1,5 @@
+{
+  "name": "Maple Client",
+  "description": "Minecraft Java Edition launcher and client hub with instance management, Modrinth mods, skin previews, and diagnostics.",
+  "requestFramePermissions": []
+}

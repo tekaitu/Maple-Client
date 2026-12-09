@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Minecraft-facing drawing helpers used throughout the 1.21.11 UI. The shape algorithms and colour maths now live in Core
- * ({@link Shapes}, {@link Colors}) and draw through the Maple {@code Canvas}; this class keeps the original static API so existing
+ * ({@link Shapes}, {@link Colors}) and draw through the Cirrus {@code Canvas}; this class keeps the original static API so existing
  * screens did not have to change.
  */
 public final class Gfx {

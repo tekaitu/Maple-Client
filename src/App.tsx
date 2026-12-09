@@ -6,13 +6,13 @@ import { SignInDialog } from "./components/SignInDialog";
 import { FirstRun } from "./components/FirstRun";
 import { GameDialog } from "./components/GameDialog";
 import { FooterBar } from "./components/FooterBar";
-import { AppBackground, type BackdropId } from "./components/Scene";
 import { Header, Sidebar, type PageId } from "./components/Navigation";
 import { ThemeChooser } from "./components/ThemeChooser";
 import { hasThemeChoice } from "./core/theme";
 import { LICENSE_VERSION } from "./content/license";
 import { api } from "./api/client";
 import { useAppData } from "./hooks/useAppData";
+import { useTheme } from "./hooks/useTheme";
 import { DiagnosticsPage } from "./pages/Diagnostics";
 import { HomePage } from "./pages/Home";
 import { AboutPage } from "./pages/About";
@@ -32,27 +32,38 @@ import { requiredJava } from "./core/instances";
 import { writeRecent } from "./core/recent";
 import { usePlayAs } from "./hooks/usePlayAs";
 
-/** Which picture sits behind each page. */
-const BACKDROPS: Record<PageId, BackdropId> = {
-  home: "home",
-  versions: "browse",
-  library: "library",
-  mods: "library",
-  modpacks: "library",
-  skins: "library",
-  servers: "library",
-  browse: "browse",
-  accounts: "night",
-  settings: "night",
-  about: "night",
-  diagnostics: "night",
-};
+const COMPACT_KEY = "maple.sidebarCompact";
+
+function readCompact(): boolean {
+  try {
+    return window.localStorage.getItem(COMPACT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export default function App() {
   const data = useAppData();
   const playAs = usePlayAs();
+  const theme = useTheme();
+  const dark = theme !== "light";
   const [page, setPage] = useState<PageId>("home");
-  const [section, setSection] = useState<string | undefined>(undefined);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  const [collapsed, setCollapsed] = useState(readCompact);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COMPACT_KEY, next ? "1" : "0");
+      } catch {
+        /* local preference only */
+      }
+      return next;
+    });
+  };
+
   // First launch asks for a look; once answered (or saved by an older build) it never asks again.
   const [themeChosen, setThemeChosen] = useState(() => hasThemeChoice());
   // ...and then who is playing: a Microsoft account, or a guest with an offline name.
@@ -94,7 +105,7 @@ export default function App() {
     document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false";
   }, [reduceMotion]);
 
-  // The startup screen: the logo on black until settings are in, plus a short beat so it never flashes.
+  // The startup screen: the logo on theme background until settings are in, plus a short beat so it never flashes.
   const booted = data.settings.status !== "loading";
   const [booting, setBooting] = useState(true);
   useEffect(() => {
@@ -104,9 +115,14 @@ export default function App() {
   }, [booted]);
 
   const navigate = (next: PageId, nextSection?: string) => {
-    setPage(next);
-    setSection(nextSection);
     setAccountOpen(false);
+    if (next === "settings") {
+      setSettingsSection(nextSection);
+      setSettingsOpen(true);
+      return;
+    }
+    setSettingsOpen(false);
+    setPage(next);
   };
 
   const openAccount = () => setAccountOpen(true);
@@ -117,41 +133,38 @@ export default function App() {
   const microsoftName = accountState.phase === "signedIn" ? accountState.profile : null;
   const offlineMode = playAs.mode === "offline";
   const offlineName = offlineMode ? playAs.name.trim() : "";
-  // The header shows who the game will start as: the offline identity while that mode is on,
-  // even before a name is chosen, and never the Microsoft profile behind its back.
   const identity = offlineMode
     ? { name: offlineName || "Choose a name", id: null, offline: true }
     : microsoftName
       ? { name: microsoftName.name, id: microsoftName.id }
       : null;
 
-  // The network mode is a property of the whole window: Offline gets its own ink-and-paper surface.
   useEffect(() => {
     document.documentElement.dataset.playMode = playAs.mode;
   }, [playAs.mode]);
 
-  // Signing in means playing online from now on; choosing a name in the panel switches it back.
   const accountPhase = data.account.state.phase;
   useEffect(() => {
     if (accountPhase === "signedIn") playAs.useMicrosoft();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountPhase]);
 
-  // Alt + 1..9 jumps between pages (listed under Settings > Keybinds).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && settingsOpen) {
+        e.preventDefault();
+        setSettingsOpen(false);
+        return;
+      }
       const target = pageForShortcut(e);
       if (!target) return;
       e.preventDefault();
-      setPage(target);
-      setSection(undefined);
-      setAccountOpen(false);
+      navigate(target);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [settingsOpen]);
 
-  // Sign-in results and an expired login get a notification of their own.
   const prevAccount = useRef(accountPhase);
   useEffect(() => {
     const was = prevAccount.current;
@@ -165,7 +178,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountPhase]);
 
-  // Java missing is worth saying once, when the scan has finished and nothing is installing.
   const javaMissing =
     data.java.status === "ready" && !data.java.data.selected && data.installer.state.phase !== "running";
   const saidJavaMissing = useRef(false);
@@ -186,7 +198,6 @@ export default function App() {
 
   const runPhase = data.game.run.phase;
 
-  // Tell the bell about the things that matter: the game starting, ending or crashing.
   const prevRun = useRef(runPhase);
   const runState = data.game.run;
   useEffect(() => {
@@ -200,11 +211,12 @@ export default function App() {
         profile: null,
         at: Date.now(),
       });
-    }
-    else if (runPhase === "ended") {
-      if (runState.phase === "ended" && runState.crash) notify({ title: "Minecraft crashed", body: "Open the crash report from Home or Versions.", tone: "bad" });
+    } else if (runPhase === "ended") {
+      if (runState.phase === "ended" && runState.crash)
+        notify({ title: "Minecraft crashed", body: "Open the crash report from Home or Versions.", tone: "bad" });
       else if (runState.phase === "ended") notify({ title: "Minecraft closed", tone: "info" });
-    } else if (runPhase === "error" && runState.phase === "error") notify({ title: "Minecraft could not start", body: runState.message, tone: "bad" });
+    } else if (runPhase === "error" && runState.phase === "error")
+      notify({ title: "Minecraft could not start", body: runState.message, tone: "bad" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runPhase]);
 
@@ -214,12 +226,12 @@ export default function App() {
     if (prevInst.current === instPhase) return;
     const was = prevInst.current;
     prevInst.current = instPhase;
-    if (was === "running" && instPhase === "idle") notify({ title: "Game files are ready", body: `Minecraft ${data.selection.version}`, tone: "good" });
+    if (was === "running" && instPhase === "idle")
+      notify({ title: "Game files are ready", body: `Minecraft ${data.selection.version}`, tone: "good" });
     else if (instPhase === "error") notify({ title: "Game files could not be downloaded", tone: "bad" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instPhase]);
 
-  // Discord status ("Playing Minecraft 1.21.11", "Browsing mods", ...). On by default, can be switched off.
   const [discordOn, setDiscordOn] = useState(readDiscordEnabled);
   const toggleDiscord = () =>
     setDiscordOn((v) => {
@@ -234,40 +246,71 @@ export default function App() {
     loader: data.selection.loader,
   });
 
+  const appVersion = data.app.status === "ready" ? data.app.data.version : null;
+
   return (
-    <div className="layout">
-      <AppBackground id={BACKDROPS[page]} />
-      <div className="workspace">
-        <Sidebar page={page} section={section} onNavigate={navigate} />
-        <div className="workspace-col">
-        <Header
-          onAccount={toggleAccount}
-          onOpenAccount={openAccount}
-          accountOpen={accountOpen}
-          player={identity}
+    <main className={`app-shell layout ${dark ? "theme-dark" : ""}`.trim()}>
+      <div className={`launcher ${collapsed ? "launcher--collapsed" : ""}`.trim()}>
+        <Sidebar
+          page={page}
+          section={settingsSection}
+          settingsOpen={settingsOpen}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapsed}
+          onNavigate={navigate}
+          appVersion={appVersion}
+          maple={data.maple}
         />
-        <main className="content">
-          <div key={page} className="page-enter">
-          {page === "home" && <HomePage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-          {/* Versions and the instances built from them are one section, two lists. */}
-          {(page === "versions" || page === "library") && (
-            <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
-          )}
-          {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
-          {/* Modpacks and the mods inside them are one section, two lists. */}
-          {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
-          {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
-          {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-          {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
-          {page === "settings" && <SettingsPage data={data} section={section} onNavigate={navigate} discord={{ enabled: discordOn, onToggle: toggleDiscord }} />}
-          {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} />}
-          {page === "diagnostics" && <DiagnosticsPage data={data} />}
+
+        <section className="workspace">
+          <Header
+            page={page}
+            onOpenAccount={openAccount}
+            onAccountToggle={toggleAccount}
+            accountOpen={accountOpen}
+            player={identity}
+          />
+          <div className="workspace-col">
+            <div className="content">
+              <div key={page} className="page-enter">
+                {page === "home" && <HomePage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                {(page === "versions" || page === "library") && (
+                  <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
+                )}
+                {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
+                {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
+                {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
+                {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
+                {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} />}
+                {page === "diagnostics" && <DiagnosticsPage data={data} />}
+              </div>
+            </div>
+            <UpdateNotice />
+            <FooterBar data={data} onNavigate={navigate} />
           </div>
-        </main>
-        <UpdateNotice />
-        <FooterBar data={data} onNavigate={navigate} />
-        </div>
+        </section>
       </div>
+
+      {settingsOpen && (
+        <div
+          className="modal-backdrop settings-modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSettingsOpen(false);
+          }}
+        >
+          <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
+            <SettingsPage
+              data={data}
+              section={settingsSection}
+              onNavigate={navigate}
+              onClose={() => setSettingsOpen(false)}
+              discord={{ enabled: discordOn, onToggle: toggleDiscord }}
+            />
+          </div>
+        </div>
+      )}
+
       {!accepted && (
         <LicenseDialog mode="gate" onAccept={accept} onDecline={() => void api.quitApp().catch(() => {})} />
       )}
@@ -290,6 +333,6 @@ export default function App() {
           <p className="boot-text">Starting Maple Client…</p>
         </div>
       )}
-    </div>
+    </main>
   );
 }

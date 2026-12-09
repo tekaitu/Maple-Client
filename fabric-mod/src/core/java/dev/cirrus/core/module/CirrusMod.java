@@ -2,7 +2,6 @@ package dev.cirrus.core.module;
 
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.settings.Setting;
-import dev.cirrus.core.settings.SettingPreview;
 
 import java.util.Collections;
 import java.util.List;
@@ -17,7 +16,7 @@ public interface CirrusMod {
     String description();
     ModCategory category();
 
-    /** Index into the Maple icon sheet (see {@code Icons}). Defaults to the category's icon; modules override it with their own. */
+    /** Index into the Cirrus icon sheet (see {@code Icons}). Defaults to the category's icon; modules override it with their own. */
     default int icon() { return category().glyph; }
 
     /** AVAILABLE modules work in game; PLANNED ones are catalogue entries that can never be switched on. */
@@ -49,7 +48,4 @@ public interface CirrusMod {
     /** The options this feature exposes; each feature has its own list and its own settings page. */
     default List<Setting> settings() { return Collections.emptyList(); }
     default boolean hasSettings() { return !settings().isEmpty(); }
-
-    /** How {@code choice} of the choice option {@code setting} will look, for its dropdown; null when it has no preview and the dropdown shows its name. */
-    default SettingPreview preview(Setting setting, String choice) { return null; }
 }

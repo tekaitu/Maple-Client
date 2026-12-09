@@ -1,6 +1,7 @@
 package dev.cirrus.client.mixin;
 
-import dev.cirrus.client.mod.PvpHooks;
+import dev.cirrus.client.mod.ClientModContext;
+import dev.cirrus.core.theme.Appearance;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.world.entity.Avatar;
@@ -10,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Draws the local player's own nametag while they look at themselves in third person, so a verified Maple player can see
+ * Optional: draws the local player's own nametag while they look at themselves in third person, so a verified Maple player can see
  * their own leaf. Vanilla never names the camera entity. Purely local and cosmetic: it only turns a "no" into a "yes" for the local
- * player, never for anyone else, and only while the Nametag module and its "Show my own nametag" option are on (both are on by default).
+ * player, never for anyone else, and only when the player switched "Show my own nametag" on in Appearance.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
@@ -21,6 +22,6 @@ public abstract class AvatarRendererMixin {
         if (cir.getReturnValueZ()) return;
         Minecraft mc = Minecraft.getInstance();
         if (avatar != mc.player || mc.options.hideGui || mc.options.getCameraType().isFirstPerson()) return;
-        if (PvpHooks.showOwnNametag()) cir.setReturnValue(true);
+        if (Appearance.ownNametag(ClientModContext.INSTANCE.config())) cir.setReturnValue(true);
     }
 }
