@@ -43,6 +43,8 @@ public final class ModPane {
 
     public CirrusMod mod() { return mod; }
     public boolean isListening() { return listening; }
+    /** See {@link SettingsPanel#openChoiceForTest}. */
+    public boolean openChoiceForTest(String key) { return settings.openChoiceForTest(key); }
     public boolean focused() { return focused; }
     public void setFocused(boolean f) { focused = f; }
     public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
@@ -168,7 +170,7 @@ public final class ModPane {
         if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
         if (resetBtn != null && resetBtn.contains(mx, my)) { settings.reset(); return true; }
         if (editBtn != null && editBtn.contains(mx, my)) { editPosition.run(); return true; }
-        if (settingsRect != null && settingsRect.contains(mx, my)) settings.mouseClicked(mx, my, button);
+        if (settings.dropdownOpen() || (settingsRect != null && settingsRect.contains(mx, my))) settings.mouseClicked(mx, my, button);
         return true;
     }
 

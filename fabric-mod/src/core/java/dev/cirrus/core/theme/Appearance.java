@@ -49,9 +49,7 @@ public final class Appearance {
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Lower lets more of the game show through.", 80, 15, 100, 5, "%").group("Transparency"),
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
-        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. The Glass theme blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background"),
-        Setting.toggle("nametagicon", "Maple icon before names", "Shows the Maple leaf before the name of every verified Maple player, above their head and in the player list. Players who are not verified never get it.", true).group("Nametags"),
-        Setting.toggle("ownnametag", "Show my own nametag", "Shows your own name (and your Maple leaf, when you are verified) above your head while you look at yourself in third person. Only you see this.", false).group("Nametags")));
+        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. The Glass theme blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background")));
 
     /** The Appearance options, in display order. */
     public static List<Setting> settings() { return SETTINGS; }
@@ -104,11 +102,6 @@ public final class Appearance {
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));
         return new CirrusTheme(overlay, panel, surface, border, accentBase, accentLight, accentDark, textColor, muted, base.good, surfaceHover, field, fieldHover, popup, glass);
     }
-
-    /** True when the Maple leaf is drawn before verified Maple players' names (nametags and the player list). */
-    public static boolean nametagIcon(CirrusConfig config) { return config == null || get(config, "nametagicon").equals("true"); }
-    /** True when the player's own nametag is also drawn in third person. */
-    public static boolean ownNametag(CirrusConfig config) { return config != null && get(config, "ownnametag").equals("true"); }
 
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
     public static boolean minecraftFont(CirrusConfig config) { return config != null && get(config, "font").equals("Minecraft"); }

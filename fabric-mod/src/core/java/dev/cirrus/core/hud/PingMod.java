@@ -15,6 +15,8 @@ import java.util.List;
 public final class PingMod extends HudMod {
     /** Shown in menus and the HUD editor, where there is no world to measure. */
     static final int SAMPLE = 42;
+    @Override protected String formatUnit() { return "ms"; }
+    @Override protected String formatSample() { return "32"; }
     private final FormatTemplate.Cache text = new FormatTemplate.Cache();
 
     public String id() { return "ping"; }

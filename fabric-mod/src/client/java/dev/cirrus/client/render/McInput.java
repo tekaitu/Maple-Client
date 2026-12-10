@@ -45,7 +45,7 @@ public final class McInput implements InputState {
     /** Call once per rendered frame after the frame's logic has run. */
     public void endFrame() { events.endFrame(); }
 
-    /** Forget event-fed state, for example when a Cirrus screen opens or closes. */
+    /** Forget event-fed state, for example when a Maple screen opens or closes. */
     public void reset() { events.reset(); }
 
     // ---- InputState (live) ------------------------------------------------------------------------------------------------

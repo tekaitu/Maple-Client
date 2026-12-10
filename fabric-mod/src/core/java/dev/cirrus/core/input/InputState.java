@@ -2,7 +2,7 @@ package dev.cirrus.core.input;
 
 /**
  * A read-only view of the player's input right now, supplied by the version adapter. Core code asks this instead of calling a
- * windowing library, so the same logic runs on any Minecraft version. Positions are in GUI units (the same space Cirrus draws in).
+ * windowing library, so the same logic runs on any Minecraft version. Positions are in GUI units (the same space Maple draws in).
  * Keys use {@link Keys}, buttons use {@link MouseButtons}, modifiers are {@link Keys#MOD_SHIFT} and friends OR-ed together.
  */
 public interface InputState {

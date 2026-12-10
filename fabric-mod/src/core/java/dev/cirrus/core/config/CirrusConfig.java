@@ -15,10 +15,10 @@ public final class CirrusConfig {
     private final Path file;
     private final Properties values = new Properties();
 
-    private CirrusConfig(Path gameDir) { file = gameDir.resolve("config/cirrus-client/settings.properties"); }
+    private CirrusConfig(Path gameDir) { file = DataDir.configDir(gameDir).resolve("settings.properties"); }
 
     public static synchronized CirrusConfig get(Path gameDir) {
-        if (instance == null || !instance.file.equals(gameDir.resolve("config/cirrus-client/settings.properties"))) {
+        if (instance == null || !instance.file.equals(DataDir.configDir(gameDir).resolve("settings.properties"))) {
             instance = new CirrusConfig(gameDir); instance.load();
         }
         return instance;
