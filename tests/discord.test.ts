@@ -203,7 +203,7 @@ describe("Discord Rich Presence", () => {
 
     const minemenMatch = matchDirectoryServer(normalizeServerTarget("na.minemen.club.")!, DIRECTORY);
     expect(minemenMatch?.entry.name).toBe("Minemen Club");
-    expect(minemenMatch?.logoUrl).toBe("https://servermappings.lunarclientcdn.com/minemen/logo.png");
+    expect(minemenMatch?.logoUrl).toBe("https://servermappings.lunarclientcdn.com/assets/minemen/logo.png");
     expect(matchDirectoryServer(normalizeServerTarget("myprivate.smp.example")!, DIRECTORY)).toBeNull();
 
     const onHypixel = presenceFor({
@@ -233,7 +233,7 @@ describe("Discord Rich Presence", () => {
         playersMax: 200000,
         online: true,
         source: "directory",
-        discordLargeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+        discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
       },
       startedAt: 500,
     });
@@ -241,7 +241,7 @@ describe("Discord Rich Presence", () => {
       details: "Playing on Hypixel",
       state: "Server: play.hypixel.net",
       startedAt: 500,
-      largeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+      largeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
       largeText: "Hypixel",
       smallImage: MAPLE_LOGO_ASSET,
       smallText: MAPLE_APP_NAME,

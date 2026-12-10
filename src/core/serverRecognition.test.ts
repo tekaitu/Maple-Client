@@ -204,9 +204,9 @@ test("resolves directory matches, SRV aliases, fallback provider, caching, and r
   assert.equal(a.recognized, true);
   assert.equal(a.serverName, "Hypixel");
   assert.equal(a.address, "play.hypixel.net");
-  assert.equal(a.iconUrl, "https://servermappings.lunarclientcdn.com/hypixel/logo.png");
+  assert.equal(a.iconUrl, "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png");
   assert.equal(a.hasUsableIcon, true);
-  assert.equal(a.discordLargeImage, "https://servermappings.lunarclientcdn.com/hypixel/logo.png");
+  assert.equal(a.discordLargeImage, "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png");
   assert.deepEqual(a, b);
   assert.equal(
     calls.filter((u) => u === "https://api.mcstatus.io/v2/status/java/play.hypixel.net").length,
@@ -283,7 +283,7 @@ test("builds accurate Discord Rich Presence across recognized, plain, unknown, s
       recognized: true,
       serverName: "Hypixel",
       canonicalHost: "mc.hypixel.net",
-      iconUrl: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+      iconUrl: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
       faviconDataUrl: "data:image/png;base64,iVBORw0KGgo=",
       hasUsableIcon: true,
       motd: "Hypixel Network",
@@ -292,7 +292,7 @@ test("builds accurate Discord Rich Presence across recognized, plain, unknown, s
       playersMax: 200000,
       online: true,
       source: "directory",
-      discordLargeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+      discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
     },
     startedAt: 500,
   });
@@ -301,7 +301,7 @@ test("builds accurate Discord Rich Presence across recognized, plain, unknown, s
     details: "Playing on Hypixel",
     state: "Server: play.hypixel.net",
     startedAt: 500,
-    largeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+    largeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
     largeText: "Hypixel",
     smallImage: MAPLE_LOGO_ASSET,
     smallText: MAPLE_APP_NAME,

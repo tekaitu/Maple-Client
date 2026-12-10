@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  cleanServerMotd,
   clearRecentServers,
   markRecentServerClosed,
   normalizeServerAddress,
   readRecentServers,
   recordRecentServer,
   removeRecentServer,
+  updateRecentServerMetadata,
 } from "./servers";
 
 function memoryStorage() {
@@ -63,4 +65,24 @@ test("removeRecentServer and clearRecentServers clean history accurately", () =>
   const afterClear = clearRecentServers(store);
   assert.equal(afterClear.length, 0);
   assert.equal(readRecentServers(store).length, 0);
+});
+
+test("cleanServerMotd strips section codes and updateRecentServerMetadata caches server info", () => {
+  assert.equal(cleanServerMotd("§aHypixel Network §c[1.8-1.21]\n§eSkyBlock"), "Hypixel Network [1.8-1.21] SkyBlock");
+  assert.equal(cleanServerMotd("   "), null);
+
+  const store = memoryStorage();
+  recordRecentServer({ address: "play.hypixel.net", at: 100 }, store);
+  const updated = updateRecentServerMetadata(
+    "play.hypixel.net:25565",
+    {
+      serverName: "Hypixel",
+      motd: "§bHypixel Network §7[1.8-1.21]",
+      icon: "data:image/png;base64,AAAA",
+    },
+    store,
+  );
+  assert.equal(updated[0]?.serverName, "Hypixel");
+  assert.equal(updated[0]?.motd, "Hypixel Network [1.8-1.21]");
+  assert.equal(updated[0]?.icon, "data:image/png;base64,AAAA");
 });

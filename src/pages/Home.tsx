@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { InstanceView } from "../api/types";
 import { PlayPanel } from "../components/PlayPanel";
+import { RecentServerCard } from "../components/RecentServerCard";
 import { Button } from "../components/Button";
 import { CustomSelect, FrontIcon, type CustomSelectOption } from "../components/FrontPrimitives";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
@@ -295,6 +296,9 @@ export function HomePage({
               </button>
             </div>
           </section>
+
+          {/* Recent Server */}
+          <RecentServerCard data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} />
 
           {/* Background Task */}
           <article className="panel download-panel">

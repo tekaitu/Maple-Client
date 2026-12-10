@@ -2883,7 +2883,7 @@ describe("Maple Core settings and unified Maple account", () => {
         expect.objectContaining({
           details: "Playing on Hypixel",
           state: "Server: play.hypixel.net",
-          largeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+          largeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
           largeText: "Hypixel",
           smallImage: "https://mapleclient.net/apple-touch-icon.png",
           smallText: "Maple Client",

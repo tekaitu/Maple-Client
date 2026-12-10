@@ -417,4 +417,77 @@ describe("Desktop app functionality", () => {
     expect(clickSpy).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:report");
   });
+
+  it("shows the most recent server with its MOTD and icon on Home and lets the player join it", async () => {
+    window.localStorage.setItem(
+      "maple.recentServers.v1",
+      JSON.stringify([
+        {
+          address: "play.maple-smp.net",
+          lastJoinedAt: Date.now() - 120_000,
+          lastLeftAt: Date.now() - 45_000,
+          instanceId: "inst-1",
+          instanceName: "Main Fabric",
+          minecraft: "1.21.11",
+        },
+      ]),
+    );
+
+    mocked.serverStatus.mockResolvedValue({
+      address: "play.maple-smp.net",
+      online: true,
+      latencyMs: 19,
+      version: "Paper 1.21.11",
+      playersOnline: 84,
+      playersMax: 250,
+      motd: "§6Maple SMP §7— Autumn Season",
+      icon: "data:image/png;base64,iVBORw0KGgo=",
+      error: null,
+    });
+    mocked.resolveServerIdentity.mockResolvedValue({
+      address: "play.maple-smp.net",
+      host: "play.maple-smp.net",
+      port: null,
+      resolvedAddress: null,
+      recognized: true,
+      serverName: "Maple SMP",
+      canonicalHost: "play.maple-smp.net",
+      iconUrl: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
+      faviconDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      hasUsableIcon: true,
+      motd: "Maple SMP — Autumn Season",
+      version: "Paper 1.21.11",
+      playersOnline: 84,
+      playersMax: 250,
+      online: true,
+      source: "directory",
+      discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
+    });
+
+    render(<App />);
+    await settled();
+
+    const region = screen.getByRole("region", { name: "Recent server" });
+    expect(await within(region).findByRole("heading", { name: "Maple SMP" })).toBeTruthy();
+    expect(within(region).getByText("play.maple-smp.net")).toBeTruthy();
+    expect(await within(region).findByText("Maple SMP — Autumn Season")).toBeTruthy();
+    expect(within(region).getByText("84 / 250 online")).toBeTruthy();
+
+    const img = within(region).getByRole("img", { name: "Maple SMP server icon" }) as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("https://servermappings.lunarclientcdn.com/assets/maple/logo.png");
+
+    fireEvent.click(within(region).getByRole("button", { name: "Join recent server play.maple-smp.net" }));
+    await waitFor(() =>
+      expect(mocked.launchGame).toHaveBeenCalledWith(
+        expect.any(String),
+        "microsoft",
+        null,
+        "1.21.11",
+        "fabric",
+        undefined,
+        "inst-1",
+        "play.maple-smp.net",
+      ),
+    );
+  });
 });

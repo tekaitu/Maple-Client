@@ -82,11 +82,36 @@ export interface RecentServerEntry {
   instanceId: string | null;
   instanceName: string | null;
   minecraft: string | null;
+  serverName?: string | null;
+  motd?: string | null;
+  icon?: string | null;
 }
 
 export const RECENT_SERVERS_STORAGE_KEY = "maple.recentServers.v1";
 const RECENT_SERVERS_EVENT = "maple:recent-servers";
 const MAX_RECENT_SERVERS = 12;
+const MAX_CACHED_ICON_CHARS = 180_000;
+
+/** Strips legacy Minecraft `§` formatting codes and collapses whitespace for clean MOTD display. */
+export function cleanServerMotd(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/\u00a7[0-9a-fk-or]/gi, "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || null;
+}
+
+function sanitizeCachedServerIcon(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_CACHED_ICON_CHARS) return null;
+  if (trimmed.startsWith("data:image/") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+  return null;
+}
 
 export function normalizeServerAddress(raw: string | null | undefined): string | null {
   const cleaned = (raw ?? "")
@@ -137,6 +162,9 @@ export function readRecentServers(
         instanceId: typeof item.instanceId === "string" && item.instanceId ? item.instanceId : null,
         instanceName: typeof item.instanceName === "string" && item.instanceName ? item.instanceName : null,
         minecraft: typeof item.minecraft === "string" && item.minecraft ? item.minecraft : null,
+        serverName: typeof item.serverName === "string" && item.serverName.trim() ? item.serverName.trim() : null,
+        motd: typeof item.motd === "string" ? cleanServerMotd(item.motd) : null,
+        icon: typeof item.icon === "string" ? sanitizeCachedServerIcon(item.icon) : null,
       });
     }
     return list.sort((a, b) => (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt));
@@ -166,6 +194,9 @@ export function recordRecentServer(
     instanceId?: string | null;
     instanceName?: string | null;
     minecraft?: string | null;
+    serverName?: string | null;
+    motd?: string | null;
+    icon?: string | null;
     at?: number;
   },
   storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
@@ -182,6 +213,9 @@ export function recordRecentServer(
     instanceId: input.instanceId ?? existing?.instanceId ?? null,
     instanceName: input.instanceName ?? existing?.instanceName ?? null,
     minecraft: input.minecraft ?? existing?.minecraft ?? null,
+    serverName: input.serverName?.trim() || existing?.serverName || null,
+    motd: cleanServerMotd(input.motd) ?? existing?.motd ?? null,
+    icon: sanitizeCachedServerIcon(input.icon) ?? existing?.icon ?? null,
   };
   const next = [updated, ...current.filter((e) => normalizeServerAddress(e.address) !== key)].slice(
     0,
@@ -217,12 +251,49 @@ export function markRecentServerClosed(
     instanceId: meta.instanceId ?? existing?.instanceId ?? null,
     instanceName: meta.instanceName ?? existing?.instanceName ?? null,
     minecraft: meta.minecraft ?? existing?.minecraft ?? null,
+    serverName: existing?.serverName ?? null,
+    motd: existing?.motd ?? null,
+    icon: existing?.icon ?? null,
   };
   const next = [stamped, ...current.filter((e) => normalizeServerAddress(e.address) !== key)].slice(
     0,
     MAX_RECENT_SERVERS,
   );
   writeRecentServers(next, storage);
+  return next;
+}
+
+/** Updates cached display metadata (server name, MOTD, icon) for a saved recent server without reordering. */
+export function updateRecentServerMetadata(
+  address: string,
+  meta: {
+    serverName?: string | null;
+    motd?: string | null;
+    icon?: string | null;
+  },
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  const key = normalizeServerAddress(address);
+  if (!key) return readRecentServers(storage);
+  const current = readRecentServers(storage);
+  let changed = false;
+  const next = current.map((entry) => {
+    if (normalizeServerAddress(entry.address) !== key) return entry;
+    const nextName = meta.serverName?.trim() || entry.serverName || null;
+    const nextMotd = cleanServerMotd(meta.motd) ?? entry.motd ?? null;
+    const nextIcon = sanitizeCachedServerIcon(meta.icon) ?? entry.icon ?? null;
+    if (nextName === (entry.serverName ?? null) && nextMotd === (entry.motd ?? null) && nextIcon === (entry.icon ?? null)) {
+      return entry;
+    }
+    changed = true;
+    return {
+      ...entry,
+      serverName: nextName,
+      motd: nextMotd,
+      icon: nextIcon,
+    };
+  });
+  if (changed) writeRecentServers(next, storage);
   return next;
 }
 

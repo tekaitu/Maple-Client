@@ -910,17 +910,33 @@ export const webFallback = {
     };
   },
 
-  serverStatus: async (address: string): Promise<ServerStatus> => ({
-    address,
-    online: false,
-    latencyMs: null,
-    version: null,
-    playersOnline: null,
-    playersMax: null,
-    motd: null,
-    icon: null,
-    error: "Server List Ping uses TCP sockets and requires the Maple Client desktop app.",
-  }),
+  serverStatus: async (address: string): Promise<ServerStatus> => {
+    const identity = await defaultServerResolver.resolve(address).catch(() => null);
+    if (identity && (identity.online || identity.motd || identity.faviconDataUrl || identity.iconUrl)) {
+      return {
+        address,
+        online: identity.online,
+        latencyMs: null,
+        version: identity.version,
+        playersOnline: identity.playersOnline,
+        playersMax: identity.playersMax,
+        motd: identity.motd,
+        icon: identity.faviconDataUrl ?? identity.iconUrl,
+        error: identity.online ? null : "The server did not answer.",
+      };
+    }
+    return {
+      address,
+      online: false,
+      latencyMs: null,
+      version: null,
+      playersOnline: null,
+      playersMax: null,
+      motd: null,
+      icon: null,
+      error: "The server did not answer.",
+    };
+  },
 
   listProfiles: async (): Promise<Profile[]> => readJson<Profile[]>(STORAGE_PROFILES, []),
 
