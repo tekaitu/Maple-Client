@@ -3,6 +3,8 @@ import {
   MAPLE_APP_NAME,
   MAPLE_LOGO_ASSET,
   cleanPlayerUuid,
+  matchWellKnownServer,
+  normalizeServerAddress,
   presenceFor,
   presenceKey,
   skinAvatarUrl,
@@ -157,5 +159,64 @@ describe("Discord Rich Presence", () => {
       largeText: MAPLE_APP_NAME,
       inGame: false,
     });
+  });
+
+  it("swaps to server logo (large) + Maple logo (small) + server IP when on a well-known server", () => {
+    expect(normalizeServerAddress("  MC.HYPIXEL.NET.:25565 ")).toEqual({
+      host: "mc.hypixel.net",
+      displayIp: "mc.hypixel.net",
+    });
+    expect(normalizeServerAddress("2b2t.org:25566")).toEqual({
+      host: "2b2t.org",
+      displayIp: "2b2t.org:25566",
+    });
+    expect(matchWellKnownServer("na.minemen.club.")).toEqual({
+      name: "Minemen Club",
+      canonicalHost: "minemen.club",
+      displayIp: "na.minemen.club",
+      logoUrl: "https://api.mcstatus.io/v2/icon/minemen.club",
+    });
+    expect(matchWellKnownServer("myprivate.smp.example")).toBeNull();
+
+    const onHypixel = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      instanceName: "PvP Pack",
+      playerName: "Steve",
+      playerUuid: STEVE_UUID,
+      skinHash: "abc123def456",
+      serverAddress: "play.hypixel.net:25565",
+      startedAt: 500,
+    });
+    expect(onHypixel).toEqual({
+      details: "Playing as Steve",
+      state: "Server: play.hypixel.net",
+      startedAt: 500,
+      largeImage: "https://api.mcstatus.io/v2/icon/mc.hypixel.net",
+      largeText: "Hypixel",
+      smallImage: MAPLE_LOGO_ASSET,
+      smallText: MAPLE_APP_NAME,
+      serverAddress: "play.hypixel.net",
+      inGame: true,
+    });
+
+    // Non-well-known private servers keep Maple logo large + skin head small + Instance state.
+    const onPrivateServer = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      instanceName: "Friends SMP",
+      playerName: "Steve",
+      playerUuid: STEVE_UUID,
+      skinHash: "abc123def456",
+      serverAddress: "friends.private-mc.org",
+      startedAt: 500,
+    });
+    expect(onPrivateServer.largeImage).toBe(MAPLE_LOGO_ASSET);
+    expect(onPrivateServer.smallImage).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=abc123def456`);
+    expect(onPrivateServer.state).toBe("Instance: Friends SMP");
   });
 });

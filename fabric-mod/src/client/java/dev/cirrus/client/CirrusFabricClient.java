@@ -1,6 +1,7 @@
 package dev.cirrus.client;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -76,6 +77,20 @@ public final class CirrusFabricClient implements ClientModInitializer {
             Component label = Component.literal("Maple  ·  Right Shift");
             Screens.getButtons(screen).add(CirrusButton.of(x,y,buttonWidth,22,label,button -> client.setScreen(new CirrusMenuScreen(screen))));
             dev.cirrus.client.ui.TopNavBar.attach(screen, dev.cirrus.client.ui.TopNavBar.Tab.MENU, null, Screens.getButtons(screen)::add);
+        });
+
+        final int[] presenceTicks = {0};
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (++presenceTicks[0] < 20) return;
+            presenceTicks[0] = 0;
+            String activeIp = null;
+            if (client.getConnection() != null && !client.hasSingleplayerServer()) {
+                var serverData = client.getCurrentServer();
+                if (serverData != null && serverData.ip != null && !serverData.ip.isBlank()) {
+                    activeIp = serverData.ip;
+                }
+            }
+            dev.cirrus.client.bridge.MapleBridgeClient.reportServer(activeIp);
         });
     }
 }

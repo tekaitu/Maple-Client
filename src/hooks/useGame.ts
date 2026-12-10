@@ -12,6 +12,7 @@ export interface LaunchedInstance {
   loader: LoaderId;
   mode: PlayMode;
   playerName: string | null;
+  serverAddress: string | null;
 }
 
 export interface Game {
@@ -79,6 +80,7 @@ export function useGame(
               loader,
               mode: "microsoft",
               playerName: null,
+              serverAddress: null,
             },
           );
         }
@@ -115,7 +117,8 @@ export function useGame(
 
   useEffect(() => {
     refresh();
-    let unlisten: () => void = () => {};
+    let unlistenExit: () => void = () => {};
+    let unlistenServer: () => void = () => {};
     void api
       .onGameExited((e) => {
         if (!mounted.current) return;
@@ -128,10 +131,24 @@ export function useGame(
         });
       })
       .then((u) => {
-        unlisten = u;
+        unlistenExit = u;
         if (!mounted.current) u();
       });
-    return () => unlisten();
+    if (typeof api.onGameServerChanged === "function") {
+      void api
+        .onGameServerChanged((server) => {
+          if (!mounted.current) return;
+          setLaunched((prev) => (prev ? { ...prev, serverAddress: server } : prev));
+        })
+        .then((u) => {
+          unlistenServer = u;
+          if (!mounted.current) u();
+        });
+    }
+    return () => {
+      unlistenExit();
+      unlistenServer();
+    };
   }, [refresh, readLog]);
 
   const install = useCallback(
@@ -182,6 +199,7 @@ export function useGame(
     setLog("");
     logOffset.current = 0;
     const who = mode === "offline" ? username.trim() : null;
+    const initialServer = server?.trim() || null;
     const launchMeta: LaunchedInstance = {
       instanceId,
       instanceName: instanceName?.trim() || defaultInstanceName(version, loader),
@@ -189,6 +207,7 @@ export function useGame(
       loader,
       mode,
       playerName: who && who.length > 0 ? who : null,
+      serverAddress: initialServer,
     };
     // The server argument is only sent when there is one, so a normal launch keeps its usual call.
     const start = () =>

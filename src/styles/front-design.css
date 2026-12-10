@@ -1709,31 +1709,20 @@ button {
   position: relative;
   overflow: hidden;
   border-radius: 8px;
-  background: #765137;
+  background: var(--surface-soft);
+  display: grid;
+  place-items: center;
   box-shadow: none;
 }
 
-.instance-icon i {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 13px;
-  background: #5e8b52;
-  box-shadow: 0 4px #81a55e;
+.instance-icon--real .inst-icon-minecraft {
+  width: 29px;
+  height: 29px;
 }
 
-.stone-block {
-  background: #747a78;
-}
-
-.stone-block i {
+.instance-icon--real .inst-icon-photo {
+  width: 100%;
   height: 100%;
-  box-shadow: none;
-  background: linear-gradient(
-    135deg,
-    transparent 45%,
-    rgba(255, 255, 255, 0.1) 46% 55%,
-    transparent 56%
-  );
 }
 
 .instances-empty {
@@ -2830,10 +2819,11 @@ button {
   color: var(--maple);
 }
 
-.inst-icon-svg {
-  display: grid;
-  place-items: center;
-  line-height: 0;
+.inst-icon-minecraft {
+  display: block;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 .inst-icon-photo {

@@ -121,6 +121,7 @@ beforeEach(() => {
   });
   mocked.onGameProgress.mockResolvedValue(() => {});
   mocked.onGameExited.mockResolvedValue(() => {});
+  mocked.onGameServerChanged.mockResolvedValue(() => {});
   mocked.onJavaInstallProgress.mockResolvedValue(() => {});
   mocked.onAuthDeviceCode.mockResolvedValue(() => {});
   mocked.getPlaytimeStats.mockResolvedValue({

@@ -129,6 +129,7 @@ const gameStatus = (extra: Partial<GameStatus> = {}): GameStatus => ({
 });
 let gameProgressHandler: ((p: GameProgress) => void) | null = null;
 let gameExitHandler: ((e: GameExit) => void) | null = null;
+let gameServerHandler: ((server: string | null) => void) | null = null;
 
 let progressHandler: ((p: InstallProgress) => void) | null = null;
 
@@ -217,6 +218,7 @@ beforeEach(() => {
   mocked.searchMods.mockResolvedValue({ hits: [], total: 0 });
   gameProgressHandler = null;
   gameExitHandler = null;
+  gameServerHandler = null;
   mocked.gameStatus.mockResolvedValue(gameStatus());
   mocked.onGameProgress.mockImplementation(async (handler) => {
     gameProgressHandler = handler;
@@ -224,6 +226,10 @@ beforeEach(() => {
   });
   mocked.onGameExited.mockImplementation(async (handler) => {
     gameExitHandler = handler;
+    return () => {};
+  });
+  mocked.onGameServerChanged.mockImplementation(async (handler) => {
+    gameServerHandler = handler;
     return () => {};
   });
   mocked.cancelGameInstall.mockResolvedValue(true);
@@ -1161,9 +1167,25 @@ describe("Play", () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]!.textContent).toContain("PvP");
     expect(cards[1]!.textContent).toContain("Building");
+    const firstImg = cards[0]!.querySelector("img");
+    expect(firstImg?.getAttribute("src")).toBe("/assets/minecraft/grass_block.png");
     fireEvent.click(within(cards[0]!).getByRole("button", { name: "Select PvP" }));
     expect(window.localStorage.getItem("unlimited.instance")).toBe("a");
     expect((await screen.findAllByText(/Minecraft 1\.21\.11 · Fabric/)).length).toBeGreaterThan(0);
+  });
+
+  it("uses the player's custom instance photo instead of the default Minecraft texture when set", async () => {
+    window.localStorage.setItem("maple.instanceIcon.custom-1", "data:image/png;base64,CUSTOMDATA");
+    mocked.listInstanceViews.mockResolvedValue([
+      instanceView({ id: "custom-1", name: "Custom Pack", icon: 0, lastPlayed: 1_700_000_000_000 }),
+      instanceView({ id: "default-2", name: "Default Pack", icon: 1, lastPlayed: 1_600_000_000_000 }),
+    ]);
+    render(<App />);
+    await loaded();
+    const recent = await screen.findByRole("region", { name: "Recently played" });
+    const cards = within(recent).getAllByRole("article");
+    expect(cards[0]!.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,CUSTOMDATA");
+    expect(cards[1]!.querySelector("img")?.getAttribute("src")).toBe("/assets/minecraft/diamond_pickaxe.png");
   });
 
   it("sets everything up in one click: downloads the game, then starts it", async () => {
@@ -2776,6 +2798,71 @@ describe("Maple Core settings and unified Maple account", () => {
     });
     // Game still reaches running state despite Discord RPC error.
     expect(await screen.findByRole("button", { name: "Stop Minecraft" })).toBeTruthy();
+  });
+
+  it("swaps Discord Rich Presence to server logo, small Maple icon, and server IP when joining a well-known server", async () => {
+    const pvp = instanceView({ id: "inst-srv", name: "PvP Pack", minecraft: "1.21.11", loader: "fabric" });
+    mocked.authStatus.mockResolvedValue(
+      authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve, accounts: [steve], activeId: steve.id }),
+    );
+    mocked.listInstanceViews.mockResolvedValue([pvp]);
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "accepted" }));
+    mocked.playerAppearance.mockResolvedValue(appearance({ skinHash: "aaa111bbb222" }));
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "latest.log" });
+
+    window.localStorage.setItem("unlimited.instance", pvp.id);
+    window.localStorage.setItem("unlimited.onboarded", "true");
+
+    render(<App />);
+    await loaded();
+    await waitFor(() => expect((playButton() as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(playButton());
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          state: "Instance: PvP Pack",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallImage: `https://crafthead.net/helm/${steve.id}/256.png?v=aaa111bbb222`,
+          smallText: "Steve",
+        }),
+      ),
+    );
+
+    // Live multiplayer connect to a well-known server updates Discord to server logo + small Maple logo + IP.
+    await act(async () => {
+      gameServerHandler?.("play.hypixel.net");
+    });
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Server: play.hypixel.net",
+          largeImage: "https://api.mcstatus.io/v2/icon/mc.hypixel.net",
+          largeText: "Hypixel",
+          smallImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallText: "Maple Client",
+          inGame: true,
+        }),
+      ),
+    );
+
+    // Disconnecting back to menu restores Maple logo + player skin head + instance name.
+    await act(async () => {
+      gameServerHandler?.(null);
+    });
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Instance: PvP Pack",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallImage: `https://crafthead.net/helm/${steve.id}/256.png?v=aaa111bbb222`,
+          smallText: "Steve",
+        }),
+      ),
+    );
   });
 });
 

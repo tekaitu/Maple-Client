@@ -5,17 +5,17 @@
 //! running, every call quietly does nothing and the launcher works as usual.
 //!
 //! Discord's RPC `SET_ACTIVITY` `assets` object supports only two image slots:
-//! `large_image` (Maple Client logo) and `small_image` (the player's rendered
-//! Minecraft skin head, proxied over Discord's `mp:` media proxy). There is
-//! no third image slot in Discord Rich Presence, so the active instance name is
-//! shown in the `state` field (`Instance: <name>`).
+//! - Default / singleplayer / launcher: `large_image` = Maple Client logo,
+//!   `small_image` = player's Minecraft skin head (`small_text` = IGN), `state` = `Instance: <name>`.
+//! - Well-known multiplayer server: `large_image` = server's logo (`large_text` = server name),
+//!   `small_image` = Maple Client logo (`small_text` = "Maple Client"), `state` = `Server: <ip>`.
 
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Primary Maple Client branding image for Discord Rich Presence (`large_image`).
+/// Primary Maple Client branding image for Discord Rich Presence.
 pub const LARGE_IMAGE_KEY: &str = "https://mapleclient.net/apple-touch-icon.png";
 pub const MAPLE_APP_TITLE: &str = "Maple Client";
 pub const COMMUNITY_URL: &str = "https://discord.gg/tWmvXNP7Af";
@@ -39,6 +39,138 @@ const ALLOWED_LOGO_HOSTS: &[&str] = &[
     "mapleclient.net",
     "cdn.mapleclient.net",
 ];
+
+const ALLOWED_SERVER_ICON_HOSTS: &[&str] = &[
+    "api.mcstatus.io",
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WellKnownServer {
+    pub name: &'static str,
+    pub canonical_host: &'static str,
+    pub display_ip: String,
+    pub icon_url: String,
+}
+
+struct KnownServerEntry {
+    name: &'static str,
+    canonical_host: &'static str,
+    domains: &'static [&'static str],
+}
+
+const KNOWN_SERVERS: &[KnownServerEntry] = &[
+    KnownServerEntry { name: "Hypixel", canonical_host: "mc.hypixel.net", domains: &["hypixel.net"] },
+    KnownServerEntry { name: "2b2t", canonical_host: "2b2t.org", domains: &["2b2t.org"] },
+    KnownServerEntry { name: "Minemen Club", canonical_host: "minemen.club", domains: &["minemen.club"] },
+    KnownServerEntry { name: "PvP Legacy", canonical_host: "pvplegacy.net", domains: &["pvplegacy.net"] },
+    KnownServerEntry { name: "Hoplite", canonical_host: "hoplite.gg", domains: &["hoplite.gg"] },
+    KnownServerEntry { name: "DonutSMP", canonical_host: "donutsmp.net", domains: &["donutsmp.net"] },
+    KnownServerEntry { name: "Wynncraft", canonical_host: "play.wynncraft.com", domains: &["wynncraft.com", "wynncraft.net"] },
+    KnownServerEntry { name: "CubeCraft", canonical_host: "play.cubecraft.net", domains: &["cubecraft.net", "cubecraftgames.net"] },
+    KnownServerEntry { name: "MCC Island", canonical_host: "play.mccisland.net", domains: &["mccisland.net"] },
+    KnownServerEntry { name: "MCPvP Club", canonical_host: "mcpvp.club", domains: &["mcpvp.club"] },
+    KnownServerEntry { name: "PikaNetwork", canonical_host: "pika.host", domains: &["pika.host", "pikanetwork.net", "pika-network.net"] },
+    KnownServerEntry { name: "JartexNetwork", canonical_host: "jartexnetwork.com", domains: &["jartexnetwork.com", "jartex.fun"] },
+    KnownServerEntry { name: "GommeHD", canonical_host: "gommehd.net", domains: &["gommehd.net"] },
+    KnownServerEntry { name: "ManaCube", canonical_host: "manacube.com", domains: &["manacube.com"] },
+    KnownServerEntry { name: "Complex Gaming", canonical_host: "hub.mc-complex.com", domains: &["mc-complex.com"] },
+    KnownServerEntry { name: "BedwarsPractice", canonical_host: "bedwarspractice.club", domains: &["bedwarspractice.club"] },
+    KnownServerEntry { name: "Origin Realms", canonical_host: "originrealms.com", domains: &["originrealms.com"] },
+    KnownServerEntry { name: "Mineberry", canonical_host: "mc.mineberry.org", domains: &["mineberry.org"] },
+    KnownServerEntry { name: "Purple Prison", canonical_host: "purpleprison.org", domains: &["purpleprison.org", "purpleprison.net"] },
+    KnownServerEntry { name: "Universocraft", canonical_host: "play.universocraft.com", domains: &["universocraft.com"] },
+    KnownServerEntry { name: "Lunar Network", canonical_host: "lunar.gg", domains: &["lunar.gg"] },
+    KnownServerEntry { name: "TubNet", canonical_host: "tubnet.gg", domains: &["tubnet.gg"] },
+    KnownServerEntry { name: "Stray", canonical_host: "stray.gg", domains: &["stray.gg"] },
+    KnownServerEntry { name: "The Hive", canonical_host: "play.hivemc.com", domains: &["hivemc.com", "hivebedrock.network"] },
+    KnownServerEntry { name: "BlocksMC", canonical_host: "blocksmc.com", domains: &["blocksmc.com", "blockmc.com"] },
+    KnownServerEntry { name: "Minehut", canonical_host: "mc.minehut.com", domains: &["minehut.com", "minehut.gg"] },
+];
+
+/// Normalizes a server address (strips whitespace, trailing DNS dot, and default `:25565` port).
+pub fn normalize_server_address(raw: &str) -> Option<(String, String)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 255 || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    let (raw_host, port) = match trimmed.rsplit_once(':') {
+        Some((h, p)) if !h.is_empty() && !h.contains(':') => {
+            let parsed = p.parse::<u16>().ok()?;
+            if parsed == 0 {
+                return None;
+            }
+            (h, Some(parsed))
+        }
+        Some(_) => return None,
+        None => (trimmed, None),
+    };
+    let host = raw_host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty()
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_')
+    {
+        return None;
+    }
+    let display_ip = match port {
+        Some(p) if p != 25565 => format!("{host}:{p}"),
+        _ => host.clone(),
+    };
+    Some((host, display_ip))
+}
+
+fn host_matches_domain(host: &str, domain: &str) -> bool {
+    host == domain
+        || (host.len() > domain.len()
+            && host.ends_with(domain)
+            && host.as_bytes()[host.len() - domain.len() - 1] == b'.')
+}
+
+/// Resolves a Minecraft server address against the curated well-known server list.
+pub fn lookup_well_known_server(raw: &str) -> Option<WellKnownServer> {
+    let (host, display_ip) = normalize_server_address(raw)?;
+    for entry in KNOWN_SERVERS {
+        if entry.domains.iter().any(|d| host_matches_domain(&host, d)) {
+            return Some(WellKnownServer {
+                name: entry.name,
+                canonical_host: entry.canonical_host,
+                display_ip,
+                icon_url: format!("https://api.mcstatus.io/v2/icon/{}", entry.canonical_host),
+            });
+        }
+    }
+    None
+}
+
+/// Parses a single Minecraft client log line to detect server connection / disconnection transitions.
+/// Returns `Some(Some(ip))` when connecting to a multiplayer server, `Some(None)` when returning
+/// to the menu/closing, or `None` when the line does not change server state.
+pub fn parse_log_server_transition(line: &str) -> Option<Option<String>> {
+    if let Some(idx) = line.find("Connecting to ") {
+        let rest = &line[idx + "Connecting to ".len()..];
+        let mut parts = rest.splitn(2, ',');
+        let raw_host = parts.next().map(str::trim).unwrap_or("");
+        let raw_port = parts.next().map(str::trim).and_then(|p| {
+            let digits: String = p.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u16>().ok()
+        });
+        let candidate = match raw_port {
+            Some(port) if port != 25565 => format!("{raw_host}:{port}"),
+            _ => raw_host.to_string(),
+        };
+        if let Some((_, display_ip)) = normalize_server_address(&candidate) {
+            return Some(Some(display_ip));
+        }
+    }
+    if line.contains("Saving chunks for level")
+        || line.contains("Stopping!")
+        || line.contains("Stopping worker threads")
+        || line.contains("Disconnected from server")
+    {
+        return Some(None);
+    }
+    None
+}
 
 /// Discord application IDs are numeric "snowflakes" of 17 to 20 digits.
 pub fn is_valid_app_id(id: &str) -> bool {
@@ -103,6 +235,20 @@ fn validate_https_url(trimmed: &str, allowed_hosts: &[&str]) -> Option<String> {
     Some(trimmed.to_string())
 }
 
+fn validate_server_icon_url(trimmed: &str) -> Option<String> {
+    let valid = validate_https_url(trimmed, ALLOWED_SERVER_ICON_HOSTS)?;
+    let url = reqwest::Url::parse(&valid).ok()?;
+    let target = url.path().strip_prefix("/v2/icon/")?;
+    if target.is_empty()
+        || !target
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_')
+    {
+        return None;
+    }
+    Some(valid)
+}
+
 fn is_safe_asset_key(trimmed: &str) -> bool {
     trimmed.len() <= 64
         && !trimmed.eq_ignore_ascii_case(LEGACY_CIRRUS_LOGO_KEY)
@@ -111,9 +257,9 @@ fn is_safe_asset_key(trimmed: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// Ensures primary (`large_image`) branding assets are either safe Maple Discord Art Asset keys
-/// or validated HTTPS URLs on Maple Client's own hosts. Rejects `cirrus_logo` and unsafe URLs,
-/// falling back to `LARGE_IMAGE_KEY`.
+/// Ensures primary (`large_image`) assets are safe Maple Discord Art Asset keys,
+/// validated HTTPS URLs on Maple Client's own hosts, or trusted server icon URLs.
+/// Rejects `cirrus_logo` and unsafe URLs, falling back to `LARGE_IMAGE_KEY`.
 pub fn sanitize_image_asset(raw: &str) -> String {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.len() > MAX_URL_CHARS || trimmed.chars().any(char::is_control) {
@@ -126,7 +272,9 @@ pub fn sanitize_image_asset(raw: &str) -> String {
             LARGE_IMAGE_KEY.to_string()
         };
     }
-    validate_https_url(trimmed, ALLOWED_LOGO_HOSTS).unwrap_or_else(|| LARGE_IMAGE_KEY.to_string())
+    validate_https_url(trimmed, ALLOWED_LOGO_HOSTS)
+        .or_else(|| validate_server_icon_url(trimmed))
+        .unwrap_or_else(|| LARGE_IMAGE_KEY.to_string())
 }
 
 /// Ensures secondary (`small_image`) player skin assets are validated HTTPS URLs on trusted
@@ -146,36 +294,57 @@ pub fn sanitize_small_image_asset(raw: &str) -> Option<String> {
     validate_https_url(trimmed, ALLOWED_AVATAR_HOSTS)
 }
 
+/// Ensures secondary (`small_image`) assets allow either a player skin head OR, when `large_image`
+/// is displaying a server logo rather than Maple's logo, Maple's own brand logo on the side.
+pub fn sanitize_small_image_for_large(raw: &str, large_image: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_URL_CHARS || trimmed.chars().any(char::is_control) {
+        return None;
+    }
+    if trimmed.eq_ignore_ascii_case(LEGACY_CIRRUS_LOGO_KEY) {
+        return None;
+    }
+    if large_image != LARGE_IMAGE_KEY {
+        if let Some(logo) = validate_https_url(trimmed, ALLOWED_LOGO_HOSTS) {
+            return Some(logo);
+        }
+    }
+    sanitize_small_image_asset(trimmed)
+}
+
 /// What the interface wants shown on the person's Discord profile.
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Presence {
     /// First line, e.g. "Playing as Steve".
     pub details: String,
-    /// Second line, e.g. "Instance: Survival SMP" (optional).
+    /// Second line, e.g. "Instance: Survival SMP" or "Server: mc.hypixel.net" (optional).
     #[serde(default)]
     pub state: Option<String>,
     /// Unix time in seconds; Discord shows "elapsed" from it (optional).
     #[serde(default)]
     pub started_at: Option<i64>,
-    /// Discord Art Asset key or safe HTTPS URL for the large image (Maple Client logo).
+    /// Discord Art Asset key or safe HTTPS URL for the large image.
     #[serde(default)]
     pub large_image: Option<String>,
-    /// Tooltip text shown when hovering over the large image ("Maple Client").
+    /// Tooltip text shown when hovering over the large image.
     #[serde(default)]
     pub large_text: Option<String>,
-    /// Safe HTTPS skin head URL for the overlapping small image (optional).
+    /// Safe HTTPS URL for the overlapping small image (player skin head, or Maple logo when on a known server).
     #[serde(default)]
     pub small_image: Option<String>,
-    /// Tooltip text shown when hovering over the small image (player IGN, optional).
+    /// Tooltip text shown when hovering over the small image (player IGN or "Maple Client", optional).
     #[serde(default)]
     pub small_text: Option<String>,
+    /// Active multiplayer server IP/host when connected (optional).
+    #[serde(default)]
+    pub server_address: Option<String>,
     /// True when Minecraft is actively running.
     #[serde(default)]
     pub in_game: bool,
 }
 
-/// Resolves player-specific metadata and safe asset fallbacks using authenticated account state.
+/// Resolves player-specific metadata, well-known server artwork, and safe asset fallbacks.
 pub fn normalize_presence(
     raw: &Presence,
     account_uuid: Option<&str>,
@@ -191,6 +360,28 @@ pub fn normalize_presence(
     } else {
         raw.details.trim().to_string()
     };
+
+    let known_server = if raw.in_game {
+        raw.server_address
+            .as_deref()
+            .and_then(lookup_well_known_server)
+    } else {
+        None
+    };
+
+    if let Some(server) = known_server {
+        return Presence {
+            details: clip(&details),
+            state: Some(clip(&format!("Server: {}", server.display_ip))),
+            started_at: raw.started_at,
+            large_image: Some(server.icon_url),
+            large_text: Some(clip(server.name)),
+            small_image: Some(LARGE_IMAGE_KEY.to_string()),
+            small_text: Some(MAPLE_APP_TITLE.to_string()),
+            server_address: Some(server.display_ip),
+            in_game: true,
+        };
+    }
 
     let state = raw
         .state
@@ -214,29 +405,43 @@ pub fn normalize_presence(
         .unwrap_or_else(|| MAPLE_APP_TITLE.to_string());
 
     let small_image = if raw.in_game {
-        let account_head = account_uuid.and_then(|u| skin_head_url(u, cached_skin_hash));
-        match raw.small_image.as_deref().and_then(sanitize_small_image_asset) {
-            Some(img) => Some(if !img.contains("?v=") {
-                account_head.unwrap_or(img)
-            } else {
-                img
-            }),
-            None => account_head,
+        if large_image != LARGE_IMAGE_KEY {
+            // Non-Maple large_image (such as a server logo passed directly) uses small Maple branding instead of player head.
+            raw.small_image
+                .as_deref()
+                .and_then(|s| sanitize_small_image_for_large(s, &large_image))
+                .or_else(|| Some(LARGE_IMAGE_KEY.to_string()))
+        } else {
+            let account_head = account_uuid.and_then(|u| skin_head_url(u, cached_skin_hash));
+            match raw
+                .small_image
+                .as_deref()
+                .and_then(|s| sanitize_small_image_for_large(s, &large_image))
+            {
+                Some(img) => Some(if !img.contains("?v=") {
+                    account_head.unwrap_or(img)
+                } else {
+                    img
+                }),
+                None => account_head,
+            }
         }
     } else {
         None
     };
 
     let small_text = if small_image.is_some() {
-        Some(
+        Some(if large_image != LARGE_IMAGE_KEY {
+            MAPLE_APP_TITLE.to_string()
+        } else {
             raw.small_text
                 .as_deref()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(clip)
                 .or_else(|| clean_ign.map(clip))
-                .unwrap_or_else(|| MAPLE_APP_TITLE.to_string()),
-        )
+                .unwrap_or_else(|| MAPLE_APP_TITLE.to_string())
+        })
     } else {
         None
     };
@@ -249,6 +454,11 @@ pub fn normalize_presence(
         large_text: Some(large_text),
         small_image,
         small_text,
+        server_address: raw
+            .server_address
+            .as_deref()
+            .and_then(normalize_server_address)
+            .map(|(_, ip)| ip),
         in_game: raw.in_game,
     }
 }
@@ -257,6 +467,7 @@ pub fn normalize_presence(
 struct DiscordConnection {
     client: Option<DiscordIpcClient>,
     last_sent: Option<(Presence, Instant)>,
+    desired: Option<(String, Presence)>,
 }
 
 /// Keeps the pipe to Discord open between updates and prevents redundant/rate-limited writes.
@@ -294,7 +505,10 @@ impl BuiltFields {
             .filter(|s| !s.is_empty())
             .map(clip)
             .unwrap_or_else(|| MAPLE_APP_TITLE.to_string());
-        let small_image = p.small_image.as_deref().and_then(sanitize_small_image_asset);
+        let small_image = p
+            .small_image
+            .as_deref()
+            .and_then(|s| sanitize_small_image_for_large(s, &large_image));
         let small_text = small_image.as_ref().map(|_| {
             p.small_text
                 .as_deref()
@@ -353,14 +567,15 @@ fn should_skip_ipc(
     if prev == next {
         return true;
     }
-    // Meaningful transitions (entering/leaving game, switching instances, changing player or skin asset)
+    // Meaningful transitions (entering/leaving game, joining/switching server, changing player or skin asset)
     // bypass the throttle so Discord updates immediately. Rapid launcher page flips are throttled.
     let same_context = prev.in_game == next.in_game
         && prev.state == next.state
         && prev.details == next.details
         && prev.large_image == next.large_image
         && prev.small_image == next.small_image
-        && prev.small_text == next.small_text;
+        && prev.small_text == next.small_text
+        && prev.server_address == next.server_address;
     same_context && now.duration_since(*at) < MIN_UPDATE_INTERVAL
 }
 
@@ -372,12 +587,40 @@ impl DiscordState {
             .lock()
             .map_err(|_| "Discord state is unavailable.".to_string())?;
         let canonical = normalize_presence(p, None, None, None);
+        conn.desired = Some((app_id.to_string(), canonical.clone()));
+        Self::send_locked(&mut conn, app_id, &canonical)
+    }
+
+    /// Returns the most recently requested presence payload (if active and not cleared).
+    pub fn current_desired(&self) -> Option<(String, Presence)> {
+        self.conn
+            .lock()
+            .ok()
+            .and_then(|conn| conn.desired.clone())
+    }
+
+    /// Re-sends the active presence if Discord wasn't connected yet (e.g. while running in background tray).
+    pub fn ensure_connected(&self) -> Result<bool, String> {
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| "Discord state is unavailable.".to_string())?;
+        let Some((app_id, canonical)) = conn.desired.clone() else {
+            return Ok(false);
+        };
+        if conn.client.is_some() {
+            return Ok(true);
+        }
+        Self::send_locked(&mut conn, &app_id, &canonical)
+    }
+
+    fn send_locked(conn: &mut DiscordConnection, app_id: &str, canonical: &Presence) -> Result<bool, String> {
         let now = Instant::now();
-        if should_skip_ipc(conn.last_sent.as_ref(), &canonical, now, conn.client.is_some()) {
+        if should_skip_ipc(conn.last_sent.as_ref(), canonical, now, conn.client.is_some()) {
             return Ok(true);
         }
 
-        let fields = BuiltFields::from_presence(&canonical);
+        let fields = BuiltFields::from_presence(canonical);
         // Two tries: the second one reconnects if Discord was restarted since the last update.
         for _ in 0..2 {
             if conn.client.is_none() {
@@ -390,7 +633,7 @@ impl DiscordState {
             }
             if let Some(client) = conn.client.as_mut() {
                 if client.set_activity(build(&fields)).is_ok() {
-                    conn.last_sent = Some((canonical, Instant::now()));
+                    conn.last_sent = Some((canonical.clone(), Instant::now()));
                     return Ok(true);
                 }
             }
@@ -405,6 +648,7 @@ impl DiscordState {
     /// Removes the status by closing the pipe (Discord clears a status when its app disconnects).
     pub fn clear(&self) {
         if let Ok(mut conn) = self.conn.lock() {
+            conn.desired = None;
             conn.last_sent = None;
             if let Some(mut client) = conn.client.take() {
                 let _ = client.close();
@@ -416,6 +660,20 @@ impl DiscordState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample_base() -> Presence {
+        Presence {
+            details: "Playing as Notch".into(),
+            state: Some("Instance: Custom Survival".into()),
+            started_at: Some(1234),
+            large_image: None,
+            large_text: None,
+            small_image: None,
+            small_text: None,
+            server_address: None,
+            in_game: true,
+        }
+    }
 
     #[test]
     fn app_ids_are_17_to_20_digits() {
@@ -474,7 +732,7 @@ mod tests {
             "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=abcdef123456"
         );
         // Invalid skin hash characters are ignored instead of poisoning the URL.
-        let plain = skin_head_url("069a79f444e94726a5befca90e38aaf5", Some("bad&token=secret")).unwrap();
+        let plain = skin_head_url("069a79f4-44e9-4726-a5be-fca90e38aaf5", Some("bad&token=secret")).unwrap();
         assert_eq!(
             plain,
             "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png"
@@ -490,6 +748,10 @@ mod tests {
             sanitize_image_asset("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png"),
             LARGE_IMAGE_KEY
         );
+        assert_eq!(
+            sanitize_image_asset("https://api.mcstatus.io/v2/icon/mc.hypixel.net"),
+            "https://api.mcstatus.io/v2/icon/mc.hypixel.net"
+        );
 
         assert_eq!(
             sanitize_small_image_asset("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=1234").as_deref(),
@@ -497,6 +759,17 @@ mod tests {
         );
         assert_eq!(sanitize_small_image_asset("cirrus_logo"), None);
         assert_eq!(sanitize_small_image_asset(LARGE_IMAGE_KEY), None);
+        // Maple logo is allowed as small_image specifically when large_image is a server logo.
+        assert_eq!(
+            sanitize_small_image_for_large(
+                LARGE_IMAGE_KEY,
+                "https://api.mcstatus.io/v2/icon/mc.hypixel.net"
+            )
+            .as_deref(),
+            Some(LARGE_IMAGE_KEY)
+        );
+        // But not duplicated when large_image is already Maple logo.
+        assert_eq!(sanitize_small_image_for_large(LARGE_IMAGE_KEY, LARGE_IMAGE_KEY), None);
 
         // Reject HTTP, embedded credentials, sensitive query keys, and untrusted hosts.
         for unsafe_url in [
@@ -506,6 +779,7 @@ mod tests {
             "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?access_token=abc",
             "https://evil.example/avatar.png",
             "https://crafthead.net:8443/helm/abc",
+            "https://api.mcstatus.io/v2/icon/bad/path",
         ] {
             assert_eq!(sanitize_image_asset(unsafe_url), LARGE_IMAGE_KEY, "{unsafe_url}");
             assert_eq!(sanitize_small_image_asset(unsafe_url), None, "{unsafe_url}");
@@ -514,16 +788,7 @@ mod tests {
 
     #[test]
     fn normalize_presence_assigns_maple_logo_large_and_skin_head_small_with_clean_fallback() {
-        let base = Presence {
-            details: "Playing as Notch".into(),
-            state: Some("Instance: Custom Survival".into()),
-            started_at: Some(1234),
-            large_image: None,
-            large_text: None,
-            small_image: None,
-            small_text: None,
-            in_game: true,
-        };
+        let base = sample_base();
         let with_account = normalize_presence(
             &base,
             Some("069a79f444e94726a5befca90e38aaf5"),
@@ -571,6 +836,50 @@ mod tests {
     }
 
     #[test]
+    fn well_known_server_swaps_large_to_server_logo_and_small_to_maple_logo_with_ip() {
+        let base = Presence {
+            server_address: Some("play.hypixel.net:25565".into()),
+            ..sample_base()
+        };
+        let on_hypixel = normalize_presence(
+            &base,
+            Some("069a79f444e94726a5befca90e38aaf5"),
+            Some("Notch"),
+            Some("abc123def456"),
+        );
+        assert_eq!(
+            on_hypixel.large_image.as_deref(),
+            Some("https://api.mcstatus.io/v2/icon/mc.hypixel.net")
+        );
+        assert_eq!(on_hypixel.large_text.as_deref(), Some("Hypixel"));
+        assert_eq!(on_hypixel.small_image.as_deref(), Some(LARGE_IMAGE_KEY));
+        assert_eq!(on_hypixel.small_text.as_deref(), Some("Maple Client"));
+        assert_eq!(on_hypixel.state.as_deref(), Some("Server: play.hypixel.net"));
+        assert_eq!(on_hypixel.details, "Playing as Notch");
+        assert_eq!(on_hypixel.server_address.as_deref(), Some("play.hypixel.net"));
+    }
+
+    #[test]
+    fn log_line_parser_detects_server_connect_and_disconnect() {
+        assert_eq!(
+            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to mc.hypixel.net., 25565"),
+            Some(Some("mc.hypixel.net".to_string()))
+        );
+        assert_eq!(
+            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to 2b2t.org, 25566"),
+            Some(Some("2b2t.org:25566".to_string()))
+        );
+        assert_eq!(
+            parse_log_server_transition("[12:10:00] [Render thread/INFO]: Stopping!"),
+            Some(None)
+        );
+        assert_eq!(
+            parse_log_server_transition("[12:10:00] [Render thread/INFO]: Chat message hello"),
+            None
+        );
+    }
+
+    #[test]
     fn rate_limit_dedups_identical_payloads_and_allows_instance_or_skin_switches() {
         let now = Instant::now();
         let a = normalize_presence(
@@ -582,6 +891,7 @@ mod tests {
                 large_text: Some("Maple Client".into()),
                 small_image: Some("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=111".into()),
                 small_text: Some("Notch".into()),
+                server_address: None,
                 in_game: true,
             },
             None,

@@ -3,6 +3,7 @@ import type { InstanceView } from "../api/types";
 import { PlayPanel } from "../components/PlayPanel";
 import { Button } from "../components/Button";
 import { CustomSelect, FrontIcon, type CustomSelectOption } from "../components/FrontPrimitives";
+import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { gameInstallView } from "../core/installProgress";
 import { recentlyPlayed, requiredJava, sortInstances } from "../core/instances";
 import { formatAgo, readRecent } from "../core/recent";
@@ -253,11 +254,8 @@ export function HomePage({
                       aria-pressed={isSelected}
                       onClick={() => selection.selectInstance(item)}
                     >
-                      <span
-                        className={`instance-icon ${item.loader === "fabric" ? "grass-block" : "stone-block"}`}
-                        aria-hidden="true"
-                      >
-                        <i />
+                      <span className="instance-icon instance-icon--real" aria-hidden="true">
+                        <InstanceIconBadge icon={item.icon} instanceId={item.id} size={37} />
                       </span>
                       <span>
                         <strong>{item.name}</strong>

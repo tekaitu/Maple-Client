@@ -39,6 +39,7 @@ pub const INSTALL_PROGRESS_EVENT: &str = "java-install-progress";
 /// Progress of the Minecraft download, and the end of a game session.
 pub const GAME_PROGRESS_EVENT: &str = "game-install-progress";
 pub const GAME_EXITED_EVENT: &str = "game-exited";
+pub const GAME_SERVER_EVENT: &str = "game-server-changed";
 
 /// Event that carries the Microsoft sign-in code to show.
 pub const AUTH_CODE_EVENT: &str = "auth-device-code";
@@ -48,6 +49,21 @@ pub const AUTH_CODE_EVENT: &str = "auth-device-code";
 struct AuthState {
     session: Mutex<Option<auth::Session>>,
     cancel: Mutex<Option<Arc<AtomicBool>>>,
+}
+
+/// Controls background tray persistence vs explicit app termination.
+#[derive(Default)]
+struct AppLifecycleState {
+    quitting: AtomicBool,
+}
+
+/// Tracks the last Discord status requested by the UI plus active multiplayer server state
+/// so Discord Rich Presence stays accurate and connected even while the window is hidden.
+#[derive(Default)]
+struct DiscordRuntimeState {
+    enabled: AtomicBool,
+    last_ui_presence: Mutex<Option<discord::Presence>>,
+    active_server: Mutex<Option<String>>,
 }
 
 /// The Minecraft download that is running, and the game process, if any.
@@ -1589,7 +1605,14 @@ async fn launch_game(
         *slot = Some(instance_dir.clone());
     }
 
-    // Start ephemeral loopback IPC bridge for Maple Core runtime identity/cosmetics.
+    let initial_server = launch_options
+        .quick_play
+        .as_deref()
+        .and_then(discord::normalize_server_address)
+        .map(|(_, ip)| ip);
+    update_active_server(&app, initial_server);
+
+    // Start ephemeral loopback IPC bridge for Maple Core runtime identity/cosmetics and live server state.
     // Tokens are passed strictly through child process env vars and never written to launch logs.
     bridge_state.stop_active();
     let (maple_session_opt, maple_access) = match maple.session.lock() {
@@ -1598,7 +1621,16 @@ async fn launch_game(
     };
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
-    let bridge_env = match bridge::start(mod_payload, maple_auth::api_base(), maple_access) {
+    let bridge_app = app.clone();
+    let server_cb: bridge::ServerUpdateCallback = Arc::new(move |next_server| {
+        update_active_server(&bridge_app, next_server);
+    });
+    let bridge_env = match bridge::start_with_server_callback(
+        mod_payload,
+        maple_auth::api_base(),
+        maple_access,
+        Some(server_cb),
+    ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
             if let Ok(mut slot) = bridge_state.0.lock() {
@@ -1629,6 +1661,7 @@ async fn launch_game(
         Ok(c) => c,
         Err(e) => {
             bridge_state.stop_active();
+            update_active_server(&app, None);
             return refuse(&format!("Minecraft could not be started: {e}"));
         }
     };
@@ -1643,44 +1676,54 @@ async fn launch_game(
         instance::touch(&root, &cfg.id, now);
     }
 
-    // Report when the game closes, record playtime, and shut down the loopback bridge.
+    // Report when the game closes, record playtime, watch latest.log for server changes, and shut down the bridge.
     let handle = app.clone();
     let slot = state.child.clone();
     let stopped = state.stopped.clone();
     let log_text = log_path.display().to_string();
+    let mc_latest_log = spec.cwd.join("logs").join("latest.log");
     let stats_root = root.clone();
     let played_id = instance_cfg.as_ref().map(|c| c.id.clone());
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_millis(700));
-        let finished = match slot.lock() {
-            Ok(mut guard) => match guard.as_mut() {
-                Some(child) => match child.try_wait() {
-                    Ok(Some(status)) => Some(status.code()),
-                    Ok(None) => None,
-                    Err(_) => Some(None),
+    std::thread::spawn(move || {
+        let mut mc_log_offset: u64 = std::fs::metadata(&mc_latest_log).map(|m| m.len()).unwrap_or(0);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            for line in read_appended_log_lines(&mc_latest_log, &mut mc_log_offset) {
+                if let Some(next_server) = discord::parse_log_server_transition(&line) {
+                    update_active_server(&handle, next_server);
+                }
+            }
+            let finished = match slot.lock() {
+                Ok(mut guard) => match guard.as_mut() {
+                    Some(child) => match child.try_wait() {
+                        Ok(Some(status)) => Some(status.code()),
+                        Ok(None) => None,
+                        Err(_) => Some(None),
+                    },
+                    None => Some(None), // stopped from the app
                 },
-                None => Some(None), // stopped from the app
-            },
-            Err(_) => Some(None),
-        };
-        if let Some(code) = finished {
-            if let Ok(mut guard) = slot.lock() {
-                *guard = None;
+                Err(_) => Some(None),
+            };
+            if let Some(code) = finished {
+                if let Ok(mut guard) = slot.lock() {
+                    *guard = None;
+                }
+                if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
+                    bs.stop_active();
+                }
+                update_active_server(&handle, None);
+                let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
+                instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
+                let was_stopped = stopped.load(Ordering::SeqCst);
+                let crash = (!was_stopped && code != Some(0)).then(|| {
+                    crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
+                });
+                let _ = handle.emit(
+                    GAME_EXITED_EVENT,
+                    GameExit { code, log_path: log_text, stopped: was_stopped, crash },
+                );
+                return;
             }
-            if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
-                bs.stop_active();
-            }
-            let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
-            instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
-            let was_stopped = stopped.load(Ordering::SeqCst);
-            let crash = (!was_stopped && code != Some(0)).then(|| {
-                crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
-            });
-            let _ = handle.emit(
-                GAME_EXITED_EVENT,
-                GameExit { code, log_path: log_text, stopped: was_stopped, crash },
-            );
-            return;
         }
     });
 
@@ -1764,6 +1807,9 @@ fn open_instance_folder(app: AppHandle, id: String) -> Result<(), String> {
 
 #[tauri::command]
 fn quit_app(app: AppHandle) {
+    if let Some(life) = app.try_state::<AppLifecycleState>() {
+        life.quitting.store(true, Ordering::SeqCst);
+    }
     if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
         discord_state.clear();
     }
@@ -2116,43 +2162,147 @@ fn remove_resource_pack(
     packs::remove(&dir, &file_name)
 }
 
+fn read_appended_log_lines(path: &std::path::Path, offset: &mut u64) -> Vec<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(meta) = file.metadata() else {
+        return Vec::new();
+    };
+    let len = meta.len();
+    if len < *offset {
+        *offset = 0;
+    }
+    if len == *offset {
+        return Vec::new();
+    }
+    if file.seek(SeekFrom::Start(*offset)).is_err() {
+        return Vec::new();
+    }
+    let to_read = (len - *offset).min(128 * 1024) as usize;
+    let mut buf = vec![0u8; to_read];
+    let Ok(n) = file.read(&mut buf) else {
+        return Vec::new();
+    };
+    *offset += n as u64;
+    String::from_utf8_lossy(&buf[..n])
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+fn resolve_discord_presence(
+    app: &AppHandle,
+    presence: &discord::Presence,
+) -> discord::Presence {
+    let account = app.try_state::<AuthState>().and_then(|auth| {
+        auth.session
+            .lock()
+            .ok()
+            .and_then(|s| s.as_ref().map(|x| (x.profile.id.clone(), x.profile.name.clone())))
+    });
+    let cached_skin_hash = account.as_ref().and_then(|(id, name)| {
+        app.try_state::<AppearanceCache>().and_then(|cache| {
+            cache.0.lock().ok().and_then(|map| {
+                map.get(&id.trim().to_ascii_lowercase())
+                    .or_else(|| map.get(&name.trim().to_ascii_lowercase()))
+                    .and_then(|(_, appearance)| appearance.skin_hash.clone())
+            })
+        })
+    });
+    let active_server = app.try_state::<DiscordRuntimeState>().and_then(|rt| {
+        rt.active_server
+            .lock()
+            .ok()
+            .and_then(|g| g.clone())
+    });
+    let mut effective = presence.clone();
+    if effective.in_game && effective.server_address.is_none() {
+        effective.server_address = active_server;
+    }
+    discord::normalize_presence(
+        &effective,
+        account.as_ref().map(|(id, _)| id.as_str()),
+        account.as_ref().map(|(_, name)| name.as_str()),
+        cached_skin_hash.as_deref(),
+    )
+}
+
+fn sync_discord_background(app: &AppHandle) {
+    let Some(app_id) = discord::builtin_app_id() else { return };
+    let Some(rt) = app.try_state::<DiscordRuntimeState>() else { return };
+    if !rt.enabled.load(Ordering::SeqCst) {
+        return;
+    }
+    let Some(base) = rt.last_ui_presence.lock().ok().and_then(|g| g.clone()) else {
+        return;
+    };
+    let resolved = resolve_discord_presence(app, &base);
+    if let Some(state) = app.try_state::<discord::DiscordState>() {
+        let _ = state.set(app_id, &resolved);
+    }
+}
+
+fn update_active_server(app: &AppHandle, next_server: Option<String>) {
+    let changed = if let Some(rt) = app.try_state::<DiscordRuntimeState>() {
+        let mut did_change = false;
+        if let Ok(mut guard) = rt.active_server.lock() {
+            if *guard != next_server {
+                *guard = next_server.clone();
+                did_change = true;
+            }
+        }
+        if did_change {
+            if let Ok(mut last) = rt.last_ui_presence.lock() {
+                if let Some(p) = last.as_mut() {
+                    if p.in_game {
+                        p.server_address = next_server.clone();
+                    }
+                }
+            }
+        }
+        did_change
+    } else {
+        false
+    };
+    if changed {
+        let _ = app.emit(GAME_SERVER_EVENT, next_server);
+        sync_discord_background(app);
+    }
+}
+
 /// Show (or update) the Discord status. Returns "shown", "notConfigured" (this
 /// build has no Discord application ID) or "discordClosed" (Discord is not running).
 #[tauri::command]
 async fn discord_set_presence(
+    app: AppHandle,
     state: State<'_, discord::DiscordState>,
-    auth: State<'_, AuthState>,
-    cache: State<'_, AppearanceCache>,
+    runtime: State<'_, DiscordRuntimeState>,
     presence: discord::Presence,
 ) -> Result<String, String> {
     let Some(app_id) = discord::builtin_app_id() else {
         return Ok("notConfigured".to_string());
     };
-    let account = auth
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.as_ref().map(|x| (x.profile.id.clone(), x.profile.name.clone())));
-    let cached_skin_hash = account.as_ref().and_then(|(id, name)| {
-        cache.0.lock().ok().and_then(|map| {
-            map.get(&id.trim().to_ascii_lowercase())
-                .or_else(|| map.get(&name.trim().to_ascii_lowercase()))
-                .and_then(|(_, appearance)| appearance.skin_hash.clone())
-        })
-    });
-    let resolved = discord::normalize_presence(
-        &presence,
-        account.as_ref().map(|(id, _)| id.as_str()),
-        account.as_ref().map(|(_, name)| name.as_str()),
-        cached_skin_hash.as_deref(),
-    );
+    runtime.enabled.store(true, Ordering::SeqCst);
+    if let Ok(mut guard) = runtime.last_ui_presence.lock() {
+        *guard = Some(presence.clone());
+    }
+    let resolved = resolve_discord_presence(&app, &presence);
     let shown = state.set(app_id, &resolved)?;
     Ok(if shown { "shown".to_string() } else { "discordClosed".to_string() })
 }
 
 /// Remove the Discord status (the person switched it off).
 #[tauri::command]
-fn discord_clear_presence(state: State<'_, discord::DiscordState>) {
+fn discord_clear_presence(
+    state: State<'_, discord::DiscordState>,
+    runtime: State<'_, DiscordRuntimeState>,
+) {
+    runtime.enabled.store(false, Ordering::SeqCst);
+    if let Ok(mut guard) = runtime.last_ui_presence.lock() {
+        *guard = None;
+    }
     state.clear();
 }
 
@@ -2523,15 +2673,136 @@ pub fn run() {
         .manage(bridge::BridgeState::default())
         .manage(AppearanceCache::default())
         .manage(GameState::default())
+        .manage(AppLifecycleState::default())
         .manage(discord::DiscordState::default())
+        .manage(DiscordRuntimeState::default())
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    let quitting = window
+                        .app_handle()
+                        .try_state::<AppLifecycleState>()
+                        .map(|s| s.quitting.load(Ordering::SeqCst))
+                        .unwrap_or(false);
+                    if !quitting {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
         .setup(|app| {
-            let handle = app.handle();
+            let handle = app.handle().clone();
             if let (Ok(data_dir), Ok(config_dir)) =
                 (handle.path().app_data_dir(), handle.path().app_config_dir())
             {
                 let game_dir = data_dir.join("game");
                 let _ = migration::migrate_legacy_layout(&data_dir, &config_dir, &game_dir);
             }
+
+            let show_item = tauri::menu::MenuItem::with_id(
+                app,
+                "tray_show",
+                "Show Maple Client",
+                true,
+                None::<&str>,
+            )?;
+            let stop_item = tauri::menu::MenuItem::with_id(
+                app,
+                "tray_stop",
+                "Stop Minecraft",
+                true,
+                None::<&str>,
+            )?;
+            let sep = tauri::menu::PredefinedMenuItem::separator(app)?;
+            let quit_item = tauri::menu::MenuItem::with_id(
+                app,
+                "tray_quit",
+                "Quit Maple Client",
+                true,
+                None::<&str>,
+            )?;
+            let tray_menu =
+                tauri::menu::Menu::with_items(app, &[&show_item, &stop_item, &sep, &quit_item])?;
+
+            let mut tray_builder = tauri::tray::TrayIconBuilder::with_id("maple-tray")
+                .menu(&tray_menu)
+                .tooltip("Maple Client — Running in background")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "tray_show" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "tray_stop" => {
+                        if let Some(gs) = app.try_state::<GameState>() {
+                            gs.stopped.store(true, Ordering::SeqCst);
+                            if let Ok(mut slot) = gs.child.lock() {
+                                if let Some(child) = slot.as_mut() {
+                                    let _ = child.kill();
+                                }
+                            }
+                        }
+                        if let Some(bs) = app.try_state::<bridge::BridgeState>() {
+                            bs.stop_active();
+                        }
+                    }
+                    "tray_quit" => {
+                        if let Some(life) = app.try_state::<AppLifecycleState>() {
+                            life.quitting.store(true, Ordering::SeqCst);
+                        }
+                        if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
+                            discord_state.clear();
+                        }
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let tauri::tray::TrayIconEvent::Click {
+                        button: tauri::tray::MouseButton::Left,
+                        button_state: tauri::tray::MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            tray_builder.build(app)?;
+
+            // Background Discord Rich Presence keep-alive so presence reconnects if Discord starts later.
+            let bg_handle = handle.clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(15));
+                let quitting = bg_handle
+                    .try_state::<AppLifecycleState>()
+                    .map(|s| s.quitting.load(Ordering::SeqCst))
+                    .unwrap_or(false);
+                if quitting {
+                    break;
+                }
+                let enabled = bg_handle
+                    .try_state::<DiscordRuntimeState>()
+                    .map(|s| s.enabled.load(Ordering::SeqCst))
+                    .unwrap_or(false);
+                if enabled {
+                    if let Some(ds) = bg_handle.try_state::<discord::DiscordState>() {
+                        let _ = ds.ensure_connected();
+                    }
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -2638,12 +2909,22 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building Maple Client")
-        .run(|app_handle, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app_handle, event| match event {
+            tauri::RunEvent::ExitRequested { api, .. } => {
+                let quitting = app_handle
+                    .try_state::<AppLifecycleState>()
+                    .map(|s| s.quitting.load(Ordering::SeqCst))
+                    .unwrap_or(false);
+                if !quitting {
+                    api.prevent_exit();
+                }
+            }
+            tauri::RunEvent::Exit => {
                 if let Some(discord_state) = app_handle.try_state::<discord::DiscordState>() {
                     discord_state.clear();
                 }
             }
+            _ => {}
         });
 }
 

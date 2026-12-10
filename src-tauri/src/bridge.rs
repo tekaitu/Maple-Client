@@ -7,6 +7,7 @@
 //!   `MAPLE_BRIDGE_TOKEN`), never command-line arguments and never written to launch logs.
 //! * Automatically stops when the game session ends or the user clicks Stop.
 
+use crate::discord;
 use crate::maple_auth::{self, ModIdentityPayload};
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -18,6 +19,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const MAX_REQUEST_BYTES: usize = 32 * 1024;
+pub type ServerUpdateCallback = Arc<dyn Fn(Option<String>) + Send + Sync>;
 
 pub struct BridgeHandle {
     pub url: String,
@@ -111,12 +113,19 @@ struct VerifiedLookupBody {
     uuids: Vec<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ServerUpdateBody {
+    server_address: Option<String>,
+}
+
 fn handle_client(
     mut stream: TcpStream,
     expected_token: &str,
     payload: &Arc<RwLock<ModIdentityPayload>>,
     backend_base: &str,
     backend_access_token: Option<&str>,
+    on_server_update: Option<&ServerUpdateCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -212,6 +221,24 @@ fn handle_client(
             let out = serde_json::json!({ "verifiedUuids": verified }).to_string();
             write_response(&mut stream, "200 OK", &out);
         }
+        ("POST", "/v1/server") => {
+            let req: ServerUpdateBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let normalized = req
+                .server_address
+                .as_deref()
+                .and_then(discord::normalize_server_address)
+                .map(|(_, display_ip)| display_ip);
+            if let Some(cb) = on_server_update {
+                cb(normalized);
+            }
+            write_response(&mut stream, "200 OK", r#"{"ok":true}"#);
+        }
         _ => write_response(&mut stream, "404 Not Found", r#"{"error":"not_found"}"#),
     }
 }
@@ -220,6 +247,15 @@ pub fn start(
     initial_payload: ModIdentityPayload,
     backend_base: String,
     backend_access_token: Option<String>,
+) -> Result<BridgeHandle, String> {
+    start_with_server_callback(initial_payload, backend_base, backend_access_token, None)
+}
+
+pub fn start_with_server_callback(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    backend_access_token: Option<String>,
+    on_server_update: Option<ServerUpdateCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -248,6 +284,7 @@ pub fn start(
                         &payload_ref,
                         &backend_base,
                         backend_access_token.as_deref(),
+                        on_server_update.as_ref(),
                     );
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {

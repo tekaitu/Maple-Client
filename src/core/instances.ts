@@ -227,14 +227,14 @@ export function summarizePlaytime(
 }
 
 export const INSTANCE_ICONS = [
-  { label: "Grass block", glyph: "⛰" },
-  { label: "Pickaxe", glyph: "⛏" },
-  { label: "Sword", glyph: "⚔" },
-  { label: "Compass", glyph: "✦" },
-  { label: "Apple", glyph: "●" },
-  { label: "Ender pearl", glyph: "◈" },
-  { label: "Diamond", glyph: "◆" },
-  { label: "Creeper", glyph: "▚" },
+  { label: "Grass block", glyph: "⛰", texture: "/assets/minecraft/grass_block.png" },
+  { label: "Pickaxe", glyph: "⛏", texture: "/assets/minecraft/diamond_pickaxe.png" },
+  { label: "Sword", glyph: "⚔", texture: "/assets/minecraft/diamond_sword.png" },
+  { label: "Compass", glyph: "✦", texture: "/assets/minecraft/compass.png" },
+  { label: "Apple", glyph: "●", texture: "/assets/minecraft/golden_apple.png" },
+  { label: "Ender pearl", glyph: "◈", texture: "/assets/minecraft/ender_pearl.png" },
+  { label: "Diamond", glyph: "◆", texture: "/assets/minecraft/diamond.png" },
+  { label: "Creeper", glyph: "▚", texture: "/assets/minecraft/creeper_face.png" },
 ] as const;
 
 export function iconLabel(icon: number): string {
@@ -243,6 +243,10 @@ export function iconLabel(icon: number): string {
 
 export function iconGlyph(icon: number): string {
   return INSTANCE_ICONS[Math.abs(icon) % INSTANCE_ICONS.length].glyph;
+}
+
+export function iconTexture(icon: number): string {
+  return INSTANCE_ICONS[Math.abs(icon) % INSTANCE_ICONS.length].texture;
 }
 
 /** Which Java a Minecraft version needs, used where no install marker exists yet. */

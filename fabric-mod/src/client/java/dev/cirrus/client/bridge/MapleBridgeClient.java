@@ -173,6 +173,34 @@ public final class MapleBridgeClient {
         });
     }
 
+    private static volatile String lastReportedServer = "";
+
+    public static void reportServer(String rawServerAddress) {
+        if (bridgeUrl == null || bridgeToken == null || http == null || executor == null) return;
+        String clean = rawServerAddress == null ? "" : rawServerAddress.trim();
+        if (clean.equals(lastReportedServer)) return;
+        lastReportedServer = clean;
+        executor.execute(() -> {
+            try {
+                JsonObject payload = new JsonObject();
+                if (clean.isEmpty()) {
+                    payload.add("serverAddress", com.google.gson.JsonNull.INSTANCE);
+                } else {
+                    payload.addProperty("serverAddress", clean);
+                }
+                HttpRequest req = HttpRequest.newBuilder(URI.create(bridgeUrl + "/v1/server"))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Authorization", "Bearer " + bridgeToken)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                    .build();
+                http.send(req, HttpResponse.BodyHandlers.discarding());
+            } catch (Exception ignored) {
+                // Non-critical presence update; launcher log watcher also tracks connections.
+            }
+        });
+    }
+
     private static String normalizeUuid(UUID uuid) {
         return normalizeUuid(uuid.toString());
     }

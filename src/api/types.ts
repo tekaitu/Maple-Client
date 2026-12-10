@@ -528,6 +528,8 @@ export interface DiscordPresence {
   smallImage?: string | null;
   /** Hover tooltip for the small image. */
   smallText?: string | null;
+  /** Active multiplayer server IP/host when connected. */
+  serverAddress?: string | null;
   /** True while Minecraft is running. */
   inGame?: boolean;
 }

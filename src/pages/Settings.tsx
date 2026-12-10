@@ -1152,7 +1152,7 @@ function SettingsForm({
         title="Discord Rich Presence"
         tone="blue"
         icon={<BrandIcon name="discord" />}
-        description="What your Discord profile shows while the launcher is open."
+        description="Shows your Maple Client status on Discord and keeps it live from the system tray while playing."
       >
         <div className="discord-status">
           <span className={`dot ${discordAvailable ? "dot-on" : ""}`} aria-hidden="true" />
@@ -1166,8 +1166,8 @@ function SettingsForm({
             </strong>
             <span className="muted small">
               {discordAvailable
-                ? "Maple connects to the Discord client on this PC. No second presence service is used."
-                : "Open Discord Desktop and Maple will connect on its own. Nothing is left showing when it is closed."}
+                ? "Maple runs in the system tray when closed so your Discord status stays live until you quit."
+                : "Open Discord Desktop and Maple will connect automatically from the background tray."}
             </span>
           </div>
           <Badge tone={discordAvailable ? "good" : "neutral"}>{discordAvailable ? "Connected" : "Offline"}</Badge>
@@ -1176,7 +1176,7 @@ function SettingsForm({
           <label className="switch-row">
             <span>
               <strong>Show what I&apos;m playing on Discord</strong>
-              <span className="muted small"> Your Discord status shows Maple Client and the version you play.</span>
+              <span className="muted small"> Displays your skin head and instance, or server artwork and IP when playing on major servers.</span>
             </span>
             <input type="checkbox" role="switch" aria-label="Discord Presence" checked={discord.enabled} onChange={discord.onToggle} />
           </label>

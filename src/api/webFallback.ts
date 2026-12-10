@@ -889,6 +889,8 @@ export const webFallback = {
     };
   },
 
+  onGameServerChanged: async (_handler: (server: string | null) => void): Promise<() => void> => () => {},
+
   serverStatus: async (address: string): Promise<ServerStatus> => ({
     address,
     online: false,

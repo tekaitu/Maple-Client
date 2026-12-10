@@ -82,6 +82,7 @@ async function call<T>(command: string, args?: Record<string, unknown>, fallback
 export const AUTH_CODE_EVENT = "auth-device-code";
 export const GAME_PROGRESS_EVENT = "game-install-progress";
 export const GAME_EXITED_EVENT = "game-exited";
+export const GAME_SERVER_EVENT = "game-server-changed";
 export const JAVA_INSTALL_PROGRESS_EVENT = "java-install-progress";
 
 export const api = {
@@ -406,6 +407,10 @@ export const api = {
   onGameExited: async (handler: (e: GameExit) => void): Promise<() => void> => {
     if (!insideTauri()) return webFallback.onGameExited(handler);
     return listen<GameExit>(GAME_EXITED_EVENT, (event) => handler(event.payload));
+  },
+  onGameServerChanged: async (handler: (serverAddress: string | null) => void): Promise<() => void> => {
+    if (!insideTauri()) return webFallback.onGameServerChanged(handler);
+    return listen<string | null>(GAME_SERVER_EVENT, (event) => handler(event.payload));
   },
   /** Resolves to "shown", "notConfigured" or "discordClosed". */
   discordSetPresence: (presence: DiscordPresence) =>

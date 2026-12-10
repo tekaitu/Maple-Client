@@ -266,6 +266,7 @@ export default function App() {
     instanceName: activeInstanceName,
     playerName: activePlayerName,
     playerUuid: activePlayerUuid,
+    serverAddress: launched?.serverAddress ?? null,
   });
 
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;

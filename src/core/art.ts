@@ -1,44 +1,8 @@
 /**
  * Official Minecraft website artwork per version family (sourced from minecraft.net),
- * paired with lightweight inline SVG biome fallbacks if an asset fails to load.
+ * falling back to an authentic bundled Minecraft texture if a key art asset fails to load.
  */
-
-interface BiomePalette {
-  skyTop: string;
-  skyBottom: string;
-  sun: string;
-  farHill: string;
-  midHill: string;
-  nearHill: string;
-  accent: string;
-}
-
-function makeBiomeSvg(p: BiomePalette, seed: number): string {
-  const shift = (seed % 5) * 14;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="0.2" y2="1">` +
-    `<stop offset="0%" stop-color="${p.skyTop}"/><stop offset="100%" stop-color="${p.skyBottom}"/></linearGradient></defs>` +
-    `<rect width="640" height="360" fill="url(#g)"/>` +
-    `<rect x="${470 - shift}" y="54" width="52" height="52" rx="4" fill="${p.sun}" opacity="0.92"/>` +
-    `<rect x="${90 + shift}" y="68" width="96" height="22" fill="#ffffff" opacity="0.14"/>` +
-    `<rect x="${112 + shift}" y="52" width="52" height="16" fill="#ffffff" opacity="0.14"/>` +
-    `<rect x="${280 - shift}" y="96" width="84" height="18" fill="#ffffff" opacity="0.1"/>` +
-    `<polygon points="0,360 0,210 ${160 + shift},142 ${350 + shift},230 520,156 640,206 640,360" fill="${p.farHill}"/>` +
-    `<polygon points="0,360 0,262 ${195 - shift},204 ${390},272 ${545 + shift},216 640,254 640,360" fill="${p.midHill}"/>` +
-    `<polygon points="0,360 0,302 180,264 380,308 560,266 640,294 640,360" fill="${p.nearHill}"/>` +
-    `<rect x="${440 - shift}" y="198" width="12" height="58" fill="#4f3322"/>` +
-    `<polygon points="${446 - shift},138 ${406 - shift},210 ${486 - shift},210" fill="${p.accent}"/>` +
-    `<rect x="${126 + shift}" y="228" width="10" height="44" fill="#4f3322"/>` +
-    `<polygon points="${131 + shift},180 ${98 + shift},238 ${164 + shift},238" fill="${p.accent}" opacity="0.9"/>` +
-    `</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-export const FALLBACK_SVG_ART = makeBiomeSvg(
-  { skyTop: "#252926", skyBottom: "#3d443d", sun: "#d99b52", farHill: "#313731", midHill: "#262b26", nearHill: "#1b1f1b", accent: "#71927c" },
-  9,
-);
+export const FALLBACK_SVG_ART = "/assets/minecraft/grass_block.png";
 
 /** Key art Maple uses from official Minecraft updates. `full` is for banners, `card` is for version cards. */
 export const ART = {

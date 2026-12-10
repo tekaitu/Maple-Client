@@ -100,6 +100,7 @@ export function createApiMock(): MockApi {
     openUpdatePage: vi.fn(),
     onGameProgress: vi.fn(),
     onGameExited: vi.fn(),
+    onGameServerChanged: vi.fn(),
     discordSetPresence: vi.fn(),
     discordClearPresence: vi.fn(),
     discordAvailable: vi.fn(),

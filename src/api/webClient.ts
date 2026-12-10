@@ -1317,6 +1317,10 @@ export const webApi = {
     return () => gameExitListeners.delete(handler);
   },
 
+  onGameServerChanged: async (_handler: (serverAddress: string | null) => void): Promise<() => void> => {
+    return () => {};
+  },
+
   discordSetPresence: async (_presence: DiscordPresence): Promise<string> => "notConfigured",
   discordClearPresence: async (): Promise<void> => {},
   discordAvailable: async (): Promise<boolean> => false,

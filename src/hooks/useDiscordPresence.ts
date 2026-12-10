@@ -13,6 +13,7 @@ interface Options {
   instanceName?: string | null;
   playerName?: string | null;
   playerUuid?: string | null;
+  serverAddress?: string | null;
 }
 
 const IDLE_DEBOUNCE_MS = 250;
@@ -30,6 +31,7 @@ export function useDiscordPresence({
   instanceName = null,
   playerName = null,
   playerUuid = null,
+  serverAddress = null,
 }: Options): void {
   const openedAt = useRef(Math.floor(Date.now() / 1000));
   const gameStartedAt = useRef<number | null>(null);
@@ -96,6 +98,7 @@ export function useDiscordPresence({
       playerName,
       playerUuid,
       skinHash,
+      serverAddress,
       startedAt: gameStartedAt.current ?? openedAt.current,
     });
     const nextKey = presenceKey(presence);
@@ -115,5 +118,5 @@ export function useDiscordPresence({
 
     const timer = window.setTimeout(send, IDLE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, page, running, version, loader, instanceName, playerName, playerUuid, skinHash]);
+  }, [enabled, page, running, version, loader, instanceName, playerName, playerUuid, skinHash, serverAddress]);
 }
