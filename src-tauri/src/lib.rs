@@ -28,7 +28,7 @@ use serde::Serialize;
 use auth::SecretStore;
 use maple_auth::MapleSecretStore;
 use settings::{FieldError, LoadStatus, Settings};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
