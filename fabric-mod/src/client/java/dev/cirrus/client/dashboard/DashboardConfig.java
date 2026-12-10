@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Immutable snapshot of everything the Cirrus dashboard controls in the client. Built only by {@link DashboardParser}, so every
+ * Immutable snapshot of everything the Maple dashboard controls in the client. Built only by {@link DashboardParser}, so every
  * instance has already been validated and size-limited. Nothing in here is hardcoded promotional content: with no dashboard
  * data every list is empty and the client simply shows no promotions.
  *
@@ -30,7 +30,7 @@ public record DashboardConfig(
     /** The Store button. {@code url} is https or empty when no store is set up (the button is then disabled). */
     public record Store(String label, String url, boolean enabled) { }
 
-    /** An official Cirrus partner server. {@code address} is host[:port]; {@code iconUrl} is an optional logo (https PNG/JPEG). */
+    /** An official Maple partner server. {@code address} is host[:port]; {@code iconUrl} is an optional logo (https PNG/JPEG). */
     public record Partner(String id, String name, String address, String tagline, int color, String iconUrl, int order) { }
 
     /** Which partner is currently advertised and whether it gets a START button. {@code partnerId} must name a listed partner. */

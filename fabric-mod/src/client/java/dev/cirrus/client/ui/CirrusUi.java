@@ -16,7 +16,7 @@ import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
-/** Shared Cirrus surfaces, typography and brand drawing. Everything is drawn once, back to front, by the owning screen. */
+/** Shared Maple surfaces, typography and brand drawing. Everything is drawn once, back to front, by the owning screen. */
 public final class CirrusUi {
     private static final Identifier UI_FONT = Identifier.fromNamespaceAndPath("cirrus_fabric", "ui");
     private static final Identifier UI_SMALL = Identifier.fromNamespaceAndPath("cirrus_fabric", "ui_small");

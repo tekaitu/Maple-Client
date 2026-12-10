@@ -14,7 +14,7 @@ public enum ModCategory {
     SOCIAL("Social", Icons.MULTIPLAYER);
 
     public final String label;
-    /** Index into the Cirrus glyph sheet. */
+    /** Index into the Maple glyph sheet. */
     public final int glyph;
     ModCategory(String label, int glyph) { this.label = label; this.glyph = glyph; }
 }

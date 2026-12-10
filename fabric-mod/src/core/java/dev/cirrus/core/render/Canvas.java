@@ -3,8 +3,8 @@ package dev.cirrus.core.render;
 import dev.cirrus.core.text.TextStyle;
 
 /**
- * Cirrus' rendering abstraction. Core draws every Cirrus surface through this interface and never touches Minecraft, OpenGL or a
- * windowing library. Each Minecraft version provides one implementation on top of that version's own GUI pipeline, so Cirrus
+ * Maple' rendering abstraction. Core draws every Maple surface through this interface and never touches Minecraft, OpenGL or a
+ * windowing library. Each Minecraft version provides one implementation on top of that version's own GUI pipeline, so Maple
  * does not run a renderer of its own and keeps working when Mojang changes the graphics backend underneath.
  *
  * <p>Coordinate spaces: {@link #fill}, {@link #cornerMask} use the <em>current space</em>, which is GUI units normally and
@@ -29,7 +29,7 @@ public interface Canvas {
      */
     void cornerMask(int r, int t, int qx, int qy, int x, int y, int argb);
 
-    /** One glyph of the Cirrus icon sheet (see {@link Icons}), tinted, {@code size x size} GUI units. */
+    /** One glyph of the Maple icon sheet (see {@link Icons}), tinted, {@code size x size} GUI units. */
     void icon(int index, int x, int y, int size, int argb);
 
 

@@ -306,6 +306,35 @@ class PvpModsTest {
         assertTrue(t.sneak(ctx.config()));
     }
 
+    @Test void nametagIsOnByDefaultAndItsOptionControlsYourOwnName() {
+        dev.cirrus.core.player.NametagMod m = new dev.cirrus.core.player.NametagMod();
+        CirrusConfig c = ctx.config();
+        assertTrue(m.available());
+        assertTrue(m.enabled(c), "the Nametag module starts on");
+        assertTrue(m.showOwn(c), "and shows your own name by default");
+        assertEquals(1, m.settings().size(), "the Maple leaf is not an option: only your own name can be switched");
+        ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "false");
+        assertFalse(m.showOwn(c));
+        ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "true");
+        m.setEnabled(c, false);
+        assertFalse(m.showOwn(c), "off means off");
+    }
+
+    @Test void formatChoicesPreviewHowTheyWillLook() {
+        FpsMod fps = new FpsMod();
+        Setting format = ModSettings.find(fps.settings(), "format");
+        assertEquals("(144)", fps.preview(format, FormatTemplate.PARENTHESES).text);
+        assertEquals("144", fps.preview(format, FormatTemplate.PLAIN).text);
+        assertEquals("FPS : 144", fps.preview(format, FormatTemplate.MAPLE).text);
+        assertEquals("FPS", fps.preview(format, FormatTemplate.MAPLE).accent, "the name is accent coloured in the Maple style");
+        assertEquals("", fps.preview(format, FormatTemplate.PLAIN).accent);
+        PingMod ping = new PingMod();
+        Setting pf = ModSettings.find(ping.settings(), "format");
+        assertEquals("Ping : 32 ms", ping.preview(pf, FormatTemplate.MAPLE).text);
+        assertEquals("32 ms", ping.preview(pf, FormatTemplate.SUFFIX).text);
+        assertNull(fps.preview(ModSettings.find(fps.settings(), "labelcolor"), "x"), "only the format option has previews");
+    }
+
     @Test void everyPvpModuleIsAvailableOffByDefaultAndHasAUniqueId() {
         List<CirrusMod> all = Arrays.<CirrusMod>asList(new CpsMod(), new CoordinatesMod(), new PotionEffectsMod(), new CrosshairMod(), new ZoomMod(),
             new HitColorMod(), new LowFireMod(), new RawInputMod(), new ToggleSprintMod(), new HitboxesMod());

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Source of truth for dashboard data on the client. Resolution order, all validated by {@link DashboardParser}:
  * <ol>
- *   <li>the last good copy fetched from the dashboard ({@code config/cirrus-client/dashboard-cache.json}),</li>
+ *   <li>the last good copy fetched from the dashboard ({@code config/maple-client/dashboard-cache.json}),</li>
  *   <li>the bundled fallback shipped inside the mod.</li>
  * </ol>
  * A remote refresh only happens when a dashboard URL is configured ({@code dashboard.url} in settings or the
@@ -36,7 +36,7 @@ public final class DashboardRepository {
     private final AtomicReference<DashboardConfig> current = new AtomicReference<>();
     private volatile boolean refreshing;
 
-    public DashboardRepository(Path gameDir) { this.cacheFile = gameDir.resolve("config/cirrus-client/dashboard-cache.json"); }
+    public DashboardRepository(Path gameDir) { this.cacheFile = dev.cirrus.core.config.DataDir.configDir(gameDir).resolve("dashboard-cache.json"); }
 
     /** Never null: falls back to the bundled data (or an empty config if even that is unreadable). */
     public DashboardConfig get() {

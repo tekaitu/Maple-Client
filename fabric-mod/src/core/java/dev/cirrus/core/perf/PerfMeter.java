@@ -4,12 +4,12 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Frame-time measurement for Cirrus' own drawing. A {@link Timer} wraps one section (the menu, the HUD), keeps the last
+ * Frame-time measurement for Maple' own drawing. A {@link Timer} wraps one section (the menu, the HUD), keeps the last
  * {@value #WINDOW} samples in a ring buffer without allocating per frame, and reports average, 95th/99th percentile and worst
  * time plus draw operations per frame. Disabled by default (a single boolean check); enable with {@code -Dcirrus.perf=true}
  * or the config key {@code debug.perf}.
  *
- * <p>These numbers are CPU time spent issuing Cirrus draw calls, not GPU time and not Minecraft's total frame time.
+ * <p>These numbers are CPU time spent issuing Maple draw calls, not GPU time and not Minecraft's total frame time.
  */
 public final class PerfMeter {
     public static final int WINDOW = 600;
@@ -77,7 +77,7 @@ public final class PerfMeter {
         }
     }
 
-    /** Shared timers for the places Cirrus draws every frame. */
+    /** Shared timers for the places Maple draws every frame. */
     public static final Timer MENU = new Timer("menu");
     public static final Timer HUD = new Timer("hud");
 

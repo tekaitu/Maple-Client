@@ -15,7 +15,7 @@ import dev.cirrus.core.config.CirrusConfig;
  * ({@link Appearance}): theme, accent, text colour and menu opacity. It is computed from the config, so changes show immediately.
  */
 public final class CirrusTheme {
-    public static final CirrusTheme DARK = new CirrusTheme(0x4D000000, 0xCC14161A, 0x1AFFFFFF, 0x1FFFFFFF, Brand.MAIN, Brand.LIGHT, Brand.DARK, 0xFFFFFFFF, 0xFFB9BDC4, 0xFF35D49A,
+    public static final CirrusTheme DARK = new CirrusTheme(0x4D000000, 0xFF14161A, 0x1AFFFFFF, 0x1FFFFFFF, Brand.MAIN, Brand.LIGHT, Brand.DARK, 0xFFFFFFFF, 0xFFB9BDC4, 0xFF35D49A,
         0x2BFFFFFF, 0x40000000, 0x26FFFFFF, 0xF2181A1F);
 
     public final int overlay, panel, surface, border, accent, cyan, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup;

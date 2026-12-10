@@ -53,13 +53,13 @@ public final class AssetManager {
     private volatile CompletableFuture<Void> initialization;
 
     private AssetManager(Path gameDirectory) {
-        this.root = gameDirectory.toAbsolutePath().normalize().resolve("cirrus").resolve("assets");
+        this.root = gameDirectory.toAbsolutePath().normalize().resolve("maple").resolve("assets");
     }
 
     public static AssetManager get(Path gameDirectory) {
         Path normalized = gameDirectory.toAbsolutePath().normalize();
         AssetManager current = INSTANCE.get();
-        if (current != null && current.root.equals(normalized.resolve("cirrus").resolve("assets"))) return current;
+        if (current != null && current.root.equals(normalized.resolve("maple").resolve("assets"))) return current;
         AssetManager created = new AssetManager(normalized);
         if (INSTANCE.compareAndSet(current, created)) return created;
         return get(normalized);

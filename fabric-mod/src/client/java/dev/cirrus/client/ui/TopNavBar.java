@@ -3,6 +3,8 @@ package dev.cirrus.client.ui;
 import dev.cirrus.client.CirrusJoinMultiplayerScreen;
 import dev.cirrus.client.CirrusMenuScreen;
 import dev.cirrus.client.CirrusTitleScreen;
+import dev.cirrus.client.SocialScreen;
+import dev.cirrus.client.WardrobeScreen;
 import dev.cirrus.core.anim.Anim;
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.theme.Brand;
@@ -27,12 +29,12 @@ import java.util.function.Supplier;
 /**
  * The strip along the top of the Esc menu and the Maple menu: Menu, Multiplayer, Mods and Options, with the local player on the right.
  * Every tab opens a real screen. Tabs are ordinary buttons, so clicks, keyboard focus and rendering use the game's own widget handling.
- * Its pixel icons are in {@code textures/gui/nav_icons.png} (four 16x16 cells, drawn by {@code tools/make_nav_icons.py}).
+ * Its pixel icons are in {@code textures/gui/nav_icons.png} (six 16x16 cells, drawn by {@code tools/make_nav_icons.py}).
  */
 public final class TopNavBar {
     private TopNavBar() { }
 
-    public enum Tab { MENU, MULTIPLAYER, MODS, OPTIONS }
+    public enum Tab { MENU, MULTIPLAYER, MODS, OPTIONS, WARDROBE, SOCIAL }
 
     public static final int HEIGHT = 22;
     private static final Identifier ICONS = Identifier.fromNamespaceAndPath("cirrus_fabric", "textures/gui/nav_icons.png");
@@ -60,21 +62,22 @@ public final class TopNavBar {
         String name = mc.getUser().getName();
         int chipW = 4 + 12 + 5 + Brand.markWidth(10) + 4 + CirrusUi.bodyWidth(font, name) + 8;
         boolean chip = sw >= 380;
-        String[] labels = {"Menu", "Multiplayer", "Mods", "Options"};
+        String[] labels = {"Menu", "Multiplayer", "Mods", "Options", "Wardrobe", "Social"};
+        int n = labels.length;
         int gap = 2, pad = 8, icon = iconSize(), iconGap = 5;
         int full = 0;
         for (String l : labels) full += pad * 2 + icon + iconGap + CirrusUi.bodyWidth(font, l);
-        full += gap * 3;
+        full += gap * (n - 1);
         boolean text = full <= sw - 16 - (chip ? (chipW + 8) * 2 : 0);   // centred tabs must clear the chip on the right (mirrored on the left)
         int tabW = icon + pad * 2;
         int total = 0;
-        int[] widths = new int[4];
-        for (int i = 0; i < 4; i++) { widths[i] = text ? pad * 2 + icon + iconGap + CirrusUi.bodyWidth(font, labels[i]) : tabW; total += widths[i]; }
-        total += gap * 3;
+        int[] widths = new int[n];
+        for (int i = 0; i < n; i++) { widths[i] = text ? pad * 2 + icon + iconGap + CirrusUi.bodyWidth(font, labels[i]) : tabW; total += widths[i]; }
+        total += gap * (n - 1);
 
         add.accept(new Strip(sw, chip, chipW, name, skin));
         int x = (sw - total) / 2;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < n; i++) {
             Tab tab = Tab.values()[i];
             NavTab b = new NavTab(x, 1, widths[i], HEIGHT - 2, i, text ? labels[i] : "", tab == active, () -> open(mc, host, tab, menuTarget));
             if (tab == Tab.MULTIPLAYER && inWorld) {
@@ -97,11 +100,16 @@ public final class TopNavBar {
                 if (menuTarget != null) mc.setScreen(menuTarget);
                 else mc.setScreen(mc.level != null ? new PauseScreen(true) : new CirrusTitleScreen());
             }
-            case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new CirrusJoinMultiplayerScreen(host)); }
-            case MODS -> { if (!(host instanceof CirrusMenuScreen)) mc.setScreen(new CirrusMenuScreen(host)); }
+            case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new CirrusJoinMultiplayerScreen(back(host, menuTarget))); }
+            case MODS -> { if (!(host instanceof CirrusMenuScreen)) mc.setScreen(new CirrusMenuScreen(back(host, menuTarget))); }
+            case WARDROBE -> { if (!(host instanceof WardrobeScreen)) mc.setScreen(new WardrobeScreen(back(host, menuTarget))); }
+            case SOCIAL -> { if (!(host instanceof SocialScreen)) mc.setScreen(new SocialScreen(back(host, menuTarget))); }
             case OPTIONS -> mc.setScreen(new OptionsScreen(host, mc.options));
         }
     }
+
+    /** Where a Maple page opened from {@code host} goes back to: switching between Maple pages keeps the same way out instead of stacking them. */
+    private static Screen back(Screen host, Screen menuTarget) { return host instanceof CirrusScreen && menuTarget != null ? menuTarget : host; }
 
     /** The local player's skin, looked up once. */
     private static final class Skin {
@@ -141,7 +149,7 @@ public final class TopNavBar {
             int textW = label.isEmpty() ? 0 : CirrusUi.bodyWidth(mc.font, label);
             int contentW = is + (textW > 0 ? 5 + textW : 0);
             int cx = x + (w - contentW) / 2;
-            Gfx.region(g, ICONS, cx, y + (h - is) / 2 - 1, is, is, cell * 16, 0, 16, 16, 64, 16, tint);
+            Gfx.region(g, ICONS, cx, y + (h - is) / 2 - 1, is, is, cell * 16, 0, 16, 16, 96, 16, tint);
             if (textW > 0) {
                 int color = !active ? 0xFF7A7A7A : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
                 CirrusUi.text(g, mc.font, label, cx + is + 5, y + (h - CirrusUi.LINE) / 2 - 1, color, false);

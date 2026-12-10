@@ -75,6 +75,7 @@ public final class CirrusFabricClient implements ClientModInitializer {
             int y = Math.max(8, screen.height - 30);
             Component label = Component.literal("Maple  ·  Right Shift");
             Screens.getButtons(screen).add(CirrusButton.of(x,y,buttonWidth,22,label,button -> client.setScreen(new CirrusMenuScreen(screen))));
+            dev.cirrus.client.ui.TopNavBar.attach(screen, dev.cirrus.client.ui.TopNavBar.Tab.MENU, null, Screens.getButtons(screen)::add);
         });
     }
 }
