@@ -1,93 +1,23 @@
-import type { DiscordPresence } from "../api/types";
+import type { DiscordPresence, ServerIdentity } from "../api/types";
 import type { PageId } from "../components/Navigation";
+import {
+  MAPLE_MULTIPLAYER_ASSET,
+  normalizeServerTarget,
+  sanitizeServerIconUrl,
+} from "./serverRecognition";
 
 const KEY = "cirrus.discordPresence";
 
 export const MAPLE_LOGO_ASSET = "https://mapleclient.net/apple-touch-icon.png";
 export const MAPLE_APP_NAME = "Maple Client";
-
-export interface KnownServerEntry {
-  name: string;
-  canonicalHost: string;
-  domains: readonly string[];
-}
-
-export interface WellKnownServerMatch {
-  name: string;
-  canonicalHost: string;
-  displayIp: string;
-  logoUrl: string;
-}
-
-export const WELL_KNOWN_SERVERS: readonly KnownServerEntry[] = [
-  { name: "Hypixel", canonicalHost: "mc.hypixel.net", domains: ["hypixel.net"] },
-  { name: "2b2t", canonicalHost: "2b2t.org", domains: ["2b2t.org"] },
-  { name: "Minemen Club", canonicalHost: "minemen.club", domains: ["minemen.club"] },
-  { name: "PvP Legacy", canonicalHost: "pvplegacy.net", domains: ["pvplegacy.net"] },
-  { name: "Hoplite", canonicalHost: "hoplite.gg", domains: ["hoplite.gg"] },
-  { name: "DonutSMP", canonicalHost: "donutsmp.net", domains: ["donutsmp.net"] },
-  { name: "Wynncraft", canonicalHost: "play.wynncraft.com", domains: ["wynncraft.com", "wynncraft.net"] },
-  { name: "CubeCraft", canonicalHost: "play.cubecraft.net", domains: ["cubecraft.net", "cubecraftgames.net"] },
-  { name: "MCC Island", canonicalHost: "play.mccisland.net", domains: ["mccisland.net"] },
-  { name: "MCPvP Club", canonicalHost: "mcpvp.club", domains: ["mcpvp.club"] },
-  { name: "PikaNetwork", canonicalHost: "pika.host", domains: ["pika.host", "pikanetwork.net", "pika-network.net"] },
-  { name: "JartexNetwork", canonicalHost: "jartexnetwork.com", domains: ["jartexnetwork.com", "jartex.fun"] },
-  { name: "GommeHD", canonicalHost: "gommehd.net", domains: ["gommehd.net"] },
-  { name: "ManaCube", canonicalHost: "manacube.com", domains: ["manacube.com"] },
-  { name: "Complex Gaming", canonicalHost: "hub.mc-complex.com", domains: ["mc-complex.com"] },
-  { name: "BedwarsPractice", canonicalHost: "bedwarspractice.club", domains: ["bedwarspractice.club"] },
-  { name: "Origin Realms", canonicalHost: "originrealms.com", domains: ["originrealms.com"] },
-  { name: "Mineberry", canonicalHost: "mc.mineberry.org", domains: ["mineberry.org"] },
-  { name: "Purple Prison", canonicalHost: "purpleprison.org", domains: ["purpleprison.org", "purpleprison.net"] },
-  { name: "Universocraft", canonicalHost: "play.universocraft.com", domains: ["universocraft.com"] },
-  { name: "Lunar Network", canonicalHost: "lunar.gg", domains: ["lunar.gg"] },
-  { name: "TubNet", canonicalHost: "tubnet.gg", domains: ["tubnet.gg"] },
-  { name: "Stray", canonicalHost: "stray.gg", domains: ["stray.gg"] },
-  { name: "The Hive", canonicalHost: "play.hivemc.com", domains: ["hivemc.com", "hivebedrock.network"] },
-  { name: "BlocksMC", canonicalHost: "blocksmc.com", domains: ["blocksmc.com", "blockmc.com"] },
-  { name: "Minehut", canonicalHost: "mc.minehut.com", domains: ["minehut.com", "minehut.gg"] },
-];
+export { MAPLE_MULTIPLAYER_ASSET };
 
 /** Normalizes a server address (strips whitespace, trailing dot, and default `:25565`). */
-export function normalizeServerAddress(raw: string | null | undefined): { host: string; displayIp: string } | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 255) return null;
-  const colon = trimmed.lastIndexOf(":");
-  let rawHost = trimmed;
-  let port: number | null = null;
-  if (colon !== -1) {
-    if (trimmed.indexOf(":") !== colon) return null;
-    rawHost = trimmed.slice(0, colon);
-    const parsed = Number(trimmed.slice(colon + 1));
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) return null;
-    port = parsed;
-  }
-  const host = rawHost.replace(/\.+$/, "").toLowerCase();
-  if (!host || !/^[a-z0-9._-]+$/.test(host)) return null;
-  const displayIp = port !== null && port !== 25565 ? `${host}:${port}` : host;
-  return { host, displayIp };
-}
-
-function hostMatchesDomain(host: string, domain: string): boolean {
-  return host === domain || host.endsWith(`.${domain}`);
-}
-
-/** Resolves a server address against well-known Minecraft servers. */
-export function matchWellKnownServer(raw: string | null | undefined): WellKnownServerMatch | null {
-  const parsed = normalizeServerAddress(raw);
-  if (!parsed) return null;
-  for (const entry of WELL_KNOWN_SERVERS) {
-    if (entry.domains.some((d) => hostMatchesDomain(parsed.host, d))) {
-      return {
-        name: entry.name,
-        canonicalHost: entry.canonicalHost,
-        displayIp: parsed.displayIp,
-        logoUrl: `https://api.mcstatus.io/v2/icon/${entry.canonicalHost}`,
-      };
-    }
-  }
-  return null;
+export function normalizeServerAddress(
+  raw: string | null | undefined,
+): { host: string; displayIp: string } | null {
+  const target = normalizeServerTarget(raw);
+  return target ? { host: target.host, displayIp: target.displayIp } : null;
 }
 
 /** Discord Presence is on unless the person switched it off. */
@@ -170,6 +100,8 @@ export interface PresenceInput {
   skinHash?: string | null;
   /** Active multiplayer server IP/host when connected (optional). */
   serverAddress?: string | null;
+  /** Dynamically resolved server identity for `serverAddress` (optional). */
+  serverIdentity?: ServerIdentity | null;
   /** Unix seconds: when the game started (if running) or when the launcher opened. */
   startedAt: number;
 }
@@ -178,17 +110,40 @@ export interface PresenceInput {
 export function presenceFor(i: PresenceInput): DiscordPresence {
   const ign = i.playerName?.trim() || null;
   if (i.running) {
-    const knownServer = matchWellKnownServer(i.serverAddress);
-    if (knownServer) {
+    const serverTarget = normalizeServerTarget(i.serverAddress);
+    if (serverTarget) {
+      const identityTarget = normalizeServerTarget(i.serverIdentity?.address);
+      const matchesIdentity =
+        Boolean(i.serverIdentity?.recognized) &&
+        identityTarget?.lookupKey === serverTarget.lookupKey;
+
+      if (matchesIdentity && i.serverIdentity) {
+        const serverName = i.serverIdentity.serverName?.trim() || "Minecraft Server";
+        const safeIcon = i.serverIdentity.hasUsableIcon
+          ? sanitizeServerIconUrl(i.serverIdentity.iconUrl)
+          : null;
+        return {
+          details: `Playing on ${serverName}`,
+          state: `Server: ${serverTarget.displayIp}`,
+          startedAt: i.startedAt,
+          largeImage: safeIcon ?? MAPLE_MULTIPLAYER_ASSET,
+          largeText: serverName,
+          smallImage: MAPLE_LOGO_ASSET,
+          smallText: MAPLE_APP_NAME,
+          serverAddress: serverTarget.displayIp,
+          inGame: true,
+        };
+      }
+
       return {
-        details: ign ? `Playing as ${ign}` : `Playing Minecraft ${i.version}`,
-        state: `Server: ${knownServer.displayIp}`,
+        details: "Playing Multiplayer",
+        state: `Server: ${serverTarget.displayIp}`,
         startedAt: i.startedAt,
-        largeImage: knownServer.logoUrl,
-        largeText: knownServer.name,
+        largeImage: MAPLE_MULTIPLAYER_ASSET,
+        largeText: "Minecraft Multiplayer",
         smallImage: MAPLE_LOGO_ASSET,
         smallText: MAPLE_APP_NAME,
-        serverAddress: knownServer.displayIp,
+        serverAddress: serverTarget.displayIp,
         inGame: true,
       };
     }

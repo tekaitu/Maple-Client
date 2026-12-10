@@ -209,6 +209,7 @@ beforeEach(() => {
     icon: null,
     error: "The server did not answer.",
   });
+  mocked.resolveServerIdentity.mockResolvedValue(null);
   mocked.discordSetPresence.mockResolvedValue("ok");
   mocked.readGameLog.mockResolvedValue({ text: "", offset: 0 });
   mocked.openGameFolder.mockResolvedValue(undefined);
@@ -2801,7 +2802,7 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(await screen.findByRole("button", { name: "Stop Minecraft" })).toBeTruthy();
   });
 
-  it("swaps Discord Rich Presence to server logo, small Maple icon, and server IP when joining a well-known server", async () => {
+  it("updates Discord Rich Presence dynamically for recognized servers, unknown servers, and disconnecting", async () => {
     const pvp = instanceView({ id: "inst-srv", name: "PvP Pack", minecraft: "1.21.11", loader: "fabric" });
     mocked.authStatus.mockResolvedValue(
       authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve, accounts: [steve], activeId: steve.id }),
@@ -2811,6 +2812,48 @@ describe("Maple Core settings and unified Maple account", () => {
     mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "accepted" }));
     mocked.playerAppearance.mockResolvedValue(appearance({ skinHash: "aaa111bbb222" }));
     mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "latest.log" });
+    mocked.resolveServerIdentity.mockImplementation(async (address: string) => {
+      if (address.includes("hypixel")) {
+        return {
+          address: "play.hypixel.net",
+          host: "play.hypixel.net",
+          port: null,
+          resolvedAddress: "mc.hypixel.net",
+          recognized: true,
+          serverName: "Hypixel",
+          canonicalHost: "mc.hypixel.net",
+          iconUrl: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
+          faviconDataUrl: null,
+          hasUsableIcon: true,
+          motd: "Hypixel Network",
+          version: "1.21",
+          playersOnline: 20000,
+          playersMax: 200000,
+          online: true,
+          source: "directory",
+          discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
+        };
+      }
+      return {
+        address,
+        host: address,
+        port: null,
+        resolvedAddress: null,
+        recognized: false,
+        serverName: null,
+        canonicalHost: null,
+        iconUrl: null,
+        faviconDataUrl: null,
+        hasUsableIcon: false,
+        motd: "Private Server",
+        version: "1.21.11",
+        playersOnline: 4,
+        playersMax: 20,
+        online: true,
+        source: "slp",
+        discordLargeImage: "https://api.mcstatus.io/v2/icon?format=png",
+      };
+    });
 
     window.localStorage.setItem("unlimited.instance", pvp.id);
     window.localStorage.setItem("unlimited.onboarded", "true");
@@ -2831,17 +2874,35 @@ describe("Maple Core settings and unified Maple account", () => {
       ),
     );
 
-    // Live multiplayer connect to a well-known server updates Discord to server logo + small Maple logo + IP.
+    // Live multiplayer connect to a dynamically recognized server resolves logo + Playing on <Server Name>.
     await act(async () => {
       gameServerHandler?.("play.hypixel.net");
     });
     await waitFor(() =>
       expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          details: "Playing as Steve",
+          details: "Playing on Hypixel",
           state: "Server: play.hypixel.net",
-          largeImage: "https://api.mcstatus.io/v2/icon/mc.hypixel.net",
+          largeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
           largeText: "Hypixel",
+          smallImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallText: "Maple Client",
+          inGame: true,
+        }),
+      ),
+    );
+
+    // Switching to an unknown private server shows generic multiplayer icon + Playing Multiplayer.
+    await act(async () => {
+      gameServerHandler?.("friends.private-mc.org");
+    });
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          details: "Playing Multiplayer",
+          state: "Server: friends.private-mc.org",
+          largeImage: "https://api.mcstatus.io/v2/icon?format=png",
+          largeText: "Minecraft Multiplayer",
           smallImage: "https://mapleclient.net/apple-touch-icon.png",
           smallText: "Maple Client",
           inGame: true,

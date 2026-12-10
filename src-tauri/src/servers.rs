@@ -196,7 +196,7 @@ fn parse_srv(data: &str) -> Option<(String, u16)> {
 /// 25565 would report a healthy server as offline. The lookup goes over
 /// DNS-over-HTTPS, so no resolver configuration has to be read or parsed; when it
 /// cannot be asked, the launcher falls back to the host on the default port.
-fn srv_target(host: &str) -> Option<(String, u16)> {
+pub(crate) fn srv_target(host: &str) -> Option<(String, u16)> {
     if host.parse::<IpAddr>().is_ok() {
         return None;
     }

@@ -1176,7 +1176,7 @@ function SettingsForm({
           <label className="switch-row">
             <span>
               <strong>Show what I&apos;m playing on Discord</strong>
-              <span className="muted small"> Displays your skin head and instance, or server artwork and IP when playing on major servers.</span>
+              <span className="muted small"> Displays your skin head and instance, or automatic server recognition and IP when playing multiplayer.</span>
             </span>
             <input type="checkbox" role="switch" aria-label="Discord Presence" checked={discord.enabled} onChange={discord.onToggle} />
           </label>

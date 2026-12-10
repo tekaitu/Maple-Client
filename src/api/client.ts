@@ -43,6 +43,7 @@ import type {
   SaveOutcome,
   Settings,
   SettingsState,
+  ServerIdentity,
   SystemInfo,
   VersionEntry,
   ServerStatus,
@@ -204,6 +205,11 @@ export const api = {
   /** The game's own Server List Ping, run by the launcher. */
   serverStatus: (address: string) =>
     call<ServerStatus>("server_status", { address }, () => webFallback.serverStatus(address)),
+  /** Resolves dynamic server identity, directory recognition, and safe Discord branding metadata. */
+  resolveServerIdentity: (address: string) =>
+    call<ServerIdentity | null>("resolve_server_identity", { address }, () =>
+      webFallback.resolveServerIdentity(address),
+    ),
   listProfiles: () => call<Profile[]>("list_profiles", undefined, webFallback.listProfiles),
   createProfile: (name: string, version: string, loader: string) =>
     call<Profile>("create_profile", { name, version, loader }, () =>

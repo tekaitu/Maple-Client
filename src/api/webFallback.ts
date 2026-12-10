@@ -42,6 +42,7 @@ import type {
   PlaytimeStats,
   Profile,
   SaveOutcome,
+  ServerIdentity,
   ServerStatus,
   Settings,
   SettingsState,
@@ -55,6 +56,7 @@ import type {
 import { defaultSkinForModel } from "../core/defaultSkins";
 import { rankModHitsByQuery } from "../core/mods";
 import { parseMrpackArchive } from "../core/mrpackWeb";
+import { defaultServerResolver } from "../core/serverRecognition";
 
 const STORAGE_SETTINGS = "maple.web.settings";
 const STORAGE_INSTANCES = "maple.web.instances";
@@ -1477,6 +1479,9 @@ export const webFallback = {
     map[key] = (map[key] ?? []).filter((p) => p.fileName !== fileName);
     savePacksMap(map);
   },
+
+  resolveServerIdentity: async (address: string): Promise<ServerIdentity | null> =>
+    defaultServerResolver.resolve(address),
 
   discordSetPresence: async (): Promise<string> => "notConfigured",
   discordClearPresence: async (): Promise<void> => {},

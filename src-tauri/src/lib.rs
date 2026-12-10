@@ -18,6 +18,7 @@ pub mod optifine;
 pub mod packs;
 pub mod perf_pack;
 pub mod runtime;
+pub mod server_recognition;
 pub mod servers;
 pub mod settings;
 pub mod skins;
@@ -2243,11 +2244,47 @@ fn resolve_discord_presence(
     if effective.in_game && effective.server_address.is_none() {
         effective.server_address = active_server;
     }
-    discord::normalize_presence(
+
+    let server_identity = if effective.in_game {
+        effective.server_address.as_deref().and_then(|addr| {
+            let cache_dir = core_cache_dir(app).ok();
+            let cb_app = app.clone();
+            let expected_key =
+                server_recognition::normalize_server_target(addr).map(|t| t.lookup_key);
+            server_recognition::resolve_cached_or_spawn(addr, cache_dir, move |_| {
+                let current_addr = cb_app.try_state::<DiscordRuntimeState>().and_then(|rt| {
+                    let active = rt.active_server.lock().ok().and_then(|g| g.clone());
+                    active.or_else(|| {
+                        rt.last_ui_presence.lock().ok().and_then(|g| {
+                            g.as_ref().and_then(|p| {
+                                if p.in_game {
+                                    p.server_address.clone()
+                                } else {
+                                    None
+                                }
+                            })
+                        })
+                    })
+                });
+                let current_key = current_addr
+                    .as_deref()
+                    .and_then(server_recognition::normalize_server_target)
+                    .map(|t| t.lookup_key);
+                if expected_key.is_some() && current_key == expected_key {
+                    sync_discord_background(&cb_app);
+                }
+            })
+        })
+    } else {
+        None
+    };
+
+    discord::normalize_presence_with_server(
         &effective,
         account.as_ref().map(|(id, _)| id.as_str()),
         account.as_ref().map(|(_, name)| name.as_str()),
         cached_skin_hash.as_deref(),
+        server_identity.as_ref(),
     )
 }
 
@@ -2267,6 +2304,10 @@ fn sync_discord_background(app: &AppHandle) {
 }
 
 fn update_active_server(app: &AppHandle, next_server: Option<String>) {
+    let next_server = next_server
+        .as_deref()
+        .and_then(discord::normalize_server_address)
+        .map(|(_, ip)| ip);
     let changed = if let Some(rt) = app.try_state::<DiscordRuntimeState>() {
         let mut did_change = false;
         if let Ok(mut guard) = rt.active_server.lock() {
@@ -2332,6 +2373,20 @@ fn discord_clear_presence(
 #[tauri::command]
 fn discord_available() -> bool {
     discord::builtin_app_id().is_some()
+}
+
+/// Resolves normalized multiplayer server identity & verified branding metadata asynchronously.
+#[tauri::command]
+async fn resolve_server_identity(
+    app: AppHandle,
+    address: String,
+) -> Result<Option<server_recognition::ServerIdentity>, String> {
+    let cache_dir = core_cache_dir(&app).ok();
+    tauri::async_runtime::spawn_blocking(move || {
+        server_recognition::resolve_blocking(&address, cache_dir.as_deref())
+    })
+    .await
+    .map_err(|e| format!("Server metadata lookup stopped unexpectedly: {e}"))
 }
 
 // -------------------------------------------------- Maple Core / Perf / Account
@@ -2860,6 +2915,7 @@ pub fn run() {
             discord_set_presence,
             discord_clear_presence,
             discord_available,
+            resolve_server_identity,
             open_microsoft_link,
             load_settings,
             save_settings,

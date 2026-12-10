@@ -534,6 +534,30 @@ export interface DiscordPresence {
   inGame?: boolean;
 }
 
+/** Normalized & verified multiplayer server identity resolved for UI and Discord Rich Presence. */
+export interface ServerIdentity {
+  address: string;
+  host: string;
+  port: number | null;
+  resolvedAddress: string | null;
+  recognized: boolean;
+  serverName: string | null;
+  canonicalHost: string | null;
+  /** Verified HTTPS icon URL safe for Discord Rich Presence (null if unavailable or unverified). */
+  iconUrl: string | null;
+  /** Data URI favicon from live server status ping (only for launcher UI, never sent to Discord). */
+  faviconDataUrl: string | null;
+  hasUsableIcon: boolean;
+  motd: string | null;
+  version: string | null;
+  playersOnline: number | null;
+  playersMax: number | null;
+  online: boolean;
+  source: string;
+  /** Final Discord large_image key/URL (server icon if recognized + usable, else MAPLE_MULTIPLAYER_ASSET). */
+  discordLargeImage: string;
+}
+
 /**
  * One Minecraft server's answer to the game's own Server List Ping. Fields the
  * server did not send stay null, and `online` is only true when it answered.

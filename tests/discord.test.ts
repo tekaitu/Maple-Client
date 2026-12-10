@@ -2,21 +2,51 @@ import { describe, expect, it } from "vitest";
 import {
   MAPLE_APP_NAME,
   MAPLE_LOGO_ASSET,
+  MAPLE_MULTIPLAYER_ASSET,
   cleanPlayerUuid,
-  matchWellKnownServer,
   normalizeServerAddress,
   presenceFor,
   presenceKey,
   skinAvatarUrl,
 } from "../src/core/discord";
+import {
+  matchDirectoryServer,
+  normalizeServerTarget,
+  type DirectoryServerEntry,
+} from "../src/core/serverRecognition";
 
 describe("Discord Rich Presence", () => {
   const STEVE_UUID = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
   const STEVE_HEX = "069a79f444e94726a5befca90e38aaf5";
 
+  const DIRECTORY: DirectoryServerEntry[] = [
+    {
+      id: "hypixel",
+      name: "Hypixel",
+      primaryAddress: "mc.hypixel.net",
+      addresses: ["hypixel.net", "*.hypixel.net"],
+      images: { logo: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png" },
+    },
+    {
+      id: "minemen",
+      name: "Minemen Club",
+      primaryAddress: "minemen.club",
+      addresses: ["*.minemen.club"],
+      images: { logo: "https://servermappings.lunarclientcdn.com/assets/minemen/logo.png" },
+    },
+    {
+      id: "plain",
+      name: "Plain SMP",
+      primaryAddress: "plain.example.org",
+      addresses: ["plain.example.org"],
+      images: {},
+    },
+  ];
+
   it("uses actual Maple branding instead of legacy cirrus_logo", () => {
     expect(MAPLE_LOGO_ASSET).not.toBe("cirrus_logo");
     expect(MAPLE_LOGO_ASSET).toBe("https://mapleclient.net/apple-touch-icon.png");
+    expect(MAPLE_MULTIPLAYER_ASSET).toBe("https://api.mcstatus.io/v2/icon?format=png");
   });
 
   it("assigns Maple Client logo as large image and dynamic skin head with IGN tooltip as small image", () => {
@@ -161,7 +191,7 @@ describe("Discord Rich Presence", () => {
     });
   });
 
-  it("swaps to server logo (large) + Maple logo (small) + server IP when on a well-known server", () => {
+  it("uses recognized server icon or generic multiplayer image dynamically without hardcoded allowlists", () => {
     expect(normalizeServerAddress("  MC.HYPIXEL.NET.:25565 ")).toEqual({
       host: "mc.hypixel.net",
       displayIp: "mc.hypixel.net",
@@ -170,13 +200,11 @@ describe("Discord Rich Presence", () => {
       host: "2b2t.org",
       displayIp: "2b2t.org:25566",
     });
-    expect(matchWellKnownServer("na.minemen.club.")).toEqual({
-      name: "Minemen Club",
-      canonicalHost: "minemen.club",
-      displayIp: "na.minemen.club",
-      logoUrl: "https://api.mcstatus.io/v2/icon/minemen.club",
-    });
-    expect(matchWellKnownServer("myprivate.smp.example")).toBeNull();
+
+    const minemenMatch = matchDirectoryServer(normalizeServerTarget("na.minemen.club.")!, DIRECTORY);
+    expect(minemenMatch?.entry.name).toBe("Minemen Club");
+    expect(minemenMatch?.logoUrl).toBe("https://servermappings.lunarclientcdn.com/minemen/logo.png");
+    expect(matchDirectoryServer(normalizeServerTarget("myprivate.smp.example")!, DIRECTORY)).toBeNull();
 
     const onHypixel = presenceFor({
       page: "home",
@@ -188,13 +216,32 @@ describe("Discord Rich Presence", () => {
       playerUuid: STEVE_UUID,
       skinHash: "abc123def456",
       serverAddress: "play.hypixel.net:25565",
+      serverIdentity: {
+        address: "play.hypixel.net",
+        host: "play.hypixel.net",
+        port: null,
+        resolvedAddress: "mc.hypixel.net",
+        recognized: true,
+        serverName: "Hypixel",
+        canonicalHost: "mc.hypixel.net",
+        iconUrl: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
+        faviconDataUrl: null,
+        hasUsableIcon: true,
+        motd: "Hypixel Network",
+        version: "1.21",
+        playersOnline: 20000,
+        playersMax: 200000,
+        online: true,
+        source: "directory",
+        discordLargeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
+      },
       startedAt: 500,
     });
     expect(onHypixel).toEqual({
-      details: "Playing as Steve",
+      details: "Playing on Hypixel",
       state: "Server: play.hypixel.net",
       startedAt: 500,
-      largeImage: "https://api.mcstatus.io/v2/icon/mc.hypixel.net",
+      largeImage: "https://servermappings.lunarclientcdn.com/hypixel/logo.png",
       largeText: "Hypixel",
       smallImage: MAPLE_LOGO_ASSET,
       smallText: MAPLE_APP_NAME,
@@ -202,7 +249,39 @@ describe("Discord Rich Presence", () => {
       inGame: true,
     });
 
-    // Non-well-known private servers keep Maple logo large + skin head small + Instance state.
+    // Recognized server with no usable icon falls back to generic multiplayer image
+    const onPlainRecognized = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      serverAddress: "plain.example.org",
+      serverIdentity: {
+        address: "plain.example.org",
+        host: "plain.example.org",
+        port: null,
+        resolvedAddress: null,
+        recognized: true,
+        serverName: "Plain SMP",
+        canonicalHost: "plain.example.org",
+        iconUrl: null,
+        faviconDataUrl: null,
+        hasUsableIcon: false,
+        motd: null,
+        version: null,
+        playersOnline: null,
+        playersMax: null,
+        online: true,
+        source: "directory",
+        discordLargeImage: MAPLE_MULTIPLAYER_ASSET,
+      },
+      startedAt: 505,
+    });
+    expect(onPlainRecognized.details).toBe("Playing on Plain SMP");
+    expect(onPlainRecognized.largeImage).toBe(MAPLE_MULTIPLAYER_ASSET);
+    expect(onPlainRecognized.smallImage).toBe(MAPLE_LOGO_ASSET);
+
+    // Unknown private servers show Playing Multiplayer + generic multiplayer image + Maple Client small icon
     const onPrivateServer = presenceFor({
       page: "home",
       running: true,
@@ -213,10 +292,18 @@ describe("Discord Rich Presence", () => {
       playerUuid: STEVE_UUID,
       skinHash: "abc123def456",
       serverAddress: "friends.private-mc.org",
-      startedAt: 500,
+      startedAt: 510,
     });
-    expect(onPrivateServer.largeImage).toBe(MAPLE_LOGO_ASSET);
-    expect(onPrivateServer.smallImage).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=abc123def456`);
-    expect(onPrivateServer.state).toBe("Instance: Friends SMP");
+    expect(onPrivateServer).toEqual({
+      details: "Playing Multiplayer",
+      state: "Server: friends.private-mc.org",
+      startedAt: 510,
+      largeImage: MAPLE_MULTIPLAYER_ASSET,
+      largeText: "Minecraft Multiplayer",
+      smallImage: MAPLE_LOGO_ASSET,
+      smallText: MAPLE_APP_NAME,
+      serverAddress: "friends.private-mc.org",
+      inGame: true,
+    });
   });
 });

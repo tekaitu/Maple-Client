@@ -119,6 +119,7 @@ beforeEach(() => {
     icon: null,
     error: null,
   });
+  mocked.resolveServerIdentity.mockResolvedValue(null);
   mocked.onGameProgress.mockResolvedValue(() => {});
   mocked.onGameExited.mockResolvedValue(() => {});
   mocked.onGameServerChanged.mockResolvedValue(() => {});

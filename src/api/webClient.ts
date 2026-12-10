@@ -1,4 +1,5 @@
 import { fallbackSkin } from "../core/fallbackSkin";
+import { defaultServerResolver } from "../core/serverRecognition";
 import type {
   AppInfo,
   AuthStatus,
@@ -35,6 +36,7 @@ import type {
   PlayerAppearance,
   Profile,
   SaveOutcome,
+  ServerIdentity,
   ServerStatus,
   Settings,
   SettingsState,
@@ -1320,6 +1322,9 @@ export const webApi = {
   onGameServerChanged: async (_handler: (serverAddress: string | null) => void): Promise<() => void> => {
     return () => {};
   },
+
+  resolveServerIdentity: async (address: string): Promise<ServerIdentity | null> =>
+    defaultServerResolver.resolve(address),
 
   discordSetPresence: async (_presence: DiscordPresence): Promise<string> => "notConfigured",
   discordClearPresence: async (): Promise<void> => {},

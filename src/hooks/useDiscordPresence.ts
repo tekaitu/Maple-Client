@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
+import type { ServerIdentity } from "../api/types";
 import { presenceFor, presenceKey } from "../core/discord";
+import { defaultServerResolver, normalizeServerTarget } from "../core/serverRecognition";
 import type { PageId } from "../components/Navigation";
 import { usePlayerAppearance } from "./useAppearance";
 
@@ -38,10 +40,51 @@ export function useDiscordPresence({
   const lastInstanceKey = useRef<string | null>(null);
   const lastSentKey = useRef<string | null>(null);
   const wasRunning = useRef(false);
+  const [resolvedServer, setResolvedServer] = useState<{ key: string; identity: ServerIdentity } | null>(null);
 
   // Share the global appearance cache so Discord gets updated skinHash on skin changes without extra fetches.
   const { appearance } = usePlayerAppearance(playerUuid ?? null);
   const skinHash = appearance?.skinHash ?? null;
+
+  const normalizedTarget = running && serverAddress ? normalizeServerTarget(serverAddress) : null;
+  const targetLookupKey = normalizedTarget?.lookupKey ?? null;
+  const targetDisplayIp = normalizedTarget?.displayIp ?? null;
+
+  useEffect(() => {
+    if (!enabled || !running || !targetLookupKey || !targetDisplayIp) {
+      setResolvedServer(null);
+      return;
+    }
+
+    const cached = defaultServerResolver.getCached(targetDisplayIp);
+    if (cached) {
+      setResolvedServer({ key: targetLookupKey, identity: cached });
+    } else {
+      setResolvedServer((prev) => (prev?.key === targetLookupKey ? prev : null));
+    }
+
+    let cancelled = false;
+    void Promise.resolve(api.resolveServerIdentity(targetDisplayIp))
+      .then((identity) => {
+        if (!cancelled && identity) {
+          setResolvedServer({ key: targetLookupKey, identity });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, running, targetLookupKey, targetDisplayIp]);
+
+  const activeServerIdentity =
+    running && targetLookupKey
+      ? resolvedServer?.key === targetLookupKey
+        ? resolvedServer.identity
+        : targetDisplayIp
+          ? defaultServerResolver.getCached(targetDisplayIp)
+          : null
+      : null;
 
   useEffect(() => {
     const clear = () => {
@@ -98,7 +141,8 @@ export function useDiscordPresence({
       playerName,
       playerUuid,
       skinHash,
-      serverAddress,
+      serverAddress: targetDisplayIp ?? serverAddress,
+      serverIdentity: activeServerIdentity,
       startedAt: gameStartedAt.current ?? openedAt.current,
     });
     const nextKey = presenceKey(presence);
@@ -118,5 +162,18 @@ export function useDiscordPresence({
 
     const timer = window.setTimeout(send, IDLE_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [enabled, page, running, version, loader, instanceName, playerName, playerUuid, skinHash, serverAddress]);
+  }, [
+    enabled,
+    page,
+    running,
+    version,
+    loader,
+    instanceName,
+    playerName,
+    playerUuid,
+    skinHash,
+    serverAddress,
+    targetDisplayIp,
+    activeServerIdentity,
+  ]);
 }

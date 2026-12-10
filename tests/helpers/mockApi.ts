@@ -53,6 +53,7 @@ export function createApiMock(): MockApi {
     cancelGameInstall: vi.fn(),
     launchGame: vi.fn(),
     serverStatus: vi.fn(),
+    resolveServerIdentity: vi.fn(),
     listProfiles: vi.fn(),
     createProfile: vi.fn(),
     deleteProfile: vi.fn(),

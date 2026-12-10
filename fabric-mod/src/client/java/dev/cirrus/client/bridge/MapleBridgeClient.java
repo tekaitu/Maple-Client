@@ -62,6 +62,9 @@ public final class MapleBridgeClient {
         }
         bridgeUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         bridgeToken = token.trim();
+        synchronized (SERVER_REPORT_LOCK) {
+            lastReportedServer = null;
+        }
         http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
@@ -173,13 +176,16 @@ public final class MapleBridgeClient {
         });
     }
 
-    private static volatile String lastReportedServer = "";
+    private static volatile String lastReportedServer = null;
+    private static final Object SERVER_REPORT_LOCK = new Object();
 
     public static void reportServer(String rawServerAddress) {
         if (bridgeUrl == null || bridgeToken == null || http == null || executor == null) return;
         String clean = rawServerAddress == null ? "" : rawServerAddress.trim();
-        if (clean.equals(lastReportedServer)) return;
-        lastReportedServer = clean;
+        synchronized (SERVER_REPORT_LOCK) {
+            if (clean.equals(lastReportedServer)) return;
+            lastReportedServer = clean;
+        }
         executor.execute(() -> {
             try {
                 JsonObject payload = new JsonObject();
@@ -194,9 +200,20 @@ public final class MapleBridgeClient {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                     .build();
-                http.send(req, HttpResponse.BodyHandlers.discarding());
+                HttpResponse<Void> resp = http.send(req, HttpResponse.BodyHandlers.discarding());
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                    synchronized (SERVER_REPORT_LOCK) {
+                        if (clean.equals(lastReportedServer)) {
+                            lastReportedServer = null;
+                        }
+                    }
+                }
             } catch (Exception ignored) {
-                // Non-critical presence update; launcher log watcher also tracks connections.
+                synchronized (SERVER_REPORT_LOCK) {
+                    if (clean.equals(lastReportedServer)) {
+                        lastReportedServer = null;
+                    }
+                }
             }
         });
     }
