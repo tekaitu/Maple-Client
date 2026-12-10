@@ -1394,7 +1394,7 @@ async fn switch_fabric_loader(
     }
     let old_dir = instance::game_dir(&root, &cfg);
     let result = start_install(
-        app,
+        app.clone(),
         &state,
         cfg.minecraft.clone(),
         "fabric".to_string(),
