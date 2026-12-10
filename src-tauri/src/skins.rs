@@ -163,11 +163,24 @@ pub fn is_texture_url(url: &str) -> bool {
 
 /// Extracts the public texture hash from a validated Mojang texture address.
 /// Contains no credentials and changes whenever the player equips a new skin.
+///
+/// Only accepts clean `http(s)://textures.minecraft.net/texture/<hex_hash>` URLs
+/// with no credentials, port, query string, fragment, or nested path segments.
 pub fn skin_hash_from_url(url: &str) -> Option<String> {
-    let normalized = texture_url(url)?;
-    let hash = normalized.strip_prefix("https://textures.minecraft.net/texture/")?;
-    if (1..=128).contains(&hash.len()) && hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
-        Some(hash.to_string())
+    let u = reqwest::Url::parse(url.trim()).ok()?;
+    if u.host_str() != Some("textures.minecraft.net")
+        || !u.username().is_empty()
+        || u.password().is_some()
+        || u.port().is_some()
+        || !matches!(u.scheme(), "http" | "https")
+        || u.query().is_some()
+        || u.fragment().is_some()
+    {
+        return None;
+    }
+    let hash = u.path().strip_prefix("/texture/")?;
+    if (8..=128).contains(&hash.len()) && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(hash.to_ascii_lowercase())
     } else {
         None
     }
@@ -709,7 +722,17 @@ mod tests {
             skin_hash_from_url("https://textures.minecraft.net/texture/9988ff00").as_deref(),
             Some("9988ff00")
         );
+        let full_sha256 = "1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b";
+        assert_eq!(
+            skin_hash_from_url(&format!("http://textures.minecraft.net/texture/{full_sha256}")).as_deref(),
+            Some(full_sha256)
+        );
         assert_eq!(skin_hash_from_url("https://evil.example/texture/0123abcd"), None);
         assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/bad?token=1"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/0123abcd?token=1"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/0123abcd#frag"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/0123abcd/nested"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/not_hex!"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/abc"), None);
     }
 }
