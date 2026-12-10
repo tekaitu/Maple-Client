@@ -4,6 +4,8 @@ package dev.cirrus.client.gametest;
 import dev.cirrus.core.input.Keys;
 import dev.cirrus.client.CirrusDashboardScreen;
 import dev.cirrus.client.CirrusMenuScreen;
+import dev.cirrus.client.SocialScreen;
+import dev.cirrus.client.WardrobeScreen;
 import dev.cirrus.client.CirrusJoinMultiplayerScreen;
 import dev.cirrus.client.CirrusTitleScreen;
 import dev.cirrus.client.HudEditorScreen;
@@ -295,6 +297,16 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR));
         context.waitTicks(8);
         context.takeScreenshot("crosshair-settings-1280x720-gui2");
+        // Wardrobe (the player's real skin and the game's own layer options) and Social (honest about the platform), solid panels, under the nav bar.
+        context.setScreen(() -> new WardrobeScreen(null));
+        context.waitTicks(20);
+        context.takeScreenshot("wardrobe-1280x720-gui2");
+        context.runOnClient(mc -> ((WardrobeScreen) mc.screen).turnForTest());
+        context.waitTicks(30);
+        context.takeScreenshot("wardrobe-back-1280x720-gui2");
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("social-1280x720-gui2");
         // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
         context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
         context.waitTicks(8);

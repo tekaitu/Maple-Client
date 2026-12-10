@@ -47,7 +47,7 @@ public final class Appearance {
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
         Setting.choice("textcolor", "Text colour", "The colour of the text in menus.", "White", TEXTS).group("Look"),
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
-        Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Lower lets more of the game show through.", 80, 15, 100, 5, "%").group("Transparency"),
+        Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Menus are solid by default; lower lets more of the game show through.", 100, 15, 100, 5, "%").group("Transparency"),
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
         Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. The Glass theme blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background")));
 

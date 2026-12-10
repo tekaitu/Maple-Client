@@ -86,7 +86,7 @@ public abstract class CirrusScreen extends Screen {
             case MODS -> new dev.cirrus.client.CirrusMenuScreen(parent);
             case HUD -> parent instanceof dev.cirrus.client.HudEditorScreen editor ? editor : new dev.cirrus.client.HudEditorScreen(this);
             case HOME -> new dev.cirrus.client.CirrusDashboardScreen(parent);
-            case FRIENDS -> new dev.cirrus.client.CirrusFriendsScreen(parent);
+            case FRIENDS -> new dev.cirrus.client.SocialScreen(parent);
         });
     }
 

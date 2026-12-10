@@ -61,6 +61,12 @@ class AppearanceTest {
         assertEquals(Brand.MAIN, Appearance.theme(c).accent);
     }
 
+    @Test void menusAreSolidByDefault() {
+        CirrusTheme t = Appearance.theme(config());
+        assertEquals(255, t.panel >>> 24, "menu panels are opaque unless the player lowers Menu opacity");
+        assertEquals(255, CirrusTheme.DARK.panel >>> 24);
+    }
+
     @Test void menuOpacityScalesThePanelAlphaOnly() {
         CirrusConfig c = config();
         set(c, "menuopacity", "100");

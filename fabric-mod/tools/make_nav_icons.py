@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generates the pixel-art icons of the top navigation bar: Menu, Multiplayer, Mods, Options.
+"""Generates the pixel-art icons of the top navigation bar: Menu, Multiplayer, Mods, Options, Wardrobe, Social.
 
 Original Maple artwork: hard-edged 16x16 pixels in the Maple palette (orange, light orange, cream, dark brown outline), drawn here from simple
-shapes and the Maple leaf mark. Writes src/main/resources/assets/cirrus_fabric/textures/gui/nav_icons.png (64x16: four 16x16 cells, in the
+shapes and the Maple leaf mark. Writes src/main/resources/assets/cirrus_fabric/textures/gui/nav_icons.png (96x16: six 16x16 cells, in the
 order above). Run: python3 tools/make_nav_icons.py [out.png]
 """
 import math
@@ -103,10 +103,29 @@ def options():
     return im
 
 
+def wardrobe():
+    im = np.zeros((S, S, 4), np.uint8)
+    m = rect(4, 4, 11, 13) | rect(1, 4, 4, 8) | rect(11, 4, 14, 8)   # a shirt: body and two short sleeves
+    m[4:6, 6:10] = False                                              # the neckline
+    paint(im, m, ORANGE, LIGHT)
+    return im
+
+
+def social():
+    im = np.zeros((S, S, 4), np.uint8)
+    m = rect(1, 2, 14, 10)                                            # a speech bubble with a tail
+    m[11, 4:8] = True; m[12, 4:6] = True; m[13, 4] = True
+    dots = blank()
+    for x in (4, 7, 10):
+        dots[5:7, x:x + 2] = True
+    paint(im, m, ORANGE, LIGHT, dots)
+    return im
+
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
-    sheet = Image.new("RGBA", (S * 4, S), (0, 0, 0, 0))
-    for i, make in enumerate((menu, multiplayer, mods, options)):
+    sheet = Image.new("RGBA", (S * 6, S), (0, 0, 0, 0))
+    for i, make in enumerate((menu, multiplayer, mods, options, wardrobe, social)):
         sheet.paste(Image.fromarray(make(), "RGBA"), (i * S, 0))
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out, optimize=True)
