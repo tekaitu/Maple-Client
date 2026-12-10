@@ -8,6 +8,14 @@ base {
     archivesName = project.archives_base_name
 }
 
+repositories {
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+    mavenCentral()
+}
+
 loom {
     splitEnvironmentSourceSets()
     accessWidenerPath = file("src/main/resources/cirrus_fabric.accesswidener")

@@ -157,6 +157,15 @@ function installMock() {
     read_game_log: (a) => { const text = log.slice(a.offset ?? 0); return { text, offset: log.length }; },
     open_game_folder: () => null, discord_available: () => true, discord_set_presence: () => "ok", discord_clear_presence: () => "ok",
     stop_game: () => true,
+    maple_account_status: () => ({ signedIn: false, accountId: null, username: null, avatarUrl: null, discordLinked: false, discordUsername: null, minecraftLinked: false, minecraftUuid: null, verifiedPlayer: false, shardsBalance: 0, entitlement: { maplePlus: false, status: "inactive", renewsAt: null }, settings: { reduceMotion: false, performancePackChoice: "unset" }, cosmetics: [], error: null }),
+    maple_core_status: () => ({ installed: true, enabled: true, fileName: "maple-client-fabric-0.1.0.jar", embeddedAvailable: true, cachedAvailable: true, fabricApiInstalled: true, version: "0.1.0", modId: "maple_core", message: null }),
+    perf_pack_status: () => ({ applicable: true, minecraft: "1.21.11", loader: "fabric", installedCount: 3, missingCount: 0, installedMods: [], missingMods: [] }),
+    get_playtime_stats: () => ({ totalMs: 3600000, instances: [] }),
+    list_optifine_editions: () => [],
+    resolve_server_identity: (a) => ({ address: a.address ?? "play.hypixel.net", host: "play.hypixel.net", port: 25565, resolvedAddress: null, recognized: true, serverName: "Hypixel", canonicalHost: "mc.hypixel.net", iconUrl: null, faviconDataUrl: null, hasUsableIcon: false, motd: "Hypixel Network", motdFormatted: null, version: "1.8-1.21", playersOnline: 24000, playersMax: 200000, online: true, source: "mock", discordLargeImage: "multiplayer" }),
+    server_status: () => ({ online: true, version: "1.21.11", playersOnline: 120, playersMax: 500, motd: "Welcome", motdFormatted: null, favicon: null, latencyMs: 28 }),
+    list_resource_packs: () => [],
+    account_capes: () => [],
   };
   window.__emit = (event, payload) => (listeners[event] ?? []).forEach((id) => callbacks[id]?.({ event, id, payload }));
   window.__TAURI_INTERNALS__ = {
@@ -184,6 +193,7 @@ async function session(theme, width, height) {
   await ctx.addInitScript(([t]) => {
     try {
       localStorage.setItem("unlimited.license", "2");
+      localStorage.setItem("unlimited.onboarded", "true");
       localStorage.setItem("unlimited.theme", t);
     } catch {}
   }, [theme]);
@@ -192,7 +202,7 @@ async function session(theme, width, height) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.goto("http://localhost:4173/");
-  await page.waitForSelector(".hdr");
+  await page.waitForSelector(".topbar");
   await page.waitForTimeout(700);
   return { ctx, page, errors };
 }
@@ -214,14 +224,11 @@ async function run(theme, w, h, steps) {
 const pages = [
   ["home", async () => {}],
   ["versions", (p) => nav(p, "Versions")],
-  ["browse", (p) => nav(p, "Browse")],
-  ["browse-list", async (p) => { await nav(p, "Browse"); await p.getByRole("radio", { name: "List results" }).click().catch(() => {}); await p.waitForTimeout(400); }],
   ["mods", (p) => nav(p, "Mods")],
-  ["modpacks", (p) => nav(p, "Modpacks")],
-  ["character", (p) => nav(p, "Character")],
-  ["library", (p) => nav(p, "Library")],
-  ["library-settings", async (p) => { await nav(p, "Library"); await p.getByRole("button", { name: "Settings for PvP" }).click(); await p.waitForTimeout(600); }],
-  ["install", async (p) => { await nav(p, "Versions"); await p.getByRole("button", { name: /Minecraft 1\.21/ }).click(); await p.waitForTimeout(500); await p.getByRole("button", { name: "Install", exact: true }).first().click(); await p.waitForTimeout(900); }],
+  ["browse", async (p) => { await nav(p, "Mods"); await p.getByRole("button", { name: "Browse mods" }).click(); await p.waitForTimeout(550); }],
+  ["browse-list", async (p) => { await nav(p, "Mods"); await p.getByRole("button", { name: "Browse mods" }).click(); await p.waitForTimeout(550); await p.getByRole("radio", { name: "List results" }).click().catch(() => {}); await p.waitForTimeout(400); }],
+  ["skins", (p) => nav(p, "Skins")],
+  ["library-settings", async (p) => { await nav(p, "Versions"); await p.getByRole("button", { name: "Settings for PvP" }).click(); await p.waitForTimeout(600); }],
   ["servers", (p) => nav(p, "Servers")],
   ["accounts", async (p) => { await p.getByRole("button", { name: "Account", exact: true }).click(); await p.waitForTimeout(500); await p.getByRole("button", { name: "Manage accounts" }).click(); await p.waitForTimeout(650); }],
   ["account-menu", async (p) => { await p.getByRole("button", { name: "Account", exact: true }).click(); await p.waitForTimeout(600); }],
@@ -229,10 +236,9 @@ const pages = [
   ["settings", (p) => nav(p, "Settings")],
   ["settings-appearance", async (p) => { await nav(p, "Settings"); await p.getByRole("tab", { name: /Appearance/ }).click().catch(async () => { await p.getByText("Appearance", { exact: true }).first().click(); }); await p.waitForTimeout(400); }],
   ["about", (p) => nav(p, "About")],
-  ["diagnostics", async (p) => { await nav(p, "Settings"); await nav(p, "Diagnostics"); }],
 ];
-const core = ["home", "versions", "library", "browse", "mods", "modpacks", "character", "servers", "accounts", "settings"];
-await run("dark", 1920, 1080, pages.filter(([n]) => ["home", "versions", "library", "install", "browse", "mods"].includes(n)));
+const core = ["home", "versions", "browse", "mods", "skins", "servers", "accounts", "settings"];
+await run("dark", 1920, 1080, pages.filter(([n]) => ["home", "versions", "library-settings", "browse", "mods"].includes(n)));
 await run("dark", 1600, 900, pages);
 await run("light", 1600, 900, pages.filter(([n]) => core.includes(n)));
 await run("dark", 1366, 768, pages.filter(([n]) => core.includes(n)));
@@ -243,13 +249,13 @@ await run("dark", 1000, 640, pages.filter(([n]) => ["home", "versions", "browse"
 for (const theme of ["dark", "light"]) {
   await run(theme, 1366, 768, [
     ["launch-log", async (p) => {
-      await p.getByRole("button", { name: "Play", exact: true }).first().click();
+      await p.locator(".play-quick button.btn-primary, .play-quick button").first().click();
       await p.waitForTimeout(900);
       await p.getByRole("button", { name: "View log" }).first().click();
       await p.waitForTimeout(900);
     }],
     ["crash", async (p) => {
-      await p.evaluate((c) => window.__emit("game-exited", { code: 1, logPath: "x", stopped: false, crash: window.__crash }), null);
+      await p.evaluate(() => window.__emit("game-exited", { code: 1, logPath: "x", stopped: false, crash: window.__crash }));
       await p.waitForTimeout(900);
     }],
   ]);
