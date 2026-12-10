@@ -12,7 +12,12 @@ describe("Discord Rich Presence", () => {
   const STEVE_UUID = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
   const STEVE_HEX = "069a79f444e94726a5befca90e38aaf5";
 
-  it("formats dynamic IGN, custom instance name, rendered skin head, and small Maple logo while playing", () => {
+  it("uses actual Maple branding instead of legacy cirrus_logo", () => {
+    expect(MAPLE_LOGO_ASSET).not.toBe("cirrus_logo");
+    expect(MAPLE_LOGO_ASSET).toBe("https://mapleclient.net/apple-touch-icon.png");
+  });
+
+  it("assigns Maple Client logo as large image and dynamic skin head with IGN tooltip as small image", () => {
     const p = presenceFor({
       page: "home",
       running: true,
@@ -29,28 +34,50 @@ describe("Discord Rich Presence", () => {
       details: "Playing as Steve",
       state: "Instance: Survival SMP",
       startedAt: 100,
-      largeImage: `https://crafthead.net/helm/${STEVE_HEX}/256.png?v=abc123def456`,
-      largeText: "Playing as Steve",
-      smallImage: MAPLE_LOGO_ASSET,
-      smallText: MAPLE_APP_NAME,
+      largeImage: MAPLE_LOGO_ASSET,
+      largeText: MAPLE_APP_NAME,
+      smallImage: `https://crafthead.net/helm/${STEVE_HEX}/256.png?v=abc123def456`,
+      smallText: "Steve",
       inGame: true,
     });
   });
 
-  it("updates the skin head URL when the player's skin changes and never embeds credentials", () => {
-    const first = skinAvatarUrl(STEVE_UUID, "1111aaaa2222bbbb");
-    const second = skinAvatarUrl(STEVE_UUID, "9999ffff0000eeee");
-    expect(first).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=1111aaaa2222`);
-    expect(second).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=9999ffff0000`);
-    expect(first).not.toBe(second);
-    expect(first).not.toContain("token");
+  it("updates smallImage when the player's skin changes while keeping Maple logo as largeImage", () => {
+    const first = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      instanceName: "Survival SMP",
+      playerName: "Steve",
+      playerUuid: STEVE_UUID,
+      skinHash: "1111aaaa2222bbbb",
+      startedAt: 100,
+    });
+    const second = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      instanceName: "Survival SMP",
+      playerName: "Steve",
+      playerUuid: STEVE_UUID,
+      skinHash: "9999ffff0000eeee",
+      startedAt: 100,
+    });
+    expect(first.largeImage).toBe(MAPLE_LOGO_ASSET);
+    expect(second.largeImage).toBe(MAPLE_LOGO_ASSET);
+    expect(first.smallImage).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=1111aaaa2222`);
+    expect(second.smallImage).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png?v=9999ffff0000`);
+    expect(presenceKey(first)).not.toBe(presenceKey(second));
+    expect(first.smallImage).not.toContain("token");
     expect(skinAvatarUrl(STEVE_UUID, "bad&access_token=secret")).toBe(
       `https://crafthead.net/helm/${STEVE_HEX}/256.png`,
     );
   });
 
-  it("falls back cleanly to default instance label and Maple logo when custom instance or skin UUID is missing", () => {
-    const rawVanilla = presenceFor({
+  it("keeps Maple logo as large image and omits small image cleanly when skin is unavailable", () => {
+    const offline = presenceFor({
       page: "versions",
       running: true,
       version: "1.21.11",
@@ -59,16 +86,30 @@ describe("Discord Rich Presence", () => {
       playerUuid: null,
       startedAt: 5,
     });
-    expect(rawVanilla).toEqual({
+    expect(offline).toEqual({
       details: "Playing as OfflineBuilder",
       state: "Instance: Minecraft 1.21.11 (Vanilla)",
       startedAt: 5,
       largeImage: MAPLE_LOGO_ASSET,
-      largeText: "Playing as OfflineBuilder",
-      smallImage: MAPLE_LOGO_ASSET,
-      smallText: MAPLE_APP_NAME,
+      largeText: MAPLE_APP_NAME,
       inGame: true,
     });
+    expect(offline.smallImage).toBeUndefined();
+    expect(offline.smallText).toBeUndefined();
+
+    const invalidUuid = presenceFor({
+      page: "home",
+      running: true,
+      version: "1.21.11",
+      loader: "fabric",
+      instanceName: "My SMP",
+      playerName: "Alex",
+      playerUuid: "invalid-uuid",
+      startedAt: 12,
+    });
+    expect(invalidUuid.largeImage).toBe(MAPLE_LOGO_ASSET);
+    expect(invalidUuid.smallImage).toBeUndefined();
+    expect(invalidUuid.smallText).toBeUndefined();
 
     expect(cleanPlayerUuid("not-a-uuid")).toBeNull();
     expect(skinAvatarUrl("invalid-uuid")).toBeNull();
@@ -96,6 +137,9 @@ describe("Discord Rich Presence", () => {
       startedAt: 200,
     });
     expect(b.state).toBe("Instance: PvP Practice");
+    expect(b.largeImage).toBe(MAPLE_LOGO_ASSET);
+    expect(b.smallImage).toBe(`https://crafthead.net/helm/${STEVE_HEX}/256.png`);
+    expect(b.smallText).toBe("Steve");
     expect(presenceKey(a)).not.toBe(presenceKey(b));
 
     const closed = presenceFor({

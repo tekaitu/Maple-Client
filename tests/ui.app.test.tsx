@@ -2777,16 +2777,16 @@ describe("Maple Core settings and unified Maple account", () => {
         expect.objectContaining({
           details: "Playing as Steve",
           state: "Instance: My Custom SMP",
-          largeImage: `https://crafthead.net/helm/${steve.id}/256.png?v=aaa111bbb222`,
-          largeText: "Playing as Steve",
-          smallImage: "cirrus_logo",
-          smallText: "Maple Client",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
+          largeText: "Maple Client",
+          smallImage: `https://crafthead.net/helm/${steve.id}/256.png?v=aaa111bbb222`,
+          smallText: "Steve",
           inGame: true,
         }),
       ),
     );
 
-    // Refreshing the account skin updates the Discord skin head URL cleanly.
+    // Refreshing the account skin updates the Discord small skin head URL cleanly.
     await goToAccounts();
     fireEvent.click(await screen.findByRole("button", { name: "Refresh skin" }));
     await waitFor(() =>
@@ -2794,8 +2794,9 @@ describe("Maple Core settings and unified Maple account", () => {
         expect.objectContaining({
           details: "Playing as Steve",
           state: "Instance: My Custom SMP",
-          largeImage: `https://crafthead.net/helm/${steve.id}/256.png?v=ccc333ddd444`,
-          smallImage: "cirrus_logo",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallImage: `https://crafthead.net/helm/${steve.id}/256.png?v=ccc333ddd444`,
+          smallText: "Steve",
         }),
       ),
     );
@@ -2808,7 +2809,7 @@ describe("Maple Core settings and unified Maple account", () => {
       expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
         expect.objectContaining({
           state: "Maple Client launcher",
-          largeImage: "cirrus_logo",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
           inGame: false,
         }),
       ),
@@ -2830,7 +2831,9 @@ describe("Maple Core settings and unified Maple account", () => {
         expect.objectContaining({
           details: "Playing as Steve",
           state: "Instance: Arena PvP",
-          smallImage: "cirrus_logo",
+          largeImage: "https://mapleclient.net/apple-touch-icon.png",
+          smallImage: `https://crafthead.net/helm/${steve.id}/256.png?v=ccc333ddd444`,
+          smallText: "Steve",
           inGame: true,
         }),
       ),
@@ -2840,7 +2843,7 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(mocked.discordClearPresence).toHaveBeenCalled();
   });
 
-  it("falls back to Maple logo and stays usable when skin lookup or Discord IPC fails", async () => {
+  it("falls back to Maple logo cleanly and stays usable when skin lookup or Discord IPC fails", async () => {
     const smp = instanceView({ id: "inst-fallback", name: "Vanilla Chill", minecraft: "1.21.11", loader: "vanilla" });
     mocked.authStatus.mockResolvedValue(
       authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: { ...steve, id: "invalid" }, accounts: [steve], activeId: steve.id }),
@@ -2860,18 +2863,22 @@ describe("Maple Core settings and unified Maple account", () => {
     await waitFor(() => expect((playButton() as HTMLButtonElement).disabled).toBe(false));
 
     fireEvent.click(playButton());
-    await waitFor(() =>
-      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
-        expect.objectContaining({
-          details: "Playing as Steve",
-          state: "Instance: Vanilla Chill",
-          largeImage: "cirrus_logo",
-          smallImage: "cirrus_logo",
-          smallText: "Maple Client",
-          inGame: true,
-        }),
-      ),
-    );
+    await waitFor(() => {
+      const inGameCalls = mocked.discordSetPresence.mock.calls
+        .map(([arg]) => arg)
+        .filter((arg) => arg.inGame);
+      expect(inGameCalls.length).toBeGreaterThan(0);
+      const lastInGame = inGameCalls[inGameCalls.length - 1];
+      expect(lastInGame).toMatchObject({
+        details: "Playing as Steve",
+        state: "Instance: Vanilla Chill",
+        largeImage: "https://mapleclient.net/apple-touch-icon.png",
+        largeText: "Maple Client",
+        inGame: true,
+      });
+      expect(lastInGame.smallImage).toBeUndefined();
+      expect(lastInGame.smallText).toBeUndefined();
+    });
     // Game still reaches running state despite Discord RPC error.
     expect(await screen.findByRole("button", { name: "Stop Minecraft" })).toBeTruthy();
   });

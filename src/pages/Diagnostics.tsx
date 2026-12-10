@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { DiagnosticsIcon, FolderIcon, JavaIcon, MemoryIcon } from "../components/Icons";
+import { CopyIcon, DiagnosticsIcon, DownloadIcon, FolderIcon, JavaIcon, MemoryIcon } from "../components/Icons";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
@@ -176,15 +176,32 @@ function ReportCard({ data }: { data: AppData }) {
     }
   }
 
+  function downloadReport() {
+    const blob = new Blob([report], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "maple-diagnostics.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <Card
       title="Report"
       icon={<DiagnosticsIcon />}
-      description="Copy this when asking for help."
+      description="Copy or save this when asking for help."
       action={
-        <button type="button" className="btn" onClick={() => void copy()} disabled={loading}>
-          Copy report
-        </button>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => void copy()} disabled={loading}>
+            <CopyIcon />
+            Copy report
+          </button>
+          <button type="button" className="btn" onClick={downloadReport} disabled={loading}>
+            <DownloadIcon />
+            Download .txt
+          </button>
+        </div>
       }
     >
       <p className="muted">
@@ -207,8 +224,31 @@ function ReportCard({ data }: { data: AppData }) {
 
 function SettingsCard({ data }: { data: AppData }) {
   const s = data.settings;
+  const [copied, setCopied] = useState(false);
   return (
-    <Card title="Settings file" icon={<FolderIcon />}>
+    <Card
+      title="Settings file"
+      icon={<FolderIcon />}
+      action={
+        s.status === "ready" ? (
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => {
+              void Promise.resolve(navigator.clipboard?.writeText(s.data.filePath))
+                .then(() => {
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1800);
+                })
+                .catch(() => {});
+            }}
+          >
+            <CopyIcon />
+            {copied ? "Copied" : "Copy path"}
+          </button>
+        ) : undefined
+      }
+    >
       {s.status === "loading" && <Skeleton label="Loading settings" lines={2} />}
       {s.status === "error" && (
         <Banner tone="bad" title="Settings could not be loaded">

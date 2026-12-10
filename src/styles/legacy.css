@@ -448,12 +448,11 @@ progress::-moz-progress-bar { background: var(--accent); }
 .btn-discord:hover:not(:disabled) { background: #b0b0b0; box-shadow: 0 8px 24px rgba(165, 165, 165, 0.4); }
 .pill-community svg { color: #c6c6c6; }
 :root[data-theme="light"] .pill-community svg { color: #868686; }
-.pill-community:hover svg { animation: wobble 0.6s ease; }
 
 /* Theme and accent pickers */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.theme-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 8px 10px; font: inherit; color: var(--text); text-align: left; cursor: pointer; border-radius: 8px; background: var(--raised); border: 2px solid transparent; transition: border-color 0.18s, transform 0.18s var(--ease), box-shadow 0.18s; }
-.theme-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.theme-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 8px 10px; font: inherit; color: var(--text); text-align: left; cursor: pointer; border-radius: 8px; background: var(--raised); border: 2px solid transparent; transition: border-color 0.14s; }
+.theme-card:hover { border-color: var(--border-strong); }
 .theme-on, .theme-on:hover { border-color: var(--accent); }
 .theme-preview { position: relative; display: block; width: 100%; height: 58px; margin-bottom: 6px; border-radius: 9px; border: 1px solid rgb(128 128 128 / 0.25); overflow: hidden; }
 .theme-preview i { position: absolute; left: 8px; height: 14px; border-radius: 4px; }
@@ -462,25 +461,6 @@ progress::-moz-progress-bar { background: var(--accent); }
 .theme-preview b { position: absolute; right: 8px; bottom: 8px; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .theme-name { font-weight: 700; font-size: 0.88rem; }
 
-/* ============================================================ hover motion on icons */
-.ico, .nav-item svg, .rail-avatar svg { transition: transform 0.32s var(--ease); }
-.btn:hover:not(:disabled) .ico-play, .pill:hover .ico-play { transform: translateX(3px) scale(1.18); }
-.btn:hover:not(:disabled) .ico-stop { transform: scale(0.82); }
-.btn:hover:not(:disabled) .ico-refresh { transform: rotate(200deg); }
-.btn:hover:not(:disabled) .ico-settings, .nav-item:hover .ico-settings { transform: rotate(90deg); }
-.btn:hover:not(:disabled) .ico-plus { transform: rotate(90deg) scale(1.15); }
-.btn:hover:not(:disabled) .ico-trash { animation: wiggle 0.5s ease; }
-.btn:hover:not(:disabled) .ico-search { transform: translate(-1px, -1px) scale(1.2); }
-.btn:hover:not(:disabled) .ico-download { animation: bob 0.7s ease infinite; }
-.btn:hover:not(:disabled) .ico-chat { animation: wobble 0.6s ease; }
-.btn:hover:not(:disabled) .ico-spark { transform: rotate(72deg) scale(1.25); }
-.btn:hover:not(:disabled) .ico-shield, .btn:hover:not(:disabled) .signin-badge svg { transform: scale(1.18); }
-.btn:hover:not(:disabled) .ico-key { transform: rotate(-24deg) scale(1.1); }
-.btn:hover:not(:disabled) .ico-check { transform: scale(1.25); }
-.btn:hover:not(:disabled) .ico-package, .profile-chip:hover .ico-package { transform: translateY(-2px) rotate(-6deg); }
-@keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
-@keyframes wobble { 0%, 100% { transform: rotate(0) scale(1); } 20% { transform: rotate(-12deg) scale(1.15); } 50% { transform: rotate(10deg) scale(1.15); } 80% { transform: rotate(-4deg); } }
 .logo-mark { display: block; border-radius: 22%; filter: none; }
 
 /* ============================================================ Maple Client branding */
@@ -490,8 +470,6 @@ progress::-moz-progress-bar { background: var(--accent); }
 .hero > * { position: relative; }
 .hero-watermark { position: absolute !important; right: -30px; bottom: -40px; opacity: 0.07; pointer-events: none; transform: rotate(-6deg); }
 .hero-watermark img { display: block; }
-.brand-mark .logo-mark { transition: transform 0.4s var(--ease); }
-.brand-mark:hover .logo-mark { transform: scale(1.08) rotate(-4deg); }
 .account-hero .logo-mark { border-radius: 14px; }
 
 

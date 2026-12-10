@@ -322,7 +322,7 @@
 }
 .hdr-tab:active,
 .hdr-tool:active,
-.hdr-account:active { transform: translateY(1px); }
+.hdr-account:active { transform: none; }
 .hdr-tab.active::before {
   display: none;
 }
@@ -1134,10 +1134,10 @@
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 120ms var(--ease), border-color 120ms var(--ease), transform 120ms var(--ease);
+  transition: background-color 120ms var(--ease), border-color 120ms var(--ease);
 }
 .preset-button:hover:not(:disabled) { background: rgb(255 255 255 / 0.09); border-color: rgb(255 255 255 / 0.2); }
-.preset-button:active:not(:disabled) { transform: translateY(1px); background: rgb(255 255 255 / 0.12); transition-duration: 60ms; }
+.preset-button:active:not(:disabled) { transform: none; background: rgb(255 255 255 / 0.12); transition-duration: 60ms; }
 .preset-button:disabled { opacity: 0.5; cursor: not-allowed; }
 .preset-button .skin-stage { pointer-events: none; }
 .preset-button svg { width: 14px; height: 14px; }

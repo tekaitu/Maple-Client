@@ -3,7 +3,7 @@ import type { PageId } from "../components/Navigation";
 
 const KEY = "cirrus.discordPresence";
 
-export const MAPLE_LOGO_ASSET = "cirrus_logo";
+export const MAPLE_LOGO_ASSET = "https://mapleclient.net/apple-touch-icon.png";
 export const MAPLE_APP_NAME = "Maple Client";
 
 /** Discord Presence is on unless the person switched it off. */
@@ -98,10 +98,9 @@ export function presenceFor(i: PresenceInput): DiscordPresence {
       details: ign ? `Playing as ${ign}` : `Playing Minecraft ${i.version}`,
       state: `Instance: ${instance}`,
       startedAt: i.startedAt,
-      largeImage: avatar ?? MAPLE_LOGO_ASSET,
-      largeText: ign ? `Playing as ${ign}` : MAPLE_APP_NAME,
-      smallImage: MAPLE_LOGO_ASSET,
-      smallText: MAPLE_APP_NAME,
+      largeImage: MAPLE_LOGO_ASSET,
+      largeText: MAPLE_APP_NAME,
+      ...(avatar ? { smallImage: avatar, smallText: ign ?? MAPLE_APP_NAME } : {}),
       inGame: true,
     };
   }
