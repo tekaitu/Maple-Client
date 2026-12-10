@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { api, errorMessage } from "../api/client";
 import type { PartnerServer } from "../core/servers";
 import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
 import type { ServerStatus } from "../api/types";
@@ -147,6 +148,10 @@ export function ServersPage({
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [directAddress, setDirectAddress] = useState("");
+  const [directBusy, setDirectBusy] = useState(false);
+  const [directStatus, setDirectStatus] = useState<ServerStatus | null>(null);
+  const [directError, setDirectError] = useState<string | null>(null);
 
   const all = useMemo(() => visibleServers(), []);
   const shown = all.filter((server) => matchesServer(server, query, null));
@@ -161,7 +166,7 @@ export function ServersPage({
     if (runPhase === "running" || runPhase === "error" || runPhase === "ended") setJoining(null);
   }, [joining, runPhase]);
 
-  const join = (server: PartnerServer) => {
+  const joinAddress = (targetId: string, address: string) => {
     setNotice(null);
     if (runPhase === "running" || runPhase === "starting") {
       setNotice({ tone: "warn", text: "Minecraft is already running. Close it before joining a server." });
@@ -195,14 +200,32 @@ export function ServersPage({
     if (!canJoinDirectly(version)) {
       setNotice({
         tone: "warn",
-        text: `Minecraft ${version} cannot be opened straight into a server. Joining from here works on 1.20 and newer; add ${server.address} in Multiplayer with this version instead.`,
+        text: `Minecraft ${version} cannot be opened straight into a server. Joining from here works on 1.20 and newer; add ${address} in Multiplayer with this version instead.`,
       });
       return;
     }
-    setJoining(server.id);
-    data.game.play(java.path, playAs.mode, playAs.name, server.address);
+    setJoining(targetId);
+    data.game.play(java.path, playAs.mode, playAs.name, address);
   };
 
+  const join = (server: PartnerServer) => joinAddress(server.id, server.address);
+
+  const pingDirect = async (e: FormEvent) => {
+    e.preventDefault();
+    const target = directAddress.trim();
+    if (!target) return;
+    setDirectBusy(true);
+    setDirectError(null);
+    try {
+      const status = await api.serverStatus(target);
+      setDirectStatus(status);
+    } catch (err) {
+      setDirectStatus(null);
+      setDirectError(errorMessage(err));
+    } finally {
+      setDirectBusy(false);
+    }
+  };
   const copy = async (server: PartnerServer) => {
     try {
       await navigator.clipboard.writeText(server.address);
@@ -246,6 +269,66 @@ export function ServersPage({
           {notice.text}
         </Banner>
       )}
+
+      <section className="sv-direct card" aria-label="Direct connect">
+        <div className="sv-direct-head">
+          <h2>Direct connect</h2>
+          <p className="muted small">Check any Java Edition server address or join directly.</p>
+        </div>
+        <form className="sv-direct-form" onSubmit={(e) => void pingDirect(e)}>
+          <input
+            type="text"
+            aria-label="Direct connect"
+            placeholder="play.example.net"
+            value={directAddress}
+            onChange={(e) => {
+              setDirectAddress(e.target.value);
+              setDirectError(null);
+            }}
+          />
+          <Button type="submit" variant="secondary" size="md" loading={directBusy} disabled={!directAddress.trim()}>
+            Ping
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            loading={joining === "__direct__"}
+            disabled={!directAddress.trim()}
+            onClick={() => joinAddress("__direct__", directAddress.trim())}
+          >
+            Join
+          </Button>
+        </form>
+        {directError && (
+          <p className="error-text" role="alert">
+            {directError}
+          </p>
+        )}
+        {directStatus && (
+          <div className="sv-direct-result" role="status">
+            <span className={`sv-live sv-live-${directStatus.online ? "online" : "offline"}`}>
+              <span className="sv-dot" aria-hidden="true" />
+              {directStatus.online ? "Online" : "Offline"}
+            </span>
+            <span className="mono muted small">
+              {directStatus.online
+                ? [
+                    directStatus.playersOnline !== null && directStatus.playersMax !== null
+                      ? `${formatCount(directStatus.playersOnline)} / ${formatCount(directStatus.playersMax)} players`
+                      : directStatus.playersOnline !== null
+                        ? `${formatCount(directStatus.playersOnline)} players`
+                        : null,
+                    directStatus.version,
+                    directStatus.latencyMs !== null ? `${directStatus.latencyMs} ms` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : directStatus.error ?? "Server did not respond."}
+            </span>
+          </div>
+        )}
+      </section>
 
       <section className="sv-section" aria-labelledby="partnered-title">
         <header className="sv-section-head">

@@ -5,6 +5,7 @@ import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
   CloseIcon,
+  CopyIcon,
   CpuIcon,
   CubeIcon,
   DownloadIcon,
@@ -17,6 +18,7 @@ import {
   PlusIcon,
   RefreshArrowIcon,
   RocketIcon,
+  SearchIcon,
   SettingsIcon,
   ShieldIcon,
   TrashIcon,
@@ -158,6 +160,8 @@ function SettingsForm({
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
+  const [navFilter, setNavFilter] = useState("");
+  const [pathCopied, setPathCopied] = useState(false);
   const [playMode, setPlayMode] = useState<"microsoft" | "offline">(() =>
     readLocal("unlimited.playMode") === "offline" ? "offline" : "microsoft",
   );
@@ -401,28 +405,65 @@ function SettingsForm({
 
       <div className="settings-layout settings-glass-layout">
         <nav className="settings-tabs settings-glass-nav" aria-label="Settings sections" role="tablist" aria-orientation="vertical">
-          {TAB_GROUPS.map((group) => (
-            <div className="settings-tab-group" role="presentation" key={group.label}>
-              <p className="settings-tab-group-label" aria-hidden="true">
-                {group.label}
-              </p>
-              {group.tabs.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`tab-${t.id}`}
-                  aria-selected={tab === t.id}
-                  aria-controls="settings-panel"
-                  className={`settings-tab settings-glass-tab ${tab === t.id ? "active" : ""}`}
-                  onClick={() => setTab(t.id)}
-                >
-                  {t.icon}
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+          <div className="settings-nav-search">
+            <SearchIcon />
+            <input
+              type="search"
+              aria-label="Filter settings sections"
+              placeholder="Filter sections…"
+              value={navFilter}
+              onChange={(e) => setNavFilter(e.target.value)}
+            />
+            {navFilter && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Clear settings filter"
+                onClick={() => setNavFilter("")}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+          {(() => {
+            const q = navFilter.trim().toLowerCase();
+            const groups = q
+              ? TAB_GROUPS.map((group) => ({
+                  ...group,
+                  tabs: group.tabs.filter(
+                    (t) =>
+                      t.label.toLowerCase().includes(q) ||
+                      t.group.toLowerCase().includes(q) ||
+                      t.id.toLowerCase().includes(q),
+                  ),
+                })).filter((group) => group.tabs.length > 0)
+              : TAB_GROUPS;
+            if (groups.length === 0) {
+              return <p className="muted small settings-nav-empty">No matching section</p>;
+            }
+            return groups.map((group) => (
+              <div className="settings-tab-group" role="presentation" key={group.label}>
+                <p className="settings-tab-group-label" aria-hidden="true">
+                  {group.label}
+                </p>
+                {group.tabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${t.id}`}
+                    aria-selected={tab === t.id}
+                    aria-controls="settings-panel"
+                    className={`settings-tab settings-glass-tab ${tab === t.id ? "active" : ""}`}
+                    onClick={() => setTab(t.id)}
+                  >
+                    {t.icon}
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            ));
+          })()}
         </nav>
         <div className="settings-panel settings-glass-panel" id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "general" && (
@@ -461,11 +502,31 @@ function SettingsForm({
           </button>
         </div>
       </Card>
-      {insideTauri() && (
-        <Card title="Settings file" icon={<InfoIcon />} description="Everything on the other tabs is stored here.">
-          <p className="path">{state.filePath}</p>
-        </Card>
-      )}
+      <Card
+        title="Settings file"
+        icon={<InfoIcon />}
+        description="Everything on the other tabs is stored here."
+        action={
+          <button
+            type="button"
+            className="btn btn-small"
+            aria-label="Copy path"
+            onClick={() => {
+              void Promise.resolve(navigator.clipboard?.writeText(state.filePath))
+                .then(() => {
+                  setPathCopied(true);
+                  window.setTimeout(() => setPathCopied(false), 1800);
+                })
+                .catch(() => {});
+            }}
+          >
+            <CopyIcon />
+            {pathCopied ? "Copied" : "Copy path"}
+          </button>
+        }
+      >
+        <p className="path">{state.filePath}</p>
+      </Card>
             </>
           )}
           {tab === "appearance" && (
@@ -1142,6 +1203,12 @@ function SettingsForm({
       <Card title="Shortcuts" icon={<KeyboardIcon />} description="Press these anywhere in the launcher.">
         <table className="key-table">
           <tbody>
+            <tr>
+              <th scope="row">Quick jump (Command Palette)</th>
+              <td>
+                <kbd>Ctrl</kbd> + <kbd>K</kbd>
+              </td>
+            </tr>
             {PAGE_SHORTCUTS.map((s) => (
               <tr key={s.key}>
                 <th scope="row">{s.label}</th>

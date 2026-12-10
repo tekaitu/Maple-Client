@@ -8,84 +8,10 @@ import { resetServerStatusCache } from "../src/hooks/useServerStatus";
 import type { AuthStatus, GameStatus, InstanceView } from "../src/api/types";
 import { appInfo, java17Raw, java21Raw, settingsState, systemInfo } from "./helpers/fixtures";
 
-vi.mock("../src/api/client", () => ({
-  api: {
-    getAppInfo: vi.fn(),
-    gameStatus: vi.fn(),
-    listInstances: vi.fn(),
-    installOptifine: vi.fn(),
-    removeOptifine: vi.fn(),
-    listInstanceViews: vi.fn(),
-    saveInstance: vi.fn(),
-    cloneInstance: vi.fn(),
-    deleteInstance: vi.fn(),
-    instanceContents: vi.fn(),
-    repairInstance: vi.fn(),
-    switchFabricLoader: vi.fn(),
-    fabricLoaderVersions: vi.fn(),
-    openInstanceFolder: vi.fn(),
-    diagnoseCrash: vi.fn(),
-    checkForUpdates: vi.fn(),
-    openUpdatePage: vi.fn(),
-    listProfiles: vi.fn(),
-    createProfile: vi.fn(),
-    deleteProfile: vi.fn(),
-    openCommunity: vi.fn(),
-    openGithub: vi.fn(),
-    openWebsite: vi.fn(),
-    serverStatus: vi.fn(),
-    discordSetPresence: vi.fn(),
-    discordClearPresence: vi.fn(),
-    discordAvailable: vi.fn(),
-    listSkins: vi.fn(),
-    addSkinFile: vi.fn(),
-    addSkinPlayer: vi.fn(),
-    addSkinUrl: vi.fn(),
-    setSkinModel: vi.fn(),
-    removeSkin: vi.fn(),
-    applySkin: vi.fn(),
-    playerSkin: vi.fn(),
-    setModEnabled: vi.fn(),
-    listGameVersions: vi.fn(),
-    quitApp: vi.fn(),
-    curseforgeAvailable: vi.fn(),
-    searchMods: vi.fn(),
-    modVersions: vi.fn(),
-    installMod: vi.fn(),
-    installModVersion: vi.fn(),
-    listMods: vi.fn(),
-    removeMod: vi.fn(),
-    installGame: vi.fn(),
-    cancelGameInstall: vi.fn(),
-    launchGame: vi.fn(),
-    readGameLog: vi.fn(),
-    openGameFolder: vi.fn(),
-    stopGame: vi.fn(),
-    onGameProgress: vi.fn(),
-    onGameExited: vi.fn(),
-    getSystemInfo: vi.fn(),
-    detectJava: vi.fn(),
-    inspectJava: vi.fn(),
-    installJava: vi.fn(),
-    cancelJavaInstall: vi.fn(),
-    authStatus: vi.fn(),
-    authRestore: vi.fn(),
-    authSignIn: vi.fn(),
-    authSignInWindow: vi.fn(),
-    authCancel: vi.fn(),
-    authSwitch: vi.fn(),
-    authSignOut: vi.fn(),
-    openMicrosoftLink: vi.fn(),
-    onAuthDeviceCode: vi.fn(),
-    playerAppearance: vi.fn(),
-    listVersionCatalog: vi.fn(),
-    onJavaInstallProgress: vi.fn(),
-    loadSettings: vi.fn(),
-    saveSettings: vi.fn(),
-    resetSettings: vi.fn(),
-  },
-  errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
-}));
+vi.mock("../src/api/client", async () => {
+  const { createApiMock, mockErrorMessage } = await import("./helpers/mockApi");
+  return { api: createApiMock(), errorMessage: mockErrorMessage };
+});
 
 const mocked = vi.mocked(api);
 
@@ -197,6 +123,57 @@ beforeEach(() => {
   mocked.onGameExited.mockResolvedValue(() => {});
   mocked.onJavaInstallProgress.mockResolvedValue(() => {});
   mocked.onAuthDeviceCode.mockResolvedValue(() => {});
+  mocked.getPlaytimeStats.mockResolvedValue({
+    totalMs: 0,
+    totalSessions: 0,
+    activeInstances: 1,
+    playedInstances: 0,
+    archivedMs: 0,
+  });
+  mocked.accountCapes.mockResolvedValue([]);
+  mocked.listResourcePacks.mockResolvedValue([]);
+  mocked.mapleCoreStatus.mockResolvedValue({
+    bundled: true,
+    installed: true,
+    verified: true,
+    compatible: true,
+    fabricApiPresent: true,
+    modId: "maple_core",
+    version: "0.3.3",
+    minecraftRange: ">=1.21.11",
+    sha256: "deadbeef1234567890abcdef",
+    status: "ready",
+    message: "Maple Core is verified and protected.",
+  });
+  mocked.perfPackStatus.mockResolvedValue({
+    minecraft: "1.21.11",
+    fabric: true,
+    loaderVersion: "0.17.0",
+    javaMajor: 21,
+    supported: true,
+    managedMods: [],
+    installedCount: 0,
+    message: "No optional performance mods are installed.",
+  });
+  const defaultMapleSnapshot = {
+    signedIn: false,
+    websiteUrl: "https://mapleclient.net",
+    accountId: null,
+    username: null,
+    minecraftUuid: null,
+    minecraftVerified: false,
+    verifiedBadge: false,
+    role: null,
+    discord: { linked: false, discordId: null, username: null, linkedAt: null },
+    entitlement: { maplePlus: false, tier: "free" as const, expiresAt: null, badge: "none" },
+    shardsBalance: 0,
+    cosmetics: [],
+    syncedSettings: null,
+    syncedAt: null,
+    message: null,
+  };
+  mocked.mapleRestoreAccount.mockResolvedValue(defaultMapleSnapshot);
+  mocked.mapleAccountStatus.mockResolvedValue(defaultMapleSnapshot);
   mocked.playerAppearance.mockResolvedValue({
     id: "0123456789abcdef0123456789abcdef",
     name: "Steve",

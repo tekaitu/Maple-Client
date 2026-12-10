@@ -415,6 +415,26 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
       return sortInstalled === "name-desc" ? right.localeCompare(left) : left.localeCompare(right);
     });
   const offCount = installed.filter((m) => m.enabled === false).length;
+  const enabledCount = installed.length - offCount;
+
+  const batchToggle = async (enable: boolean) => {
+    const targets = installed.filter((m) => (enable ? m.enabled === false : m.enabled !== false));
+    if (targets.length === 0) return;
+    setBusy("batch");
+    setNotice(null);
+    try {
+      for (const m of targets) {
+        await (profileId
+          ? api.setModEnabled(version, m.fileName, enable, profileId)
+          : api.setModEnabled(version, m.fileName, enable));
+      }
+      await refreshInstalled();
+    } catch (e) {
+      setNotice({ tone: "bad", text: errorMessage(e) });
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -867,6 +887,22 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                       ))}
                     </div>
                     <div className="mods-bar-end">
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={busy !== null || offCount === 0}
+                        onClick={() => void batchToggle(true)}
+                      >
+                        Enable all
+                      </button>
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={busy !== null || enabledCount === 0}
+                        onClick={() => void batchToggle(false)}
+                      >
+                        Disable all
+                      </button>
                       <button
                         type="button"
                         className="mods-bar-link"

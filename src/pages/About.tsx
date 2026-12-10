@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { BrandIcon } from "../components/BrandIcon";
-import { DownloadIcon, InfoIcon, SparkIcon } from "../components/Icons";
+import { DiagnosticsIcon, DownloadIcon, InfoIcon, SparkIcon } from "../components/Icons";
 import { CloudMark, Wordmark } from "../components/Logo";
+import type { PageId } from "../components/Navigation";
 import { Banner, Card } from "../components/ui";
 import { MAPLE_ABOUT } from "../core/brand";
 import type { AppData } from "../hooks/useAppData";
@@ -16,7 +17,15 @@ const CREDITS: Array<{ name: string; what: string }> = [
 ];
 
 /** Update information, credits and links. */
-export function AboutPage({ data, onLicense }: { data: AppData; onLicense: () => void }) {
+export function AboutPage({
+  data,
+  onLicense,
+  onNavigate,
+}: {
+  data: AppData;
+  onLicense: () => void;
+  onNavigate?: (page: PageId) => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const target = data.app.status === "ready" ? data.app.data.target_minecraft : null;
 
@@ -67,6 +76,16 @@ export function AboutPage({ data, onLicense }: { data: AppData; onLicense: () =>
             </div>
           </div>
         </Card>
+
+        {onNavigate && (
+          <Card title="Tools" icon={<DiagnosticsIcon />} description="Inspect hardware, Java runtimes, and shareable diagnostics reports.">
+            <p className="muted small">Open the live diagnostics view to verify Java compatibility or export a report.</p>
+            <button type="button" className="btn" onClick={() => onNavigate("diagnostics")}>
+              <DiagnosticsIcon />
+              Open Diagnostics
+            </button>
+          </Card>
+        )}
 
         <Card title="Credits" icon={<InfoIcon />} description="Projects Maple Client relies on.">
           <ul className="credit-list">

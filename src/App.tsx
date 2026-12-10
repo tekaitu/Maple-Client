@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
+import { CommandPalette } from "./components/CommandPalette";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
@@ -51,6 +52,7 @@ export default function App() {
   const [page, setPage] = useState<PageId>("home");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCompact);
 
   const toggleCollapsed = () => {
@@ -152,11 +154,17 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && settingsOpen) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+        return;
+      }
+      if (e.key === "Escape" && !e.defaultPrevented && !paletteOpen && settingsOpen) {
         e.preventDefault();
         setSettingsOpen(false);
         return;
       }
+      if (paletteOpen) return;
       const target = pageForShortcut(e);
       if (!target) return;
       e.preventDefault();
@@ -164,7 +172,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen]);
+  }, [settingsOpen, paletteOpen]);
 
   const prevAccount = useRef(accountPhase);
   useEffect(() => {
@@ -296,7 +304,7 @@ export default function App() {
                 {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
                 {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
                 {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
-                {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} />}
+                {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
                 {page === "diagnostics" && <DiagnosticsPage data={data} />}
               </div>
             </div>
@@ -339,6 +347,12 @@ export default function App() {
         account={data.account}
         onClose={() => setAccountOpen(false)}
         onManage={() => navigate("accounts")}
+      />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={navigate}
+        data={data}
       />
       {booting && (
         <div className="boot" role="status" aria-live="polite" aria-label="Loading Maple Client">

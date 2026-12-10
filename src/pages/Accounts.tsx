@@ -4,6 +4,7 @@ import { CharacterPreview } from "../components/CharacterPreview";
 import {
   CheckIcon,
   ClockIcon,
+  CopyIcon,
   PlayArrowIcon,
   PlusIcon,
   RefreshArrowIcon,
@@ -19,8 +20,10 @@ import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
 import { useState, type FormEvent } from "react";
 import { formatUuid } from "../core/auth";
+import { usernameError } from "../core/game";
 import { formatPlaytime, summarizePlaytime } from "../core/instances";
 import { usePlayerAppearance } from "../hooks/useAppearance";
+import { usePlayAs } from "../hooks/usePlayAs";
 
 /**
  * Name, character and identity of one signed-in Minecraft account. The UUID is
@@ -36,6 +39,7 @@ function ProfileCard({
 }) {
   const appearance = usePlayerAppearance(player.id);
   const character = appearance.appearance;
+  const [uuidCopied, setUuidCopied] = useState(false);
   return (
     <Card
       title="Minecraft profile"
@@ -91,6 +95,22 @@ function ProfileCard({
               icon={<UserIcon />}
             >
               Change skin
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              icon={<CopyIcon />}
+              aria-label="Copy Minecraft UUID"
+              onClick={() => {
+                void Promise.resolve(navigator.clipboard?.writeText(formatUuid(player.id)))
+                  .then(() => {
+                    setUuidCopied(true);
+                    window.setTimeout(() => setUuidCopied(false), 1800);
+                  })
+                  .catch(() => {});
+              }}
+            >
+              {uuidCopied ? "UUID copied" : "Copy Minecraft UUID"}
             </Button>
           </div>
         </div>
@@ -366,6 +386,10 @@ export function AccountsPage({
   const signedIn = accountState.phase === "signedIn";
   const instances = data.instances.status === "ready" ? data.instances.data : [];
   const playtime = summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null);
+  const playAs = usePlayAs();
+  const [offlineName, setOfflineName] = useState(playAs.name);
+  const [offlineError, setOfflineError] = useState<string | null>(null);
+  const [offlineSaved, setOfflineSaved] = useState(false);
 
   return (
     <div className="page accounts-page">
@@ -427,6 +451,45 @@ export function AccountsPage({
 
           <Card title="Offline play" icon={<UserIcon />}>
             <p className="muted small">Play singleplayer or offline-mode servers with any name, no account needed.</p>
+            <form
+              className="field"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = offlineName.trim();
+                const problem = usernameError(trimmed);
+                if (problem) {
+                  setOfflineError(problem);
+                  return;
+                }
+                setOfflineError(null);
+                playAs.useOffline(trimmed);
+                setOfflineSaved(true);
+                window.setTimeout(() => setOfflineSaved(false), 1800);
+              }}
+            >
+              <label htmlFor="accounts-offline-name">Offline player name</label>
+              <div className="row">
+                <input
+                  id="accounts-offline-name"
+                  type="text"
+                  maxLength={16}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Steve"
+                  value={offlineName}
+                  onChange={(e) => {
+                    setOfflineName(e.target.value);
+                    setOfflineError(null);
+                    setOfflineSaved(false);
+                  }}
+                />
+                <button type="submit" className="btn btn-small">
+                  Use offline name
+                </button>
+              </div>
+              {offlineError && <p className="error-text" role="alert">{offlineError}</p>}
+              {offlineSaved && <p className="ok-text" role="status">Offline name updated.</p>}
+            </form>
             <button type="button" className="btn" onClick={() => onNavigate("versions")}>
               <PlayArrowIcon />
               Choose a player name

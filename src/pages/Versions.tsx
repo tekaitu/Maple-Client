@@ -10,12 +10,14 @@ import { Badge, Banner, Skeleton } from "../components/ui";
 import {
   ChevronDownIcon,
   CubeIcon,
+  FolderIcon,
   LibraryIcon,
   ModsIcon,
   OptifineIcon,
   PlayArrowIcon,
   PlusIcon,
   SearchIcon,
+  SettingsIcon,
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { FALLBACK_SVG_ART } from "../core/art";
@@ -66,6 +68,7 @@ export function VersionsPage({
   const [catalog, setCatalog] = useState<VersionEntry[] | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [familyFilter, setFamilyFilter] = useState<"all" | "installed" | "modern" | "classic">("all");
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   /** Families whose chips have been opened past the first row. */
   const [openedFamilies, setOpenedFamilies] = useState<string[]>([]);
@@ -124,6 +127,18 @@ export function VersionsPage({
   const shown = useMemo(() => {
     const q = text.trim().toLowerCase();
     return grouped.groups
+      .filter((group) => {
+        if (familyFilter === "installed") {
+          return group.versions.some((v) => instances.some((i) => i.minecraft === v.id));
+        }
+        if (familyFilter === "modern") {
+          return typeof group.family.minor === "number" && group.family.minor >= 16;
+        }
+        if (familyFilter === "classic") {
+          return group.family.minor === "other" || (typeof group.family.minor === "number" && group.family.minor < 16);
+        }
+        return true;
+      })
       .map((group) => ({
         ...group,
         versions: q
@@ -131,7 +146,7 @@ export function VersionsPage({
           : group.versions,
       }))
       .filter((group) => group.versions.length > 0);
-  }, [grouped.groups, text]);
+  }, [grouped.groups, text, familyFilter, instances]);
 
   const current = grouped.groups.find((g) => g.family.key === familyOf(version).key) ?? null;
   const currentFamily = current?.family ?? familyOf(version);
@@ -273,6 +288,27 @@ export function VersionsPage({
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
+            </div>
+            <div className="seg vx-filters" role="radiogroup" aria-label="Filter versions">
+              {(
+                [
+                  ["all", "All"],
+                  ["installed", "Installed"],
+                  ["modern", "Modern"],
+                  ["classic", "Classic"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={familyFilter === id}
+                  className={familyFilter === id ? "seg-on" : ""}
+                  onClick={() => setFamilyFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
             <button
               type="button"
@@ -621,6 +657,20 @@ export function VersionsPage({
             <button type="button" className="btn" onClick={() => onNavigate("mods")}>
               <ModsIcon /> Mods &amp; more
             </button>
+            {chosen && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void api.openInstanceFolder(chosen.id).catch((e) => setActionError(errorMessage(e)))}
+                >
+                  <FolderIcon /> Open folder
+                </button>
+                <button type="button" className="btn" onClick={() => setEditing(chosen.id)}>
+                  <SettingsIcon /> Instance settings
+                </button>
+              </>
+            )}
           </div>
         </aside>
       </div>
