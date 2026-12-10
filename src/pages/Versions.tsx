@@ -17,6 +17,7 @@ import {
   SearchIcon,
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
+import { FALLBACK_SVG_ART } from "../core/art";
 import { FAMILIES, familyOf, groupByFamily, lastPlayedText, sortInstances, type FamilyGroup } from "../core/instances";
 import { usernameError } from "../core/game";
 import { readBase64 } from "../core/upload";
@@ -336,7 +337,19 @@ export function VersionsPage({
                       aria-pressed={active}
                       onClick={() => selection.setVersion(versions[0].id)}
                     >
-                      <img className="vx-card-art" src={family.art} alt="" aria-hidden="true" loading="lazy" />
+                      <img
+                        className="vx-card-art"
+                        src={family.art}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          if (e.currentTarget.dataset.fallback === "1") return;
+                          e.currentTarget.dataset.fallback = "1";
+                          e.currentTarget.src = FALLBACK_SVG_ART;
+                        }}
+                      />
                       <span className="vx-card-shade" aria-hidden="true" />
                       <span className="vx-card-title mono">{familyLabel(family.key)}</span>
                       {installedInFamily > 0 && (
@@ -441,7 +454,18 @@ export function VersionsPage({
 
         <aside className="vx-rail" aria-label={`Minecraft ${version}`}>
           <div className="vx-rail-head">
-            <img className="vx-rail-art" src={currentFamily.art} alt="" aria-hidden="true" />
+            <img
+              className="vx-rail-art"
+              src={currentFamily.art}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (e.currentTarget.dataset.fallback === "1") return;
+                e.currentTarget.dataset.fallback = "1";
+                e.currentTarget.src = FALLBACK_SVG_ART;
+              }}
+            />
             <span className="vx-rail-shade" aria-hidden="true" />
             <div className="vx-rail-title">
               <strong className="mono">{version}</strong>

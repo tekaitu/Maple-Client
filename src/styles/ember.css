@@ -94,7 +94,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .mode-switch,
 .hdr-account,
 .settings-glass-page {
-  corner-shape: squircle;
+  corner-shape: round;
 }
 
 /* True circles opt back out of the squircle. */
@@ -476,7 +476,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   border-radius: 12px;
   background: rgb(var(--accent-rgb) / 0.12);
   color: var(--accent-bright);
-  corner-shape: squircle;
+  corner-shape: round;
 }
 .home-section,
 .quick-join {

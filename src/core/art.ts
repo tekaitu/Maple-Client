@@ -1,7 +1,6 @@
 /**
- * Crisp voxel/biome SVG artwork generated inline as data URLs so every version
- * family and key-art surface stays lightweight, crisp at any DPI, and matched
- * to Maple's botanical + ember palette without legacy photo assets.
+ * Official Minecraft website artwork per version family (sourced from minecraft.net),
+ * paired with lightweight inline SVG biome fallbacks if an asset fails to load.
  */
 
 interface BiomePalette {
@@ -36,50 +35,16 @@ function makeBiomeSvg(p: BiomePalette, seed: number): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-const KEY_ART = {
-  summer: makeBiomeSvg(
-    {
-      skyTop: "#2b4235",
-      skyBottom: "#46684b",
-      sun: "#efa044",
-      farHill: "#3a5a44",
-      midHill: "#2c4936",
-      nearHill: "#1f3728",
-      accent: "#e55416",
-    },
-    1,
-  ),
-  trials: makeBiomeSvg(
-    {
-      skyTop: "#252f33",
-      skyBottom: "#3c5452",
-      sun: "#e57b39",
-      farHill: "#304444",
-      midHill: "#253636",
-      nearHill: "#192626",
-      accent: "#d98b3a",
-    },
-    2,
-  ),
-  wilderness: makeBiomeSvg(
-    {
-      skyTop: "#1f2e28",
-      skyBottom: "#334d3d",
-      sun: "#e69447",
-      farHill: "#2a4234",
-      midHill: "#21362a",
-      nearHill: "#17271e",
-      accent: "#5e8f67",
-    },
-    3,
-  ),
-} as const;
+export const FALLBACK_SVG_ART = makeBiomeSvg(
+  { skyTop: "#252926", skyBottom: "#3d443d", sun: "#d99b52", farHill: "#313731", midHill: "#262b26", nearHill: "#1b1f1b", accent: "#71927c" },
+  9,
+);
 
-/** Key art Maple uses. `full` is for banners, `card` is for version cards. */
+/** Key art Maple uses from official Minecraft updates. `full` is for banners, `card` is for version cards. */
 export const ART = {
-  summer: { full: KEY_ART.summer, card: KEY_ART.summer },
-  trials: { full: KEY_ART.trials, card: KEY_ART.trials },
-  wilderness: { full: KEY_ART.wilderness, card: KEY_ART.wilderness },
+  summer: { full: "/assets/versions/1-20.jpg", card: "/assets/versions/1-20.jpg" },
+  trials: { full: "/assets/versions/1-21.jpg", card: "/assets/versions/1-21.jpg" },
+  wilderness: { full: "/assets/versions/1-19.jpg", card: "/assets/versions/1-19.jpg" },
 } as const;
 
 export type ArtId = keyof typeof ART;
@@ -94,71 +59,32 @@ export function seedFrom(text: string): number {
   return h >>> 0;
 }
 
+/**
+ * Official Minecraft website artwork mapped to each Java Edition release family:
+ * - 1.21: Tricky Trials key art
+ * - 1.20: Trails & Tales key art
+ * - 1.19: The Wild Update key art
+ * - 1.18: Caves & Cliffs Part II key art
+ * - 1.17: Caves & Cliffs Part I key art
+ * - 1.16: Nether Update key art
+ * - 1.12: World of Color key art
+ * - 1.8:  Bountiful Update (Guardian / Ocean Monument) key art
+ */
 const FAMILY_ART_LIST: ReadonlyArray<{ minor: number; src: string }> = [
-  {
-    minor: 21,
-    src: makeBiomeSvg(
-      { skyTop: "#22362d", skyBottom: "#3c5e4a", sun: "#f0a448", farHill: "#2e4b3c", midHill: "#233c2f", nearHill: "#192d23", accent: "#e55416" },
-      21,
-    ),
-  },
-  {
-    minor: 20,
-    src: makeBiomeSvg(
-      { skyTop: "#362b33", skyBottom: "#5c4652", sun: "#f4b178", farHill: "#493744", midHill: "#3a2b36", nearHill: "#291e26", accent: "#d97894" },
-      20,
-    ),
-  },
-  {
-    minor: 19,
-    src: makeBiomeSvg(
-      { skyTop: "#182426", skyBottom: "#284140", sun: "#52a99c", farHill: "#213638", midHill: "#1a2b2d", nearHill: "#121f21", accent: "#3f8d84" },
-      19,
-    ),
-  },
-  {
-    minor: 18,
-    src: makeBiomeSvg(
-      { skyTop: "#25313b", skyBottom: "#3e5361", sun: "#f1b76b", farHill: "#314450", midHill: "#273742", nearHill: "#1c2831", accent: "#6d9c76" },
-      18,
-    ),
-  },
-  {
-    minor: 17,
-    src: makeBiomeSvg(
-      { skyTop: "#2d2838", skyBottom: "#4c3f59", sun: "#e58f4e", farHill: "#3d3348", midHill: "#30273a", nearHill: "#211b29", accent: "#c96f3b" },
-      17,
-    ),
-  },
-  {
-    minor: 16,
-    src: makeBiomeSvg(
-      { skyTop: "#361e1d", skyBottom: "#5c2f28", sun: "#ff7d3b", farHill: "#472522", midHill: "#381c1a", nearHill: "#271312", accent: "#e55416" },
-      16,
-    ),
-  },
-  {
-    minor: 12,
-    src: makeBiomeSvg(
-      { skyTop: "#273428", skyBottom: "#445c40", sun: "#e8b458", farHill: "#354a34", midHill: "#293a28", nearHill: "#1e2b1d", accent: "#81a55e" },
-      12,
-    ),
-  },
-  {
-    minor: 8,
-    src: makeBiomeSvg(
-      { skyTop: "#2b2924", skyBottom: "#4b453a", sun: "#ef9d42", farHill: "#3b362e", midHill: "#2d2923", nearHill: "#201d19", accent: "#d76128" },
-      8,
-    ),
-  },
+  { minor: 21, src: "/assets/versions/1-21.jpg" },
+  { minor: 20, src: "/assets/versions/1-20.jpg" },
+  { minor: 19, src: "/assets/versions/1-19.jpg" },
+  { minor: 18, src: "/assets/versions/1-18.jpg" },
+  { minor: 17, src: "/assets/versions/1-17.jpg" },
+  { minor: 16, src: "/assets/versions/1-16.jpg" },
+  { minor: 12, src: "/assets/versions/1-12.jpg" },
+  { minor: 8, src: "/assets/versions/1-8.jpg" },
 ];
 
-export const LEGACY_ART = makeBiomeSvg(
-  { skyTop: "#252926", skyBottom: "#3d443d", sun: "#d99b52", farHill: "#313731", midHill: "#262b26", nearHill: "#1b1f1b", accent: "#71927c" },
-  9,
-);
+/** Official Update Aquatic artwork from minecraft.net for 1.9 - 1.15 releases. */
+export const LEGACY_ART = "/assets/versions/other.jpg";
 
-/** The picture that belongs to a version, or null for snapshots and unusual numbers. */
+/** The official Minecraft picture that belongs to a version, or null for snapshots and unusual numbers. */
 export function versionArt(version: string): string | null {
   const parts = version.split(".");
   const minor = Number(parts[1]);

@@ -39,4 +39,17 @@ describe("cape", () => {
     expect(container.querySelector(".skin-floor-shadow")).toBeTruthy();
     expect(container.querySelector(".skin-ground")).toBeNull();
   });
+
+  it("exposes --skin-s scale variable and full AFK idle limb joints and foot shadows", () => {
+    const { container } = render(
+      <SkinFigure skin={CAPE} model="classic" view="front" pose="idle" scale={9} cape={CAPE} label="AFK character" />,
+    );
+    const stage = container.querySelector(".skin-stage.skin-pose-idle") as HTMLElement | null;
+    expect(stage).toBeTruthy();
+    expect(stage?.style.getPropertyValue("--skin-s")).toBe("9px");
+    expect(container.querySelectorAll(".skin-limb-joint").length).toBe(6);
+    expect(container.querySelector(".skin-floor-foot-r")).toBeTruthy();
+    expect(container.querySelector(".skin-floor-foot-l")).toBeTruthy();
+    expect(container.querySelector(".skin-cape-sway")).toBeTruthy();
+  });
 });

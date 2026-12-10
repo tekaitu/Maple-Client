@@ -45,6 +45,7 @@ export const OFFICIAL_DEFAULT_SKINS: ReadonlyArray<DefaultSkin> = [
 ];
 
 export const DEFAULT_SKIN_STORAGE_KEY = "maple.defaultSkinId";
+export const OFFLINE_SKIN_STORAGE_KEY = "maple.offlineRandomSkin";
 
 export function defaultSkinById(id: string | null | undefined): DefaultSkin {
   const match = OFFICIAL_DEFAULT_SKINS.find((skin) => skin.id === id);
@@ -53,6 +54,48 @@ export function defaultSkinById(id: string | null | undefined): DefaultSkin {
 
 export function defaultSkinForModel(model: SkinModel): DefaultSkin {
   return model === "slim" ? OFFICIAL_DEFAULT_SKINS[1] : OFFICIAL_DEFAULT_SKINS[0];
+}
+
+export function pickRandomDefaultSkin(randomFn: () => number = Math.random): DefaultSkin {
+  const raw = randomFn();
+  const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(0.9999999, raw)) : 0;
+  const index = Math.floor(clamped * OFFICIAL_DEFAULT_SKINS.length);
+  return OFFICIAL_DEFAULT_SKINS[index] ?? OFFICIAL_DEFAULT_SKINS[0];
+}
+
+/**
+ * Assigns a random official default skin for offline mode (per offline username)
+ * and persists it so offline players receive a consistent look without a picker list.
+ */
+export function getOrAssignOfflineSkin(
+  offlineName?: string | null,
+  randomFn: () => number = Math.random,
+): DefaultSkin {
+  const playerKey = (offlineName ?? "").trim().toLowerCase() || "__offline__";
+  try {
+    const raw = window.localStorage.getItem(OFFLINE_SKIN_STORAGE_KEY);
+    const parsed: Record<string, DefaultSkinId> = raw ? (JSON.parse(raw) as Record<string, DefaultSkinId>) : {};
+    if (parsed && typeof parsed === "object") {
+      const existingId = parsed[playerKey];
+      const existing = existingId ? OFFICIAL_DEFAULT_SKINS.find((skin) => skin.id === existingId) : undefined;
+      if (existing) return existing;
+      const chosen = pickRandomDefaultSkin(randomFn);
+      window.localStorage.setItem(
+        OFFLINE_SKIN_STORAGE_KEY,
+        JSON.stringify({ ...parsed, [playerKey]: chosen.id }),
+      );
+      return chosen;
+    }
+  } catch {
+    /* ignore malformed or unavailable localStorage */
+  }
+  const chosen = pickRandomDefaultSkin(randomFn);
+  try {
+    window.localStorage.setItem(OFFLINE_SKIN_STORAGE_KEY, JSON.stringify({ [playerKey]: chosen.id }));
+  } catch {
+    /* local convenience only */
+  }
+  return chosen;
 }
 
 export function readSelectedDefaultSkinId(): DefaultSkinId {

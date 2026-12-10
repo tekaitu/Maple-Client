@@ -1,4 +1,4 @@
-import type { InstalledMod, ModHit } from "../api/types";
+import type { InstalledMod, ModHit, ModVersion } from "../api/types";
 
 /** The slug of a Modrinth project page: `https://modrinth.com/mod/sodium` -> `sodium`. */
 export function projectSlug(pageUrl: string | null | undefined): string | null {
@@ -96,4 +96,104 @@ export function pageWindow(page: number, pages: number): Array<number | null> {
     out.push(n);
   });
   return out;
+}
+
+export interface ModCompatibilityTarget {
+  instanceName?: string | null;
+  minecraft: string;
+  loader: "vanilla" | "fabric";
+}
+
+export interface ModVersionCompatibility {
+  compatible: boolean;
+  status: "compatible" | "wrong-loader" | "wrong-version" | "vanilla-instance";
+  reason: string;
+  loadersLabel: string;
+  versionsLabel: string;
+}
+
+function formatLoaderName(id: string): string {
+  const lower = id.toLowerCase();
+  if (lower === "neoforge") return "NeoForge";
+  if (lower === "fabric") return "Fabric";
+  if (lower === "forge") return "Forge";
+  if (lower === "quilt") return "Quilt";
+  return id;
+}
+
+/**
+ * Evaluates whether a published mod version can actually run on the target instance
+ * (matching both Fabric loader support and exact Minecraft version).
+ */
+export function evaluateModVersionCompatibility(
+  modVersion: ModVersion,
+  target: ModCompatibilityTarget,
+): ModVersionCompatibility {
+  const loaders = modVersion.loaders ?? [];
+  const gameVersions = modVersion.gameVersions ?? [];
+  const loadersLabel = loaders.length > 0 ? loaders.map(formatLoaderName).join(", ") : "Fabric";
+  const versionsLabel =
+    gameVersions.length > 0
+      ? gameVersions.length > 4
+        ? `${gameVersions.slice(0, 4).join(", ")} +${gameVersions.length - 4}`
+        : gameVersions.join(", ")
+      : target.minecraft;
+  const targetLabel = target.instanceName
+    ? `${target.instanceName} (${target.minecraft} ${target.loader === "fabric" ? "Fabric" : "Vanilla"})`
+    : `Minecraft ${target.minecraft} (${target.loader === "fabric" ? "Fabric" : "Vanilla"})`;
+
+  if (target.loader !== "fabric") {
+    return {
+      compatible: false,
+      status: "vanilla-instance",
+      reason: `${targetLabel} uses Vanilla — Fabric is required to load mods.`,
+      loadersLabel,
+      versionsLabel,
+    };
+  }
+
+  const supportsFabric = loaders.length === 0 || loaders.some((l) => l.toLowerCase() === "fabric");
+  const supportsMinecraft = gameVersions.length === 0 || gameVersions.includes(target.minecraft);
+
+  if (!supportsFabric) {
+    return {
+      compatible: false,
+      status: "wrong-loader",
+      reason: `Built for ${loadersLabel}, not Fabric.`,
+      loadersLabel,
+      versionsLabel,
+    };
+  }
+
+  if (!supportsMinecraft) {
+    return {
+      compatible: false,
+      status: "wrong-version",
+      reason: `For Minecraft ${versionsLabel} — incompatible with ${target.minecraft}.`,
+      loadersLabel,
+      versionsLabel,
+    };
+  }
+
+  return {
+    compatible: true,
+    status: "compatible",
+    reason: `Compatible with ${targetLabel}`,
+    loadersLabel,
+    versionsLabel,
+  };
+}
+
+/** Places compatible versions first while preserving provider order within each group. */
+export function sortModVersionsForTarget(
+  versions: ModVersion[],
+  target: ModCompatibilityTarget,
+): ModVersion[] {
+  const compatible: ModVersion[] = [];
+  const incompatible: ModVersion[] = [];
+  for (const v of versions) {
+    if (evaluateModVersionCompatibility(v, target).compatible) compatible.push(v);
+    else incompatible.push(v);
+  }
+  return [...compatible, ...incompatible];
 }

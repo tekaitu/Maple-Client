@@ -57,6 +57,7 @@ vi.mock("../src/api/client", () => ({
     installMod: vi.fn(),
     listMods: vi.fn(),
     modVersions: vi.fn(),
+    allModVersions: vi.fn(),
     installModVersion: vi.fn(),
     searchShaders: vi.fn(),
     installShader: vi.fn(),
@@ -405,6 +406,11 @@ describe("Home", () => {
     expect(screen.queryByRole("heading", { name: /News/ })).toBeNull();
     expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
+    const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
+    expect(bgImg).not.toBeNull();
+    expect(bgImg?.getAttribute("src")).toBe(
+      "/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp",
+    );
   });
 
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
@@ -482,8 +488,12 @@ describe("Home", () => {
 
   it("shows empty, then real notifications, in the bell", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
-    expect(screen.getByRole("dialog", { name: "Notifications" })).toBeTruthy();
+    const bellButton = screen.getByRole("button", { name: "Notifications" });
+    fireEvent.click(bellButton);
+    const emptyBell = screen.getByRole("dialog", { name: "Notifications" });
+    expect(emptyBell).toBeTruthy();
+    expect(emptyBell.parentElement).toBe(document.body);
+    expect(bellButton.closest(".bell")?.contains(emptyBell)).toBe(false);
     expect(screen.getByText("You're all caught up.")).toBeTruthy();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull();
@@ -495,6 +505,8 @@ describe("Home", () => {
     expect(within(bell).getByText("Sodium installed")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(screen.getByText("You're all caught up.")).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull();
     await settled();
   });
 
@@ -1867,6 +1879,53 @@ describe("Mods", () => {
     expect(within(row).getByText(/JellySquid/)).toBeTruthy();
     expect(within(row).getByText("sodium-fabric.jar")).toBeTruthy();
   });
+
+  it("opens a version popup window showing compatibility with the target instance", async () => {
+    withInstance();
+    withFabric();
+    mocked.searchMods.mockResolvedValue({ hits: [sodium], total: 1 });
+    mocked.allModVersions.mockResolvedValue([
+      {
+        id: "ver-ok",
+        name: "mc1.21.11-0.6.5",
+        versionType: "release",
+        downloads: 9000,
+        published: "2026-01-15T00:00:00Z",
+        gameVersions: ["1.21.11"],
+        loaders: ["fabric"],
+      },
+      {
+        id: "ver-old",
+        name: "mc1.20.4-0.5.8",
+        versionType: "release",
+        downloads: 5000,
+        published: "2024-06-01T00:00:00Z",
+        gameVersions: ["1.20.4"],
+        loaders: ["fabric"],
+      },
+    ]);
+    mocked.installModVersion.mockResolvedValue({ installed: ["sodium-0.6.5.jar"], present: [], removed: [] });
+
+    render(<App />);
+    goTo("Mods");
+    await browse();
+    fireEvent.click(await screen.findByRole("button", { name: "Versions of Sodium" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Sodium versions" });
+    expect(within(dialog).getByText("1 compatible")).toBeTruthy();
+    expect(within(dialog).getByText("2 total releases")).toBeTruthy();
+    expect(within(dialog).getByText("Compatible with PvP (1.21.11 Fabric)")).toBeTruthy();
+    expect(within(dialog).getByText(/For Minecraft 1\.20\.4 — incompatible with 1\.21\.11/)).toBeTruthy();
+
+    const installBtns = within(dialog).getAllByRole("button", { name: "Install" }) as HTMLButtonElement[];
+    expect(installBtns[0].disabled).toBe(false);
+    expect(installBtns[1].disabled).toBe(true);
+
+    fireEvent.click(installBtns[0]);
+    await waitFor(() =>
+      expect(mocked.installModVersion).toHaveBeenCalledWith("AANobbMI", "ver-ok", "1.21.11", "a", []),
+    );
+  });
 });
 
 describe("Accounts page", () => {
@@ -2100,6 +2159,17 @@ describe("Skins page", () => {
     await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(apply);
     expect(await screen.findByText(/Minecraft rejected the skin/)).toBeTruthy();
+  });
+
+  it("hides the default skin list and assigns a random default skin automatically in offline mode", async () => {
+    window.localStorage.setItem("unlimited.playMode", "offline");
+    window.localStorage.setItem("unlimited.username", "OfflineTester");
+    render(<App />);
+    goTo("Character");
+    expect(await screen.findByText("Random offline skin")).toBeTruthy();
+    expect(screen.queryByText("Default Minecraft skins")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Official Minecraft default skins" })).toBeNull();
+    expect(screen.queryByLabelText("Choose player model")).toBeNull();
   });
 });
 

@@ -305,7 +305,13 @@ export function SkinFigure({
       role="img"
       aria-label={label}
       tabIndex={draggable ? 0 : undefined}
-      style={{ width: 24 * scale, height: (showGround ? 36 : 34) * scale }}
+      style={
+        {
+          width: 24 * scale,
+          height: (showGround ? 36 : 34) * scale,
+          "--skin-s": `${scale}px`,
+        } as CSSProperties
+      }
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

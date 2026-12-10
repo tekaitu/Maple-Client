@@ -169,6 +169,8 @@ pub struct ModVersion {
     pub version_type: String,
     pub downloads: u64,
     pub published: String,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -486,6 +488,12 @@ pub fn parse_mod_versions(v: &Value) -> Vec<ModVersion> {
                 .filter_map(|x| {
                     let name = x.get("version_number").and_then(Value::as_str).unwrap_or("");
                     let id = x.get("id").and_then(Value::as_str)?;
+                    let str_list = |key: &str| -> Vec<String> {
+                        x.get(key)
+                            .and_then(Value::as_array)
+                            .map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                            .unwrap_or_default()
+                    };
                     (!name.is_empty()).then(|| ModVersion {
                         id: id.to_string(),
                         name: name.to_string(),
@@ -496,6 +504,8 @@ pub fn parse_mod_versions(v: &Value) -> Vec<ModVersion> {
                             .to_string(),
                         downloads: x.get("downloads").and_then(Value::as_u64).unwrap_or(0),
                         published: x.get("date_published").and_then(Value::as_str).unwrap_or("").to_string(),
+                        game_versions: str_list("game_versions"),
+                        loaders: str_list("loaders"),
                     })
                 })
                 .collect()
@@ -512,6 +522,16 @@ pub fn versions(project: &str, mc: &str, kind: &str) -> Result<Vec<ModVersion>, 
     } else {
         modrinth_versions(&c, project, mc, "fabric")?
     };
+    Ok(parse_mod_versions(&value))
+}
+
+/// Every published version of a project across all Minecraft versions and loaders.
+pub fn all_versions(project: &str) -> Result<Vec<ModVersion>, String> {
+    let c = client()?;
+    let project = clean_mod_project(project)?;
+    let url = Url::parse(&format!("{MODRINTH_API}/project/{project}/version"))
+        .map_err(|e| format!("Bad address: {e}"))?;
+    let value = get_json(&c, url, None)?;
     Ok(parse_mod_versions(&value))
 }
 

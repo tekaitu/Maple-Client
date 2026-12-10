@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { cardArt } from "../core/art";
+import { FALLBACK_SVG_ART, cardArt } from "../core/art";
 
 /** The picture on a version or profile card: official key art, cropped differently for each version. */
 export function VersionArt({ version, extra = "", className = "" }: { version: string; extra?: string; className?: string }) {
@@ -12,6 +12,12 @@ export function VersionArt({ version, extra = "", className = "" }: { version: s
       aria-hidden="true"
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
+      onError={(e) => {
+        if (e.currentTarget.src !== FALLBACK_SVG_ART) {
+          e.currentTarget.src = FALLBACK_SVG_ART;
+        }
+      }}
       style={{ objectPosition: art.position, "--z": art.zoom } as CSSProperties}
     />
   );

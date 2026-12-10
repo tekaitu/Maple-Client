@@ -188,6 +188,64 @@
   --sky-sun: #ffffff;
 }
 
+/* ==========================================================================
+   Colorful (Deep Botanical Forest) Theme
+   ========================================================================== */
+:root[data-theme="colorful"] {
+  color-scheme: dark;
+
+  --bg: #0f1613;
+  --shell: #141e19;
+  --sidebar: #101914;
+  --surface: #1b2822;
+  --surface-solid: #1b2822;
+  --surface-soft: #15211b;
+  --surface-strong: #23332b;
+  --bg-2: #101914;
+  --raised: #23332b;
+  --raised-solid: #23332b;
+  --raised-2: #2b3e35;
+  --glass: rgba(20, 30, 25, 0.9);
+  --glass-strong: #141e19;
+  --glass-border: rgba(190, 232, 206, 0.11);
+  --glass-hi: rgba(190, 232, 206, 0.05);
+
+  --line: rgba(190, 232, 206, 0.11);
+  --border: rgba(190, 232, 206, 0.11);
+  --border-strong: rgba(190, 232, 206, 0.22);
+  --depth-edge: rgba(190, 232, 206, 0.11);
+  --depth-edge-strong: rgba(190, 232, 206, 0.22);
+  --depth-edge-hover: rgba(255, 100, 31, 0.42);
+
+  --ink: #f1f4f0;
+  --text: #f1f4f0;
+  --text-soft: #cad6ce;
+  --muted: #8ea396;
+  --faint: #687d70;
+
+  --maple: #ff641f;
+  --maple-dark: #d74a0e;
+  --green: #79b48d;
+  --brand: #ff641f;
+  --accent: #ff641f;
+  --accent-strong: #d74a0e;
+  --accent-bright: #ff7a3d;
+  --accent-soft-text: #ff9c6e;
+  --accent-2: #ff9c6e;
+  --accent-3: #ff7a3d;
+  --violet: #8ea396;
+  --accent-rgb: 255 100 31;
+  --accent-soft: rgb(var(--accent-rgb) / 0.16);
+  --on-accent: #ffffff;
+
+  --good: #79b48d;
+  --warn: #f0a54a;
+  --bad: #ef5350;
+
+  --dock-bg: #101914;
+  --dock-border: rgba(190, 232, 206, 0.11);
+}
+
 /* Offline mode keeps readability while desaturating backdrop imagery. */
 :root[data-play-mode="offline"] {
   --scene-filter: grayscale(0.85) contrast(1.04) brightness(0.86);

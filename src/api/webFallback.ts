@@ -257,6 +257,8 @@ interface ModrinthVersionResponse {
   version_type: string;
   downloads: number;
   date_published: string;
+  game_versions?: string[];
+  loaders?: string[];
   files: Array<{ filename: string; size: number; primary?: boolean }>;
 }
 
@@ -1022,6 +1024,23 @@ export const webFallback = {
       versionType: v.version_type,
       downloads: v.downloads,
       published: v.date_published,
+      gameVersions: v.game_versions ?? [],
+      loaders: v.loaders ?? [],
+    }));
+  },
+
+  allModVersions: async (project: string): Promise<ModVersion[]> => {
+    const list = await fetchJsonWithTimeout<ModrinthVersionResponse[]>(
+      `https://api.modrinth.com/v2/project/${encodeURIComponent(project)}/version`,
+    );
+    return list.map((v) => ({
+      id: v.id,
+      name: v.version_number || v.name,
+      versionType: v.version_type,
+      downloads: v.downloads,
+      published: v.date_published,
+      gameVersions: v.game_versions ?? [],
+      loaders: v.loaders ?? [],
     }));
   },
 

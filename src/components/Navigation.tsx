@@ -1,9 +1,11 @@
 import { api } from "../api/client";
+import markUrl from "../assets/brand/maple-mark.png";
 import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
 import { SkinHead } from "./SkinHead";
 import { setTheme } from "../core/theme";
+import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { useSubscribed } from "../hooks/useSubscription";
@@ -165,7 +167,7 @@ export function Sidebar({
             onClick={() => void api.openWebsite().catch(() => {})}
           >
             <img
-              src="/assets/aistudio/image_7_592b277a.png"
+              src={markUrl}
               alt=""
               className="maple-plus-leaf"
               aria-hidden="true"
@@ -275,7 +277,19 @@ export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, play
           aria-haspopup="dialog"
           onClick={onAccountToggle}
         >
-          <SkinHead uuid={player?.id ?? null} name={player?.name ?? null} size={37} />
+          <SkinHead
+            uuid={player?.id ?? null}
+            name={player?.name ?? null}
+            size={37}
+            skinUrl={player?.offline ? getOrAssignOfflineSkin(player.name).texture : undefined}
+            model={
+              player?.offline
+                ? getOrAssignOfflineSkin(player.name).model === "classic"
+                  ? "Steve"
+                  : "Alex"
+                : undefined
+            }
+          />
           <div className="account-copy">
             <strong>{player ? player.name : "Sign in"}</strong>
             <small>{player ? (player.offline ? "Offline" : "Microsoft") : "Account"}</small>

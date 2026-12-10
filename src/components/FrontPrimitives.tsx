@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import markUrl from "../assets/brand/maple-mark.png";
 import { defaultSkinForModel } from "../core/defaultSkins";
@@ -158,6 +167,7 @@ export interface CustomSelectOption {
   value: string;
   label: string;
   note?: string;
+  group?: string;
 }
 
 interface CustomMenuBox {
@@ -173,26 +183,51 @@ export function CustomSelect({
   options,
   onChange,
   ariaLabel,
+  searchable,
+  searchPlaceholder = "Filter instances…",
 }: {
   label: string;
   value: string;
   options: CustomSelectOption[];
   onChange: (value: string) => void;
   ariaLabel?: string;
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<CustomMenuBox | null>(null);
   const [active, setActive] = useState(0);
+  const [filterText, setFilterText] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const selected = options.find((o) => o.value === value) ?? options[0];
+  const searchInput = useRef<HTMLInputElement>(null);
+  const showSearch = searchable ?? options.length > 8;
 
-  const computeBox = (): CustomMenuBox | null => {
+  const optionByValue = useMemo(() => {
+    const map = new Map<string, CustomSelectOption>();
+    for (const opt of options) map.set(opt.value, opt);
+    return map;
+  }, [options]);
+
+  const selected = optionByValue.get(value) ?? options[0];
+
+  const filteredOptions = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    if (!q) return options;
+    return options.filter(
+      (opt) =>
+        opt.label.toLowerCase().includes(q) ||
+        (opt.note && opt.note.toLowerCase().includes(q)) ||
+        (opt.group && opt.group.toLowerCase().includes(q)),
+    );
+  }, [options, filterText]);
+
+  const computeBox = useCallback((): CustomMenuBox | null => {
     const el = trigger.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
-    const width = Math.max(rect.width || 0, 224);
-    const estHeight = Math.min(Math.max(options.length, 1) * 38 + 14, 260);
+    const width = Math.max(rect.width || 0, 248);
+    const estHeight = Math.min(Math.max(options.length, 1) * 38 + (showSearch ? 52 : 14), 308);
     const spaceBelow = window.innerHeight - rect.bottom;
     const placeAbove = spaceBelow < estHeight + 12 && rect.top > spaceBelow;
     return {
@@ -201,16 +236,18 @@ export function CustomSelect({
       bottom: placeAbove ? window.innerHeight - rect.top + 7 : null,
       width,
     };
-  };
+  }, [options.length, showSearch]);
 
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     setBox(null);
-  };
+    setFilterText("");
+  }, []);
 
   const openMenu = () => {
     const nextBox = computeBox();
     if (!nextBox) return;
+    setFilterText("");
     setBox(nextBox);
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setOpen(true);
@@ -224,24 +261,57 @@ export function CustomSelect({
 
   useEffect(() => {
     if (!open) return;
-    const follow = () => {
-      const next = computeBox();
-      if (next) setBox(next);
+    let rafId = 0;
+    const follow = (event: Event) => {
+      if (menu.current && event.target instanceof Node && menu.current.contains(event.target)) {
+        return;
+      }
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const next = computeBox();
+        if (!next) return;
+        setBox((prev) => {
+          if (
+            prev &&
+            Math.abs(prev.left - next.left) < 0.5 &&
+            Math.abs(prev.top - next.top) < 0.5 &&
+            prev.bottom === next.bottom &&
+            Math.abs(prev.width - next.width) < 0.5
+          ) {
+            return prev;
+          }
+          return next;
+        });
+      });
     };
     const onResize = () => close();
     window.addEventListener("resize", onResize);
-    window.addEventListener("scroll", follow, true);
+    window.addEventListener("scroll", follow, { capture: true, passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("scroll", follow, { capture: true });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, options.length]);
+  }, [open, computeBox, close]);
+
+  useEffect(() => {
+    if (open && showSearch) {
+      window.requestAnimationFrame(() => searchInput.current?.focus());
+    }
+  }, [open, showSearch]);
+
+  useEffect(() => {
+    setActive((prev) => {
+      if (filteredOptions.length === 0) return 0;
+      return Math.min(prev, filteredOptions.length - 1);
+    });
+  }, [filteredOptions.length]);
 
   useLayoutEffect(() => {
     const list = menu.current;
     if (!open || !list) return;
-    const row = list.querySelectorAll<HTMLElement>("button")[active];
+    const row = list.querySelectorAll<HTMLElement>('button[role="option"]')[active];
     if (!row) return;
     if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
     else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight) {
@@ -264,18 +334,26 @@ export function CustomSelect({
       trigger.current?.focus();
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActive((idx) => Math.min(options.length - 1, idx + 1));
+      setActive((idx) => Math.min(Math.max(0, filteredOptions.length - 1), idx + 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((idx) => Math.max(0, idx - 1));
-    } else if (event.key === "Enter" || event.key === " ") {
+    } else if (event.key === "Home") {
       event.preventDefault();
-      const option = options[active];
+      setActive(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActive(Math.max(0, filteredOptions.length - 1));
+    } else if (event.key === "Enter" || (event.key === " " && document.activeElement !== searchInput.current)) {
+      event.preventDefault();
+      const option = filteredOptions[active];
       if (option) pick(option.value);
     } else if (event.key === "Tab") {
       close();
     }
   };
+
+  let lastGroup: string | undefined;
 
   return (
     <div className={`custom-select ${open ? "is-open" : ""}`}>
@@ -312,24 +390,51 @@ export function CustomSelect({
               }}
               onKeyDown={onKeyDown}
             >
-              {options.map((option, index) => {
-                const isSelected = option.value === value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`${isSelected ? "is-selected" : ""} ${index === active ? "is-active" : ""}`.trim()}
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => pick(option.value)}
-                  >
-                    <span className="select-option-label">{option.label}</span>
-                    {option.note && <small className="select-option-note">{option.note}</small>}
-                    {isSelected && <FrontIcon name="check" size={15} />}
-                  </button>
-                );
-              })}
+              {showSearch && (
+                <div className="select-menu-search">
+                  <input
+                    ref={searchInput}
+                    type="text"
+                    value={filterText}
+                    placeholder={searchPlaceholder}
+                    aria-label={searchPlaceholder}
+                    onChange={(e) => {
+                      setFilterText(e.target.value);
+                      setActive(0);
+                    }}
+                  />
+                </div>
+              )}
+              {filteredOptions.length === 0 ? (
+                <div className="select-menu-empty">No matching instances or versions</div>
+              ) : (
+                filteredOptions.map((option, index) => {
+                  const isSelected = option.value === value;
+                  const showGroup = option.group && option.group !== lastGroup;
+                  if (option.group) lastGroup = option.group;
+                  return (
+                    <div key={option.value} className="select-option-wrap">
+                      {showGroup && (
+                        <div className="select-menu-group" aria-hidden="true">
+                          {option.group}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        className={`${isSelected ? "is-selected" : ""} ${index === active ? "is-active" : ""}`.trim()}
+                        onMouseEnter={() => setActive(index)}
+                        onClick={() => pick(option.value)}
+                      >
+                        <span className="select-option-label">{option.label}</span>
+                        {option.note && <small className="select-option-note">{option.note}</small>}
+                        {isSelected && <FrontIcon name="check" size={15} />}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </>,
           document.body,

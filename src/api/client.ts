@@ -258,6 +258,9 @@ export const api = {
     call<ModVersion[]>("mod_versions", { project, version, kind }, () =>
       webFallback.modVersions(project, version, kind),
     ),
+  /** Every published version of one project across all Minecraft versions and loaders. */
+  allModVersions: (project: string) =>
+    call<ModVersion[]>("all_mod_versions", { project }, () => webFallback.allModVersions(project)),
   /** Installs one chosen version, replacing `replace` (the older copy of the same mod). */
   installModVersion: (id: string, versionId: string, version: string, profile?: string, replace: string[] = []) =>
     call<ModInstallReport>(

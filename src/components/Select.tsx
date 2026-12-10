@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon, ChevronDownIcon } from "./Icons";
 
@@ -57,12 +57,15 @@ export function Select({
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
-  const current = options.find((option) => option.value === value) ?? options[0];
+  const current = useMemo(
+    () => options.find((option) => option.value === value) ?? options[0],
+    [options, value],
+  );
 
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     setBox(null);
-  };
+  }, []);
 
   const openMenu = () => {
     if (disabled || !button.current) return;
@@ -82,34 +85,47 @@ export function Select({
   };
 
   // The list is placed against the window, so it stays on its control while the
-  // page scrolls, and closes when the window itself no longer fits it.
+  // page scrolls, ignores scrolling inside the menu itself, and closes on resize.
   useEffect(() => {
     if (!open) return;
-    const follow = () => {
-      const rect = button.current?.getBoundingClientRect();
-      if (!rect) return;
-      const width = Math.max(rect.width, 196);
-      const rawLeft = align === "end" ? rect.right - width : rect.left;
-      setBox((current) =>
-        current
-          ? {
-              ...current,
-              left: Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8)),
-              top: rect.bottom + 6,
-              bottom: current.bottom === null ? null : window.innerHeight - rect.top + 6,
-              width,
-            }
-          : current,
-      );
+    let rafId = 0;
+    const follow = (event: Event) => {
+      if (menu.current && event.target instanceof Node && menu.current.contains(event.target)) {
+        return;
+      }
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const rect = button.current?.getBoundingClientRect();
+        if (!rect) return;
+        const width = Math.max(rect.width, 196);
+        const rawLeft = align === "end" ? rect.right - width : rect.left;
+        const nextLeft = Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8));
+        const nextTop = rect.bottom + 6;
+        setBox((prev) => {
+          if (!prev) return prev;
+          const nextBottom = prev.bottom === null ? null : window.innerHeight - rect.top + 6;
+          if (
+            Math.abs(prev.left - nextLeft) < 0.5 &&
+            Math.abs(prev.top - nextTop) < 0.5 &&
+            prev.bottom === nextBottom &&
+            Math.abs(prev.width - width) < 0.5
+          ) {
+            return prev;
+          }
+          return { ...prev, left: nextLeft, top: nextTop, bottom: nextBottom, width };
+        });
+      });
     };
     const onResize = () => close();
     window.addEventListener("resize", onResize);
-    window.addEventListener("scroll", follow, true);
+    window.addEventListener("scroll", follow, { capture: true, passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("scroll", follow, { capture: true });
     };
-  }, [open, align]);
+  }, [open, align, close]);
 
   // Keep the moving highlight inside the list. Scrolling the list itself, rather
   // than asking the page to reveal the row, keeps the page where it was.
@@ -149,6 +165,12 @@ export function Select({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((index) => Math.max(0, index - 1));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActive(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActive(Math.max(0, options.length - 1));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       const option = options[active];

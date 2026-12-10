@@ -1852,6 +1852,14 @@ async fn mod_versions(project: String, version: String, kind: Option<String>) ->
     .map_err(|e| format!("The request stopped unexpectedly: {e}"))?
 }
 
+/// Every published version of one mod across all Minecraft versions and loaders.
+#[tauri::command]
+async fn all_mod_versions(project: String) -> Result<Vec<mods::ModVersion>, String> {
+    tauri::async_runtime::spawn_blocking(move || mods::all_versions(&project))
+        .await
+        .map_err(|e| format!("The request stopped unexpectedly: {e}"))?
+}
+
 /// Installs one chosen version of a mod into an instance, replacing the older
 /// copy of the same mod once the new file is safely downloaded.
 #[tauri::command]
@@ -2535,6 +2543,7 @@ pub fn run() {
             set_mod_enabled,
             remove_mod,
             mod_versions,
+            all_mod_versions,
             install_mod_version,
             search_shaders,
             install_shader,

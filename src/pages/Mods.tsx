@@ -1,9 +1,11 @@
 import { notify } from "../core/notifications";
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { InstalledMod, ModHit, ModProvider, ModVersion } from "../api/types";
+import type { InstalledMod, InstanceView, ModHit, ModProvider, ModVersion } from "../api/types";
 import {
   CheckIcon,
+  CloseIcon,
   CompassIcon,
   DownloadIcon,
   GridIcon,
@@ -15,6 +17,7 @@ import {
   SearchIcon,
   TrashIcon,
   UpdateIcon,
+  WarningIcon,
 } from "../components/Icons";
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
@@ -27,13 +30,24 @@ import {
   MOD_CATEGORIES,
   MOD_SORTS,
   PAGE_SIZE,
+  evaluateModVersionCompatibility,
   formatDownloads,
   formatFileSize,
   installedFor,
   sameVersion,
+  sortModVersionsForTarget,
+  type ModCompatibilityTarget,
 } from "../core/mods";
 import { iconGlyph, lastPlayedText, sortInstances } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
+
+interface VersionModalTarget {
+  cacheKey: string;
+  project: string;
+  title: string;
+  iconUrl?: string | null;
+  replace: string[];
+}
 
 const PROVIDERS: Array<{ id: ModProvider; label: string }> = [
   { id: "modrinth", label: "Modrinth" },
@@ -74,10 +88,11 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [tab, setTab] = useState<"mods" | "packs" | "shaders">("mods");
   /** The name of something that was about to be installed, while the launcher asks for an instance. */
   const [needInstance, setNeedInstance] = useState<string | null>(null);
-  /** Versions of one project, loaded when its version picker is opened. */
+  /** Versions of one project, loaded when its version picker modal opens. */
   const [versions, setVersions] = useState<Record<string, ModVersion[]>>({});
-  const [versionOpen, setVersionOpen] = useState<string | null>(null);
+  const [versionModal, setVersionModal] = useState<VersionModalTarget | null>(null);
   const [versionsBusy, setVersionsBusy] = useState<string | null>(null);
+  const [versionFilter, setVersionFilter] = useState<"all" | "compatible">("all");
   /** Newer builds found by "Check for updates", keyed by installed file name. */
   const [updates, setUpdates] = useState<Record<string, ModVersion>>({});
   const [checking, setChecking] = useState(false);
@@ -212,27 +227,44 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
-  /** Opens (or closes) the version list of one project, asking the site once per project. */
-  const loadVersions = async (key: string, project: string, kind: "mod" | "shader" = "mod") => {
-    if (versionOpen === key) {
-      setVersionOpen(null);
-      return;
-    }
-    setVersionOpen(key);
-    if (versions[key]) return;
-    setVersionsBusy(key);
+  /** Opens the mod version popup window, loading all published versions to verify compatibility. */
+  const openVersionsModal = async (
+    project: string,
+    title: string,
+    replace: string[] = [],
+    iconUrl?: string | null,
+    kind: "mod" | "shader" = "mod",
+  ) => {
+    const useAll = typeof api.allModVersions === "function";
+    const cacheKey = useAll ? project : `${project}:${version}`;
+    setVersionFilter("all");
+    setVersionModal({ cacheKey, project, title, iconUrl, replace });
+    if (versions[cacheKey]) return;
+    setVersionsBusy(cacheKey);
     try {
-      const list = await api.modVersions(project, version, kind);
-      if (mounted.current) setVersions((all) => ({ ...all, [key]: list }));
+      const list = useAll ? await api.allModVersions(project) : await api.modVersions(project, version, kind);
+      if (mounted.current) setVersions((all) => ({ ...all, [cacheKey]: list }));
     } catch (e) {
       if (mounted.current) {
-        setVersions((all) => ({ ...all, [key]: [] }));
+        setVersions((all) => ({ ...all, [cacheKey]: [] }));
         setNotice({ tone: "bad", text: errorMessage(e) });
       }
     } finally {
       if (mounted.current) setVersionsBusy(null);
     }
   };
+
+  useEffect(() => {
+    if (!versionModal) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setVersionModal(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [versionModal]);
 
   /** Installs one chosen version, replacing the copy of the same mod that is already there. */
   const useVersion = async (project: string, title: string, chosen: ModVersion, replace: string[]) => {
@@ -246,7 +278,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         tone: "good",
         text: `${title} ${chosen.name} is installed${replaced > 0 ? ", replacing the older copy" : ""}.`,
       });
-      setVersionOpen(null);
+      setVersionModal(null);
       setUpdates((all) => {
         const next = { ...all };
         replace.forEach((fileName) => delete next[fileName]);
@@ -332,7 +364,22 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const updateCount = Object.keys(updates).length;
   // Every instance is a modpack: it owns a mods folder, so choosing one here is
   // how a mod ends up in that pack and nowhere else.
-  const packs = sortInstances(data.instances.status === "ready" ? data.instances.data : [], "recent");
+  const rawInstances = data.instances.status === "ready" ? data.instances.data : null;
+  const { packs, packById } = useMemo(() => {
+    const sorted = sortInstances(rawInstances ?? [], "recent");
+    const byId = new Map<string, InstanceView>();
+    for (const p of sorted) byId.set(p.id, p);
+    return { packs: sorted, packById: byId };
+  }, [rawInstances]);
+
+  const compatTarget: ModCompatibilityTarget = useMemo(
+    () => ({
+      instanceName: selection.instance?.name ?? null,
+      minecraft: version,
+      loader: selection.loader,
+    }),
+    [selection.instance?.name, version, selection.loader],
+  );
 
   return (
     <div className={`page mods-page ${view === "browse" ? "browse-page" : ""}`}>
@@ -368,9 +415,13 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             value={profileId ?? ""}
             options={[
               { value: "", label: "No instance" },
-              ...packs.map((pack) => ({ value: pack.id, label: pack.name, note: pack.minecraft })),
+              ...packs.map((pack) => ({
+                value: pack.id,
+                label: pack.name,
+                note: `${pack.minecraft} · ${pack.loader === "fabric" ? "Fabric" : "Vanilla"}`,
+              })),
             ]}
-            onChange={(next) => selection.selectInstance(packs.find((pack) => pack.id === next) ?? null)}
+            onChange={(next) => selection.selectInstance(next ? (packById.get(next) ?? null) : null)}
             align="end"
           />
           {view === "manage" && !locked && <span className="chip">{versionLabel}</span>}
@@ -683,9 +734,9 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                               className="icon-btn"
                               disabled={busy !== null}
                               aria-label={`Change version of ${title}`}
-                              aria-expanded={versionOpen === `mod:${m.fileName}`}
+                              aria-haspopup="dialog"
                               title="Change version"
-                              onClick={() => void loadVersions(`mod:${m.fileName}`, String(m.id), "mod")}
+                              onClick={() => void openVersionsModal(String(m.id), title, [m.fileName], m.icon, "mod")}
                             >
                               <RefreshIcon />
                             </button>
@@ -710,16 +761,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             <TrashIcon />
                           </button>
                         </div>
-                        {m.id && versionOpen === `mod:${m.fileName}` && (
-                          <div className="mods-row-versions">
-                            <VersionList
-                              versions={versions[`mod:${m.fileName}`]}
-                              busy={versionsBusy === `mod:${m.fileName}` || busy !== null}
-                              version={version}
-                              onPick={(chosen) => void useVersion(String(m.id), title, chosen, [m.fileName])}
-                            />
-                          </div>
-                        )}
                       </li>
                     );
                   })}
@@ -883,9 +924,17 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             <button
                               type="button"
                               className="btn btn-small"
-                              aria-expanded={versionOpen === key}
+                              aria-haspopup="dialog"
                               aria-label={`Versions of ${h.title}`}
-                              onClick={() => void loadVersions(key, h.id, "mod")}
+                              onClick={() =>
+                                void openVersionsModal(
+                                  h.id,
+                                  h.title,
+                                  installedNow ? [installedNow.fileName] : [],
+                                  h.iconUrl,
+                                  "mod",
+                                )
+                              }
                             >
                               Versions
                             </button>
@@ -901,18 +950,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                           </button>
                         </div>
                       </div>
-                      {versionOpen === key && (
-                        <div className="mod-versions">
-                          <VersionList
-                            versions={versions[key]}
-                            busy={versionsBusy === key || busy !== null}
-                            version={version}
-                            onPick={(chosen) =>
-                              void useVersion(h.id, h.title, chosen, installedNow ? [installedNow.fileName] : [])
-                            }
-                          />
-                        </div>
-                      )}
                     </li>
                   );
                 })}
@@ -923,70 +960,268 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         </div>
       )}
 
-      {needInstance && (
-        <div className="modal-backdrop" role="presentation" onClick={() => setNeedInstance(null)}>
-          <div
-            className="modal add-instance-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-instance-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="modal-title" id="add-instance-title">
-              Add an instance first
-            </h2>
-            <p>
-              Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder.
-              Make one, then install <strong>{needInstance}</strong> into it.
-            </p>
-            <div className="row add-instance-actions">
-              <button type="button" className="btn" onClick={() => setNeedInstance(null)}>
-                Not now
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setNeedInstance(null);
-                  onNavigate("versions");
-                }}
-              >
-                <PlusIcon /> Add instance
-              </button>
-            </div>
-          </div>
-        </div>
+      {versionModal && (
+        <ModVersionsModal
+          target={versionModal}
+          compatTarget={compatTarget}
+          hasInstance={selection.instance !== null}
+          fabricReady={fabricReady}
+          rawVersions={versions[versionModal.cacheKey]}
+          loading={versionsBusy === versionModal.cacheKey}
+          busy={busy !== null}
+          filter={versionFilter}
+          onFilterChange={setVersionFilter}
+          onClose={() => setVersionModal(null)}
+          onPick={(chosen) => void useVersion(versionModal.project, versionModal.title, chosen, versionModal.replace)}
+        />
       )}
+
+      {needInstance &&
+        (() => {
+          const dialog = (
+            <div className="modal-backdrop" role="presentation" onClick={() => setNeedInstance(null)}>
+              <div
+                className="modal add-instance-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="add-instance-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h2 className="modal-title" id="add-instance-title">
+                  Add an instance first
+                </h2>
+                <p>
+                  Mods, shaders and texture packs live inside an instance, with its own Minecraft version and mods folder.
+                  Make one, then install <strong>{needInstance}</strong> into it.
+                </p>
+                <div className="row add-instance-actions">
+                  <button type="button" className="btn" onClick={() => setNeedInstance(null)}>
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setNeedInstance(null);
+                      onNavigate("versions");
+                    }}
+                  >
+                    <PlusIcon /> Add instance
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+          const target = typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : null;
+          return target ? createPortal(dialog, target) : dialog;
+        })()}
     </div>
   );
 }
 
-/** The versions of one project, with the button that installs the chosen one. */
-function VersionList({
-  versions,
+/** Popup dialog revealing published mod versions and whether each works with the target instance. */
+function ModVersionsModal({
+  target,
+  compatTarget,
+  hasInstance,
+  fabricReady,
+  rawVersions,
+  loading,
   busy,
-  version,
+  filter,
+  onFilterChange,
+  onClose,
   onPick,
 }: {
-  versions: ModVersion[] | undefined;
+  target: VersionModalTarget;
+  compatTarget: ModCompatibilityTarget;
+  hasInstance: boolean;
+  fabricReady: boolean;
+  rawVersions: ModVersion[] | undefined;
+  loading: boolean;
   busy: boolean;
-  version: string;
+  filter: "all" | "compatible";
+  onFilterChange: (next: "all" | "compatible") => void;
+  onClose: () => void;
   onPick: (chosen: ModVersion) => void;
 }) {
-  if (versions === undefined) return <p className="muted small mv-note">Looking up the versions…</p>;
-  if (versions.length === 0)
-    return <p className="muted small mv-note">No version of this is available for Minecraft {version} yet.</p>;
-  return (
-    <ul className="mv-list" aria-label={`Versions for Minecraft ${version}`}>
-      {versions.slice(0, 24).map((v) => (
-        <li key={v.id} className="mv-row">
-          <span className="mv-name mono">{v.name}</span>
-          <span className={`mv-kind mv-${v.versionType}`}>{v.versionType}</span>
-          <button type="button" className="btn btn-small" disabled={busy} onClick={() => onPick(v)}>
-            Use this
+  const rows = useMemo(() => {
+    if (!rawVersions) return [];
+    const sorted = sortModVersionsForTarget(rawVersions, compatTarget);
+    return sorted.map((v) => ({
+      version: v,
+      compat: evaluateModVersionCompatibility(v, compatTarget),
+    }));
+  }, [rawVersions, compatTarget]);
+
+  const compatibleCount = useMemo(() => rows.filter((r) => r.compat.compatible).length, [rows]);
+  const visibleRows = filter === "compatible" ? rows.filter((r) => r.compat.compatible) : rows;
+  const loaderName = compatTarget.loader === "fabric" ? "Fabric" : "Vanilla";
+
+  const modal = (
+    <div className="modal-backdrop mod-versions-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="modal mod-versions-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mod-versions-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mv-modal-head">
+          <div className="mv-modal-title-wrap">
+            {target.iconUrl ? (
+              <img className="mv-modal-icon" src={target.iconUrl} alt="" referrerPolicy="no-referrer" />
+            ) : (
+              <span className="mv-modal-icon mv-modal-icon-fallback" aria-hidden="true">
+                {target.title.slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <div className="mv-modal-heading">
+              <h2 className="modal-title" id="mod-versions-modal-title">
+                {target.title} versions
+              </h2>
+              <p className="muted small">
+                Checking compatibility against{" "}
+                <strong>{compatTarget.instanceName ?? `Minecraft ${compatTarget.minecraft}`}</strong> (
+                {compatTarget.minecraft} · {loaderName})
+              </p>
+            </div>
+          </div>
+          <button type="button" className="icon-btn mv-modal-close" aria-label="Close versions window" onClick={onClose}>
+            <CloseIcon />
           </button>
-        </li>
-      ))}
-    </ul>
+        </div>
+
+        <div className="mv-popup-summary">
+          <div className="mv-popup-counts">
+            {rawVersions !== undefined ? (
+              <>
+                <Badge tone={compatibleCount > 0 ? "good" : "warn"}>
+                  {compatibleCount} compatible
+                </Badge>
+                <span className="muted small mono">{rows.length} total releases</span>
+              </>
+            ) : (
+              <span className="muted small">Loading releases…</span>
+            )}
+          </div>
+          <div className="seg" role="radiogroup" aria-label="Filter mod versions">
+            {(
+              [
+                ["all", "All versions"],
+                ["compatible", "Compatible only"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={filter === id}
+                className={filter === id ? "seg-on" : ""}
+                onClick={() => onFilterChange(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {!hasInstance && (
+          <div className="mv-popup-notice" role="status">
+            <WarningIcon />
+            <span>Select a Fabric instance in the header to install a mod version directly into it.</span>
+          </div>
+        )}
+        {hasInstance && compatTarget.loader !== "fabric" && (
+          <div className="mv-popup-notice mv-popup-notice-bad" role="status">
+            <WarningIcon />
+            <span>
+              <strong>{compatTarget.instanceName}</strong> runs Vanilla Minecraft, so mods cannot work with it unless
+              its loader is Fabric.
+            </span>
+          </div>
+        )}
+        {hasInstance && compatTarget.loader === "fabric" && !fabricReady && (
+          <div className="mv-popup-notice" role="status">
+            <WarningIcon />
+            <span>
+              Install Minecraft {compatTarget.minecraft} with Fabric on this instance first before adding mod files.
+            </span>
+          </div>
+        )}
+
+        <div className="mv-popup-body">
+          {loading || rawVersions === undefined ? (
+            <div className="mv-popup-loading">
+              <Spinner label="Looking up releases and compatibility" />
+            </div>
+          ) : visibleRows.length === 0 ? (
+            <p className="muted small mv-note">
+              {rows.length === 0
+                ? "No published versions were found for this mod."
+                : `No compatible release was found for ${compatTarget.instanceName ?? `Minecraft ${compatTarget.minecraft}`} (${compatTarget.minecraft} · ${loaderName}). Switch to "All versions" to inspect other releases.`}
+            </p>
+          ) : (
+            <ul className="mv-popup-list" aria-label={`Available versions of ${target.title}`}>
+              {visibleRows.slice(0, 60).map(({ version: v, compat }) => {
+                const canInstall = compat.compatible && hasInstance && fabricReady && !busy;
+                const disabledReason = !compat.compatible
+                  ? compat.reason
+                  : !hasInstance
+                    ? "Choose a Fabric instance first"
+                    : !fabricReady
+                      ? `Install Minecraft ${compatTarget.minecraft} with Fabric first`
+                      : undefined;
+                return (
+                  <li
+                    key={v.id}
+                    className={`mv-popup-row ${compat.compatible ? "is-compatible" : "is-incompatible"}`}
+                  >
+                    <div className="mv-popup-main">
+                      <div className="mv-popup-top">
+                        <strong className="mv-name mono">{v.name}</strong>
+                        <span className={`mv-kind mv-${v.versionType}`}>{v.versionType}</span>
+                        <span className={`mv-compat-pill ${compat.compatible ? "is-good" : "is-bad"}`}>
+                          {compat.compatible ? "Compatible" : "Incompatible"}
+                        </span>
+                      </div>
+                      <div className="mv-popup-meta">
+                        <span className="mono">{compat.loadersLabel}</span>
+                        <span>·</span>
+                        <span className="mono">MC {compat.versionsLabel}</span>
+                        <span>·</span>
+                        <span className="mono">{formatDownloads(v.downloads)} downloads</span>
+                      </div>
+                      <p className={`mv-compat-reason ${compat.compatible ? "is-good" : "is-bad"}`}>
+                        {compat.reason}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn btn-small ${canInstall ? "btn-primary" : ""}`.trim()}
+                      disabled={!canInstall}
+                      title={disabledReason}
+                      onClick={() => onPick(v)}
+                    >
+                      {target.replace.length > 0 ? "Use this" : "Install"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="mv-modal-foot">
+          <span className="muted small">Showing releases evaluated for {compatTarget.minecraft} ({loaderName})</span>
+          <button type="button" className="btn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   );
+
+  const portalTarget = typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : null;
+  return portalTarget ? createPortal(modal, portalTarget) : modal;
 }

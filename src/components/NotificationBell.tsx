@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { clearNotifications, markAllRead, useNotifications } from "../core/notifications";
 import { formatAgo } from "../core/recent";
 import { FrontIcon } from "./FrontPrimitives";
@@ -7,20 +8,40 @@ import { FrontIcon } from "./FrontPrimitives";
 export function NotificationBell() {
   const items = useNotifications();
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const unread = items.filter((i) => !i.read).length;
 
   useEffect(() => {
     if (!open) return;
+    const measure = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const margin = 12;
+      const top = Math.min(Math.max(margin, rect.bottom + 10), Math.max(margin, window.innerHeight - 220));
+      const right = Math.max(margin, window.innerWidth - rect.right);
+      const maxHeight = Math.max(180, Math.min(440, window.innerHeight - top - margin));
+      setPlace({ top, right, maxHeight });
+    };
+    measure();
+
     const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (root.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
@@ -36,6 +57,7 @@ export function NotificationBell() {
   return (
     <div className="bell" ref={root}>
       <button
+        ref={buttonRef}
         type="button"
         className={`icon-button notification ${open ? "active" : ""}`.trim()}
         aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
@@ -47,34 +69,52 @@ export function NotificationBell() {
         <FrontIcon name="bell" size={18} />
         {unread > 0 && <span className="bell-dot" aria-hidden="true" />}
       </button>
-      {open && (
-        <div className="bell-panel" role="dialog" aria-label="Notifications">
-          <div className="bell-head">
-            <strong>Notifications</strong>
-            {items.length > 0 && (
-              <button type="button" className="link-inline" onClick={clearNotifications}>
-                Clear all
-              </button>
+      {open &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="bell-panel"
+            role="dialog"
+            aria-label="Notifications"
+            style={
+              place
+                ? {
+                    position: "fixed",
+                    top: place.top,
+                    right: place.right,
+                    maxHeight: place.maxHeight,
+                    zIndex: 300,
+                  }
+                : { position: "fixed", top: 76, right: 24, zIndex: 300 }
+            }
+          >
+            <div className="bell-head">
+              <strong>Notifications</strong>
+              {items.length > 0 && (
+                <button type="button" className="link-inline" onClick={clearNotifications}>
+                  Clear all
+                </button>
+              )}
+            </div>
+            {items.length === 0 ? (
+              <p className="bell-empty">You&apos;re all caught up.</p>
+            ) : (
+              <ul className="bell-list">
+                {items.map((n) => (
+                  <li key={n.id} className={`bell-item bell-${n.tone}`}>
+                    <span className="bell-tone" aria-hidden="true" />
+                    <div>
+                      <p className="bell-title">{n.title}</p>
+                      {n.body && <p className="bell-body">{n.body}</p>}
+                      <p className="bell-time">{formatAgo(n.at)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-          {items.length === 0 ? (
-            <p className="bell-empty">You&apos;re all caught up.</p>
-          ) : (
-            <ul className="bell-list">
-              {items.map((n) => (
-                <li key={n.id} className={`bell-item bell-${n.tone}`}>
-                  <span className="bell-tone" aria-hidden="true" />
-                  <div>
-                    <p className="bell-title">{n.title}</p>
-                    {n.body && <p className="bell-body">{n.body}</p>}
-                    <p className="bell-time">{formatAgo(n.at)}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

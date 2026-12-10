@@ -346,6 +346,10 @@ export interface ModVersion {
   versionType: string;
   downloads: number;
   published: string;
+  /** Supported Minecraft versions published for this file, when reported by the provider. */
+  gameVersions?: string[];
+  /** Supported mod loaders published for this file (e.g. `fabric`, `forge`, `neoforge`). */
+  loaders?: string[];
 }
 
 export interface InstalledMod {

@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
-import markUrl from "../assets/brand/maple-mark.png";
+import { useEffect, useMemo, useState } from "react";
 import type { InstanceView } from "../api/types";
 import { PlayPanel } from "../components/PlayPanel";
 import { Button } from "../components/Button";
 import { CustomSelect, FrontIcon, type CustomSelectOption } from "../components/FrontPrimitives";
 import { gameInstallView } from "../core/installProgress";
-import { recentlyPlayed, requiredJava } from "../core/instances";
+import { recentlyPlayed, requiredJava, sortInstances } from "../core/instances";
 import { formatAgo, readRecent } from "../core/recent";
 import type { PageId } from "../components/Navigation";
 import type { AppData } from "../hooks/useAppData";
@@ -25,48 +24,55 @@ export function HomePage({
 }) {
   const { selection, game } = data;
   const instances = data.instances.status === "ready" ? data.instances.data : [];
-  const recent = recentlyPlayed(instances, readRecent());
+  const recent = useMemo(() => recentlyPlayed(instances, readRecent()), [instances]);
   const instance = selection.instance;
   const loader = instance ? instance.loader : selection.loader;
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const installing = game.installer.phase === "running" || data.installer.state.phase === "running";
 
-  const recentVersions = selection.versions
-    .filter((v) => !instances.some((i) => i.minecraft === v && i.loader === selection.loader))
-    .slice(0, 6);
-  if (
-    !instance &&
-    selection.version &&
-    !recentVersions.includes(selection.version) &&
-    !instances.some((i) => i.minecraft === selection.version && i.loader === selection.loader)
-  ) {
-    recentVersions.unshift(selection.version);
-  }
+  const { instanceMap, instanceOptions, selectedDropdownValue } = useMemo(() => {
+    const orderedInstances = sortInstances(instances, "recent");
+    const byId = new Map<string, InstanceView>();
+    const existingKeys = new Set<string>();
+    for (const item of orderedInstances) {
+      byId.set(item.id, item);
+      if (item.loader === selection.loader) {
+        existingKeys.add(item.minecraft);
+      }
+    }
 
-  // Instance / version dropdown options synced with real instances and catalog versions
-  const instanceOptions: CustomSelectOption[] = [
-    ...instances.map((item) => ({
-      value: `inst:${item.id}`,
-      label: item.name,
-      note: `${item.minecraft} · ${item.loader === "fabric" ? "Fabric" : "Vanilla"}`,
-    })),
-    ...recentVersions.map((v) => ({
-      value: `ver:${v}`,
-      label: `${selection.loader === "fabric" ? "Fabric" : "Vanilla"} ${v}`,
-      note: "Quick release",
-    })),
-  ];
+    const quickReleases = selection.versions.filter((v) => !existingKeys.has(v)).slice(0, 6);
+    if (!instance && selection.version && !existingKeys.has(selection.version) && !quickReleases.includes(selection.version)) {
+      quickReleases.unshift(selection.version);
+    }
 
-  const selectedDropdownValue = instance
-    ? `inst:${instance.id}`
-    : instanceOptions.some((o) => o.value === `ver:${selection.version}`)
-      ? `ver:${selection.version}`
-      : (instanceOptions[0]?.value ?? `ver:${selection.version}`);
+    const opts: CustomSelectOption[] = [
+      ...orderedInstances.map((item) => ({
+        value: `inst:${item.id}`,
+        label: item.name,
+        note: `${item.minecraft} · ${item.loader === "fabric" ? "Fabric" : "Vanilla"}`,
+        group: "Instances",
+      })),
+      ...quickReleases.map((v) => ({
+        value: `ver:${v}`,
+        label: `${selection.loader === "fabric" ? "Fabric" : "Vanilla"} ${v}`,
+        note: "Quick release",
+        group: "Quick releases",
+      })),
+    ];
+
+    const selectedVal = instance
+      ? `inst:${instance.id}`
+      : opts.some((o) => o.value === `ver:${selection.version}`)
+        ? `ver:${selection.version}`
+        : (opts[0]?.value ?? `ver:${selection.version}`);
+
+    return { instanceMap: byId, instanceOptions: opts, selectedDropdownValue: selectedVal };
+  }, [instances, instance, selection.loader, selection.versions, selection.version]);
 
   const handleInstanceDropdown = (val: string) => {
     if (val.startsWith("inst:")) {
-      const id = val.slice(5);
-      const found = instances.find((i) => i.id === id);
+      const found = instanceMap.get(val.slice(5));
       if (found) selection.selectInstance(found);
     } else if (val.startsWith("ver:")) {
       selection.setVersion(val.slice(4));
@@ -139,8 +145,17 @@ export function HomePage({
 
   return (
     <div className="home home-redesign">
-      {/* Emerald Voxel Launch Console */}
+      {/* Autumn Shader Launch Console */}
       <section className="launch-console" aria-labelledby="hero-title">
+        <div className="console-backdrop" aria-hidden="true">
+          <img
+            className="console-bg-img"
+            src="/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp"
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+          />
+        </div>
         <div className="console-copy">
           <div className="eyebrow">
             <span />
@@ -185,21 +200,6 @@ export function HomePage({
               {instance ? "Manage instances" : "Open the Library"}
             </button>
           </div>
-        </div>
-
-        <div className="console-graphic" aria-hidden="true">
-          <div className="voxel-sun" />
-          <div className="voxel hill-back" />
-          <div className="voxel hill-front" />
-          <div className="voxel-tree tree-one">
-            <i />
-            <b />
-          </div>
-          <div className="voxel-tree tree-two">
-            <i />
-            <b />
-          </div>
-          <img src={markUrl} alt="" />
         </div>
 
         <div className="console-meta">
