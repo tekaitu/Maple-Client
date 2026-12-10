@@ -53,6 +53,7 @@ import type {
   VersionEntry,
 } from "./types";
 import { defaultSkinForModel } from "../core/defaultSkins";
+import { rankModHitsByQuery } from "../core/mods";
 import { parseMrpackArchive } from "../core/mrpackWeb";
 
 const STORAGE_SETTINGS = "maple.web.settings";
@@ -196,6 +197,7 @@ function syncInstanceModCount(version: string, profile: string | undefined, coun
 const javaProgressListeners = new Set<(p: InstallProgress) => void>();
 const gameProgressListeners = new Set<(p: GameProgress) => void>();
 const gameExitListeners = new Set<(e: GameExit) => void>();
+const gameServerListeners = new Set<(server: string | null) => void>();
 const authCodeListeners = new Set<(info: DeviceCodeInfo) => void>();
 
 let javaInstallCancelled = false;
@@ -315,11 +317,12 @@ interface ModrinthProjectResponse {
   categories?: string[];
 }
 
-function modrinthIndex(sort?: string | null): string {
+function modrinthIndex(sort: string | null | undefined, hasQuery: boolean): string {
   if (sort === "newest") return "newest";
   if (sort === "updated") return "updated";
   if (sort === "downloads") return "downloads";
-  return sort === "relevance" ? "relevance" : "downloads";
+  if (sort === "relevance") return "relevance";
+  return hasQuery ? "relevance" : "downloads";
 }
 
 async function searchModrinth(
@@ -330,18 +333,19 @@ async function searchModrinth(
   extraFacets: string[][],
   sort?: string | null,
 ): Promise<ModSearchResult> {
+  const cleanQuery = query.trim();
   const facets: string[][] = [[`project_type:${projectType}`], [`versions:${version}`], ...extraFacets];
   if (projectType === "mod") facets.push(["categories:fabric"]);
   const params = new URLSearchParams({
-    query: query.trim(),
+    query: cleanQuery,
     offset: String(offset),
     limit: "20",
-    index: modrinthIndex(sort),
+    index: modrinthIndex(sort, cleanQuery.length > 0),
     facets: JSON.stringify(facets),
   });
   const data = await fetchJsonWithTimeout<ModrinthSearchResponse>(`https://api.modrinth.com/v2/search?${params}`);
   const typePath = projectType === "resourcepack" ? "resourcepack" : projectType;
-  const hits: ModHit[] = data.hits.map((h) => ({
+  const rawHits: ModHit[] = data.hits.map((h) => ({
     provider: "modrinth",
     id: h.project_id,
     title: h.title,
@@ -351,6 +355,10 @@ async function searchModrinth(
     iconUrl: h.icon_url ?? null,
     pageUrl: `https://modrinth.com/${typePath}/${h.slug}`,
   }));
+  const hits =
+    cleanQuery.length > 0 && (!sort || sort === "relevance")
+      ? rankModHitsByQuery(rawHits, cleanQuery)
+      : rawHits;
   return { hits, total: data.total_hits };
 }
 
@@ -822,6 +830,9 @@ export const webFallback = {
         ),
       );
     }
+    if (server?.trim()) {
+      gameServerListeners.forEach((cb) => cb(server.trim()));
+    }
     return { started: true, message: null, logPath: `${DEFAULT_GAME_DIR}/logs/latest.log` };
   },
 
@@ -833,6 +844,7 @@ export const webFallback = {
     runningGame.instanceId = null;
     recordWebPlaytime(playedId, elapsedMs);
     runningGame.log += "[Maple Client] Session stopped.\n";
+    gameServerListeners.forEach((cb) => cb(null));
     gameExitListeners.forEach((cb) =>
       cb({
         code: 0,
@@ -889,7 +901,12 @@ export const webFallback = {
     };
   },
 
-  onGameServerChanged: async (_handler: (server: string | null) => void): Promise<() => void> => () => {},
+  onGameServerChanged: async (handler: (server: string | null) => void): Promise<() => void> => {
+    gameServerListeners.add(handler);
+    return () => {
+      gameServerListeners.delete(handler);
+    };
+  },
 
   serverStatus: async (address: string): Promise<ServerStatus> => ({
     address,
@@ -1215,6 +1232,9 @@ export const webFallback = {
     enabled: boolean,
     profile?: string,
   ): Promise<string> => {
+    if (fileName.toLowerCase().startsWith("maple-core")) {
+      throw new Error("Maple Core is a built-in component and is always enabled.");
+    }
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
     const next = (map[key] ?? []).map((m) => (m.fileName === fileName ? { ...m, enabled } : m));
@@ -1224,6 +1244,9 @@ export const webFallback = {
   },
 
   removeMod: async (version: string, fileName: string, profile?: string): Promise<void> => {
+    if (fileName.toLowerCase().startsWith("maple-core")) {
+      throw new Error("Maple Core is a built-in component and cannot be removed.");
+    }
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
     const next = (map[key] ?? []).filter((m) => m.fileName !== fileName);

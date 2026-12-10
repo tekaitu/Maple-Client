@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { InstanceView, VersionEntry } from "../api/types";
 import { Button } from "./Button";
@@ -305,7 +306,7 @@ export function CreateInstanceDialog({
     }
   };
 
-  return (
+  const modal = (
     <div
       className="modal-backdrop"
       onPointerDown={(event) => {
@@ -552,7 +553,7 @@ export function CreateInstanceDialog({
                       {loaderLoading
                         ? "Choosing a loader build…"
                         : loaderVersion
-                          ? `Fabric Loader ${loaderVersion} will be installed.`
+                          ? `Fabric Loader ${loaderVersion} + Maple Core (built-in) will be ready.`
                           : "Fabric has no loader build listed for this version yet."}
                     </small>
                   )}
@@ -593,6 +594,12 @@ export function CreateInstanceDialog({
       </div>
     </div>
   );
+
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.querySelector(".app-shell") ?? document.getElementById("root") ?? document.body)
+      : null;
+  return portalTarget ? createPortal(modal, portalTarget) : modal;
 }
 
 function compare(a: string, b: string): number {

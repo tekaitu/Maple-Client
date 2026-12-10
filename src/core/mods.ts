@@ -197,3 +197,105 @@ export function sortModVersionsForTarget(
   }
   return [...compatible, ...incompatible];
 }
+
+function modPrefixScore(text: string | null | undefined, slugText: string | null | undefined, rawQuery: string): number {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return 0;
+  const qKey = modKey(q);
+  const title = (text ?? "").trim().toLowerCase();
+  const slug = (slugText ?? "").trim().toLowerCase();
+  const titleKey = modKey(title);
+  const slugKey = modKey(slug);
+
+  if (title === q || (qKey.length > 0 && titleKey === qKey)) return 7;
+  if (slug === q || (qKey.length > 0 && slugKey === qKey)) return 6;
+  if (title.startsWith(q)) return 5;
+  if (slug.startsWith(q) || (qKey.length > 0 && (titleKey.startsWith(qKey) || slugKey.startsWith(qKey)))) return 4;
+
+  const words = title.split(/[\s._:/-]+/).filter(Boolean);
+  if (words.some((w) => w.startsWith(q))) return 3;
+
+  const qWords = q.split(/\s+/).filter(Boolean);
+  if (qWords.length > 1 && qWords.every((qw) => words.some((w) => w.startsWith(qw)))) return 2;
+
+  if (title.includes(q) || slug.includes(q) || (qKey.length > 0 && (titleKey.includes(qKey) || slugKey.includes(qKey)))) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * Ranks mod search hits so mods whose title or slug starts with the typed query
+ * always surface first, followed by word-prefix matches and then substring matches.
+ * Ties preserve the provider's original order (or download count when close).
+ */
+export function rankModHitsByQuery<T extends Pick<ModHit, "title" | "pageUrl" | "downloads">>(
+  hits: T[],
+  query: string,
+): T[] {
+  const q = query.trim();
+  if (!q || hits.length <= 1) return hits;
+  return hits
+    .map((hit, index) => ({
+      hit,
+      index,
+      score: modPrefixScore(hit.title, projectSlug(hit.pageUrl), q),
+    }))
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.score > 0 && a.score > 0 && b.hit.downloads !== a.hit.downloads) {
+        return b.hit.downloads - a.hit.downloads;
+      }
+      return a.index - b.index;
+    })
+    .map((item) => item.hit);
+}
+
+/**
+ * Filters and ranks installed mods by prefix priority when a filter query is typed,
+ * while preserving the requested base sort order on ties.
+ */
+export function filterAndRankInstalledMods(
+  mods: InstalledMod[],
+  query: string,
+  filter: "all" | "on" | "off",
+  sortInstalled: string,
+): InstalledMod[] {
+  const q = query.trim().toLowerCase();
+  const qKey = modKey(q);
+  const matching = mods.filter((m) => {
+    if (filter !== "all" && (m.enabled === false) !== (filter === "off")) return false;
+    if (!q) return true;
+    const label = m.fileName.replace(/\.disabled$/i, "");
+    const title = (m.name ?? "").toLowerCase();
+    const id = (m.id ?? "").toLowerCase();
+    return (
+      label.toLowerCase().includes(q) ||
+      title.includes(q) ||
+      id.includes(q) ||
+      (qKey.length > 0 && (modKey(title).includes(qKey) || modKey(label).includes(qKey)))
+    );
+  });
+
+  return matching.sort((a, b) => {
+    if (q) {
+      const aLabel = a.fileName.replace(/\.jar(\.disabled)?$/i, "");
+      const bLabel = b.fileName.replace(/\.jar(\.disabled)?$/i, "");
+      const aScore = Math.max(
+        modPrefixScore(a.name ?? aLabel, a.id ?? aLabel, q),
+        modPrefixScore(aLabel, a.id, q),
+      );
+      const bScore = Math.max(
+        modPrefixScore(b.name ?? bLabel, b.id ?? bLabel, q),
+        modPrefixScore(bLabel, b.id, q),
+      );
+      if (bScore !== aScore) return bScore - aScore;
+    }
+    if (sortInstalled === "version") {
+      return (b.version ?? "").localeCompare(a.version ?? "", undefined, { numeric: true });
+    }
+    const left = (a.name ?? a.fileName).toLowerCase();
+    const right = (b.name ?? b.fileName).toLowerCase();
+    return sortInstalled === "name-desc" ? right.localeCompare(left) : left.localeCompare(right);
+  });
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption } from "../api/types";
 import { FabricIcon, GrassBlockIcon, OptifineIcon, PlayArrowIcon } from "./Icons";
@@ -80,7 +81,7 @@ export function InstallDialog({
     job.start(version, type as LoaderId, chosen);
   };
 
-  return (
+  const modal = (
     <div
       className="modal-backdrop"
       onPointerDown={(event) => {
@@ -141,7 +142,7 @@ export function InstallDialog({
                 </span>
                 <span className="install-type-text">
                   <strong>Fabric</strong>
-                  <small>Mods, performance mods and most modern packs.</small>
+                  <small>Includes Maple Core, mods, performance mods &amp; packs.</small>
                 </span>
               </button>
               <button
@@ -226,4 +227,10 @@ export function InstallDialog({
       </div>
     </div>
   );
+
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.querySelector(".app-shell") ?? document.getElementById("root") ?? document.body)
+      : null;
+  return portalTarget ? createPortal(modal, portalTarget) : modal;
 }

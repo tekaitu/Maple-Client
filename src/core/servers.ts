@@ -74,3 +74,185 @@ export function canJoinDirectly(version: string): boolean {
 export function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
+
+export interface RecentServerEntry {
+  address: string;
+  lastJoinedAt: number;
+  lastLeftAt: number | null;
+  instanceId: string | null;
+  instanceName: string | null;
+  minecraft: string | null;
+}
+
+export const RECENT_SERVERS_STORAGE_KEY = "maple.recentServers.v1";
+const RECENT_SERVERS_EVENT = "maple:recent-servers";
+const MAX_RECENT_SERVERS = 12;
+
+export function normalizeServerAddress(raw: string | null | undefined): string | null {
+  const cleaned = (raw ?? "")
+    .trim()
+    .replace(/^minecraft:\/\//i, "")
+    .replace(/\/+$/, "");
+  if (!cleaned || /\s/.test(cleaned) || cleaned.length > 253) return null;
+  // Strip default Java port :25565 for canonical deduplication
+  return cleaned.replace(/:25565$/i, "").toLowerCase();
+}
+
+function displayServerAddress(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^minecraft:\/\//i, "")
+    .replace(/\/+$/, "")
+    .replace(/:25565$/i, "");
+}
+
+function defaultStorage(): Pick<Storage, "getItem" | "setItem"> | null {
+  try {
+    return typeof window !== "undefined" && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readRecentServers(
+  storage: Pick<Storage, "getItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(RECENT_SERVERS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const list: RecentServerEntry[] = [];
+    const seen = new Set<string>();
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const normalized = normalizeServerAddress(typeof item.address === "string" ? item.address : "");
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      list.push({
+        address: displayServerAddress(item.address),
+        lastJoinedAt: Number.isFinite(item.lastJoinedAt) ? Number(item.lastJoinedAt) : 0,
+        lastLeftAt: Number.isFinite(item.lastLeftAt) ? Number(item.lastLeftAt) : null,
+        instanceId: typeof item.instanceId === "string" && item.instanceId ? item.instanceId : null,
+        instanceName: typeof item.instanceName === "string" && item.instanceName ? item.instanceName : null,
+        minecraft: typeof item.minecraft === "string" && item.minecraft ? item.minecraft : null,
+      });
+    }
+    return list.sort((a, b) => (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt));
+  } catch {
+    return [];
+  }
+}
+
+function writeRecentServers(
+  entries: RecentServerEntry[],
+  storage: Pick<Storage, "setItem"> | null = defaultStorage(),
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(RECENT_SERVERS_STORAGE_KEY, JSON.stringify(entries.slice(0, MAX_RECENT_SERVERS)));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(RECENT_SERVERS_EVENT));
+    }
+  } catch {
+    /* quota/storage unavailable */
+  }
+}
+
+export function recordRecentServer(
+  input: {
+    address: string;
+    instanceId?: string | null;
+    instanceName?: string | null;
+    minecraft?: string | null;
+    at?: number;
+  },
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  const key = normalizeServerAddress(input.address);
+  if (!key) return readRecentServers(storage);
+  const now = input.at ?? Date.now();
+  const current = readRecentServers(storage);
+  const existing = current.find((e) => normalizeServerAddress(e.address) === key);
+  const updated: RecentServerEntry = {
+    address: displayServerAddress(input.address),
+    lastJoinedAt: Math.max(now, existing?.lastJoinedAt ?? 0),
+    lastLeftAt: existing?.lastLeftAt ?? null,
+    instanceId: input.instanceId ?? existing?.instanceId ?? null,
+    instanceName: input.instanceName ?? existing?.instanceName ?? null,
+    minecraft: input.minecraft ?? existing?.minecraft ?? null,
+  };
+  const next = [updated, ...current.filter((e) => normalizeServerAddress(e.address) !== key)].slice(
+    0,
+    MAX_RECENT_SERVERS,
+  );
+  writeRecentServers(next, storage);
+  return next;
+}
+
+/**
+ * Stamps the server a player was last connected to when Minecraft closes (or transitions out),
+ * keeping that server at the top of Latest servers.
+ */
+export function markRecentServerClosed(
+  address: string,
+  meta: {
+    instanceId?: string | null;
+    instanceName?: string | null;
+    minecraft?: string | null;
+    at?: number;
+  } = {},
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  const key = normalizeServerAddress(address);
+  if (!key) return readRecentServers(storage);
+  const now = meta.at ?? Date.now();
+  const current = readRecentServers(storage);
+  const existing = current.find((e) => normalizeServerAddress(e.address) === key);
+  const stamped: RecentServerEntry = {
+    address: existing?.address ?? displayServerAddress(address),
+    lastJoinedAt: existing?.lastJoinedAt ?? now,
+    lastLeftAt: now,
+    instanceId: meta.instanceId ?? existing?.instanceId ?? null,
+    instanceName: meta.instanceName ?? existing?.instanceName ?? null,
+    minecraft: meta.minecraft ?? existing?.minecraft ?? null,
+  };
+  const next = [stamped, ...current.filter((e) => normalizeServerAddress(e.address) !== key)].slice(
+    0,
+    MAX_RECENT_SERVERS,
+  );
+  writeRecentServers(next, storage);
+  return next;
+}
+
+export function removeRecentServer(
+  address: string,
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  const key = normalizeServerAddress(address);
+  if (!key) return readRecentServers(storage);
+  const next = readRecentServers(storage).filter((e) => normalizeServerAddress(e.address) !== key);
+  writeRecentServers(next, storage);
+  return next;
+}
+
+export function clearRecentServers(
+  storage: Pick<Storage, "setItem"> | null = defaultStorage(),
+): RecentServerEntry[] {
+  writeRecentServers([], storage);
+  return [];
+}
+
+export function subscribeRecentServers(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === RECENT_SERVERS_STORAGE_KEY) listener();
+  };
+  window.addEventListener(RECENT_SERVERS_EVENT, listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(RECENT_SERVERS_EVENT, listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}

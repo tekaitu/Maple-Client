@@ -605,7 +605,7 @@ describe("Microsoft account", () => {
     await act(async () => finish(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve })));
     expect(await screen.findAllByText("Steve")).toBeTruthy();
     expect(document.querySelector(".account-card .skin-head")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Microsoft account" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Minecraft Account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
@@ -1167,8 +1167,8 @@ describe("Play", () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]!.textContent).toContain("PvP");
     expect(cards[1]!.textContent).toContain("Building");
-    const firstImg = cards[0]!.querySelector("img");
-    expect(firstImg?.getAttribute("src")).toBe("/assets/minecraft/grass_block.png");
+    const firstSvg = cards[0]!.querySelector("svg.inst-icon-minecraft");
+    expect(firstSvg?.classList.contains("inst-icon-0")).toBe(true);
     fireEvent.click(within(cards[0]!).getByRole("button", { name: "Select PvP" }));
     expect(window.localStorage.getItem("unlimited.instance")).toBe("a");
     expect((await screen.findAllByText(/Minecraft 1\.21\.11 · Fabric/)).length).toBeGreaterThan(0);
@@ -1185,7 +1185,8 @@ describe("Play", () => {
     const recent = await screen.findByRole("region", { name: "Recently played" });
     const cards = within(recent).getAllByRole("article");
     expect(cards[0]!.querySelector("img")?.getAttribute("src")).toBe("data:image/png;base64,CUSTOMDATA");
-    expect(cards[1]!.querySelector("img")?.getAttribute("src")).toBe("/assets/minecraft/diamond_pickaxe.png");
+    expect(cards[1]!.querySelector("img")).toBeNull();
+    expect(cards[1]!.querySelector("svg.inst-icon-minecraft")?.classList.contains("inst-icon-1")).toBe(true);
   });
 
   it("sets everything up in one click: downloads the game, then starts it", async () => {
@@ -1569,7 +1570,7 @@ describe("Library", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Game version" }));
     fireEvent.click(await screen.findByRole("option", { name: "1.20.6" }));
     // Creating waits until Fabric has named the loader build it will install.
-    await within(dialog).findByText(/Fabric Loader 0\.17\.0 will be installed/);
+    await within(dialog).findByText(/Fabric Loader 0\.17\.0 \+ Maple Core \(built-in\) will be ready/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create instance" }));
     await waitFor(() => expect(mocked.saveInstance).toHaveBeenCalledTimes(1));
     expect(mocked.saveInstance.mock.calls[0][0]).toMatchObject({

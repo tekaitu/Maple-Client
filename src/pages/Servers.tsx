@@ -1,19 +1,28 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, errorMessage } from "../api/client";
-import type { PartnerServer } from "../core/servers";
-import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
+import { useEffect, useMemo, useState } from "react";
+import type { PartnerServer, RecentServerEntry } from "../core/servers";
+import {
+  canJoinDirectly,
+  clearRecentServers,
+  formatCount,
+  matchesServer,
+  readRecentServers,
+  removeRecentServer,
+  subscribeRecentServers,
+  visibleServers,
+} from "../core/servers";
 import type { ServerStatus } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
+import { formatAgo } from "../core/recent";
 import { usernameError } from "../core/game";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
-import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
+import { ClockIcon, CopyIcon, PlayArrowIcon, RefreshArrowIcon, SearchIcon, ServerIcon, TrashIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
 
-function statusLine(state: ServerStatusState, server: PartnerServer) {
+function statusLine(state: ServerStatusState, address: string) {
   if (state.phase === "loading" || state.phase === "unavailable" || !state.status) {
     // The reason a check failed is a tooltip, not something the card reads out.
     return { detail: null as string | null, hint: state.phase === "unavailable" ? state.message : null };
@@ -22,14 +31,14 @@ function statusLine(state: ServerStatusState, server: PartnerServer) {
   if (!status.online) {
     return { detail: null as string | null, hint: status.error ?? "The server did not answer." };
   }
-  // A partner card only shows what the server itself says about who is playing.
   const players =
     status.playersOnline !== null && status.playersMax !== null
       ? `${formatCount(status.playersOnline)} / ${formatCount(status.playersMax)} players`
       : status.playersOnline !== null
         ? `${formatCount(status.playersOnline)} players`
         : null;
-  return { detail: players, hint: players ? null : `Checked ${server.address}` };
+  const meta = [players, status.latencyMs !== null ? `${status.latencyMs} ms` : null].filter(Boolean).join(" · ");
+  return { detail: meta || null, hint: meta ? null : `Checked ${address}` };
 }
 
 /** A live status dot, a real player count and whatever else the server itself sent. */
@@ -64,7 +73,7 @@ function PartnerCard({
   copied: boolean;
 }) {
   const { state, refresh } = useServerStatus(server.address);
-  const line = statusLine(state, server);
+  const line = statusLine(state, server.address);
 
   return (
     <article className="sv-card sv-card-compact" aria-label={server.name}>
@@ -129,10 +138,107 @@ function PartnerCard({
   );
 }
 
+/** One recently played server row (kept as <li> inside <ul>). */
+function LatestServerRow({
+  entry,
+  joining,
+  copied,
+  onJoin,
+  onCopy,
+  onRemove,
+}: {
+  entry: RecentServerEntry;
+  joining: boolean;
+  copied: boolean;
+  onJoin: () => void;
+  onCopy: () => void;
+  onRemove: () => void;
+}) {
+  const { state, refresh } = useServerStatus(entry.address);
+  const line = statusLine(state, entry.address);
+  const stamp = entry.lastLeftAt ?? entry.lastJoinedAt;
+
+  return (
+    <li className="sv-latest-row">
+      <div className="sv-latest-main">
+        <span className="sv-latest-icon" aria-hidden="true">
+          <ServerIcon />
+        </span>
+        <div className="sv-latest-info">
+          <div className="sv-latest-top">
+            <span className="sv-latest-address mono">{entry.address}</span>
+            <LiveStatus state={state} />
+            {line.detail && (
+              <span className="sv-status-detail mono muted small" title={line.hint ?? undefined}>
+                {line.detail}
+              </span>
+            )}
+          </div>
+          <div className="sv-latest-meta">
+            <span>{stamp > 0 ? `${entry.lastLeftAt ? "Last session ended" : "Joined"} ${formatAgo(stamp)}` : "Recent session"}</span>
+            {entry.instanceName && (
+              <>
+                <span>·</span>
+                <span>{entry.instanceName}</span>
+              </>
+            )}
+            {entry.minecraft && (
+              <>
+                <span>·</span>
+                <span className="mono">MC {entry.minecraft}</span>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="sv-latest-row-actions">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={`Check ${entry.address} again`}
+          title="Check status"
+          onClick={() => void refresh(true)}
+        >
+          <RefreshArrowIcon />
+        </button>
+        <button
+          type="button"
+          className="btn btn-small"
+          aria-label={`Copy ${entry.address}`}
+          onClick={onCopy}
+        >
+          <CopyIcon />
+          {copied ? "Copied" : "Copy"}
+        </button>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={joining}
+          loadingLabel="Starting…"
+          aria-label={`Join ${entry.address}`}
+          icon={<PlayArrowIcon />}
+          onClick={onJoin}
+        >
+          Join
+        </Button>
+        <button
+          type="button"
+          className="icon-btn icon-btn-danger"
+          aria-label={`Remove ${entry.address} from latest servers`}
+          title="Remove from list"
+          onClick={onRemove}
+        >
+          <TrashIcon />
+        </button>
+      </div>
+    </li>
+  );
+}
+
 /**
- * Servers: the partnered servers Maple lists, each with the live status the
- * server itself reports. Nothing is hardcoded beyond what the server publishes,
- * and Join uses the real launch flow with the address passed to Minecraft.
+ * Servers: the latest servers the player joined before closing Minecraft, plus
+ * partnered servers published by Maple.
  */
 export function ServersPage({
   data,
@@ -148,10 +254,12 @@ export function ServersPage({
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [directAddress, setDirectAddress] = useState("");
-  const [directBusy, setDirectBusy] = useState(false);
-  const [directStatus, setDirectStatus] = useState<ServerStatus | null>(null);
-  const [directError, setDirectError] = useState<string | null>(null);
+  const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(() => readRecentServers());
+
+  useEffect(() => {
+    setRecentServers(readRecentServers());
+    return subscribeRecentServers(() => setRecentServers(readRecentServers()));
+  }, []);
 
   const all = useMemo(() => visibleServers(), []);
   const shown = all.filter((server) => matchesServer(server, query, null));
@@ -210,29 +318,13 @@ export function ServersPage({
 
   const join = (server: PartnerServer) => joinAddress(server.id, server.address);
 
-  const pingDirect = async (e: FormEvent) => {
-    e.preventDefault();
-    const target = directAddress.trim();
-    if (!target) return;
-    setDirectBusy(true);
-    setDirectError(null);
+  const copyAddress = async (key: string, address: string) => {
     try {
-      const status = await api.serverStatus(target);
-      setDirectStatus(status);
-    } catch (err) {
-      setDirectStatus(null);
-      setDirectError(errorMessage(err));
-    } finally {
-      setDirectBusy(false);
-    }
-  };
-  const copy = async (server: PartnerServer) => {
-    try {
-      await navigator.clipboard.writeText(server.address);
-      setCopied(server.id);
-      window.setTimeout(() => setCopied((id) => (id === server.id ? null : id)), 1800);
+      await navigator.clipboard.writeText(address);
+      setCopied(key);
+      window.setTimeout(() => setCopied((id) => (id === key ? null : id)), 1800);
     } catch {
-      setNotice({ tone: "warn", text: `The address could not be copied. It is ${server.address}.` });
+      setNotice({ tone: "warn", text: `The address could not be copied. It is ${address}.` });
     }
   };
 
@@ -244,8 +336,8 @@ export function ServersPage({
           <h1>Servers</h1>
           <p>
             {all.length > 0
-              ? "Partnered Minecraft servers, with the status each one reports right now."
-              : "Partnered servers will appear here once linked from the Maple backend."}
+              ? "Jump back into your latest servers or browse partnered servers."
+              : "Jump back into the servers you last played before closing Minecraft."}
           </p>
         </div>
         {all.length > 0 && (
@@ -270,63 +362,49 @@ export function ServersPage({
         </Banner>
       )}
 
-      <section className="sv-direct card" aria-label="Direct connect">
-        <div className="sv-direct-head">
-          <h2>Direct connect</h2>
-          <p className="muted small">Check any Java Edition server address or join directly.</p>
-        </div>
-        <form className="sv-direct-form" onSubmit={(e) => void pingDirect(e)}>
-          <input
-            type="text"
-            aria-label="Direct connect"
-            placeholder="play.example.net"
-            value={directAddress}
-            onChange={(e) => {
-              setDirectAddress(e.target.value);
-              setDirectError(null);
-            }}
-          />
-          <Button type="submit" variant="secondary" size="md" loading={directBusy} disabled={!directAddress.trim()}>
-            Ping
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            loading={joining === "__direct__"}
-            disabled={!directAddress.trim()}
-            onClick={() => joinAddress("__direct__", directAddress.trim())}
-          >
-            Join
-          </Button>
-        </form>
-        {directError && (
-          <p className="error-text" role="alert">
-            {directError}
-          </p>
-        )}
-        {directStatus && (
-          <div className="sv-direct-result" role="status">
-            <span className={`sv-live sv-live-${directStatus.online ? "online" : "offline"}`}>
-              <span className="sv-dot" aria-hidden="true" />
-              {directStatus.online ? "Online" : "Offline"}
-            </span>
-            <span className="mono muted small">
-              {directStatus.online
-                ? [
-                    directStatus.playersOnline !== null && directStatus.playersMax !== null
-                      ? `${formatCount(directStatus.playersOnline)} / ${formatCount(directStatus.playersMax)} players`
-                      : directStatus.playersOnline !== null
-                        ? `${formatCount(directStatus.playersOnline)} players`
-                        : null,
-                    directStatus.version,
-                    directStatus.latencyMs !== null ? `${directStatus.latencyMs} ms` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : directStatus.error ?? "Server did not respond."}
-            </span>
+      <section className="sv-section sv-latest" aria-labelledby="latest-servers-title">
+        <header className="sv-section-head">
+          <h2 id="latest-servers-title">
+            <ClockIcon /> Latest servers
+          </h2>
+          {recentServers.length > 0 && (
+            <div className="sv-latest-actions">
+              <span className="muted small">
+                {recentServers.length} {recentServers.length === 1 ? "server" : "servers"} saved
+              </span>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => setRecentServers(clearRecentServers())}
+              >
+                Clear history
+              </button>
+            </div>
+          )}
+        </header>
+
+        {recentServers.length === 0 ? (
+          <div className="sv-empty">
+            <ClockIcon />
+            <h3>No recent servers yet</h3>
+            <p className="muted small">
+              When you connect to a multiplayer server and close Minecraft, it appears here so you can rejoin in one click.
+            </p>
           </div>
+        ) : (
+          <ul className="sv-latest-list" aria-label="Latest servers">
+            {recentServers.map((entry) => (
+              <LatestServerRow
+                key={entry.address}
+                entry={entry}
+                joining={joining === `latest:${entry.address}`}
+                copied={copied === `latest:${entry.address}`}
+                onJoin={() => joinAddress(`latest:${entry.address}`, entry.address)}
+                onCopy={() => void copyAddress(`latest:${entry.address}`, entry.address)}
+                onRemove={() => setRecentServers(removeRecentServer(entry.address))}
+              />
+            ))}
+          </ul>
         )}
       </section>
 
@@ -347,7 +425,7 @@ export function ServersPage({
             <ServerIcon />
             <h3>No partnered servers yet</h3>
             <p className="muted small">
-              Partnered servers are cleared until the Maple backend feed is connected. Use Quick join on Home or
+              Partnered servers are cleared until the Maple backend feed is connected. Use Latest servers above or
               launch Multiplayer in Minecraft in the meantime.
             </p>
           </div>
@@ -359,7 +437,7 @@ export function ServersPage({
                 server={server}
                 joining={joining === server.id}
                 onJoin={() => join(server)}
-                onCopy={() => void copy(server)}
+                onCopy={() => void copyAddress(server.id, server.address)}
                 copied={copied === server.id}
               />
             ))}

@@ -974,6 +974,16 @@ fn instance_contents(app: AppHandle, id: String) -> Result<instance::InstanceCon
     Ok(instance::contents(&instance::game_dir(&root, &cfg)))
 }
 
+fn prepare_instance_core(app: &AppHandle, root: &Path, cfg: &instance::InstanceConfig) {
+    if cfg.loader != "fabric" {
+        return;
+    }
+    let mods_dir = instance::game_dir(root, cfg).join("mods");
+    let cache = core_cache_dir(app).ok();
+    let mc_version = cfg.minecraft.clone();
+    let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &mc_version);
+}
+
 /// Save the instance's own settings. The previous file is kept next to the store
 /// so a change made by a suggested fix can be undone by hand.
 #[tauri::command]
@@ -996,6 +1006,7 @@ fn save_instance(app: AppHandle, config: instance::InstanceConfig) -> Result<ins
         config.launch_count = config.launch_count.max(previous.launch_count);
     }
     let saved = instance::upsert(&root, config)?;
+    prepare_instance_core(&app, &root, &saved);
     let info = game::installed_infos(&root).into_iter().find(|i| i.profile_id == saved.id);
     Ok(instance::view(&root, &saved, info.as_ref()))
 }
@@ -1010,6 +1021,7 @@ fn get_playtime_stats(app: AppHandle) -> Result<instance::PlaytimeStats, String>
 fn clone_instance(app: AppHandle, id: String, name: String, copy_data: bool) -> Result<instance::InstanceView, String> {
     let (root, _) = game_root(&app)?;
     let cloned = instance::clone_instance(&root, &id, &name, copy_data)?;
+    prepare_instance_core(&app, &root, &cloned);
     let info = game::installed_infos(&root).into_iter().find(|i| i.profile_id == cloned.id);
     Ok(instance::view(&root, &cloned, info.as_ref()))
 }
@@ -1411,7 +1423,8 @@ async fn switch_fabric_loader(
     updated.id = info.profile_id.clone();
     updated.loader_version = info.loader.clone();
     let _ = instance::remove(&root, &cfg.id);
-    instance::upsert(&root, updated)?;
+    let saved = instance::upsert(&root, updated)?;
+    prepare_instance_core(&app, &root, &saved);
     Ok(result)
 }
 
@@ -1541,9 +1554,13 @@ async fn launch_game(
         },
         None => None,
     };
+    let game_dir = instance_cfg.as_ref().map(|cfg| instance::game_dir(&root, cfg));
     if fabric {
         // Maple Core is a mandatory built-in component: verify/repair it (and Fabric API) before launch.
-        let mods_dir = game::instance_dir(&root, instance_id.as_deref().unwrap_or(&info.profile_id)).join("mods");
+        let mods_dir = game_dir
+            .as_ref()
+            .map(|dir| dir.join("mods"))
+            .unwrap_or_else(|| game::instance_dir(&root, instance_id.as_deref().unwrap_or(&info.profile_id)).join("mods"));
         let mc_version = version.clone();
         let cache_dir = core_cache_dir(&app).ok();
         match tauri::async_runtime::spawn_blocking(move || {
@@ -1556,7 +1573,6 @@ async fn launch_game(
             Err(_) => return refuse("Preparing Maple Core was interrupted. Try again."),
         }
     }
-    let game_dir = instance_cfg.as_ref().map(|cfg| instance::game_dir(&root, cfg));
     let spec = match game::build_launch(
         &root,
         &info,
@@ -2044,11 +2060,17 @@ async fn install_mrpack(
 ) -> Result<mrpack::MrpackInstallResult, String> {
     let (root, _) = game_root(&app)?;
     let bytes = base64::decode(&data_base64)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        mrpack::install(&root, &file_name, &bytes, name.as_deref(), icon)
+    let app_handle = app.clone();
+    let install_root = root.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        mrpack::install(&install_root, &file_name, &bytes, name.as_deref(), icon)
     })
     .await
-    .map_err(|e| format!("Modpack installation stopped unexpectedly: {e}"))?
+    .map_err(|e| format!("Modpack installation stopped unexpectedly: {e}"))??;
+    if let Some(cfg) = instance::find(&root, &outcome.instance.id) {
+        prepare_instance_core(&app_handle, &root, &cfg);
+    }
+    Ok(outcome)
 }
 
 // ---------------------------------------------------------- texture packs

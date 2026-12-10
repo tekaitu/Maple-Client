@@ -291,7 +291,7 @@ export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, play
           />
           <div className="account-copy">
             <strong>{player ? player.name : "Sign in"}</strong>
-            <small>{player ? (player.offline ? "Offline" : "Microsoft") : "Account"}</small>
+            <small>{player ? (player.offline ? "Offline" : "Microsoft") : "Minecraft Account"}</small>
           </div>
           <FrontIcon name="chevron" size={16} />
         </button>

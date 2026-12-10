@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api/client";
 import type { GameStatus } from "../api/types";
 import { defaultInstanceName } from "../core/discord";
 import { appendLog, type GameInstallerState, type LoaderId, type PlayMode, type RunState } from "../core/game";
+import { markRecentServerClosed, recordRecentServer } from "../core/servers";
 import { createSingleFlight } from "../core/singleFlight";
 
 export interface LaunchedInstance {
@@ -56,6 +57,9 @@ export function useGame(
   const [log, setLog] = useState("");
   const [panel, setPanel] = useState<"none" | "log" | "crash">("none");
   const logOffset = useRef(0);
+  const launchedRef = useRef<LaunchedInstance | null>(null);
+  const sessionServerRef = useRef<string | null>(null);
+  launchedRef.current = launched;
 
   useEffect(() => {
     mounted.current = true;
@@ -122,6 +126,15 @@ export function useGame(
     void api
       .onGameExited((e) => {
         if (!mounted.current) return;
+        const closedServer = sessionServerRef.current ?? launchedRef.current?.serverAddress ?? null;
+        if (closedServer) {
+          markRecentServerClosed(closedServer, {
+            instanceId: launchedRef.current?.instanceId ?? instanceId,
+            instanceName: launchedRef.current?.instanceName ?? instanceName ?? defaultInstanceName(version, loader),
+            minecraft: launchedRef.current?.version ?? version,
+          });
+        }
+        sessionServerRef.current = null;
         // One last read so the log ends with the game's final lines.
         void readLog().finally(() => {
           if (!mounted.current) return;
@@ -138,6 +151,16 @@ export function useGame(
       void api
         .onGameServerChanged((server) => {
           if (!mounted.current) return;
+          const clean = server?.trim() || null;
+          if (clean) {
+            sessionServerRef.current = clean;
+            recordRecentServer({
+              address: clean,
+              instanceId: launchedRef.current?.instanceId ?? instanceId,
+              instanceName: launchedRef.current?.instanceName ?? instanceName ?? defaultInstanceName(version, loader),
+              minecraft: launchedRef.current?.version ?? version,
+            });
+          }
           setLaunched((prev) => (prev ? { ...prev, serverAddress: server } : prev));
         })
         .then((u) => {
@@ -200,6 +223,15 @@ export function useGame(
     logOffset.current = 0;
     const who = mode === "offline" ? username.trim() : null;
     const initialServer = server?.trim() || null;
+    sessionServerRef.current = initialServer;
+    if (initialServer) {
+      recordRecentServer({
+        address: initialServer,
+        instanceId,
+        instanceName: instanceName?.trim() || defaultInstanceName(version, loader),
+        minecraft: version,
+      });
+    }
     const launchMeta: LaunchedInstance = {
       instanceId,
       instanceName: instanceName?.trim() || defaultInstanceName(version, loader),
@@ -222,6 +254,7 @@ export function useGame(
           setLaunched(launchMeta);
           setRun({ phase: "running" });
         } else {
+          sessionServerRef.current = null;
           setLaunched(null);
           setRun({ phase: "error", message: r.message ?? "Minecraft could not be started." });
         }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption, InstanceContents, InstanceView } from "../api/types";
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
@@ -174,7 +175,7 @@ export function InstanceEditor({
       .finally(() => setBusy(null));
   };
 
-  return (
+  const modal = (
     <div
       className="modal-backdrop"
       onPointerDown={(event) => {
@@ -426,4 +427,10 @@ export function InstanceEditor({
       </div>
     </div>
   );
+
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.querySelector(".app-shell") ?? document.getElementById("root") ?? document.body)
+      : null;
+  return portalTarget ? createPortal(modal, portalTarget) : modal;
 }

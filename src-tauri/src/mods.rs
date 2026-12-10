@@ -779,6 +779,79 @@ pub fn curseforge_sort_field(sort: Option<&str>) -> &'static str {
     }
 }
 
+fn slug_from_page_url(page_url: Option<&str>) -> &str {
+    let Some(url) = page_url else {
+        return "";
+    };
+    let Some(idx) = url.rfind('/') else {
+        return "";
+    };
+    url[idx + 1..].split(['?', '#']).next().unwrap_or("")
+}
+
+fn mod_key(text: &str) -> String {
+    text.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn mod_prefix_score(title: &str, slug: &str, raw_query: &str) -> u8 {
+    let q = raw_query.trim().to_ascii_lowercase();
+    if q.is_empty() {
+        return 0;
+    }
+    let q_key = mod_key(&q);
+    let title_l = title.trim().to_ascii_lowercase();
+    let slug_l = slug.trim().to_ascii_lowercase();
+    let title_key = mod_key(&title_l);
+    let slug_key = mod_key(&slug_l);
+
+    if title_l == q || (!q_key.is_empty() && title_key == q_key) {
+        return 7;
+    }
+    if slug_l == q || (!q_key.is_empty() && slug_key == q_key) {
+        return 6;
+    }
+    if title_l.starts_with(&q) {
+        return 5;
+    }
+    if slug_l.starts_with(&q) || (!q_key.is_empty() && (title_key.starts_with(&q_key) || slug_key.starts_with(&q_key))) {
+        return 4;
+    }
+    let words: Vec<&str> = title_l
+        .split(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | ':' | '/' | '-'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    if words.iter().any(|w| w.starts_with(&q)) {
+        return 3;
+    }
+    let q_words: Vec<&str> = q.split_whitespace().filter(|w| !w.is_empty()).collect();
+    if q_words.len() > 1 && q_words.iter().all(|qw| words.iter().any(|w| w.starts_with(qw))) {
+        return 2;
+    }
+    if title_l.contains(&q)
+        || slug_l.contains(&q)
+        || (!q_key.is_empty() && (title_key.contains(&q_key) || slug_key.contains(&q_key)))
+    {
+        return 1;
+    }
+    0
+}
+
+pub fn rank_hits_by_query(hits: &mut [ModHit], query: &str) {
+    let q = query.trim();
+    if q.is_empty() || hits.len() <= 1 {
+        return;
+    }
+    hits.sort_by(|a, b| {
+        let sa = mod_prefix_score(&a.title, slug_from_page_url(a.page_url.as_deref()), q);
+        let sb = mod_prefix_score(&b.title, slug_from_page_url(b.page_url.as_deref()), q);
+        sb.cmp(&sa)
+            .then_with(|| if sa > 0 && sb > 0 { b.downloads.cmp(&a.downloads) } else { std::cmp::Ordering::Equal })
+    });
+}
+
 // ---------------------------------------------------------------- public
 
 /// Search a provider. Only Fabric mods are listed (the loader the launcher installs).
@@ -793,6 +866,7 @@ pub fn search(
 ) -> Result<SearchResult, String> {
     let c = client()?;
     let query = query.trim();
+    let best_match = matches!(sort, None | Some("") | Some("relevance"));
     match provider {
         Provider::Modrinth => {
             let facets = modrinth_facets_in(mc, "fabric", category);
@@ -810,7 +884,11 @@ pub fn search(
                 ],
             )
             .map_err(|e| format!("Bad address: {e}"))?;
-            Ok(parse_modrinth_hits(&get_json(&c, url, None)?))
+            let mut result = parse_modrinth_hits(&get_json(&c, url, None)?);
+            if best_match && !query.is_empty() {
+                rank_hits_by_query(&mut result.hits, query);
+            }
+            Ok(result)
         }
         Provider::CurseForge => {
             let key = cf_key.ok_or("CurseForge search needs an API key, which this build does not include.")?;
@@ -831,7 +909,11 @@ pub fn search(
                 ],
             )
             .map_err(|e| format!("Bad address: {e}"))?;
-            Ok(parse_curseforge_hits(&get_json(&c, url, Some(key))?))
+            let mut result = parse_curseforge_hits(&get_json(&c, url, Some(key))?);
+            if best_match && !query.is_empty() {
+                rank_hits_by_query(&mut result.hits, query);
+            }
+            Ok(result)
         }
     }
 }
@@ -1240,5 +1322,35 @@ mod tests {
         assert!(remove(dir.path(), "cirrus-client-fabric.jar").is_err());
         assert!(remove(dir.path(), "sneaky-core.jar").is_err());
         assert!(dir.path().join("maple-core.jar").is_file());
+    }
+
+    #[test]
+    fn prefix_search_ranks_title_starts_with_ahead_of_substring_matches() {
+        let hit = |id: &str, title: &str, slug: &str, downloads: u64| ModHit {
+            provider: "modrinth",
+            id: id.to_string(),
+            title: title.to_string(),
+            description: String::new(),
+            author: String::new(),
+            downloads,
+            icon_url: None,
+            page_url: Some(format!("https://modrinth.com/mod/{slug}")),
+        };
+        let mut hits = vec![
+            hit("extra", "Reese's Sodium Options", "reeses-sodium-options", 5_000_000),
+            hit("prefix", "Sodium Extra", "sodium-extra", 2_000_000),
+            hit("exact", "Sodium", "sodium", 1_000_000),
+        ];
+        rank_hits_by_query(&mut hits, "sod");
+        assert_eq!(
+            hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(),
+            vec!["prefix", "exact", "extra"]
+        );
+
+        rank_hits_by_query(&mut hits, "sodium");
+        assert_eq!(
+            hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(),
+            vec!["exact", "prefix", "extra"]
+        );
     }
 }

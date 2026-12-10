@@ -233,17 +233,46 @@ describe("Desktop app functionality", () => {
     expect(screen.getByText("Quick jump (Command Palette)")).toBeTruthy();
   });
 
-  it("pings arbitrary addresses in Servers Direct Connect", async () => {
+  it("shows Latest servers recorded before closing the game and lets the player join or remove them", async () => {
+    window.localStorage.setItem(
+      "maple.recentServers.v1",
+      JSON.stringify([
+        {
+          address: "play.hypixel.net",
+          lastJoinedAt: Date.now() - 120_000,
+          lastLeftAt: Date.now() - 60_000,
+          instanceId: "inst-1",
+          instanceName: "Main Fabric",
+          minecraft: "1.21.11",
+        },
+      ]),
+    );
+
     render(<App />);
     await settled();
 
     goTo("Servers");
-    const input = await screen.findByRole("textbox", { name: "Direct connect" });
-    fireEvent.change(input, { target: { value: "play.example.net" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ping" }));
+    expect(screen.queryByRole("textbox", { name: "Direct connect" })).toBeNull();
+    expect(await screen.findByText("play.hypixel.net")).toBeTruthy();
+    await waitFor(() => expect(mocked.serverStatus).toHaveBeenCalledWith("play.hypixel.net"));
 
-    await waitFor(() => expect(mocked.serverStatus).toHaveBeenCalledWith("play.example.net"));
-    expect(await screen.findByText(/120 \/ 500 players · 1\.21\.4 · 24 ms/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Join play.hypixel.net" }));
+    await waitFor(() =>
+      expect(mocked.launchGame).toHaveBeenCalledWith(
+        expect.any(String),
+        "microsoft",
+        null,
+        "1.21.11",
+        "fabric",
+        undefined,
+        "inst-1",
+        "play.hypixel.net",
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove play.hypixel.net from latest servers" }));
+    expect(screen.queryByText("play.hypixel.net")).toBeNull();
+    expect(await screen.findByText("No recent servers yet")).toBeTruthy();
   });
 
   it("filters version families and exposes folder/settings actions on Versions", async () => {
@@ -277,10 +306,65 @@ describe("Desktop app functionality", () => {
     await settled();
 
     goTo("Mods");
+    expect(await screen.findByLabelText("Built-in Maple Core module")).toBeTruthy();
+    expect(screen.getByText("Always active")).toBeTruthy();
+    expect(screen.getByText("Protected")).toBeTruthy();
+
     const enableAll = await screen.findByRole("button", { name: "Enable all" });
     fireEvent.click(enableAll);
 
     await waitFor(() => expect(mocked.setModEnabled).toHaveBeenCalledWith("1.21.11", "lithium.jar.disabled", true, "inst-1"));
+  });
+
+  it("ranks mods starting with the typed prefix ahead of higher-download substring hits", async () => {
+    mocked.searchMods.mockResolvedValue({
+      hits: [
+        {
+          provider: "modrinth",
+          id: "rso",
+          title: "Reese's Sodium Options",
+          description: "Options menu",
+          author: "FlashyReese",
+          downloads: 9_000_000,
+          iconUrl: null,
+          pageUrl: "https://modrinth.com/mod/reeses-sodium-options",
+        },
+        {
+          provider: "modrinth",
+          id: "sodium-extra",
+          title: "Sodium Extra",
+          description: "Extra features",
+          author: "FlashyReese",
+          downloads: 4_000_000,
+          iconUrl: null,
+          pageUrl: "https://modrinth.com/mod/sodium-extra",
+        },
+        {
+          provider: "modrinth",
+          id: "sodium",
+          title: "Sodium",
+          description: "Fast renderer",
+          author: "jellysquid3",
+          downloads: 2_000_000,
+          iconUrl: null,
+          pageUrl: "https://modrinth.com/mod/sodium",
+        },
+      ],
+      total: 3,
+    });
+
+    render(<App />);
+    await settled();
+    goTo("Mods");
+    fireEvent.click(await screen.findByRole("button", { name: "Browse mods" }));
+
+    const searchInput = await screen.findByLabelText("Search mods");
+    fireEvent.change(searchInput, { target: { value: "sod" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "sod", "1.21.11", 0));
+    const headings = Array.from(document.querySelectorAll(".mod-results .mod-card h3")).map((h) => h.textContent);
+    expect(headings).toEqual(["Sodium Extra", "Sodium", "Reese's Sodium Options"]);
   });
 
   it("sets offline player names inline and copies Minecraft UUID on Accounts", async () => {

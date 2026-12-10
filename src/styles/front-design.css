@@ -307,20 +307,21 @@ button {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid color-mix(in srgb, var(--maple) 26%, var(--line));
+  border: 1px solid rgba(255, 214, 102, 0.55);
   border-radius: 11px;
-  background: var(--surface);
-  color: var(--ink);
+  background: linear-gradient(135deg, #fde282 0%, #f1bd38 56%, #d99111 100%);
+  color: #241500;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   line-height: 1;
   text-align: center;
   white-space: nowrap;
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 16px rgba(217, 145, 17, 0.28);
   transition:
-    background-color 0.18s ease,
+    filter 0.18s ease,
     border-color 0.18s ease,
-    color 0.18s ease,
+    box-shadow 0.18s ease,
     transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -335,32 +336,33 @@ button {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  transform: scale(1.18);
+  mix-blend-mode: multiply;
+  transform: scale(1.16);
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .sidebar-maple-btn:hover,
 .sidebar-maple-btn.is-plus {
-  border-color: var(--maple);
-  background: color-mix(in srgb, var(--maple) 12%, var(--surface));
-  color: var(--maple-dark);
+  border-color: rgba(255, 232, 148, 0.85);
+  background: linear-gradient(135deg, #ffe999 0%, #f7c745 55%, #e39b17 100%);
+  color: #1c1000;
   transform: translateY(-1px);
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 10px 22px rgba(217, 145, 17, 0.36);
 }
 
 .theme-dark .sidebar-maple-btn:hover,
 .theme-dark .sidebar-maple-btn.is-plus {
-  color: #fff;
-  background: color-mix(in srgb, var(--maple) 18%, var(--surface));
+  color: #1c1000;
+  background: linear-gradient(135deg, #ffe999 0%, #f7c745 55%, #e39b17 100%);
 }
 
 .sidebar-maple-btn:hover .maple-plus-leaf {
-  transform: scale(1.26) rotate(-3deg);
+  transform: scale(1.24) rotate(-3deg);
 }
 
 .sidebar-maple-btn:active {
   transform: translateY(0) scale(0.985);
-  box-shadow: none;
+  box-shadow: 0 3px 10px rgba(217, 145, 17, 0.24);
 }
 
 .sidebar-shards {
@@ -562,17 +564,16 @@ button {
   display: grid;
   place-items: center;
   position: relative;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 11px;
   color: var(--muted);
-  background: var(--surface);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  background: transparent;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .icon-button:hover,
 .icon-button.active {
   color: var(--ink);
-  border-color: var(--border-strong);
   background: var(--surface-soft);
   transform: translateY(-1px);
 }
@@ -638,16 +639,15 @@ button {
   display: flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 13px;
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: background-color 0.16s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .account-button:hover,
 .account-button[aria-expanded="true"] {
-  border-color: var(--border-strong);
   background: var(--surface-soft);
   box-shadow: none;
   transform: translateY(-1px);
@@ -2780,18 +2780,23 @@ button {
 }
 
 :root #root .pack-picker {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 10px;
 }
 
 :root #root .pack-pick {
-  padding: 11px 13px;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 12px 14px;
 }
 
 :root #root .pack-pick-icon,
 :root #root .vx-pack-icon {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--maple) 9%, var(--surface-solid));
   display: grid;
@@ -2800,16 +2805,55 @@ button {
   flex: none;
 }
 
+:root #root .pack-pick-icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+:root #root .pack-pick-main {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
 :root #root .pack-pick-title {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  gap: 8px;
   min-width: 0;
+}
+
+:root #root .pack-pick-main strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root #root .pack-pick-main small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root #root .pack-pick-last {
+  grid-column: 2;
+  grid-row: 2;
+  margin-left: 0;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 :root #root .pack-pick-active {
   flex: none;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   font-size: 0.65rem;
   font-weight: 700;
@@ -2819,11 +2863,18 @@ button {
   color: var(--maple);
 }
 
+.inst-icon-svg-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
 .inst-icon-minecraft {
   display: block;
-  object-fit: contain;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.24));
 }
 
 .inst-icon-photo {
@@ -4575,49 +4626,176 @@ button {
   padding: 12px 10px;
 }
 
-:root #root .sv-direct {
+:root #root .modal-backdrop {
+  z-index: 90;
+}
+
+:root #root .sv-latest {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: none;
+  gap: 12px;
 }
 
-:root #root .sv-direct-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-:root #root .sv-direct-head h2 {
-  font-size: 15px;
-  font-weight: 700;
-  margin: 0;
-}
-
-:root #root .sv-direct-form {
+:root #root .sv-latest-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
-:root #root .sv-direct-form input {
-  flex: 1 1 220px;
+:root #root .sv-latest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+:root #root .sv-latest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+:root #root .sv-latest-row:hover {
+  border-color: var(--border-strong);
+}
+
+:root #root .sv-latest-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+:root #root .sv-latest-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--maple) 14%, var(--surface-soft));
+  color: var(--maple);
+  flex: none;
+}
+
+:root #root .sv-latest-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+:root #root .sv-latest-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
-:root #root .sv-direct-result {
+:root #root .sv-latest-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+:root #root .sv-latest-address {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-all;
+}
+
+:root #root .sv-latest-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+:root #root .sv-latest-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+:root #root .mods-core-pin {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--maple) 34%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--maple) 8%, var(--surface-soft));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:root #root .mods-core-pin-main {
   display: flex;
   align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+:root #root .mods-core-pin-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--maple) 16%, var(--surface));
+  color: var(--maple);
+  flex: none;
+}
+
+:root #root .mods-core-pin-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+:root #root .mods-core-pin-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root #root .mods-core-pin-title {
+  display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding-top: 2px;
+  align-items: center;
+  gap: 7px;
+}
+
+:root #root .mods-core-pin-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+:root #root .mods-core-pin-copy small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:root #root .mods-core-pin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 :root #root .vx-filters {

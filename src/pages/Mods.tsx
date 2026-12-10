@@ -2,7 +2,7 @@ import { notify } from "../core/notifications";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { InstalledMod, InstanceView, ModHit, ModProvider, ModVersion, MrpackInspection } from "../api/types";
+import type { CoreStatus, InstalledMod, InstanceView, ModHit, ModProvider, ModVersion, MrpackInspection } from "../api/types";
 import {
   CheckIcon,
   CloseIcon,
@@ -33,9 +33,11 @@ import {
   MOD_SORTS,
   PAGE_SIZE,
   evaluateModVersionCompatibility,
+  filterAndRankInstalledMods,
   formatDownloads,
   formatFileSize,
   installedFor,
+  rankModHitsByQuery,
   sameVersion,
   sortModVersionsForTarget,
   type ModCompatibilityTarget,
@@ -107,13 +109,20 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [mrpackName, setMrpackName] = useState("");
   const [mrpackBusy, setMrpackBusy] = useState<"reading" | "installing" | null>(null);
   const [mrpackError, setMrpackError] = useState<string | null>(null);
+  const [coreStatus, setCoreStatus] = useState<CoreStatus | null>(null);
+  const [repairingCore, setRepairingCore] = useState(false);
   const mrpackInput = useRef<HTMLInputElement>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const lastDispatchedBrowseKey = useRef<string>("");
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
     };
   }, []);
 
@@ -200,8 +209,45 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   }, [version, profileId]);
 
+  const refreshCoreStatus = useCallback(async () => {
+    if (selection.loader !== "fabric" || !version) {
+      if (mounted.current) setCoreStatus(null);
+      return;
+    }
+    try {
+      const st = await api.mapleCoreStatus(version, profileId ?? undefined);
+      if (mounted.current) setCoreStatus(st);
+    } catch {
+      if (mounted.current) setCoreStatus(null);
+    }
+  }, [selection.loader, version, profileId]);
+
+  const repairCore = async () => {
+    setRepairingCore(true);
+    setNotice(null);
+    try {
+      const st = await api.repairMapleCore(version, profileId ?? undefined);
+      if (!mounted.current) return;
+      setCoreStatus(st);
+      setNotice({
+        tone: st.status === "ready" ? "good" : "bad",
+        text: st.message,
+      });
+    } catch (e) {
+      if (mounted.current) setNotice({ tone: "bad", text: errorMessage(e) });
+    } finally {
+      if (mounted.current) setRepairingCore(false);
+    }
+  };
+
   const search = useCallback(
     async (text: string, pageNo: number, cat: string = category, order: string = sort) => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const trimmed = text.trim();
+      lastDispatchedBrowseKey.current = `${provider}|${version}|${cat}|${order}|${pageNo}|${trimmed}`;
       setSearching(true);
       setSearchError(null);
       const offset = (pageNo - 1) * PAGE_SIZE;
@@ -236,9 +282,33 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider, version, category, sort, view, tab]);
 
+  // Live prefix-first search as the player types into Browse Mods.
+  useEffect(() => {
+    if (view !== "browse" || tab !== "mods") return;
+    const browseKey = `${provider}|${version}|${category}|${sort}|1|${query.trim()}`;
+    if (browseKey === lastDispatchedBrowseKey.current) return;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void search(query, 1, category, sort);
+    }, 260);
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [query, view, tab, provider, version, category, sort, search]);
+
   useEffect(() => {
     setDone([]);
   }, [profileId]);
+
+  useEffect(() => {
+    void refreshCoreStatus();
+  }, [refreshCoreStatus]);
 
   useEffect(() => {
     if (fabricReady) void refreshInstalled();
@@ -401,19 +471,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
-  const shownMods = installed
-    .filter((m) => {
-      if (filter !== "all" && (m.enabled === false) !== (filter === "off")) return false;
-      return m.fileName.toLowerCase().includes(modFilter.trim().toLowerCase());
-    })
-    .sort((a, b) => {
-      if (sortInstalled === "version") {
-        return (b.version ?? "").localeCompare(a.version ?? "", undefined, { numeric: true });
-      }
-      const left = (a.name ?? a.fileName).toLowerCase();
-      const right = (b.name ?? b.fileName).toLowerCase();
-      return sortInstalled === "name-desc" ? right.localeCompare(left) : left.localeCompare(right);
-    });
+  const shownMods = useMemo(
+    () => filterAndRankInstalledMods(installed, modFilter, filter, sortInstalled),
+    [installed, modFilter, filter, sortInstalled],
+  );
+  const rankedHits = useMemo(() => {
+    if (!hits) return null;
+    if (!query.trim() || (sort && sort !== "relevance")) return hits;
+    return rankModHitsByQuery(hits, query);
+  }, [hits, query, sort]);
   const offCount = installed.filter((m) => m.enabled === false).length;
   const enabledCount = installed.length - offCount;
 
@@ -827,6 +893,50 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               </div>
             }
           >
+            <div className="mods-core-pin" aria-label="Built-in Maple Core module">
+              <div className="mods-core-pin-main">
+                <span className="mods-core-pin-icon" aria-hidden="true">
+                  <PackageIcon />
+                </span>
+                <span className="mods-core-pin-copy">
+                  <span className="mods-core-pin-title">
+                    <strong>Maple Core</strong>
+                    <Badge tone={selection.loader === "fabric" && coreStatus?.status !== "incompatible" ? "good" : "neutral"}>
+                      {selection.loader === "fabric"
+                        ? coreStatus?.status === "needsRepair"
+                          ? "Needs sync"
+                          : coreStatus?.status === "incompatible"
+                            ? "Incompatible"
+                            : "Always active"
+                        : "Built-in"}
+                    </Badge>
+                    <Badge tone="neutral">Protected</Badge>
+                  </span>
+                  <small>
+                    {selection.loader !== "fabric"
+                      ? "Part of every Maple Client instance · Switch loader to Fabric to load in-game HUD, skins, and capes."
+                      : coreStatus?.status === "needsRepair" || coreStatus?.status === "incompatible"
+                        ? coreStatus.message
+                        : `${coreStatus?.version ? `v${coreStatus.version} · ` : ""}Built-in HUD, skins, capes & social runtime · Always active in this instance.`}
+                  </small>
+                </span>
+              </div>
+              {selection.loader === "fabric" &&
+                (coreStatus?.status === "needsRepair" || coreStatus?.status === "notBundled" || !coreStatus?.installed) && (
+                  <div className="mods-core-pin-actions">
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={repairingCore}
+                      onClick={() => void repairCore()}
+                    >
+                      <RefreshIcon />
+                      {repairingCore ? "Syncing…" : "Verify core"}
+                    </button>
+                  </div>
+                )}
+            </div>
+
             {installed.length === 0 ? (
               <div className="empty empty-big">
                 <ModsIcon />
@@ -1017,8 +1127,8 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                   })}
                 </ul>
                 <p className="muted small">
-                  Switched-off mods stay installed but are not loaded the next time the game starts. Maple Core is a
-                  built-in client component managed automatically by Maple Client and is excluded from this list.
+                  Switched-off mods stay installed but are not loaded the next time the game starts. Maple Core stays
+                  active automatically inside every Fabric instance and cannot be disabled or removed.
                 </p>
               </>
             )}
@@ -1120,7 +1230,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               </div>
               <form className="search-box search-grow" onSubmit={onSubmit} role="search">
                 <SearchIcon />
-                <input type="text" aria-label="Search mods" placeholder="Search for content…" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input type="text" aria-label="Search mods" placeholder="Start typing a mod name…" value={query} onChange={(e) => setQuery(e.target.value)} />
                 <button type="submit" className="btn btn-primary btn-small" disabled={searching}>
                   Search
                 </button>
@@ -1137,10 +1247,10 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
 
             {searchError && <p className="error-text" role="alert">{searchError}</p>}
             {searching && hits === null && <Spinner label="Searching" />}
-            {hits && hits.length === 0 && !searching && !searchError && <p className="muted">No Fabric mods found for Minecraft {version}.</p>}
-            {hits && hits.length > 0 && (
+            {rankedHits && rankedHits.length === 0 && !searching && !searchError && <p className="muted">No Fabric mods found for Minecraft {version}.</p>}
+            {rankedHits && rankedHits.length > 0 && (
               <ul className={`mod-results ${layout === "list" ? "mod-results-list" : ""} ${searching ? "is-loading" : ""}`}>
-                {hits.map((h) => {
+                {rankedHits.map((h) => {
                   const key = `${h.provider}:${h.id}`;
                   const installedNow = installedFor(h, installed);
                   const isDone = done.includes(key) || installedNow !== null;
