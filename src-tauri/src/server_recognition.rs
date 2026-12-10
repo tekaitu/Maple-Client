@@ -989,10 +989,11 @@ where
         if guard.in_flight.insert(target.lookup_key.clone()) {
             let key = target.lookup_key.clone();
             let raw_owned = target.display_ip.clone();
+            let target_owned = target.clone();
             std::thread::spawn(move || {
                 let providers = LiveMetadataProviders { cache_dir };
                 let resolved = resolve_with_providers(&raw_owned, &providers)
-                    .unwrap_or_else(|| ServerIdentity::fallback(&target, "fallback"));
+                    .unwrap_or_else(|| ServerIdentity::fallback(&target_owned, "fallback"));
                 if let Ok(mut guard) = store().lock() {
                     let ttl = if resolved.recognized || resolved.online {
                         POSITIVE_CACHE_TTL
