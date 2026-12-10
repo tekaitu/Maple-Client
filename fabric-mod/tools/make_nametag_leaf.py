@@ -21,7 +21,7 @@ OUT = ROOT / "src/main/resources/assets/cirrus_fabric/textures/font/maple_glyph.
 SIZE, SS = 36, 8                      # final size and supersampling factor
 TOP, BOTTOM, EDGE = (255, 132, 48), (226, 83, 3), (150, 52, 0)
 RADIUS = 8 * SS                       # two font units at 4 texels each
-LEAF_SHARE = 0.72                     # the leaf's longest side as a share of the badge
+LEAF_SHARE = 0.8                     # the leaf's longest side as a share of the badge
 
 
 def main():
