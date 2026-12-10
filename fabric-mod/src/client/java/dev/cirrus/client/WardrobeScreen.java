@@ -1,25 +1,27 @@
 package dev.cirrus.client;
 
+import dev.cirrus.client.cosmetics.OptifineCapes;
 import dev.cirrus.client.render.McCanvas;
 import dev.cirrus.client.ui.*;
 import dev.cirrus.core.anim.Anim;
+import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.theme.CirrusTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.function.Supplier;
 
 /**
- * Wardrobe: your character as it really is. The preview is drawn from the player's actual skin texture (and cape, if the account has
- * one), and the layer switches are the game's own skin options, so they change what other players see too.
+ * Wardrobe: Maple's own cosmetics page. It is separate from the game's skin settings, which stay in Minecraft's own Options menu; nothing
+ * here reads or writes them. The preview shows your skin as the game loaded it, with the cape you pick from the capes your accounts
+ * already have (your Minecraft cape and, if the lookup is on, your OptiFine cape).
  * <p>
- * Skins, capes and Maple cosmetics belong to the account and the Maple platform, not to this screen: nothing here picks, buys or
- * pretends to own anything. The page says where to change them.
+ * Maple cosmetics themselves are empty by design until the Maple platform is linked: nothing is shown as owned, bought or equipped
+ * before a real source says so. Skins and capes are not changed here.
  */
 public final class WardrobeScreen extends CirrusScreen {
     private enum Scene {
@@ -28,7 +30,13 @@ public final class WardrobeScreen extends CirrusScreen {
         Scene(String label, int top, int bottom) { this.label = label; this.top = top; this.bottom = bottom; }
     }
 
+    private enum CapeSource { MINECRAFT, OPTIFINE }
+    private static final String[] CATEGORIES = {"Capes", "Wings", "Hats", "Pets", "Emotes"};
+    private static final String OPTIFINE_KEY = "wardrobe.optifine";
+
     private static Scene scene = Scene.OVERWORLD;
+    private static int category;
+    private static CapeSource picked;                  // null = automatic: the Minecraft cape, else the OptiFine one
     private final Supplier<PlayerSkin> skin;
     private final Anim.Clock clock = new Anim.Clock();
     private boolean showBack;
@@ -63,51 +71,76 @@ public final class WardrobeScreen extends CirrusScreen {
 
         int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
         Minecraft mc = Minecraft.getInstance();
-        int y = py + pad + 20;
-        int cols = rw >= 250 ? 3 : 2, gap = 4, cw = (rw - gap * (cols - 1)) / cols;
-        PlayerModelPart[] parts = PlayerModelPart.values();
-        for (int i = 0; i < parts.length; i++) {
-            PlayerModelPart part = parts[i];
-            int cx = rx + (i % cols) * (cw + gap), cy = y + (i / cols) * 24;
-            boolean on = mc.options.isModelPartEnabled(part);
-            addRenderableWidget(CirrusButton.tab(cx, cy, cw, 20, Component.literal(label(part)), -1, on, b -> {
-                mc.options.setModelPart(part, !mc.options.isModelPartEnabled(part));
-                mc.options.save();
-                rebuildWidgets();
-            }));
+        CirrusConfig cfg = CirrusConfig.get(mc.gameDirectory.toPath());
+        boolean lookup = cfg.getBoolean(OPTIFINE_KEY, true);
+        if (lookup) OptifineCapes.request(mc.getUser().getName());
+
+        // categories
+        int gap = 4, y = py + pad + 20;
+        int perRow = rw >= 330 ? CATEGORIES.length : 3, cw = (rw - gap * (perRow - 1)) / perRow;
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            int index = i;
+            addRenderableWidget(CirrusButton.tab(rx + (i % perRow) * (cw + gap), y + (i / perRow) * 24, cw, 20, Component.literal(CATEGORIES[i]), -1, i == category, b -> { category = index; rebuildWidgets(); }));
         }
-        int rows = (parts.length + cols - 1) / cols;
-        int ay = y + rows * 24 + 2;
-        int half = (rw - gap) / 2;
-        addRenderableWidget(CirrusButton.of(rx, ay, half, 20, Component.literal("Show all"), b -> setAll(true)));
-        addRenderableWidget(CirrusButton.of(rx + half + gap, ay, rw - half - gap, 20, Component.literal("Hide all"), b -> setAll(false)));
-        noteY = ay + 30;
+        y += ((CATEGORIES.length + perRow - 1) / perRow) * 24 + 4;
+        listY = y;
+        if (category == 0) {
+            // capes your accounts already have: choose which one the preview wears
+            srcY = y;
+            y += 14;
+            PlayerSkin sk = skin.get();
+            boolean mcCape = sk != null && sk.cape() != null;
+            OptifineCapes.State of = lookup ? OptifineCapes.state() : OptifineCapes.State.OFF;
+            addRenderableWidget(source(rx, y, rw, "Minecraft cape", mcCape ? null : "none on this account", mcCape && effective() == CapeSource.MINECRAFT, mcCape, CapeSource.MINECRAFT));
+            y += 24;
+            String note = !lookup ? "lookup is off" : of == OptifineCapes.State.LOADING ? "looking…" : of == OptifineCapes.State.NONE ? "none found" : null;
+            addRenderableWidget(source(rx, y, rw, "OptiFine cape", note, effective() == CapeSource.OPTIFINE, of == OptifineCapes.State.FOUND, CapeSource.OPTIFINE));
+            y += 28;
+            listY = y;
+        }
+        // the OptiFine lookup is a Maple option, kept in Maple's own settings
+        int by2 = py + ph - pad - 20;
+        addRenderableWidget(CirrusButton.tab(rx, by2, rw, 20, Component.literal("Look up my OptiFine cape"), -1, lookup, b -> {
+            cfg.put(OPTIFINE_KEY, String.valueOf(!lookup));
+            if (lookup) OptifineCapes.reset();
+            rebuildWidgets();
+        }));
+        footY = by2 - 24;
         noteX = rx; noteW = rw;
+    }
+
+    private net.minecraft.client.gui.components.AbstractWidget source(int x, int y, int w, String name, String note, boolean selected, boolean available, CapeSource which) {
+        var button = CirrusButton.tab(x, y, w, 20, Component.literal(note == null ? name : name + " · " + note), -1, selected, b -> {
+            picked = picked == which ? null : which;
+            rebuildWidgets();
+        });
+        button.active = available;
+        return button;
+    }
+
+    private int listY, footY, srcY;
+    private OptifineCapes.State shownState = OptifineCapes.State.OFF;
+
+    /** The OptiFine lookup finishes in the background; rebuild the buttons when its answer arrives. */
+    @Override public void tick() {
+        super.tick();
+        if (OptifineCapes.state() != shownState) { shownState = OptifineCapes.state(); rebuildWidgets(); }
+    }
+
+    /** The cape the preview wears: the one picked if it exists, else the Minecraft cape, else the OptiFine cape, else none. */
+    private CapeSource effective() {
+        PlayerSkin sk = skin.get();
+        boolean mc = sk != null && sk.cape() != null;
+        boolean of = OptifineCapes.state() == OptifineCapes.State.FOUND;
+        if (picked == CapeSource.MINECRAFT && mc) return CapeSource.MINECRAFT;
+        if (picked == CapeSource.OPTIFINE && of) return CapeSource.OPTIFINE;
+        return mc ? CapeSource.MINECRAFT : of ? CapeSource.OPTIFINE : null;
     }
 
     private int noteX, noteY, noteW;
 
     /** Turns the character around (used by the in-game screenshot test). */
     public void turnForTest() { showBack = true; }
-
-    private void setAll(boolean on) {
-        Minecraft mc = Minecraft.getInstance();
-        for (PlayerModelPart part : PlayerModelPart.values()) mc.options.setModelPart(part, on);
-        mc.options.save();
-        rebuildWidgets();
-    }
-
-    private static String label(PlayerModelPart p) {
-        return switch (p) {
-            case CAPE -> "Cape";
-            case JACKET -> "Jacket";
-            case LEFT_SLEEVE -> "Left sleeve";
-            case RIGHT_SLEEVE -> "Right sleeve";
-            case LEFT_PANTS_LEG -> "Left pants";
-            case RIGHT_PANTS_LEG -> "Right pants";
-            case HAT -> "Hat";
-        };
-    }
 
     @Override protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
         if (event.x() >= sceneX && event.x() <= sceneX + sceneW && event.y() >= sceneY && event.y() <= sceneY + sceneH) {
@@ -127,7 +160,7 @@ public final class WardrobeScreen extends CirrusScreen {
         int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
         CirrusUi.headingText(g, font, "YOU", px + pad, py + pad, t.cyan);
         int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
-        CirrusUi.headingText(g, font, "SKIN LAYERS", rx, py + pad, t.cyan);
+        CirrusUi.headingText(g, font, "COSMETICS", rx, py + pad, t.cyan);
         canvas.fill(rx, py + pad + 14, rx + rw, py + pad + 15, t.border);
         canvas.fill(px + leftW, py + pad, px + leftW + 1, py + ph - pad, t.border);
 
@@ -144,33 +177,44 @@ public final class WardrobeScreen extends CirrusScreen {
         angle = Anim.approach(angle, showBack ? (float) Math.PI : 0f, dt, 9f);
         drawCharacter(g);
 
-        // text under the layer switches
-        int y = noteY;
-        if (y + 40 < py + ph) {
-            CirrusUi.text(g, font, "Skins and capes", rx, y, t.text, false);
-            y += 13;
-            for (String line : CirrusUi.wrapSmall(font, "Your skin and official cape come from your Minecraft account. Change them in the Maple launcher or on minecraft.net; the preview shows what the game has loaded. The switches above are the game's own skin options and also change what other players see.", noteW, 5)) {
-                CirrusUi.smallText(g, font, line, rx, y, t.muted, false);
-                y += 11;
-            }
-            y += 8;
+        int bottom = py + ph - pad;
+        if (category == 0) {
+            CirrusUi.smallText(g, font, "From your accounts", rx, srcY, t.muted, false);
         }
-        var equipped = dev.cirrus.core.social.SocialData.equippedCosmetics();
-        if (!equipped.isEmpty() && y + 30 < py + ph - pad) {
-            // the platform has installed a real source: list exactly what it says is equipped
-            CirrusUi.text(g, font, "Equipped Maple cosmetics", rx, y, t.text, false);
-            y += 13;
-            for (String name : equipped) {
-                if (y + 12 > py + ph - pad) break;
-                CirrusUi.smallText(g, font, name, rx, y, t.muted, false);
-                y += 11;
+        // Maple's own cosmetics: empty until the platform is linked, or exactly what a real source reports as equipped
+        String cat = CATEGORIES[category];
+        var equipped = category == 0 ? dev.cirrus.core.social.SocialData.equippedCosmetics() : java.util.List.<String>of();
+        int areaH = Math.max(0, footY - listY - 6);
+        if (areaH >= 36) {
+            CirrusUi.smallText(g, font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT), rx, listY, t.muted, false);
+            int ay = listY + 13, ah = areaH - 13;
+            if (ah >= 24) {
+                Gfx.fillRound(g, rx, ay, noteW, ah, 8, t.surface);
+                if (!equipped.isEmpty()) {
+                    int ey = ay + 8;
+                    for (String name : equipped) {
+                        if (ey + 12 > ay + ah) break;
+                        CirrusUi.text(g, font, name, rx + 10, ey, t.text, false);
+                        ey += 13;
+                    }
+                } else {
+                    int cy = ay + ah / 2 - 14;
+                    CirrusUi.centered(g, font, "Nothing here yet", rx + noteW / 2, cy, t.text);
+                    int ly = cy + 14;
+                    for (String line : CirrusUi.wrapSmall(font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " will appear here once your Maple account is linked. Nothing is shown as owned until then.", noteW - 40, 3)) {
+                        if (ly + 10 > ay + ah) break;
+                        CirrusUi.centeredSmall(g, font, line, rx + noteW / 2, ly, t.muted);
+                        ly += 11;
+                    }
+                }
             }
-        } else if (y + 36 < py + ph - pad) {
-            CirrusUi.text(g, font, "Maple cosmetics", rx, y, t.text, false);
-            y += 13;
-            for (String line : CirrusUi.wrapSmall(font, "Cosmetics and saved looks come from the Maple platform, which is not online yet. Nothing is listed here until it is, and nothing is shown as owned.", noteW, 4)) {
-                CirrusUi.smallText(g, font, line, rx, y, t.muted, false);
-                y += 11;
+        }
+        // the OptiFine lookup says what it does
+        if (footY >= listY) {
+            int ty = footY;
+            for (String line : CirrusUi.wrapSmall(font, "Asks optifine.net for a cape by your username. Used only for this preview; it does not change how anyone is drawn in game.", noteW, 2)) {
+                CirrusUi.smallText(g, font, line, rx, ty, t.muted, false);
+                ty += 11;
             }
         }
     }
@@ -199,19 +243,22 @@ public final class WardrobeScreen extends CirrusScreen {
         pose.translate(-cx, 0f);
 
         int aw = slim ? 3 : 4;
-        boolean jacket = mc.options.isModelPartEnabled(PlayerModelPart.JACKET), hat = mc.options.isModelPartEnabled(PlayerModelPart.HAT);
-        boolean sleeveL = mc.options.isModelPartEnabled(PlayerModelPart.LEFT_SLEEVE), sleeveR = mc.options.isModelPartEnabled(PlayerModelPart.RIGHT_SLEEVE);
-        boolean pantsL = mc.options.isModelPartEnabled(PlayerModelPart.LEFT_PANTS_LEG), pantsR = mc.options.isModelPartEnabled(PlayerModelPart.RIGHT_PANTS_LEG);
-        boolean showCape = cape != null && mc.options.isModelPartEnabled(PlayerModelPart.CAPE);
+        CapeSource capeSource = effective();
+        boolean showCape = capeSource != null;
 
         // legs (the character's right leg is on the viewer's left from the front, on the right from the back)
         int legY = top + 20 * u;
-        part(g, tex, cx - 4 * u, legY, 4, 12, u, back ? 12 : 4, 20, pantsR ? back ? 12 : 4 : -1, 36);
-        part(g, tex, cx, legY, 4, 12, u, back ? 28 : 20, 52, pantsL ? back ? 12 : 4 : -1, 52);
+        part(g, tex, cx - 4 * u, legY, 4, 12, u, back ? 12 : 4, 20, back ? 12 : 4, 36);
+        part(g, tex, cx, legY, 4, 12, u, back ? 28 : 20, 52, back ? 12 : 4, 52);
         // body
-        part(g, tex, cx - 4 * u, top + 8 * u, 8, 12, u, back ? 32 : 20, 20, jacket ? back ? 32 : 20 : -1, 36);
+        part(g, tex, cx - 4 * u, top + 8 * u, 8, 12, u, back ? 32 : 20, 20, back ? 32 : 20, 36);
         if (back && showCape) {
-            Gfx.region(g, cape.texturePath(), cx - 5 * u, top + 8 * u, 10 * u, 16 * u, 1, 1, 10, 16, 64, 32, 0xFFFFFFFF);
+            Identifier capeTex; int tw, th;
+            if (capeSource == CapeSource.MINECRAFT) { capeTex = cape.texturePath(); tw = 64; th = 32; }
+            else { capeTex = OptifineCapes.texture(); tw = OptifineCapes.width(); th = OptifineCapes.height(); }
+            // the cape's back panel is the 10x16 rectangle one pixel in from the top left of a 64x32 sheet (OptiFine's 46x22 sheets use the same corner); high-resolution sheets scale it
+            int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
+            Gfx.region(g, capeTex, cx - 5 * u, top + 8 * u, 10 * u, 16 * u, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
         }
         // arms
         int armY = top + 8 * u;
@@ -219,14 +266,14 @@ public final class WardrobeScreen extends CirrusScreen {
         int leftU = back ? (slim ? 43 : 44) : 36, leftV = 52, leftOver = back ? (slim ? 59 : 60) : 52;
         int viewerLeftX = cx - 4 * u - aw * u, viewerRightX = cx + 4 * u;
         if (!back) {
-            part(g, tex, viewerLeftX, armY, aw, 12, u, rightU, 20, sleeveR ? rightOver : -1, 36);
-            part(g, tex, viewerRightX, armY, aw, 12, u, leftU, leftV, sleeveL ? leftOver : -1, 52);
+            part(g, tex, viewerLeftX, armY, aw, 12, u, rightU, 20, rightOver, 36);
+            part(g, tex, viewerRightX, armY, aw, 12, u, leftU, leftV, leftOver, 52);
         } else {
-            part(g, tex, viewerLeftX, armY, aw, 12, u, leftU, leftV, sleeveL ? leftOver : -1, 52);
-            part(g, tex, viewerRightX, armY, aw, 12, u, rightU, 20, sleeveR ? rightOver : -1, 36);
+            part(g, tex, viewerLeftX, armY, aw, 12, u, leftU, leftV, leftOver, 52);
+            part(g, tex, viewerRightX, armY, aw, 12, u, rightU, 20, rightOver, 36);
         }
         // head
-        part(g, tex, cx - 4 * u, top, 8, 8, u, back ? 24 : 8, 8, hat ? back ? 56 : 40 : -1, 8);
+        part(g, tex, cx - 4 * u, top, 8, 8, u, back ? 24 : 8, 8, back ? 56 : 40, 8);
         pose.popMatrix();
     }
 
