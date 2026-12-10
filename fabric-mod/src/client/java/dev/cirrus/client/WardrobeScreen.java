@@ -3,7 +3,6 @@ package dev.cirrus.client;
 import dev.cirrus.client.cosmetics.OptifineCapes;
 import dev.cirrus.client.render.McCanvas;
 import dev.cirrus.client.ui.*;
-import dev.cirrus.core.anim.Anim;
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.theme.CirrusTheme;
 import net.minecraft.client.Minecraft;
@@ -38,10 +37,7 @@ public final class WardrobeScreen extends CirrusScreen {
     private static int category;
     private static CapeSource picked;                  // null = automatic: the Minecraft cape, else the OptiFine one
     private final Supplier<PlayerSkin> skin;
-    private final Anim.Clock clock = new Anim.Clock();
     private boolean showBack;
-    private float angle;                       // 0 = front, PI = back; the sprite is squeezed sideways between the two to look like a turn
-    private double dragged;
     private int px, py, pw, ph, sceneX, sceneY, sceneW, sceneH;
 
     public WardrobeScreen(Screen parent) {
@@ -61,9 +57,9 @@ public final class WardrobeScreen extends CirrusScreen {
         int pad = compact() ? 8 : 12;
         int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
         sceneX = px + pad; sceneY = py + pad + 16; sceneW = leftW - pad; sceneH = ph - pad * 2 - 16 - 24;
-        // under the scene: turn around + where it is set
+        // under the scene: front or back view, and the backdrop
         int by = sceneY + sceneH + 4;
-        addRenderableWidget(CirrusButton.of(sceneX, by, sceneW / 2 - 2, 20, Component.literal("Turn"), b -> showBack = !showBack));
+        addRenderableWidget(CirrusButton.of(sceneX, by, sceneW / 2 - 2, 20, Component.literal(showBack ? "Back view" : "Front view"), b -> { showBack = !showBack; rebuildWidgets(); }));
         addRenderableWidget(CirrusButton.of(sceneX + sceneW / 2 + 2, by, sceneW - sceneW / 2 - 2, 20, Component.literal(scene.label), b -> {
             scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length];
             rebuildWidgets();
@@ -139,19 +135,8 @@ public final class WardrobeScreen extends CirrusScreen {
 
     private int noteX, noteY, noteW;
 
-    /** Turns the character around (used by the in-game screenshot test). */
-    public void turnForTest() { showBack = true; }
-
-    @Override protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
-        if (event.x() >= sceneX && event.x() <= sceneX + sceneW && event.y() >= sceneY && event.y() <= sceneY + sceneH) {
-            dragged += dx;
-            if (Math.abs(dragged) > 28) { showBack = !showBack; dragged = 0; }
-            return true;
-        }
-        return super.onMouseDragged(event, dx, dy);
-    }
-
-    @Override protected boolean onMouseReleased(net.minecraft.client.input.MouseButtonEvent event) { dragged = 0; return super.onMouseReleased(event); }
+    /** Shows the back view (used by the in-game screenshot test). */
+    public void turnForTest() { showBack = true; rebuildWidgets(); }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, CirrusTheme t) {
         CirrusUi.panel(g, px, py, pw, ph, 14, t);
@@ -166,15 +151,9 @@ public final class WardrobeScreen extends CirrusScreen {
 
         // the scene behind the character
         Scene sc = scene;
-        int strips = Math.max(2, Math.min(24, sceneH / 6));
-        for (int i = 0; i < strips; i++) {
-            int y0 = sceneY + sceneH * i / strips, y1 = sceneY + sceneH * (i + 1) / strips;
-            canvas.fill(sceneX, y0, sceneX + sceneW, y1, Gfx.mix(sc.top, sc.bottom, i / (float) (strips - 1)));
-        }
+        g.fillGradient(sceneX, sceneY, sceneX + sceneW, sceneY + sceneH, sc.top, sc.bottom);
         Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 4, 0.5f, t.border);
 
-        float dt = clock.tick();
-        angle = Anim.approach(angle, showBack ? (float) Math.PI : 0f, dt, 9f);
         drawCharacter(g);
 
         int bottom = py + ph - pad;
@@ -229,18 +208,10 @@ public final class WardrobeScreen extends CirrusScreen {
         var cape = s.cape();
         int u = Math.max(1, Math.min((sceneH - 20) / 32, (sceneW - 8) / 20));   // GUI units per skin pixel
         int cx = sceneX + sceneW / 2, top = sceneY + Math.max(6, (sceneH - 32 * u) / 2 - 4);
-        float cos = (float) Math.cos(angle);
-        boolean back = cos < 0;
-        float squeeze = Math.max(0.06f, Math.abs(cos));
+        boolean back = showBack;
 
         var floor = McCanvas.of(g);
         floor.fill(cx - 9 * u, top + 32 * u + 1, cx + 9 * u, top + 32 * u + 3, 0x55000000);
-
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(cx, 0f);
-        pose.scale(squeeze, 1f);
-        pose.translate(-cx, 0f);
 
         int aw = slim ? 3 : 4;
         CapeSource capeSource = effective();
@@ -274,7 +245,6 @@ public final class WardrobeScreen extends CirrusScreen {
         }
         // head
         part(g, tex, cx - 4 * u, top, 8, 8, u, back ? 24 : 8, 8, back ? 56 : 40, 8);
-        pose.popMatrix();
     }
 
     /** One body part: the base layer from (u,v), then the outer layer from (ou,ov) unless ou is -1. Sizes are in skin pixels. */
