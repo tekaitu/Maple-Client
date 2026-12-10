@@ -31,11 +31,25 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: fabric-mod
+
       - name: Build the Maple Client Fabric mod (it is embedded into the launcher)
         working-directory: fabric-mod
         shell: bash
         run: |
-          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build --no-daemon
+          for attempt in 1 2 3; do
+            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
+            sleep 10
+          done
           ls -l build/libs
 
       - name: Install Rust (stable)
@@ -121,8 +135,23 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/wrapper-validation@v4
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: fabric-mod
       - name: Build the Fabric mod
-        run: ./gradlew.bat build
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew.bat build --no-daemon; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
+            sleep 10
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: maple-client-fabric-mod
