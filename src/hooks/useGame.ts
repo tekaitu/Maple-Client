@@ -1,13 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { GameStatus } from "../api/types";
+import { defaultInstanceName } from "../core/discord";
 import { appendLog, type GameInstallerState, type LoaderId, type PlayMode, type RunState } from "../core/game";
 import { createSingleFlight } from "../core/singleFlight";
+
+export interface LaunchedInstance {
+  instanceId: string | null;
+  instanceName: string;
+  version: string;
+  loader: LoaderId;
+  mode: PlayMode;
+  playerName: string | null;
+}
 
 export interface Game {
   status: GameStatus | null;
   installer: GameInstallerState;
   run: RunState;
+  /** Metadata captured when the currently running instance started. */
+  launched: LaunchedInstance | null;
   /** Downloads this version. `loaderVersion` pins a Fabric loader. */
   install: (loaderVersion?: string | null) => void;
   cancelInstall: () => void;
@@ -24,10 +36,16 @@ export interface Game {
   closePanel: () => void;
 }
 
-export function useGame(version: string, loader: LoaderId, instanceId: string | null = null): Game {
+export function useGame(
+  version: string,
+  loader: LoaderId,
+  instanceId: string | null = null,
+  instanceName: string | null = null,
+): Game {
   const [status, setStatus] = useState<GameStatus | null>(null);
   const [installer, setInstaller] = useState<GameInstallerState>({ phase: "idle" });
   const [run, setRun] = useState<RunState>({ phase: "idle" });
+  const [launched, setLaunched] = useState<LaunchedInstance | null>(null);
   // One action, one instance: a second click while a download, launch or stop is
   // still in flight is dropped at this layer, and the gate opens when it settles.
   const installGate = useRef(createSingleFlight()).current;
@@ -51,12 +69,24 @@ export function useGame(version: string, loader: LoaderId, instanceId: string | 
       .then((s) => {
         if (!mounted.current) return;
         setStatus(s);
-        if (s.running) setRun((r) => (r.phase === "idle" ? { phase: "running" } : r));
+        if (s.running) {
+          setRun((r) => (r.phase === "idle" ? { phase: "running" } : r));
+          setLaunched((prev) =>
+            prev ?? {
+              instanceId,
+              instanceName: instanceName?.trim() || defaultInstanceName(version, loader),
+              version,
+              loader,
+              mode: "microsoft",
+              playerName: null,
+            },
+          );
+        }
       })
       .catch(() => {
         /* outside the desktop app there is no game status */
       });
-  }, [version, loader]);
+  }, [version, loader, instanceId, instanceName]);
 
   useEffect(() => {
     setStatus(null);
@@ -92,6 +122,7 @@ export function useGame(version: string, loader: LoaderId, instanceId: string | 
         // One last read so the log ends with the game's final lines.
         void readLog().finally(() => {
           if (!mounted.current) return;
+          setLaunched(null);
           setRun({ phase: "ended", code: e.code, logPath: e.logPath, stopped: e.stopped === true, crash: e.crash ?? null });
           if (e.crash) setPanel("crash");
         });
@@ -151,6 +182,14 @@ export function useGame(version: string, loader: LoaderId, instanceId: string | 
     setLog("");
     logOffset.current = 0;
     const who = mode === "offline" ? username.trim() : null;
+    const launchMeta: LaunchedInstance = {
+      instanceId,
+      instanceName: instanceName?.trim() || defaultInstanceName(version, loader),
+      version,
+      loader,
+      mode,
+      playerName: who && who.length > 0 ? who : null,
+    };
     // The server argument is only sent when there is one, so a normal launch keeps its usual call.
     const start = () =>
       server
@@ -160,18 +199,28 @@ export function useGame(version: string, loader: LoaderId, instanceId: string | 
       .run(start)
       .then((r) => {
         if (!mounted.current || !r) return;
-        setRun(r.started ? { phase: "running" } : { phase: "error", message: r.message ?? "Minecraft could not be started." });
+        if (r.started) {
+          setLaunched(launchMeta);
+          setRun({ phase: "running" });
+        } else {
+          setLaunched(null);
+          setRun({ phase: "error", message: r.message ?? "Minecraft could not be started." });
+        }
       })
       .catch((e) => {
-        if (mounted.current) setRun({ phase: "error", message: errorMessage(e) });
+        if (mounted.current) {
+          setLaunched(null);
+          setRun({ phase: "error", message: errorMessage(e) });
+        }
       });
-  }, [version, loader, instanceId, playGate]);
+  }, [version, loader, instanceId, instanceName, playGate]);
 
   const stop = useCallback(() => {
     void stopGate.run(() => api.stopGame()).catch(() => {});
   }, [stopGate]);
 
   const dismissRun = useCallback(() => {
+    setLaunched(null);
     setRun({ phase: "idle" });
     setPanel((p) => (p === "crash" ? "none" : p));
   }, []);
@@ -179,5 +228,5 @@ export function useGame(version: string, loader: LoaderId, instanceId: string | 
   const openCrash = useCallback(() => setPanel("crash"), []);
   const closePanel = useCallback(() => setPanel("none"), []);
 
-  return { status, installer, run, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
+  return { status, installer, run, launched, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
 }

@@ -161,6 +161,18 @@ pub fn is_texture_url(url: &str) -> bool {
     texture_url(url).is_some()
 }
 
+/// Extracts the public texture hash from a validated Mojang texture address.
+/// Contains no credentials and changes whenever the player equips a new skin.
+pub fn skin_hash_from_url(url: &str) -> Option<String> {
+    let normalized = texture_url(url)?;
+    let hash = normalized.strip_prefix("https://textures.minecraft.net/texture/")?;
+    if (1..=128).contains(&hash.len()) && hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        Some(hash.to_string())
+    } else {
+        None
+    }
+}
+
 // ---------------------------------------------------------------- the library on disk
 
 pub fn skins_dir(root: &Path) -> PathBuf {
@@ -353,6 +365,8 @@ pub struct Appearance {
     pub model: String,
     pub skin: String,
     pub cape: Option<String>,
+    /// Public Mojang texture hash of the current skin, used for avatar cache-busting.
+    pub skin_hash: Option<String>,
     /// A 64 x 32 skin uses the pre-1.8 layout: no separate left limbs or second layer.
     pub legacy: bool,
 }
@@ -418,6 +432,7 @@ pub fn fetch_appearance(client: &Client, ep: &Endpoints, who: &str) -> Result<Ap
         .map(|i| i.replace('-', ""))
         .unwrap_or_else(|| who.replace('-', ""));
     let textures = textures_from_profile(&profile).ok_or_else(|| format!("{shown} has no custom skin to copy."))?;
+    let skin_hash = skin_hash_from_url(&textures.skin);
     let png = download_texture(client, &textures.skin)?;
     let legacy = png_size(&png).map(|(_, h)| h == 32).unwrap_or(false);
     let cape = textures.cape.as_deref().and_then(|url| download_texture(client, url).ok()).map(|png| png_data_url(&png));
@@ -427,6 +442,7 @@ pub fn fetch_appearance(client: &Client, ep: &Endpoints, who: &str) -> Result<Ap
         model: textures.model,
         skin: png_data_url(&png),
         cape,
+        skin_hash,
         legacy,
     })
 }
@@ -681,5 +697,19 @@ mod tests {
         let ep = Endpoints { profile_by_name: String::new(), session_profile: String::new(), upload: "http://127.0.0.1:9/".into() };
         assert!(apply(&client, &ep, "token", "classic", &fake_png(64, 32)).unwrap_err().contains("64 x 32"));
         assert!(apply(&client, &ep, "token", "huge", &fake_png(64, 64)).unwrap_err().contains("Classic or Slim"));
+    }
+
+    #[test]
+    fn skin_hash_extracts_safe_mojang_texture_ids() {
+        assert_eq!(
+            skin_hash_from_url("http://textures.minecraft.net/texture/0123abcd").as_deref(),
+            Some("0123abcd")
+        );
+        assert_eq!(
+            skin_hash_from_url("https://textures.minecraft.net/texture/9988ff00").as_deref(),
+            Some("9988ff00")
+        );
+        assert_eq!(skin_hash_from_url("https://evil.example/texture/0123abcd"), None);
+        assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/bad?token=1"), None);
     }
 }

@@ -16,8 +16,11 @@ import {
 import { Select } from "./Select";
 import { Banner, Badge } from "./ui";
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
+import { InstanceIconBadge } from "./InstanceIconBadge";
 import { VersionArt } from "./VersionCard";
 import { readImageFile } from "../core/instanceIcons";
+import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
+import type { MrpackInspection } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
 
 type Step = "type" | "setup";
@@ -50,10 +53,9 @@ const TYPES: Array<{
   {
     id: "upload",
     title: "Upload a modpack",
-    blurb: "Install a modpack from an .mrpack file on your device.",
+    blurb: "Install a modpack from a .mrpack file on your device.",
     icon: <UploadIcon />,
-    available: false,
-    why: "Reading .mrpack archives and resolving their mod list is not implemented in this build, so no upload is offered rather than accepting a file that would not install.",
+    available: true,
   },
   {
     id: "import",
@@ -108,7 +110,13 @@ export function CreateInstanceDialog({
   const [loaderLoading, setLoaderLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mrpackFile, setMrpackFile] = useState<File | null>(null);
+  const [mrpackData, setMrpackData] = useState<string | null>(null);
+  const [mrpackInfo, setMrpackInfo] = useState<MrpackInspection | null>(null);
+  const [mrpackReading, setMrpackReading] = useState(false);
+  const [mrpackDropping, setMrpackDropping] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const mrpackInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -180,7 +188,45 @@ export function CreateInstanceDialog({
     setType(t.id);
     setError(null);
     setStep("setup");
+    if (t.id === "upload") {
+      setName("");
+      setMrpackFile(null);
+      setMrpackData(null);
+      setMrpackInfo(null);
+      return;
+    }
     if (!name.trim()) setName(version ? `Minecraft ${version}` : "New instance");
+  };
+
+  const inspectMrpack = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setMrpackInfo(null);
+    setMrpackData(null);
+    const problem = mrpackFileProblem(file);
+    if (problem) {
+      setMrpackFile(file);
+      setError(problem);
+      return;
+    }
+    setMrpackFile(file);
+    setMrpackReading(true);
+    try {
+      const encoded = await readBase64(file);
+      const inspection = await api.inspectMrpack(file.name, encoded);
+      setMrpackData(encoded);
+      setMrpackInfo(inspection);
+      const suggested = (inspection.name || file.name.replace(/\.mrpack$/i, "")).trim().slice(0, 40);
+      if (suggested) setName(suggested);
+      if (inspection.minecraft) setVersion(inspection.minecraft);
+      if (inspection.loader === "vanilla" || inspection.loader === "fabric") {
+        setLoader(inspection.loader);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setMrpackReading(false);
+    }
   };
 
   const pickRandom = () => {
@@ -204,6 +250,26 @@ export function CreateInstanceDialog({
     const clean = name.trim();
     if (!clean) {
       setError("Give the instance a name.");
+      return;
+    }
+    if (type === "upload") {
+      if (!mrpackFile || !mrpackData || !mrpackInfo?.installable) {
+        setError("Choose a valid .mrpack archive to install.");
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      try {
+        const result = await api.installMrpack(mrpackFile.name, mrpackData, clean, icon);
+        if (photo) {
+          const { writeInstanceIcon } = await import("../core/instanceIcons");
+          writeInstanceIcon(result.instance.id, photo);
+        }
+        onCreated(result.instance);
+      } catch (e) {
+        setError(errorMessage(e));
+        setBusy(false);
+      }
       return;
     }
     if (!version) {
@@ -348,10 +414,87 @@ export function CreateInstanceDialog({
                       setIcon(i);
                     }}
                   >
-                    <span aria-hidden="true">{choice.glyph}</span>
+                    <InstanceIconBadge icon={i} size={20} />
                   </button>
                 ))}
                 <span className="muted small create-icon-name">{photo ? "Custom picture" : iconLabel(icon)}</span>
+              </div>
+            )}
+
+            {type === "upload" && (
+              <div
+                className={`mrpack-drop ${mrpackDropping ? "is-dropping" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setMrpackDropping(true);
+                }}
+                onDragLeave={() => setMrpackDropping(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setMrpackDropping(false);
+                  void inspectMrpack(e.dataTransfer.files?.[0]);
+                }}
+              >
+                <div className="mrpack-drop-row">
+                  <div className="mrpack-drop-copy">
+                    <strong>{mrpackFile ? mrpackFile.name : "Choose a Modrinth .mrpack file"}</strong>
+                    <span className="muted small">
+                      {mrpackReading
+                        ? "Reading modpack manifest…"
+                        : mrpackInfo
+                          ? `${mrpackInfo.minecraft ?? "?"} · ${mrpackInfo.loader ?? "fabric"} · ${mrpackInfo.modCount} mods · ${formatBytes(mrpackInfo.size)}`
+                          : "Drop a .mrpack archive here or pick one from your PC."}
+                    </span>
+                  </div>
+                  <Button size="sm" icon={<UploadIcon />} onClick={() => mrpackInput.current?.click()} disabled={busy || mrpackReading}>
+                    {mrpackFile ? "Change file" : "Choose .mrpack"}
+                  </Button>
+                  <input
+                    ref={mrpackInput}
+                    className="visually-hidden"
+                    type="file"
+                    accept=".mrpack"
+                    aria-label="Modpack archive (.mrpack)"
+                    onChange={(e) => {
+                      void inspectMrpack(e.target.files?.[0]);
+                      if (mrpackInput.current) mrpackInput.current.value = "";
+                    }}
+                  />
+                </div>
+                {mrpackInfo && (
+                  <div className="mrpack-summary">
+                    {mrpackInfo.summary && <p className="muted small">{mrpackInfo.summary}</p>}
+                    <div className="mrpack-pills">
+                      {mrpackInfo.minecraft && <Badge tone="neutral">MC {mrpackInfo.minecraft}</Badge>}
+                      {mrpackInfo.loader && (
+                        <Badge tone={mrpackInfo.unsupportedLoader ? "bad" : "good"}>
+                          {mrpackInfo.loader === "fabric"
+                            ? `Fabric ${mrpackInfo.loaderVersion ?? ""}`.trim()
+                            : mrpackInfo.loader}
+                        </Badge>
+                      )}
+                      <Badge tone="neutral">{mrpackInfo.modCount} mods</Badge>
+                      {mrpackInfo.overrideCount > 0 && <Badge tone="neutral">{mrpackInfo.overrideCount} overrides</Badge>}
+                    </div>
+                    {(() => {
+                      const grouped = groupProblems(mrpackInfo.problems);
+                      return (
+                        <>
+                          {grouped.errors.length > 0 && (
+                            <Banner tone="bad" title="This modpack cannot be installed">
+                              {grouped.errors.join(" ")}
+                            </Banner>
+                          )}
+                          {grouped.warnings.length > 0 && (
+                            <Banner tone="warn" title="Modpack notice">
+                              {grouped.warnings.join(" ")}
+                            </Banner>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
             )}
 
@@ -365,59 +508,63 @@ export function CreateInstanceDialog({
               />
             </label>
 
-            <div className="field">
-              <span id="create-loader-label">Loader</span>
-              <div className="seg" role="radiogroup" aria-labelledby="create-loader-label">
-                {(
-                  [
-                    ["vanilla", "Vanilla"],
-                    ["fabric", "Fabric"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={loader === id}
-                    className={loader === id ? "seg-on" : ""}
-                    onClick={() => setLoader(id)}
-                  >
-                    {loader === id && <CheckIcon />}
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <small className="muted">
-                Vanilla and Fabric are the two loaders this build can install and launch. NeoForge, Forge and Quilt are
-                not supported by the launcher yet, so they are not offered.
-              </small>
-            </div>
+            {type === "custom" && (
+              <>
+                <div className="field">
+                  <span id="create-loader-label">Loader</span>
+                  <div className="seg" role="radiogroup" aria-labelledby="create-loader-label">
+                    {(
+                      [
+                        ["vanilla", "Vanilla"],
+                        ["fabric", "Fabric"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={loader === id}
+                        className={loader === id ? "seg-on" : ""}
+                        onClick={() => setLoader(id)}
+                      >
+                        {loader === id && <CheckIcon />}
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <small className="muted">
+                    Vanilla and Fabric are the two loaders this build can install and launch. NeoForge, Forge and Quilt are
+                    not supported by the launcher yet, so they are not offered.
+                  </small>
+                </div>
 
-            <label className="field">
-              <span>Game version</span>
-              <Select
-                ariaLabel="Game version"
-                value={version}
-                options={versions.map((v) => ({ value: v, label: v }))}
-                onChange={(next) => setVersion(next)}
-              />
-              {catalogError && <small className="muted">Mojang&apos;s list could not be read: {catalogError}</small>}
-              {loader === "fabric" && (
-                <small className="muted">
-                  {loaderLoading
-                    ? "Choosing a loader build…"
-                    : loaderVersion
-                      ? `Fabric Loader ${loaderVersion} will be installed.`
-                      : "Fabric has no loader build listed for this version yet."}
-                </small>
-              )}
-            </label>
+                <label className="field">
+                  <span>Game version</span>
+                  <Select
+                    ariaLabel="Game version"
+                    value={version}
+                    options={versions.map((v) => ({ value: v, label: v }))}
+                    onChange={(next) => setVersion(next)}
+                  />
+                  {catalogError && <small className="muted">Mojang&apos;s list could not be read: {catalogError}</small>}
+                  {loader === "fabric" && (
+                    <small className="muted">
+                      {loaderLoading
+                        ? "Choosing a loader build…"
+                        : loaderVersion
+                          ? `Fabric Loader ${loaderVersion} will be installed.`
+                          : "Fabric has no loader build listed for this version yet."}
+                    </small>
+                  )}
+                </label>
 
-            {!data.game.status?.installed && version === data.selection.version && (
-              <p className="create-note muted small">
-                <DownloadIcon /> Minecraft {version} is not downloaded yet. The game files download when the instance is
-                launched for the first time, with progress shown on the Play panel.
-              </p>
+                {!data.game.status?.installed && version === data.selection.version && (
+                  <p className="create-note muted small">
+                    <DownloadIcon /> Minecraft {version} is not downloaded yet. The game files download when the instance is
+                    launched for the first time, with progress shown on the Play panel.
+                  </p>
+                )}
+              </>
             )}
 
             {error && <Banner tone="bad" title="The instance was not created">{error}</Banner>}
@@ -430,11 +577,15 @@ export function CreateInstanceDialog({
                 variant="primary"
                 icon={<PlusIcon />}
                 loading={busy}
-                loadingLabel="Creating…"
+                loadingLabel={type === "upload" ? "Installing…" : "Creating…"}
                 onClick={() => void create()}
-                disabled={!name.trim() || !version || loaderLoading || (loader === "fabric" && !loaderVersion)}
+                disabled={
+                  type === "upload"
+                    ? !name.trim() || !mrpackInfo?.installable || !mrpackData || mrpackReading
+                    : !name.trim() || !version || loaderLoading || (loader === "fabric" && !loaderVersion)
+                }
               >
-                Create instance
+                {type === "upload" ? "Install modpack" : "Create instance"}
               </Button>
             </footer>
           </div>

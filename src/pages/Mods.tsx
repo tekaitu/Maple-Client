@@ -2,7 +2,7 @@ import { notify } from "../core/notifications";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { InstalledMod, InstanceView, ModHit, ModProvider, ModVersion } from "../api/types";
+import type { InstalledMod, InstanceView, ModHit, ModProvider, ModVersion, MrpackInspection } from "../api/types";
 import {
   CheckIcon,
   CloseIcon,
@@ -17,8 +17,10 @@ import {
   SearchIcon,
   TrashIcon,
   UpdateIcon,
+  UploadIcon,
   WarningIcon,
 } from "../components/Icons";
+import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
 import { Pagination } from "../components/Pagination";
@@ -38,7 +40,8 @@ import {
   sortModVersionsForTarget,
   type ModCompatibilityTarget,
 } from "../core/mods";
-import { iconGlyph, lastPlayedText, sortInstances } from "../core/instances";
+import { formatPlaytime, lastPlayedText, sortInstances } from "../core/instances";
+import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
 
 interface VersionModalTarget {
@@ -96,6 +99,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   /** Newer builds found by "Check for updates", keyed by installed file name. */
   const [updates, setUpdates] = useState<Record<string, ModVersion>>({});
   const [checking, setChecking] = useState(false);
+  const [mrpackOpen, setMrpackOpen] = useState(false);
+  const [mrpackDropping, setMrpackDropping] = useState(false);
+  const [mrpackFile, setMrpackFile] = useState<File | null>(null);
+  const [mrpackData, setMrpackData] = useState<string | null>(null);
+  const [mrpackInfo, setMrpackInfo] = useState<MrpackInspection | null>(null);
+  const [mrpackName, setMrpackName] = useState("");
+  const [mrpackBusy, setMrpackBusy] = useState<"reading" | "installing" | null>(null);
+  const [mrpackError, setMrpackError] = useState<string | null>(null);
+  const mrpackInput = useRef<HTMLInputElement>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -104,6 +116,63 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
       mounted.current = false;
     };
   }, []);
+
+  const inspectMrpackFile = async (file: File | undefined) => {
+    if (!file) return;
+    setMrpackOpen(true);
+    setMrpackError(null);
+    setMrpackInfo(null);
+    setMrpackData(null);
+    setMrpackFile(file);
+    const problem = mrpackFileProblem(file);
+    if (problem) {
+      setMrpackError(problem);
+      return;
+    }
+    setMrpackBusy("reading");
+    try {
+      const encoded = await readBase64(file);
+      const info = await api.inspectMrpack(file.name, encoded);
+      if (!mounted.current) return;
+      setMrpackData(encoded);
+      setMrpackInfo(info);
+      setMrpackName((info.name || file.name.replace(/\.mrpack$/i, "")).trim().slice(0, 40));
+    } catch (e) {
+      if (mounted.current) setMrpackError(errorMessage(e));
+    } finally {
+      if (mounted.current) setMrpackBusy(null);
+    }
+  };
+
+  const installMrpackPack = async () => {
+    if (!mrpackFile || !mrpackData || !mrpackInfo?.installable) return;
+    setMrpackBusy("installing");
+    setMrpackError(null);
+    try {
+      const result = await api.installMrpack(mrpackFile.name, mrpackData, mrpackName.trim() || null, 0);
+      if (!mounted.current) return;
+      data.reloadInstances();
+      selection.selectInstance(result.instance);
+      setNotice({
+        tone: "good",
+        text: `Installed modpack “${result.instance.name}” (${result.installedFiles} files${result.overrideFiles ? `, ${result.overrideFiles} overrides` : ""}).`,
+      });
+      notify({
+        tone: "good",
+        title: "Modpack installed",
+        body: `${result.instance.name} (${result.instance.minecraft}) is ready.`,
+      });
+      setMrpackOpen(false);
+      setMrpackFile(null);
+      setMrpackData(null);
+      setMrpackInfo(null);
+      setMrpackName("");
+    } catch (e) {
+      if (mounted.current) setMrpackError(errorMessage(e));
+    } finally {
+      if (mounted.current) setMrpackBusy(null);
+    }
+  };
 
   const fabricReady = selection.loader === "fabric" && game.status?.installed === true;
   const locked = selection.instance !== null;
@@ -533,21 +602,51 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             id="modpacks"
             title="Modpacks"
             icon={<PackageIcon />}
-            description="An instance is a modpack: pick one, then install mods into it."
+            description="Pick an instance to manage its mods, or import a Modrinth .mrpack archive."
             action={
-              <button type="button" className="btn btn-small" onClick={() => onNavigate("versions")}>
-                <PlusIcon /> New modpack
-              </button>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={() => {
+                    if (mrpackOpen && !mrpackFile) {
+                      setMrpackOpen(false);
+                    } else {
+                      setMrpackOpen(true);
+                      mrpackInput.current?.click();
+                    }
+                  }}
+                >
+                  <UploadIcon /> Upload .mrpack
+                </button>
+                <button type="button" className="btn btn-small" onClick={() => onNavigate("versions")}>
+                  <PlusIcon /> New modpack
+                </button>
+              </div>
             }
           >
+            <input
+              ref={mrpackInput}
+              className="visually-hidden"
+              type="file"
+              accept=".mrpack"
+              aria-label="Upload .mrpack modpack"
+              onChange={(e) => {
+                void inspectMrpackFile(e.target.files?.[0]);
+                if (mrpackInput.current) mrpackInput.current.value = "";
+              }}
+            />
+
             {packs.length === 0 ? (
               <p className="muted small">
-                No instance yet. Install a version and it becomes a modpack you can add mods to.
+                No instance yet. Install a version or upload a .mrpack modpack to get started.
               </p>
             ) : (
               <ul className="pack-picker" aria-label="Modpacks">
                 {packs.map((pack) => {
                   const active = profileId === pack.id;
+                  const playedText = lastPlayedText(pack.lastPlayed);
+                  const totalTime = pack.playTimeMs ? formatPlaytime(pack.playTimeMs) : null;
                   return (
                     <li key={pack.id}>
                       <button
@@ -557,25 +656,141 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         onClick={() => selection.selectInstance(pack)}
                       >
                         <span className="pack-pick-icon" aria-hidden="true">
-                          {iconGlyph(pack.icon)}
+                          <InstanceIconBadge icon={pack.icon} instanceId={pack.id} size={22} />
                         </span>
                         <span className="pack-pick-main">
-                          <strong>{pack.name}</strong>
+                          <span className="pack-pick-title">
+                            <strong>{pack.name}</strong>
+                            {active && <span className="pack-pick-active">Active</span>}
+                          </span>
                           <small className="mono">
                             {pack.minecraft} · {pack.loader === "fabric" ? "Fabric" : "Vanilla"} · {pack.modCount}{" "}
                             {pack.modCount === 1 ? "mod" : "mods"}
                           </small>
                         </span>
-                        <span className="pack-pick-last muted small">{lastPlayedText(pack.lastPlayed)}</span>
+                        <span className="pack-pick-last muted small">
+                          {totalTime ? `${totalTime} · ${playedText}` : playedText}
+                        </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
             )}
-            <p className="muted small">
-              Mods you install below go into the pack you pick here, in its own mods folder.
-            </p>
+
+            <div
+              className={`mrpack-drop ${mrpackDropping ? "is-dropping" : ""}`.trim()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setMrpackDropping(true);
+              }}
+              onDragLeave={() => setMrpackDropping(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setMrpackDropping(false);
+                void inspectMrpackFile(e.dataTransfer.files?.[0]);
+              }}
+            >
+              <div className="mrpack-drop-row">
+                <div className="mrpack-drop-copy">
+                  <strong>{mrpackFile ? mrpackFile.name : "Drop a .mrpack file to create a modpack instance"}</strong>
+                  <span className="muted small">
+                    {mrpackBusy === "reading"
+                      ? "Inspecting .mrpack archive…"
+                      : mrpackInfo
+                        ? `${mrpackInfo.minecraft ?? "?"} · ${mrpackInfo.loader ?? "fabric"} · ${mrpackInfo.modCount} mods · ${formatBytes(mrpackInfo.size)}`
+                        : "Supports Modrinth .mrpack archives (Fabric & Vanilla). Every download is SHA-512 verified."}
+                  </span>
+                </div>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    disabled={mrpackBusy !== null}
+                    onClick={() => mrpackInput.current?.click()}
+                  >
+                    <UploadIcon /> {mrpackFile ? "Choose another" : "Choose file"}
+                  </button>
+                  {(mrpackOpen || mrpackFile) && (
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={mrpackBusy !== null}
+                      onClick={() => {
+                        setMrpackOpen(false);
+                        setMrpackFile(null);
+                        setMrpackData(null);
+                        setMrpackInfo(null);
+                        setMrpackError(null);
+                      }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {mrpackError && (
+                <Banner tone="bad" title="Modpack error">
+                  {mrpackError}
+                </Banner>
+              )}
+
+              {mrpackInfo && (
+                <div className="mrpack-summary">
+                  {mrpackInfo.summary && <p className="muted small">{mrpackInfo.summary}</p>}
+                  <div className="mrpack-pills">
+                    {mrpackInfo.minecraft && <Badge tone="neutral">MC {mrpackInfo.minecraft}</Badge>}
+                    {mrpackInfo.loader && (
+                      <Badge tone={mrpackInfo.unsupportedLoader ? "bad" : "good"}>
+                        {mrpackInfo.loader === "fabric"
+                          ? `Fabric ${mrpackInfo.loaderVersion ?? ""}`.trim()
+                          : mrpackInfo.loader}
+                      </Badge>
+                    )}
+                    <Badge tone="neutral">{mrpackInfo.modCount} mods</Badge>
+                    {mrpackInfo.overrideCount > 0 && <Badge tone="neutral">{mrpackInfo.overrideCount} overrides</Badge>}
+                  </div>
+                  {(() => {
+                    const grouped = groupProblems(mrpackInfo.problems);
+                    return (
+                      <>
+                        {grouped.errors.length > 0 && (
+                          <Banner tone="bad" title="This modpack cannot be installed">
+                            {grouped.errors.join(" ")}
+                          </Banner>
+                        )}
+                        {grouped.warnings.length > 0 && (
+                          <Banner tone="warn" title="Modpack notice">
+                            {grouped.warnings.join(" ")}
+                          </Banner>
+                        )}
+                      </>
+                    );
+                  })()}
+                  {mrpackInfo.installable && (
+                    <div className="mrpack-install-bar">
+                      <input
+                        type="text"
+                        aria-label="Modpack instance name"
+                        value={mrpackName}
+                        maxLength={40}
+                        placeholder="Modpack name"
+                        onChange={(e) => setMrpackName(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        disabled={mrpackBusy !== null || !mrpackName.trim()}
+                        onClick={() => void installMrpackPack()}
+                      >
+                        {mrpackBusy === "installing" ? <Spinner label="Installing modpack" /> : "Install modpack"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </Card>
 
           <Card

@@ -29,6 +29,8 @@ import type {
   InstalledPack,
   ModInspection,
   ModInstallReport,
+  MrpackInspection,
+  MrpackInstallResult,
   PackDetails,
   PackSearchResult,
   UploadOutcome,
@@ -50,6 +52,7 @@ import type {
   PerfPackResult,
   MapleAccountSnapshot,
   MapleShardTransaction,
+  PlaytimeStats,
 } from "./types";
 
 export function errorMessage(e: unknown): string {
@@ -114,6 +117,8 @@ export const api = {
   listInstances: () => call<InstanceSummary[]>("list_instances", undefined, webFallback.listInstances),
   /** Installed games with their own names, icons, Java, memory and folders. */
   listInstanceViews: () => call<InstanceView[]>("list_instance_views", undefined, webFallback.listInstanceViews),
+  /** Overall playtime aggregated across all active and previously played instances. */
+  getPlaytimeStats: () => call<PlaytimeStats>("get_playtime_stats", undefined, webFallback.getPlaytimeStats),
   instanceContents: (id: string) =>
     call<InstanceContents>("instance_contents", { id }, () => webFallback.instanceContents(id)),
   /** Saves one instance's settings; the previous file is kept as a backup. */
@@ -312,6 +317,20 @@ export const api = {
         overwrite,
       },
       () => webFallback.installUploadedMod(fileName, dataBase64, version, profile, overwrite),
+    ),
+  /** Inspects a chosen `.mrpack` modpack archive without installing or writing files. */
+  inspectMrpack: (fileName: string, dataBase64: string) =>
+    call<MrpackInspection>(
+      "inspect_mrpack",
+      { fileName, dataBase64 },
+      () => webFallback.inspectMrpack(fileName, dataBase64),
+    ),
+  /** Installs a `.mrpack` modpack archive into a new dedicated instance. */
+  installMrpack: (fileName: string, dataBase64: string, name?: string | null, icon?: number | null) =>
+    call<MrpackInstallResult>(
+      "install_mrpack",
+      { fileName, dataBase64, name: name ?? null, icon: icon ?? null },
+      () => webFallback.installMrpack(fileName, dataBase64, name ?? null, icon ?? null),
     ),
   searchResourcePacks: (
     provider: ModProvider,

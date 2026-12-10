@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
+import { ChristmasFrost } from "./components/ChristmasFrost";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
@@ -238,12 +239,25 @@ export default function App() {
       writeDiscordEnabled(!v);
       return !v;
     });
+  const launched = data.game.launched;
+  const activeVersion = launched?.version ?? data.selection.version;
+  const activeLoader = launched?.loader ?? data.selection.loader;
+  const activeInstanceName = launched?.instanceName ?? data.selection.instance?.name ?? null;
+  const activePlayerName =
+    launched?.playerName ??
+    (offlineMode ? offlineName || null : microsoftName?.name ?? null);
+  const activePlayerUuid =
+    launched?.mode === "offline" || offlineMode ? null : microsoftName?.id ?? null;
+
   useDiscordPresence({
     enabled: discordOn,
     page,
     running: runPhase === "running",
-    version: data.selection.version,
-    loader: data.selection.loader,
+    version: activeVersion,
+    loader: activeLoader,
+    instanceName: activeInstanceName,
+    playerName: activePlayerName,
+    playerUuid: activePlayerUuid,
   });
 
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
@@ -333,6 +347,7 @@ export default function App() {
           <p className="boot-text">Starting Maple Client…</p>
         </div>
       )}
+      <ChristmasFrost />
     </main>
   );
 }

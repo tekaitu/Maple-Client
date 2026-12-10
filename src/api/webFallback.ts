@@ -30,6 +30,8 @@ import type {
   ModProvider,
   ModSearchResult,
   ModVersion,
+  MrpackInspection,
+  MrpackInstallResult,
   OwnedCape,
   PackDetails,
   PackHit,
@@ -37,6 +39,7 @@ import type {
   PerfPackResult,
   PerfPackStatus,
   PlayerAppearance,
+  PlaytimeStats,
   Profile,
   SaveOutcome,
   ServerStatus,
@@ -50,6 +53,7 @@ import type {
   VersionEntry,
 } from "./types";
 import { defaultSkinForModel } from "../core/defaultSkins";
+import { parseMrpackArchive } from "../core/mrpackWeb";
 
 const STORAGE_SETTINGS = "maple.web.settings";
 const STORAGE_INSTANCES = "maple.web.instances";
@@ -59,6 +63,7 @@ const STORAGE_PACKS = "maple.web.packs";
 const STORAGE_SKINS = "maple.web.skins";
 const STORAGE_PROFILES = "maple.web.profiles";
 const STORAGE_PERF_PACK = "maple.web.perfPack";
+const STORAGE_PLAYTIME_ARCHIVE = "maple.web.playtimeArchive";
 
 const APP_VERSION = "0.4.0";
 const TARGET_MC = "1.21.11";
@@ -110,6 +115,8 @@ const DEFAULT_INSTANCES: InstanceView[] = [
     javaMajor: 21,
     clonedFrom: null,
     optifine: null,
+    playTimeMs: 0,
+    launchCount: 0,
   },
 ];
 
@@ -193,11 +200,44 @@ const authCodeListeners = new Set<(info: DeviceCodeInfo) => void>();
 
 let javaInstallCancelled = false;
 let gameInstallCancelled = false;
-let runningGame: { running: boolean; log: string; timer: number | null } = {
+let runningGame: { running: boolean; log: string; timer: number | null; startedAt: number; instanceId: string | null } = {
   running: false,
   log: "",
   timer: null,
+  startedAt: 0,
+  instanceId: null,
 };
+
+interface PlaytimeArchive {
+  totalMs: number;
+  sessions: number;
+}
+
+function loadPlaytimeArchive(): PlaytimeArchive {
+  return readJson<PlaytimeArchive>(STORAGE_PLAYTIME_ARCHIVE, { totalMs: 0, sessions: 0 });
+}
+
+function savePlaytimeArchive(archive: PlaytimeArchive): void {
+  writeJson(STORAGE_PLAYTIME_ARCHIVE, archive);
+}
+
+function recordWebPlaytime(instanceId: string | null, elapsedMs: number): void {
+  if (elapsedMs <= 0) return;
+  const list = loadInstances();
+  if (instanceId && list.some((i) => i.id === instanceId)) {
+    saveInstances(
+      list.map((i) =>
+        i.id === instanceId ? { ...i, playTimeMs: (i.playTimeMs ?? 0) + elapsedMs } : i,
+      ),
+    );
+  } else {
+    const archive = loadPlaytimeArchive();
+    savePlaytimeArchive({
+      totalMs: archive.totalMs + elapsedMs,
+      sessions: archive.sessions,
+    });
+  }
+}
 
 function settingsStateOf(settings: Settings, status: SettingsState["status"] = "loaded"): SettingsState {
   const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }) : null;
@@ -552,6 +592,8 @@ export const webFallback = {
       javaMajor: requiredJavaMajor(config.minecraft),
       clonedFrom: config.clonedFrom,
       optifine: existing?.optifine ?? null,
+      playTimeMs: existing?.playTimeMs ?? 0,
+      launchCount: existing?.launchCount ?? 0,
     };
     const next = existing ? list.map((i) => (i.id === view.id ? view : i)) : [...list, view];
     saveInstances(next);
@@ -592,13 +634,46 @@ export const webFallback = {
       gameDir: `${DEFAULT_GAME_DIR}/instances/${newId}`,
       clonedFrom: source.id,
       lastPlayed: 0,
+      playTimeMs: 0,
+      launchCount: 0,
     };
     saveInstances([...list, clone]);
     return clone;
   },
 
   deleteInstance: async (id: string, _deleteFiles: boolean): Promise<void> => {
-    saveInstances(loadInstances().filter((i) => i.id !== id));
+    const list = loadInstances();
+    const target = list.find((i) => i.id === id);
+    if (target && ((target.playTimeMs ?? 0) > 0 || (target.launchCount ?? 0) > 0)) {
+      const archive = loadPlaytimeArchive();
+      savePlaytimeArchive({
+        totalMs: archive.totalMs + (target.playTimeMs ?? 0),
+        sessions: archive.sessions + (target.launchCount ?? 0),
+      });
+    }
+    saveInstances(list.filter((i) => i.id !== id));
+  },
+
+  getPlaytimeStats: async (): Promise<PlaytimeStats> => {
+    const instances = loadInstances();
+    const archive = loadPlaytimeArchive();
+    let totalMs = archive.totalMs;
+    let totalSessions = archive.sessions;
+    let playedInstances = 0;
+    for (const inst of instances) {
+      const ms = inst.playTimeMs ?? 0;
+      const sessions = inst.launchCount ?? 0;
+      totalMs += ms;
+      totalSessions += sessions;
+      if (ms > 0 || sessions > 0 || inst.lastPlayed > 0) playedInstances += 1;
+    }
+    return {
+      totalMs,
+      totalSessions,
+      activeInstances: instances.length,
+      playedInstances,
+      archivedMs: archive.totalMs,
+    };
   },
 
   repairInstance: async (id: string): Promise<GameInstallResult> => {
@@ -735,15 +810,28 @@ export const webFallback = {
       running: true,
       log: lines.join("\n") + "\n",
       timer: null,
+      startedAt: Date.now(),
+      instanceId: instanceId ?? null,
     };
     if (instanceId) {
-      saveInstances(loadInstances().map((i) => (i.id === instanceId ? { ...i, lastPlayed: Date.now() } : i)));
+      saveInstances(
+        loadInstances().map((i) =>
+          i.id === instanceId
+            ? { ...i, lastPlayed: Date.now(), launchCount: (i.launchCount ?? 0) + 1 }
+            : i,
+        ),
+      );
     }
     return { started: true, message: null, logPath: `${DEFAULT_GAME_DIR}/logs/latest.log` };
   },
 
   stopGame: async (): Promise<boolean> => {
+    const elapsedMs = runningGame.startedAt > 0 ? Math.max(1000, Date.now() - runningGame.startedAt) : 0;
+    const playedId = runningGame.instanceId;
     runningGame.running = false;
+    runningGame.startedAt = 0;
+    runningGame.instanceId = null;
+    recordWebPlaytime(playedId, elapsedMs);
     runningGame.log += "[Maple Client] Session stopped.\n";
     gameExitListeners.forEach((cb) =>
       cb({
@@ -1195,6 +1283,80 @@ export const webFallback = {
     saveModsMap(map);
     syncInstanceModCount(version, profile, next.length);
     return { fileName, status: "installed", message: null };
+  },
+
+  inspectMrpack: async (fileName: string, dataBase64: string): Promise<MrpackInspection> => {
+    const parsed = await parseMrpackArchive(fileName, dataBase64);
+    return parsed.inspection;
+  },
+
+  installMrpack: async (
+    fileName: string,
+    dataBase64: string,
+    name?: string | null,
+    icon?: number | null,
+  ): Promise<MrpackInstallResult> => {
+    const parsed = await parseMrpackArchive(fileName, dataBase64);
+    const info = parsed.inspection;
+    if (!info.installable || !info.minecraft) {
+      const err = info.problems.find((p) => p.severity === "error")?.message ?? "That .mrpack cannot be installed.";
+      throw new Error(err);
+    }
+    const loader = info.loader === "vanilla" ? "vanilla" : "fabric";
+    const baseName = (name?.trim() || info.name || fileName.replace(/\.mrpack$/i, "") || "Modpack").slice(0, 40);
+    const slug = baseName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 20);
+    const id = `i-${slug || "modpack"}-${Date.now().toString(36)}`;
+    const modEntries: InstalledMod[] = parsed.files
+      .filter((f) => f.path.startsWith("mods/") && f.fileName.toLowerCase().endsWith(".jar"))
+      .map((f) => ({
+        fileName: f.fileName,
+        size: f.fileSize || 64_000,
+        enabled: true,
+        id: f.fileName.replace(/\.jar$/i, "").toLowerCase(),
+        name: f.fileName.replace(/\.jar$/i, ""),
+        version: info.versionId ?? "pack",
+      }));
+
+    const created: InstanceView = {
+      id,
+      minecraft: info.minecraft,
+      loader,
+      loaderVersion: loader === "fabric" ? info.loaderVersion : null,
+      name: baseName,
+      icon: typeof icon === "number" ? Math.abs(icon) % 8 : 0,
+      javaPath: null,
+      memoryMb: null,
+      gameDir: `${DEFAULT_GAME_DIR}/instances/${id}`,
+      customGameDir: false,
+      jvmArgs: "",
+      lastPlayed: 0,
+      modCount: modEntries.length,
+      javaMajor: requiredJavaMajor(info.minecraft),
+      clonedFrom: null,
+      optifine: null,
+      playTimeMs: 0,
+      launchCount: 0,
+    };
+
+    const existing = loadInstances();
+    saveInstances([created, ...existing]);
+    const installedGames = loadInstalledGames();
+    installedGames[gameKey(info.minecraft, loader)] = { loaderVersion: created.loaderVersion };
+    saveInstalledGames(installedGames);
+
+    const modsMap = loadModsMap();
+    modsMap[modScopeKey(info.minecraft, id)] = modEntries;
+    saveModsMap(modsMap);
+
+    return {
+      instance: created,
+      installedFiles: parsed.files.length,
+      overrideFiles: info.overrideCount,
+    };
   },
 
   searchResourcePacks: async (

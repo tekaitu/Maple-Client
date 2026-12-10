@@ -325,9 +325,9 @@ button {
 }
 
 .sidebar-maple-btn .maple-plus-leaf {
-  width: 19px;
-  height: 19px;
-  margin-left: -3px;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
   flex: none;
   object-fit: contain;
   display: block;
@@ -335,6 +335,7 @@ button {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  transform: scale(1.18);
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -354,7 +355,7 @@ button {
 }
 
 .sidebar-maple-btn:hover .maple-plus-leaf {
-  transform: scale(1.08) rotate(-3deg);
+  transform: scale(1.26) rotate(-3deg);
 }
 
 .sidebar-maple-btn:active {
@@ -2789,6 +2790,124 @@ button {
   color: var(--ink);
 }
 
+:root #root .pack-picker {
+  gap: 10px;
+}
+
+:root #root .pack-pick {
+  padding: 11px 13px;
+  gap: 12px;
+}
+
+:root #root .pack-pick-icon,
+:root #root .vx-pack-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--maple) 9%, var(--surface-solid));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+:root #root .pack-pick-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+:root #root .pack-pick-active {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--maple) 18%, transparent);
+  color: var(--maple);
+}
+
+.inst-icon-svg {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.inst-icon-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+:root #root .mrpack-drop {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-soft);
+  display: grid;
+  gap: 10px;
+  transition: background-color 150ms var(--ease);
+}
+
+:root #root .mrpack-drop.is-dropping {
+  background: color-mix(in srgb, var(--maple) 15%, var(--surface-soft));
+}
+
+.mrpack-drop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mrpack-drop-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mrpack-drop-copy strong {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.mrpack-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.mrpack-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mrpack-install-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mrpack-install-bar input {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
 :root #root .lib-card.is-selected,
 :root #root .vc.vc-selected,
 :root #root .vx-card.is-active,
@@ -3004,6 +3123,10 @@ button {
   animation: maple-walk-a 0.9s ease-in-out infinite;
 }
 
+.skin-pose-walk .skin-cape-sway {
+  animation: maple-walk-cape 0.45s ease-in-out infinite alternate;
+}
+
 .skin-pose-still .skin-limb-joint,
 .skin-pose-still .skin-cape-sway,
 .skin-pose-still .skin-floor-foot,
@@ -3088,13 +3211,22 @@ button {
 
 @keyframes maple-idle-cape {
   0% {
-    transform: rotateX(4.5deg) rotateY(-1.5deg);
+    transform: rotateX(-5deg) rotateY(-1.2deg);
   }
   50% {
-    transform: rotateX(12deg) rotateY(1.8deg);
+    transform: rotateX(-12deg) rotateY(1.4deg);
   }
   100% {
-    transform: rotateX(6deg) rotateY(-1deg);
+    transform: rotateX(-6.5deg) rotateY(-0.8deg);
+  }
+}
+
+@keyframes maple-walk-cape {
+  0% {
+    transform: rotateX(-13deg) rotateZ(-0.9deg);
+  }
+  100% {
+    transform: rotateX(-22deg) rotateZ(0.9deg);
   }
 }
 
@@ -4256,3 +4388,87 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------------------------------------------------------- seasonal Christmas edge frost */
+.christmas-frost {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: #d6ecff;
+}
+
+:root[data-theme="light"] .christmas-frost {
+  color: #7ab4e6;
+}
+
+.christmas-frost-edge {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 18px 26px -18px rgb(208 234 255 / 0.26),
+    inset 0 -18px 26px -18px rgb(208 234 255 / 0.22),
+    inset 18px 0 26px -18px rgb(208 234 255 / 0.22),
+    inset -18px 0 26px -18px rgb(208 234 255 / 0.22);
+  border: 1px solid rgb(216 238 255 / 0.14);
+}
+
+:root[data-theme="light"] .christmas-frost-edge {
+  box-shadow:
+    inset 0 18px 26px -18px rgb(125 186 240 / 0.28),
+    inset 0 -18px 26px -18px rgb(125 186 240 / 0.24),
+    inset 18px 0 26px -18px rgb(125 186 240 / 0.24),
+    inset -18px 0 26px -18px rgb(125 186 240 / 0.24);
+  border-color: rgb(140 198 248 / 0.26);
+}
+
+.christmas-frost-corner {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
+.christmas-frost-corner--tl {
+  top: 0;
+  left: 0;
+}
+
+.christmas-frost-corner--tr {
+  top: 0;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.christmas-frost-corner--bl {
+  bottom: 0;
+  left: 0;
+  transform: scaleY(-1);
+}
+
+.christmas-frost-corner--br {
+  bottom: 0;
+  right: 0;
+  transform: scale(-1);
+}
+
+.christmas-frost-sparkle {
+  animation: frost-glimmer 5.5s ease-in-out infinite alternate;
+}
+
+@keyframes frost-glimmer {
+  0% {
+    opacity: 0.38;
+  }
+  100% {
+    opacity: 0.82;
+  }
+}
+
+:root[data-reduce-motion="true"] .christmas-frost-sparkle {
+  animation: none;
+  opacity: 0.52;
+}
+

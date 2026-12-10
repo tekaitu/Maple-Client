@@ -632,82 +632,117 @@
 .hdr-mark { display: inline-flex; align-items: center; opacity: 0.92; transition: opacity var(--fast) var(--ease); }
 .hdr-mark:hover { opacity: 1; }
 .hdr-mark .logo-mark { display: block; }
-.hdr .mode-switch { background: rgb(255 255 255 / 0.05); border-radius: 10px; padding: 3px; }
-.hdr .mode-switch > button { height: 32px; padding: 0 13px; border-radius: 8px; font-size: 0.8rem; }
+.hdr-right { gap: 10px; }
+.hdr .mode-switch {
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+}
+.hdr .mode-switch > button { height: 28px; padding: 0 13px; border-radius: 999px; font-size: 0.8rem; }
 
-/* Subscribe is the outbound one: a quiet pill with the leaf, in the accent the
-   rest of the app uses. Once the site reports a subscription it becomes Maple+. */
-#root .hdr-subscribe {
+/* Only the Maple+ pill uses the dark charcoal + warm gold theme. */
+:root #root .hdr-subscribe {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 16px;
-  border: 1px solid rgb(var(--accent-rgb) / 0.5);
+  padding: 0 15px;
+  border: 1px solid #8f6d19;
   border-radius: 999px;
-  background: rgb(var(--accent-rgb) / 0.08);
+  background: #16171c;
   box-shadow: none;
-  color: var(--accent-bright);
+  color: #edd68a;
   font: inherit;
-  font-size: 0.88rem;
-  font-weight: 650;
-  letter-spacing: 0.005em;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 180ms var(--ease);
 }
-/* The Maple+ mark: the brand leaf with a small plus, flat (no glow). */
 #root .hdr-plus { position: relative; display: inline-flex; align-items: center; flex: none; }
-#root .hdr-plus .logo-mark { display: block; width: 17px; height: 17px; filter: none; }
-#root .hdr-plus-add {
-  position: absolute;
-  right: -5px;
-  bottom: -3px;
-  display: grid;
-  place-items: center;
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #17110a;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-  box-shadow: none;
+#root .hdr-plus .logo-mark {
+  display: block;
+  width: 17px;
+  height: 17px;
+  filter: hue-rotate(28deg) brightness(1.58) saturate(1.4);
+  transition: filter 180ms var(--ease), transform 180ms var(--ease);
 }
 #root .hdr-subscribe svg { width: 17px; height: 17px; }
-#root .hdr-subscribe:hover { background: rgb(var(--accent-rgb) / 0.16); border-color: var(--accent); color: var(--text); }
-#root .hdr-subscribe:active { transform: none; }
-#root .hdr-subscribe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#root .hdr-subscribe.is-plus { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.16); color: var(--text); }
+:root #root .hdr-subscribe:hover {
+  background: #1f2027;
+  border-color: #c99d2c;
+  color: #f6e4a8;
+  transform: translateY(-1px);
+}
+:root #root .hdr-subscribe:hover .hdr-plus .logo-mark {
+  filter: hue-rotate(28deg) brightness(1.72) saturate(1.45);
+}
+:root #root .hdr-subscribe:active { transform: translateY(0); }
+:root #root .hdr-subscribe:focus-visible { outline: 2px solid #ffd000; outline-offset: 2px; }
+:root #root .hdr-subscribe.is-plus { border-color: #b78c23; background: #1a1b22; color: #f6e4a8; }
+
+/* Notification bell: normal launcher styling with zero borders or stacked layers. */
+:root #root .bell .hdr-tool {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.82);
+  box-shadow: none;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease);
+}
+:root #root .bell .hdr-tool svg { width: 18px; height: 18px; color: currentColor; }
+:root #root .bell .hdr-tool:hover:not(:disabled),
+:root #root .bell .hdr-tool.active {
+  background: rgba(255, 255, 255, 0.09);
+  border: 0;
+  color: #ffffff;
+  box-shadow: none;
+}
+:root #root .bell .hdr-tool:active:not(:disabled) { transform: scale(0.96); }
+:root #root .bell .hdr-tool:focus-visible { outline: 2px solid var(--depth-edge-accent, var(--accent)); outline-offset: 2px; box-shadow: none; }
+:root[data-theme="light"] #root .bell .hdr-tool { color: var(--text-soft); background: transparent; }
+:root[data-theme="light"] #root .bell .hdr-tool:hover:not(:disabled),
+:root[data-theme="light"] #root .bell .hdr-tool.active {
+  background: rgba(74, 40, 22, 0.08);
+  color: var(--text);
+}
 
 .hdr-account {
   gap: 8px;
-  height: 38px;
-  padding: 0 10px 0 6px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 0.06);
-  border: 1px solid transparent;
+  height: 40px;
+  padding: 0 13px 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--depth-edge, var(--border));
+  box-shadow: none;
+  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), transform 180ms var(--ease);
 }
 .hdr-account:hover,
-.hdr-account[aria-expanded="true"] { background: rgb(255 255 255 / 0.11); border-color: var(--depth-edge, var(--border)); }
+.hdr-account[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--depth-edge-hover, var(--border-strong));
+  transform: translateY(-1px);
+}
+.hdr-account:active { transform: translateY(0); }
 .hdr-account .skin-head,
-.hdr-account > :first-child { border-radius: 7px; overflow: hidden; }
-.hdr-account-mark { display: inline-flex; align-items: center; color: rgb(255 255 255 / 0.86); }
+.hdr-account > :first-child { border-radius: 8px; overflow: hidden; }
+.hdr-account-mark { display: inline-flex; align-items: center; flex: none; opacity: 0.92; }
 .hdr-account-mark .logo-mark { display: block; }
-.hdr-account > svg { width: 15px; height: 15px; color: rgb(255 255 255 / 0.5); transition: transform var(--fast) var(--ease); }
+.hdr-account > svg { width: 15px; height: 15px; color: rgb(255 255 255 / 0.55); transition: transform var(--fast) var(--ease); }
 .hdr-account[aria-expanded="true"] > svg { transform: rotate(180deg); }
-/* The player's chip reads at a glance: a bigger head, leaf and name. */
-#root .hdr-account { height: 44px; gap: 9px; padding: 0 12px 0 7px; }
-#root .hdr-account-text strong { font-size: 0.94rem; max-width: 150px; }
-#root .hdr-account-text small { font-size: 0.7rem; }
-#root .hdr-account-mark .logo-mark { width: 18px; height: 18px; }
+/* The player's chip reads at a glance: a bigger head, leaf icon, and name. */
+#root .hdr-account { height: 40px; gap: 8px; padding: 0 13px 0 6px; }
+#root .hdr-account-text strong { font-size: 0.86rem; max-width: 196px; }
+#root .hdr-account-text small { font-size: 0.65rem; }
+#root .hdr-account-mark .logo-mark { width: 16px; height: 16px; }
 #root .hdr-mark .logo-mark { filter: none; }
 #root .logo-mark { filter: none; }
 
 @media (max-width: 1100px) {
-  .hdr-account-mark { display: none; }
-  .hdr-subscribe span { display: none; }
-  .hdr-subscribe { padding: 0 10px; }
+  .hdr-subscribe { padding: 0 12px; }
 }
 @media (max-width: 880px) {
   .hdr-center { display: none; }

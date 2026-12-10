@@ -17,6 +17,20 @@ export function fileProblem(file: { name: string; size: number }): string | null
   return null;
 }
 
+/** Why a chosen .mrpack archive cannot be read, or null when it is worth inspecting. */
+export function mrpackFileProblem(file: { name: string; size: number }): string | null {
+  if (!/\.mrpack$/i.test(file.name)) {
+    return `“${file.name}” is not a .mrpack file. Export a Modrinth modpack (.mrpack) archive.`;
+  }
+  if (file.size === 0) {
+    return `“${file.name}” is empty.`;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return `“${file.name}” is larger than 64 MB, which exceeds the modpack archive upload limit.`;
+  }
+  return null;
+}
+
 /** Reads a chosen file as base64 (without the "data:" prefix) for the backend. */
 export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

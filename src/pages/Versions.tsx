@@ -5,6 +5,7 @@ import { CreateInstanceDialog } from "../components/CreateInstance";
 import { InstallDialog } from "../components/InstallDialog";
 import { InstanceCard } from "../components/InstanceCard";
 import { InstanceEditor } from "../components/InstanceEditor";
+import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import {
   ChevronDownIcon,
@@ -135,7 +136,10 @@ export function VersionsPage({
   const current = grouped.groups.find((g) => g.family.key === familyOf(version).key) ?? null;
   const currentFamily = current?.family ?? familyOf(version);
   const installedHere = instances.filter((i) => i.minecraft === version);
-  const chosen = installedHere.find((i) => i.loader === loader) ?? null;
+  const chosen =
+    installedHere.find((i) => i.id === selection.instance?.id && i.loader === loader) ??
+    installedHere.find((i) => i.loader === loader) ??
+    null;
   // OptiFine belongs to a Vanilla instance, whichever loader the rail is showing.
   const optifineTarget = installedHere.find((i) => i.loader === "vanilla") ?? null;
   const installed = game.status?.installed === true && game.status.minecraft === version;
@@ -585,7 +589,7 @@ export function VersionsPage({
                         onClick={() => selection.selectInstance(instance)}
                       >
                         <span className="vx-pack-icon" aria-hidden="true">
-                          {instance.name.slice(0, 1).toUpperCase()}
+                          <InstanceIconBadge icon={instance.icon} instanceId={instance.id} size={20} />
                         </span>
                         <span className="vx-pack-main">
                           <strong>{instance.name}</strong>

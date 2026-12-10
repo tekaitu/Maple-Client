@@ -1,12 +1,9 @@
-import vanguardsIcon from "../assets/servers/vanguards-icon.webp";
-
 /**
  * The partnered servers the launcher lists.
  *
- * This is configuration, not content: every field is either published by the
- * server itself (its Modrinth listing or its own status answer) or absent. The
- * same shape is what a Maple Dashboard entry would write later, so nothing here
- * has to change when partner management moves server-side.
+ * Cleared intentionally until Maple's backend/dashboard partner listing feed
+ * is linked. Every entry will come from that backend configuration rather than
+ * hardcoded servers.
  *
  * Live numbers — online state, player counts, version, MOTD, icon — are never
  * stored here. They come from `server_status`, the game's own ping, at runtime.
@@ -34,28 +31,7 @@ export interface PartnerServer {
   source: string;
 }
 
-export const PARTNER_SERVERS: PartnerServer[] = [
-  {
-    id: "vanguards",
-    name: "Vanguards",
-    address: "vanguards.ggwp.cc",
-    description:
-      "A semi-vanilla SMP built around guilds, territorial expansion, diplomacy and wars. Build your kingdom, forge alliances, and compete fairly with no pay-to-win perks.",
-    // The Modrinth listing publishes a server icon but no wide banner; the card
-    // uses Minecraft artwork as a neutral backdrop rather than stretching it.
-    banner: null,
-    icon: vanguardsIcon,
-    version: "1.21.11",
-    software: "Paper",
-    region: "Europe",
-    language: "English",
-    tags: ["Survival", "SMP", "PvP", "Towns", "Economy", "Anarchy", "PvE", "Vanilla-like"],
-    featured: true,
-    visible: true,
-    displayOrder: 1,
-    source: "https://modrinth.com/server/vanguards",
-  },
-];
+export const PARTNER_SERVERS: PartnerServer[] = [];
 
 /** The servers the launcher may show, in the order the configuration asks for. */
 export function visibleServers(list: PartnerServer[] = PARTNER_SERVERS): PartnerServer[] {

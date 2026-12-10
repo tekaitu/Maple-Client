@@ -4,17 +4,33 @@
 //! login, no token and no internet access of its own. If Discord is not
 //! running, every call quietly does nothing and the launcher works as usual.
 //!
-//! The Discord *Application ID* is public (it is not a secret). Create one at
-//! https://discord.com/developers/applications, then build it into the EXE with
-//! the `CIRRUS_DISCORD_APP_ID` environment variable (see docs/DISCORD.md).
+//! External HTTPS image URLs (`large_image` / `small_image`) are supported
+//! natively by Discord's IPC `SET_ACTIVITY` payload and proxied by Discord's
+//! `mp:` media proxy, with reliable fallback to the built-in `cirrus_logo`
+//! art asset if a player skin image cannot be resolved.
 
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use serde::Deserialize;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// Name of the image uploaded under "Rich Presence > Art Assets" in the Discord developer portal.
 pub const LARGE_IMAGE_KEY: &str = "cirrus_logo";
+pub const SMALL_IMAGE_KEY: &str = "cirrus_logo";
+pub const MAPLE_APP_TITLE: &str = "Maple Client";
 pub const COMMUNITY_URL: &str = "https://discord.gg/tWmvXNP7Af";
+
+/// Minimum spacing between redundant/non-critical IPC updates (Discord allows ~5 / 20s).
+const MIN_UPDATE_INTERVAL: Duration = Duration::from_secs(4);
+const MAX_TEXT_CHARS: usize = 120;
+const MAX_URL_CHARS: usize = 256;
+
+const ALLOWED_AVATAR_HOSTS: &[&str] = &[
+    "crafthead.net",
+    "mc-heads.net",
+    "minotar.net",
+    "crafatar.com",
+];
 
 /// Discord application IDs are numeric "snowflakes" of 17 to 20 digits.
 pub fn is_valid_app_id(id: &str) -> bool {
@@ -32,78 +48,348 @@ pub fn builtin_app_id() -> Option<&'static str> {
         .or(Some(DEFAULT_APP_ID))
 }
 
+/// Normalizes a Minecraft UUID to 32 lowercase hex digits. Returns `None` for invalid values.
+pub fn clean_uuid(uuid: &str) -> Option<String> {
+    let hex: String = uuid.trim().chars().filter(|c| *c != '-').collect();
+    if hex.len() == 32 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(hex.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// Builds a public rendered-head avatar URL for a Minecraft account UUID.
+/// Contains only public player identifiers (UUID + optional short Mojang texture hash),
+/// never Microsoft tokens, refresh tokens, or session credentials.
+pub fn skin_head_url(uuid: &str, skin_hash: Option<&str>) -> Option<String> {
+    let id = clean_uuid(uuid)?;
+    let short_hash = skin_hash
+        .map(str::trim)
+        .filter(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .map(|h| h.chars().take(12).collect::<String>());
+    Some(match short_hash {
+        Some(hash) => format!("https://crafthead.net/helm/{id}/256.png?v={hash}"),
+        None => format!("https://crafthead.net/helm/{id}/256.png"),
+    })
+}
+
+fn is_sensitive_query_key(key: &str) -> bool {
+    matches!(
+        key.to_ascii_lowercase().as_str(),
+        "token" | "access_token" | "refresh_token" | "mc_token" | "secret" | "auth" | "code" | "key" | "password"
+    )
+}
+
+/// Ensures image assets sent over Discord IPC are either safe Discord Art Asset keys
+/// or validated HTTPS URLs on trusted skin-rendering hosts with zero credentials.
+/// Falls back to `LARGE_IMAGE_KEY` if invalid.
+pub fn sanitize_image_asset(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_URL_CHARS || trimmed.chars().any(char::is_control) {
+        return LARGE_IMAGE_KEY.to_string();
+    }
+    if !trimmed.contains("://") {
+        let safe_key = trimmed.len() <= 64
+            && trimmed
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        return if safe_key {
+            trimmed.to_string()
+        } else {
+            LARGE_IMAGE_KEY.to_string()
+        };
+    }
+    let Ok(url) = reqwest::Url::parse(trimmed) else {
+        return LARGE_IMAGE_KEY.to_string();
+    };
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return LARGE_IMAGE_KEY.to_string();
+    }
+    let Some(host) = url.host_str().map(|h| h.to_ascii_lowercase()) else {
+        return LARGE_IMAGE_KEY.to_string();
+    };
+    if !ALLOWED_AVATAR_HOSTS.contains(&host.as_str()) {
+        return LARGE_IMAGE_KEY.to_string();
+    }
+    if url.query_pairs().any(|(k, _)| is_sensitive_query_key(&k)) {
+        return LARGE_IMAGE_KEY.to_string();
+    }
+    trimmed.to_string()
+}
+
 /// What the interface wants shown on the person's Discord profile.
-#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Presence {
-    /// First line, e.g. "Playing Minecraft 1.21.11".
+    /// First line, e.g. "Playing as Steve".
     pub details: String,
-    /// Second line, e.g. "Fabric" (optional).
+    /// Second line, e.g. "Instance: Survival SMP" (optional).
+    #[serde(default)]
     pub state: Option<String>,
     /// Unix time in seconds; Discord shows "elapsed" from it (optional).
+    #[serde(default)]
     pub started_at: Option<i64>,
+    /// Discord Art Asset key or safe HTTPS URL for the large image (optional).
+    #[serde(default)]
+    pub large_image: Option<String>,
+    /// Tooltip text shown when hovering over the large image (optional).
+    #[serde(default)]
+    pub large_text: Option<String>,
+    /// Discord Art Asset key or safe HTTPS URL for the overlapping small image (optional).
+    #[serde(default)]
+    pub small_image: Option<String>,
+    /// Tooltip text shown when hovering over the small image (optional).
+    #[serde(default)]
+    pub small_text: Option<String>,
+    /// True when Minecraft is actively running.
+    #[serde(default)]
+    pub in_game: bool,
 }
 
-/// Keeps the pipe to Discord open between updates.
+/// Resolves player-specific metadata and safe asset fallbacks using authenticated account state.
+pub fn normalize_presence(
+    raw: &Presence,
+    account_uuid: Option<&str>,
+    account_name: Option<&str>,
+    cached_skin_hash: Option<&str>,
+) -> Presence {
+    let clean_ign = account_name.map(str::trim).filter(|s| !s.is_empty());
+    let details = if raw.in_game && raw.details.trim().is_empty() {
+        match clean_ign {
+            Some(ign) => format!("Playing as {ign}"),
+            None => "Playing Minecraft".to_string(),
+        }
+    } else {
+        raw.details.trim().to_string()
+    };
+
+    let state = raw
+        .state
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(clip);
+
+    let fallback_head = if raw.in_game {
+        account_uuid.and_then(|u| skin_head_url(u, cached_skin_hash))
+    } else {
+        None
+    };
+
+    let large_image = match raw.large_image.as_deref() {
+        Some(img) => {
+            let safe = sanitize_image_asset(img);
+            if raw.in_game && (safe == LARGE_IMAGE_KEY || !safe.contains("?v=")) {
+                fallback_head.unwrap_or(safe)
+            } else {
+                safe
+            }
+        }
+        None => fallback_head.unwrap_or_else(|| LARGE_IMAGE_KEY.to_string()),
+    };
+
+    let large_text = raw
+        .large_text
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(clip)
+        .or_else(|| {
+            if raw.in_game {
+                clean_ign.map(|ign| clip(&format!("Playing as {ign}")))
+            } else {
+                None
+            }
+        })
+        .unwrap_or_else(|| MAPLE_APP_TITLE.to_string());
+
+    let show_small = raw.in_game || raw.small_image.is_some() || large_image != LARGE_IMAGE_KEY;
+    let small_image = if show_small {
+        Some(
+            raw.small_image
+                .as_deref()
+                .map(sanitize_image_asset)
+                .unwrap_or_else(|| SMALL_IMAGE_KEY.to_string()),
+        )
+    } else {
+        None
+    };
+    let small_text = if small_image.is_some() {
+        Some(
+            raw.small_text
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(clip)
+                .unwrap_or_else(|| MAPLE_APP_TITLE.to_string()),
+        )
+    } else {
+        None
+    };
+
+    Presence {
+        details: clip(&details),
+        state,
+        started_at: raw.started_at,
+        large_image: Some(large_image),
+        large_text: Some(large_text),
+        small_image,
+        small_text,
+        in_game: raw.in_game,
+    }
+}
+
+#[derive(Default)]
+struct DiscordConnection {
+    client: Option<DiscordIpcClient>,
+    last_sent: Option<(Presence, Instant)>,
+}
+
+/// Keeps the pipe to Discord open between updates and prevents redundant/rate-limited writes.
 #[derive(Default)]
 pub struct DiscordState {
-    client: Mutex<Option<DiscordIpcClient>>,
+    conn: Mutex<DiscordConnection>,
 }
 
-/// Discord limits these fields to 128 characters.
+/// Discord limits text fields to 128 characters.
 fn clip(s: &str) -> String {
-    s.chars().take(120).collect()
+    s.chars().take(MAX_TEXT_CHARS).collect()
 }
 
-fn build<'a>(details: &'a str, state: Option<&'a str>, started_at: Option<i64>) -> activity::Activity<'a> {
+struct BuiltFields {
+    details: String,
+    state: Option<String>,
+    started_at: Option<i64>,
+    large_image: String,
+    large_text: String,
+    small_image: Option<String>,
+    small_text: Option<String>,
+}
+
+impl BuiltFields {
+    fn from_presence(p: &Presence) -> Self {
+        let large_image = p
+            .large_image
+            .as_deref()
+            .map(sanitize_image_asset)
+            .unwrap_or_else(|| LARGE_IMAGE_KEY.to_string());
+        let large_text = p
+            .large_text
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(clip)
+            .unwrap_or_else(|| MAPLE_APP_TITLE.to_string());
+        let small_image = p.small_image.as_deref().map(sanitize_image_asset);
+        let small_text = small_image.as_ref().map(|_| {
+            p.small_text
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(clip)
+                .unwrap_or_else(|| MAPLE_APP_TITLE.to_string())
+        });
+        Self {
+            details: clip(&p.details),
+            state: p.state.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(clip),
+            started_at: p.started_at,
+            large_image,
+            large_text,
+            small_image,
+            small_text,
+        }
+    }
+}
+
+fn build<'a>(f: &'a BuiltFields) -> activity::Activity<'a> {
+    let mut assets = activity::Assets::new()
+        .large_image(&f.large_image)
+        .large_text(&f.large_text);
+    if let Some(si) = f.small_image.as_deref() {
+        assets = assets.small_image(si);
+        if let Some(st) = f.small_text.as_deref() {
+            assets = assets.small_text(st);
+        }
+    }
     let mut a = activity::Activity::new()
-        .details(details)
-        .assets(
-            activity::Assets::new()
-                .large_image(LARGE_IMAGE_KEY)
-                .large_text("Maple Client"),
-        )
+        .details(&f.details)
+        .assets(assets)
         .buttons(vec![activity::Button::new("Join the community", COMMUNITY_URL)]);
-    if let Some(s) = state {
+    if let Some(s) = f.state.as_deref() {
         a = a.state(s);
     }
-    if let Some(t) = started_at {
+    if let Some(t) = f.started_at {
         a = a.timestamps(activity::Timestamps::new().start(t));
     }
     a
 }
 
+fn should_skip_ipc(
+    last_sent: Option<&(Presence, Instant)>,
+    next: &Presence,
+    now: Instant,
+    connected: bool,
+) -> bool {
+    let Some((prev, at)) = last_sent else {
+        return false;
+    };
+    if !connected {
+        return false;
+    }
+    if prev == next {
+        return true;
+    }
+    // Meaningful transitions (entering/leaving game, switching instances, changing skin asset)
+    // bypass the throttle so Discord updates immediately. Rapid launcher page flips are throttled.
+    let same_context = prev.in_game == next.in_game
+        && prev.state == next.state
+        && prev.large_image == next.large_image;
+    same_context && now.duration_since(*at) < MIN_UPDATE_INTERVAL
+}
+
 impl DiscordState {
     /// Shows `p` on Discord. `Ok(true)` = shown, `Ok(false)` = Discord is not running.
     pub fn set(&self, app_id: &str, p: &Presence) -> Result<bool, String> {
-        let mut slot = self.client.lock().map_err(|_| "Discord state is unavailable.".to_string())?;
-        let details = clip(&p.details);
-        let state = p.state.as_deref().map(clip);
+        let mut conn = self
+            .conn
+            .lock()
+            .map_err(|_| "Discord state is unavailable.".to_string())?;
+        let canonical = normalize_presence(p, None, None, None);
+        let now = Instant::now();
+        if should_skip_ipc(conn.last_sent.as_ref(), &canonical, now, conn.client.is_some()) {
+            return Ok(true);
+        }
+
+        let fields = BuiltFields::from_presence(&canonical);
         // Two tries: the second one reconnects if Discord was restarted since the last update.
         for _ in 0..2 {
-            if slot.is_none() {
+            if conn.client.is_none() {
                 let mut client = DiscordIpcClient::new(app_id).map_err(|e| e.to_string())?;
                 if client.connect().is_err() {
+                    conn.last_sent = None;
                     return Ok(false); // Discord is not running
                 }
-                *slot = Some(client);
+                conn.client = Some(client);
             }
-            if let Some(client) = slot.as_mut() {
-                if client.set_activity(build(&details, state.as_deref(), p.started_at)).is_ok() {
+            if let Some(client) = conn.client.as_mut() {
+                if client.set_activity(build(&fields)).is_ok() {
+                    conn.last_sent = Some((canonical, Instant::now()));
                     return Ok(true);
                 }
             }
-            if let Some(mut dead) = slot.take() {
+            if let Some(mut dead) = conn.client.take() {
                 let _ = dead.close();
             }
         }
+        conn.last_sent = None;
         Ok(false)
     }
 
     /// Removes the status by closing the pipe (Discord clears a status when its app disconnects).
     pub fn clear(&self) {
-        if let Ok(mut slot) = self.client.lock() {
-            if let Some(mut client) = slot.take() {
+        if let Ok(mut conn) = self.conn.lock() {
+            conn.last_sent = None;
+            if let Some(mut client) = conn.client.take() {
                 let _ = client.close();
             }
         }
@@ -131,11 +417,126 @@ mod tests {
 
     #[test]
     fn presence_comes_from_camel_case_json() {
-        let p: Presence = serde_json::from_str(r#"{"details":"Playing","state":"Fabric","startedAt":1700000000}"#).unwrap();
-        assert_eq!(p, Presence { details: "Playing".into(), state: Some("Fabric".into()), started_at: Some(1_700_000_000) });
+        let p: Presence = serde_json::from_str(
+            r#"{"details":"Playing as Steve","state":"Instance: Survival","startedAt":1700000000,"largeImage":"https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png","largeText":"Playing as Steve","smallImage":"cirrus_logo","smallText":"Maple Client","inGame":true}"#,
+        )
+        .unwrap();
+        assert_eq!(p.details, "Playing as Steve");
+        assert_eq!(p.state.as_deref(), Some("Instance: Survival"));
+        assert_eq!(p.started_at, Some(1_700_000_000));
+        assert!(p.in_game);
+        assert_eq!(p.small_image.as_deref(), Some("cirrus_logo"));
+
         let q: Presence = serde_json::from_str(r#"{"details":"In the launcher"}"#).unwrap();
         assert_eq!(q.state, None);
         assert_eq!(q.started_at, None);
+        assert!(!q.in_game);
+    }
+
+    #[test]
+    fn clean_uuid_validates_and_normalizes_hex_ids() {
+        assert_eq!(
+            clean_uuid("069A79F4-44E9-4726-A5BE-FCA90E38AAF5").as_deref(),
+            Some("069a79f444e94726a5befca90e38aaf5")
+        );
+        assert_eq!(clean_uuid("not-a-uuid"), None);
+        assert_eq!(clean_uuid(""), None);
+    }
+
+    #[test]
+    fn skin_head_url_builds_public_helm_url_with_optional_skin_hash_and_no_tokens() {
+        let url = skin_head_url("069a79f4-44e9-4726-a5be-fca90e38aaf5", Some("abcdef1234567890")).unwrap();
+        assert_eq!(
+            url,
+            "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=abcdef123456"
+        );
+        // Invalid skin hash characters are ignored instead of poisoning the URL.
+        let plain = skin_head_url("069a79f444e94726a5befca90e38aaf5", Some("bad&token=secret")).unwrap();
+        assert_eq!(
+            plain,
+            "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png"
+        );
+        assert_eq!(skin_head_url("invalid", None), None);
+    }
+
+    #[test]
+    fn image_sanitization_blocks_tokens_insecure_schemes_and_untrusted_hosts() {
+        assert_eq!(sanitize_image_asset("cirrus_logo"), "cirrus_logo");
+        assert_eq!(
+            sanitize_image_asset("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=1234"),
+            "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=1234"
+        );
+        // Reject HTTP, embedded credentials, sensitive query keys, and untrusted hosts.
+        for unsafe_url in [
+            "http://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png",
+            "https://user:pass@crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png",
+            "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?token=ms-secret",
+            "https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?access_token=abc",
+            "https://evil.example/avatar.png",
+            "https://crafthead.net:8443/helm/abc",
+        ] {
+            assert_eq!(sanitize_image_asset(unsafe_url), LARGE_IMAGE_KEY, "{unsafe_url}");
+        }
+    }
+
+    #[test]
+    fn normalize_presence_fills_in_game_avatar_and_fallback_cleanly() {
+        let base = Presence {
+            details: "Playing as Notch".into(),
+            state: Some("Instance: Custom Survival".into()),
+            started_at: Some(1234),
+            large_image: None,
+            large_text: None,
+            small_image: None,
+            small_text: None,
+            in_game: true,
+        };
+        let with_account = normalize_presence(
+            &base,
+            Some("069a79f444e94726a5befca90e38aaf5"),
+            Some("Notch"),
+            Some("abc123def456"),
+        );
+        assert_eq!(
+            with_account.large_image.as_deref(),
+            Some("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png?v=abc123def456")
+        );
+        assert_eq!(with_account.large_text.as_deref(), Some("Playing as Notch"));
+        assert_eq!(with_account.small_image.as_deref(), Some("cirrus_logo"));
+        assert_eq!(with_account.small_text.as_deref(), Some("Maple Client"));
+
+        // Missing skin / offline player falls back reliably to Maple logo while keeping small logo metadata.
+        let offline = normalize_presence(&base, None, None, None);
+        assert_eq!(offline.large_image.as_deref(), Some("cirrus_logo"));
+        assert_eq!(offline.small_image.as_deref(), Some("cirrus_logo"));
+        assert_eq!(offline.small_text.as_deref(), Some("Maple Client"));
+    }
+
+    #[test]
+    fn rate_limit_dedups_identical_payloads_and_allows_instance_switches() {
+        let now = Instant::now();
+        let a = normalize_presence(
+            &Presence {
+                details: "Playing as Notch".into(),
+                state: Some("Instance: Alpha".into()),
+                started_at: Some(100),
+                large_image: Some("https://crafthead.net/helm/069a79f444e94726a5befca90e38aaf5/256.png".into()),
+                large_text: Some("Playing as Notch".into()),
+                small_image: Some("cirrus_logo".into()),
+                small_text: Some("Maple Client".into()),
+                in_game: true,
+            },
+            None,
+            None,
+            None,
+        );
+        assert!(should_skip_ipc(Some(&(a.clone(), now)), &a, now + Duration::from_secs(1), true));
+        // Not connected yet -> do not skip.
+        assert!(!should_skip_ipc(Some(&(a.clone(), now)), &a, now + Duration::from_secs(1), false));
+        // Switching instance must go through immediately even within 1 second.
+        let mut b = a.clone();
+        b.state = Some("Instance: Beta".into());
+        assert!(!should_skip_ipc(Some(&(a, now)), &b, now + Duration::from_millis(200), true));
     }
 
     #[test]

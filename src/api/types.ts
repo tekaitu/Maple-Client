@@ -269,6 +269,30 @@ export interface UploadOutcome {
   message: string | null;
 }
 
+export interface MrpackInspection {
+  fileName: string;
+  size: number;
+  installable: boolean;
+  name: string | null;
+  summary: string | null;
+  versionId: string | null;
+  minecraft: string | null;
+  loader: string | null;
+  loaderVersion: string | null;
+  modCount: number;
+  fileCount: number;
+  overrideCount: number;
+  downloadBytes: number;
+  unsupportedLoader: string | null;
+  problems: UploadIssue[];
+}
+
+export interface MrpackInstallResult {
+  instance: InstanceView;
+  installedFiles: number;
+  overrideFiles: number;
+}
+
 export interface PackHit {
   provider: ModProvider;
   id: string;
@@ -379,6 +403,8 @@ export interface PlayerAppearance {
   skin: string;
   /** The account's own cape as a data address, when it has one equipped. */
   cape: string | null;
+  /** Public Mojang texture hash for the active skin, used for avatar cache-busting. */
+  skinHash?: string | null;
   /** True for a 64 x 32 skin, which uses the pre-1.8 body layout. */
   legacy?: boolean;
 }
@@ -425,6 +451,19 @@ export interface InstanceView {
   clonedFrom: string | null;
   /** The OptiFine edition this instance starts with, e.g. `1.8.9_HD_U_M5`. */
   optifine: string | null;
+  /** Accumulated play duration across sessions in milliseconds. */
+  playTimeMs?: number;
+  /** Number of launches recorded for this instance. */
+  launchCount?: number;
+}
+
+/** Overall playtime summary across all instances (including deleted ones). */
+export interface PlaytimeStats {
+  totalMs: number;
+  totalSessions: number;
+  activeInstances: number;
+  playedInstances: number;
+  archivedMs: number;
 }
 
 /** What a delete would remove, so the confirmation can say it honestly. */
@@ -481,6 +520,16 @@ export interface DiscordPresence {
   state?: string | null;
   /** Unix time in seconds; Discord shows elapsed time from it. */
   startedAt?: number | null;
+  /** Discord Art Asset key or safe HTTPS image URL for the large image. */
+  largeImage?: string | null;
+  /** Hover tooltip for the large image. */
+  largeText?: string | null;
+  /** Discord Art Asset key or safe HTTPS image URL for the small overlapping image. */
+  smallImage?: string | null;
+  /** Hover tooltip for the small image. */
+  smallText?: string | null;
+  /** True while Minecraft is running. */
+  inGame?: boolean;
 }
 
 /**

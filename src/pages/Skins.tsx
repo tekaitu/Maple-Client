@@ -171,7 +171,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
         ? [{ id: "account", alias: "Minecraft cape", active: true, cape: appearance.cape }]
         : [];
   const chosenCape =
-    ownedCapes.find((c) => c.id === capeId) ?? ownedCapes.find((c) => c.active) ?? ownedCapes[0] ?? null;
+    capeId === "none"
+      ? null
+      : (ownedCapes.find((c) => c.id === capeId) ?? ownedCapes.find((c) => c.active) ?? ownedCapes[0] ?? null);
 
   const run = async (work: () => Promise<SkinEntry | void>, done: (r: SkinEntry | void) => string) => {
     setBusy(true);
@@ -626,15 +628,34 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                         onClick={() => setCapeId(cape.id)}
                       >
                         <span className="cape-art" aria-hidden="true">
-                          {cape.cape ? <img src={cape.cape} alt="" loading="lazy" decoding="async" /> : <ShirtIcon />}
+                          {cape.cape ? (
+                            <span className="cape-art-crop" style={{ backgroundImage: `url(${cape.cape})` }} />
+                          ) : (
+                            <ShirtIcon />
+                          )}
                         </span>
                         <span className="cape-option-name">
-                          {cape.alias}
+                          <span>{cape.alias}</span>
                           {cape.active && <Badge tone="good">Equipped</Badge>}
                         </span>
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={chosenCape === null}
+                    aria-label="Hide cape"
+                    className={`cape-option ${chosenCape === null ? "cape-option-on" : ""}`.trim()}
+                    onClick={() => setCapeId("none")}
+                  >
+                    <span className="cape-art cape-art-off" aria-hidden="true">
+                      <ShirtIcon />
+                    </span>
+                    <span className="cape-option-name">
+                      <span>Hide cape</span>
+                    </span>
+                  </button>
                 </div>
                 <p className="muted small">
                   These are the capes your account owns, synced from Minecraft. Pick one to preview it on the figure;

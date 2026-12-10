@@ -154,7 +154,7 @@ button.vc-main { cursor: pointer; }
 .pager-btn { min-width: 38px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--text-soft); font-weight: 650; cursor: pointer; backdrop-filter: blur(var(--blur)); transition: background var(--fast), color var(--fast), border-color var(--fast); }
 .pager-btn:hover:not(:disabled) { background: var(--raised-2); color: var(--text); }
 .pager-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-.pager-on { color: #ffffff; border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.6); }
+.pager-on { color: #ffffff; border-color: var(--accent); background: var(--accent-soft); box-shadow: none; }
 .pager-gap { color: var(--muted); padding: 0 4px; }
 
 /* ---------------------------------------------------------------- Mod manager */
@@ -239,13 +239,13 @@ button.vc-main { cursor: pointer; }
 .account-profile-orbit-one { width: 140px; height: 140px; right: 10px; top: 0; background: rgb(var(--accent-rgb) / 0.4); }
 .account-profile-orbit-two { width: 100px; height: 100px; right: 90px; top: 40px; background: rgb(186 186 186 / 0.35); }
 .account-profile-content { position: relative; display: flex; align-items: center; gap: 18px; }
-.account-profile-avatar { flex: none; width: 84px; height: 84px; display: grid; place-items: center; border-radius: 18px; background: var(--raised); border: 1px solid var(--glass-border); box-shadow: var(--shadow); }
+.account-profile-avatar { flex: none; width: 84px; height: 84px; display: grid; place-items: center; border-radius: 18px; background: rgb(255 255 255 / 0.045); border: 0; box-shadow: none; }
 .account-profile-identity { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .account-profile-identity h2 { font-size: 1.6rem; letter-spacing: -0.02em; }
 .account-kicker { font-size: 0.7rem; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2, #9c9c9c); }
 .account-online-status { display: inline-flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 0.86rem; font-weight: 600; }
 .account-profile-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; }
-.account-profile-details > div { padding: 10px 12px; border-radius: 10px; background: rgb(255 255 255 / 0.04); border: 1px solid var(--border); }
+.account-profile-details > div { padding: 10px 12px; border-radius: 10px; background: rgb(255 255 255 / 0.04); border: 0; }
 .account-profile-details dt { font-size: 0.68rem; font-weight: 750; letter-spacing: 0.1em; color: var(--muted); }
 .account-profile-details dd { margin: 3px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .account-profile-actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -284,8 +284,8 @@ button.vc-main { cursor: pointer; }
 /* Notification bell */
 .bell { position: relative; }
 .bell .hdr-tool { position: relative; }
-.bell-dot { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a5f; border: 2px solid #181818; box-sizing: content-box; }
-.bell-panel { position: absolute; z-index: 60; top: calc(100% + 10px); right: -8px; width: min(360px, calc(100vw - 28px)); max-height: min(440px, calc(100vh - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--surface-solid, var(--surface)); color: var(--text); box-shadow: var(--shadow-lg); animation: fade 0.15s ease both; }
+.bell-dot { position: absolute; top: 6px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #ff5a5f; border: 2px solid var(--bg-solid, #141211); box-sizing: content-box; }
+.bell-panel { position: absolute; z-index: 60; top: calc(100% + 10px); right: 0; width: min(360px, calc(100vw - 28px)); max-height: min(440px, calc(100vh - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; border: 1px solid var(--depth-edge-strong, var(--glass-border)); background: var(--glass-strong, var(--surface-solid)); color: var(--text); box-shadow: var(--shadow-lg); animation: fade 0.15s ease both; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
 .bell-head strong { font-size: 0.95rem; }
 .bell-list { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
@@ -361,8 +361,9 @@ button.vc-main { cursor: pointer; }
 
 /* Saved accounts on the Accounts page */
 .account-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.account-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: rgb(255 255 255 / 0.03); }
-.account-list li.on { border-color: rgb(var(--accent-rgb) / 0.5); background: var(--accent-soft); }
+.account-list li { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border: 0; border-radius: 12px; background: rgb(255 255 255 / 0.035); transition: background-color 160ms var(--ease); }
+.account-list li:hover { background: rgb(255 255 255 / 0.065); }
+.account-list li.on { background: var(--accent-soft); }
 .account-list-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .account-list-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-list .btn { flex: none; }
@@ -372,11 +373,94 @@ button.vc-main { cursor: pointer; }
 .skin-model-value { margin: 4px 0 0; font-weight: 650; }
 .cape-field { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 16px; }
 .cape-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.cape-option { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: rgb(255 255 255 / 0.03); color: var(--text); text-align: left; cursor: pointer; transition: border-color var(--fast), background var(--fast); }
-.cape-option:hover { border-color: var(--border-strong); }
-.cape-option-on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.45); }
-.cape-option-name { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; font-weight: 650; }
+.cape-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--depth-edge, var(--border));
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 160ms var(--ease);
+}
+.cape-option:hover {
+  border-color: var(--depth-edge-hover, var(--border-strong));
+  background: rgb(255 255 255 / 0.07);
+  transform: translateY(-1px);
+}
+.cape-option:active { transform: translateY(0); }
+.cape-option-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.cape-option .cape-art {
+  width: 44px;
+  height: 56px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.cape-art-crop {
+  display: block;
+  width: 30px;
+  height: 48px;
+  aspect-ratio: 10 / 16;
+  background-size: 640% 200%;
+  background-position: 1.85185% 6.25%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  border-radius: 3px;
+}
+.cape-art-off { color: var(--muted); }
+.cape-art-off svg { width: 18px; height: 18px; }
+.cape-option-name { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 0.86rem; font-weight: 650; }
 .cape-options .badge { font-size: 0.62rem; }
+
+/* Minecraft hurt damage flash & knockback shake animation on .skin-center */
+@keyframes skin-click-pop-a {
+  0% { transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg); }
+  14% { transform: translate3d(-5px, -5px, -2px) rotateZ(-6.5deg) rotateY(-10deg) scale(1.03); }
+  30% { transform: translate3d(6px, -2px, 0) rotateZ(5.5deg) rotateY(9deg); }
+  48% { transform: translate3d(-4px, 1px, 0) rotateZ(-4deg) rotateY(-6deg); }
+  66% { transform: translate3d(3px, 0, 0) rotateZ(2.5deg) rotateY(4deg); }
+  84% { transform: translate3d(-1.5px, 0, 0) rotateZ(-1deg) rotateY(-2deg); }
+  100% { transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg); }
+}
+@keyframes skin-click-pop-b {
+  0% { transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg); }
+  14% { transform: translate3d(5px, -5px, -2px) rotateZ(6.5deg) rotateY(10deg) scale(1.03); }
+  30% { transform: translate3d(-6px, -2px, 0) rotateZ(-5.5deg) rotateY(-9deg); }
+  48% { transform: translate3d(4px, 1px, 0) rotateZ(4deg) rotateY(6deg); }
+  66% { transform: translate3d(-3px, 0, 0) rotateZ(-2.5deg) rotateY(-4deg); }
+  84% { transform: translate3d(1.5px, 0, 0) rotateZ(1deg) rotateY(2deg); }
+  100% { transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg); }
+}
+@keyframes skin-hurt-tint {
+  0%, 55% { filter: sepia(0.92) hue-rotate(-38deg) saturate(4.4) brightness(1.08); }
+  100% { filter: sepia(0.35) hue-rotate(-24deg) saturate(2) brightness(1.02); }
+}
+.skin-center-pop-a { animation: skin-click-pop-a 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.skin-center-pop-b { animation: skin-click-pop-b 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.skin-center.is-damaged .skin-face,
+.skin-center.is-damaged .skin-cape {
+  animation: skin-hurt-tint 500ms ease-out both;
+}
+:root[data-reduce-motion="true"] .skin-center-pop-a,
+:root[data-reduce-motion="true"] .skin-center-pop-b { animation: none; }
+:root[data-reduce-motion="true"] .skin-center.is-damaged .skin-face,
+:root[data-reduce-motion="true"] .skin-center.is-damaged .skin-cape {
+  animation: none;
+  filter: sepia(0.8) hue-rotate(-36deg) saturate(3.2) brightness(1.04) !important;
+}
 
 /* The cape is a thin 3D box hanging from the shoulders: six textured faces, so
    it keeps its edge when the figure turns instead of looking like paper. */
@@ -386,8 +470,8 @@ button.vc-main { cursor: pointer; }
 .skin-cape { position: absolute; display: block; image-rendering: pixelated; background-repeat: no-repeat; backface-visibility: visible; }
 .skin-cape .skin-shade { position: absolute; inset: 0; }
 @keyframes cape-sway {
-  from { transform: rotateX(-2.5deg) rotateZ(-1deg); }
-  to { transform: rotateX(3deg) rotateZ(1.2deg); }
+  from { transform: rotateX(-4deg) rotateZ(-0.8deg); }
+  to { transform: rotateX(-10deg) rotateZ(1deg); }
 }
 :root[data-reduce-motion="true"] .skin-cape-sway { animation: none; }
 

@@ -1,7 +1,17 @@
 import type { PageId } from "../components/Navigation";
 import { AccountPanel } from "../components/AccountPanel";
 import { CharacterPreview } from "../components/CharacterPreview";
-import { CheckIcon, PlayArrowIcon, PlusIcon, RefreshArrowIcon, ShieldIcon, SparkIcon, UserIcon, WarningIcon } from "../components/Icons";
+import {
+  CheckIcon,
+  ClockIcon,
+  PlayArrowIcon,
+  PlusIcon,
+  RefreshArrowIcon,
+  ShieldIcon,
+  SparkIcon,
+  UserIcon,
+  WarningIcon,
+} from "../components/Icons";
 import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
 import { api } from "../api/client";
@@ -9,6 +19,7 @@ import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
 import { useState, type FormEvent } from "react";
 import { formatUuid } from "../core/auth";
+import { formatPlaytime, summarizePlaytime } from "../core/instances";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 
 /**
@@ -353,6 +364,8 @@ export function AccountsPage({
   // Keep a stable reference so TypeScript can narrow the discriminated union.
   const accountState = data.account.state;
   const signedIn = accountState.phase === "signedIn";
+  const instances = data.instances.status === "ready" ? data.instances.data : [];
+  const playtime = summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null);
 
   return (
     <div className="page accounts-page">
@@ -395,6 +408,23 @@ export function AccountsPage({
         </div>
 
         <aside className="accounts-side" aria-label="Account information">
+          <Card title="Playtime overview" icon={<ClockIcon />} description="Tracked across every instance on this PC.">
+            <dl className="account-details">
+              <div>
+                <dt>Total playtime</dt>
+                <dd>{formatPlaytime(playtime.totalMs)}</dd>
+              </div>
+              <div>
+                <dt>Sessions launched</dt>
+                <dd>{playtime.totalSessions}</dd>
+              </div>
+              <div>
+                <dt>Active instances</dt>
+                <dd>{playtime.activeInstances}</dd>
+              </div>
+            </dl>
+          </Card>
+
           <Card title="Offline play" icon={<UserIcon />}>
             <p className="muted small">Play singleplayer or offline-mode servers with any name, no account needed.</p>
             <button type="button" className="btn" onClick={() => onNavigate("versions")}>

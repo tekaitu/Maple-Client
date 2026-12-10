@@ -145,12 +145,12 @@ const CAPE_FACES: Array<{
   w: number;
   h: number;
 }> = [
-  { name: "front", u: 1, v: 1, w: CAPE_W, h: CAPE_H },
-  { name: "back", u: 12, v: 1, w: CAPE_W, h: CAPE_H },
+  { name: "front", u: 12, v: 1, w: CAPE_W, h: CAPE_H },
+  { name: "back", u: 1, v: 1, w: CAPE_W, h: CAPE_H },
   { name: "right", u: 0, v: 1, w: CAPE_D, h: CAPE_H },
   { name: "left", u: 11, v: 1, w: CAPE_D, h: CAPE_H },
   { name: "top", u: 1, v: 0, w: CAPE_W, h: CAPE_D },
-  { name: "bottom", u: 1, v: 17, w: CAPE_W, h: CAPE_D },
+  { name: "bottom", u: 11, v: 0, w: CAPE_W, h: CAPE_D },
 ];
 
 function Cape({ texture, s }: { texture: string; s: number }) {
@@ -191,7 +191,7 @@ function Cape({ texture, s }: { texture: string; s: number }) {
   return (
     <span
       className="skin-cape-anchor"
-      style={{ transform: `translate3d(${(-CAPE_W * s) / 2}px, ${-8 * s}px, ${-3.6 * s}px)` }}
+      style={{ transform: `translate3d(${(-CAPE_W * s) / 2}px, ${-7.8 * s}px, ${-2.75 * s}px)` }}
     >
       <span className="skin-cape-sway">
         <span className="skin-cape-box" style={{ width: CAPE_W * s, height: CAPE_H * s }}>
@@ -244,13 +244,18 @@ export function SkinFigure({
   className?: string;
 }) {
   const [yaw, setYaw] = useState<number | null>(null);
+  const [popSeq, setPopSeq] = useState(0);
+  const [damaged, setDamaged] = useState(false);
   const drag = useRef<{ x: number; angle: number; lastX: number; lastT: number; velocity: number } | null>(null);
+  const downPos = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const inertia = useRef<number | null>(null);
+  const hitTimer = useRef<number | null>(null);
 
   useEffect(() => setYaw(null), [view, resetToken, skin]);
   useEffect(
     () => () => {
       if (inertia.current !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(inertia.current);
+      if (hitTimer.current !== null) window.clearTimeout(hitTimer.current);
     },
     [],
   );
@@ -262,9 +267,20 @@ export function SkinFigure({
     inertia.current = null;
   };
 
+  const triggerHit = () => {
+    setPopSeq((count) => count + 1);
+    setDamaged(true);
+    if (hitTimer.current !== null) window.clearTimeout(hitTimer.current);
+    hitTimer.current = window.setTimeout(() => {
+      hitTimer.current = null;
+      setDamaged(false);
+    }, 520);
+  };
+
   const baseAngle = view === "spin" ? PRESET_ANGLE.front : PRESET_ANGLE[view];
 
   const onDown = (e: PointerEvent<HTMLSpanElement>) => {
+    downPos.current = { x: e.clientX, y: e.clientY, moved: false };
     if (!draggable) return;
     stopInertia();
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -273,6 +289,11 @@ export function SkinFigure({
   const onMove = (e: PointerEvent<HTMLSpanElement>) => {
     const d = drag.current;
     if (!d) return;
+    if (downPos.current && !downPos.current.moved) {
+      const dx = Number.isFinite(e.clientX) && Number.isFinite(downPos.current.x) ? e.clientX - downPos.current.x : 0;
+      const dy = Number.isFinite(e.clientY) && Number.isFinite(downPos.current.y) ? e.clientY - downPos.current.y : 0;
+      if (Math.hypot(dx, dy) > 4) downPos.current.moved = true;
+    }
     const now = performance.now();
     const dt = Math.max(1, now - d.lastT);
     d.velocity = ((e.clientX - d.lastX) / dt) * 0.9;
@@ -280,9 +301,17 @@ export function SkinFigure({
     d.lastT = now;
     setYaw(d.angle + (e.clientX - d.x) * 0.9);
   };
-  const onUp = () => {
+  const finishPointer = (e: PointerEvent<HTMLSpanElement>, allowHit: boolean) => {
+    const start = downPos.current;
+    downPos.current = null;
+    const dx = start && Number.isFinite(e.clientX) && Number.isFinite(start.x) ? e.clientX - start.x : 0;
+    const dy = start && Number.isFinite(e.clientY) && Number.isFinite(start.y) ? e.clientY - start.y : 0;
+    const moved = Boolean(start?.moved || Math.hypot(dx, dy) > 4);
     const d = drag.current;
     drag.current = null;
+    if (allowHit && !moved) {
+      triggerHit();
+    }
     if (!d || typeof requestAnimationFrame !== "function") return;
     let velocity = d.velocity * 16;
     if (Math.abs(velocity) < 0.4) return;
@@ -294,10 +323,13 @@ export function SkinFigure({
     };
     inertia.current = requestAnimationFrame(step);
   };
+  const onUp = (e: PointerEvent<HTMLSpanElement>) => finishPointer(e, true);
+  const onCancel = (e: PointerEvent<HTMLSpanElement>) => finishPointer(e, false);
 
   const noMotion = reducedMotion();
   const spinning = (autoRotate || view === "spin") && yaw === null && !noMotion;
   const activePose: SkinPose = noMotion ? "still" : pose;
+  const popClass = popSeq > 0 ? `skin-center-pop skin-center-pop-${popSeq % 2 === 0 ? "a" : "b"}` : "";
 
   return (
     <span
@@ -315,7 +347,7 @@ export function SkinFigure({
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={onUp}
+      onPointerCancel={onCancel}
       onKeyDown={(e) => {
         if (!draggable) return;
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -326,6 +358,9 @@ export function SkinFigure({
         } else if (e.key === "Home" || e.key === "Escape") {
           stopInertia();
           setYaw(null);
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          triggerHit();
         }
       }}
       onDoubleClick={() => {
@@ -344,7 +379,7 @@ export function SkinFigure({
               }
         }
       >
-        <span className="skin-center">
+        <span className={`skin-center ${popClass} ${damaged ? "is-damaged" : ""}`.trim()}>
           {showGround && <StandingShadow s={scale} />}
           {limbGroups.map((group) => {
             const px = group.pivot.x * scale;

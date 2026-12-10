@@ -8,6 +8,7 @@ import { api } from "../src/api/client";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { resetAppearanceCache } from "../src/hooks/useAppearance";
 import { resetServerStatusCache } from "../src/hooks/useServerStatus";
+import * as serversCore from "../src/core/servers";
 import type { AuthStatus, DeviceCodeInfo, GameExit, GameProgress, GameStatus, InstanceView, InstallProgress, InstallResult } from "../src/api/types";
 import { appInfo, java17Raw, java21Raw, settingsState, systemInfo } from "./helpers/fixtures";
 
@@ -19,6 +20,7 @@ vi.mock("../src/api/client", () => ({
   installOptifine: vi.fn(),
   removeOptifine: vi.fn(),
     listInstanceViews: vi.fn(),
+    getPlaytimeStats: vi.fn(),
     saveInstance: vi.fn(),
     cloneInstance: vi.fn(),
     deleteInstance: vi.fn(),
@@ -63,6 +65,8 @@ vi.mock("../src/api/client", () => ({
     installShader: vi.fn(),
     inspectModFile: vi.fn(),
     installUploadedMod: vi.fn(),
+    inspectMrpack: vi.fn(),
+    installMrpack: vi.fn(),
     searchResourcePacks: vi.fn(),
     resourcePackDetails: vi.fn(),
     installResourcePack: vi.fn(),
@@ -249,6 +253,13 @@ beforeEach(() => {
   mocked.listMods.mockResolvedValue([]);
   mocked.listInstances.mockResolvedValue([]);
   mocked.listInstanceViews.mockResolvedValue([]);
+  mocked.getPlaytimeStats.mockResolvedValue({
+    totalMs: 0,
+    totalSessions: 0,
+    activeInstances: 0,
+    playedInstances: 0,
+    archivedMs: 0,
+  });
   mocked.saveInstance.mockResolvedValue({} as never);
   mocked.deleteInstance.mockResolvedValue(undefined);
   mocked.cloneInstance.mockResolvedValue({} as never);
@@ -388,6 +399,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   resetNotifications();
+  vi.restoreAllMocks();
   vi.resetAllMocks();
   delete document.documentElement.dataset.reduceMotion;
 });
@@ -510,45 +522,78 @@ describe("Home", () => {
     await settled();
   });
 
-  it("lists Vanguards as a partner with the address its listing publishes", async () => {
+  it("shows an empty partnered servers state until backend feed is linked", async () => {
     render(<App />);
     goTo("Servers");
     expect(await screen.findByRole("heading", { level: 1, name: "Servers" })).toBeTruthy();
-    const card = screen.getByRole("article", { name: "Vanguards" });
-    expect(within(card).getByRole("heading", { level: 2, name: "Vanguards" })).toBeTruthy();
-    expect(within(card).getByText("vanguards.ggwp.cc")).toBeTruthy();
-    expect(within(card).getByText("Partnered")).toBeTruthy();
-    // The mocked ping said the server did not answer: it is offline, and no counts are shown.
-    expect(await within(card).findByText("Offline")).toBeTruthy();
-    expect(within(card).queryByText(/\d+ players/)).toBeNull();
+    expect(await screen.findByText("No partnered servers yet")).toBeTruthy();
+    expect(screen.queryByRole("article")).toBeNull();
     await settled();
   });
 
   it("shows the real player count only when the server answered with one", async () => {
+    vi.spyOn(serversCore, "visibleServers").mockReturnValue([
+      {
+        id: "partner-test",
+        name: "Maple Arena",
+        address: "play.maple-test.example",
+        description: "Test partner server",
+        banner: null,
+        icon: null,
+        version: "1.21.11",
+        software: "Paper",
+        region: "NA",
+        language: "EN",
+        tags: ["Survival"],
+        featured: true,
+        visible: true,
+        displayOrder: 0,
+        source: "https://mapleclient.net",
+      },
+    ]);
     mocked.serverStatus.mockResolvedValue({
-      address: "vanguards.ggwp.cc",
+      address: "play.maple-test.example",
       online: true,
       latencyMs: 32,
       version: "Paper 1.21.11",
       playersOnline: 412,
       playersMax: 1000,
-      motd: "Vanguards SMP",
+      motd: "Maple Arena",
       icon: null,
       error: null,
     });
     render(<App />);
     goTo("Servers");
-    const card = screen.getByRole("article", { name: "Vanguards" });
+    const card = screen.getByRole("article", { name: "Maple Arena" });
     expect(await within(card).findByText(/412 \/ 1,000 players/)).toBeTruthy();
     expect(within(card).getByText("Online")).toBeTruthy();
     await settled();
   });
 
   it("says the status is unavailable instead of inventing one outside the desktop app", async () => {
+    vi.spyOn(serversCore, "visibleServers").mockReturnValue([
+      {
+        id: "partner-test",
+        name: "Maple Arena",
+        address: "play.maple-test.example",
+        description: "Test partner server",
+        banner: null,
+        icon: null,
+        version: "1.21.11",
+        software: "Paper",
+        region: "NA",
+        language: "EN",
+        tags: ["Survival"],
+        featured: true,
+        visible: true,
+        displayOrder: 0,
+        source: "https://mapleclient.net",
+      },
+    ]);
     mocked.serverStatus.mockRejectedValue(new Error("Only in the desktop app."));
     render(<App />);
     goTo("Servers");
-    const card = screen.getByRole("article", { name: "Vanguards" });
+    const card = screen.getByRole("article", { name: "Maple Arena" });
     expect(await within(card).findByText("Status unavailable")).toBeTruthy();
     expect(within(card).queryByText(/\d+ players/)).toBeNull();
     await settled();
@@ -1600,7 +1645,7 @@ describe("Library", () => {
     const dialog = await screen.findByRole("dialog", { name: "Create instance" });
     // Step one: the four ways to start, with only Custom setup available.
     expect(within(dialog).getByText("Start from a mod or modpack")).toBeTruthy();
-    expect(within(dialog).getAllByText("Not in this build").length).toBe(3);
+    expect(within(dialog).getAllByText("Not in this build").length).toBe(2);
     fireEvent.click(within(dialog).getByRole("button", { name: /Custom setup/ }));
     // Step two: the real configuration is written through the backend.
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Survival" } });
@@ -1616,6 +1661,47 @@ describe("Library", () => {
       loader: "fabric",
       loaderVersion: "0.17.0",
     });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create instance" })).toBeNull());
+  });
+
+  it("inspects and imports a .mrpack modpack from Create instance", async () => {
+    const created = instanceView({ id: "pack-1", name: "Fabulously Optimized", minecraft: "1.21.11" });
+    mocked.listInstanceViews.mockResolvedValue([]);
+    mocked.inspectMrpack.mockResolvedValue({
+      fileName: "fabulously.mrpack",
+      size: 1024,
+      installable: true,
+      name: "Fabulously Optimized",
+      versionId: "6.0.0",
+      summary: "Performance and graphics pack",
+      minecraft: "1.21.11",
+      loader: "fabric",
+      loaderVersion: "0.17.0",
+      modCount: 24,
+      fileCount: 24,
+      overrideCount: 4,
+      downloadBytes: 1_500_000,
+      unsupportedLoader: null,
+      problems: [],
+    });
+    mocked.installMrpack.mockResolvedValue({
+      instance: created,
+      installedFiles: 24,
+      overrideFiles: 4,
+    });
+    render(<App />);
+    await settled();
+    goTo("Library");
+    fireEvent.click(await screen.findByRole("button", { name: "Create instance" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create instance" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Upload a modpack/ }));
+    const fileInput = within(dialog).getByLabelText("Modpack archive (.mrpack)") as HTMLInputElement;
+    const packFile = new File(["PK\x03\x04"], "fabulously.mrpack", { type: "application/x-modrinth-modpack+zip" });
+    fireEvent.change(fileInput, { target: { files: [packFile] } });
+    await within(dialog).findByText("Fabric 0.17.0");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Install modpack" }));
+    await waitFor(() => expect(mocked.installMrpack).toHaveBeenCalledTimes(1));
+    expect(mocked.installMrpack.mock.calls[0][0]).toBe("fabulously.mrpack");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create instance" })).toBeNull());
   });
 });
@@ -2662,6 +2748,132 @@ describe("Maple Core settings and unified Maple account", () => {
     await settled();
     // Sidebar Maple+ button stays shown because authoritative entitlement is false.
     expect(screen.getByRole("button", { name: "Maple+" })).toBeTruthy();
+  });
+
+  it("updates Discord Rich Presence dynamically across launch, skin update, instance switch, game close, and unmount", async () => {
+    const smp = instanceView({ id: "inst-smp", name: "My Custom SMP", minecraft: "1.21.11", loader: "fabric" });
+    const pvp = instanceView({ id: "inst-pvp", name: "Arena PvP", minecraft: "1.21.11", loader: "fabric" });
+    mocked.authStatus.mockResolvedValue(
+      authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve, accounts: [steve], activeId: steve.id }),
+    );
+    mocked.listInstanceViews.mockResolvedValue([smp, pvp]);
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "accepted" }));
+    mocked.playerAppearance
+      .mockResolvedValueOnce(appearance({ skinHash: "aaa111bbb222" }))
+      .mockResolvedValue(appearance({ skinHash: "ccc333ddd444" }));
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "latest.log" });
+
+    window.localStorage.setItem("unlimited.instance", smp.id);
+    window.localStorage.setItem("unlimited.onboarded", "true");
+
+    const { unmount } = render(<App />);
+    await loaded();
+    await waitFor(() => expect((playButton() as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(playButton());
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Instance: My Custom SMP",
+          largeImage: `https://crafthead.net/helm/${steve.id}/256.png?v=aaa111bbb222`,
+          largeText: "Playing as Steve",
+          smallImage: "cirrus_logo",
+          smallText: "Maple Client",
+          inGame: true,
+        }),
+      ),
+    );
+
+    // Refreshing the account skin updates the Discord skin head URL cleanly.
+    await goToAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh skin" }));
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Instance: My Custom SMP",
+          largeImage: `https://crafthead.net/helm/${steve.id}/256.png?v=ccc333ddd444`,
+          smallImage: "cirrus_logo",
+        }),
+      ),
+    );
+
+    // Closing Minecraft resets presence back to the launcher state.
+    await act(async () => {
+      gameExitHandler?.({ code: 0, logPath: "latest.log", stopped: false, crash: null });
+    });
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          state: "Maple Client launcher",
+          largeImage: "cirrus_logo",
+          inGame: false,
+        }),
+      ),
+    );
+
+    // Switching to another custom instance and launching updates the Instance line.
+    goTo("Versions");
+    const railPacks = await waitFor(() => {
+      const el = document.querySelector(".vx-packs") as HTMLElement | null;
+      if (!el) throw new Error("Missing .vx-packs");
+      return el;
+    });
+    fireEvent.click(within(railPacks).getByRole("button", { name: /Arena PvP/ }));
+    const railPlay = within(document.querySelector(".vx-rail-actions") as HTMLElement).getByRole("button", { name: "Play" });
+    await waitFor(() => expect((railPlay as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(railPlay);
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Instance: Arena PvP",
+          smallImage: "cirrus_logo",
+          inGame: true,
+        }),
+      ),
+    );
+
+    unmount();
+    expect(mocked.discordClearPresence).toHaveBeenCalled();
+  });
+
+  it("falls back to Maple logo and stays usable when skin lookup or Discord IPC fails", async () => {
+    const smp = instanceView({ id: "inst-fallback", name: "Vanilla Chill", minecraft: "1.21.11", loader: "vanilla" });
+    mocked.authStatus.mockResolvedValue(
+      authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: { ...steve, id: "invalid" }, accounts: [steve], activeId: steve.id }),
+    );
+    mocked.listInstanceViews.mockResolvedValue([smp]);
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: null }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "accepted" }));
+    mocked.playerAppearance.mockRejectedValue(new Error("Skin server offline"));
+    mocked.discordSetPresence.mockRejectedValue(new Error("Discord IPC not available"));
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "latest.log" });
+
+    window.localStorage.setItem("unlimited.instance", smp.id);
+    window.localStorage.setItem("unlimited.onboarded", "true");
+
+    render(<App />);
+    await loaded();
+    await waitFor(() => expect((playButton() as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(playButton());
+    await waitFor(() =>
+      expect(mocked.discordSetPresence).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: "Playing as Steve",
+          state: "Instance: Vanilla Chill",
+          largeImage: "cirrus_logo",
+          smallImage: "cirrus_logo",
+          smallText: "Maple Client",
+          inGame: true,
+        }),
+      ),
+    );
+    // Game still reaches running state despite Discord RPC error.
+    expect(await screen.findByRole("button", { name: "Stop Minecraft" })).toBeTruthy();
   });
 });
 

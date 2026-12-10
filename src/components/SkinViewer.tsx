@@ -239,7 +239,9 @@ export function SkinViewer({
         </div>
       </div>
 
-      <p className="skin-viewer-hint small">Drag to turn · scroll to zoom · arrow keys turn · Home resets</p>
+      <p className="skin-viewer-hint small">
+        Drag to turn · click to animate · scroll to zoom · arrow keys turn · Home resets
+      </p>
     </div>
   );
 }

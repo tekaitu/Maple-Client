@@ -13,6 +13,7 @@ pub mod maple_auth;
 pub mod migration;
 pub mod mod_upload;
 pub mod mods;
+pub mod mrpack;
 pub mod optifine;
 pub mod packs;
 pub mod perf_pack;
@@ -969,16 +970,24 @@ fn save_instance(app: AppHandle, config: instance::InstanceConfig) -> Result<ins
             let _ = std::fs::write(backup, text);
         }
     }
-    // Editing the other settings must not drop an installed OptiFine.
+    // Editing the other settings must not drop an installed OptiFine or recorded playtime.
     let mut config = config;
-    if config.optifine.is_none() {
-        if let Some(previous) = &existing {
+    if let Some(previous) = &existing {
+        if config.optifine.is_none() {
             config.optifine = previous.optifine.clone();
         }
+        config.play_time_ms = config.play_time_ms.max(previous.play_time_ms);
+        config.launch_count = config.launch_count.max(previous.launch_count);
     }
     let saved = instance::upsert(&root, config)?;
     let info = game::installed_infos(&root).into_iter().find(|i| i.profile_id == saved.id);
     Ok(instance::view(&root, &saved, info.as_ref()))
+}
+
+#[tauri::command]
+fn get_playtime_stats(app: AppHandle) -> Result<instance::PlaytimeStats, String> {
+    let (root, _) = game_root(&app)?;
+    Ok(instance::playtime_stats(&root))
 }
 
 #[tauri::command]
@@ -1085,12 +1094,20 @@ fn remove_skin(app: AppHandle, id: String) -> Result<(), String> {
 
 /// Uploads a library skin to the signed-in Minecraft account.
 #[tauri::command]
-async fn apply_skin(app: AppHandle, auth: State<'_, AuthState>, id: String) -> Result<(), String> {
-    let token = auth
+async fn apply_skin(
+    app: AppHandle,
+    auth: State<'_, AuthState>,
+    cache: State<'_, AppearanceCache>,
+    id: String,
+) -> Result<(), String> {
+    let (token, profile_id, profile_name) = auth
         .session
         .lock()
         .ok()
-        .and_then(|s| s.as_ref().map(|s| s.mc_token.clone()))
+        .and_then(|s| {
+            s.as_ref()
+                .map(|s| (s.mc_token.clone(), s.profile.id.clone(), s.profile.name.clone()))
+        })
         .ok_or("Sign in with Microsoft first. Offline players have no account to change.")?;
     let (root, _) = game_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -1099,7 +1116,12 @@ async fn apply_skin(app: AppHandle, auth: State<'_, AuthState>, id: String) -> R
         skins::apply(&client, &skins::Endpoints::production(), &token, &stored.model, &png)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    if let Ok(mut map) = cache.0.lock() {
+        map.remove(&profile_id.trim().to_ascii_lowercase());
+        map.remove(&profile_name.trim().to_ascii_lowercase());
+    }
+    Ok(())
 }
 
 /// Remembered appearances, so opening the account menu, the Accounts page and
@@ -1559,6 +1581,7 @@ async fn launch_game(
         let _ = writeln!(head, "----------------------------------------");
     }
     let started_at = std::time::SystemTime::now();
+    let launch_clock = std::time::Instant::now();
     let token = player.access_token.clone();
     let instance_dir = spec.cwd.clone();
     state.stopped.store(false, Ordering::SeqCst);
@@ -1620,11 +1643,13 @@ async fn launch_game(
         instance::touch(&root, &cfg.id, now);
     }
 
-    // Report when the game closes and shut down the loopback bridge.
+    // Report when the game closes, record playtime, and shut down the loopback bridge.
     let handle = app.clone();
     let slot = state.child.clone();
     let stopped = state.stopped.clone();
     let log_text = log_path.display().to_string();
+    let stats_root = root.clone();
+    let played_id = instance_cfg.as_ref().map(|c| c.id.clone());
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_millis(700));
         let finished = match slot.lock() {
@@ -1645,6 +1670,8 @@ async fn launch_game(
             if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
                 bs.stop_active();
             }
+            let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
+            instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
             let was_stopped = stopped.load(Ordering::SeqCst);
             let crash = (!was_stopped && code != Some(0)).then(|| {
                 crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
@@ -1737,6 +1764,9 @@ fn open_instance_folder(app: AppHandle, id: String) -> Result<(), String> {
 
 #[tauri::command]
 fn quit_app(app: AppHandle) {
+    if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
+        discord_state.clear();
+    }
     app.exit(0);
 }
 
@@ -1948,6 +1978,33 @@ async fn install_uploaded_mod(
     .map_err(|e| format!("The install stopped unexpectedly: {e}"))
 }
 
+// ------------------------------------------------------- .mrpack modpacks
+
+/// Inspects a chosen `.mrpack` modpack archive before anything is downloaded or written.
+#[tauri::command]
+fn inspect_mrpack(file_name: String, data_base64: String) -> Result<mrpack::MrpackInspection, String> {
+    let bytes = base64::decode(&data_base64)?;
+    Ok(mrpack::inspect(&file_name, &bytes))
+}
+
+/// Installs a `.mrpack` modpack into its own new instance folder, verifying every file hash.
+#[tauri::command]
+async fn install_mrpack(
+    app: AppHandle,
+    file_name: String,
+    data_base64: String,
+    name: Option<String>,
+    icon: Option<u8>,
+) -> Result<mrpack::MrpackInstallResult, String> {
+    let (root, _) = game_root(&app)?;
+    let bytes = base64::decode(&data_base64)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        mrpack::install(&root, &file_name, &bytes, name.as_deref(), icon)
+    })
+    .await
+    .map_err(|e| format!("Modpack installation stopped unexpectedly: {e}"))?
+}
+
 // ---------------------------------------------------------- texture packs
 
 /// The instance of `version` (any loader) and its `resourcepacks` folder.
@@ -2064,12 +2121,32 @@ fn remove_resource_pack(
 #[tauri::command]
 async fn discord_set_presence(
     state: State<'_, discord::DiscordState>,
+    auth: State<'_, AuthState>,
+    cache: State<'_, AppearanceCache>,
     presence: discord::Presence,
 ) -> Result<String, String> {
     let Some(app_id) = discord::builtin_app_id() else {
         return Ok("notConfigured".to_string());
     };
-    let shown = state.set(app_id, &presence)?;
+    let account = auth
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|x| (x.profile.id.clone(), x.profile.name.clone())));
+    let cached_skin_hash = account.as_ref().and_then(|(id, name)| {
+        cache.0.lock().ok().and_then(|map| {
+            map.get(&id.trim().to_ascii_lowercase())
+                .or_else(|| map.get(&name.trim().to_ascii_lowercase()))
+                .and_then(|(_, appearance)| appearance.skin_hash.clone())
+        })
+    });
+    let resolved = discord::normalize_presence(
+        &presence,
+        account.as_ref().map(|(id, _)| id.as_str()),
+        account.as_ref().map(|(_, name)| name.as_str()),
+        cached_skin_hash.as_deref(),
+    );
+    let shown = state.set(app_id, &resolved)?;
     Ok(if shown { "shown".to_string() } else { "discordClosed".to_string() })
 }
 
@@ -2499,6 +2576,7 @@ pub fn run() {
             list_instance_views,
             instance_contents,
             save_instance,
+            get_playtime_stats,
             clone_instance,
             delete_instance,
             repair_instance,
@@ -2549,6 +2627,8 @@ pub fn run() {
             install_shader,
             inspect_mod_file,
             install_uploaded_mod,
+            inspect_mrpack,
+            install_mrpack,
             search_resource_packs,
             resource_pack_details,
             install_resource_pack,
@@ -2556,8 +2636,15 @@ pub fn run() {
             set_resource_pack_enabled,
             remove_resource_pack
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Maple Client");
+        .build(tauri::generate_context!())
+        .expect("error while building Maple Client")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(discord_state) = app_handle.try_state::<discord::DiscordState>() {
+                    discord_state.clear();
+                }
+            }
+        });
 }
 
 #[cfg(test)]

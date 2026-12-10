@@ -496,14 +496,16 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.04);
   box-shadow: none;
+  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
 }
-.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.08); }
+.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.09); transform: translateY(-1px); }
 .quick-recent.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.14); }
 .ic {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   background: var(--surface-solid);
   box-shadow: none;
+  transition: border-color 180ms var(--ease), transform 180ms var(--ease), background-color 180ms var(--ease);
 }
 .ic:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); }
 .ic-selected { border-color: var(--accent); box-shadow: none; }
@@ -512,16 +514,18 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   box-shadow: none;
+  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
 }
-.vc:hover { border-color: var(--depth-edge-hover); box-shadow: none; }
+.vc:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); box-shadow: none; }
 .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
 .sv-card {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   background: rgba(255, 255, 255, 0.035);
   box-shadow: var(--shadow);
+  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
 }
-.sv-card:hover { border-color: var(--depth-edge-hover); }
+.sv-card:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); }
 .sv-status { border: 0; background: rgba(0, 0, 0, 0.22); border-radius: 12px; box-shadow: none; }
 .sv-address { border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.045); box-shadow: none; }
 .sv-address:hover { border-color: transparent; background: rgb(var(--accent-rgb) / 0.12); color: var(--text); box-shadow: none; }
@@ -564,10 +568,13 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .character-note { border: 0; box-shadow: none; }
 .account-list li {
   border: 0;
-  border-top: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
   box-shadow: none;
+  transition: background-color 160ms var(--ease);
 }
-.account-list li:first-child { border-top: 0; }
+.account-list li:hover { background: rgba(255, 255, 255, 0.07); }
+.account-list li.on { background: rgb(var(--accent-rgb) / 0.14); }
 .cape-card { border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: none; }
 .cape-card.is-equipped { background: rgb(var(--accent-rgb) / 0.12); }
 .cape-option {
@@ -721,26 +728,32 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 .hdr-account {
   height: 40px;
-  padding: 0 12px 0 5px;
+  padding: 0 13px 0 6px;
   border: 1px solid var(--depth-edge);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.045);
   border-radius: 999px;
   corner-shape: round;
   box-shadow: none;
 }
 .hdr-account:hover,
 .hdr-account[aria-expanded="true"] {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   border-color: var(--depth-edge-hover);
 }
 .hdr-account-text small { color: var(--faint); font-size: 0.64rem; letter-spacing: 0.08em; }
-.hdr-account-text strong { font-size: 0.84rem; font-weight: 600; }
+.hdr-account-text strong { font-size: 0.85rem; font-weight: 600; }
 .hdr-win button { border-radius: 10px; }
-.hdr-tool { border: 1px solid var(--depth-edge); border-radius: 12px; box-shadow: none; }
+.hdr-tool {
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
 .hdr-tool:hover:not(:disabled),
 .hdr-tool.active {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: var(--depth-edge-hover);
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  box-shadow: none;
 }
 
 /* The play-mode switch reads as one small segmented control. */
@@ -748,12 +761,12 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  height: 34px;
+  height: 36px;
   padding: 3px;
   border: 1px solid var(--depth-edge);
   border-radius: 999px;
   corner-shape: round;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.045);
   box-shadow: none;
 }
 .mode-switch button {
@@ -1071,17 +1084,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .mode-switch button { color: var(--muted); }
 :root[data-theme="light"] .mode-switch button:hover { color: var(--text); background: rgba(74, 40, 22, 0.06); }
 :root[data-theme="light"] .mode-switch button.is-on { background: #fffaf6; color: #1d1410; }
-:root[data-theme="light"] #root .hdr-subscribe {
-  border-color: rgb(var(--accent-rgb) / 0.45);
-  background: rgb(var(--accent-rgb) / 0.09);
-  color: var(--accent-strong);
-}
-:root[data-theme="light"] #root .hdr-subscribe:hover,
-:root[data-theme="light"] #root .hdr-subscribe.is-plus {
-  border-color: var(--accent-strong);
-  background: rgb(var(--accent-rgb) / 0.16);
-  color: var(--text);
-}
 :root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(244, 237, 231, 0.72), rgba(244, 237, 231, 0)); }
 :root[data-theme="light"] #root .footbar .pill { color: var(--text-soft); }
 :root[data-theme="light"] #root .chip { background: rgba(74, 40, 22, 0.05); }
@@ -1102,22 +1104,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .welcome-card.is-on {
   background: rgb(var(--accent-rgb) / 0.1);
 }
-:root[data-play-mode="offline"] #root .hdr-subscribe {
-  border-color: var(--depth-edge-strong);
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text);
-}
-:root[data-play-mode="offline"] #root .hdr-subscribe:hover,
-:root[data-play-mode="offline"] #root .hdr-subscribe.is-plus {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--text);
-}
-:root[data-theme="light"][data-play-mode="offline"] #root .hdr-subscribe {
-  border-color: var(--depth-edge-strong);
-  background: rgba(255, 255, 255, 0.78);
-  color: var(--text);
-}
 :root[data-theme="light"] .sv-status,
 :root[data-theme="light"] .sv-address,
 :root[data-theme="light"] .stat,
@@ -1126,6 +1112,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .crash-fixes li,
 :root[data-theme="light"] .discord-status,
 :root[data-theme="light"] .settings-account-row,
+:root[data-theme="light"] .account-list li,
+:root[data-theme="light"] .account-profile-avatar,
+:root[data-theme="light"] .account-profile-details > div,
 :root[data-theme="light"] .cape-card,
 :root[data-theme="light"] .cape-option,
 :root[data-theme="light"] .quick-recent,
@@ -1133,31 +1122,27 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .character-empty {
   background: rgba(74, 40, 22, 0.045);
 }
+:root[data-theme="light"] .account-list li:hover { background: rgba(74, 40, 22, 0.08); }
+:root[data-theme="light"] .account-list li.on { background: rgb(var(--accent-rgb) / 0.14); }
 
 /* ---------------------------------------------------------------- control edges
-   Footer pills, header icon tools, and Create Instance image each carry a single
-   clean border—never an extra inset shadow on top of a border. */
+   Footer pills, Create Instance image, and Home identity each carry a single
+   clean border—never an extra inset shadow on top of a border. The bell stays
+   clean and layer-free without an enclosing box. */
 :root #root .footbar .pill.pill-button,
-:root #root .hdr-tool,
 :root #root .create-image,
 :root #root .home .home-identity {
   border: 1px solid var(--depth-edge);
   box-shadow: none;
 }
 
-/* The header tools sit beside the account pill and need a surface of their own. */
-:root #root .hdr-tool { background: rgba(255, 255, 255, 0.035); }
-
 :root #root .footbar .pill.pill-button:hover,
-:root #root .hdr-tool:hover:not(:disabled),
-:root #root .hdr-tool.active,
 :root #root .home .home-identity:hover {
   border-color: var(--depth-edge-hover);
   box-shadow: none;
 }
 
 :root #root .footbar .pill.pill-button:focus-visible,
-:root #root .hdr-tool:focus-visible,
 :root #root .sv-address:focus-visible,
 :root #root .home .home-identity:focus-visible {
   outline: 2px solid var(--depth-edge-accent);
@@ -1166,9 +1151,9 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 
 :root #root .footbar .pill.pill-button { border-color: var(--depth-edge-strong); }
-:root #root .hdr .hdr-tool { border-radius: 10px; }
-
-:root[data-theme="light"] #root .hdr-tool { background: rgba(255, 255, 255, 0.72); }
+:root[data-theme="light"] #root .hdr .hdr-tool { background: transparent; border: 0; }
+:root[data-theme="light"] #root .hdr .hdr-tool:hover:not(:disabled),
+:root[data-theme="light"] #root .hdr .hdr-tool.active { background: rgba(74, 40, 22, 0.08); }
 
 /* ---------------------------------------------------------------- widget fit
    The Versions rail is exactly as tall as its content, so on a short window its

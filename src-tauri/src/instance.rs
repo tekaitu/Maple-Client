@@ -16,6 +16,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const STORE_FILE: &str = "unlimited-instances.json";
+const PLAYTIME_FILE: &str = "unlimited-playtime.json";
 pub const MAX_INSTANCES: usize = 99;
 pub const MIN_MEMORY_MB: u32 = 512;
 pub const MAX_MEMORY_MB: u32 = 65536;
@@ -67,6 +68,12 @@ pub struct InstanceConfig {
     /// Milliseconds since 1970, 0 when never played.
     #[serde(default)]
     pub last_played: u64,
+    /// Total milliseconds played in this instance.
+    #[serde(default)]
+    pub play_time_ms: u64,
+    /// Number of launches recorded for this instance.
+    #[serde(default)]
+    pub launch_count: u64,
     /// The instance this one was cloned from, for the interface to explain.
     #[serde(default)]
     pub cloned_from: Option<String>,
@@ -92,12 +99,35 @@ pub struct InstanceView {
     pub custom_game_dir: bool,
     pub jvm_args: String,
     pub last_played: u64,
+    pub play_time_ms: u64,
+    pub launch_count: u64,
     pub mod_count: usize,
     /// Java major the Minecraft version asks for, when the install marker knows.
     pub java_major: Option<u32>,
     pub cloned_from: Option<String>,
     /// e.g. `1.8.9_HD_U_M5`, or `None` when the instance is plain Vanilla/Fabric.
     pub optifine: Option<String>,
+}
+
+/// Persisted playtime from deleted or unlinked sessions so overall hours never drop.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+struct PlaytimeArchive {
+    #[serde(default)]
+    archived_ms: u64,
+    #[serde(default)]
+    archived_sessions: u64,
+}
+
+/// Overall playtime summed across every active and archived instance.
+#[derive(Serialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaytimeStats {
+    pub total_ms: u64,
+    pub total_sessions: u64,
+    pub active_instances: usize,
+    pub played_instances: usize,
+    pub archived_ms: u64,
 }
 
 /// A mod or world the person would lose if the folder were deleted.
@@ -112,6 +142,10 @@ pub struct InstanceContents {
 
 pub fn store_path(root: &Path) -> PathBuf {
     root.join(STORE_FILE)
+}
+
+pub fn playtime_path(root: &Path) -> PathBuf {
+    root.join(PLAYTIME_FILE)
 }
 
 /// Instance ids are folder names, so they are checked instead of trusted.
@@ -178,6 +212,8 @@ pub fn default_for(info: &InstallInfo) -> InstanceConfig {
         game_dir: None,
         jvm_args: String::new(),
         last_played: 0,
+        play_time_ms: 0,
+        launch_count: 0,
         cloned_from: None,
         optifine: None,
     }
@@ -301,12 +337,66 @@ pub fn remove(root: &Path, id: &str) -> Result<(), String> {
     save(root, &list)
 }
 
-/// Remember when an instance was last started, and move it to the front.
+fn load_archive(root: &Path) -> PlaytimeArchive {
+    let Ok(text) = fs::read_to_string(playtime_path(root)) else {
+        return PlaytimeArchive::default();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn save_archive(root: &Path, archive: &PlaytimeArchive) {
+    if let Ok(text) = serde_json::to_string_pretty(archive) {
+        let _ = write_atomic(&playtime_path(root), &text);
+    }
+}
+
+/// Remember when an instance was last started, and increment its launch count.
 pub fn touch(root: &Path, id: &str, at: u64) {
     let mut list = load(root);
     if let Some(cfg) = list.iter_mut().find(|c| c.id == id) {
         cfg.last_played = at;
+        cfg.launch_count = cfg.launch_count.saturating_add(1);
         let _ = save(root, &list);
+    }
+}
+
+/// Add finished session duration to the instance (or the archive if it was removed).
+pub fn record_playtime(root: &Path, id: Option<&str>, elapsed_ms: u64) {
+    if elapsed_ms == 0 {
+        return;
+    }
+    if let Some(inst_id) = id {
+        let mut list = load(root);
+        if let Some(cfg) = list.iter_mut().find(|c| c.id == inst_id) {
+            cfg.play_time_ms = cfg.play_time_ms.saturating_add(elapsed_ms);
+            let _ = save(root, &list);
+            return;
+        }
+    }
+    let mut archive = load_archive(root);
+    archive.archived_ms = archive.archived_ms.saturating_add(elapsed_ms);
+    if id.is_none() {
+        archive.archived_sessions = archive.archived_sessions.saturating_add(1);
+    }
+    save_archive(root, &archive);
+}
+
+/// General playtime statistics across all current and archived instances.
+pub fn playtime_stats(root: &Path) -> PlaytimeStats {
+    let views = list(root);
+    let archive = load_archive(root);
+    let active_ms = views.iter().fold(0u64, |acc, v| acc.saturating_add(v.play_time_ms));
+    let active_sessions = views.iter().fold(0u64, |acc, v| acc.saturating_add(v.launch_count));
+    let played_instances = views
+        .iter()
+        .filter(|v| v.play_time_ms > 0 || v.launch_count > 0 || v.last_played > 0)
+        .count();
+    PlaytimeStats {
+        total_ms: active_ms.saturating_add(archive.archived_ms),
+        total_sessions: active_sessions.saturating_add(archive.archived_sessions),
+        active_instances: views.len(),
+        played_instances,
+        archived_ms: archive.archived_ms,
     }
 }
 
@@ -369,6 +459,8 @@ pub fn view(root: &Path, cfg: &InstanceConfig, info: Option<&InstallInfo>) -> In
         game_dir: dir.display().to_string(),
         jvm_args: cfg.jvm_args.clone(),
         last_played: cfg.last_played,
+        play_time_ms: cfg.play_time_ms,
+        launch_count: cfg.launch_count,
         mod_count: count_dir(&dir.join("mods"), Some("jar")),
         java_major: info.and_then(|i| i.java_major),
         cloned_from: cfg.cloned_from.clone(),
@@ -441,6 +533,8 @@ pub fn clone_instance(root: &Path, id: &str, name: &str, copy_data: bool) -> Res
         game_dir: None,
         jvm_args: source.jvm_args.clone(),
         last_played: 0,
+        play_time_ms: 0,
+        launch_count: 0,
         cloned_from: Some(source.id),
         optifine: source.optifine.clone(),
     };
@@ -449,7 +543,8 @@ pub fn clone_instance(root: &Path, id: &str, name: &str, copy_data: bool) -> Res
 }
 
 /// Delete an instance record, and its own folder when asked. Shared game files
-/// (libraries, assets, versions) are always left in place.
+/// (libraries, assets, versions) are always left in place, and recorded playtime
+/// is archived so total overall hours remain accurate.
 pub fn delete_instance(root: &Path, id: &str, delete_files: bool) -> Result<(), String> {
     let cfg = find(root, id).ok_or_else(|| "That instance no longer exists.".to_string())?;
     if delete_files {
@@ -464,6 +559,12 @@ pub fn delete_instance(root: &Path, id: &str, delete_files: bool) -> Result<(), 
         if inside {
             fs::remove_dir_all(&dir).map_err(|e| format!("Could not delete {}: {e}", dir.display()))?;
         }
+    }
+    if cfg.play_time_ms > 0 || cfg.launch_count > 0 {
+        let mut archive = load_archive(root);
+        archive.archived_ms = archive.archived_ms.saturating_add(cfg.play_time_ms);
+        archive.archived_sessions = archive.archived_sessions.saturating_add(cfg.launch_count);
+        save_archive(root, &archive);
     }
     remove(root, id)
 }
@@ -626,5 +727,36 @@ mod tests {
         let c = contents(&dir2);
         assert_eq!(c.worlds, 1);
         assert_eq!(c.mods, 1);
+    }
+
+    #[test]
+    fn playtime_aggregates_across_all_and_archived_instances() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let a = default_for(&info("1.21.11", Some("0.17.0")));
+        let b = default_for(&info("1.20.6", None));
+        upsert(root, a.clone()).unwrap();
+        upsert(root, b.clone()).unwrap();
+
+        touch(root, &a.id, 1_000);
+        record_playtime(root, Some(&a.id), 90_000);
+        touch(root, &b.id, 2_000);
+        record_playtime(root, Some(&b.id), 45_000);
+        touch(root, &b.id, 3_000);
+        record_playtime(root, Some(&b.id), 15_000);
+
+        let stats = playtime_stats(root);
+        assert_eq!(stats.total_ms, 150_000);
+        assert_eq!(stats.total_sessions, 3);
+        assert_eq!(stats.active_instances, 2);
+        assert_eq!(stats.played_instances, 2);
+        assert_eq!(stats.archived_ms, 0);
+
+        delete_instance(root, &a.id, false).unwrap();
+        let after_delete = playtime_stats(root);
+        assert_eq!(after_delete.total_ms, 150_000);
+        assert_eq!(after_delete.total_sessions, 3);
+        assert_eq!(after_delete.active_instances, 1);
+        assert_eq!(after_delete.archived_ms, 90_000);
     }
 }

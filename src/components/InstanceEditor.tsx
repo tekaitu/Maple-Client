@@ -4,6 +4,7 @@ import type { FabricLoaderOption, InstanceContents, InstanceView } from "../api/
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { CloseIcon, FolderIcon, CopyStackIcon, TrashIcon, WarningIcon, WrenchIcon } from "./Icons";
+import { InstanceIconBadge } from "./InstanceIconBadge";
 import { Select } from "./Select";
 import { Spinner } from "./ui";
 
@@ -214,7 +215,7 @@ export function InstanceEditor({
                   className={`icon-choice ${icon === i ? "is-on" : ""}`}
                   onClick={() => setIcon(i)}
                 >
-                  <span aria-hidden="true">{choice.glyph}</span>
+                  <InstanceIconBadge icon={i} size={20} />
                 </button>
               ))}
             </div>

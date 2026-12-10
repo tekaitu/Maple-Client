@@ -52,4 +52,15 @@ describe("cape", () => {
     expect(container.querySelector(".skin-floor-foot-l")).toBeTruthy();
     expect(container.querySelector(".skin-cape-sway")).toBeTruthy();
   });
+
+  it("attaches cape flush to the upper back with outward -Z face mapped to front cape artwork", () => {
+    const { container } = render(
+      <SkinFigure skin={CAPE} model="classic" view="back" scale={4} cape={CAPE} label="Attached cape" />,
+    );
+    const anchor = container.querySelector(".skin-cape-anchor") as HTMLElement | null;
+    expect(anchor?.style.transform).toContain("-11px)");
+    const faces = Array.from(container.querySelectorAll(".skin-cape")) as HTMLElement[];
+    const outwardFace = faces.find((el) => el.style.transform.includes("rotateY(180deg)"));
+    expect(outwardFace?.style.backgroundPosition).toBe("-4px -4px");
+  });
 });

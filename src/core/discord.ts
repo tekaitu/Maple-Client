@@ -3,6 +3,9 @@ import type { PageId } from "../components/Navigation";
 
 const KEY = "cirrus.discordPresence";
 
+export const MAPLE_LOGO_ASSET = "cirrus_logo";
+export const MAPLE_APP_NAME = "Maple Client";
+
 /** Discord Presence is on unless the person switched it off. */
 export function readDiscordEnabled(): boolean {
   try {
@@ -35,20 +38,93 @@ const PAGE_LINES: Record<PageId, string> = {
   diagnostics: "Checking diagnostics",
 };
 
+/** Normalizes a Minecraft UUID to 32 lowercase hex digits, or null when invalid. */
+export function cleanPlayerUuid(uuid: string | null | undefined): string | null {
+  if (!uuid) return null;
+  const hex = uuid.trim().replace(/-/g, "").toLowerCase();
+  return /^[0-9a-f]{32}$/.test(hex) ? hex : null;
+}
+
+/**
+ * Builds a public HTTPS URL for the player's rendered Minecraft head/helm avatar.
+ * Never embeds auth tokens or credentials; uses only public UUID + optional short texture hash.
+ */
+export function skinAvatarUrl(uuid: string | null | undefined, skinHash?: string | null): string | null {
+  const clean = cleanPlayerUuid(uuid);
+  if (!clean) return null;
+  const hash = skinHash?.trim();
+  if (hash && /^[a-zA-Z0-9]+$/.test(hash)) {
+    return `https://crafthead.net/helm/${clean}/256.png?v=${hash.slice(0, 12)}`;
+  }
+  return `https://crafthead.net/helm/${clean}/256.png`;
+}
+
+export function formatLoaderName(loader: string): string {
+  const trimmed = loader.trim();
+  if (!trimmed) return "Vanilla";
+  return trimmed.toLowerCase() === "vanilla"
+    ? "Vanilla"
+    : trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+export function defaultInstanceName(version: string, loader: string): string {
+  return `Minecraft ${version} (${formatLoaderName(loader)})`;
+}
+
 export interface PresenceInput {
   page: PageId;
   running: boolean;
   version: string;
   loader: string;
+  /** Actual running instance/profile name (supports custom instance names). */
+  instanceName?: string | null;
+  /** Active player's Minecraft IGN. */
+  playerName?: string | null;
+  /** Authenticated Microsoft Minecraft UUID (null when offline or signed out). */
+  playerUuid?: string | null;
+  /** Optional public Mojang skin texture hash so skin changes invalidate Discord's cache. */
+  skinHash?: string | null;
   /** Unix seconds: when the game started (if running) or when the launcher opened. */
   startedAt: number;
 }
 
 /** Pure: what to show on Discord for the current state of the launcher. */
 export function presenceFor(i: PresenceInput): DiscordPresence {
+  const ign = i.playerName?.trim() || null;
   if (i.running) {
-    const loader = i.loader.toLowerCase() === "vanilla" ? "Vanilla" : i.loader.charAt(0).toUpperCase() + i.loader.slice(1);
-    return { details: `Playing Minecraft ${i.version}`, state: loader, startedAt: i.startedAt };
+    const instance = i.instanceName?.trim() || defaultInstanceName(i.version, i.loader);
+    const avatar = skinAvatarUrl(i.playerUuid, i.skinHash);
+    return {
+      details: ign ? `Playing as ${ign}` : `Playing Minecraft ${i.version}`,
+      state: `Instance: ${instance}`,
+      startedAt: i.startedAt,
+      largeImage: avatar ?? MAPLE_LOGO_ASSET,
+      largeText: ign ? `Playing as ${ign}` : MAPLE_APP_NAME,
+      smallImage: MAPLE_LOGO_ASSET,
+      smallText: MAPLE_APP_NAME,
+      inGame: true,
+    };
   }
-  return { details: PAGE_LINES[i.page], state: "Maple Client launcher", startedAt: i.startedAt };
+  return {
+    details: PAGE_LINES[i.page],
+    state: "Maple Client launcher",
+    startedAt: i.startedAt,
+    largeImage: MAPLE_LOGO_ASSET,
+    largeText: MAPLE_APP_NAME,
+    inGame: false,
+  };
+}
+
+/** Stable comparison key used to skip identical Discord RPC updates. */
+export function presenceKey(p: DiscordPresence): string {
+  return JSON.stringify([
+    p.details,
+    p.state ?? null,
+    p.startedAt ?? null,
+    p.largeImage ?? null,
+    p.largeText ?? null,
+    p.smallImage ?? null,
+    p.smallText ?? null,
+    Boolean(p.inGame),
+  ]);
 }

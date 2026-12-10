@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
-import type { AppInfo, InstanceView, JavaDetectionRaw, SettingsState, SystemInfo } from "../api/types";
+import type {
+  AppInfo,
+  InstanceView,
+  JavaDetectionRaw,
+  PlaytimeStats,
+  SettingsState,
+  SystemInfo,
+} from "../api/types";
 import { analyzeJava, toJavaView, type JavaView } from "../core/java";
 import { requiredJava } from "../core/instances";
 import { useAuth, type Account } from "./useAuth";
@@ -22,6 +29,8 @@ export interface AppData {
   selection: Selection;
   /** Every installed game with its own settings; what the Library lists. */
   instances: ResourceState<InstanceView[]>;
+  /** Overall playtime aggregated across all active and archived instances. */
+  playtime?: ResourceState<PlaytimeStats>;
   reloadInstances: () => void;
   reloadAll: () => void;
   reloadSettings: () => void;
@@ -39,6 +48,7 @@ export function useAppData(): AppData {
   // start, and that version decides which Java is old enough or new enough.
   const [instancesTick, setInstancesTick] = useState(0);
   const instances = useResource<InstanceView[]>(() => api.listInstanceViews(), String(instancesTick));
+  const playtime = useResource<PlaytimeStats>(() => api.getPlaytimeStats(), String(instancesTick));
   const selection = useSelection(instances.state.status === "ready" ? instances.state.data : null);
 
   // Java detection waits for settings (a custom Java path changes what is
@@ -77,7 +87,12 @@ export function useAppData(): AppData {
   const account = useAuth(s.status !== "loading");
   const maple = useMapleAccount(s.status !== "loading");
 
-  const game = useGame(selection.version, selection.loader, selection.instance?.id ?? null);
+  const game = useGame(
+    selection.version,
+    selection.loader,
+    selection.instance?.id ?? null,
+    selection.instance?.name ?? null,
+  );
 
   const reloadInstances = useCallback(() => setInstancesTick((n) => n + 1), []);
   const reloadRef = useRef(reloadInstances);
@@ -93,6 +108,16 @@ export function useAppData(): AppData {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.installer.phase]);
 
+  // Reload instances and aggregated playtime right after a game session ends.
+  const [lastRunPhase, setLastRunPhase] = useState(game.run.phase);
+  useEffect(() => {
+    if (game.run.phase !== lastRunPhase) {
+      setLastRunPhase(game.run.phase);
+      if (lastRunPhase === "running" || game.run.phase === "ended") reloadRef.current();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.run.phase]);
+
   return {
     installer,
     account,
@@ -100,6 +125,7 @@ export function useAppData(): AppData {
     game,
     selection,
     instances: instances.state,
+    playtime: playtime.state,
     reloadInstances,
     app: app.state,
     system: system.state,

@@ -57,10 +57,11 @@
   overflow: hidden;
   background: var(--surface-solid, #121010);
   isolation: isolate;
-  transition: border-color var(--fast) var(--ease);
+  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
 }
 .vx-card:hover {
   border-color: var(--depth-edge-hover, var(--border-strong));
+  transform: translateY(-2px);
 }
 .vx-card.is-active {
   border-color: var(--accent);
@@ -126,8 +127,9 @@
   border-radius: 999px;
   font-size: 0.66rem;
   color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(10, 8, 7, 0.6);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  box-shadow: none;
   backdrop-filter: blur(6px);
 }
 .vx-card-installed svg {
@@ -154,14 +156,14 @@
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 7px;
   font-size: 0.67rem;
   font-weight: 550;
   letter-spacing: -0.01em;
   color: rgba(255, 255, 255, 0.86);
   background: rgba(9, 7, 6, 0.62);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  box-shadow: none;
   backdrop-filter: blur(8px);
   cursor: pointer;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
@@ -172,6 +174,7 @@
 }
 .vx-chip.is-on {
   background: var(--accent);
+  border-color: var(--accent);
   color: var(--on-accent, #1b0f09);
   font-weight: 650;
   box-shadow: none;
@@ -262,17 +265,19 @@
 }
 .vx-badge {
   padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
   font-size: 0.66rem;
   font-weight: 550;
   color: #fff;
   background: rgba(10, 8, 7, 0.58);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  box-shadow: none;
   backdrop-filter: blur(6px);
 }
 .vx-badge-good {
   color: var(--good);
-  box-shadow: inset 0 0 0 1px currentColor;
+  border-color: currentColor;
+  box-shadow: none;
 }
 .vx-badge-quiet {
   color: rgba(255, 255, 255, 0.72);
@@ -361,7 +366,8 @@
   margin-left: auto;
   color: var(--good);
   background: none;
-  box-shadow: inset 0 0 0 1px currentColor;
+  border-color: currentColor;
+  box-shadow: none;
 }
 .vx-optifine-head .link-inline {
   font-size: 0.74rem;
@@ -427,10 +433,11 @@
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  transition: background var(--fast) var(--ease);
+  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
 }
 .vx-pack:hover {
   background: var(--raised-2);
+  transform: translateY(-1px);
 }
 .vx-pack.is-on {
   background: var(--accent-soft);
@@ -546,10 +553,11 @@
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  transition: background var(--fast) var(--ease);
+  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
 }
 .pack-pick:hover {
   background: var(--raised-2);
+  transform: translateY(-1px);
 }
 .pack-pick.is-on {
   background: var(--accent-soft);

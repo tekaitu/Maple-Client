@@ -317,4 +317,23 @@ describe("character viewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Walk" }));
     expect(screen.getByText("Walk · Left side")).toBeTruthy();
   });
+
+  it("plays a hurt damage animation on click without treating a drag as a click", () => {
+    const { container } = render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" />);
+    const stage = screen.getByRole("img", { name: "Steve" });
+    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(stage, { clientX: 101, clientY: 100, pointerId: 1 });
+    expect(container.querySelector(".skin-center.skin-center-pop")).toBeTruthy();
+    expect(container.querySelector(".skin-center.is-damaged")).toBeTruthy();
+    expect(screen.getByText(/click to animate/)).toBeTruthy();
+  });
+
+  it("does not trigger hurt animation when the character is dragged to rotate", () => {
+    const { container } = render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="SteveDrag" />);
+    const stage = screen.getByRole("img", { name: "SteveDrag" });
+    fireEvent(stage, new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 100 }));
+    fireEvent(stage, new MouseEvent("pointermove", { bubbles: true, clientX: 140, clientY: 100 }));
+    fireEvent(stage, new MouseEvent("pointerup", { bubbles: true, clientX: 140, clientY: 100 }));
+    expect(container.querySelector(".skin-center.is-damaged")).toBeNull();
+  });
 });

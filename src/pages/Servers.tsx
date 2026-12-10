@@ -219,20 +219,26 @@ export function ServersPage({
         <div>
           <p className="eyebrow">Community</p>
           <h1>Servers</h1>
-          <p>Partnered Minecraft servers, with the status each one reports right now.</p>
+          <p>
+            {all.length > 0
+              ? "Partnered Minecraft servers, with the status each one reports right now."
+              : "Partnered servers will appear here once linked from the Maple backend."}
+          </p>
         </div>
-        <div className="sv-tools">
-          <div className="search-box sv-search">
-            <SearchIcon />
-            <input
-              type="search"
-              aria-label="Search servers"
-              placeholder="Search servers…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+        {all.length > 0 && (
+          <div className="sv-tools">
+            <div className="search-box sv-search">
+              <SearchIcon />
+              <input
+                type="search"
+                aria-label="Search servers"
+                placeholder="Search servers…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
+        )}
       </header>
 
       {notice && (
@@ -246,12 +252,23 @@ export function ServersPage({
           <h2 id="partnered-title">
             <ServerIcon /> Partnered servers
           </h2>
-          <span className="muted small">
-            <UsersIcon /> Live player counts come from the server itself
-          </span>
+          {all.length > 0 && (
+            <span className="muted small">
+              <UsersIcon /> Live player counts come from the server itself
+            </span>
+          )}
         </header>
 
-        {shown.length > 0 ? (
+        {all.length === 0 ? (
+          <div className="sv-empty">
+            <ServerIcon />
+            <h3>No partnered servers yet</h3>
+            <p className="muted small">
+              Partnered servers are cleared until the Maple backend feed is connected. Use Quick join on Home or
+              launch Multiplayer in Minecraft in the meantime.
+            </p>
+          </div>
+        ) : shown.length > 0 ? (
           <div className="sv-grid">
             {shown.map((server) => (
               <PartnerCard
@@ -277,8 +294,8 @@ export function ServersPage({
       </section>
 
       <p className="muted small sv-foot">
-        Partners are configured by Maple, not collected automatically. Who is online is read from each server's own
-        status answer, and Join needs the server's version installed —{" "}
+        Partners are published by the Maple backend, not hardcoded locally. Who is online is read from each server&apos;s
+        own status answer, and Join needs the server&apos;s version installed —{" "}
         <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
           manage versions
         </button>

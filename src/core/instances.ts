@@ -176,6 +176,56 @@ export function lastPlayedText(at: number): string {
   return `Played ${formatAgo(at)}`;
 }
 
+/** Readable total duration for launcher statistics (e.g. "0m", "24m", "3h 15m"). */
+export function formatPlaytime(ms: number): string {
+  const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  if (safe === 0) return "0m";
+  const totalMinutes = Math.floor(safe / 60_000);
+  if (totalMinutes < 1) return "< 1m";
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}
+
+/**
+ * Aggregates overall playtime across all instances. Prefers the authoritative
+ * Rust `PlaytimeStats` summary (which also preserves archived hours from removed
+ * instances) and falls back cleanly to summing active `InstanceView` records.
+ */
+export function summarizePlaytime(
+  instances: InstanceView[],
+  backendStats?: {
+    totalMs: number;
+    totalSessions: number;
+    activeInstances: number;
+    playedInstances: number;
+    archivedMs: number;
+  } | null,
+) {
+  let activeMs = 0;
+  let activeSessions = 0;
+  let playedInstances = 0;
+  for (const inst of instances) {
+    const ms = inst.playTimeMs ?? 0;
+    const sessions = inst.launchCount ?? 0;
+    activeMs += ms;
+    activeSessions += sessions;
+    if (ms > 0 || sessions > 0 || inst.lastPlayed > 0) playedInstances += 1;
+  }
+  const archivedMs = backendStats?.archivedMs ?? 0;
+  const totalMs = Math.max(backendStats?.totalMs ?? 0, activeMs + archivedMs);
+  const totalSessions = Math.max(backendStats?.totalSessions ?? 0, activeSessions);
+  return {
+    totalMs,
+    totalSessions,
+    activeInstances: Math.max(backendStats?.activeInstances ?? 0, instances.length),
+    playedInstances: Math.max(backendStats?.playedInstances ?? 0, playedInstances),
+    archivedMs,
+  };
+}
+
 export const INSTANCE_ICONS = [
   { label: "Grass block", glyph: "⛰" },
   { label: "Pickaxe", glyph: "⛏" },

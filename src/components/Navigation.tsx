@@ -1,5 +1,4 @@
 import { api } from "../api/client";
-import markUrl from "../assets/brand/maple-mark.png";
 import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
@@ -167,7 +166,7 @@ export function Sidebar({
             onClick={() => void api.openWebsite().catch(() => {})}
           >
             <img
-              src={markUrl}
+              src="/assets/aistudio/image_7_592b277a.png"
               alt=""
               className="maple-plus-leaf"
               aria-hidden="true"

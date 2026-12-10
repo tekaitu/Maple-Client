@@ -2,7 +2,7 @@ import type { InstanceView } from "../api/types";
 import { Button } from "./Button";
 import { FolderIcon, ModsIcon, PlayArrowIcon, SettingsIcon } from "./Icons";
 import { VersionArt } from "./VersionCard";
-import { lastPlayedText } from "../core/instances";
+import { formatPlaytime, lastPlayedText } from "../core/instances";
 import { readInstanceIcon } from "../core/instanceIcons";
 
 function loaderLine(instance: InstanceView) {
@@ -66,7 +66,10 @@ export function InstanceCard({
           <h2 className="ic-name">{instance.name}</h2>
           <span className="ic-title">{title}</span>
           <span className="ic-meta">{loaderLine(instance)}</span>
-          <span className="ic-last">{lastPlayedText(instance.lastPlayed)}</span>
+          <span className="ic-last">
+            {lastPlayedText(instance.lastPlayed)}
+            {instance.playTimeMs && instance.playTimeMs > 0 ? ` · ${formatPlaytime(instance.playTimeMs)}` : ""}
+          </span>
         </span>
       </button>
       <div className="ic-actions">
