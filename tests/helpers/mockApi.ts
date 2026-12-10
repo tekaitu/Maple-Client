@@ -40,6 +40,8 @@ export function createApiMock(): MockApi {
     instanceContents: vi.fn(),
     saveInstance: vi.fn(),
     installOptifine: vi.fn(),
+    listOptifineEditions: vi.fn(),
+    downloadOptifine: vi.fn(),
     removeOptifine: vi.fn(),
     cloneInstance: vi.fn(),
     deleteInstance: vi.fn(),

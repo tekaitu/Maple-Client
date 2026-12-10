@@ -11,6 +11,7 @@ import { useInstallJob } from "../hooks/useInstallJob";
 import type { AppData } from "../hooks/useAppData";
 import type { PageId } from "./Navigation";
 import type { LoaderId } from "../core/game";
+import { supportsFabric, supportsOptifine } from "../core/instances";
 
 type InstallType = "vanilla" | "fabric";
 
@@ -31,7 +32,9 @@ export function InstallDialog({
   onClose: () => void;
   onNavigate: (page: PageId) => void;
 }) {
-  const [type, setType] = useState<InstallType>("fabric");
+  const fabricSupported = supportsFabric(version);
+  const optifineSupported = supportsOptifine(version);
+  const [type, setType] = useState<InstallType>(() => (fabricSupported ? "fabric" : "vanilla"));
   const [loaders, setLoaders] = useState<FabricLoaderOption[] | null>(null);
   const [loaderError, setLoaderError] = useState<string | null>(null);
   const [loaderVersion, setLoaderVersion] = useState<string>("");
@@ -135,14 +138,20 @@ export function InstallDialog({
                 role="radio"
                 aria-checked={type === "fabric"}
                 className={`install-type ${type === "fabric" ? "is-on" : ""}`}
-                onClick={() => setType("fabric")}
+                disabled={!fabricSupported}
+                title={!fabricSupported ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                onClick={() => fabricSupported && setType("fabric")}
               >
                 <span className="install-type-icon install-type-fabric">
                   <FabricIcon />
                 </span>
                 <span className="install-type-text">
                   <strong>Fabric</strong>
-                  <small>Includes Maple Core, mods, performance mods &amp; packs.</small>
+                  <small>
+                    {fabricSupported
+                      ? "Includes Maple Core, mods, performance mods & packs."
+                      : "Fabric requires Minecraft 1.14 or newer. Classic versions use Vanilla."}
+                  </small>
                 </span>
               </button>
               <button
@@ -197,9 +206,18 @@ export function InstallDialog({
             )}
 
             <p className="install-optifine muted small">
-              <OptifineIcon /> <strong>OptiFine</strong> is added after the install, not during it: it belongs to an
-              instance. Once {version} is installed, open Versions, pick the instance and choose the OptiFine jar you
-              downloaded. On Fabric, Sodium and Lithium give the same kind of boost.
+              <OptifineIcon />{" "}
+              {optifineSupported ? (
+                <>
+                  <strong>OptiFine</strong> for {version} can be downloaded directly on the Versions page once this
+                  Vanilla instance is installed, or attached from a local .jar file.
+                </>
+              ) : (
+                <>
+                  <strong>OptiFine</strong> is supported on classic Vanilla versions (1.8–1.12) via the Versions page.
+                  On Fabric, Sodium and Lithium give the same kind of boost.
+                </>
+              )}
             </p>
 
             {job.phase === "error" && (

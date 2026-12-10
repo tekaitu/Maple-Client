@@ -742,7 +742,7 @@ pub fn install_java_major(
     );
     let roots = managed_roots(runtime_dir);
     let detection = java::detect(configured, &roots);
-    if let Some((path, version)) = java::first_compatible(&detection, major_wanted) {
+    if let Some((path, version)) = java::best_for_requirement(&detection, major_wanted) {
         let managed = detection
             .installs
             .iter()

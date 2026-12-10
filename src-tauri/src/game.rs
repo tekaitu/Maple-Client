@@ -108,6 +108,34 @@ pub fn supported_release(id: &str) -> bool {
     (8..=21).contains(&minor)
 }
 
+/// Fabric Loader starts at Minecraft 1.14; older releases launch as Vanilla (with optional OptiFine).
+pub fn supports_fabric(id: &str) -> bool {
+    let parts: Vec<&str> = id.split('.').collect();
+    if parts.len() < 2 || parts.len() > 3 || parts[0] != "1" {
+        return false;
+    }
+    let Ok(minor) = parts[1].parse::<u32>() else { return false };
+    if let Some(p) = parts.get(2) {
+        if p.parse::<u32>().is_err() {
+            return false;
+        }
+    }
+    (14..=21).contains(&minor)
+}
+
+/// Java major version required by a Minecraft release.
+pub fn required_java_for(id: &str) -> u32 {
+    let mut parts = id.split('.');
+    let major = parts.next().and_then(|p| p.parse::<u32>().ok());
+    let minor = parts.next().and_then(|p| p.parse::<u32>().ok());
+    let patch = parts.next().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
+    match (major, minor) {
+        (Some(1), Some(m)) if m <= 16 => 8,
+        (Some(1), Some(m)) if m < 20 || (m == 20 && patch <= 4) => 17,
+        _ => 21,
+    }
+}
+
 /// The Java major version the game asks for, defaulting to 8 for very old files.
 pub fn java_major_of(version: &Value) -> u32 {
     version
@@ -792,6 +820,47 @@ fn extract_natives(jars: &[Download], target: &Path) -> Result<(), GameError> {
     Ok(())
 }
 
+/// Older asset indexes mark `"virtual": true`, expecting named files under `assets/virtual/<id>/`.
+fn materialize_virtual_assets(root: &Path, index_id: &str, index: &Value) {
+    let is_virtual = index.get("virtual").and_then(Value::as_bool) == Some(true);
+    if !is_virtual {
+        return;
+    }
+    let Some(objects) = index.get("objects").and_then(Value::as_object) else { return };
+    let virtual_root = root.join("assets").join("virtual").join(index_id);
+    for (rel, entry) in objects {
+        let Some(clean) = safe_relative(rel) else { continue };
+        let Some(hash) = entry.get("hash").and_then(Value::as_str) else { continue };
+        if hash.len() < 2 || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
+            continue;
+        }
+        let dest = virtual_root.join(clean);
+        if dest.is_file() {
+            continue;
+        }
+        let src = root.join("assets").join("objects").join(&hash[..2]).join(hash);
+        if src.is_file() {
+            if let Some(parent) = dest.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            let _ = fs::copy(&src, &dest);
+        }
+    }
+}
+
+fn dir_has_dlls(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries.filter_map(Result::ok).any(|e| {
+                e.path()
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("dll"))
+            })
+        })
+        .unwrap_or(false)
+}
+
 fn run_downloads(
     c: &reqwest::blocking::Client,
     downloads: &[Download],
@@ -993,6 +1062,7 @@ pub fn install(
     if !native_jars.is_empty() {
         extract_natives(&native_jars, &versions_dir(root).join(mc).join("natives"))?;
     }
+    materialize_virtual_assets(root, index_id, &index);
     fs::create_dir_all(instance_dir(root, &profile_id).join("mods"))
         .map_err(|e| GameError::failed(format!("Could not create the mods folder: {e}")))?;
     let info = InstallInfo { minecraft: mc.to_string(), loader, profile_id, java_major: Some(java_major) };
@@ -1287,6 +1357,10 @@ pub fn build_launch(
 
     let natives = versions_dir(root).join(&info.minecraft).join("natives");
     fs::create_dir_all(&natives).map_err(|e| format!("Could not create a folder: {e}"))?;
+    let expected_natives = native_jars(root, &info.minecraft, &vanilla);
+    if !expected_natives.is_empty() && !dir_has_dlls(&natives) {
+        let _ = extract_natives(&expected_natives, &natives);
+    }
     fs::create_dir_all(instance.join("mods")).map_err(|e| format!("Could not create the mods folder: {e}"))?;
 
     let mut vars: HashMap<&str, String> = HashMap::new();
@@ -1332,6 +1406,9 @@ pub fn build_launch(
             "-cp".to_string(),
             "${classpath}".to_string(),
         ];
+    }
+    if !jvm.iter().any(|a| a.contains("${natives_directory}")) {
+        jvm.insert(0, "-Djava.library.path=${natives_directory}".to_string());
     }
     if !jvm.iter().any(|a| a.contains("${classpath}")) {
         jvm.push("-cp".to_string());

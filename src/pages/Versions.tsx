@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
-import type { InstanceView, VersionEntry } from "../api/types";
+import type { InstanceView, OptifineEdition, VersionEntry } from "../api/types";
 import { CreateInstanceDialog } from "../components/CreateInstance";
 import { InstallDialog } from "../components/InstallDialog";
 import { InstanceCard } from "../components/InstanceCard";
 import { InstanceEditor } from "../components/InstanceEditor";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
+import { Select } from "../components/Select";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import {
   ChevronDownIcon,
@@ -21,7 +22,18 @@ import {
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { FALLBACK_SVG_ART } from "../core/art";
-import { FAMILIES, familyOf, groupByFamily, lastPlayedText, sortInstances, type FamilyGroup } from "../core/instances";
+import {
+  FAMILIES,
+  familyOf,
+  groupByFamily,
+  lastPlayedText,
+  requiredJava,
+  sortInstances,
+  supportsFabric,
+  supportsOptifine,
+  type FamilyGroup,
+} from "../core/instances";
+import { javaForVersion } from "../core/java";
 import { usernameError } from "../core/game";
 import { readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
@@ -33,16 +45,6 @@ const CHIPS_SHOWN = 8;
 /** Short version label for a family card: `1.21` for the modern families, `other` never shows. */
 function familyLabel(key: string): string {
   return key === "other" ? "1.9 – 1.15" : key;
-}
-
-/**
- * OptiFine starts the game through launchwrapper 1.12, which boots 1.8 to 1.12.
- * Newer OptiFine builds need a different launchwrapper, so they are not offered.
- */
-function supportsOptifine(version: string): boolean {
-  const parts = version.split(".");
-  const minor = Number(parts[1] ?? NaN);
-  return parts[0] === "1" && Number.isFinite(minor) && minor >= 8 && minor <= 12;
 }
 
 /**
@@ -79,10 +81,14 @@ export function VersionsPage({
   const [actionError, setActionError] = useState<string | null>(null);
   const [optifineBusy, setOptifineBusy] = useState(false);
   const [optifineNotice, setOptifineNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [optifineEditions, setOptifineEditions] = useState<OptifineEdition[]>([]);
+  const [optifineEditionsLoading, setOptifineEditionsLoading] = useState(false);
+  const [selectedOptifineFile, setSelectedOptifineFile] = useState("");
   const optifineFile = useRef<HTMLInputElement>(null);
 
   const version = selection.version;
   const loader = selection.loader;
+  const fabricAllowed = supportsFabric(version);
   const instances = data.instances.status === "ready" ? data.instances.data : [];
   const loaded = data.instances.status === "ready";
 
@@ -113,6 +119,36 @@ export function VersionsPage({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    setOptifineNotice(null);
+    if (!supportsOptifine(version) || typeof api.listOptifineEditions !== "function") {
+      setOptifineEditions([]);
+      setSelectedOptifineFile("");
+      setOptifineEditionsLoading(false);
+      return;
+    }
+    let alive = true;
+    setOptifineEditionsLoading(true);
+    void Promise.resolve(api.listOptifineEditions(version))
+      .then((list) => {
+        if (!alive) return;
+        const safeList = Array.isArray(list) ? list : [];
+        setOptifineEditions(safeList);
+        setSelectedOptifineFile(safeList[0]?.fileName ?? "");
+      })
+      .catch(() => {
+        if (!alive) return;
+        setOptifineEditions([]);
+        setSelectedOptifineFile("");
+      })
+      .finally(() => {
+        if (alive) setOptifineEditionsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [version]);
 
   const grouped = useMemo<{ groups: FamilyGroup[]; snapshots: number }>(() => {
     if (!catalog) return { groups: [], snapshots: 0 };
@@ -160,7 +196,10 @@ export function VersionsPage({
   const installed = game.status?.installed === true && game.status.minecraft === version;
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const downloading = game.installer.phase === "running";
-  const java = data.java.status === "ready" ? data.java.data.selected : null;
+  const launchVersion = selection.instance?.minecraft ?? version;
+  const javaNeeded = requiredJava(launchVersion);
+  const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
+  const launchJavaPath = selection.instance?.javaPath ?? java?.path ?? null;
   const nameProblem = playAs.mode === "offline" ? usernameError(playAs.name) : null;
   const released = current?.versions.find((v) => v.id === version)?.released ?? null;
 
@@ -174,13 +213,15 @@ export function VersionsPage({
       setInstalling(selection.instance?.minecraft ?? version);
       return;
     }
-    if (!java) {
-      setActionError("Java is needed before Minecraft can start. Pick a Java in Settings.");
+    if (!launchJavaPath) {
+      setActionError(
+        `Java ${javaNeeded} is needed before Minecraft ${launchVersion} can start. Install Java ${javaNeeded} in Settings.`,
+      );
       return;
     }
-    game.play(java.path, playAs.mode, playAs.name);
+    game.play(launchJavaPath, playAs.mode, playAs.name);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pending, selection.instance?.id, game.status, java, playAs.mode, playAs.name]);
+  }, [pending, selection.instance?.id, game.status, launchJavaPath, javaNeeded, launchVersion, playAs.mode, playAs.name]);
 
   const launch = (instance: InstanceView) => {
     setActionError(null);
@@ -240,6 +281,28 @@ export function VersionsPage({
     } finally {
       setOptifineBusy(false);
       if (optifineFile.current) optifineFile.current.value = "";
+    }
+  };
+
+  const downloadOptifine = async () => {
+    if (!optifineTarget || typeof api.downloadOptifine !== "function") return;
+    setOptifineBusy(true);
+    setOptifineNotice(null);
+    try {
+      const fileArg = selectedOptifineFile || optifineEditions[0]?.fileName || undefined;
+      const saved = await api.downloadOptifine(optifineTarget.id, fileArg);
+      await data.reloadInstances();
+      setOptifineNotice({
+        tone: "good",
+        text: `OptiFine ${saved.optifine ?? fileArg ?? ""} is installed. Play starts “${optifineTarget.name}” through OptiFine.`.replace(
+          /\s+/g,
+          " ",
+        ),
+      });
+    } catch (e) {
+      setOptifineNotice({ tone: "bad", text: errorMessage(e) });
+    } finally {
+      setOptifineBusy(false);
     }
   };
 
@@ -523,18 +586,23 @@ export function VersionsPage({
                 ["vanilla", "Vanilla"],
                 ["fabric", "Fabric"],
               ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={loader === id}
-                className={`vx-loader ${loader === id ? "is-on" : ""}`}
-                onClick={() => selection.setLoader(id)}
-              >
-                {label}
-              </button>
-            ))}
+            ).map(([id, label]) => {
+              const disabled = id === "fabric" && !fabricAllowed;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={loader === id}
+                  className={`vx-loader ${loader === id ? "is-on" : ""}`}
+                  disabled={disabled}
+                  title={disabled ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                  onClick={() => !disabled && selection.setLoader(id)}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           {optifineTarget && supportsOptifine(version) && (
@@ -556,20 +624,42 @@ export function VersionsPage({
                     </button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={optifineBusy}
-                    onClick={() => optifineFile.current?.click()}
-                  >
-                    {optifineBusy ? "Adding…" : "Choose jar…"}
-                  </button>
+                  <div className="vx-optifine-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-small"
+                      disabled={optifineBusy || optifineEditionsLoading}
+                      onClick={() => void downloadOptifine()}
+                    >
+                      {optifineBusy ? "Downloading…" : "Download OptiFine"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-small"
+                      disabled={optifineBusy}
+                      onClick={() => optifineFile.current?.click()}
+                    >
+                      Choose jar…
+                    </button>
+                  </div>
                 )}
               </div>
+              {!optifineTarget.optifine && optifineEditions.length > 1 && (
+                <Select
+                  className="vx-optifine-select"
+                  ariaLabel="OptiFine edition"
+                  value={selectedOptifineFile || optifineEditions[0].fileName}
+                  options={optifineEditions.map((ed) => ({
+                    value: ed.fileName,
+                    label: ed.edition,
+                  }))}
+                  onChange={setSelectedOptifineFile}
+                />
+              )}
               <p className="muted small">
                 {optifineTarget.optifine
                   ? `“${optifineTarget.name}” starts Minecraft ${version} through OptiFine ${optifineTarget.optifine}.`
-                  : `Download OptiFine for ${version} from optifine.net, then choose that .jar for “${optifineTarget.name}”. It is checked before anything is installed.`}
+                  : `Download OptiFine for ${version} directly for “${optifineTarget.name}”, or choose a local OptiFine .jar file.`}
               </p>
               {optifineNotice && (
                 <p className={`vx-optifine-note small vx-note-${optifineNotice.tone}`} role="status">

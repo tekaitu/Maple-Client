@@ -2,7 +2,7 @@ import { notify } from "../core/notifications";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { CoreStatus, InstalledMod, InstanceView, ModHit, ModProvider, ModVersion, MrpackInspection } from "../api/types";
+import type { InstalledMod, InstanceView, ModHit, ModVersion, MrpackInspection } from "../api/types";
 import {
   CheckIcon,
   CloseIcon,
@@ -42,7 +42,7 @@ import {
   sortModVersionsForTarget,
   type ModCompatibilityTarget,
 } from "../core/mods";
-import { formatPlaytime, lastPlayedText, sortInstances } from "../core/instances";
+import { formatPlaytime, lastPlayedText, sortInstances, supportsFabric } from "../core/instances";
 import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
 
@@ -53,11 +53,6 @@ interface VersionModalTarget {
   iconUrl?: string | null;
   replace: string[];
 }
-
-const PROVIDERS: Array<{ id: ModProvider; label: string }> = [
-  { id: "modrinth", label: "Modrinth" },
-  { id: "curseforge", label: "CurseForge" },
-];
 
 /** How the installed shelf is ordered; the browse results keep their own sort. */
 const INSTALLED_SORTS = [
@@ -70,8 +65,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const { selection, game } = data;
   const version = selection.version;
   const profileId = selection.instance?.id;
-  const [provider, setProvider] = useState<ModProvider>("modrinth");
-  const [curseforge, setCurseforge] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<ModHit[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -109,8 +102,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [mrpackName, setMrpackName] = useState("");
   const [mrpackBusy, setMrpackBusy] = useState<"reading" | "installing" | null>(null);
   const [mrpackError, setMrpackError] = useState<string | null>(null);
-  const [coreStatus, setCoreStatus] = useState<CoreStatus | null>(null);
-  const [repairingCore, setRepairingCore] = useState(false);
   const mrpackInput = useRef<HTMLInputElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
   const lastDispatchedBrowseKey = useRef<string>("");
@@ -193,13 +184,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     return false;
   };
 
-  useEffect(() => {
-    void Promise.resolve()
-      .then(() => api.curseforgeAvailable())
-      .then((ok) => mounted.current && setCurseforge(ok === true))
-      .catch(() => {});
-  }, []);
-
   const refreshInstalled = useCallback(async () => {
     try {
       const list = await (profileId ? api.listMods(version, profileId) : api.listMods(version));
@@ -209,37 +193,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   }, [version, profileId]);
 
-  const refreshCoreStatus = useCallback(async () => {
-    if (selection.loader !== "fabric" || !version) {
-      if (mounted.current) setCoreStatus(null);
-      return;
-    }
-    try {
-      const st = await api.mapleCoreStatus(version, profileId ?? undefined);
-      if (mounted.current) setCoreStatus(st);
-    } catch {
-      if (mounted.current) setCoreStatus(null);
-    }
-  }, [selection.loader, version, profileId]);
-
-  const repairCore = async () => {
-    setRepairingCore(true);
-    setNotice(null);
-    try {
-      const st = await api.repairMapleCore(version, profileId ?? undefined);
-      if (!mounted.current) return;
-      setCoreStatus(st);
-      setNotice({
-        tone: st.status === "ready" ? "good" : "bad",
-        text: st.message,
-      });
-    } catch (e) {
-      if (mounted.current) setNotice({ tone: "bad", text: errorMessage(e) });
-    } finally {
-      if (mounted.current) setRepairingCore(false);
-    }
-  };
-
   const search = useCallback(
     async (text: string, pageNo: number, cat: string = category, order: string = sort) => {
       if (debounceTimerRef.current !== null) {
@@ -247,17 +200,17 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         debounceTimerRef.current = null;
       }
       const trimmed = text.trim();
-      lastDispatchedBrowseKey.current = `${provider}|${version}|${cat}|${order}|${pageNo}|${trimmed}`;
+      lastDispatchedBrowseKey.current = `modrinth|${version}|${cat}|${order}|${pageNo}|${trimmed}`;
       setSearching(true);
       setSearchError(null);
       const offset = (pageNo - 1) * PAGE_SIZE;
-      const catArg = cat && provider === "modrinth" ? cat : undefined;
+      const catArg = cat || undefined;
       try {
         const result = await (order
-          ? api.searchMods(provider, text, version, offset, catArg, order)
+          ? api.searchMods("modrinth", text, version, offset, catArg, order)
           : catArg
-            ? api.searchMods(provider, text, version, offset, catArg)
-            : api.searchMods(provider, text, version, offset));
+            ? api.searchMods("modrinth", text, version, offset, catArg)
+            : api.searchMods("modrinth", text, version, offset));
         if (!mounted.current) return;
         setHits(result.hits);
         setTotal(result.total);
@@ -271,21 +224,21 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         if (mounted.current) setSearching(false);
       }
     },
-    [provider, version, category, sort],
+    [version, category, sort],
   );
 
-  // Popular mods for the chosen version and site.
+  // Popular mods for the chosen version on Modrinth.
   useEffect(() => {
     setDone([]);
     setNotice(null);
     if (view === "browse" && tab === "mods") void search(query, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider, version, category, sort, view, tab]);
+  }, [version, category, sort, view, tab]);
 
   // Live prefix-first search as the player types into Browse Mods.
   useEffect(() => {
     if (view !== "browse" || tab !== "mods") return;
-    const browseKey = `${provider}|${version}|${category}|${sort}|1|${query.trim()}`;
+    const browseKey = `modrinth|${version}|${category}|${sort}|1|${query.trim()}`;
     if (browseKey === lastDispatchedBrowseKey.current) return;
     if (debounceTimerRef.current !== null) {
       window.clearTimeout(debounceTimerRef.current);
@@ -300,27 +253,25 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         debounceTimerRef.current = null;
       }
     };
-  }, [query, view, tab, provider, version, category, sort, search]);
+  }, [query, view, tab, version, category, sort, search]);
 
   useEffect(() => {
     setDone([]);
   }, [profileId]);
 
   useEffect(() => {
-    void refreshCoreStatus();
-  }, [refreshCoreStatus]);
-
-  useEffect(() => {
     if (fabricReady) void refreshInstalled();
     else setInstalled([]);
   }, [fabricReady, refreshInstalled]);
 
-  const install = async (p: ModProvider, id: string, label: string) => {
+  const install = async (id: string, label: string) => {
     if (!requireInstance(label)) return;
     setBusy(id);
     setNotice(null);
     try {
-      const report = await (profileId ? api.installMod(p, id, version, profileId) : api.installMod(p, id, version));
+      const report = await (profileId
+        ? api.installMod("modrinth", id, version, profileId)
+        : api.installMod("modrinth", id, version));
       const added = report.installed.length;
       setNotice({
         tone: "good",
@@ -329,7 +280,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             ? `${label} installed (${added} file${added === 1 ? "" : "s"}, including anything it requires).`
             : `${label} was already installed.`,
       });
-      setDone((d) => [...d, `${p}:${id}`]);
+      setDone((d) => [...d, `modrinth:${id}`]);
       if (added > 0) notify({ title: `${label} installed`, body: `Minecraft ${version}`, tone: "good" });
       await refreshInstalled();
     } catch (e) {
@@ -480,8 +431,10 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     if (!query.trim() || (sort && sort !== "relevance")) return hits;
     return rankModHitsByQuery(hits, query);
   }, [hits, query, sort]);
-  const offCount = installed.filter((m) => m.enabled === false).length;
-  const enabledCount = installed.length - offCount;
+  const { offCount, enabledCount } = useMemo(() => {
+    const off = installed.filter((m) => m.enabled === false).length;
+    return { offCount: off, enabledCount: installed.length - off };
+  }, [installed]);
 
   const batchToggle = async (enable: boolean) => {
     const targets = installed.filter((m) => (enable ? m.enabled === false : m.enabled !== false));
@@ -552,11 +505,11 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           </h1>
           <p>
             {view === "browse" && tab === "packs"
-              ? `Resource packs for Minecraft ${version}, from Modrinth and CurseForge.`
+              ? `Resource packs for Minecraft ${version}, from Modrinth.`
               : view === "browse" && tab === "shaders"
                 ? `Shaders for Minecraft ${version}, from Modrinth. Iris or OptiFine draws them in game.`
                 : view === "browse"
-                  ? `Fabric mods for Minecraft ${version}, from Modrinth and CurseForge.`
+                  ? `Fabric mods for Minecraft ${version}, from Modrinth.`
                   : selection.instance
                     ? `Installed in your “${selection.instance.name}” instance · Minecraft ${version}`
                     : `Installed for Minecraft ${version} with Fabric. Each version keeps its own mods.`}
@@ -662,12 +615,20 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           tone="warn"
           title="Mods need Fabric"
           actions={
-            <button type="button" className="btn btn-pill" onClick={() => selection.setLoader("fabric")}>
-              Switch to Fabric
-            </button>
+            supportsFabric(version) ? (
+              <button type="button" className="btn btn-pill" onClick={() => selection.setLoader("fabric")}>
+                Switch to Fabric
+              </button>
+            ) : (
+              <button type="button" className="btn btn-pill" onClick={() => onNavigate("versions")}>
+                Choose version
+              </button>
+            )
           }
         >
-          Vanilla Minecraft cannot load mods. Switch the loader to Fabric to add mods.
+          {supportsFabric(version)
+            ? "Vanilla Minecraft cannot load mods. Switch the loader to Fabric to add mods."
+            : `Minecraft ${version} uses Vanilla and does not support Fabric mods. Choose a 1.14 or newer version to mod.`}
         </Banner>
       )}
       {tab === "mods" && selection.loader === "fabric" && game.status && !game.status.installed && (
@@ -893,49 +854,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               </div>
             }
           >
-            <div className="mods-core-pin" aria-label="Built-in Maple Core module">
-              <div className="mods-core-pin-main">
-                <span className="mods-core-pin-icon" aria-hidden="true">
-                  <PackageIcon />
-                </span>
-                <span className="mods-core-pin-copy">
-                  <span className="mods-core-pin-title">
-                    <strong>Maple Core</strong>
-                    <Badge tone={selection.loader === "fabric" && coreStatus?.status !== "incompatible" ? "good" : "neutral"}>
-                      {selection.loader === "fabric"
-                        ? coreStatus?.status === "needsRepair"
-                          ? "Needs sync"
-                          : coreStatus?.status === "incompatible"
-                            ? "Incompatible"
-                            : "Always active"
-                        : "Built-in"}
-                    </Badge>
-                    <Badge tone="neutral">Protected</Badge>
-                  </span>
-                  <small>
-                    {selection.loader !== "fabric"
-                      ? "Part of every Maple Client instance · Switch loader to Fabric to load in-game HUD, skins, and capes."
-                      : coreStatus?.status === "needsRepair" || coreStatus?.status === "incompatible"
-                        ? coreStatus.message
-                        : `${coreStatus?.version ? `v${coreStatus.version} · ` : ""}Built-in HUD, skins, capes & social runtime · Always active in this instance.`}
-                  </small>
-                </span>
-              </div>
-              {selection.loader === "fabric" &&
-                (coreStatus?.status === "needsRepair" || coreStatus?.status === "notBundled" || !coreStatus?.installed) && (
-                  <div className="mods-core-pin-actions">
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      disabled={repairingCore}
-                      onClick={() => void repairCore()}
-                    >
-                      <RefreshIcon />
-                      {repairingCore ? "Syncing…" : "Verify core"}
-                    </button>
-                  </div>
-                )}
-            </div>
 
             {installed.length === 0 ? (
               <div className="empty empty-big">
@@ -1127,8 +1045,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                   })}
                 </ul>
                 <p className="muted small">
-                  Switched-off mods stay installed but are not loaded the next time the game starts. Maple Core stays
-                  active automatically inside every Fabric instance and cannot be disabled or removed.
+                  Switched-off mods stay installed but are not loaded the next time the game starts.
                 </p>
               </>
             )}
@@ -1160,16 +1077,6 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
         <div className="browse mods-browser-layout">
           <aside className="browse-filters" aria-label="Filters">
             <div className="filter-block">
-              <h2 className="filter-title">Site</h2>
-              <div className="seg seg-stack" role="tablist" aria-label="Mod site">
-                {PROVIDERS.map((p) => (
-                  <button key={p.id} type="button" role="tab" aria-selected={provider === p.id} className={provider === p.id ? "seg-on" : ""} onClick={() => setProvider(p.id)}>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="filter-block">
               <h2 className="filter-title">Minecraft version</h2>
               <div className={`version-pill ${locked ? "is-locked" : ""}`}>
                 <Select
@@ -1191,34 +1098,27 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                   : "No instance chosen, so the version is yours to pick."}
               </p>
             </div>
-            {provider === "modrinth" && (
-              <div className="filter-block filter-cats">
-                <div className="filter-title-row">
-                  <h2 className="filter-title" id="cat-label">
-                    Categories
-                  </h2>
-                  <button type="button" className="link-inline" onClick={clearFilters}>
-                    Clear filters
-                  </button>
-                </div>
-                <div className="radio-list" role="radiogroup" aria-labelledby="cat-label">
-                  {[{ id: "", label: "All" }, ...MOD_CATEGORIES].map((c) => (
-                    <button key={c.id || "all"} type="button" role="radio" aria-checked={category === c.id} className={`radio-row ${category === c.id ? "radio-on" : ""}`} onClick={() => setCategory(c.id)}>
-                      <span className="radio-dot" aria-hidden="true" />
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="filter-block filter-cats">
+              <div className="filter-title-row">
+                <h2 className="filter-title" id="cat-label">
+                  Categories
+                </h2>
+                <button type="button" className="link-inline" onClick={clearFilters}>
+                  Clear filters
+                </button>
               </div>
-            )}
+              <div className="radio-list" role="radiogroup" aria-labelledby="cat-label">
+                {[{ id: "", label: "All" }, ...MOD_CATEGORIES].map((c) => (
+                  <button key={c.id || "all"} type="button" role="radio" aria-checked={category === c.id} className={`radio-row ${category === c.id ? "radio-on" : ""}`} onClick={() => setCategory(c.id)}>
+                    <span className="radio-dot" aria-hidden="true" />
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </aside>
 
           <div className="browse-main">
-            {provider === "curseforge" && !curseforge && (
-              <p className="muted small">
-                CurseForge search needs an API key from CurseForge, which this build does not include. Modrinth works without one.
-              </p>
-            )}
             <div className="browse-bar">
               <div className="seg seg-icons" role="radiogroup" aria-label="Result layout">
                 <button type="button" role="radio" aria-checked={layout === "grid"} aria-label="Grid results" className={layout === "grid" ? "seg-on" : ""} onClick={() => setLayout("grid")}>
@@ -1305,7 +1205,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             className="btn btn-primary btn-small"
                             disabled={!fabricReady || busy !== null || isDone}
                             aria-label={`Install ${h.title}`}
-                            onClick={() => install(h.provider, h.id, h.title)}
+                            onClick={() => install(h.id, h.title)}
                           >
                             {isDone ? "Installed" : busy === h.id ? "Installing…" : "Install"}
                           </button>

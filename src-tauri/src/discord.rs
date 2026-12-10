@@ -710,6 +710,7 @@ mod tests {
             favicon_data_url: None,
             has_usable_icon: clean_icon.is_some(),
             motd: None,
+            motd_formatted: None,
             version: None,
             players_online: None,
             players_max: None,

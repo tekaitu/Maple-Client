@@ -110,6 +110,8 @@ pub struct ServerIdentity {
     pub favicon_data_url: Option<String>,
     pub has_usable_icon: bool,
     pub motd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motd_formatted: Option<String>,
     pub version: Option<String>,
     pub players_online: Option<u32>,
     pub players_max: Option<u32>,
@@ -133,6 +135,7 @@ impl ServerIdentity {
             favicon_data_url: None,
             has_usable_icon: false,
             motd: None,
+            motd_formatted: None,
             version: None,
             players_online: None,
             players_max: None,
@@ -397,6 +400,7 @@ pub fn match_directory_server<'a>(
 pub struct ApiProbeResult {
     pub online: bool,
     pub motd: Option<String>,
+    pub motd_formatted: Option<String>,
     pub version: Option<String>,
     pub players_online: Option<u32>,
     pub players_max: Option<u32>,
@@ -423,6 +427,12 @@ pub fn parse_mcstatus_json(json: &Value) -> ApiProbeResult {
     let motd = json
         .get("motd")
         .and_then(|m| m.get("clean"))
+        .and_then(Value::as_str)
+        .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|s| !s.is_empty());
+    let motd_formatted = json
+        .get("motd")
+        .and_then(|m| m.get("raw"))
         .and_then(Value::as_str)
         .map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|s| !s.is_empty());
@@ -453,6 +463,7 @@ pub fn parse_mcstatus_json(json: &Value) -> ApiProbeResult {
     ApiProbeResult {
         online,
         motd,
+        motd_formatted,
         version,
         players_online,
         players_max,
@@ -489,6 +500,19 @@ pub fn parse_mcsrvstat_json(json: &Value) -> ApiProbeResult {
                 .join(" ")
         })
         .filter(|s| !s.is_empty());
+    let motd_formatted = json
+        .get("motd")
+        .and_then(|m| m.get("raw"))
+        .and_then(Value::as_array)
+        .map(|lines| {
+            lines
+                .iter()
+                .filter_map(Value::as_str)
+                .flat_map(|line| line.split_whitespace())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|s| !s.is_empty());
     let version = json
         .get("version")
         .and_then(Value::as_str)
@@ -515,6 +539,7 @@ pub fn parse_mcsrvstat_json(json: &Value) -> ApiProbeResult {
     ApiProbeResult {
         online,
         motd,
+        motd_formatted,
         version,
         players_online,
         players_max,
@@ -830,6 +855,9 @@ pub fn resolve_with_providers(raw: &str, providers: &dyn MetadataProviders) -> O
 
     let online = slp.online || api_res.as_ref().map(|a| a.online).unwrap_or(false);
     let motd = slp.motd.or_else(|| api_res.as_ref().and_then(|a| a.motd.clone()));
+    let motd_formatted = slp
+        .motd_formatted
+        .or_else(|| api_res.as_ref().and_then(|a| a.motd_formatted.clone()));
     let version = slp.version.or_else(|| api_res.as_ref().and_then(|a| a.version.clone()));
     let players_online = slp
         .players_online
@@ -872,6 +900,7 @@ pub fn resolve_with_providers(raw: &str, providers: &dyn MetadataProviders) -> O
             favicon_data_url,
             has_usable_icon,
             motd,
+            motd_formatted,
             version,
             players_online,
             players_max,
@@ -894,6 +923,7 @@ pub fn resolve_with_providers(raw: &str, providers: &dyn MetadataProviders) -> O
         favicon_data_url,
         has_usable_icon: false,
         motd,
+        motd_formatted,
         version,
         players_online,
         players_max,
@@ -955,6 +985,7 @@ pub fn cached_or_quick_directory(raw: &str, cache_dir: Option<&Path>) -> Option<
                 favicon_data_url: None,
                 has_usable_icon: m.logo_url.is_some(),
                 motd: None,
+                motd_formatted: None,
                 version: None,
                 players_online: None,
                 players_max: None,
@@ -1099,6 +1130,7 @@ mod tests {
                 players_online: None,
                 players_max: None,
                 motd: None,
+                motd_formatted: None,
                 icon: None,
                 error: Some("offline".to_string()),
             })
@@ -1212,6 +1244,7 @@ mod tests {
                 players_max: Some(100),
                 // Spoofed MOTD claiming to be Hypixel must NOT trigger recognition!
                 motd: Some("Hypixel Network Official Clone".to_string()),
+                motd_formatted: None,
                 icon: Some("data:image/png;base64,AAAA".to_string()),
                 error: None,
             },

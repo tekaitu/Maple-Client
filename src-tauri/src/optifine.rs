@@ -35,6 +35,18 @@ const TWEAKER_CLASS: &str = "optifine/OptiFineTweaker.class";
 
 /// Bigger than any OptiFine jar (the largest is around 8 MB).
 const MAX_JAR_BYTES: usize = 200 * 1024 * 1024;
+const OPTIFINE_DOWNLOADS_URL: &str = "https://optifine.net/downloads";
+const OPTIFINE_ADLOAD_BASE: &str = "https://optifine.net/adloadx?f=";
+
+/// One OptiFine release listed on optifine.net for a Minecraft version.
+#[derive(serde::Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OptifineEdition {
+    pub file_name: String,
+    pub edition: String,
+    pub minecraft: String,
+    pub preview: bool,
+}
 
 /// What a jar turned out to be.
 #[derive(Debug, Clone, PartialEq)]
@@ -109,11 +121,194 @@ pub fn launchwrapper_path(root: &Path) -> PathBuf {
 
 /// OptiFine 1.13 and newer need a launchwrapper build this launcher does not
 /// ship; 1.8 - 1.12 boot through Mojang's 1.12 release.
-fn launchwrapper_fits(minecraft: &str) -> bool {
+pub fn launchwrapper_fits(minecraft: &str) -> bool {
     let mut parts = minecraft.split('.');
     let major = parts.next().and_then(|p| p.parse::<u32>().ok());
     let minor = parts.next().and_then(|p| p.parse::<u32>().ok());
-    matches!((major, minor), (Some(1), Some(m)) if m <= 12)
+    matches!((major, minor), (Some(1), Some(m)) if (8..=12).contains(&m))
+}
+
+fn is_optifine_url(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && matches!(url.host_str(), Some("optifine.net") | Some("www.optifine.net"))
+}
+
+fn optifine_client() -> Result<reqwest::blocking::Client, String> {
+    reqwest::blocking::Client::builder()
+        .user_agent(concat!("MapleClient/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .timeout(std::time::Duration::from_secs(90))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 || !is_optifine_url(attempt.url()) {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }))
+        .build()
+        .map_err(|e| format!("Could not start the download client: {e}"))
+}
+
+/// Extracts matching OptiFine `.jar` filenames from the `optifine.net/downloads` page.
+pub fn parse_downloads_html(html: &str, minecraft: &str) -> Vec<OptifineEdition> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut rest = html;
+    while let Some(idx) = rest.find("OptiFine_") {
+        rest = &rest[idx..];
+        let token: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+            .collect();
+        if let Some(jar_end) = token.find(".jar") {
+            let file_name = &token[..jar_end + 4];
+            if file_name.len() <= 80 && seen.insert(file_name.to_string()) {
+                if let Ok(parsed) = parse_file_name(file_name) {
+                    if parsed.minecraft == minecraft && launchwrapper_fits(&parsed.minecraft) {
+                        let lower = file_name.to_ascii_lowercase();
+                        out.push(OptifineEdition {
+                            file_name: file_name.to_string(),
+                            preview: lower.contains("preview") || lower.contains("_pre"),
+                            edition: parsed.edition,
+                            minecraft: parsed.minecraft,
+                        });
+                    }
+                }
+            }
+        }
+        rest = &rest["OptiFine_".len()..];
+    }
+    // Stable releases first, previews afterwards, keeping optifine.net order within each group.
+    out.sort_by_key(|e| e.preview);
+    out
+}
+
+/// Extracts the direct `downloadx?f=...&x=...` URL from an `adloadx` page.
+pub fn extract_downloadx_url(html: &str, file_name: &str) -> Option<String> {
+    let mut rest = html;
+    while let Some(idx) = rest.find("downloadx?") {
+        let after = &rest[idx..];
+        let end = after
+            .find(|c: char| matches!(c, '"' | '\'' | '<' | '>' | ' ' | '\r' | '\n'))
+            .unwrap_or(after.len());
+        let rel = after[..end].replace("&amp;", "&");
+        if rel.contains(&format!("f={file_name}")) && rel.contains("&x=") {
+            let candidate = format!("https://optifine.net/{rel}");
+            if let Ok(url) = reqwest::Url::parse(&candidate) {
+                if is_optifine_url(&url) {
+                    return Some(url.to_string());
+                }
+            }
+        }
+        rest = &rest[idx + "downloadx?".len()..];
+    }
+    None
+}
+
+/// Lists available OptiFine editions on optifine.net for a classic release (1.8–1.12).
+pub fn list_editions(minecraft: &str) -> Result<Vec<OptifineEdition>, String> {
+    if !launchwrapper_fits(minecraft) {
+        return Err(format!(
+            "Direct OptiFine downloads support Minecraft 1.8 through 1.12 (not {minecraft})."
+        ));
+    }
+    let client = optifine_client()?;
+    let resp = client
+        .get(OPTIFINE_DOWNLOADS_URL)
+        .send()
+        .map_err(|e| format!("Could not reach optifine.net: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("optifine.net answered with HTTP {}.", resp.status().as_u16()));
+    }
+    let html = resp
+        .text()
+        .map_err(|e| format!("Could not read optifine.net downloads list: {e}"))?;
+    let editions = parse_downloads_html(&html, minecraft);
+    if editions.is_empty() {
+        return Err(format!(
+            "No OptiFine download was found on optifine.net for Minecraft {minecraft}."
+        ));
+    }
+    Ok(editions)
+}
+
+/// Downloads and installs OptiFine directly from optifine.net for `minecraft`.
+pub fn download_edition(
+    root: &Path,
+    minecraft: &str,
+    file_name: Option<&str>,
+) -> Result<String, String> {
+    if !launchwrapper_fits(minecraft) {
+        return Err(format!(
+            "Direct OptiFine downloads support Minecraft 1.8 through 1.12 (not {minecraft})."
+        ));
+    }
+    let chosen = match file_name.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(name) => {
+            let parsed = parse_file_name(name)?;
+            if parsed.minecraft != minecraft {
+                return Err(format!(
+                    "{name} is for Minecraft {}, not {minecraft}.",
+                    parsed.minecraft
+                ));
+            }
+            name.to_string()
+        }
+        None => {
+            let editions = list_editions(minecraft)?;
+            editions
+                .into_iter()
+                .next()
+                .map(|e| e.file_name)
+                .ok_or_else(|| format!("No OptiFine build was found for Minecraft {minecraft}."))?
+        }
+    };
+
+    let client = optifine_client()?;
+    let adload_url = format!("{OPTIFINE_ADLOAD_BASE}{chosen}");
+    let adload_resp = client
+        .get(&adload_url)
+        .send()
+        .map_err(|e| format!("Could not reach optifine.net for {chosen}: {e}"))?;
+    if !adload_resp.status().is_success() {
+        return Err(format!(
+            "optifine.net answered with HTTP {} for {chosen}.",
+            adload_resp.status().as_u16()
+        ));
+    }
+    let adload_html = adload_resp
+        .text()
+        .map_err(|e| format!("Could not read optifine.net download page: {e}"))?;
+    let direct_url = extract_downloadx_url(&adload_html, &chosen).ok_or_else(|| {
+        format!(
+            "Could not find the download link for {chosen} on optifine.net. Download it manually and choose the .jar instead."
+        )
+    })?;
+
+    let mut jar_resp = client
+        .get(&direct_url)
+        .header(reqwest::header::REFERER, &adload_url)
+        .send()
+        .map_err(|e| format!("Could not download {chosen}: {e}"))?;
+    if !jar_resp.status().is_success() {
+        return Err(format!(
+            "Downloading {chosen} failed with HTTP {}.",
+            jar_resp.status().as_u16()
+        ));
+    }
+    if let Some(len) = jar_resp.content_length() {
+        if len as usize > MAX_JAR_BYTES {
+            return Err("That OptiFine download is larger than expected, so it was stopped.".to_string());
+        }
+    }
+    let mut bytes = Vec::new();
+    let mut limited = std::io::Read::take(&mut jar_resp, (MAX_JAR_BYTES + 1) as u64);
+    std::io::Read::read_to_end(&mut limited, &mut bytes)
+        .map_err(|e| format!("Could not finish downloading {chosen}: {e}"))?;
+    if bytes.len() > MAX_JAR_BYTES {
+        return Err("That OptiFine download is larger than expected, so it was stopped.".to_string());
+    }
+    install(root, minecraft, &chosen, &bytes)
 }
 
 /// Reads the jar's central directory and refuses anything that is not OptiFine.
@@ -304,5 +499,25 @@ mod tests {
         assert!(jars[0].ends_with("launchwrapper-1.12.jar"));
         assert!(jars[1].ends_with("Optifine-1.8.9_HD_U_M5.jar"));
         assert!(classpath(root, "../etc").is_err());
+    }
+
+    #[test]
+    fn parses_optifine_downloads_and_adload_links() {
+        let html = r#"
+            <a href="adloadx?f=preview_OptiFine_1.8.9_HD_U_M6_pre2.jar">Download</a>
+            <a href="http://optifine.net/adloadx?f=OptiFine_1.8.9_HD_U_M5.jar">Mirror</a>
+            <a href="adloadx?f=OptiFine_1.12.2_HD_U_G5.jar">Download</a>
+        "#;
+        let builds = parse_downloads_html(html, "1.8.9");
+        assert_eq!(builds.len(), 1);
+        assert_eq!(builds[0].file_name, "OptiFine_1.8.9_HD_U_M5.jar");
+        assert_eq!(builds[0].edition, "1.8.9_HD_U_M5");
+        assert!(!builds[0].preview);
+
+        let adload = r#"<a href='downloadx?f=OptiFine_1.8.9_HD_U_M5.jar&amp;x=abcd1234'>Download</a>"#;
+        assert_eq!(
+            extract_downloadx_url(adload, "OptiFine_1.8.9_HD_U_M5.jar").as_deref(),
+            Some("https://optifine.net/downloadx?f=OptiFine_1.8.9_HD_U_M5.jar&x=abcd1234")
+        );
     }
 }

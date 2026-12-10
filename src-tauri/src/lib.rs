@@ -1037,6 +1037,9 @@ fn delete_instance(app: AppHandle, id: String, delete_files: bool) -> Result<(),
 #[tauri::command]
 async fn fabric_loader_versions(version: String) -> Result<Vec<game::FabricLoader>, String> {
     check_version(&version)?;
+    if !game::supports_fabric(&version) {
+        return Err("Fabric requires Minecraft 1.14 or newer.".to_string());
+    }
     let fetched = tauri::async_runtime::spawn_blocking(move || game::fabric_loaders(&version)).await;
     match fetched {
         Ok(Ok(list)) => Ok(list),
@@ -1267,6 +1270,11 @@ async fn start_install(
     let failed = |m: String| GameInstallResult { status: "failed", message: Some(m), loader: None };
     check_version(&version)?;
     let fabric = parse_loader(&loader)?;
+    if fabric && !game::supports_fabric(&version) {
+        return Ok(failed(
+            "Fabric requires Minecraft 1.14 or newer. Switch the loader to Vanilla for classic versions.".to_string(),
+        ));
+    }
     let loader_version = loader_version.filter(|v| !v.trim().is_empty());
     if let Some(v) = &loader_version {
         if !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '+') {
@@ -1293,8 +1301,9 @@ async fn start_install(
 
     let emitter = app.clone();
     let flag = cancel.clone();
+    let install_root = root.clone();
     let worker = tauri::async_runtime::spawn_blocking(move || {
-        game::install(&root, &version, fabric, loader_version.as_deref(), &flag, &move |p| {
+        game::install(&install_root, &version, fabric, loader_version.as_deref(), &flag, &move |p| {
             let _ = emitter.emit(GAME_PROGRESS_EVENT, p);
         })
     })
@@ -1307,7 +1316,19 @@ async fn start_install(
         Err(e) => failed(format!("The download stopped unexpectedly: {e}")),
         Ok(Err(game::GameError::Cancelled)) => GameInstallResult { status: "cancelled", message: None, loader: None },
         Ok(Err(game::GameError::Failed(m))) => failed(m),
-        Ok(Ok(info)) => GameInstallResult { status: "installed", message: None, loader: info.loader },
+        Ok(Ok(info)) => {
+            if info.loader.is_some() {
+                let cache = core_cache_dir(&app).ok();
+                let mods_dir = game::instance_dir(&root, &info.profile_id).join("mods");
+                let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
+                for cfg in instance::list(&root) {
+                    if cfg.loader == "fabric" && cfg.minecraft == info.minecraft {
+                        prepare_instance_core(&app, &root, &cfg);
+                    }
+                }
+            }
+            GameInstallResult { status: "installed", message: None, loader: info.loader }
+        }
     })
 }
 
@@ -1351,6 +1372,41 @@ async fn install_optifine(
     })
     .await
     .map_err(|e| format!("The install stopped unexpectedly: {e}"))??;
+    cfg.optifine = Some(edition);
+    let saved = instance::upsert(&root, cfg)?;
+    let info = game::installed_infos(&root).into_iter().find(|i| i.profile_id == saved.id);
+    Ok(instance::view(&root, &saved, info.as_ref()))
+}
+
+#[tauri::command]
+async fn list_optifine_editions(minecraft: String) -> Result<Vec<optifine::OptifineEdition>, String> {
+    check_version(&minecraft)?;
+    tauri::async_runtime::spawn_blocking(move || optifine::list_editions(&minecraft))
+        .await
+        .map_err(|e| format!("Could not check OptiFine builds: {e}"))?
+}
+
+#[tauri::command]
+async fn download_optifine(
+    app: AppHandle,
+    id: String,
+    file_name: Option<String>,
+) -> Result<instance::InstanceView, String> {
+    let (root, _) = game_root(&app)?;
+    let mut cfg = instance::find(&root, &id).ok_or_else(|| "That instance no longer exists.".to_string())?;
+    if cfg.loader != "vanilla" {
+        return Err(
+            "OptiFine replaces the game's own launcher, so it only works in a Vanilla instance. Create a Vanilla instance for it."
+                .to_string(),
+        );
+    }
+    let minecraft = cfg.minecraft.clone();
+    let install_root = root.clone();
+    let edition = tauri::async_runtime::spawn_blocking(move || {
+        optifine::download_edition(&install_root, &minecraft, file_name.as_deref())
+    })
+    .await
+    .map_err(|e| format!("The download stopped unexpectedly: {e}"))??;
     cfg.optifine = Some(edition);
     let saved = instance::upsert(&root, cfg)?;
     let info = game::installed_infos(&root).into_iter().find(|i| i.profile_id == saved.id);
@@ -1547,6 +1603,28 @@ async fn launch_game(
     let Some(info) = game::installed(&root, &version, fabric) else {
         return refuse("The game files are not installed yet.");
     };
+    let needed_java = info
+        .java_major
+        .unwrap_or_else(|| game::required_java_for(&version));
+    let inspected_java = java::inspect(&java, "");
+    let actual_major = inspected_java
+        .ran
+        .then(|| java::parse_java_major(&inspected_java.output))
+        .flatten();
+    if !actual_major.map_or(false, |m| java::fits_requirement(m, needed_java)) {
+        let roots = runtime::managed_roots(&runtime_dir(&app)?);
+        let detection = java::detect(None, &roots);
+        if let Some((better, _)) = java::best_for_requirement(&detection, needed_java) {
+            java = PathBuf::from(better);
+        } else {
+            let detail = actual_major
+                .map(|m| format!(" (selected Java is {m})"))
+                .unwrap_or_default();
+            return refuse(&format!(
+                "Minecraft {version} requires Java {needed_java}{detail}. Install Java {needed_java} in Settings or press Set up & play."
+            ));
+        }
+    }
 
     let instance_id = match profile.as_deref() {
         Some(id) => match game::list_profiles(&root).into_iter().find(|p| p.id == id) {
@@ -2930,6 +3008,8 @@ pub fn run() {
             delete_instance,
             repair_instance,
             install_optifine,
+            list_optifine_editions,
+            download_optifine,
             remove_optifine,
             switch_fabric_loader,
             fabric_loader_versions,

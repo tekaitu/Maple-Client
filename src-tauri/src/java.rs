@@ -572,6 +572,35 @@ pub fn first_compatible(
         .map(|i| (i.path.clone(), parse_java_version_string(&i.output)))
 }
 
+/// True when `actual_major` satisfies `required_major` for running Minecraft.
+/// Versions needing Java 8 (`<= 1.16.5`) must run on Java 8, never Java 17/21.
+pub fn fits_requirement(actual_major: u32, required_major: u32) -> bool {
+    if required_major <= 8 {
+        actual_major == 8
+    } else {
+        actual_major >= required_major
+    }
+}
+
+/// Picks the best installed Java for `required_major`:
+/// exact Java 8 when `required_major == 8`, exact 17 first when `17`, otherwise `first_compatible`.
+pub fn best_for_requirement(
+    detection: &JavaDetection,
+    required_major: u32,
+) -> Option<(String, Option<String>)> {
+    if let Some(exact) = detection
+        .installs
+        .iter()
+        .find(|i| i.ran && parse_java_major(&i.output) == Some(required_major))
+    {
+        return Some((exact.path.clone(), parse_java_version_string(&exact.output)));
+    }
+    if required_major <= 8 {
+        return None;
+    }
+    first_compatible(detection, required_major)
+}
+
 // ------------------------------------------------------------------ version
 
 fn major_from(s: &str) -> Option<u32> {
@@ -1042,6 +1071,31 @@ mod tests {
         assert_eq!(path, "d");
         assert_eq!(version.as_deref(), Some("21.0.4"));
         assert!(first_compatible(&detection, 26).is_none());
+    }
+
+    #[test]
+    fn classic_versions_require_java_8_not_newer_java() {
+        let only_21 = JavaDetection {
+            installs: vec![fake_install("j21", true, "openjdk version \"21.0.4\" 2024-07-16 LTS")],
+            candidates_checked: 1,
+            notes: vec![],
+        };
+        assert!(!fits_requirement(21, 8));
+        assert!(fits_requirement(8, 8));
+        assert!(fits_requirement(21, 17));
+        assert!(best_for_requirement(&only_21, 8).is_none());
+
+        let with_8 = JavaDetection {
+            installs: vec![
+                fake_install("j21", true, "openjdk version \"21.0.4\" 2024-07-16 LTS"),
+                fake_install("j8", true, "java version \"1.8.0_392\""),
+            ],
+            candidates_checked: 2,
+            notes: vec![],
+        };
+        let (path, version) = best_for_requirement(&with_8, 8).unwrap();
+        assert_eq!(path, "j8");
+        assert_eq!(version.as_deref(), Some("1.8.0_392"));
     }
 
     #[test]

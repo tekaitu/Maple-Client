@@ -72,6 +72,7 @@ export interface DirectoryServerEntry {
 export interface ApiProbeResult {
   online: boolean;
   motd: string | null;
+  motdFormatted?: string | null;
   version: string | null;
   playersOnline: number | null;
   playersMax: number | null;
@@ -365,6 +366,7 @@ export function parseMcStatusResponse(json: unknown): ApiProbeResult {
   }
   const motdObj = obj.motd && typeof obj.motd === "object" ? (obj.motd as Record<string, unknown>) : null;
   const motdClean = typeof motdObj?.clean === "string" ? motdObj.clean.replace(/\s+/g, " ").trim() : "";
+  const motdRaw = typeof motdObj?.raw === "string" ? motdObj.raw.replace(/[\r\n]+/g, " ").trim() : "";
   const verObj = obj.version && typeof obj.version === "object" ? (obj.version as Record<string, unknown>) : null;
   const verRaw = typeof verObj?.name_clean === "string" ? verObj.name_clean : typeof verObj?.name_raw === "string" ? verObj.name_raw : "";
   const playersObj = obj.players && typeof obj.players === "object" ? (obj.players as Record<string, unknown>) : null;
@@ -373,6 +375,7 @@ export function parseMcStatusResponse(json: unknown): ApiProbeResult {
   return {
     online,
     motd: motdClean || null,
+    motdFormatted: motdRaw || motdClean || null,
     version: verRaw.trim() || null,
     playersOnline: typeof playersObj?.online === "number" ? playersObj.online : null,
     playersMax: typeof playersObj?.max === "number" ? playersObj.max : null,
@@ -398,12 +401,20 @@ export function parseMcSrvStatResponse(json: unknown): ApiProbeResult {
         .replace(/\s+/g, " ")
         .trim()
     : "";
+  const motdRaw = Array.isArray(motdObj?.raw)
+    ? motdObj.raw
+        .filter((l): l is string => typeof l === "string")
+        .join(" ")
+        .replace(/[\r\n]+/g, " ")
+        .trim()
+    : "";
   const playersObj = obj.players && typeof obj.players === "object" ? (obj.players as Record<string, unknown>) : null;
   const icon = typeof obj.icon === "string" && obj.icon.startsWith("data:image/") && obj.icon.length <= 400_000 ? obj.icon.trim() : null;
 
   return {
     online,
     motd: motdClean || null,
+    motdFormatted: motdRaw || motdClean || null,
     version: typeof obj.version === "string" && obj.version.trim() ? obj.version.trim() : null,
     playersOnline: typeof playersObj?.online === "number" ? playersObj.online : null,
     playersMax: typeof playersObj?.max === "number" ? playersObj.max : null,
@@ -600,6 +611,7 @@ export class ServerMetadataResolver {
             faviconDataUrl,
             hasUsableIcon: verifiedIcon !== null,
             motd: apiRes?.motd ?? null,
+            motdFormatted: apiRes?.motdFormatted ?? null,
             version: apiRes?.version ?? null,
             playersOnline: apiRes?.playersOnline ?? null,
             playersMax: apiRes?.playersMax ?? null,
@@ -620,6 +632,7 @@ export class ServerMetadataResolver {
             faviconDataUrl,
             hasUsableIcon: false,
             motd: apiRes?.motd ?? null,
+            motdFormatted: apiRes?.motdFormatted ?? null,
             version: apiRes?.version ?? null,
             playersOnline: apiRes?.playersOnline ?? null,
             playersMax: apiRes?.playersMax ?? null,

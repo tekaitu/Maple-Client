@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { InstanceView } from "../api/types";
 import { FALLBACK_VERSION, type LoaderId } from "../core/game";
+import { supportsFabric } from "../core/instances";
 
 export interface Selection {
   /** The Minecraft version to install or play when no instance is chosen. */
@@ -38,7 +39,11 @@ function write(key: string, value: string) {
 export function useSelection(instances: InstanceView[] | null = null): Selection {
   const [versions, setVersions] = useState<string[]>([FALLBACK_VERSION]);
   const [version, setVersionState] = useState(() => read("unlimited.version") ?? FALLBACK_VERSION);
-  const [loader, setLoaderState] = useState<LoaderId>(() => (read("unlimited.loader") === "vanilla" ? "vanilla" : "fabric"));
+  const [loader, setLoaderState] = useState<LoaderId>(() => {
+    const initialVersion = read("unlimited.version") ?? FALLBACK_VERSION;
+    if (!supportsFabric(initialVersion)) return "vanilla";
+    return read("unlimited.loader") === "vanilla" ? "vanilla" : "fabric";
+  });
   const [instanceId, setInstanceId] = useState<string | null>(() => read("unlimited.instance") || null);
 
   useEffect(() => {
@@ -48,7 +53,14 @@ export function useSelection(instances: InstanceView[] | null = null): Selection
       .then((list) => {
         if (!alive || !Array.isArray(list) || list.length === 0) return;
         setVersions(list);
-        setVersionState((current) => (list.includes(current) ? current : list[0]));
+        setVersionState((current) => {
+          const next = list.includes(current) ? current : list[0];
+          if (!supportsFabric(next)) {
+            setLoaderState("vanilla");
+            write("unlimited.loader", "vanilla");
+          }
+          return next;
+        });
       })
       .catch(() => {
         /* outside the desktop app the built-in version is used */
@@ -67,25 +79,31 @@ export function useSelection(instances: InstanceView[] | null = null): Selection
     (v: string) => {
       setVersionState(v);
       write("unlimited.version", v);
+      if (!supportsFabric(v)) {
+        setLoaderState("vanilla");
+        write("unlimited.loader", "vanilla");
+      }
       rememberInstance(null);
     },
     [rememberInstance],
   );
   const setLoader = useCallback(
     (l: LoaderId) => {
-      setLoaderState(l);
-      write("unlimited.loader", l);
+      const next = l === "fabric" && !supportsFabric(version) ? "vanilla" : l;
+      setLoaderState(next);
+      write("unlimited.loader", next);
       rememberInstance(null);
     },
-    [rememberInstance],
+    [rememberInstance, version],
   );
   const selectInstance = useCallback(
     (i: InstanceView | null) => {
       if (i) {
         setVersionState(i.minecraft);
         write("unlimited.version", i.minecraft);
-        setLoaderState(i.loader);
-        write("unlimited.loader", i.loader);
+        const nextLoader = supportsFabric(i.minecraft) ? i.loader : "vanilla";
+        setLoaderState(nextLoader);
+        write("unlimited.loader", nextLoader);
       }
       rememberInstance(i ? i.id : null);
     },

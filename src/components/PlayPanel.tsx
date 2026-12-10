@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { exitText, gameProgressView, usernameError } from "../core/game";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { javaForVersion } from "../core/java";
-import { requiredJava } from "../core/instances";
+import { requiredJava, supportsFabric, supportsOptifine } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { BrandIcon } from "./BrandIcon";
 import { PackageIcon, PlayArrowIcon, SettingsIcon, StopIcon, TerminalIcon } from "./Icons";
@@ -303,27 +303,35 @@ export function PlayPanel({
               </p>
             )}
             <div className="seg seg-wide" role="radiogroup" aria-label="Loader for this version">
-              {(["fabric", "vanilla"] as const).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="radio"
-                  aria-checked={selection.loader === l}
-                  className={selection.loader === l ? "seg-on" : ""}
-                  disabled={running || installing}
-                  onClick={() => selection.setLoader(l)}
-                >
-                  {l === "fabric" ? "Fabric" : "Vanilla"}
-                </button>
-              ))}
+              {(["fabric", "vanilla"] as const).map((l) => {
+                const unsupportedFabric = l === "fabric" && !supportsFabric(selection.version);
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={selection.loader === l}
+                    className={selection.loader === l ? "seg-on" : ""}
+                    disabled={running || installing || unsupportedFabric}
+                    title={unsupportedFabric ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                    onClick={() => selection.setLoader(l)}
+                  >
+                    {l === "fabric" ? "Fabric" : "Vanilla"}
+                  </button>
+                );
+              })}
             </div>
             <p className="launch-version-note muted small">{installedNote}</p>
             <details className="why-optifine">
-              <summary>Why is there no OptiFine?</summary>
+              <summary>
+                {supportsOptifine(selection.version)
+                  ? "Need OptiFine for classic Minecraft?"
+                  : "Why is there no OptiFine?"}
+              </summary>
               <p className="muted small">
-                OptiFine can&apos;t be downloaded automatically: its own download page requires a person to click
-                through it, and its license does not allow other launchers to redistribute it. On Fabric, Maple can
-                automatically set up compatible performance mods such as Sodium, Lithium, and FerriteCore.
+                {supportsOptifine(selection.version)
+                  ? `OptiFine for Minecraft ${selection.version} can be downloaded directly on the Versions page for any Vanilla instance, or added from a local .jar file.`
+                  : "OptiFine is supported directly on classic Vanilla versions (1.8–1.12) in Versions. On modern Fabric versions, Maple automatically sets up compatible performance mods such as Sodium, Lithium, and FerriteCore."}
               </p>
             </details>
           </section>

@@ -549,6 +549,8 @@ export interface ServerIdentity {
   faviconDataUrl: string | null;
   hasUsableIcon: boolean;
   motd: string | null;
+  /** Raw Minecraft §/hex formatted MOTD when available from live ping. */
+  motdFormatted?: string | null;
   version: string | null;
   playersOnline: number | null;
   playersMax: number | null;
@@ -556,6 +558,14 @@ export interface ServerIdentity {
   source: string;
   /** Final Discord large_image key/URL (server icon if recognized + usable, else MAPLE_MULTIPLAYER_ASSET). */
   discordLargeImage: string;
+}
+
+/** One OptiFine release listed on optifine.net for direct installation. */
+export interface OptifineEdition {
+  fileName: string;
+  edition: string;
+  minecraft: string;
+  preview: boolean;
 }
 
 /**
@@ -570,6 +580,8 @@ export interface ServerStatus {
   playersOnline: number | null;
   playersMax: number | null;
   motd: string | null;
+  /** Raw Minecraft §/hex formatted MOTD when available. */
+  motdFormatted?: string | null;
   icon: string | null;
   /** Set only when `online` is false: the reason the check failed. */
   error: string | null;

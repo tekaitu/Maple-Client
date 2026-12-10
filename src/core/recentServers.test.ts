@@ -5,9 +5,12 @@ import {
   clearRecentServers,
   markRecentServerClosed,
   normalizeServerAddress,
+  parseMinecraftMotd,
+  preserveColoredServerMotd,
   readRecentServers,
   recordRecentServer,
   removeRecentServer,
+  stripDiscordPromos,
   updateRecentServerMetadata,
 } from "./servers";
 
@@ -78,11 +81,34 @@ test("cleanServerMotd strips section codes and updateRecentServerMetadata caches
     {
       serverName: "Hypixel",
       motd: "§bHypixel Network §7[1.8-1.21]",
+      motdFormatted: "§bHypixel Network §7[1.8-1.21] §8| §9discord.gg/hypixel",
       icon: "data:image/png;base64,AAAA",
     },
     store,
   );
   assert.equal(updated[0]?.serverName, "Hypixel");
   assert.equal(updated[0]?.motd, "Hypixel Network [1.8-1.21]");
+  assert.equal(updated[0]?.motdFormatted, "§bHypixel Network §7[1.8-1.21]");
   assert.equal(updated[0]?.icon, "data:image/png;base64,AAAA");
 });
+
+test("stripDiscordPromos and parseMinecraftMotd remove invites while keeping Minecraft colors", () => {
+  const raw = "§6§lMaple SMP §7— Autumn Season §8| §9Join our Discord: discord.gg/maple";
+  assert.equal(stripDiscordPromos(raw), "§6§lMaple SMP §7— Autumn Season");
+  assert.equal(preserveColoredServerMotd("§bSkyblock §8| §ehttps://discord.com/invite/abc123"), "§bSkyblock");
+  assert.equal(cleanServerMotd("§aPvP Arena · .gg/arena"), "PvP Arena");
+
+  const segs = parseMinecraftMotd("§6§lMaple §x§1§2§A§B§3§4Network §r§7- §ndiscord.gg/maple");
+  assert.deepEqual(segs, [
+    { text: "Maple ", color: "#FFAA00", bold: true, italic: false, underline: false, strikethrough: false },
+    { text: "Network", color: "#12AB34", bold: false, italic: false, underline: false, strikethrough: false },
+  ]);
+
+  const hexSegs = parseMinecraftMotd("&#12AB34Emerald §oRealm §7[1.8.9]");
+  assert.deepEqual(hexSegs, [
+    { text: "Emerald ", color: "#12AB34", bold: false, italic: false, underline: false, strikethrough: false },
+    { text: "Realm ", color: "#12AB34", bold: false, italic: true, underline: false, strikethrough: false },
+    { text: "[1.8.9]", color: "#AAAAAA", bold: false, italic: false, underline: false, strikethrough: false },
+  ]);
+});
+

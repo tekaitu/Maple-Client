@@ -753,7 +753,7 @@
    in the same places, so the two tabs never look like different screens. */
 .mods-browser-layout .mod-results,
 .shaders-browse .mod-results {
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 0 32px;
   margin-top: 4px;
 }
@@ -762,14 +762,34 @@
   align-items: start;
   gap: 0 16px;
   padding: 16px 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
-.mod-results .mod-card .mod-body { gap: 2px; }
-.mod-results .mod-card h3 { font-size: 0.98rem; letter-spacing: -0.01em; }
+.mod-results .mod-card .mod-body {
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.mod-results .mod-card h3 {
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mod-results .mod-card .mod-by {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mod-results .mod-card .mod-desc {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .mod-results .mod-card .mod-installed {
   margin-top: 7px;
@@ -777,9 +797,12 @@
   border-radius: 6px;
   font-size: 0.7rem;
   line-height: 1.6;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mod-results .mod-card .mod-foot { align-items: flex-end; }
+.mod-results .mod-card .mod-foot { align-items: flex-end; min-width: 0; }
 .mod-results .mod-card .mod-downloads { color: var(--muted); font-size: 0.74rem; }
 .mod-results .mod-card .mod-foot-actions { justify-content: flex-end; gap: 8px; }
 .mod-results .mod-card .mod-foot-actions .btn {

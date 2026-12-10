@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeJava, selectJava, toJavaView } from "../src/core/java";
+import { analyzeJava, fitsJavaForVersion, javaForVersion, selectJava, toJavaView } from "../src/core/java";
 import { JAVA_17_OUTPUT, java17Raw, java21Raw } from "./helpers/fixtures";
 
 describe("analyzeJava", () => {
@@ -64,4 +64,27 @@ describe("selectJava / toJavaView", () => {
     expect(view.candidatesChecked).toBe(7);
     expect(view.analyses).toHaveLength(2);
   });
+
+  it("requires Java 8 specifically for classic Minecraft versions (<= 1.16.5)", () => {
+    expect(fitsJavaForVersion(8, 8)).toBe(true);
+    expect(fitsJavaForVersion(17, 8)).toBe(false);
+    expect(fitsJavaForVersion(21, 8)).toBe(false);
+    expect(fitsJavaForVersion(21, 17)).toBe(true);
+
+    const viewOnlyModern = toJavaView([old, first21], 2);
+    expect(javaForVersion(viewOnlyModern, 8)).toBeNull();
+
+    const java8Raw = {
+      path: "C:\\Program Files\\Java\\jre1.8.0_412\\bin\\java.exe",
+      source: "Common install folder",
+      ran: true,
+      output: 'openjdk version "1.8.0_412"\nOpenJDK 64-Bit Server VM (build 25.412-b08, mixed mode)',
+      error: null,
+    };
+    const eight = analyzeJava(java8Raw, 8);
+    const viewWithEight = toJavaView([first21, eight], 2);
+    expect(javaForVersion(viewWithEight, 8)?.major).toBe(8);
+    expect(javaForVersion(viewWithEight, 21)?.major).toBe(21);
+  });
 });
+

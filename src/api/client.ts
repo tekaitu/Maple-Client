@@ -40,6 +40,7 @@ import type {
   JavaDetectionRaw,
   JavaInstallRaw,
   LaunchResult,
+  OptifineEdition,
   SaveOutcome,
   Settings,
   SettingsState,
@@ -138,6 +139,16 @@ export const api = {
     lastPlayed: number;
     clonedFrom: string | null;
   }) => call<InstanceView>("save_instance", { config }, () => webFallback.saveInstance(config)),
+  /** Lists official OptiFine downloads available for a classic Minecraft version (1.8-1.12). */
+  listOptifineEditions: (minecraft: string) =>
+    call<OptifineEdition[]>("list_optifine_editions", { minecraft }, () =>
+      webFallback.listOptifineEditions(minecraft),
+    ),
+  /** Downloads and installs an OptiFine jar directly from optifine.net into one Vanilla instance. */
+  downloadOptifine: (id: string, fileName?: string | null) =>
+    call<InstanceView>("download_optifine", { id, fileName: fileName ?? null }, () =>
+      webFallback.downloadOptifine(id, fileName),
+    ),
   /**
    * Installs an OptiFine jar the person downloaded from optifine.net into one
    * Vanilla instance. The jar is checked on the Rust side before anything is

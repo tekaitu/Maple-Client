@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ServerIdentity } from "../api/types";
 import { api } from "../api/client";
 import { usernameError } from "../core/game";
+import { requiredJava } from "../core/instances";
+import { javaForVersion } from "../core/java";
 import { formatAgo } from "../core/recent";
 import {
   canJoinDirectly,
   cleanServerMotd,
   formatCount,
+  parseMinecraftMotd,
+  preserveColoredServerMotd,
   readRecentServers,
   subscribeRecentServers,
   updateRecentServerMetadata,
@@ -87,17 +91,42 @@ function RecentServerActive({
   const displayName = resolvedName || entry.address;
   const showAddressSub = Boolean(resolvedName && resolvedName.toLowerCase() !== entry.address.toLowerCase());
   const motdText =
-    cleanServerMotd(status?.motd) ?? cleanServerMotd(identity?.motd) ?? cleanServerMotd(entry.motd) ?? null;
+    cleanServerMotd(status?.motdFormatted ?? status?.motd) ??
+    cleanServerMotd(identity?.motdFormatted ?? identity?.motd) ??
+    cleanServerMotd(entry.motdFormatted ?? entry.motd) ??
+    null;
+  const formattedMotd =
+    preserveColoredServerMotd(status?.motdFormatted ?? status?.motd) ??
+    preserveColoredServerMotd(identity?.motdFormatted ?? identity?.motd) ??
+    preserveColoredServerMotd(entry.motdFormatted ?? entry.motd) ??
+    motdText;
+  const motdSegments = useMemo(() => (formattedMotd ? parseMinecraftMotd(formattedMotd) : []), [formattedMotd]);
 
   useEffect(() => {
     const bestIcon = status?.icon ?? identity?.iconUrl ?? identity?.faviconDataUrl ?? null;
-    if (!resolvedName && !motdText && !bestIcon) return;
+    const bestFormatted =
+      preserveColoredServerMotd(status?.motdFormatted ?? status?.motd) ??
+      preserveColoredServerMotd(identity?.motdFormatted ?? identity?.motd) ??
+      null;
+    if (!resolvedName && !motdText && !bestFormatted && !bestIcon) return;
     updateRecentServerMetadata(entry.address, {
       serverName: resolvedName,
       motd: motdText,
+      motdFormatted: bestFormatted,
       icon: bestIcon,
     });
-  }, [entry.address, resolvedName, motdText, status?.icon, identity?.iconUrl, identity?.faviconDataUrl]);
+  }, [
+    entry.address,
+    resolvedName,
+    motdText,
+    status?.motd,
+    status?.motdFormatted,
+    identity?.motd,
+    identity?.motdFormatted,
+    status?.icon,
+    identity?.iconUrl,
+    identity?.faviconDataUrl,
+  ]);
 
   const isOnline = status ? status.online : Boolean(identity?.online);
   const playersOnline = status?.playersOnline ?? identity?.playersOnline ?? null;
@@ -132,7 +161,9 @@ function RecentServerActive({
   ].filter(Boolean);
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
-  const java = data.java.status === "ready" ? data.java.data.selected : null;
+  const javaNeeded = requiredJava(version ?? "1.21.11");
+  const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
+  const launchJavaPath = data.selection.instance?.javaPath ?? java?.path ?? null;
 
   const handleJoin = () => {
     setNotice(null);
@@ -152,8 +183,8 @@ function RecentServerActive({
       setNotice("Choose a Minecraft version first, then join the server.");
       return;
     }
-    if (!java) {
-      setNotice("Java is needed before Minecraft can start. Set it up in Settings.");
+    if (!launchJavaPath) {
+      setNotice(`Java ${javaNeeded} is needed before Minecraft ${version} can start. Set it up in Settings.`);
       return;
     }
     const nameProblem = playAs.mode === "offline" ? usernameError(playAs.name) : null;
@@ -167,7 +198,7 @@ function RecentServerActive({
       return;
     }
     setJoining(true);
-    data.game.play(java.path, playAs.mode, playAs.name, entry.address);
+    data.game.play(launchJavaPath, playAs.mode, playAs.name, entry.address);
   };
 
   return (
@@ -219,7 +250,34 @@ function RecentServerActive({
 
         <div className="recent-server-copy">
           <p className="recent-server-motd" title={motdText ?? undefined}>
-            {motdText ?? (state.phase === "loading" ? "Loading server MOTD…" : "No MOTD available")}
+            {motdSegments.length > 0
+              ? motdSegments.map((seg, idx) => (
+                  <span
+                    key={idx}
+                    className="recent-server-motd-seg"
+                    data-colored={seg.color ? "true" : undefined}
+                    style={
+                      {
+                        ...(seg.color ? { "--mc-color": seg.color } : {}),
+                        ...(seg.bold ? { fontWeight: 700 } : {}),
+                        ...(seg.italic ? { fontStyle: "italic" } : {}),
+                        ...(seg.underline || seg.strikethrough
+                          ? {
+                              textDecoration: [
+                                seg.underline ? "underline" : "",
+                                seg.strikethrough ? "line-through" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" "),
+                            }
+                          : {}),
+                      } as CSSProperties
+                    }
+                  >
+                    {seg.text}
+                  </span>
+                ))
+              : motdText ?? (state.phase === "loading" ? "Loading server MOTD…" : "No MOTD available")}
           </p>
           <div className="recent-server-foot">
             <span className="recent-server-meta">{metaParts.join(" · ")}</span>
@@ -266,22 +324,7 @@ export function RecentServerCard({
   const latest = recentServers[0] ?? null;
 
   if (!latest) {
-    return (
-      <section className="panel recent-server-panel" aria-label="Recent server">
-        <div className="panel-top">
-          <div>
-            <span className="section-kicker">RECENT SERVER</span>
-            <h3>No server played yet</h3>
-            <p className="muted small">
-              Join a multiplayer server in Minecraft and it will show up here with its MOTD and icon.
-            </p>
-          </div>
-          <button type="button" className="ghost-button" onClick={() => onNavigate("servers")}>
-            Browse servers
-          </button>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   return (

@@ -29,13 +29,13 @@ import { PAGE_SHORTCUTS } from "../core/shortcuts";
 import { usernameError, type LoaderId } from "../core/game";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
-import { requiredJava } from "../core/instances";
+import { requiredJava, supportsFabric } from "../core/instances";
 import { Select } from "../components/Select";
 import { Badge, Banner, Card, Skeleton, type Tone } from "../components/ui";
 import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
 import { formatMemory } from "../core/format";
-import { analyzeJava, type JavaAnalysis } from "../core/java";
+import { analyzeJava, fitsJavaForVersion, type JavaAnalysis } from "../core/java";
 import {
   MEMORY_STEP_MB,
   clampMemory,
@@ -742,7 +742,7 @@ function SettingsForm({
             <ul className="java-rows">
               {data.java.data.analyses.map((a) => {
                 const needed = requiredJava(data.selection.version);
-                const fits = a.major !== null && a.major >= needed;
+                const fits = a.major !== null && fitsJavaForVersion(a.major, needed);
                 return (
                   <li key={a.path} className="java-row">
                     <div>
@@ -756,7 +756,7 @@ function SettingsForm({
                         </Badge>
                       ) : (
                         <Badge tone={fits ? "good" : "warn"}>
-                          {fits ? "Compatible" : `Java ${a.major} · needs ${needed}`}
+                          {fits ? "Compatible" : needed <= 8 ? `Java ${a.major} · needs Java 8` : `Java ${a.major} · needs ${needed}+`}
                         </Badge>
                       )}
                       {draft.javaPath === a.path && <Badge tone="info">Selected</Badge>}
@@ -770,8 +770,9 @@ function SettingsForm({
             </ul>
           )}
           <p className="muted small">
-            Minecraft {data.selection.version} needs Java {requiredJava(data.selection.version)} or newer. An instance can
-            use a different Java from its own settings in the Library.
+            {requiredJava(data.selection.version) <= 8
+              ? `Minecraft ${data.selection.version} requires Java 8 specifically (newer Java runtimes break classic LaunchWrapper/LWJGL). An instance can use a different Java from its own settings in the Library.`
+              : `Minecraft ${data.selection.version} needs Java ${requiredJava(data.selection.version)} or newer. An instance can use a different Java from its own settings in the Library.`}
           </p>
         </div>
 
@@ -828,18 +829,23 @@ function SettingsForm({
           <div className="pick">
             <span id="default-loader-label">Loader</span>
             <div className="seg" role="radiogroup" aria-labelledby="default-loader-label">
-              {(["fabric", "vanilla"] as LoaderId[]).map((l) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="radio"
-                  aria-checked={data.selection.loader === l}
-                  className={data.selection.loader === l ? "seg-on" : ""}
-                  onClick={() => data.selection.setLoader(l)}
-                >
-                  {l === "fabric" ? "Fabric" : "Vanilla"}
-                </button>
-              ))}
+              {(["fabric", "vanilla"] as LoaderId[]).map((l) => {
+                const disabled = l === "fabric" && !supportsFabric(data.selection.version);
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    role="radio"
+                    aria-checked={data.selection.loader === l}
+                    className={data.selection.loader === l ? "seg-on" : ""}
+                    disabled={disabled}
+                    title={disabled ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                    onClick={() => !disabled && data.selection.setLoader(l)}
+                  >
+                    {l === "fabric" ? "Fabric" : "Vanilla"}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -916,10 +922,11 @@ function SettingsForm({
           </button>
         </div>
       </Card>
-      <Card title="Why no OptiFine?" icon={<InfoIcon />} description="Short answer: it cannot be downloaded automatically.">
+      <Card title="OptiFine & performance" icon={<InfoIcon />} description="Classic versions use OptiFine directly; modern Fabric uses Sodium + Lithium.">
         <p className="muted small">
-          OptiFine&apos;s download page requires a person to click through it, and its license does not allow other
-          launchers to redistribute it. On Fabric, Sodium, Lithium and similar mods give the same kind of FPS boost.
+          For classic Minecraft versions (1.8–1.12), you can download OptiFine directly onto any Vanilla instance from
+          the Versions page. For modern Fabric versions (1.14+), Sodium, Lithium, and FerriteCore provide higher FPS and
+          full mod compatibility.
         </p>
       </Card>
             </>

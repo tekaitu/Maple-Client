@@ -307,9 +307,9 @@ describe("Desktop app functionality", () => {
     await settled();
 
     goTo("Mods");
-    expect(await screen.findByLabelText("Built-in Maple Core module")).toBeTruthy();
-    expect(screen.getByText("Always active")).toBeTruthy();
-    expect(screen.getByText("Protected")).toBeTruthy();
+    expect(screen.queryByLabelText("Built-in Maple Core module")).toBeNull();
+    expect(screen.queryByText("Always active")).toBeNull();
+    expect(screen.queryByText("Protected")).toBeNull();
 
     const enableAll = await screen.findByRole("button", { name: "Enable all" });
     fireEvent.click(enableAll);
@@ -418,7 +418,16 @@ describe("Desktop app functionality", () => {
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:report");
   });
 
-  it("shows the most recent server with its MOTD and icon on Home and lets the player join it", async () => {
+  it("hides the recent server widget on Home when no recent server exists", async () => {
+    window.localStorage.removeItem("maple.recentServers.v1");
+
+    render(<App />);
+    await settled();
+
+    expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
+  });
+
+  it("shows the most recent server with colored MOTD, strips Discord links, and lets the player join", async () => {
     window.localStorage.setItem(
       "maple.recentServers.v1",
       JSON.stringify([
@@ -440,7 +449,7 @@ describe("Desktop app functionality", () => {
       version: "Paper 1.21.11",
       playersOnline: 84,
       playersMax: 250,
-      motd: "§6Maple SMP §7— Autumn Season",
+      motd: "§6Maple SMP §7— Autumn Season §8| §9Join our Discord: discord.gg/maple",
       icon: "data:image/png;base64,iVBORw0KGgo=",
       error: null,
     });
@@ -455,7 +464,7 @@ describe("Desktop app functionality", () => {
       iconUrl: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
       faviconDataUrl: "data:image/png;base64,iVBORw0KGgo=",
       hasUsableIcon: true,
-      motd: "Maple SMP — Autumn Season",
+      motd: "Maple SMP — Autumn Season | discord.gg/maple",
       version: "Paper 1.21.11",
       playersOnline: 84,
       playersMax: 250,
@@ -470,7 +479,13 @@ describe("Desktop app functionality", () => {
     const region = screen.getByRole("region", { name: "Recent server" });
     expect(await within(region).findByRole("heading", { name: "Maple SMP" })).toBeTruthy();
     expect(within(region).getByText("play.maple-smp.net")).toBeTruthy();
-    expect(await within(region).findByText("Maple SMP — Autumn Season")).toBeTruthy();
+    expect(
+      await within(region).findByText((_, el) => el?.tagName === "P" && el.textContent === "Maple SMP — Autumn Season"),
+    ).toBeTruthy();
+    expect(region.textContent).not.toContain("discord.gg");
+    expect(region.textContent).not.toContain("Join our Discord");
+    const coloredSegs = region.querySelectorAll('.recent-server-motd-seg[data-colored="true"]');
+    expect(coloredSegs.length).toBeGreaterThanOrEqual(2);
     expect(within(region).getByText("84 / 250 online")).toBeTruthy();
 
     const img = within(region).getByRole("img", { name: "Maple SMP server icon" }) as HTMLImageElement;

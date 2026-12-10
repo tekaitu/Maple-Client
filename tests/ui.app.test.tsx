@@ -157,6 +157,7 @@ beforeEach(() => {
     archivedMs: 0,
   });
   mocked.saveInstance.mockResolvedValue({} as never);
+  mocked.listOptifineEditions.mockResolvedValue([]);
   mocked.deleteInstance.mockResolvedValue(undefined);
   mocked.cloneInstance.mockResolvedValue({} as never);
   mocked.repairInstance.mockResolvedValue({ status: "installed", message: null, loader: "0.17.0" });
@@ -1826,12 +1827,14 @@ describe("Mods", () => {
     expect(await screen.findByText(/No version of this mod is available/)).toBeTruthy();
   });
 
-  it("says CurseForge needs a key when this build has none", async () => {
+  it("does not show CurseForge and browses Modrinth directly", async () => {
+    mocked.searchMods.mockResolvedValue({ hits: [sodium], total: 1 });
     render(<App />);
     goTo("Mods");
     await browse();
-    fireEvent.click(await screen.findByRole("tab", { name: "CurseForge" }));
-    expect(await screen.findByText(/needs an API key/)).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "CurseForge" })).toBeNull();
+    expect(screen.queryByText(/needs an API key/)).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Sodium" })).toBeTruthy();
   });
 
   it("narrows the search by category and can clear the filter", async () => {
@@ -2287,8 +2290,8 @@ describe("Versions", () => {
     const dialog = await screen.findByRole("dialog", { name: "Install Minecraft 1.21.11" });
     expect(within(dialog).getByRole("radio", { name: /^Fabric/ })).toBeTruthy();
     expect(within(dialog).getByRole("radio", { name: /^Vanilla/ })).toBeTruthy();
-    // OptiFine is added to the instance afterwards, and the dialog says so.
-    expect(within(dialog).getByText(/added after the install/)).toBeTruthy();
+    // OptiFine is downloaded on Versions for classic Vanilla builds, and the dialog says so.
+    expect(within(dialog).getByText(/supported on classic Vanilla versions/)).toBeTruthy();
     // The recommended Fabric loader is preselected and can be changed before installing.
     expect(await within(dialog).findByRole("button", { name: "Fabric Loader version" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("radio", { name: /^Vanilla/ }));
@@ -2296,7 +2299,7 @@ describe("Versions", () => {
     await waitFor(() => expect(mocked.installGame).toHaveBeenCalledWith("1.21.11", "vanilla", null));
   });
 
-  it("installs the OptiFine jar the person downloaded, and says when a jar is not OptiFine", async () => {
+  it("downloads OptiFine directly or installs a local jar on 1.8.9 while disabling Fabric", async () => {
     catalog();
     const vanilla189 = instanceView({
       id: "a",
@@ -2306,12 +2309,27 @@ describe("Versions", () => {
       name: "Minecraft 1.8.9",
     });
     mocked.listInstanceViews.mockResolvedValue([vanilla189]);
+    mocked.listOptifineEditions.mockResolvedValue([
+      {
+        fileName: "OptiFine_1.8.9_HD_U_M5.jar",
+        edition: "HD_U_M5",
+        minecraft: "1.8.9",
+        preview: false,
+      },
+    ]);
+    mocked.downloadOptifine.mockResolvedValue({ ...vanilla189, optifine: "1.8.9_HD_U_M5" });
     mocked.installOptifine.mockResolvedValue({ ...vanilla189, optifine: "1.8.9_HD_U_M5" });
     render(<App />);
     await settled();
     goTo("Versions");
     fireEvent.click(await screen.findByRole("button", { name: "1.8.9" }));
+    const fabricRadio = screen.getByRole("radio", { name: "Fabric" }) as HTMLButtonElement;
+    expect(fabricRadio.disabled).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Vanilla" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Download OptiFine" }));
+    await waitFor(() => expect(mocked.downloadOptifine).toHaveBeenCalledWith("a", "OptiFine_1.8.9_HD_U_M5.jar"));
+    expect(await screen.findByText(/Play starts.*through OptiFine/)).toBeTruthy();
 
     const input = screen.getByLabelText("OptiFine jar") as HTMLInputElement;
     fireEvent.change(input, {

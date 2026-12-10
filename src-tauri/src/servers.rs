@@ -33,6 +33,9 @@ pub struct ServerStatus {
     pub players_max: Option<u32>,
     /// The message of the day, with its colour codes removed.
     pub motd: Option<String>,
+    /// The message of the day preserving Minecraft section-sign colour codes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub motd_formatted: Option<String>,
     /// The server icon as a `data:image/png;base64,` address, when it sent one.
     pub icon: Option<String>,
     /// Why the check failed; only set when `online` is false.
@@ -49,6 +52,7 @@ impl ServerStatus {
             players_online: None,
             players_max: None,
             motd: None,
+            motd_formatted: None,
             icon: None,
             error: None,
         }
@@ -319,6 +323,10 @@ pub fn query(address: &str, timeout: Duration) -> ServerStatus {
             .map(flatten)
             .map(|text| plain(&text))
             .filter(|text| !text.is_empty()),
+        motd_formatted: json
+            .get("description")
+            .map(flatten_formatted)
+            .and_then(|text| formatted_motd(&text)),
         icon: json
             .get("favicon")
             .and_then(Value::as_str)
@@ -351,6 +359,80 @@ fn flatten(value: &Value) -> String {
             out
         }
         _ => String::new(),
+    }
+}
+
+fn chat_color_prefix(color: &str) -> Option<String> {
+    let clean = color.trim().to_ascii_lowercase();
+    let code = match clean.as_str() {
+        "black" => "§0",
+        "dark_blue" => "§1",
+        "dark_green" => "§2",
+        "dark_aqua" => "§3",
+        "dark_red" => "§4",
+        "dark_purple" => "§5",
+        "gold" => "§6",
+        "gray" => "§7",
+        "dark_gray" => "§8",
+        "blue" => "§9",
+        "green" => "§a",
+        "aqua" => "§b",
+        "red" => "§c",
+        "light_purple" => "§d",
+        "yellow" => "§e",
+        "white" => "§f",
+        _ => {
+            if let Some(hex) = clean.strip_prefix('#') {
+                if hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+                    return Some(format!("&#{hex}"));
+                }
+            }
+            return None;
+        }
+    };
+    Some(code.to_string())
+}
+
+/// A chat component preserving JSON colors/styles alongside inline `§` codes.
+fn flatten_formatted(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items.iter().map(flatten_formatted).collect::<Vec<_>>().join(""),
+        Value::Object(map) => {
+            let mut prefix = String::new();
+            if let Some(color) = map.get("color").and_then(Value::as_str).and_then(chat_color_prefix) {
+                prefix.push_str(&color);
+            }
+            if map.get("bold").and_then(Value::as_bool) == Some(true) {
+                prefix.push_str("§l");
+            }
+            if map.get("italic").and_then(Value::as_bool) == Some(true) {
+                prefix.push_str("§o");
+            }
+            if map.get("underlined").and_then(Value::as_bool) == Some(true) {
+                prefix.push_str("§n");
+            }
+            if map.get("strikethrough").and_then(Value::as_bool) == Some(true) {
+                prefix.push_str("§m");
+            }
+            let own = map.get("text").map(flatten_formatted).unwrap_or_default();
+            let extra = map.get("extra").map(flatten_formatted).unwrap_or_default();
+            if prefix.is_empty() {
+                format!("{own}{extra}")
+            } else {
+                format!("{prefix}{own}{extra}§r")
+            }
+        }
+        _ => String::new(),
+    }
+}
+
+fn formatted_motd(text: &str) -> Option<String> {
+    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if plain(&collapsed).is_empty() {
+        None
+    } else {
+        Some(collapsed)
     }
 }
 

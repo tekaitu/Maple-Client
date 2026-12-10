@@ -249,6 +249,24 @@ export function iconTexture(icon: number): string {
   return INSTANCE_ICONS[Math.abs(icon) % INSTANCE_ICONS.length].texture;
 }
 
+import { fitsJavaForVersion } from "./java";
+
+/** Fabric loader supports Minecraft 1.14 and newer releases. */
+export function supportsFabric(version: string): boolean {
+  const parts = version.split(".");
+  const minor = Number(parts[1] ?? NaN);
+  return parts[0] === "1" && Number.isFinite(minor) && minor >= 14;
+}
+
+/**
+ * OptiFine starts classic Minecraft through LaunchWrapper 1.12 (1.8 to 1.12).
+ */
+export function supportsOptifine(version: string): boolean {
+  const parts = version.split(".");
+  const minor = Number(parts[1] ?? NaN);
+  return parts[0] === "1" && Number.isFinite(minor) && minor >= 8 && minor <= 12;
+}
+
 /** Which Java a Minecraft version needs, used where no install marker exists yet. */
 export function requiredJava(version: string): number {
   const minor = Number(version.split(".")[1] ?? 0);
@@ -257,13 +275,15 @@ export function requiredJava(version: string): number {
   return 8;
 }
 
-/** Instances whose Java is missing or too old for their Minecraft version. */
+/** Instances whose Java is missing or incompatible with their Minecraft version. */
 export function javaProblem(instance: InstanceView, detected: { path: string; major: number | null }[]): string | null {
   const needed = instance.javaMajor ?? requiredJava(instance.minecraft);
   const chosen = instance.javaPath ? detected.find((d) => d.path === instance.javaPath) : null;
   if (instance.javaPath && !chosen) return "The Java saved for this instance is no longer there.";
-  if (chosen?.major != null && chosen.major < needed) {
-    return `This instance needs Java ${needed}, but Java ${chosen.major} is selected.`;
+  if (chosen?.major != null && !fitsJavaForVersion(chosen.major, needed)) {
+    return needed <= 8
+      ? `Minecraft ${instance.minecraft} needs Java 8 (Java ${chosen.major} cannot run classic LaunchWrapper).`
+      : `This instance needs Java ${needed}, but Java ${chosen.major} is selected.`;
   }
   return null;
 }

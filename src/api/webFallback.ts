@@ -32,6 +32,7 @@ import type {
   ModVersion,
   MrpackInspection,
   MrpackInstallResult,
+  OptifineEdition,
   OwnedCape,
   PackDetails,
   PackHit,
@@ -613,6 +614,30 @@ export const webFallback = {
     return view;
   },
 
+  listOptifineEditions: async (minecraft: string): Promise<OptifineEdition[]> => {
+    if (minecraft === "1.8.9") {
+      return [
+        { fileName: "OptiFine_1.8.9_HD_U_M5.jar", edition: "HD U M5", minecraft, preview: false },
+        { fileName: "OptiFine_1.8.9_HD_U_L5.jar", edition: "HD U L5", minecraft, preview: false },
+      ];
+    }
+    if (minecraft.startsWith("1.12")) {
+      return [{ fileName: `OptiFine_${minecraft}_HD_U_G5.jar`, edition: "HD U G5", minecraft, preview: false }];
+    }
+    return [{ fileName: `OptiFine_${minecraft}_HD_U_I5.jar`, edition: "HD U I5", minecraft, preview: false }];
+  },
+
+  downloadOptifine: async (id: string, fileName?: string | null): Promise<InstanceView> => {
+    const list = loadInstances();
+    const target = list.find((i) => i.id === id);
+    if (!target) throw new Error("Instance not found.");
+    const picked = fileName || `OptiFine_${target.minecraft}_HD_U_M5.jar`;
+    const edition = picked.replace(/\.jar$/i, "").replace(/^OptiFine_/i, "");
+    const updated = { ...target, optifine: edition || picked };
+    saveInstances(list.map((i) => (i.id === id ? updated : i)));
+    return updated;
+  },
+
   installOptifine: async (id: string, fileName: string, _dataBase64: string): Promise<InstanceView> => {
     const list = loadInstances();
     const target = list.find((i) => i.id === id);
@@ -921,6 +946,7 @@ export const webFallback = {
         playersOnline: identity.playersOnline,
         playersMax: identity.playersMax,
         motd: identity.motd,
+        motdFormatted: identity.motdFormatted ?? identity.motd,
         icon: identity.faviconDataUrl ?? identity.iconUrl,
         error: identity.online ? null : "The server did not answer.",
       };

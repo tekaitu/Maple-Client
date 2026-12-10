@@ -11,7 +11,7 @@ import type { AppData } from "../hooks/useAppData";
 const CREDITS: Array<{ name: string; what: string }> = [
   { name: "Maple Core (Built-In)", what: "Mandatory in-game UI, HUD, and account integration component" },
   { name: "Fabric", what: "The mod loader Maple installs for you" },
-  { name: "Modrinth and CurseForge", what: "Where the Mods page finds mods" },
+  { name: "Modrinth", what: "Where the Mods page finds mods, packs, and shaders" },
   { name: "Eclipse Temurin (Adoptium)", what: "The Java runtime Maple can install" },
   { name: "Tauri, React and Rust", what: "What Maple Client is built with" },
 ];

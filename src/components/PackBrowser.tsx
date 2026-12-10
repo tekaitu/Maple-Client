@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
-import type { InstalledPack, ModProvider, PackDetails, PackHit, PackSearchResult } from "../api/types";
+import type { InstalledPack, PackDetails, PackHit, PackSearchResult } from "../api/types";
 import { notify } from "../core/notifications";
 import { formatDownloads, formatFileSize } from "../core/mods";
 import {
@@ -19,11 +19,6 @@ import { DownloadIcon, ExternalIcon, RefreshArrowIcon, SearchIcon, TrashIcon } f
 import { Pagination } from "./Pagination";
 import { Select } from "./Select";
 import { Banner, Skeleton, Spinner } from "./ui";
-
-const PROVIDERS: Array<{ id: ModProvider; label: string }> = [
-  { id: "modrinth", label: "Modrinth" },
-  { id: "curseforge", label: "CurseForge" },
-];
 
 interface OpenPack {
   hit: PackHit;
@@ -48,8 +43,6 @@ export function PackBrowser({
   gameInstalled: boolean;
 }) {
   const [tab, setTab] = useState<"browse" | "installed">("browse");
-  const [provider, setProvider] = useState<ModProvider>("modrinth");
-  const [curseforge, setCurseforge] = useState(false);
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [resolution, setResolution] = useState("");
@@ -76,21 +69,13 @@ export function PackBrowser({
     };
   }, []);
 
-  useEffect(() => {
-    void Promise.resolve()
-      .then(() => api.curseforgeAvailable())
-      .then((ok) => mounted.current && setCurseforge(ok === true))
-      .catch(() => {});
-  }, []);
-
   const search = useCallback(
-    async (text: string, pageNo: number, options?: { provider?: ModProvider; resolution?: string; sort?: string }) => {
-      const useProvider = options?.provider ?? provider;
+    async (text: string, pageNo: number, options?: { resolution?: string; sort?: string }) => {
       const useResolution = options?.resolution ?? resolution;
       const useSort = options?.sort ?? sort;
       const offset = (pageNo - 1) * PACK_PAGE_SIZE;
       const key = packSearchKey({
-        provider: useProvider,
+        provider: "modrinth",
         query: text,
         version,
         resolution: useResolution,
@@ -109,7 +94,7 @@ export function PackBrowser({
       setSearching(true);
       setError(null);
       try {
-        const result = await api.searchResourcePacks(useProvider, text, version, offset, useResolution || undefined, useSort || undefined);
+        const result = await api.searchResourcePacks("modrinth", text, version, offset, useResolution || undefined, useSort || undefined);
         if (!mounted.current) return;
         packCache.set(key, result);
         setHits(result.hits);
@@ -124,14 +109,14 @@ export function PackBrowser({
         if (mounted.current) setSearching(false);
       }
     },
-    [provider, resolution, sort, version],
+    [resolution, sort, version],
   );
 
-  // Popular packs for the chosen version and site.
+  // Popular packs for the chosen version on Modrinth.
   useEffect(() => {
     void search(submitted, 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider, version, resolution, sort]);
+  }, [version, resolution, sort]);
 
   const refreshInstalled = useCallback(async () => {
     try {
@@ -285,23 +270,6 @@ export function PackBrowser({
         <div className="browse packs-browser-layout">
           <aside className="browse-filters" aria-label="Pack filters">
             <div className="filter-block">
-              <h2 className="filter-title">Site</h2>
-              <div className="seg seg-stack" role="tablist" aria-label="Pack site">
-                {PROVIDERS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={provider === p.id}
-                    className={provider === p.id ? "seg-on" : ""}
-                    onClick={() => setProvider(p.id)}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="filter-block">
               <h2 className="filter-title">Minecraft version</h2>
               <p className="chip chip-wide mono">{version}</p>
             </div>
@@ -335,12 +303,6 @@ export function PackBrowser({
           </aside>
 
           <div className="browse-main">
-            {provider === "curseforge" && !curseforge && (
-              <p className="muted small">
-                CurseForge browsing needs an API key from CurseForge, which this build does not include. Modrinth works
-                without one.
-              </p>
-            )}
             <div className="browse-bar">
               <form className="search-box search-grow" onSubmit={onSubmit} role="search">
                 <SearchIcon />

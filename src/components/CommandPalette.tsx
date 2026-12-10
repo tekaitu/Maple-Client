@@ -87,7 +87,7 @@ export function CommandPalette({
         id: "page-browse",
         group: "Pages",
         title: "Browse mods, packs & shaders",
-        subtitle: "Search Modrinth and CurseForge",
+        subtitle: "Search Modrinth mods, packs, and shaders",
         keywords: "browse search download mods shaders resource packs",
         icon: <SearchIcon />,
         run: () => onNavigate("browse"),

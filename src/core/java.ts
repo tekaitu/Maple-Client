@@ -108,14 +108,27 @@ export function toJavaView(
 }
 
 /**
- * The Java to launch one version with: the chosen installation when it is new
- * enough, otherwise the lowest installation that satisfies `required`. That is
- * what lets 1.8.9 start on Java 8 even when Java 21 is also installed, and 1.21
- * pick the 21 it needs.
+ * Whether an installed Java major can run a Minecraft version asking for `required`.
+ * Classic Minecraft (<= 1.16.5) needs Java 8 specifically (LaunchWrapper/old LWJGL
+ * break on Java 17/21), while modern releases work on `required` or newer.
+ */
+export function fitsJavaForVersion(actualMajor: number | null, required: number): boolean {
+  if (actualMajor === null) return false;
+  if (required <= 8) return actualMajor === 8;
+  return actualMajor >= required;
+}
+
+/**
+ * The Java to launch one version with: when `required <= 8`, only Java 8 is
+ * acceptable; otherwise the selected runtime when compatible or the lowest
+ * compatible runtime (preferring exact `required` first).
  */
 export function javaForVersion(view: JavaView, required: number): JavaAnalysis | null {
-  const usable = view.analyses.filter((a) => a.major !== null && a.major >= required);
+  const usable = view.analyses.filter((a) => fitsJavaForVersion(a.major, required));
+  if (usable.length === 0) return null;
   const chosen = usable.find((a) => a.path === view.selected?.path);
   if (chosen) return chosen;
+  const exact = usable.find((a) => a.major === required);
+  if (exact) return exact;
   return usable.slice().sort((a, b) => (a.major ?? 0) - (b.major ?? 0))[0] ?? null;
 }

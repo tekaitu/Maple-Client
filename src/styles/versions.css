@@ -305,9 +305,13 @@
   cursor: pointer;
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
-.vx-loader:hover {
+.vx-loader:hover:not(:disabled) {
   color: var(--text);
   background: var(--raised-2);
+}
+.vx-loader:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .vx-loader.is-on {
   color: var(--text);
@@ -342,6 +346,7 @@
 }
 .vx-optifine-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
 }
@@ -358,9 +363,20 @@
   height: 14px;
   color: var(--accent-2);
 }
-.vx-optifine-head .btn {
+.vx-optifine-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vx-optifine-head > .btn {
   margin-left: auto;
   flex: none;
+}
+.vx-optifine-select {
+  width: 100%;
+  max-width: 100%;
 }
 .vx-optifine-head .vx-badge {
   margin-left: auto;

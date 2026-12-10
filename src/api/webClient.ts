@@ -29,6 +29,7 @@ import type {
   ModProvider,
   ModSearchResult,
   ModVersion,
+  OptifineEdition,
   OwnedCape,
   PackDetails,
   PackHit,
@@ -619,6 +620,30 @@ export const webApi = {
     return view;
   },
 
+  listOptifineEditions: async (minecraft: string): Promise<OptifineEdition[]> => {
+    if (minecraft === "1.8.9") {
+      return [
+        { fileName: "OptiFine_1.8.9_HD_U_M5.jar", edition: "HD U M5", minecraft, preview: false },
+        { fileName: "OptiFine_1.8.9_HD_U_L5.jar", edition: "HD U L5", minecraft, preview: false },
+      ];
+    }
+    if (minecraft.startsWith("1.12")) {
+      return [{ fileName: `OptiFine_${minecraft}_HD_U_G5.jar`, edition: "HD U G5", minecraft, preview: false }];
+    }
+    return [{ fileName: `OptiFine_${minecraft}_HD_U_I5.jar`, edition: "HD U I5", minecraft, preview: false }];
+  },
+
+  downloadOptifine: async (id: string, fileName?: string | null): Promise<InstanceView> => {
+    const list = getInstances();
+    const target = list.find((x) => x.id === id);
+    if (!target) throw new Error("Instance not found.");
+    const picked = fileName || `OptiFine_${target.minecraft}_HD_U_M5.jar`;
+    const clean = picked.replace(/^OptiFine_/i, "").replace(/\.jar$/i, "");
+    target.optifine = clean;
+    setInstances(list);
+    return target;
+  },
+
   installOptifine: async (id: string, fileName: string, _dataBase64: string): Promise<InstanceView> => {
     const list = getInstances();
     const target = list.find((x) => x.id === id);
@@ -816,7 +841,7 @@ export const webApi = {
         online: boolean;
         version?: string;
         players?: { online?: number; max?: number };
-        motd?: { clean?: string[] };
+        motd?: { clean?: string[]; raw?: string[] };
         icon?: string;
       }>(`https://api.mcsrvstat.us/3/${encodeURIComponent(address)}`, 4000);
       return {
@@ -827,6 +852,7 @@ export const webApi = {
         playersOnline: data.players?.online ?? null,
         playersMax: data.players?.max ?? null,
         motd: data.motd?.clean?.join(" ") ?? null,
+        motdFormatted: data.motd?.raw?.join(" ") ?? data.motd?.clean?.join(" ") ?? null,
         icon: data.icon ?? null,
         error: data.online ? null : "The server did not answer.",
       };

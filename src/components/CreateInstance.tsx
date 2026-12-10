@@ -16,7 +16,7 @@ import {
 } from "./Icons";
 import { Select } from "./Select";
 import { Banner, Badge } from "./ui";
-import { INSTANCE_ICONS, iconLabel } from "../core/instances";
+import { INSTANCE_ICONS, iconLabel, supportsFabric } from "../core/instances";
 import { InstanceIconBadge } from "./InstanceIconBadge";
 import { VersionArt } from "./VersionCard";
 import { readImageFile } from "../core/instanceIcons";
@@ -61,7 +61,7 @@ const TYPES: Array<{
   {
     id: "import",
     title: "Import instance",
-    blurb: "Import an instance from Prism, CurseForge, or similar.",
+    blurb: "Import an instance from Prism, Modrinth, or similar.",
     icon: <PackageIcon />,
     available: false,
     why: "No importer exists in this build. Instances created here are stored by the launcher itself.",
@@ -100,8 +100,9 @@ export function CreateInstanceDialog({
   const [search, setSearch] = useState("");
   const [type, setType] = useState<InstanceType>("custom");
   const [name, setName] = useState("");
-  const [loader, setLoader] = useState<Loader>("fabric");
+  const [loader, setLoader] = useState<Loader>(() => (supportsFabric(data.selection.version) ? "fabric" : "vanilla"));
   const [version, setVersion] = useState(data.selection.version);
+  const fabricSupported = supportsFabric(version);
   const [icon, setIcon] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
   const [iconGrid, setIconGrid] = useState(false);
@@ -141,9 +142,15 @@ export function CreateInstanceDialog({
     };
   }, []);
 
+  useEffect(() => {
+    if (!fabricSupported && loader === "fabric") {
+      setLoader("vanilla");
+    }
+  }, [fabricSupported, loader]);
+
   // Fabric's own list decides which loader builds exist for the chosen version.
   useEffect(() => {
-    if (loader !== "fabric") {
+    if (loader !== "fabric" || !fabricSupported) {
       setLoaderVersion(null);
       setLoaderLoading(false);
       return;
@@ -168,7 +175,7 @@ export function CreateInstanceDialog({
     return () => {
       alive = false;
     };
-  }, [loader, version]);
+  }, [loader, version, fabricSupported]);
 
   const versions = useMemo(() => {
     const supported = (catalog ?? [])
@@ -526,7 +533,9 @@ export function CreateInstanceDialog({
                         role="radio"
                         aria-checked={loader === id}
                         className={loader === id ? "seg-on" : ""}
-                        onClick={() => setLoader(id)}
+                        disabled={id === "fabric" && !fabricSupported}
+                        title={id === "fabric" && !fabricSupported ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                        onClick={() => (id === "fabric" && !fabricSupported ? undefined : setLoader(id))}
                       >
                         {loader === id && <CheckIcon />}
                         {label}
@@ -534,8 +543,9 @@ export function CreateInstanceDialog({
                     ))}
                   </div>
                   <small className="muted">
-                    Vanilla and Fabric are the two loaders this build can install and launch. NeoForge, Forge and Quilt are
-                    not supported by the launcher yet, so they are not offered.
+                    {fabricSupported
+                      ? "Vanilla and Fabric are the two loaders this build can install and launch. NeoForge, Forge and Quilt are not supported by the launcher yet, so they are not offered."
+                      : `Minecraft ${version} uses Vanilla (Fabric begins at Minecraft 1.14).`}
                   </small>
                 </div>
 
@@ -545,7 +555,10 @@ export function CreateInstanceDialog({
                     ariaLabel="Game version"
                     value={version}
                     options={versions.map((v) => ({ value: v, label: v }))}
-                    onChange={(next) => setVersion(next)}
+                    onChange={(next) => {
+                      setVersion(next);
+                      if (!supportsFabric(next)) setLoader("vanilla");
+                    }}
                   />
                   {catalogError && <small className="muted">Mojang&apos;s list could not be read: {catalogError}</small>}
                   {loader === "fabric" && (
