@@ -1390,9 +1390,11 @@ async fn start_install(
                 let cache = core_cache_dir(&app).ok();
                 let mods_dir = game::instance_dir(&root, &info.profile_id).join("mods");
                 let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
-                for cfg in instance::list(&root) {
-                    if cfg.loader == "fabric" && cfg.minecraft == info.minecraft {
-                        prepare_instance_core(&app, &root, &cfg);
+                for view in instance::list(&root) {
+                    if view.loader == "fabric" && view.minecraft == info.minecraft {
+                        if let Some(cfg) = instance::find(&root, &view.id) {
+                            prepare_instance_core(&app, &root, &cfg);
+                        }
                     }
                 }
             }

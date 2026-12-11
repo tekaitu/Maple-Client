@@ -509,10 +509,13 @@ mod tests {
             <a href="adloadx?f=OptiFine_1.12.2_HD_U_G5.jar">Download</a>
         "#;
         let builds = parse_downloads_html(html, "1.8.9");
-        assert_eq!(builds.len(), 1);
+        // Stable releases come first; previews are kept, after them.
+        assert_eq!(builds.len(), 2);
         assert_eq!(builds[0].file_name, "OptiFine_1.8.9_HD_U_M5.jar");
         assert_eq!(builds[0].edition, "1.8.9_HD_U_M5");
         assert!(!builds[0].preview);
+        assert_eq!(builds[1].file_name, "OptiFine_1.8.9_HD_U_M6_pre2.jar");
+        assert!(builds[1].preview);
 
         let adload = r#"<a href='downloadx?f=OptiFine_1.8.9_HD_U_M5.jar&amp;x=abcd1234'>Download</a>"#;
         assert_eq!(
