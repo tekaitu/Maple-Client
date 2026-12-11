@@ -1,0 +1,516 @@
+[00:00:15] [Server Pinger #1/ERROR] (Minecraft) Can't ping friends.example.com:25570: Unknown host
+[00:00:15] [Server Pinger #4/ERROR] (Minecraft) Can't ping survival.example.com: Unknown host
+[00:00:35] [Server Pinger #0/ERROR] (Minecraft) Can't ping friends.example.com:25570: Unknown host
+[00:00:35] [Server Pinger #2/ERROR] (Minecraft) Can't ping survival.example.com: Unknown host
+[00:01:01] [Server Pinger #3/ERROR] (Minecraft) Can't ping friends.example.com:25570: Unknown host
+[00:01:01] [Server Pinger #4/ERROR] (Minecraft) Can't ping survival.example.com: Unknown host
+[00:01:25] [Server Pinger #0/ERROR] (Minecraft) Can't ping friends.example.com:25570: Unknown host
+[00:01:25] [Server Pinger #2/ERROR] (Minecraft) Can't ping survival.example.com: Unknown host
+[00:01:48] [Server Pinger #1/ERROR] (Minecraft) Can't ping friends.example.com:25570: Unknown host
+[00:01:48] [Server Pinger #4/ERROR] (Minecraft) Can't ping survival.example.com: Unknown host
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.gui.components.PlayerTabOverlay extends java.lang.Object
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.Minecraft, class net.minecraft.client.gui.Gui]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method net.minecraft.network.chat.Component getNameForDisplay[class net.minecraft.client.multiplayer.PlayerInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method net.minecraft.network.chat.Component decorateName[class net.minecraft.client.multiplayer.PlayerInfo, class net.minecraft.network.chat.MutableComponent]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void renderTablistScore[class net.minecraft.world.scores.Objective, int, class net.minecraft.client.gui.components.PlayerTabOverlay$ScoreDisplayEntry, int, int, class java.util.UUID, class net.minecraft.client.gui.GuiGraphics]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void renderPingIcon[class net.minecraft.client.gui.GuiGraphics, int, int, int, class net.minecraft.client.multiplayer.PlayerInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void renderTablistHearts[int, int, int, class java.util.UUID, class net.minecraft.client.gui.GuiGraphics, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void render[class net.minecraft.client.gui.GuiGraphics, int, class net.minecraft.world.scores.Scoreboard, class net.minecraft.world.scores.Objective]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.renderer.entity.EntityRenderer extends java.lang.Object
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.renderer.entity.EntityRendererProvider$Context]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void submitNameTag[class net.minecraft.client.renderer.entity.state.EntityRenderState, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.SubmitNodeCollector, class net.minecraft.client.renderer.state.CameraRenderState]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method net.minecraft.network.chat.Component getNameTag[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractShadow[class net.minecraft.client.renderer.entity.state.EntityRenderState, class net.minecraft.client.Minecraft, class net.minecraft.world.level.Level]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractShadowPiece[class net.minecraft.client.renderer.entity.state.EntityRenderState, class net.minecraft.world.level.Level, float, class net.minecraft.core.BlockPos$MutableBlockPos, class net.minecraft.world.level.chunk.ChunkAccess]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.Entity, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.Entity, class net.minecraft.client.renderer.entity.state.EntityRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.renderer.entity.player.AvatarRenderer extends net.minecraft.client.renderer.entity.LivingEntityRenderer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.renderer.entity.EntityRendererProvider$Context, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void submitNameTag[class net.minecraft.client.renderer.entity.state.EntityRenderState, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.SubmitNodeCollector, class net.minecraft.client.renderer.state.CameraRenderState]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void submitNameTag[class net.minecraft.client.renderer.entity.state.AvatarRenderState, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.SubmitNodeCollector, class net.minecraft.client.renderer.state.CameraRenderState]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractFlightData[class net.minecraft.world.entity.Avatar, class net.minecraft.client.renderer.entity.state.AvatarRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractCapeState[class net.minecraft.world.entity.Avatar, class net.minecraft.client.renderer.entity.state.AvatarRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void handler$zbn000$maple_core$maple$ownNametag[class net.minecraft.world.entity.Avatar, double, class org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.LivingEntity, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.Entity, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.Avatar, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.Avatar, class net.minecraft.client.renderer.entity.state.AvatarRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.Entity, class net.minecraft.client.renderer.entity.state.EntityRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.LivingEntity, class net.minecraft.client.renderer.entity.state.LivingEntityRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] missing net.minecraft.client.renderer.entity.player.PlayerRenderer (ClassNotFoundException)
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.renderer.entity.LivingEntityRenderer extends net.minecraft.client.renderer.entity.EntityRenderer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.renderer.entity.EntityRendererProvider$Context, class net.minecraft.client.model.EntityModel, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean isUpsideDownName[class java.lang.String]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.LivingEntity, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method boolean shouldShowName[class net.minecraft.world.entity.Entity, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.LivingEntity, class net.minecraft.client.renderer.entity.state.LivingEntityRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void extractRenderState[class net.minecraft.world.entity.Entity, class net.minecraft.client.renderer.entity.state.EntityRenderState, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.renderer.entity.state.EntityRenderState extends java.lang.Object
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int NO_OUTLINE
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.entity.EntityType entityType
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field double x
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field double y
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field double z
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float ageInTicks
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float boundingBoxWidth
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float boundingBoxHeight
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float eyeHeight
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field double distanceToCameraSq
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean isInvisible
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean isDiscrete
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean displayFireAnimation
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int lightCoords
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int outlineColor
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.phys.Vec3 passengerOffset
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.network.chat.Component nameTag
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.phys.Vec3 nameTagAttachment
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field java.util.List leashStates
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float shadowRadius
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field java.util.List shadowPieces
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field java.util.Map renderStateData
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor []
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.renderer.entity.state.AvatarRenderState extends net.minecraft.client.renderer.entity.state.HumanoidRenderState
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.entity.player.PlayerSkin skin
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float capeFlap
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float capeLean
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float capeLean2
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int arrowCount
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int stingerCount
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean isSpectator
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showHat
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showJacket
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showLeftPants
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showRightPants
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showLeftSleeve
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showRightSleeve
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showCape
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float fallFlyingTimeInTicks
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean shouldApplyFlyingYRot
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field float flyingYRot
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.network.chat.Component scoreText
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.entity.animal.parrot.Parrot$Variant parrotOnLeftShoulder
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.world.entity.animal.parrot.Parrot$Variant parrotOnRightShoulder
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field int id
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field boolean showExtraEars
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   field net.minecraft.client.renderer.item.ItemStackRenderState heldOnHead
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor []
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] missing net.minecraft.client.renderer.entity.state.PlayerRenderState (ClassNotFoundException)
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.multiplayer.PlayerInfo extends java.lang.Object
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class com.mojang.authlib.GameProfile, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method net.minecraft.network.chat.Component getTabListDisplayName[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method com.mojang.authlib.GameProfile getProfile[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void setTabListDisplayName[interface net.minecraft.network.chat.Component]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class com.mojang.authlib.GameProfile extends java.lang.Record
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class java.util.UUID, class java.lang.String, class com.mojang.authlib.properties.PropertyMap]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class java.util.UUID, class java.lang.String]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method java.lang.String name[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method java.util.UUID id[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.player.RemotePlayer extends net.minecraft.client.player.AbstractClientPlayer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.multiplayer.ClientLevel, class com.mojang.authlib.GameProfile]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump] class net.minecraft.client.multiplayer.ClientLevel extends net.minecraft.world.level.Level
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   ctor [class net.minecraft.client.multiplayer.ClientPacketListener, class net.minecraft.client.multiplayer.ClientLevel$ClientLevelData, class net.minecraft.resources.ResourceKey, interface net.minecraft.core.Holder, int, int, class net.minecraft.client.renderer.LevelRenderer, boolean, long, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-dump]   method void addEntity[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.renderer.GameRenderer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field float fovModifier
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field float oldFovModifier
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void togglePostEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float getDepthFar[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public com.mojang.blaze3d.platform.Lighting getLighting[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.SubmitNodeStorage getSubmitNodeStorage[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void handler$baa000$fabric-rendering-v1$guiRendererReady[class net.minecraft.client.Minecraft, class net.minecraft.client.renderer.ItemInHandRenderer, class net.minecraft.client.renderer.RenderBuffers, class net.minecraft.client.renderer.block.BlockRenderDispatcher, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.PanoramicScreenshotParameters getPanoramicScreenshotParameters[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void setPostEffect[class net.minecraft.resources.Identifier]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void processBlurEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void tickFov[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private float getFov[class net.minecraft.client.Camera, float, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void handler$zbo000$maple_core$maple$zoomFov[class net.minecraft.client.Camera, float, boolean, class org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void bobHurt[class com.mojang.blaze3d.vertex.PoseStack, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderItemInHand[float, boolean, class org.joml.Matrix4f]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public org.joml.Matrix4f getProjectionMatrix[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static float getNightVisionScale[class net.minecraft.world.entity.LivingEntity, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void tryTakeScreenshotIfNeeded[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$zom000$fabric-screen-api-v1$onRenderScreen[class net.minecraft.client.gui.screens.Screen, class net.minecraft.client.gui.GuiGraphics, int, int, float, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderActiveTextDebug[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void takeAutoScreenshot[interface java.nio.file.Path]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean shouldRenderBlockOutline[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void extractCamera[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float getDarkenWorldAmount[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private org.joml.Matrix4f getProjectionMatrixForCulling[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float getRenderDistance[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.phys.Vec3 projectPointToScreen[class net.minecraft.world.phys.Vec3]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public double projectHorizonToScreen[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void close[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void pick[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void resize[int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void tick[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setLevel[class net.minecraft.client.multiplayer.ClientLevel]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void render[interface net.minecraft.client.DeltaTracker, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.texture.OverlayTexture overlayTexture[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.LightTexture lightTexture[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.Camera getMainCamera[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.PanoramaRenderer getPanorama[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.GlobalSettingsUniform getGlobalSettingsUniform[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.state.LevelRenderState getLevelRenderState[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.feature.FeatureRenderDispatcher getFeatureRenderDispatcher[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void preloadUiShader[interface net.minecraft.server.packs.resources.ResourceProvider]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.resources.Identifier currentPostEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void clearPostEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void checkEntityPostEffect[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void resetData[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isPanoramicMode[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setRenderBlockOutline[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setPanoramicScreenshotParameters[class net.minecraft.client.renderer.PanoramicScreenshotParameters]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void updateCamera[interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void renderLevel[interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void displayItemActivation[class net.minecraft.world.item.ItemStack]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void bobView[class com.mojang.blaze3d.vertex.PoseStack, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.Minecraft getMinecraft[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.renderer.ScreenEffectRenderer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void renderScreenEffect[boolean, float, interface net.minecraft.client.renderer.SubmitNodeCollector]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void resetItemActivation[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void handler$bbe000$fabric-renderer-api-v1$onReturnGetInWallBlockState[class org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable, class net.minecraft.core.BlockPos$MutableBlockPos]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void renderTex[class net.minecraft.client.renderer.texture.TextureAtlasSprite, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.MultiBufferSource]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.world.level.block.state.BlockState getViewBlockingState[class net.minecraft.world.entity.player.Player]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.client.renderer.texture.TextureAtlasSprite redirect$bbe000$fabric-renderer-api-v1$getModelParticleSpriteProxy$mixinextras$bridge$15[class net.minecraft.client.renderer.block.BlockModelShaper, class net.minecraft.world.level.block.state.BlockState, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void renderWater[class net.minecraft.client.Minecraft, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.MultiBufferSource]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void renderFire[class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.MultiBufferSource, class net.minecraft.client.renderer.texture.TextureAtlasSprite]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderItemActivationAnimation[class com.mojang.blaze3d.vertex.PoseStack, float, interface net.minecraft.client.renderer.SubmitNodeCollector]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void handler$zbp000$maple_core$maple$fireBack[class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.MultiBufferSource, class net.minecraft.client.renderer.texture.TextureAtlasSprite, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.client.renderer.texture.TextureAtlasSprite redirect$bbe000$fabric-renderer-api-v1$getModelParticleSpriteProxy[class net.minecraft.client.renderer.block.BlockModelShaper, class net.minecraft.world.level.block.state.BlockState, class net.minecraft.world.entity.player.Player]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void handler$zbp000$maple_core$maple$fireDown[class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.MultiBufferSource, class net.minecraft.client.renderer.texture.TextureAtlasSprite, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void tick[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void displayItemActivation[class net.minecraft.world.item.ItemStack, interface net.minecraft.util.RandomSource]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.KeyMapping
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public java.lang.String getName[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int compareTo[class net.minecraft.client.KeyMapping]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean matches[class net.minecraft.client.input.KeyEvent]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static net.minecraft.client.KeyMapping get[class java.lang.String]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void set[class com.mojang.blaze3d.platform.InputConstants$Key, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isDefault[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void release[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void setAll[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setKey[class com.mojang.blaze3d.platform.InputConstants$Key]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.KeyMapping$Category getCategory[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public com.mojang.blaze3d.platform.InputConstants$Key getDefaultKey[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isDown[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void click[class com.mojang.blaze3d.platform.InputConstants$Key]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void forAllKeyMappings[class com.mojang.blaze3d.platform.InputConstants$Key, interface java.util.function.Consumer]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean shouldSetOnIngameFocus[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setDown[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void releaseAll[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void restoreToggleStatesOnScreenClosed[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void resetToggleKeys[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static void resetMapping[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void registerMapping[class com.mojang.blaze3d.platform.InputConstants$Key]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean consumeClick[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static java.util.function.Supplier createNameSupplier[class java.lang.String]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.network.chat.Component getTranslatedKeyMessage[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean same[class net.minecraft.client.KeyMapping]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isUnbound[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean matchesMouse[class net.minecraft.client.input.MouseButtonEvent]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public java.lang.String saveString[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public com.mojang.blaze3d.platform.InputConstants$Key fabric_getBoundKey[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public com.mojang.blaze3d.platform.InputConstants$Key getBoundKey[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int fabric_getTimesPressed[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.Options
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance rawMouseInput
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field int glDebugVerbosity
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance reducedDebugInfo
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance toggleSprint
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.network.chat.Component SPRINT_WINDOW_TOOLTIP
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance sprintWindow
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyShift
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keySprint
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugOverlay
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugModifier
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugCrash
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugReloadChunk
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugShowHitboxes
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugClearChat
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugShowChunkBorders
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugShowAdvancedTooltips
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugCopyRecreateCommand
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugSpectate
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugSwitchGameMode
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugDebugOptions
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugFocusPause
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugDumpDynamicTextures
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugReloadResourcePacks
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugProfiling
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugCopyLocation
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugDumpVersion
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugPofilingChart
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugFpsCharts
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.KeyMapping keyDebugNetworkCharts
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field [Lnet.minecraft.client.KeyMapping; debugKeys
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance fov
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.network.chat.Component ACCESSIBILITY_TOOLTIP_FOV_EFFECT
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance fovEffectScale
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance gamma
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.OptionInstance particles
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance reducedDebugInfo[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance particles[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance sprintWindow[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance rawMouseInput[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int getEffectiveRenderDistance[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance toggleSprint[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance fov[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance screenEffectScale[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance fovEffectScale[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.OptionInstance darknessEffectScale[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.renderer.entity.EntityRenderDispatcher
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.world.entity.Entity crosshairPickEntity
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void resetCamera[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void handler$zpp000$fabric-rendering-v1$createArmorRenderers[interface net.minecraft.server.packs.resources.ResourceManager, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo, class net.minecraft.client.renderer.entity.EntityRendererProvider$Context]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int getPackedLightCoords[class net.minecraft.world.entity.Entity, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.client.renderer.entity.player.AvatarRenderer getAvatarRenderer[interface java.util.Map, class net.minecraft.world.entity.Avatar]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.entity.player.AvatarRenderer getPlayerRenderer[class net.minecraft.client.player.AbstractClientPlayer]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.CrashReportCategory fillRendererDetails[class net.minecraft.client.renderer.entity.EntityRenderer, class net.minecraft.CrashReport]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void prepare[class net.minecraft.client.Camera, class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void submit[class net.minecraft.client.renderer.entity.state.EntityRenderState, class net.minecraft.client.renderer.state.CameraRenderState, double, double, double, class com.mojang.blaze3d.vertex.PoseStack, interface net.minecraft.client.renderer.SubmitNodeCollector]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public double distanceToSqr[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean shouldRender[class net.minecraft.world.entity.Entity, class net.minecraft.client.renderer.culling.Frustum, double, double, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onResourceManagerReload[interface net.minecraft.server.packs.resources.ResourceManager]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.entity.EntityRenderer getRenderer[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.entity.EntityRenderer getRenderer[class net.minecraft.client.renderer.entity.state.EntityRenderState]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.ItemInHandRenderer getItemInHandRenderer[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.resources.Identifier fabric$getId[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.renderer.entity.state.EntityRenderState extractEntity[class net.minecraft.world.entity.Entity, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.gui.Gui
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier CROSSHAIR_SPRITE
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier CROSSHAIR_ATTACK_INDICATOR_FULL_SPRITE
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier CROSSHAIR_ATTACK_INDICATOR_BACKGROUND_SPRITE
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier CROSSHAIR_ATTACK_INDICATOR_PROGRESS_SPRITE
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field float MIN_CROSSHAIR_ATTACK_SPEED
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.gui.components.DebugScreenOverlay debugOverlay
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void renderDebugOverlay[class net.minecraft.client.gui.GuiGraphics]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void renderSavingIndicator[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapMiscOverlays[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapCrosshair[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderHotbarAndDecorations[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapStatusEffectOverlay[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapBossBarHud[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapSleepOverlay[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapDemoTimer[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapScoreboardSidebar[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapOverlayMessage[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapTitleAndSubtitle[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapChat[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapPlayerList[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderSubtitleOverlay[class net.minecraft.client.gui.GuiGraphics, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void handler$bac000$fabric-rendering-v1$render[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderBossOverlay[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderCameraOverlays[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderVignette[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderSpyglassOverlay[class net.minecraft.client.gui.GuiGraphics, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderTextureOverlay[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.resources.Identifier, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderPortalOverlay[class net.minecraft.client.gui.GuiGraphics, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderConfusionOverlay[class net.minecraft.client.gui.GuiGraphics, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderSleepOverlay[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderOverlayMessage[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderTitle[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderChat[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderScoreboardSidebar[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void displayScoreboardSidebar[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.scores.Objective]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderTabList[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderCrosshair[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void handler$zca000$maple_core$maple$customCrosshair[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, class org.spongepowered.asm.mixin.injection.callback.CallbackInfo]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean canRenderCrosshairForSpectator[class net.minecraft.world.phys.HitResult]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void redirect$zca000$maple_core$maple$nativeCrosshair[class net.minecraft.client.gui.GuiGraphics, class com.mojang.blaze3d.pipeline.RenderPipeline, class net.minecraft.resources.Identifier, int, int, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderEffects[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static net.minecraft.resources.Identifier getMobEffectSprite[interface net.minecraft.core.Holder]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapSpectatorMenu$mixinextras$bridge$127[class net.minecraft.client.gui.components.spectator.SpectatorGui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapHotbar[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderPlayerHealth[class net.minecraft.client.gui.GuiGraphics]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapMountHealth$mixinextras$bridge$128[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.client.gui.Gui$ContextualInfo nextContextualInfoState[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapRenderBar[interface net.minecraft.client.gui.contextualbar.ContextualBarRenderer, class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapExperienceLevel$mixinextras$bridge$129[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.client.gui.Font, int, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapHeldItemTooltip$mixinextras$bridge$130[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapRenderSpectatorHud$mixinextras$bridge$131[class net.minecraft.client.gui.components.spectator.SpectatorGui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface com.llamalad7.mixinextras.sugar.ref.LocalRef]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderItemHotbar[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.world.entity.player.Player getCameraPlayer[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderSelectedItemName[class net.minecraft.client.gui.GuiGraphics]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderDemoOverlay[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.world.entity.LivingEntity getPlayerVehicleWithHealth[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private int getVehicleMaxHearts[class net.minecraft.world.entity.LivingEntity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private int getVisibleVehicleHeartRows[int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapHealthBar[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int, int, float, int, int, int, boolean, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapFoodBar[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapAirBar[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static void renderArmor[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderHearts[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int, int, float, int, int, int, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderHeart[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.client.gui.Gui$HeartType, int, int, boolean, boolean, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderAirBubbles[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private int getAirBubbleYLine[int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static int getCurrentAirSupplyBubble[int, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static int getEmptyBubbleDelayDuration[int, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void playAirBubblePoppedSound[int, class net.minecraft.world.entity.player.Player, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderFood[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderVehicleHealth[class net.minecraft.client.gui.GuiGraphics]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void updateVignetteBrightness[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void tickAutosaveIndicator[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setNowPlaying[interface net.minecraft.network.chat.Component]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean willPrioritizeExperienceInfo[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean willPrioritizeJumpInfo[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapSpectatorMenu[class net.minecraft.client.gui.components.spectator.SpectatorGui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapMountHealth[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapExperienceLevel[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.client.gui.Font, int, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapHeldItemTooltip[class net.minecraft.client.gui.Gui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapRenderSpectatorHud[class net.minecraft.client.gui.components.spectator.SpectatorGui, class net.minecraft.client.gui.GuiGraphics, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void wrapOperation$bac000$fabric-rendering-v1$wrapArmorBar[class net.minecraft.client.gui.GuiGraphics, class net.minecraft.world.entity.player.Player, int, int, int, int, interface com.llamalad7.mixinextras.injector.wrapoperation.Operation]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setTimes[int, int, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void tick[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void tick[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void clearCache[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setTitle[interface net.minecraft.network.chat.Component]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void render[class net.minecraft.client.gui.GuiGraphics, interface net.minecraft.client.DeltaTracker]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.Font getFont[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void renderDeferredSubtitles[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int getGuiTicks[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void renderSlot[class net.minecraft.client.gui.GuiGraphics, int, int, interface net.minecraft.client.DeltaTracker, class net.minecraft.world.entity.player.Player, class net.minecraft.world.item.ItemStack, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isShowingChatDisabledByPlayer[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setChatDisabledByPlayerShown[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setOverlayMessage[interface net.minecraft.network.chat.Component, boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.ChatComponent getChat[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.DebugScreenOverlay getDebugOverlay[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.spectator.SpectatorGui getSpectatorGui[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onDisconnected[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.BossHealthOverlay getBossOverlay[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void clearTitles[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void resetTitleTimes[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setSubtitle[interface net.minecraft.network.chat.Component]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.PlayerTabOverlay getTabList[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.entity.player.Player fabric$callGetCameraPlayer[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.entity.LivingEntity fabric$callGetRiddenEntity[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int fabric$callGetHeartCount[class net.minecraft.world.entity.LivingEntity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int fabric$callGetHeartRows[int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int fabric$getRenderHealthValue[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.Camera
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isDetached[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.level.material.FogType getFluidInCamera[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public org.joml.Vector3fc upVector[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private float getMaxZoom[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.Camera$NearPlane getNearPlane[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public org.joml.Vector3fc leftVector[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float getPartialTickTime[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.entity.Entity entity[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void reset[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.phys.Vec3 position[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setup[class net.minecraft.world.level.Level, class net.minecraft.world.entity.Entity, boolean, boolean, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void move[float, float, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void tick[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isInitialized[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public org.joml.Quaternionf rotation[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float yaw[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.core.BlockPos blockPosition[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float yRot[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float xRot[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setRotation[float, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setPosition[class net.minecraft.world.phys.Vec3]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setPosition[double, double, double]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.attribute.EnvironmentAttributeProbe attributeProbe[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public org.joml.Vector3fc forwardVector[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.world.effect.MobEffectInstance
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean equals[class java.lang.Object]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public java.lang.String toString[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int hashCode[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int compareTo[class net.minecraft.world.effect.MobEffectInstance]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean update[class net.minecraft.world.effect.MobEffectInstance]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean is[interface net.minecraft.core.Holder]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int getDuration[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean showIcon[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setDetailsFrom[class net.minecraft.world.effect.MobEffectInstance]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private net.minecraft.world.effect.MobEffectInstance$Details asDetails[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean isShorterDurationThan[class net.minecraft.world.effect.MobEffectInstance]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isInfiniteDuration[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean endsWithin[int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.world.effect.MobEffectInstance withScaledDuration[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int mapDuration[interface it.unimi.dsi.fastutil.ints.Int2IntFunction]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean hasRemainingDuration[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void tickDownDuration[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean downgradeToHiddenEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private java.lang.String describeDuration[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void skipBlending[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public java.lang.String getDescriptionId[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onEffectStarted[class net.minecraft.world.entity.LivingEntity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onEffectAdded[class net.minecraft.world.entity.LivingEntity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onMobRemoved[class net.minecraft.server.level.ServerLevel, class net.minecraft.world.entity.LivingEntity, class net.minecraft.world.entity.Entity$RemovalReason]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void onMobHurt[class net.minecraft.server.level.ServerLevel, class net.minecraft.world.entity.LivingEntity, class net.minecraft.world.damagesource.DamageSource, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isAmbient[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.core.Holder getEffect[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public int getAmplifier[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public float getBlendFactor[class net.minecraft.world.entity.LivingEntity, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void copyBlendState[class net.minecraft.world.effect.MobEffectInstance]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean tickServer[class net.minecraft.server.level.ServerLevel, class net.minecraft.world.entity.LivingEntity, interface java.lang.Runnable]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void tickClient[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isVisible[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.core.particles.ParticleOptions getParticleOptions[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.player.LocalPlayer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field boolean wasSprinting
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field int sprintTriggerTime
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean canSpawnSprintParticle[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setReducedDebugInfo[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isShiftKeyDown[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void sendIsSprintingIfNeeded[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void handlePortalTransitionEffect[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean canStartSprinting[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean shouldStopSwimSprinting[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean shouldStopRunSprinting[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean isSprintingPossible[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private boolean vehicleCanSprint[class net.minecraft.world.entity.Entity]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.renderer.debug.DebugRenderer
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field long lastDebugEntriesVersion
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static java.util.Optional getTargetedEntity[class net.minecraft.world.entity.Entity, int]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.world.phys.Vec3 mixColor[float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.world.phys.Vec3 shiftHue[float, float, float, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void emitGizmos[class net.minecraft.client.renderer.culling.Frustum, double, double, double, float]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void refreshRendererList[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.gui.components.debug.DebugScreenEntries
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier PARTICLE_RENDER_STATS
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier ENTITY_HITBOXES
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.resources.Identifier THREE_DIMENSIONAL_CROSSHAIR
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static net.minecraft.resources.Identifier register[class net.minecraft.resources.Identifier, interface net.minecraft.client.gui.components.debug.DebugScreenEntry]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private static net.minecraft.resources.Identifier register[class java.lang.String, interface net.minecraft.client.gui.components.debug.DebugScreenEntry]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static net.minecraft.client.gui.components.debug.DebugScreenEntry getEntry[class net.minecraft.resources.Identifier]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public static java.util.Map allEntries[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.gui.components.debug.DebugScreenEntryList
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field int DEFAULT_DEBUG_PROFILE_VERSION
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field java.io.File debugProfileFile
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void load[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void save[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.debug.DebugScreenEntryStatus getStatus[class net.minecraft.resources.Identifier]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void rebuildCurrentList[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isCurrentlyEnabled[class net.minecraft.resources.Identifier]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setStatus[class net.minecraft.resources.Identifier, class net.minecraft.client.gui.components.debug.DebugScreenEntryStatus]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isOverlayVisible[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void loadDefaultProfile[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void loadProfile[class net.minecraft.client.gui.components.debug.DebugScreenProfile]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean toggleStatus[class net.minecraft.resources.Identifier]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public java.util.Collection getCurrentlyEnabled[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void toggleDebugOverlay[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void setOverlayVisible[boolean]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public long getCurrentlyEnabledVersion[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean isUsingProfile[class net.minecraft.client.gui.components.debug.DebugScreenProfile]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] class net.minecraft.client.Minecraft
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.particle.ParticleEngine particleEngine
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.particle.ParticleResources particleResources
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.client.gui.components.debug.DebugScreenEntryList debugEntries
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field net.minecraft.world.entity.Entity crosshairPickEntity
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   field boolean DEBUG_SCREEN
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean hasShiftDown[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public void delayCrashRaw[class net.minecraft.CrashReport]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public net.minecraft.client.gui.components.DebugScreenOverlay getDebugOverlay[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method public boolean debugClientMetricsStart[interface java.util.function.Consumer]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void debugClientMetricsStop[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp]   method private void debugClientMetricsCancel[]
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] jar class net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer.class
+[00:02:00] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] jar class net/minecraft/client/renderer/entity/state/HitboxRenderState.class
+[00:02:06] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] menu background blurriness option = 5
+[00:02:16] [Render thread/INFO] (Minecraft) [STDOUT]: [maple-pvp] the game's getFov reports 0.0 outside a world, so Zoom could not be measured through the renderer here
+[00:02:19] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[00:02:23] [Test thread/INFO] (Minecraft) [STDOUT]: [maple-world] SKIPPED: in-world checks are opt-in (-Dmaple.worldTests=true); tab list and name tag were not exercised in a world
+[00:02:33] [Render thread/INFO] (Minecraft) [STDOUT]: [cirrus-perf] screen=menu 1280x720 gui2: menu: n=592 avg 0.893 ms, p95 1.027, p99 1.447, max 1.691 | draw ops/frame avg 589, max 589
+[00:02:43] [Render thread/INFO] (Minecraft) [STDOUT]: [cirrus-perf] screen=menu-fps 1280x720 gui2: menu: n=595 avg 0.716 ms, p95 0.791, p99 1.067, max 6.420 | draw ops/frame avg 479, max 479
+[00:02:54] [Render thread/INFO] (Minecraft) [STDOUT]: [cirrus-perf] screen=menu-profiles 1280x720 gui2: menu: n=597 avg 0.445 ms, p95 0.512, p99 0.612, max 0.704 | draw ops/frame avg 281, max 281
+[00:02:55] [Render thread/INFO] (Minecraft) Stopping!
