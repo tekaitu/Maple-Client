@@ -222,10 +222,12 @@ impl Default for MapleEntitlement {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MapleCosmeticItem {
+    #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub cosmetic_id: Option<String>,
     pub kind: String,
+    #[serde(default)]
     pub name: String,
     #[serde(default)]
     pub cosmetic_name: Option<String>,
@@ -237,12 +239,31 @@ pub struct MapleCosmeticItem {
     pub granted_at_iso: Option<String>,
 }
 
+fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
+    if c.id.trim().is_empty() {
+        if let Some(ref cid) = c.cosmetic_id {
+            c.id = cid.clone();
+        }
+    }
+    if c.name.trim().is_empty() {
+        if let Some(ref cname) = c.cosmetic_name {
+            c.name = cname.clone();
+        }
+    }
+    c
+}
+
+fn normalize_cosmetic_items(items: Vec<MapleCosmeticItem>) -> Vec<MapleCosmeticItem> {
+    items.into_iter().map(normalize_cosmetic_item).collect()
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MapleShardTransaction {
     pub id: String,
     pub amount: i64,
     pub reason: String,
+    #[serde(alias = "createdAtIso", default)]
     pub created_at: String,
     #[serde(default)]
     pub entry_type: Option<String>,
@@ -257,6 +278,7 @@ pub struct MapleShardTransaction {
 pub struct MapleSyncedSettings {
     pub reduce_motion: Option<bool>,
     pub performance_pack_choice: Option<String>,
+    #[serde(alias = "updatedAtIso", default)]
     pub updated_at: Option<String>,
 }
 
@@ -428,7 +450,7 @@ struct WireLauncherSnapshot {
     signed_in: bool,
     #[serde(default)]
     website_url: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "userId", default)]
     account_id: Option<String>,
     #[serde(default)]
     username: Option<String>,
@@ -470,7 +492,7 @@ struct WireLauncherSnapshot {
     synced_settings: Option<MapleSyncedSettings>,
     #[serde(default)]
     optional_maple_account: Option<OptionalMapleAccount>,
-    #[serde(default)]
+    #[serde(alias = "syncedAtIso", default)]
     synced_at: Option<String>,
     #[serde(default)]
     message: Option<String>,
@@ -529,23 +551,7 @@ impl WireLauncherSnapshot {
         let mc_verified = self.minecraft_verified.unwrap_or(self.minecraft_uuid.is_some());
         let verified_badge = self.verified_badge.unwrap_or(mc_verified);
 
-        let cosmetics = self
-            .cosmetics
-            .into_iter()
-            .map(|mut c| {
-                if c.id.trim().is_empty() {
-                    if let Some(ref cid) = c.cosmetic_id {
-                        c.id = cid.clone();
-                    }
-                }
-                if c.name.trim().is_empty() {
-                    if let Some(ref cname) = c.cosmetic_name {
-                        c.name = cname.clone();
-                    }
-                }
-                c
-            })
-            .collect();
+        let cosmetics = normalize_cosmetic_items(self.cosmetics);
 
         let discord = self.discord.unwrap_or_else(|| {
             if let Some(ref opt) = self.optional_maple_account {
@@ -1335,7 +1341,7 @@ struct AuthExchangeResponse {
     mod_token: Option<String>,
     #[serde(default)]
     access_expires_at_iso: Option<String>,
-    #[serde(default)]
+    #[serde(alias = "expiresInSec", default)]
     expires_in: Option<u64>,
     #[serde(default)]
     expires_at: Option<String>,
@@ -1388,7 +1394,13 @@ struct CosmeticsEquipResponse {
 #[serde(rename_all = "camelCase")]
 struct CosmeticsRefreshResponse {
     #[serde(default)]
-    owned_cosmetics: Vec<MapleCosmeticItem>,
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    owned_cosmetics: Option<Vec<MapleCosmeticItem>>,
+    #[serde(default)]
+    cosmetics: Option<Vec<MapleCosmeticItem>>,
 }
 
 #[derive(Deserialize)]
@@ -2015,9 +2027,16 @@ pub fn refresh_cosmetics_err(
         .send()
         .map_err(|e| classify_reqwest_error("Could not refresh Maple cosmetics", &e))?;
     let parsed: CosmeticsRefreshResponse = read_json_response(res)?;
+    if let Some(wire) = parsed.snapshot.or(parsed.account) {
+        let mut snap = wire.into_snapshot(now_unix_secs());
+        snap.signed_in = true;
+        return Ok(snap);
+    }
     let mut updated = session.snapshot.clone();
     updated.signed_in = true;
-    updated.cosmetics = parsed.owned_cosmetics;
+    if let Some(list) = parsed.owned_cosmetics.or(parsed.cosmetics) {
+        updated.cosmetics = normalize_cosmetic_items(list);
+    }
     updated.synced_at = Some(now_unix_secs().to_string());
     Ok(updated)
 }
@@ -2048,9 +2067,10 @@ pub fn equip_cosmetic_err(
     let mut updated = session.snapshot.clone();
     updated.signed_in = true;
     if let Some(list) = parsed.cosmetics {
-        updated.cosmetics = list;
+        updated.cosmetics = normalize_cosmetic_items(list);
     } else if let Some(equipped_list) = parsed.equipped_cosmetics {
-        let equipped_ids: HashSet<String> = equipped_list.into_iter().map(|c| c.id).collect();
+        let normalized_equipped = normalize_cosmetic_items(equipped_list);
+        let equipped_ids: HashSet<String> = normalized_equipped.into_iter().map(|c| c.id).collect();
         for c in &mut updated.cosmetics {
             c.equipped = equipped_ids.contains(&c.id);
         }
@@ -2140,6 +2160,13 @@ pub fn lookup_verified_players(
             .into_iter()
             .filter_map(|b| normalize_wire_badge(b, now_secs))
             .collect();
+        let equipped_cosmetics = normalize_cosmetic_items(v.equipped_cosmetics)
+            .into_iter()
+            .map(|mut c| {
+                c.equipped = true;
+                c
+            })
+            .collect();
         players.insert(
             norm_key,
             ModVerifiedPlayerInfo {
@@ -2149,7 +2176,7 @@ pub fn lookup_verified_players(
                 maple_plus_active: v.maple_plus_active,
                 maple_plus_plan_id: v.maple_plus_plan_id,
                 badges,
-                equipped_cosmetics: v.equipped_cosmetics,
+                equipped_cosmetics,
             },
         );
     }
@@ -2553,6 +2580,74 @@ mod tests {
         assert!(synced.signed_in);
         assert_eq!(store.load().unwrap().as_deref(), Some("fresh-refresh"));
         assert_eq!(hits.load(Ordering::SeqCst), 3);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn parses_openapi_and_documented_wire_aliases_for_transactions_settings_and_cosmetics() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let snap_json = backend_snapshot_json();
+        let server = std::thread::spawn(move || {
+            for i in 0..3 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, _auth, _body) = read_http_request(&mut stream);
+                if i == 0 {
+                    assert!(req_line.starts_with("GET /launcher/transactions"));
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"transactions":[{"id":"tx-1","amount":1200,"reason":"Starter bundle","entryType":"credit","balanceAfter":1200,"referenceId":"tbx-1","createdAtIso":"2026-12-11T00:00:00Z"}]}"#,
+                    );
+                } else if i == 1 {
+                    assert!(req_line.starts_with("POST /client/cosmetics/refresh"));
+                    write_http_json(&mut stream, "200 OK", &format!(r#"{{"snapshot":{snap_json}}}"#));
+                } else {
+                    assert!(req_line.starts_with("POST /client/cosmetics/refresh"));
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"ownedCosmetics":[{"cosmeticId":"halo-1","kind":"hats","cosmeticName":"Maple Halo","equipped":true}]}"#,
+                    );
+                }
+            }
+        });
+
+        let session = MapleSession {
+            access_token: "mpl_la_test".to_string(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        };
+
+        let txs = fetch_transactions_err(&base, &session).unwrap();
+        assert_eq!(txs.len(), 1);
+        assert_eq!(txs[0].created_at, "2026-12-11T00:00:00Z");
+
+        let from_snap = refresh_cosmetics_err(&base, &session).unwrap();
+        assert_eq!(from_snap.cosmetics.len(), 1);
+        assert_eq!(from_snap.cosmetics[0].id, "maple-cape-autumn");
+
+        let from_owned = refresh_cosmetics_err(&base, &session).unwrap();
+        assert_eq!(from_owned.cosmetics.len(), 1);
+        assert_eq!(from_owned.cosmetics[0].id, "halo-1");
+        assert_eq!(from_owned.cosmetics[0].name, "Maple Halo");
+
+        let wire_aliases: AuthExchangeResponse = serde_json::from_str(
+            r#"{"accessToken":"mpl_la_2","expiresInSec":900,"snapshot":{"userId":"u-9","username":"Aliased","syncedSettings":{"reduceMotion":true,"updatedAtIso":"2026-12-11T01:00:00Z"},"syncedAtIso":"2026-12-11T01:00:00Z"}}"#,
+        )
+        .unwrap();
+        let aliased = session_from_exchange(wire_aliases, None, 1_700_000_000);
+        assert_eq!(aliased.expires_at_epoch, Some(1_700_000_900));
+        assert_eq!(aliased.snapshot.account_id.as_deref(), Some("u-9"));
+        assert_eq!(aliased.snapshot.synced_at.as_deref(), Some("2026-12-11T01:00:00Z"));
+        assert_eq!(
+            aliased.snapshot.synced_settings.and_then(|s| s.updated_at).as_deref(),
+            Some("2026-12-11T01:00:00Z")
+        );
         server.join().unwrap();
     }
 }
