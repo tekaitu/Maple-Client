@@ -38,12 +38,29 @@ public final class CirrusDashboardScreen extends CirrusScreen {
         long on = ModRegistry.all().stream().filter(m -> m.enabled(config())).count();
         row(g, x, y, w, "Minecraft", "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t); y += 14;
         row(g, x, y, w, "Mods", on + " of " + ModRegistry.all().size() + " enabled", t); y += 14;
-        if (ph >= 130) row(g, x, y, w, "Instance", Minecraft.getInstance().gameDirectory.toPath().toString(), t);
+        var maple = dev.cirrus.core.identity.MaplePlatformState.current();
+        if (maple.signedIn()) {
+            String acctText = (maple.username() != null ? maple.username() : "Connected")
+                + (maple.isMaplePlusActiveNow() ? "  ·  Maple+" : "")
+                + (maple.verifiedPlayer() ? "  ·  Verified" : "");
+            row(g, x, y, w, "Maple", acctText, t); y += 14;
+            var primary = maple.primaryBadge();
+            if (primary != null && ph >= 140) {
+                rowColored(g, x, y, w, "Badge", primary.label(), primary.color().argb(), t); y += 14;
+            }
+        } else {
+            row(g, x, y, w, "Maple", "Not linked", t); y += 14;
+        }
+        if (ph >= 150) row(g, x, y, w, "Instance", Minecraft.getInstance().gameDirectory.toPath().toString(), t);
     }
 
     private void row(GuiGraphics g, int x, int y, int w, String label, String value, CirrusTheme t) {
+        rowColored(g, x, y, w, label, value, t.text, t);
+    }
+
+    private void rowColored(GuiGraphics g, int x, int y, int w, String label, String value, int valueColor, CirrusTheme t) {
         CirrusUi.smallText(g, font, label, x, y, t.muted, false);
-        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, value, w - 56), x + 56, y, t.text, false);
+        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, value, w - 56), x + 56, y, valueColor, false);
     }
 
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {

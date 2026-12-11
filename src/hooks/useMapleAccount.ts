@@ -1,20 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
-import type { MapleAccountSnapshot, MapleShardTransaction } from "../api/types";
+import type {
+  MapleAccountSnapshot,
+  MapleClientSessionInfo,
+  MapleShardTransaction,
+} from "../api/types";
+import { isMaplePlusActive } from "../core/maplePlatform";
+import { createSingleFlight } from "../core/singleFlight";
 import { setSubscribed } from "./useSubscription";
 
 export interface MapleAccount {
   snapshot: MapleAccountSnapshot | null;
   transactions: MapleShardTransaction[];
+  sessions: MapleClientSessionInfo[];
+  pkceWaiting: boolean;
   busy: boolean;
   error: string | null;
   clearError: () => void;
   refresh: () => Promise<void>;
+  signInWithMinecraft: () => Promise<void>;
+  pkceSignIn: () => Promise<void>;
+  cancelPkce: () => Promise<void>;
   signIn: (code: string) => Promise<void>;
   signOut: () => Promise<void>;
   verifyMinecraft: () => Promise<void>;
   startDiscordLink: () => Promise<void>;
   loadTransactions: () => Promise<void>;
+  loadSessions: () => Promise<void>;
+  revokeSession: (sessionId: string) => Promise<void>;
+  refreshCosmetics: () => Promise<void>;
   equipCosmetic: (cosmeticId: string, equipped: boolean) => Promise<void>;
   syncSettings: () => Promise<void>;
 }
@@ -28,9 +42,12 @@ const DEFAULT_SNAPSHOT: MapleAccountSnapshot = {
   minecraftVerified: false,
   verifiedBadge: false,
   role: null,
+  badges: [],
+  badgeDetails: [],
   discord: { linked: false, discordId: null, username: null, linkedAt: null },
   entitlement: { maplePlus: false, tier: "free", expiresAt: null, badge: "none" },
   shardsBalance: 0,
+  pendingShardsBalance: 0,
   cosmetics: [],
   syncedSettings: null,
   syncedAt: null,
@@ -40,12 +57,21 @@ const DEFAULT_SNAPSHOT: MapleAccountSnapshot = {
 export function useMapleAccount(enabled: boolean): MapleAccount {
   const [snapshot, setSnapshot] = useState<MapleAccountSnapshot | null>(null);
   const [transactions, setTransactions] = useState<MapleShardTransaction[]>([]);
+  const [sessions, setSessions] = useState<MapleClientSessionInfo[]>([]);
+  const [pkceWaiting, setPkceWaiting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const refreshFlight = useRef(createSingleFlight());
+  const txFlight = useRef(createSingleFlight());
+  const sessionsFlight = useRef(createSingleFlight());
 
   const applySnapshot = useCallback((next: MapleAccountSnapshot) => {
     setSnapshot(next);
-    setSubscribed(Boolean(next.signedIn && next.entitlement?.maplePlus));
+    setSubscribed(isMaplePlusActive(next));
+    if (!next.signedIn) {
+      setTransactions([]);
+      setSessions([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -58,10 +84,18 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     void api
       .mapleRestoreAccount()
       .then((snap) => {
-        if (alive) applySnapshot(snap);
+        if (alive) {
+          applySnapshot(snap);
+          if (!snap.signedIn && snap.message) {
+            setError(snap.message);
+          }
+        }
       })
-      .catch(() => {
-        if (alive) applySnapshot(DEFAULT_SNAPSHOT);
+      .catch((e) => {
+        if (alive) {
+          applySnapshot(DEFAULT_SNAPSHOT);
+          setError(errorMessage(e));
+        }
       });
     return () => {
       alive = false;
@@ -86,8 +120,31 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
 
   const refresh = useCallback(async () => {
     if (typeof api.mapleSyncAccount !== "function") return;
-    await run(() => (snapshot?.signedIn ? api.mapleSyncAccount() : api.mapleAccountStatus()));
+    await refreshFlight.current.run(() =>
+      run(() => (snapshot?.signedIn ? api.mapleSyncAccount() : api.mapleAccountStatus())),
+    );
   }, [run, snapshot?.signedIn]);
+
+  const signInWithMinecraft = useCallback(async () => {
+    if (typeof api.mapleSignInWithMinecraft !== "function") return;
+    await run(() => api.mapleSignInWithMinecraft());
+  }, [run]);
+
+  const pkceSignIn = useCallback(async () => {
+    if (typeof api.maplePkceSignIn !== "function") return;
+    setPkceWaiting(true);
+    try {
+      await run(() => api.maplePkceSignIn());
+    } finally {
+      setPkceWaiting(false);
+    }
+  }, [run]);
+
+  const cancelPkce = useCallback(async () => {
+    if (typeof api.maplePkceCancel !== "function") return;
+    await api.maplePkceCancel().catch(() => false);
+    setPkceWaiting(false);
+  }, []);
 
   const signIn = useCallback(
     async (code: string) => {
@@ -100,6 +157,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   const signOut = useCallback(async () => {
     if (typeof api.mapleSignOut !== "function") return;
     setTransactions([]);
+    setSessions([]);
     await run(() => api.mapleSignOut());
   }, [run]);
 
@@ -123,17 +181,63 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
 
   const loadTransactions = useCallback(async () => {
     if (typeof api.mapleTransactions !== "function") return;
-    setBusy(true);
-    setError(null);
-    try {
-      const list = await api.mapleTransactions();
-      setTransactions(list);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    await txFlight.current.run(async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const list = await api.mapleTransactions();
+        setTransactions(list);
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    });
   }, []);
+
+  const loadSessions = useCallback(async () => {
+    if (typeof api.mapleSessions !== "function") return;
+    await sessionsFlight.current.run(async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const list = await api.mapleSessions();
+        setSessions(list);
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    });
+  }, []);
+
+  const revokeSession = useCallback(
+    async (sessionId: string) => {
+      if (typeof api.mapleRevokeSession !== "function") return;
+      setBusy(true);
+      setError(null);
+      try {
+        await api.mapleRevokeSession(sessionId);
+        if (typeof api.mapleSessions === "function") {
+          const updated = await api.mapleSessions().catch(() => null);
+          if (updated) setSessions(updated);
+          else setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+        } else {
+          setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+        }
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [],
+  );
+
+  const refreshCosmetics = useCallback(async () => {
+    if (typeof api.mapleRefreshCosmetics !== "function") return;
+    await run(() => api.mapleRefreshCosmetics());
+  }, [run]);
 
   const equipCosmetic = useCallback(
     async (cosmeticId: string, equipped: boolean) => {
@@ -151,15 +255,23 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   return {
     snapshot,
     transactions,
+    sessions,
+    pkceWaiting,
     busy,
     error,
     clearError: () => setError(null),
     refresh,
+    signInWithMinecraft,
+    pkceSignIn,
+    cancelPkce,
     signIn,
     signOut,
     verifyMinecraft,
     startDiscordLink,
     loadTransactions,
+    loadSessions,
+    revokeSession,
+    refreshCosmetics,
     equipCosmetic,
     syncSettings,
   };

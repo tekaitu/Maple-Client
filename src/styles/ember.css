@@ -459,6 +459,13 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .badge-warn { border-color: transparent; color: var(--warn); background: rgba(255, 181, 71, 0.14); }
 :root #root .badge-bad { border-color: transparent; color: var(--bad); background: rgba(255, 95, 120, 0.14); }
 :root #root .badge-info { border-color: transparent; color: var(--accent-bright); background: rgb(var(--accent-rgb) / 0.14); }
+:root #root .badge-role-red { border-color: rgba(239, 68, 68, 0.35); color: #f87171; background: rgba(239, 68, 68, 0.14); }
+:root #root .badge-role-blue { border-color: rgba(59, 130, 246, 0.35); color: #60a5fa; background: rgba(59, 130, 246, 0.14); }
+:root #root .badge-role-green { border-color: rgba(34, 197, 94, 0.35); color: #4ade80; background: rgba(34, 197, 94, 0.14); }
+:root #root .badge-partner { border-color: rgba(245, 158, 11, 0.35); color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+:root #root .badge-color-purple { border-color: rgba(168, 85, 247, 0.4); color: #c084fc; background: rgba(168, 85, 247, 0.16); }
+:root #root .badge-color-amber { border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; background: rgba(245, 158, 11, 0.15); }
+:root #root .badge-color-orange { border-color: rgba(226, 83, 3, 0.4); color: #fb923c; background: rgba(226, 83, 3, 0.16); }
 
 /* ---------------------------------------------------------------- cards and surfaces */
 .card {

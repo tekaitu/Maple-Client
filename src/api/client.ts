@@ -53,6 +53,7 @@ import type {
   PerfPackStatus,
   PerfPackResult,
   MapleAccountSnapshot,
+  MapleClientSessionInfo,
   MapleShardTransaction,
   PlaytimeStats,
   DirectoryValidation,
@@ -479,6 +480,12 @@ export const api = {
     call<MapleAccountSnapshot>("maple_account_status", undefined, webFallback.mapleAccountStatus),
   mapleRestoreAccount: () =>
     call<MapleAccountSnapshot>("maple_restore_account", undefined, webFallback.mapleRestoreAccount),
+  mapleSignInWithMinecraft: () =>
+    call<MapleAccountSnapshot>("maple_sign_in_with_minecraft", undefined, webFallback.mapleSignInWithMinecraft),
+  maplePkceSignIn: () =>
+    call<MapleAccountSnapshot>("maple_pkce_sign_in", undefined, webFallback.maplePkceSignIn),
+  maplePkceCancel: () =>
+    call<boolean>("maple_pkce_cancel", undefined, webFallback.maplePkceCancel),
   mapleSignIn: (code: string) =>
     call<MapleAccountSnapshot>("maple_sign_in", { code }, () => webFallback.mapleSignIn(code)),
   mapleSignOut: () =>
@@ -491,6 +498,12 @@ export const api = {
     call<string>("maple_start_discord_link", undefined, webFallback.mapleStartDiscordLink),
   mapleTransactions: () =>
     call<MapleShardTransaction[]>("maple_transactions", undefined, webFallback.mapleTransactions),
+  mapleSessions: () =>
+    call<MapleClientSessionInfo[]>("maple_sessions", undefined, webFallback.mapleSessions),
+  mapleRevokeSession: (sessionId: string) =>
+    call<number>("maple_revoke_session", { sessionId }, () => webFallback.mapleRevokeSession(sessionId)),
+  mapleRefreshCosmetics: () =>
+    call<MapleAccountSnapshot>("maple_refresh_cosmetics", undefined, webFallback.mapleRefreshCosmetics),
   mapleEquipCosmetic: (cosmeticId: string, equipped: boolean) =>
     call<MapleAccountSnapshot>(
       "maple_equip_cosmetic",

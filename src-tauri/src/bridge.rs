@@ -5,12 +5,16 @@
 //! * Requires a freshly generated 256-bit random Bearer token on every request.
 //! * Passed to Minecraft solely via child-process environment variables (`MAPLE_BRIDGE_URL`,
 //!   `MAPLE_BRIDGE_TOKEN`), never command-line arguments and never written to launch logs.
-//! * Automatically stops when the game session ends or the user clicks Stop.
+//! * Stores ONLY a least-privilege read-only `mpl_md_` mod token (`mod:read` scope);
+//!   full launcher access (`mpl_la_`) and refresh (`mpl_lr_`) tokens NEVER enter the bridge.
+//! * Rejects cross-origin browser requests (`Origin` / `Referer` / `OPTIONS` / non-loopback `Host`)
+//!   to defend against localhost CSRF and DNS rebinding attacks.
+//! * Automatically stops when the game session ends, on sign-out, or when the user clicks Stop.
 
 use crate::discord;
-use crate::maple_auth::{self, ModIdentityPayload};
+use crate::maple_auth::{self, ModIdentityPayload, ModVerifiedPlayerInfo};
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,12 +23,16 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 const MAX_REQUEST_BYTES: usize = 32 * 1024;
+const MAX_VERIFIED_LOOKUP_UUIDS: usize = 50;
 pub type ServerUpdateCallback = Arc<dyn Fn(Option<String>) + Send + Sync>;
 
 pub struct BridgeHandle {
     pub url: String,
+    pub port: u16,
     pub token: String,
     payload: Arc<RwLock<ModIdentityPayload>>,
+    /// Least-privilege read-only mod token (`mpl_md_*`). Never `mpl_la_*` or `mpl_lr_*`.
+    mod_token: Arc<RwLock<Option<String>>>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
@@ -33,6 +41,7 @@ impl std::fmt::Debug for BridgeHandle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("BridgeHandle")
             .field("url", &self.url)
+            .field("port", &self.port)
             .field("token", &"<hidden>")
             .finish()
     }
@@ -43,6 +52,19 @@ impl BridgeHandle {
         if let Ok(mut guard) = self.payload.write() {
             *guard = next;
         }
+    }
+
+    /// Updates the scoped read-only `mpl_md_*` token used by `/v1/verified-players`.
+    /// Passing `None` clears the token immediately (e.g. on sign-out).
+    pub fn update_mod_token(&self, next: Option<String>) {
+        if let Ok(mut guard) = self.mod_token.write() {
+            *guard = next;
+        }
+    }
+
+    /// Backwards-compatible alias for `update_mod_token`.
+    pub fn update_access_token(&self, next: Option<String>) {
+        self.update_mod_token(next);
     }
 
     pub fn stop(mut self) {
@@ -98,9 +120,19 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+fn is_allowed_loopback_host(host_header: Option<&str>, port: u16) -> bool {
+    let Some(raw) = host_header.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let lower = raw.to_ascii_lowercase();
+    lower == format!("127.0.0.1:{port}")
+        || lower == format!("localhost:{port}")
+        || lower == format!("[::1]:{port}")
+}
+
 fn write_response(stream: &mut TcpStream, status: &str, body: &str) {
     let resp = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n{body}",
         body.len()
     );
     let _ = stream.write_all(resp.as_bytes());
@@ -121,10 +153,11 @@ struct ServerUpdateBody {
 
 fn handle_client(
     mut stream: TcpStream,
+    bound_port: u16,
     expected_token: &str,
     payload: &Arc<RwLock<ModIdentityPayload>>,
     backend_base: &str,
-    backend_access_token: Option<&str>,
+    mod_token: &Arc<RwLock<Option<String>>>,
     on_server_update: Option<&ServerUpdateCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
@@ -137,9 +170,13 @@ fn handle_client(
     }
     let mut parts = request_line.split_whitespace();
     let method = parts.next().unwrap_or("");
-    let path = parts.next().unwrap_or("");
+    let raw_target = parts.next().unwrap_or("");
+    let path = raw_target.split('?').next().unwrap_or("");
 
     let mut auth_header: Option<String> = None;
+    let mut host_header: Option<String> = None;
+    let mut duplicate_host = false;
+    let mut forbidden_browser_header = false;
     let mut content_length: usize = 0;
     let mut bytes_read = request_line.len();
     loop {
@@ -158,12 +195,39 @@ fn handle_client(
         }
         if let Some((name, val)) = trimmed.split_once(':') {
             let lower = name.trim().to_ascii_lowercase();
-            if lower == "authorization" {
-                auth_header = Some(val.trim().to_string());
-            } else if lower == "content-length" {
-                content_length = val.trim().parse::<usize>().unwrap_or(0).min(MAX_REQUEST_BYTES);
+            match lower.as_str() {
+                "authorization" => auth_header = Some(val.trim().to_string()),
+                "content-length" => {
+                    content_length = val.trim().parse::<usize>().unwrap_or(0).min(MAX_REQUEST_BYTES);
+                }
+                "host" => {
+                    if host_header.is_some() {
+                        duplicate_host = true;
+                    }
+                    host_header = Some(val.trim().to_string());
+                }
+                "origin"
+                | "referer"
+                | "access-control-request-method"
+                | "access-control-request-headers" => {
+                    forbidden_browser_header = true;
+                }
+                _ => {}
             }
         }
+    }
+
+    if method.eq_ignore_ascii_case("OPTIONS") {
+        write_response(&mut stream, "405 Method Not Allowed", r#"{"error":"method_not_allowed"}"#);
+        return;
+    }
+    if forbidden_browser_header {
+        write_response(&mut stream, "403 Forbidden", r#"{"error":"cross_origin_forbidden"}"#);
+        return;
+    }
+    if duplicate_host || !is_allowed_loopback_host(host_header.as_deref(), bound_port) {
+        write_response(&mut stream, "403 Forbidden", r#"{"error":"invalid_host"}"#);
+        return;
     }
 
     let presented = auth_header
@@ -199,26 +263,74 @@ fn handle_client(
                     return;
                 }
             };
-            let local_known: HashSet<String> = payload
-                .read()
-                .map(|p| p.verified_uuids.iter().map(|s| s.to_ascii_lowercase()).collect())
-                .unwrap_or_default();
-
-            let mut verified: Vec<String> = req
+            let normalized_uuids: Vec<String> = req
                 .uuids
-                .iter()
-                .filter(|u| local_known.contains(&u.trim().to_ascii_lowercase()))
-                .cloned()
+                .into_iter()
+                .map(|u| u.trim().to_string())
+                .filter(|u| !u.is_empty())
+                .take(MAX_VERIFIED_LOOKUP_UUIDS)
                 .collect();
 
-            if let Ok(remote) = maple_auth::query_verified_players(backend_base, backend_access_token, &req.uuids) {
-                for u in remote {
-                    if !verified.iter().any(|existing| existing.eq_ignore_ascii_case(&u)) {
-                        verified.push(u);
+            let snap_payload = payload.read().ok().map(|p| p.clone());
+            let local_known: HashSet<String> = snap_payload
+                .as_ref()
+                .map(|p| p.verified_uuids.iter().map(|s| s.replace('-', "").to_ascii_lowercase()).collect())
+                .unwrap_or_default();
+
+            let mut verified: Vec<String> = normalized_uuids
+                .iter()
+                .filter(|u| local_known.contains(&u.replace('-', "").to_ascii_lowercase()))
+                .cloned()
+                .collect();
+            let mut players: HashMap<String, ModVerifiedPlayerInfo> = HashMap::new();
+
+            if let Some(ref local) = snap_payload {
+                if local.signed_in && local.verified_player {
+                    if let Some(ref own_uuid) = local.minecraft_uuid {
+                        let own_norm = own_uuid.replace('-', "").to_ascii_lowercase();
+                        if normalized_uuids
+                            .iter()
+                            .any(|u| u.replace('-', "").eq_ignore_ascii_case(&own_norm))
+                        {
+                            players.insert(
+                                own_norm,
+                                ModVerifiedPlayerInfo {
+                                    minecraft_uuid: own_uuid.clone(),
+                                    username: local.username.clone(),
+                                    maple_verified: local.verified_player,
+                                    maple_plus_active: local.maple_plus,
+                                    maple_plus_plan_id: None,
+                                    badges: local.badges.clone(),
+                                    equipped_cosmetics: local.cosmetics.clone(),
+                                },
+                            );
+                        }
                     }
                 }
             }
-            let out = serde_json::json!({ "verifiedUuids": verified }).to_string();
+
+            let live_mod_token = mod_token.read().ok().and_then(|g| g.clone());
+            if let Ok(remote) = maple_auth::lookup_verified_players(
+                backend_base,
+                live_mod_token.as_deref(),
+                &normalized_uuids,
+            ) {
+                for u in remote.verified_uuids {
+                    if !verified.iter().any(|existing| {
+                        existing.replace('-', "").eq_ignore_ascii_case(&u.replace('-', ""))
+                    }) {
+                        verified.push(u);
+                    }
+                }
+                for (k, info) in remote.players {
+                    players.insert(k, info);
+                }
+            }
+            let out = serde_json::json!({
+                "verifiedUuids": verified,
+                "players": players,
+            })
+            .to_string();
             write_response(&mut stream, "200 OK", &out);
         }
         ("POST", "/v1/server") => {
@@ -246,15 +358,15 @@ fn handle_client(
 pub fn start(
     initial_payload: ModIdentityPayload,
     backend_base: String,
-    backend_access_token: Option<String>,
+    mod_token: Option<String>,
 ) -> Result<BridgeHandle, String> {
-    start_with_server_callback(initial_payload, backend_base, backend_access_token, None)
+    start_with_server_callback(initial_payload, backend_base, mod_token, None)
 }
 
 pub fn start_with_server_callback(
     initial_payload: ModIdentityPayload,
     backend_base: String,
-    backend_access_token: Option<String>,
+    mod_token: Option<String>,
     on_server_update: Option<ServerUpdateCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
@@ -263,12 +375,15 @@ pub fn start_with_server_callback(
     let addr = listener
         .local_addr()
         .map_err(|e| format!("Could not read bridge socket address: {e}"))?;
+    let port = addr.port();
     listener
         .set_nonblocking(true)
         .map_err(|e| format!("Could not configure local Maple IPC bridge: {e}"))?;
 
     let payload = Arc::new(RwLock::new(initial_payload));
     let payload_ref = payload.clone();
+    let token_slot = Arc::new(RwLock::new(mod_token));
+    let token_slot_ref = token_slot.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_ref = stop.clone();
     let expected = token.clone();
@@ -280,10 +395,11 @@ pub fn start_with_server_callback(
                     let _ = stream.set_nonblocking(false);
                     handle_client(
                         stream,
+                        port,
                         &expected,
                         &payload_ref,
                         &backend_base,
-                        backend_access_token.as_deref(),
+                        &token_slot_ref,
                         on_server_update.as_ref(),
                     );
                 }
@@ -296,9 +412,11 @@ pub fn start_with_server_callback(
     });
 
     Ok(BridgeHandle {
-        url: format!("http://127.0.0.1:{}", addr.port()),
+        url: format!("http://127.0.0.1:{port}"),
+        port,
         token,
         payload,
+        mod_token: token_slot,
         stop,
         worker: Some(worker),
     })
@@ -307,7 +425,7 @@ pub fn start_with_server_callback(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::maple_auth::MapleCosmeticItem;
+    use crate::maple_auth::{MapleBadgeInfo, MapleCosmeticItem};
 
     fn sample_payload() -> ModIdentityPayload {
         ModIdentityPayload {
@@ -317,13 +435,31 @@ mod tests {
             minecraft_uuid: Some("01234567-89ab-cdef-0123-456789abcdef".to_string()),
             verified_player: true,
             maple_plus: true,
+            maple_plus_expires_at: Some("2099-01-01T00:00:00Z".to_string()),
             badge: "maple_plus".to_string(),
+            role: Some("developer".to_string()),
+            badges: vec![MapleBadgeInfo {
+                id: "developer".to_string(),
+                label: "Developer".to_string(),
+                category: "staff".to_string(),
+                color: "blue".to_string(),
+                color_hex: "#3B82F6".to_string(),
+                color_token: "blue".to_string(),
+                icon_key: "code".to_string(),
+                priority: 40,
+                source: Some("system_role".to_string()),
+                equipped: true,
+                expires_at_iso: None,
+            }],
             cosmetics: vec![MapleCosmeticItem {
                 id: "cape-1".to_string(),
-                kind: "cape".to_string(),
+                cosmetic_id: Some("cape-1".to_string()),
+                kind: "cloaks".to_string(),
                 name: "Maple Cape".to_string(),
+                cosmetic_name: Some("Maple Cape".to_string()),
                 equipped: true,
                 texture_url: None,
+                granted_at_iso: None,
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
         }
@@ -363,7 +499,125 @@ mod tests {
         assert!(parsed.verified_player);
         assert!(parsed.maple_plus);
         assert_eq!(parsed.username.as_deref(), Some("MaplePlayer"));
+        assert_eq!(parsed.role.as_deref(), Some("developer"));
 
         handle.stop();
+    }
+
+    #[test]
+    fn bridge_rejects_cross_origin_host_spoof_and_options_requests() {
+        let handle = start(sample_payload(), "https://mapleclient.net/api/v1".into(), None).unwrap();
+        let addr = format!("127.0.0.1:{}", handle.port);
+
+        // 1. Origin header must be rejected with 403 even with a valid Bearer token.
+        let mut s1 = TcpStream::connect(&addr).unwrap();
+        write!(
+            s1,
+            "GET /v1/session HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {}\r\nOrigin: https://evil.example\r\n\r\n",
+            handle.token
+        )
+        .unwrap();
+        let mut r1 = String::new();
+        let _ = s1.read_to_string(&mut r1);
+        assert!(r1.starts_with("HTTP/1.1 403"));
+        assert!(!r1.to_ascii_lowercase().contains("access-control-allow-origin"));
+
+        // 2. Host header DNS rebinding attempt must be rejected with 403.
+        let mut s2 = TcpStream::connect(&addr).unwrap();
+        write!(
+            s2,
+            "GET /v1/session HTTP/1.1\r\nHost: rebind.attacker.example:{}\r\nAuthorization: Bearer {}\r\n\r\n",
+            handle.port, handle.token
+        )
+        .unwrap();
+        let mut r2 = String::new();
+        let _ = s2.read_to_string(&mut r2);
+        assert!(r2.starts_with("HTTP/1.1 403"));
+
+        // 3. Preflight OPTIONS must be rejected with 405.
+        let mut s3 = TcpStream::connect(&addr).unwrap();
+        write!(
+            s3,
+            "OPTIONS /v1/session HTTP/1.1\r\nHost: {addr}\r\nOrigin: http://localhost:3000\r\n\r\n"
+        )
+        .unwrap();
+        let mut r3 = String::new();
+        let _ = s3.read_to_string(&mut r3);
+        assert!(r3.starts_with("HTTP/1.1 405"));
+
+        handle.stop();
+    }
+
+    #[test]
+    fn bridge_updates_payload_and_mod_token_and_returns_multiplayer_profiles() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            let (mut stream, _) = mock_backend.accept().unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut req_line = String::new();
+            let _ = reader.read_line(&mut req_line);
+            assert!(req_line.starts_with("POST /client/mod/players/lookup"));
+            let mut auth = String::new();
+            let mut len = 0usize;
+            loop {
+                let mut h = String::new();
+                if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                    break;
+                }
+                if let Some((k, v)) = h.split_once(':') {
+                    if k.trim().eq_ignore_ascii_case("authorization") {
+                        auth = v.trim().to_string();
+                    } else if k.trim().eq_ignore_ascii_case("content-length") {
+                        len = v.trim().parse().unwrap_or(0);
+                    }
+                }
+            }
+            if len > 0 {
+                let mut buf = vec![0u8; len];
+                let _ = reader.read_exact(&mut buf);
+            }
+            assert_eq!(auth, "Bearer mpl_md_scoped_2");
+            let body = r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"PartnerUser","mapleVerified":true,"maplePlusActive":false,"badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true}],"equippedCosmetics":[]}}}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        });
+
+        let handle = start(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_scoped_1".into()),
+        )
+        .unwrap();
+        handle.update_mod_token(Some("mpl_md_scoped_2".into()));
+        assert_eq!(
+            handle.mod_token.read().unwrap().as_deref(),
+            Some("mpl_md_scoped_2")
+        );
+
+        let client = reqwest::blocking::Client::new();
+        let res = client
+            .post(format!("{}/v1/verified-players", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({
+                "uuids": [
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "aaaaaaaa-0000-1111-2222-333344445555"
+                ]
+            }))
+            .send()
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 200);
+        let parsed: maple_auth::VerifiedPlayersLookupResult = res.json().unwrap();
+        assert_eq!(parsed.verified_uuids.len(), 2);
+        let buddy = parsed.players.get("aaaaaaaa000011112222333344445555").unwrap();
+        assert_eq!(buddy.badges[0].id, "creator_partner");
+        assert_eq!(buddy.badges[0].color_hex, "#A855F7");
+
+        handle.stop();
+        srv.join().unwrap();
     }
 }

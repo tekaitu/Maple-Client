@@ -1,27 +1,135 @@
 //! Unified Maple Client account, entitlements, Shards, Discord link, and cosmetics synchronization.
 //!
-//! Security & authority rules:
-//! * The Maple Backend (`mapleclient.net`) is the single source of truth for Maple+,
-//!   Maple Shards, Discord linking, cosmetics ownership, and verified player badges.
-//! * Long-lived refresh tokens are stored only in Windows Credential Manager (via `keyring`),
-//!   never in `settings.json`, logs, or renderer state.
-//! * The Fabric Mod never receives launcher refresh tokens or Microsoft OAuth tokens;
-//!   it only receives a minimal, short-lived identity/cosmetics snapshot over the loopback bridge.
+//! Authoritative contract (`tekaitu/Maple-Website` OpenAPI 3.1 + `/api/v1/*` routes):
+//! * `POST /api/v1/client/auth/exchange`      — exchange official Minecraft Services token
+//! * `POST /api/v1/client/auth/pkce/exchange` — exchange S256 PKCE handoff code
+//! * `POST /api/v1/client/auth/refresh`       — rotating single-use refresh token (`mpl_lr_*`)
+//! * `POST /api/v1/client/auth/revoke`        — revoke active session family or token
+//! * `GET  /api/v1/client/auth/sessions`      — list active sessions for this Minecraft account
+//! * `DELETE /api/v1/client/auth/sessions/:id`— revoke one session remotely
+//! * `POST /api/v1/client/auth/mod-token`     — mint least-privilege 15m `mpl_md_*` token
+//! * `GET  /api/v1/launcher/me`               — authoritative owner snapshot
+//! * `GET  /api/v1/launcher/auth/discord-link-url` — Discord linking URL (or 409 link-required)
+//! * `GET  /api/v1/launcher/transactions`     — Shards ledger entries
+//! * `PATCH /api/v1/client/cosmetics/equipped`— equip/unequip owned cosmetics
+//! * `POST /api/v1/client/cosmetics/refresh`  — recompute owned/equipped cosmetics
+//! * `PUT  /api/v1/launcher/settings`         — sync launcher settings
+//! * `POST /api/v1/client/mod/players/lookup` — batch verified player badges & cosmetics (<= 50 UUIDs)
+//!
+//! Security & token boundary rules:
+//! * The Maple Backend (`mapleclient.net`) is the sole authority for Maple+, Shards, Discord link,
+//!   cosmetics ownership, authorized roles/badges, and verified players.
+//! * Long-lived refresh tokens (`mpl_lr_*`) live ONLY in Windows Credential Manager (`keyring`) and
+//!   Rust `MapleSession.refresh_token`.
+//! * Full launcher access tokens (`mpl_la_*`) live ONLY in Rust `MapleSession.access_token`.
+//! * Read-only mod tokens (`mpl_md_*`, scope `mod:read`) are minted on demand and passed only to the
+//!   Rust `BridgeHandle` worker so Java (`MapleBridgeClient`) and React never receive `mpl_la_` or `mpl_lr_`.
 
-use crate::auth::Profile;
+use crate::auth::{b64url, pkce_challenge, Profile};
 use reqwest::blocking::Client;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use std::io::Read;
-use std::sync::Mutex;
-use std::time::Duration;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const KEYRING_SERVICE: &str = "Maple Client";
 pub const KEYRING_MAPLE_USER: &str = "maple-refresh-token";
 pub const DEFAULT_WEBSITE_URL: &str = "https://mapleclient.net";
 pub const DEFAULT_API_BASE: &str = "https://mapleclient.net/api/v1";
 const ALLOWED_API_HOSTS: &[&str] = &["mapleclient.net", "api.mapleclient.net"];
-const MAX_BODY: u64 = 1024 * 1024;
+const MAX_BODY: u64 = 2 * 1024 * 1024;
+const ACCESS_EXPIRY_LEEWAY_SECS: u64 = 30;
+const GET_RETRY_DELAYS_MS: &[u64] = &[150, 300];
+const DEFAULT_DEVICE_LABEL: &str = "Maple Launcher";
+const DEFAULT_MOD_DEVICE_LABEL: &str = "Maple Fabric Mod";
+
+static SHARED_HTTP_CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapleApiErrorKind {
+    Unauthorized,
+    Forbidden,
+    Conflict,
+    RateLimited,
+    Timeout,
+    NetworkUnavailable,
+    ServerError,
+    InvalidResponse,
+    ValidationFailed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapleApiError {
+    pub kind: MapleApiErrorKind,
+    pub status: Option<u16>,
+    pub code: Option<String>,
+    pub message: String,
+}
+
+impl MapleApiError {
+    pub fn new(kind: MapleApiErrorKind, status: Option<u16>, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            status,
+            code: None,
+            message: message.into(),
+        }
+    }
+
+    pub fn with_code(
+        kind: MapleApiErrorKind,
+        status: Option<u16>,
+        code: Option<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            kind,
+            status,
+            code,
+            message: message.into(),
+        }
+    }
+
+    pub fn is_auth_failure(&self) -> bool {
+        matches!(
+            self.kind,
+            MapleApiErrorKind::Unauthorized | MapleApiErrorKind::Forbidden
+        )
+    }
+
+    pub fn is_reuse_detected(&self) -> bool {
+        self.code.as_deref() == Some("REFRESH_TOKEN_REUSE_DETECTED")
+    }
+
+    pub fn is_retryable_for_get(&self) -> bool {
+        matches!(
+            self.kind,
+            MapleApiErrorKind::Timeout
+                | MapleApiErrorKind::NetworkUnavailable
+                | MapleApiErrorKind::RateLimited
+                | MapleApiErrorKind::ServerError
+        )
+    }
+}
+
+impl fmt::Display for MapleApiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for MapleApiError {}
+
+impl From<MapleApiError> for String {
+    fn from(value: MapleApiError) -> Self {
+        value.message
+    }
+}
 
 pub trait MapleSecretStore: Send + Sync {
     fn save(&self, secret: &str) -> Result<(), String>;
@@ -93,6 +201,8 @@ pub struct MapleDiscordLink {
 pub struct MapleEntitlement {
     pub maple_plus: bool,
     pub tier: String,
+    #[serde(default)]
+    pub plan_id: Option<String>,
     pub expires_at: Option<String>,
     pub badge: String,
 }
@@ -102,6 +212,7 @@ impl Default for MapleEntitlement {
         Self {
             maple_plus: false,
             tier: "free".to_string(),
+            plan_id: None,
             expires_at: None,
             badge: "none".to_string(),
         }
@@ -112,10 +223,18 @@ impl Default for MapleEntitlement {
 #[serde(rename_all = "camelCase")]
 pub struct MapleCosmeticItem {
     pub id: String,
+    #[serde(default)]
+    pub cosmetic_id: Option<String>,
     pub kind: String,
     pub name: String,
+    #[serde(default)]
+    pub cosmetic_name: Option<String>,
+    #[serde(default)]
     pub equipped: bool,
+    #[serde(default)]
     pub texture_url: Option<String>,
+    #[serde(default)]
+    pub granted_at_iso: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -125,6 +244,12 @@ pub struct MapleShardTransaction {
     pub amount: i64,
     pub reason: String,
     pub created_at: String,
+    #[serde(default)]
+    pub entry_type: Option<String>,
+    #[serde(default)]
+    pub balance_after: Option<i64>,
+    #[serde(default)]
+    pub reference_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
@@ -135,6 +260,68 @@ pub struct MapleSyncedSettings {
     pub updated_at: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct OptionalMapleAccount {
+    pub linked: bool,
+    pub user_id: Option<String>,
+    pub handle: Option<String>,
+    #[serde(default)]
+    pub maple_account_completed: bool,
+    #[serde(default)]
+    pub discord_linked: bool,
+    pub discord_username: Option<String>,
+    #[serde(default)]
+    pub pending_legacy_claims_count: u64,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MapleClientSessionInfo {
+    pub id: String,
+    pub family_id: String,
+    pub token_scope: String,
+    pub device_label: String,
+    pub created_at_iso: String,
+    pub last_seen_at_iso: String,
+    pub access_expires_at_iso: String,
+    pub refresh_expires_at_iso: String,
+    #[serde(default)]
+    pub current: bool,
+}
+
+/// Authorized role, partner, or subscription badge normalized from backend authority.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MapleBadgeInfo {
+    pub id: String,
+    pub label: String,
+    pub category: String,
+    pub color: String,
+    #[serde(default)]
+    pub color_hex: String,
+    #[serde(default)]
+    pub color_token: String,
+    #[serde(default)]
+    pub icon_key: String,
+    #[serde(default = "default_badge_priority")]
+    pub priority: u32,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default = "default_true")]
+    pub equipped: bool,
+    #[serde(default)]
+    pub expires_at_iso: Option<String>,
+}
+
+fn default_badge_priority() -> u32 {
+    100
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct MapleAccountSnapshot {
@@ -143,14 +330,32 @@ pub struct MapleAccountSnapshot {
     pub account_id: Option<String>,
     pub username: Option<String>,
     pub minecraft_uuid: Option<String>,
+    #[serde(default)]
+    pub skin_url: Option<String>,
+    #[serde(default)]
+    pub skin_variant: Option<String>,
     pub minecraft_verified: bool,
     pub verified_badge: bool,
     pub role: Option<String>,
+    #[serde(default)]
+    pub badges: Vec<String>,
+    #[serde(default)]
+    pub badge_details: Vec<MapleBadgeInfo>,
     pub discord: MapleDiscordLink,
     pub entitlement: MapleEntitlement,
+    #[serde(default)]
+    pub maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    pub maple_plus_expires_at_iso: Option<String>,
+    #[serde(default)]
+    pub beta_access: bool,
     pub shards_balance: i64,
+    #[serde(default)]
+    pub pending_shards_balance: i64,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub synced_settings: Option<MapleSyncedSettings>,
+    #[serde(default)]
+    pub optional_maple_account: Option<OptionalMapleAccount>,
     pub synced_at: Option<String>,
     pub message: Option<String>,
 }
@@ -163,16 +368,229 @@ impl Default for MapleAccountSnapshot {
             account_id: None,
             username: None,
             minecraft_uuid: None,
+            skin_url: None,
+            skin_variant: None,
             minecraft_verified: false,
             verified_badge: false,
             role: None,
+            badges: Vec::new(),
+            badge_details: Vec::new(),
             discord: MapleDiscordLink::default(),
             entitlement: MapleEntitlement::default(),
+            maple_plus_plan_id: None,
+            maple_plus_expires_at_iso: None,
+            beta_access: false,
             shards_balance: 0,
+            pending_shards_balance: 0,
             cosmetics: Vec::new(),
             synced_settings: None,
+            optional_maple_account: None,
             synced_at: None,
             message: None,
+        }
+    }
+}
+
+/// Wire badge item matching `PlayerBadge` from `tekaitu/Maple-Website` OR legacy string badge ID.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(untagged)]
+enum WireBadge {
+    String(String),
+    Object {
+        id: String,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        label: Option<String>,
+        #[serde(default)]
+        category: Option<String>,
+        #[serde(rename = "colorHex", default)]
+        color_hex: Option<String>,
+        #[serde(rename = "colorToken", default)]
+        color_token: Option<String>,
+        #[serde(rename = "iconKey", default)]
+        icon_key: Option<String>,
+        #[serde(default)]
+        priority: Option<u32>,
+        #[serde(default)]
+        source: Option<String>,
+        #[serde(default = "default_true")]
+        equipped: bool,
+        #[serde(rename = "expiresAtIso", default)]
+        expires_at_iso: Option<String>,
+    },
+}
+
+#[derive(Deserialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct WireLauncherSnapshot {
+    #[serde(default)]
+    signed_in: bool,
+    #[serde(default)]
+    website_url: Option<String>,
+    #[serde(default)]
+    account_id: Option<String>,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default)]
+    minecraft_username: Option<String>,
+    #[serde(default)]
+    minecraft_uuid: Option<String>,
+    #[serde(default)]
+    skin_url: Option<String>,
+    #[serde(default)]
+    skin_variant: Option<String>,
+    #[serde(default)]
+    minecraft_verified: Option<bool>,
+    #[serde(default)]
+    verified_badge: Option<bool>,
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    badges: Vec<WireBadge>,
+    #[serde(default)]
+    discord: Option<MapleDiscordLink>,
+    #[serde(default)]
+    entitlement: Option<MapleEntitlement>,
+    #[serde(default)]
+    maple_plus: Option<bool>,
+    #[serde(default)]
+    maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    maple_plus_expires_at_iso: Option<String>,
+    #[serde(default)]
+    beta_access: bool,
+    #[serde(default)]
+    shards_balance: i64,
+    #[serde(default)]
+    pending_shards_balance: i64,
+    #[serde(default)]
+    cosmetics: Vec<MapleCosmeticItem>,
+    #[serde(default)]
+    synced_settings: Option<MapleSyncedSettings>,
+    #[serde(default)]
+    optional_maple_account: Option<OptionalMapleAccount>,
+    #[serde(default)]
+    synced_at: Option<String>,
+    #[serde(default)]
+    message: Option<String>,
+}
+
+impl WireLauncherSnapshot {
+    fn into_snapshot(self, now_secs: u64) -> MapleAccountSnapshot {
+        let entitlement_from_top = self.maple_plus.map(|active| MapleEntitlement {
+            maple_plus: active,
+            tier: if active {
+                "maple_plus".to_string()
+            } else {
+                "free".to_string()
+            },
+            plan_id: self.maple_plus_plan_id.clone(),
+            expires_at: self.maple_plus_expires_at_iso.clone(),
+            badge: if active {
+                "maple_plus".to_string()
+            } else {
+                "none".to_string()
+            },
+        });
+
+        let mut entitlement = self.entitlement.or(entitlement_from_top).unwrap_or_default();
+        if entitlement.plan_id.is_none() {
+            entitlement.plan_id = self.maple_plus_plan_id.clone();
+        }
+        if entitlement.expires_at.is_none() {
+            entitlement.expires_at = self.maple_plus_expires_at_iso.clone();
+        }
+
+        let mut badge_ids: Vec<String> = Vec::new();
+        let mut badge_details: Vec<MapleBadgeInfo> = Vec::new();
+        let mut seen = HashSet::new();
+
+        // Parse rich badge objects or raw badge IDs against backend authority + allowlist.
+        for item in self.badges {
+            if let Some(info) = normalize_wire_badge(item, now_secs) {
+                if seen.insert(info.id.clone()) {
+                    badge_ids.push(info.id.clone());
+                    badge_details.push(info);
+                }
+            }
+        }
+        if let Some(ref r) = self.role {
+            if let Some(info) = canonical_badge_entry(r) {
+                if seen.insert(info.id.clone()) {
+                    badge_ids.push(info.id.clone());
+                    badge_details.push(info);
+                }
+            }
+        }
+        badge_details.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+        badge_ids = badge_details.iter().map(|b| b.id.clone()).collect();
+
+        let mc_verified = self.minecraft_verified.unwrap_or(self.minecraft_uuid.is_some());
+        let verified_badge = self.verified_badge.unwrap_or(mc_verified);
+
+        let cosmetics = self
+            .cosmetics
+            .into_iter()
+            .map(|mut c| {
+                if c.id.trim().is_empty() {
+                    if let Some(ref cid) = c.cosmetic_id {
+                        c.id = cid.clone();
+                    }
+                }
+                if c.name.trim().is_empty() {
+                    if let Some(ref cname) = c.cosmetic_name {
+                        c.name = cname.clone();
+                    }
+                }
+                c
+            })
+            .collect();
+
+        let discord = self.discord.unwrap_or_else(|| {
+            if let Some(ref opt) = self.optional_maple_account {
+                MapleDiscordLink {
+                    linked: opt.discord_linked,
+                    discord_id: None,
+                    username: opt.discord_username.clone(),
+                    linked_at: None,
+                }
+            } else {
+                MapleDiscordLink::default()
+            }
+        });
+
+        let account_id = self
+            .account_id
+            .or_else(|| self.optional_maple_account.as_ref().and_then(|o| o.user_id.clone()));
+
+        MapleAccountSnapshot {
+            signed_in: self.signed_in,
+            website_url: self
+                .website_url
+                .unwrap_or_else(|| DEFAULT_WEBSITE_URL.to_string()),
+            account_id,
+            username: self.username.or(self.minecraft_username),
+            minecraft_uuid: self.minecraft_uuid,
+            skin_url: self.skin_url,
+            skin_variant: self.skin_variant,
+            minecraft_verified: mc_verified,
+            verified_badge,
+            role: self.role,
+            badges: badge_ids,
+            badge_details,
+            discord,
+            entitlement: entitlement.clone(),
+            maple_plus_plan_id: self.maple_plus_plan_id.or(entitlement.plan_id),
+            maple_plus_expires_at_iso: self.maple_plus_expires_at_iso.or(entitlement.expires_at),
+            beta_access: self.beta_access,
+            shards_balance: self.shards_balance,
+            pending_shards_balance: self.pending_shards_balance,
+            cosmetics,
+            synced_settings: self.synced_settings,
+            optional_maple_account: self.optional_maple_account,
+            synced_at: self.synced_at,
+            message: self.message,
         }
     }
 }
@@ -183,7 +601,26 @@ pub struct MapleSession {
     pub access_token: String,
     pub refresh_token: Option<String>,
     pub mod_token: Option<String>,
+    pub mod_token_expires_at_epoch: Option<u64>,
+    pub expires_at_epoch: Option<u64>,
     pub snapshot: MapleAccountSnapshot,
+}
+
+impl MapleSession {
+    pub fn is_access_expired_at(&self, now_secs: u64) -> bool {
+        match self.expires_at_epoch {
+            Some(exp) => now_secs.saturating_add(ACCESS_EXPIRY_LEEWAY_SECS) >= exp,
+            None => false,
+        }
+    }
+
+    pub fn is_mod_token_valid_at(&self, now_secs: u64) -> bool {
+        match (&self.mod_token, self.mod_token_expires_at_epoch) {
+            (Some(tok), Some(exp)) if !tok.is_empty() => now_secs.saturating_add(ACCESS_EXPIRY_LEEWAY_SECS) < exp,
+            (Some(tok), None) if !tok.is_empty() => true,
+            _ => false,
+        }
+    }
 }
 
 impl std::fmt::Debug for MapleSession {
@@ -192,15 +629,27 @@ impl std::fmt::Debug for MapleSession {
             .field("access_token", &"<hidden>")
             .field("refresh_token", &"<hidden>")
             .field("mod_token", &"<hidden>")
+            .field("expires_at_epoch", &self.expires_at_epoch)
+            .field("mod_token_expires_at_epoch", &self.mod_token_expires_at_epoch)
             .field("snapshot", &self.snapshot)
             .finish()
     }
+}
+
+#[derive(Clone, Debug)]
+pub struct PendingPkceState {
+    pub code_verifier: String,
+    pub redirect_uri: String,
+    pub state: String,
 }
 
 #[derive(Default)]
 pub struct MapleAuthState {
     pub session: Mutex<Option<MapleSession>>,
     pub last_message: Mutex<Option<String>>,
+    pub refresh_lock: Mutex<()>,
+    pub pending_pkce: Mutex<Option<PendingPkceState>>,
+    pub pkce_cancel: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl MapleAuthState {
@@ -226,9 +675,32 @@ impl MapleAuthState {
         }
     }
 
+    pub fn update_snapshot(&self, snapshot: MapleAccountSnapshot) {
+        if let Ok(mut msg) = self.last_message.lock() {
+            *msg = snapshot.message.clone();
+        }
+        if let Ok(mut guard) = self.session.lock() {
+            if let Some(ref mut session) = *guard {
+                session.snapshot = snapshot;
+            }
+        }
+    }
+
+    pub fn set_mod_token(&self, token: String, expires_at_epoch: Option<u64>) {
+        if let Ok(mut guard) = self.session.lock() {
+            if let Some(ref mut session) = *guard {
+                session.mod_token = Some(token);
+                session.mod_token_expires_at_epoch = expires_at_epoch;
+            }
+        }
+    }
+
     pub fn clear(&self, message: Option<String>) {
         if let Ok(mut guard) = self.session.lock() {
             *guard = None;
+        }
+        if let Ok(mut pkce) = self.pending_pkce.lock() {
+            *pkce = None;
         }
         if let Ok(mut msg) = self.last_message.lock() {
             *msg = message;
@@ -237,7 +709,7 @@ impl MapleAuthState {
 }
 
 /// Minimal payload handed to the Fabric Mod via the local IPC bridge.
-/// Contains zero account secrets, zero Microsoft tokens, zero refresh tokens.
+/// Contains zero account secrets, zero Microsoft tokens, zero refresh/launcher tokens.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ModIdentityPayload {
@@ -247,14 +719,355 @@ pub struct ModIdentityPayload {
     pub minecraft_uuid: Option<String>,
     pub verified_player: bool,
     pub maple_plus: bool,
+    #[serde(default)]
+    pub maple_plus_expires_at: Option<String>,
     pub badge: String,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub badges: Vec<MapleBadgeInfo>,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub verified_uuids: Vec<String>,
+}
+
+/// Public mod rendering metadata returned per verified player by `/api/v1/client/mod/players/lookup`.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModVerifiedPlayerInfo {
+    pub minecraft_uuid: String,
+    pub username: Option<String>,
+    pub maple_verified: bool,
+    pub maple_plus_active: bool,
+    #[serde(default)]
+    pub maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    pub badges: Vec<MapleBadgeInfo>,
+    #[serde(default)]
+    pub equipped_cosmetics: Vec<MapleCosmeticItem>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifiedPlayersLookupResult {
+    pub verified_uuids: Vec<String>,
+    #[serde(default)]
+    pub players: HashMap<String, ModVerifiedPlayerInfo>,
+}
+
+pub fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Parses an RFC3339 / ISO-8601 UTC or fixed-offset timestamp into Unix epoch seconds.
+pub fn parse_rfc3339_epoch_secs(raw: &str) -> Option<u64> {
+    let trimmed = raw.trim();
+    let (date_part, rest) = trimmed.split_once('T').or_else(|| trimmed.split_once('t'))?;
+    let mut date_segs = date_part.split('-');
+    let year: i64 = date_segs.next()?.parse().ok()?;
+    let month: u32 = date_segs.next()?.parse().ok()?;
+    let day: u32 = date_segs.next()?.parse().ok()?;
+    if date_segs.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) || year < 1970 {
+        return None;
+    }
+
+    let (time_and_frac, tz_offset_secs): (&str, i64) =
+        if let Some(stripped) = rest.strip_suffix('Z').or_else(|| rest.strip_suffix('z')) {
+            (stripped, 0)
+        } else if let Some(idx) = rest.rfind(['+', '-']) {
+            let (t, tz) = rest.split_at(idx);
+            let sign: i64 = if tz.starts_with('-') { -1 } else { 1 };
+            let tz_body = &tz[1..];
+            let (hh_str, mm_str) = tz_body.split_once(':')?;
+            let hh: i64 = hh_str.parse().ok()?;
+            let mm: i64 = mm_str.parse().ok()?;
+            if !(0..=23).contains(&hh) || !(0..=59).contains(&mm) {
+                return None;
+            }
+            (t, sign * (hh * 3600 + mm * 60))
+        } else {
+            return None;
+        };
+
+    let time_part = time_and_frac.split('.').next().unwrap_or(time_and_frac);
+    let mut time_segs = time_part.split(':');
+    let hour: u32 = time_segs.next()?.parse().ok()?;
+    let minute: u32 = time_segs.next()?.parse().ok()?;
+    let second: u32 = time_segs.next()?.parse().ok()?;
+    if time_segs.next().is_some() || hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+
+    // Howard Hinnant civil-from-epoch algorithm (days since 1970-01-01).
+    let y = year - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let m = month as i64;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    let local_secs = days * 86400 + (hour as i64) * 3600 + (minute as i64) * 60 + (second as i64);
+    let utc_secs = local_secs - tz_offset_secs;
+    if utc_secs < 0 {
+        None
+    } else {
+        Some(utc_secs as u64)
+    }
+}
+
+/// Fail-closed check for Maple+ entitlement activity including expiration date verification.
+pub fn is_entitlement_active_at(entitlement: &MapleEntitlement, now_secs: u64) -> bool {
+    if !entitlement.maple_plus {
+        return false;
+    }
+    match entitlement
+        .expires_at
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => match parse_rfc3339_epoch_secs(raw) {
+            Some(exp) => exp > now_secs,
+            None => false,
+        },
+        None => true,
+    }
+}
+
+fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
+    let norm = raw
+        .trim()
+        .to_ascii_lowercase()
+        .replace([' ', '-'], "_");
+    match norm.as_str() {
+        "owner" => Some(MapleBadgeInfo {
+            id: "owner".to_string(),
+            label: "Owner".to_string(),
+            category: "staff".to_string(),
+            color: "red".to_string(),
+            color_hex: "#EF4444".to_string(),
+            color_token: "red".to_string(),
+            icon_key: "crown".to_string(),
+            priority: 10,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "manager" => Some(MapleBadgeInfo {
+            id: "manager".to_string(),
+            label: "Manager".to_string(),
+            category: "staff".to_string(),
+            color: "red".to_string(),
+            color_hex: "#EF4444".to_string(),
+            color_token: "red".to_string(),
+            icon_key: "shield-alert".to_string(),
+            priority: 20,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "admin" | "administrator" => Some(MapleBadgeInfo {
+            id: "admin".to_string(),
+            label: "Admin".to_string(),
+            category: "staff".to_string(),
+            color: "red".to_string(),
+            color_hex: "#EF4444".to_string(),
+            color_token: "red".to_string(),
+            icon_key: "shield".to_string(),
+            priority: 30,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "developer" | "dev" => Some(MapleBadgeInfo {
+            id: "developer".to_string(),
+            label: "Developer".to_string(),
+            category: "staff".to_string(),
+            color: "blue".to_string(),
+            color_hex: "#3B82F6".to_string(),
+            color_token: "blue".to_string(),
+            icon_key: "code".to_string(),
+            priority: 40,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "maple_team" | "team" | "staff" | "moderator" => Some(MapleBadgeInfo {
+            id: "maple_team".to_string(),
+            label: "Maple Team".to_string(),
+            category: "staff".to_string(),
+            color: "green".to_string(),
+            color_hex: "#22C55E".to_string(),
+            color_token: "green".to_string(),
+            icon_key: "leaf".to_string(),
+            priority: 50,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "creator_partner" | "creator" => Some(MapleBadgeInfo {
+            id: "creator_partner".to_string(),
+            label: "Creator Partner".to_string(),
+            category: "partner".to_string(),
+            color: "purple".to_string(),
+            color_hex: "#A855F7".to_string(),
+            color_token: "purple".to_string(),
+            icon_key: "video".to_string(),
+            priority: 60,
+            source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "server_partner" => Some(MapleBadgeInfo {
+            id: "server_partner".to_string(),
+            label: "Server Partner".to_string(),
+            category: "partner".to_string(),
+            color: "partner".to_string(),
+            color_hex: "#F59E0B".to_string(),
+            color_token: "amber".to_string(),
+            icon_key: "server".to_string(),
+            priority: 70,
+            source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "maple_plus" => Some(MapleBadgeInfo {
+            id: "maple_plus".to_string(),
+            label: "Maple+".to_string(),
+            category: "subscription".to_string(),
+            color: "orange".to_string(),
+            color_hex: "#E25303".to_string(),
+            color_token: "orange".to_string(),
+            icon_key: "sparkles".to_string(),
+            priority: 80,
+            source: Some("tebex".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        _ => None,
+    }
+}
+
+fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo> {
+    match wire {
+        WireBadge::String(s) => canonical_badge_entry(&s),
+        WireBadge::Object {
+            id,
+            name,
+            label,
+            category,
+            color_hex,
+            color_token,
+            icon_key,
+            priority,
+            source,
+            equipped,
+            expires_at_iso,
+        } => {
+            if !equipped {
+                return None;
+            }
+            if let Some(ref exp) = expires_at_iso {
+                let trimmed = exp.trim();
+                if !trimmed.is_empty() {
+                    match parse_rfc3339_epoch_secs(trimmed) {
+                        Some(secs) if secs > now_secs => {}
+                        _ => return None,
+                    }
+                }
+            }
+            if let Some(mut base) = canonical_badge_entry(&id) {
+                if let Some(n) = name.or(label).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                    base.label = n;
+                }
+                if let Some(c) = color_hex.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                    base.color_hex = c;
+                }
+                if let Some(tok) = color_token.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                    base.color_token = tok;
+                }
+                if let Some(icon) = icon_key.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                    base.icon_key = icon;
+                }
+                if let Some(p) = priority {
+                    base.priority = p;
+                }
+                if source.is_some() {
+                    base.source = source;
+                }
+                base.expires_at_iso = expires_at_iso;
+                return Some(base);
+            }
+            // Also preserve valid catalog badges (purchasable/earned) returned by the authoritative backend.
+            let clean_id = id.trim().to_ascii_lowercase().replace([' ', '-'], "_");
+            let clean_cat = category.unwrap_or_default().trim().to_ascii_lowercase();
+            let allowed_cat = matches!(
+                clean_cat.as_str(),
+                "staff" | "partner" | "subscription" | "purchasable" | "earned"
+            );
+            if clean_id.is_empty() || !allowed_cat {
+                return None;
+            }
+            let display_name = name
+                .or(label)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| clean_id.clone());
+            let token = color_token.unwrap_or_else(|| "orange".to_string());
+            let hex = color_hex.unwrap_or_else(|| "#E25303".to_string());
+            Some(MapleBadgeInfo {
+                id: clean_id,
+                label: display_name,
+                category: clean_cat,
+                color: token.clone(),
+                color_hex: hex,
+                color_token: token,
+                icon_key: icon_key.unwrap_or_else(|| "badge".to_string()),
+                priority: priority.unwrap_or(100),
+                source,
+                equipped: true,
+                expires_at_iso,
+            })
+        }
+    }
+}
+
+/// Normalizes authorized role and partner badges using the closed allowlist.
+/// Unknown strings or missing backend confirmation yield an empty list (fail-closed).
+pub fn normalize_badges(role: Option<&str>, raw_badges: &[String]) -> Vec<MapleBadgeInfo> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    if let Some(r) = role {
+        if let Some(info) = canonical_badge_entry(r) {
+            if seen.insert(info.id.clone()) {
+                out.push(info);
+            }
+        }
+    }
+    for raw in raw_badges {
+        if let Some(info) = canonical_badge_entry(raw) {
+            if seen.insert(info.id.clone()) {
+                out.push(info);
+            }
+        }
+    }
+    out.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+    out
 }
 
 pub fn build_mod_payload(
     maple: Option<&MapleSession>,
     ms_profile: Option<&Profile>,
+) -> ModIdentityPayload {
+    build_mod_payload_at(maple, ms_profile, now_unix_secs())
+}
+
+pub fn build_mod_payload_at(
+    maple: Option<&MapleSession>,
+    ms_profile: Option<&Profile>,
+    now_secs: u64,
 ) -> ModIdentityPayload {
     if let Some(session) = maple {
         let snap = &session.snapshot;
@@ -262,23 +1075,62 @@ pub fn build_mod_payload(
             .minecraft_uuid
             .clone()
             .or_else(|| ms_profile.map(|p| p.id.clone()));
+        let verified_player = snap.signed_in && snap.verified_badge && snap.minecraft_verified;
         let mut verified_uuids = Vec::new();
-        if snap.verified_badge || snap.minecraft_verified {
+        if snap.signed_in && (snap.verified_badge || snap.minecraft_verified) {
             if let Some(ref u) = uuid {
                 if !u.trim().is_empty() {
                     verified_uuids.push(u.trim().to_string());
                 }
             }
         }
+        let maple_plus = snap.signed_in && is_entitlement_active_at(&snap.entitlement, now_secs);
+        let badges = if snap.signed_in {
+            if !snap.badge_details.is_empty() {
+                let mut filtered: Vec<MapleBadgeInfo> = snap
+                    .badge_details
+                    .iter()
+                    .filter(|b| b.equipped && (b.id != "maple_plus" || maple_plus))
+                    .cloned()
+                    .collect();
+                filtered.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+                filtered
+            } else {
+                normalize_badges(snap.role.as_deref(), &snap.badges)
+            }
+        } else {
+            Vec::new()
+        };
+        let normalized_role = badges
+            .iter()
+            .find(|b| b.category == "staff" || b.category == "role")
+            .map(|b| b.id.clone());
         return ModIdentityPayload {
             signed_in: snap.signed_in,
             account_id: snap.account_id.clone(),
             username: snap.username.clone().or_else(|| ms_profile.map(|p| p.name.clone())),
             minecraft_uuid: uuid,
-            verified_player: snap.verified_badge && snap.minecraft_verified,
-            maple_plus: snap.entitlement.maple_plus,
-            badge: snap.entitlement.badge.clone(),
-            cosmetics: snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect(),
+            verified_player,
+            maple_plus,
+            maple_plus_expires_at: if maple_plus {
+                snap.entitlement.expires_at.clone()
+            } else {
+                None
+            },
+            badge: if maple_plus && snap.entitlement.badge != "none" {
+                snap.entitlement.badge.clone()
+            } else if maple_plus {
+                "maple_plus".to_string()
+            } else {
+                "none".to_string()
+            },
+            role: normalized_role,
+            badges,
+            cosmetics: if snap.signed_in {
+                snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect()
+            } else {
+                Vec::new()
+            },
             verified_uuids,
         };
     }
@@ -290,7 +1142,10 @@ pub fn build_mod_payload(
         minecraft_uuid: ms_profile.map(|p| p.id.clone()),
         verified_player: false,
         maple_plus: false,
+        maple_plus_expires_at: None,
         badge: "none".to_string(),
+        role: None,
+        badges: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
     }
@@ -305,49 +1160,171 @@ pub fn api_base() -> String {
         .to_string()
 }
 
-pub fn validate_api_url(raw: &str) -> Result<Url, String> {
-    let url = Url::parse(raw).map_err(|e| format!("Invalid Maple backend URL: {e}"))?;
+pub fn website_base_from_api(api_base_url: &str) -> String {
+    Url::parse(api_base_url)
+        .ok()
+        .and_then(|u| {
+            let host = u.host_str()?;
+            let scheme = u.scheme();
+            if let Some(port) = u.port() {
+                Some(format!("{scheme}://{host}:{port}"))
+            } else {
+                Some(format!("{scheme}://{host}"))
+            }
+        })
+        .unwrap_or_else(|| DEFAULT_WEBSITE_URL.to_string())
+}
+
+pub fn validate_api_url(raw: &str) -> Result<Url, MapleApiError> {
+    let url = Url::parse(raw).map_err(|e| {
+        MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            format!("Invalid Maple backend URL: {e}"),
+        )
+    })?;
     let host = url
         .host_str()
         .map(|h| h.to_ascii_lowercase())
         .unwrap_or_default();
     let is_loopback_test = cfg!(test) && (host == "127.0.0.1" || host == "localhost");
     if url.scheme() != "https" && !is_loopback_test {
-        return Err("Maple account communication requires HTTPS.".to_string());
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            "Maple account communication requires HTTPS.",
+        ));
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err("Maple backend URL must not embed credentials.".to_string());
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            "Maple backend URL must not embed credentials.",
+        ));
     }
     if !is_loopback_test && !ALLOWED_API_HOSTS.contains(&host.as_str()) {
-        return Err(format!("Refusing untrusted Maple backend host “{host}”."));
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            format!("Refusing untrusted Maple backend host “{host}”."),
+        ));
     }
     Ok(url)
 }
 
-fn http_client() -> Result<Client, String> {
-    Client::builder()
-        .timeout(Duration::from_secs(15))
-        .user_agent("MapleClient")
-        .build()
-        .map_err(|e| format!("Could not initialize Maple network client: {e}"))
+fn shared_http_client() -> Result<&'static Client, MapleApiError> {
+    let res = SHARED_HTTP_CLIENT.get_or_init(|| {
+        Client::builder()
+            .timeout(Duration::from_secs(15))
+            .user_agent("MapleClient")
+            .build()
+            .map_err(|e| format!("Could not initialize Maple network client: {e}"))
+    });
+    res.as_ref()
+        .map_err(|msg| MapleApiError::new(MapleApiErrorKind::NetworkUnavailable, None, msg.clone()))
 }
 
-fn read_json_response<T: for<'de> Deserialize<'de>>(response: reqwest::blocking::Response) -> Result<T, String> {
+fn classify_reqwest_error(prefix: &str, err: &reqwest::Error) -> MapleApiError {
+    if err.is_timeout() {
+        MapleApiError::new(
+            MapleApiErrorKind::Timeout,
+            None,
+            format!("{prefix}: request timed out."),
+        )
+    } else {
+        MapleApiError::new(
+            MapleApiErrorKind::NetworkUnavailable,
+            None,
+            format!("{prefix}: {err}"),
+        )
+    }
+}
+
+fn classify_http_status(status: u16) -> MapleApiErrorKind {
+    match status {
+        401 => MapleApiErrorKind::Unauthorized,
+        403 => MapleApiErrorKind::Forbidden,
+        409 => MapleApiErrorKind::Conflict,
+        429 => MapleApiErrorKind::RateLimited,
+        400..=499 => MapleApiErrorKind::ValidationFailed,
+        _ => MapleApiErrorKind::ServerError,
+    }
+}
+
+fn parse_error_envelope(status: u16, body: &str) -> MapleApiError {
+    let parsed = serde_json::from_str::<serde_json::Value>(body).ok();
+    let code = parsed
+        .as_ref()
+        .and_then(|v| v.get("code").and_then(|c| c.as_str()).map(str::to_string));
+    let server_msg = parsed.as_ref().and_then(|v| {
+        v.get("error")
+            .or_else(|| v.get("message"))
+            .and_then(|m| m.as_str())
+            .map(str::to_string)
+    });
+    MapleApiError::with_code(
+        classify_http_status(status),
+        Some(status),
+        code,
+        server_msg.unwrap_or_else(|| format!("Maple account service answered with HTTP {status}.")),
+    )
+}
+
+fn read_json_response<T: for<'de> Deserialize<'de>>(
+    response: reqwest::blocking::Response,
+) -> Result<T, MapleApiError> {
     let status = response.status();
     let mut body = String::new();
     response
         .take(MAX_BODY)
         .read_to_string(&mut body)
-        .map_err(|e| format!("Could not read Maple backend response: {e}"))?;
+        .map_err(|e| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                Some(status.as_u16()),
+                format!("Could not read Maple backend response: {e}"),
+            )
+        })?;
     if !status.is_success() {
-        let server_msg = serde_json::from_str::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|v| v.get("message").and_then(|m| m.as_str()).map(str::to_string));
-        return Err(server_msg.unwrap_or_else(|| {
-            format!("Maple account service answered with HTTP {}.", status.as_u16())
-        }));
+        return Err(parse_error_envelope(status.as_u16(), &body));
     }
-    serde_json::from_str(&body).map_err(|e| format!("Unexpected answer from Maple account service: {e}"))
+    serde_json::from_str(&body).map_err(|e| {
+        MapleApiError::new(
+            MapleApiErrorKind::InvalidResponse,
+            Some(status.as_u16()),
+            format!("Unexpected answer from Maple account service: {e}"),
+        )
+    })
+}
+
+fn send_get_with_retry<T: for<'de> Deserialize<'de>>(
+    url: &Url,
+    access_token: &str,
+    error_prefix: &str,
+) -> Result<T, MapleApiError> {
+    let client = shared_http_client()?;
+    let max_attempts = 1 + GET_RETRY_DELAYS_MS.len();
+    for attempt in 0..max_attempts {
+        let res = client
+            .get(url.clone())
+            .bearer_auth(access_token)
+            .send()
+            .map_err(|e| classify_reqwest_error(error_prefix, &e));
+        match res {
+            Ok(resp) => match read_json_response::<T>(resp) {
+                Ok(parsed) => return Ok(parsed),
+                Err(err) if attempt + 1 < max_attempts && err.is_retryable_for_get() => {
+                    std::thread::sleep(Duration::from_millis(GET_RETRY_DELAYS_MS[attempt]));
+                }
+                Err(err) => return Err(err),
+            },
+            Err(err) if attempt + 1 < max_attempts && err.is_retryable_for_get() => {
+                std::thread::sleep(Duration::from_millis(GET_RETRY_DELAYS_MS[attempt]));
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    unreachable!("retry loop always returns on final attempt")
 }
 
 #[derive(Deserialize)]
@@ -356,7 +1333,62 @@ struct AuthExchangeResponse {
     access_token: String,
     refresh_token: Option<String>,
     mod_token: Option<String>,
-    account: MapleAccountSnapshot,
+    #[serde(default)]
+    access_expires_at_iso: Option<String>,
+    #[serde(default)]
+    expires_in: Option<u64>,
+    #[serde(default)]
+    expires_at: Option<String>,
+    #[serde(default)]
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotEnvelope {
+    #[serde(default)]
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+    #[serde(flatten)]
+    flat: Option<WireLauncherSnapshot>,
+}
+
+impl SnapshotEnvelope {
+    fn into_snapshot(self, now_secs: u64) -> Result<MapleAccountSnapshot, MapleApiError> {
+        let chosen = self.snapshot.or(self.account).or(self.flat).ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                None,
+                "Maple backend omitted launcher account snapshot.",
+            )
+        })?;
+        let mut out = chosen.into_snapshot(now_secs);
+        out.signed_in = true;
+        Ok(out)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CosmeticsEquipResponse {
+    #[serde(default)]
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    cosmetics: Option<Vec<MapleCosmeticItem>>,
+    #[serde(default)]
+    equipped_cosmetics: Option<Vec<MapleCosmeticItem>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CosmeticsRefreshResponse {
+    #[serde(default)]
+    owned_cosmetics: Vec<MapleCosmeticItem>,
 }
 
 #[derive(Deserialize)]
@@ -367,45 +1399,394 @@ struct TransactionsResponse {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct SessionsListResponse {
+    sessions: Vec<MapleClientSessionInfo>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DiscordLinkStartResponse {
-    authorize_url: String,
+    #[serde(default)]
+    authorize_url: Option<String>,
+    #[serde(default)]
+    url: Option<String>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MintedModToken {
+    pub access_token: String,
+    #[serde(default)]
+    pub access_expires_at_iso: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WireVerifiedPlayerInfo {
+    minecraft_uuid: String,
+    #[serde(default)]
+    username: Option<String>,
+    #[serde(default = "default_true")]
+    maple_verified: bool,
+    #[serde(default)]
+    maple_plus_active: bool,
+    #[serde(default)]
+    maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    badges: Vec<WireBadge>,
+    #[serde(default)]
+    equipped_cosmetics: Vec<MapleCosmeticItem>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VerifiedPlayersResponse {
+    #[serde(default)]
     verified_uuids: Vec<String>,
+    #[serde(default)]
+    players: HashMap<String, WireVerifiedPlayerInfo>,
 }
 
-/// Sign in using a launcher link code/token generated on `mapleclient.net/launcher-link`.
-pub fn sign_in_with_code(
+fn session_from_exchange(
+    parsed: AuthExchangeResponse,
+    fallback_refresh_token: Option<String>,
+    now_secs: u64,
+) -> MapleSession {
+    let expires_at_epoch = parsed
+        .access_expires_at_iso
+        .as_deref()
+        .or(parsed.expires_at.as_deref())
+        .and_then(parse_rfc3339_epoch_secs)
+        .or_else(|| parsed.expires_in.map(|ttl| now_secs.saturating_add(ttl)));
+
+    let wire_snap = parsed.snapshot.or(parsed.account).unwrap_or_default();
+    let mut snapshot = wire_snap.into_snapshot(now_secs);
+    snapshot.signed_in = true;
+    MapleSession {
+        access_token: parsed.access_token,
+        refresh_token: parsed.refresh_token.or(fallback_refresh_token),
+        mod_token: parsed.mod_token,
+        mod_token_expires_at_epoch: None,
+        expires_at_epoch,
+        snapshot,
+    }
+}
+
+/// Option A: Exchanges an official Minecraft Services access token directly for a Maple Launcher session.
+/// The Website Backend verifies Mojang ownership server-side and never trusts client-submitted UUIDs.
+pub fn exchange_minecraft_session(
     base: &str,
-    code: &str,
+    minecraft_access_token: &str,
+    device_label: Option<&str>,
     store: &dyn MapleSecretStore,
 ) -> Result<MapleSession, String> {
-    let trimmed = code.trim();
+    let trimmed = minecraft_access_token.trim();
     if trimmed.is_empty() {
-        return Err("Paste the launcher sign-in code from mapleclient.net first.".to_string());
+        return Err("Sign in with Microsoft first so Minecraft can verify your Maple session.".to_string());
     }
-    let url = validate_api_url(&format!("{base}/auth/launcher-exchange"))?;
-    let client = http_client()?;
+    let url = validate_api_url(&format!("{base}/client/auth/exchange"))?;
+    let client = shared_http_client()?;
+    let clean_label = device_label
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_DEVICE_LABEL);
     let res = client
         .post(url)
-        .json(&serde_json::json!({ "code": trimmed }))
+        .json(&serde_json::json!({
+            "minecraftAccessToken": trimmed,
+            "deviceLabel": clean_label,
+        }))
         .send()
-        .map_err(|e| format!("Could not reach mapleclient.net: {e}"))?;
+        .map_err(|e| classify_reqwest_error("Could not reach mapleclient.net", &e))?;
     let parsed: AuthExchangeResponse = read_json_response(res)?;
     if let Some(ref rt) = parsed.refresh_token {
         let _ = store.save(rt);
     }
-    let mut snapshot = parsed.account;
-    snapshot.signed_in = true;
-    Ok(MapleSession {
-        access_token: parsed.access_token,
-        refresh_token: parsed.refresh_token,
-        mod_token: parsed.mod_token,
-        snapshot,
-    })
+    Ok(session_from_exchange(parsed, None, now_unix_secs()))
+}
+
+/// Generates a random PKCE (`S256`) handoff descriptor + ephemeral loopback HTTP listener.
+pub fn begin_pkce_browser_handoff(
+    website_url: &str,
+) -> Result<(String, PendingPkceState, TcpListener), String> {
+    let mut verifier_bytes = [0u8; 48];
+    getrandom::getrandom(&mut verifier_bytes)
+        .map_err(|e| format!("Could not initialize PKCE verifier: {e}"))?;
+    let mut state_bytes = [0u8; 24];
+    getrandom::getrandom(&mut state_bytes)
+        .map_err(|e| format!("Could not initialize PKCE state: {e}"))?;
+    let code_verifier = b64url(&verifier_bytes);
+    let code_challenge = pkce_challenge(&code_verifier);
+    let state = b64url(&state_bytes);
+
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("Could not start local PKCE callback listener: {e}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| format!("Could not inspect PKCE callback port: {e}"))?
+        .port();
+    let redirect_uri = format!("http://127.0.0.1:{port}/callback");
+
+    let base_site = website_url.trim_end_matches('/');
+    let parsed = Url::parse_with_params(
+        &format!("{base_site}/account"),
+        &[
+            ("redirect_uri", redirect_uri.as_str()),
+            ("code_challenge", code_challenge.as_str()),
+            ("code_challenge_method", "S256"),
+            ("state", state.as_str()),
+            ("client", "maple-launcher"),
+        ],
+    )
+    .map_err(|e| format!("Could not construct Maple handoff URL: {e}"))?;
+
+    Ok((
+        parsed.to_string(),
+        PendingPkceState {
+            code_verifier,
+            redirect_uri,
+            state,
+        },
+        listener,
+    ))
+}
+
+/// Waits on the ephemeral `127.0.0.1:<port>/callback` listener until a single-use PKCE `code`
+/// arrives, or cancellation / timeout occurs.
+pub fn wait_for_pkce_callback(
+    listener: TcpListener,
+    expected_state: &str,
+    cancel: &AtomicBool,
+    timeout: Duration,
+) -> Result<String, String> {
+    listener
+        .set_nonblocking(true)
+        .map_err(|e| format!("Could not configure PKCE listener: {e}"))?;
+    let deadline = Instant::now() + timeout;
+    while !cancel.load(Ordering::SeqCst) {
+        if Instant::now() >= deadline {
+            return Err("Timed out waiting for browser authorization on mapleclient.net.".to_string());
+        }
+        match listener.accept() {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+                let mut reader = BufReader::new(stream.try_clone().map_err(|e| format!("PKCE socket error: {e}"))?);
+                let mut req_line = String::new();
+                if reader.read_line(&mut req_line).is_err() {
+                    continue;
+                }
+                let raw_target = req_line.split_whitespace().nth(1).unwrap_or("/");
+                if !raw_target.starts_with("/callback") {
+                    let body = "Not found";
+                    let _ = stream.write_all(
+                        format!("HTTP/1.1 404 Not Found\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes(),
+                    );
+                    continue;
+                }
+                let parsed = Url::parse(&format!("http://127.0.0.1{raw_target}"));
+                let mut code: Option<String> = None;
+                let mut state: Option<String> = None;
+                let mut err_param: Option<String> = None;
+                if let Ok(u) = parsed {
+                    for (k, v) in u.query_pairs() {
+                        match k.as_ref() {
+                            "code" => code = Some(v.into_owned()),
+                            "state" => state = Some(v.into_owned()),
+                            "error" => err_param = Some(v.into_owned()),
+                            _ => {}
+                        }
+                    }
+                }
+                if let Some(err) = err_param {
+                    let body = "<html><body><h2>Maple Launcher authorization declined</h2><p>You may return to Maple Client.</p></body></html>";
+                    let _ = stream.write_all(
+                        format!(
+                            "HTTP/1.1 400 Bad Request\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        ).as_bytes(),
+                    );
+                    return Err(format!("Authorization was declined ({err})."));
+                }
+                if state.as_deref().is_some() && state.as_deref() != Some(expected_state) {
+                    let body = "<html><body><h2>State mismatch</h2><p>Please retry from Maple Client.</p></body></html>";
+                    let _ = stream.write_all(
+                        format!(
+                            "HTTP/1.1 400 Bad Request\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        ).as_bytes(),
+                    );
+                    continue;
+                }
+                if let Some(c) = code.filter(|s| !s.trim().is_empty()) {
+                    let body = "<html><body><h2>Maple Client connected</h2><p>You can close this browser tab and return to Maple Client.</p></body></html>";
+                    let _ = stream.write_all(
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        ).as_bytes(),
+                    );
+                    let _ = stream.flush();
+                    return Ok(c);
+                }
+            }
+            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            Err(e) => return Err(format!("PKCE callback listener failed: {e}")),
+        }
+    }
+    Err("Maple account sign-in was cancelled.".to_string())
+}
+
+/// Option B: Exchanges a single-use `mpl_pk_*` PKCE code + `codeVerifier` + `redirectUri`
+/// at `POST /api/v1/client/auth/pkce/exchange`.
+pub fn exchange_pkce_code(
+    base: &str,
+    code: &str,
+    code_verifier: &str,
+    redirect_uri: &str,
+    device_label: Option<&str>,
+    store: &dyn MapleSecretStore,
+) -> Result<MapleSession, String> {
+    let trimmed = code.trim();
+    if trimmed.is_empty() {
+        return Err("Enter or complete a valid Maple PKCE authorization code first.".to_string());
+    }
+    let url = validate_api_url(&format!("{base}/client/auth/pkce/exchange"))?;
+    let client = shared_http_client()?;
+    let clean_label = device_label
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_DEVICE_LABEL);
+    let res = client
+        .post(url)
+        .json(&serde_json::json!({
+            "code": trimmed,
+            "codeVerifier": code_verifier.trim(),
+            "redirectUri": redirect_uri.trim(),
+            "deviceLabel": clean_label,
+        }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not complete Maple PKCE exchange", &e))?;
+    let parsed: AuthExchangeResponse = read_json_response(res)?;
+    if let Some(ref rt) = parsed.refresh_token {
+        let _ = store.save(rt);
+    }
+    Ok(session_from_exchange(parsed, None, now_unix_secs()))
+}
+
+fn refresh_session_with_token_err(
+    base: &str,
+    refresh_token: &str,
+    store: &dyn MapleSecretStore,
+) -> Result<MapleSession, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/auth/refresh"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .post(url)
+        .json(&serde_json::json!({ "refreshToken": refresh_token }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not refresh Maple session", &e))?;
+    let status = res.status().as_u16();
+    if status == 401 || status == 403 {
+        let mut body = String::new();
+        let _ = res.take(MAX_BODY).read_to_string(&mut body);
+        let err = parse_error_envelope(status, &body);
+        let _ = store.clear();
+        let message = if err.is_reuse_detected() {
+            "For your security, your Maple session was revoked because a rotated sign-in token was reused. Please sign in again."
+                .to_string()
+        } else {
+            "Your Maple session expired. Please sign in again.".to_string()
+        };
+        return Err(MapleApiError::with_code(
+            classify_http_status(status),
+            Some(status),
+            err.code,
+            message,
+        ));
+    }
+    let parsed: AuthExchangeResponse = read_json_response(res)?;
+    if let Some(ref rt) = parsed.refresh_token {
+        let _ = store.save(rt);
+    }
+    Ok(session_from_exchange(
+        parsed,
+        Some(refresh_token.to_string()),
+        now_unix_secs(),
+    ))
+}
+
+/// Revokes the active launcher session family (`POST /api/v1/client/auth/revoke`).
+pub fn revoke_session(
+    base: &str,
+    access_token: Option<&str>,
+    refresh_token: Option<&str>,
+    revoke_all: bool,
+) -> Result<(), MapleApiError> {
+    if access_token.is_none() && refresh_token.is_none() {
+        return Ok(());
+    }
+    let url = validate_api_url(&format!("{base}/client/auth/revoke"))?;
+    let client = shared_http_client()?;
+    let mut req = client.post(url).json(&serde_json::json!({
+        "refreshToken": refresh_token,
+        "revokeAll": revoke_all,
+    }));
+    if let Some(tok) = access_token {
+        req = req.bearer_auth(tok);
+    }
+    let res = req
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not revoke Maple session", &e))?;
+    let _: serde_json::Value = read_json_response(res)?;
+    Ok(())
+}
+
+/// Mints a scoped read-only Mod access token (`mpl_md_*`, 15m TTL) from a full Launcher session.
+pub fn mint_mod_token_err(base: &str, session: &MapleSession) -> Result<MintedModToken, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/auth/mod-token"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .post(url)
+        .bearer_auth(&session.access_token)
+        .json(&serde_json::json!({ "deviceLabel": DEFAULT_MOD_DEVICE_LABEL }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not mint Maple Mod token", &e))?;
+    read_json_response(res)
+}
+
+/// Ensures `MapleAuthState` holds a valid `mpl_md_*` read-only mod token for `bridge.rs`,
+/// refreshing the launcher session or minting a fresh mod token when needed.
+pub fn ensure_mod_token(
+    state: &MapleAuthState,
+    base: &str,
+    store: &dyn MapleSecretStore,
+) -> Option<String> {
+    let now = now_unix_secs();
+    if let Ok(guard) = state.session.lock() {
+        if let Some(sess) = guard.as_ref() {
+            if sess.is_mod_token_valid_at(now) {
+                return sess.mod_token.clone();
+            }
+        } else {
+            return None;
+        }
+    }
+
+    let minted = execute_with_refresh(state, base, store, |sess| mint_mod_token_err(base, sess));
+    match minted {
+        Ok(res) => {
+            let exp_epoch = res
+                .access_expires_at_iso
+                .as_deref()
+                .and_then(parse_rfc3339_epoch_secs);
+            state.set_mod_token(res.access_token.clone(), exp_epoch);
+            Some(res.access_token)
+        }
+        Err(_) => None,
+    }
 }
 
 /// Restore saved Maple account session from Credential Manager if one exists.
@@ -413,99 +1794,268 @@ pub fn restore_session(base: &str, store: &dyn MapleSecretStore) -> Result<Optio
     let Some(refresh_token) = store.load()? else {
         return Ok(None);
     };
-    let url = validate_api_url(&format!("{base}/auth/refresh"))?;
-    let client = http_client()?;
-    let res = client
-        .post(url)
-        .json(&serde_json::json!({ "refreshToken": refresh_token }))
-        .send()
-        .map_err(|e| format!("Could not refresh Maple session: {e}"))?;
-    if res.status().as_u16() == 401 || res.status().as_u16() == 403 {
-        let _ = store.clear();
-        return Ok(None);
+    match refresh_session_with_token_err(base, &refresh_token, store) {
+        Ok(session) => Ok(Some(session)),
+        Err(err) if err.is_reuse_detected() => Err(err.message),
+        Err(err) if err.is_auth_failure() => Ok(None),
+        Err(err) => Err(err.message),
     }
-    let parsed: AuthExchangeResponse = read_json_response(res)?;
-    if let Some(ref rt) = parsed.refresh_token {
-        let _ = store.save(rt);
+}
+
+/// Runs an authenticated operation against `MapleAuthState`, performing single-flight token
+/// refresh when the access token is near expiry or returns HTTP 401.
+pub fn execute_with_refresh<T, F>(
+    state: &MapleAuthState,
+    base: &str,
+    store: &dyn MapleSecretStore,
+    op: F,
+) -> Result<T, MapleApiError>
+where
+    F: Fn(&MapleSession) -> Result<T, MapleApiError>,
+{
+    let initial = state
+        .session
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::Unauthorized,
+                Some(401),
+                "Sign in with your Maple account first.",
+            )
+        })?;
+
+    let mut active = if initial.is_access_expired_at(now_unix_secs()) {
+        refresh_if_needed_single_flight(state, base, &initial.access_token, store)?
+    } else {
+        initial
+    };
+
+    let attempted_token = active.access_token.clone();
+    match op(&active) {
+        Ok(val) => Ok(val),
+        Err(err) if err.kind == MapleApiErrorKind::Unauthorized => {
+            active = refresh_if_needed_single_flight(state, base, &attempted_token, store)?;
+            op(&active)
+        }
+        Err(err) => Err(err),
     }
-    let mut snapshot = parsed.account;
-    snapshot.signed_in = true;
-    Ok(Some(MapleSession {
-        access_token: parsed.access_token,
-        refresh_token: parsed.refresh_token.or(Some(refresh_token)),
-        mod_token: parsed.mod_token,
-        snapshot,
-    }))
+}
+
+fn refresh_if_needed_single_flight(
+    state: &MapleAuthState,
+    base: &str,
+    stale_token: &str,
+    store: &dyn MapleSecretStore,
+) -> Result<MapleSession, MapleApiError> {
+    let _refresh_guard = state.refresh_lock.lock().map_err(|_| {
+        MapleApiError::new(
+            MapleApiErrorKind::ServerError,
+            None,
+            "Maple session lock is unavailable.",
+        )
+    })?;
+
+    let current = state
+        .session
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::Unauthorized,
+                Some(401),
+                "Sign in with your Maple account first.",
+            )
+        })?;
+
+    if current.access_token != stale_token && !current.is_access_expired_at(now_unix_secs()) {
+        return Ok(current);
+    }
+
+    let refresh_token = current
+        .refresh_token
+        .clone()
+        .or_else(|| store.load().ok().flatten())
+        .ok_or_else(|| {
+            let _ = store.clear();
+            state.clear(Some("Your Maple session expired. Please sign in again.".to_string()));
+            MapleApiError::new(
+                MapleApiErrorKind::Unauthorized,
+                Some(401),
+                "Your Maple session expired. Please sign in again.",
+            )
+        })?;
+
+    match refresh_session_with_token_err(base, &refresh_token, store) {
+        Ok(refreshed) => {
+            state.set_session(refreshed.clone());
+            Ok(refreshed)
+        }
+        Err(err) => {
+            if err.is_auth_failure() {
+                state.clear(Some(err.message.clone()));
+            }
+            Err(err)
+        }
+    }
+}
+
+pub fn sync_account_err(base: &str, session: &MapleSession) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/launcher/me"))?;
+    let parsed: SnapshotEnvelope =
+        send_get_with_retry(&url, &session.access_token, "Could not sync Maple account")?;
+    parsed.into_snapshot(now_unix_secs())
 }
 
 pub fn sync_account(base: &str, session: &MapleSession) -> Result<MapleAccountSnapshot, String> {
-    let url = validate_api_url(&format!("{base}/account/me"))?;
-    let client = http_client()?;
-    let res = client
-        .get(url)
-        .bearer_auth(&session.access_token)
-        .send()
-        .map_err(|e| format!("Could not sync Maple account: {e}"))?;
-    let mut snapshot: MapleAccountSnapshot = read_json_response(res)?;
-    snapshot.signed_in = true;
-    Ok(snapshot)
+    sync_account_err(base, session).map_err(Into::into)
 }
 
-pub fn verify_minecraft_account(
+pub fn list_sessions_err(
     base: &str,
     session: &MapleSession,
-    mc_uuid: &str,
-    mc_username: &str,
-) -> Result<MapleAccountSnapshot, String> {
-    let url = validate_api_url(&format!("{base}/account/verify-minecraft"))?;
-    let client = http_client()?;
-    let res = client
-        .post(url)
-        .bearer_auth(&session.access_token)
-        .json(&serde_json::json!({
-            "minecraftUuid": mc_uuid,
-            "minecraftUsername": mc_username,
-        }))
-        .send()
-        .map_err(|e| format!("Could not verify Minecraft ownership with Maple: {e}"))?;
-    let mut snapshot: MapleAccountSnapshot = read_json_response(res)?;
-    snapshot.signed_in = true;
-    Ok(snapshot)
+) -> Result<Vec<MapleClientSessionInfo>, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/auth/sessions"))?;
+    let parsed: SessionsListResponse =
+        send_get_with_retry(&url, &session.access_token, "Could not load active sessions")?;
+    Ok(parsed.sessions)
 }
 
-pub fn start_discord_link(base: &str, session: &MapleSession) -> Result<String, String> {
-    let url = validate_api_url(&format!("{base}/account/discord/link"))?;
-    let client = http_client()?;
+pub fn revoke_session_by_id_err(
+    base: &str,
+    session: &MapleSession,
+    session_id: &str,
+) -> Result<u64, MapleApiError> {
+    let clean_id = session_id.trim();
+    if clean_id.is_empty() || clean_id.contains('/') || clean_id.contains("..") {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            Some(400),
+            "Invalid session identifier.",
+        ));
+    }
+    let url = validate_api_url(&format!("{base}/client/auth/sessions/{clean_id}"))?;
+    let client = shared_http_client()?;
     let res = client
-        .post(url)
+        .delete(url)
         .bearer_auth(&session.access_token)
         .send()
-        .map_err(|e| format!("Could not start Discord linking: {e}"))?;
-    let parsed: DiscordLinkStartResponse = read_json_response(res)?;
-    let link_url = Url::parse(&parsed.authorize_url)
-        .map_err(|_| "Maple returned an invalid Discord authorization link.".to_string())?;
+        .map_err(|e| classify_reqwest_error("Could not revoke device session", &e))?;
+    let val: serde_json::Value = read_json_response(res)?;
+    Ok(val.get("revokedCount").and_then(|v| v.as_u64()).unwrap_or(1))
+}
+
+pub fn start_discord_link_err(base: &str, session: &MapleSession) -> Result<String, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/launcher/auth/discord-link-url"))?;
+    let parsed: DiscordLinkStartResponse =
+        send_get_with_retry(&url, &session.access_token, "Could not start Discord linking")?;
+    let raw_url = parsed
+        .authorize_url
+        .or(parsed.url)
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                None,
+                "Maple did not return a Discord link address.",
+            )
+        })?;
+    let link_url = Url::parse(&raw_url).map_err(|_| {
+        MapleApiError::new(
+            MapleApiErrorKind::InvalidResponse,
+            None,
+            "Maple returned an invalid Discord authorization link.",
+        )
+    })?;
     let host = link_url
         .host_str()
         .map(|h| h.to_ascii_lowercase())
         .unwrap_or_default();
-    if link_url.scheme() != "https"
-        || (!ALLOWED_API_HOSTS.contains(&host.as_str()) && host != "discord.com")
+    let is_loopback_test = cfg!(test) && (host == "127.0.0.1" || host == "localhost");
+    if (link_url.scheme() != "https" && !is_loopback_test)
+        || (!is_loopback_test && !ALLOWED_API_HOSTS.contains(&host.as_str()) && host != "discord.com")
     {
-        return Err("Refusing unexpected Discord link redirect host.".to_string());
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            "Refusing unexpected Discord link redirect host.",
+        ));
     }
-    Ok(parsed.authorize_url)
+    Ok(raw_url)
+}
+
+pub fn start_discord_link(base: &str, session: &MapleSession) -> Result<String, String> {
+    start_discord_link_err(base, session).map_err(Into::into)
+}
+
+pub fn fetch_transactions_err(
+    base: &str,
+    session: &MapleSession,
+) -> Result<Vec<MapleShardTransaction>, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/launcher/transactions"))?;
+    let parsed: TransactionsResponse =
+        send_get_with_retry(&url, &session.access_token, "Could not fetch Maple Shards history")?;
+    Ok(parsed.transactions)
 }
 
 pub fn fetch_transactions(base: &str, session: &MapleSession) -> Result<Vec<MapleShardTransaction>, String> {
-    let url = validate_api_url(&format!("{base}/account/transactions"))?;
-    let client = http_client()?;
+    fetch_transactions_err(base, session).map_err(Into::into)
+}
+
+pub fn refresh_cosmetics_err(
+    base: &str,
+    session: &MapleSession,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/cosmetics/refresh"))?;
+    let client = shared_http_client()?;
     let res = client
-        .get(url)
+        .post(url)
         .bearer_auth(&session.access_token)
         .send()
-        .map_err(|e| format!("Could not fetch Maple Shards history: {e}"))?;
-    let parsed: TransactionsResponse = read_json_response(res)?;
-    Ok(parsed.transactions)
+        .map_err(|e| classify_reqwest_error("Could not refresh Maple cosmetics", &e))?;
+    let parsed: CosmeticsRefreshResponse = read_json_response(res)?;
+    let mut updated = session.snapshot.clone();
+    updated.signed_in = true;
+    updated.cosmetics = parsed.owned_cosmetics;
+    updated.synced_at = Some(now_unix_secs().to_string());
+    Ok(updated)
+}
+
+pub fn equip_cosmetic_err(
+    base: &str,
+    session: &MapleSession,
+    cosmetic_id: &str,
+    equipped: bool,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/cosmetics/equipped"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .patch(url)
+        .bearer_auth(&session.access_token)
+        .json(&serde_json::json!({
+            "cosmeticId": cosmetic_id,
+            "equipped": equipped,
+        }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not update equipped cosmetic", &e))?;
+    let parsed: CosmeticsEquipResponse = read_json_response(res)?;
+    if let Some(wire) = parsed.snapshot.or(parsed.account) {
+        let mut snap = wire.into_snapshot(now_unix_secs());
+        snap.signed_in = true;
+        return Ok(snap);
+    }
+    let mut updated = session.snapshot.clone();
+    updated.signed_in = true;
+    if let Some(list) = parsed.cosmetics {
+        updated.cosmetics = list;
+    } else if let Some(equipped_list) = parsed.equipped_cosmetics {
+        let equipped_ids: HashSet<String> = equipped_list.into_iter().map(|c| c.id).collect();
+        for c in &mut updated.cosmetics {
+            c.equipped = equipped_ids.contains(&c.id);
+        }
+    }
+    Ok(updated)
 }
 
 pub fn equip_cosmetic(
@@ -514,30 +2064,17 @@ pub fn equip_cosmetic(
     cosmetic_id: &str,
     equipped: bool,
 ) -> Result<MapleAccountSnapshot, String> {
-    let url = validate_api_url(&format!("{base}/account/cosmetics/equip"))?;
-    let client = http_client()?;
-    let res = client
-        .post(url)
-        .bearer_auth(&session.access_token)
-        .json(&serde_json::json!({
-            "cosmeticId": cosmetic_id,
-            "equipped": equipped,
-        }))
-        .send()
-        .map_err(|e| format!("Could not update equipped cosmetic: {e}"))?;
-    let mut snapshot: MapleAccountSnapshot = read_json_response(res)?;
-    snapshot.signed_in = true;
-    Ok(snapshot)
+    equip_cosmetic_err(base, session, cosmetic_id, equipped).map_err(Into::into)
 }
 
-pub fn sync_remote_settings(
+pub fn sync_remote_settings_err(
     base: &str,
     session: &MapleSession,
     reduce_motion: bool,
     performance_pack_choice: &str,
-) -> Result<MapleAccountSnapshot, String> {
-    let url = validate_api_url(&format!("{base}/account/settings"))?;
-    let client = http_client()?;
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/launcher/settings"))?;
+    let client = shared_http_client()?;
     let res = client
         .put(url)
         .bearer_auth(&session.access_token)
@@ -546,32 +2083,234 @@ pub fn sync_remote_settings(
             "performancePackChoice": performance_pack_choice,
         }))
         .send()
-        .map_err(|e| format!("Could not sync settings with Maple account: {e}"))?;
-    let mut snapshot: MapleAccountSnapshot = read_json_response(res)?;
-    snapshot.signed_in = true;
-    Ok(snapshot)
+        .map_err(|e| classify_reqwest_error("Could not sync settings with Maple account", &e))?;
+    let parsed: SnapshotEnvelope = read_json_response(res)?;
+    parsed.into_snapshot(now_unix_secs())
 }
 
-pub fn query_verified_players(base: &str, access_token: Option<&str>, uuids: &[String]) -> Result<Vec<String>, String> {
+pub fn sync_remote_settings(
+    base: &str,
+    session: &MapleSession,
+    reduce_motion: bool,
+    performance_pack_choice: &str,
+) -> Result<MapleAccountSnapshot, String> {
+    sync_remote_settings_err(base, session, reduce_motion, performance_pack_choice).map_err(Into::into)
+}
+
+/// Queries `POST /api/v1/client/mod/players/lookup` using a scoped read-only `mpl_md_*` token
+/// (or launcher session token when in direct unit-test harnesses). Returns BOTH verified UUIDs
+/// and full verified player rendering metadata (`badges` + `equippedCosmetics`).
+pub fn lookup_verified_players(
+    base: &str,
+    mod_or_access_token: Option<&str>,
+    uuids: &[String],
+) -> Result<VerifiedPlayersLookupResult, String> {
     if uuids.is_empty() {
-        return Ok(Vec::new());
+        return Ok(VerifiedPlayersLookupResult::default());
     }
-    let url = validate_api_url(&format!("{base}/mod/verified-players"))?;
-    let client = http_client()?;
-    let mut req = client.post(url).json(&serde_json::json!({ "uuids": uuids }));
-    if let Some(token) = access_token {
-        req = req.bearer_auth(token);
+    let Some(token) = mod_or_access_token.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Ok(VerifiedPlayersLookupResult::default());
+    };
+    let batch: Vec<String> = uuids
+        .iter()
+        .map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty())
+        .take(50)
+        .collect();
+    if batch.is_empty() {
+        return Ok(VerifiedPlayersLookupResult::default());
     }
-    let res = req
+
+    let url = validate_api_url(&format!("{base}/client/mod/players/lookup"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .post(url)
+        .bearer_auth(token)
+        .json(&serde_json::json!({ "uuids": batch }))
         .send()
         .map_err(|e| format!("Could not query verified Maple players: {e}"))?;
     let parsed: VerifiedPlayersResponse = read_json_response(res)?;
-    Ok(parsed.verified_uuids)
+    let now_secs = now_unix_secs();
+
+    let mut players = HashMap::new();
+    for (k, v) in parsed.players {
+        let norm_key = k.replace('-', "").trim().to_ascii_lowercase();
+        let badges: Vec<MapleBadgeInfo> = v
+            .badges
+            .into_iter()
+            .filter_map(|b| normalize_wire_badge(b, now_secs))
+            .collect();
+        players.insert(
+            norm_key,
+            ModVerifiedPlayerInfo {
+                minecraft_uuid: v.minecraft_uuid,
+                username: v.username,
+                maple_verified: v.maple_verified,
+                maple_plus_active: v.maple_plus_active,
+                maple_plus_plan_id: v.maple_plus_plan_id,
+                badges,
+                equipped_cosmetics: v.equipped_cosmetics,
+            },
+        );
+    }
+
+    Ok(VerifiedPlayersLookupResult {
+        verified_uuids: parsed.verified_uuids,
+        players,
+    })
+}
+
+pub fn query_verified_players(
+    base: &str,
+    mod_or_access_token: Option<&str>,
+    uuids: &[String],
+) -> Result<Vec<String>, String> {
+    lookup_verified_players(base, mod_or_access_token, uuids).map(|r| r.verified_uuids)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn sample_snapshot() -> MapleAccountSnapshot {
+        MapleAccountSnapshot {
+            signed_in: true,
+            website_url: DEFAULT_WEBSITE_URL.to_string(),
+            account_id: Some("maple-1".to_string()),
+            username: Some("Steve".to_string()),
+            minecraft_uuid: Some("0123456789abcdef0123456789abcdef".to_string()),
+            skin_url: Some("https://mc-heads.net/avatar/0123456789abcdef0123456789abcdef/96".to_string()),
+            skin_variant: Some("classic".to_string()),
+            minecraft_verified: true,
+            verified_badge: true,
+            role: Some("developer".to_string()),
+            badges: vec!["developer".to_string(), "creator_partner".to_string()],
+            badge_details: normalize_badges(Some("developer"), &["creator_partner".to_string()]),
+            discord: MapleDiscordLink {
+                linked: true,
+                discord_id: Some("12345".to_string()),
+                username: Some("steve#0".to_string()),
+                linked_at: None,
+            },
+            entitlement: MapleEntitlement {
+                maple_plus: true,
+                tier: "maple_plus".to_string(),
+                plan_id: Some("12m".to_string()),
+                expires_at: Some("2099-01-01T00:00:00Z".to_string()),
+                badge: "maple_plus".to_string(),
+            },
+            maple_plus_plan_id: Some("12m".to_string()),
+            maple_plus_expires_at_iso: Some("2099-01-01T00:00:00Z".to_string()),
+            beta_access: true,
+            shards_balance: 500,
+            pending_shards_balance: 0,
+            cosmetics: vec![
+                MapleCosmeticItem {
+                    id: "maple-cape-autumn".to_string(),
+                    cosmetic_id: Some("maple-cape-autumn".to_string()),
+                    kind: "cloaks".to_string(),
+                    name: "Autumn Cape".to_string(),
+                    cosmetic_name: Some("Autumn Cape".to_string()),
+                    equipped: true,
+                    texture_url: None,
+                    granted_at_iso: None,
+                },
+                MapleCosmeticItem {
+                    id: "maple-wings-frost".to_string(),
+                    cosmetic_id: Some("maple-wings-frost".to_string()),
+                    kind: "wings".to_string(),
+                    name: "Frost Wings".to_string(),
+                    cosmetic_name: Some("Frost Wings".to_string()),
+                    equipped: false,
+                    texture_url: None,
+                    granted_at_iso: None,
+                },
+            ],
+            synced_settings: None,
+            optional_maple_account: None,
+            synced_at: None,
+            message: None,
+        }
+    }
+
+    fn backend_snapshot_json() -> String {
+        serde_json::json!({
+            "signedIn": true,
+            "websiteUrl": "https://mapleclient.net",
+            "minecraftUuid": "0123456789abcdef0123456789abcdef",
+            "minecraftUsername": "Steve",
+            "username": "Steve",
+            "skinUrl": "https://mc-heads.net/avatar/0123456789abcdef0123456789abcdef/96",
+            "skinVariant": "classic",
+            "minecraftVerified": true,
+            "verifiedBadge": true,
+            "accountId": "maple-1",
+            "role": "developer",
+            "discord": { "linked": true, "discordId": "12345", "username": "steve#0", "linkedAt": null },
+            "entitlement": {
+                "maplePlus": true,
+                "tier": "maple_plus",
+                "planId": "12m",
+                "expiresAt": "2099-01-01T00:00:00Z",
+                "badge": "maple_plus"
+            },
+            "maplePlus": true,
+            "maplePlusPlanId": "12m",
+            "maplePlusExpiresAtIso": "2099-01-01T00:00:00Z",
+            "betaAccess": true,
+            "shardsBalance": 500,
+            "pendingShardsBalance": 25,
+            "cosmetics": [
+                { "id": "maple-cape-autumn", "cosmeticId": "maple-cape-autumn", "kind": "cloaks", "name": "Autumn Cape", "cosmeticName": "Autumn Cape", "equipped": true, "textureUrl": null }
+            ],
+            "badges": [
+                { "id": "developer", "name": "Developer", "category": "staff", "colorHex": "#3B82F6", "colorToken": "blue", "iconKey": "code", "priority": 40, "source": "system_role", "equipped": true, "expiresAtIso": null },
+                { "id": "creator_partner", "name": "Creator Partner", "category": "partner", "colorHex": "#A855F7", "colorToken": "purple", "iconKey": "video", "priority": 60, "source": "admin_grant", "equipped": true, "expiresAtIso": null },
+                { "id": "spoofed_role", "name": "Fake", "category": "unknown", "colorHex": "#000000", "colorToken": "x", "iconKey": "x", "priority": 1, "source": "admin_grant", "equipped": true, "expiresAtIso": null }
+            ],
+            "syncedAt": "2026-12-11T00:00:00Z"
+        }).to_string()
+    }
+
+    fn read_http_request(stream: &mut std::net::TcpStream) -> (String, String, String) {
+        let mut reader = std::io::BufReader::new(stream);
+        let mut line = String::new();
+        let _ = reader.read_line(&mut line);
+        let mut auth = String::new();
+        let mut content_len = 0usize;
+        loop {
+            let mut h = String::new();
+            if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                break;
+            }
+            if let Some((k, v)) = h.split_once(':') {
+                if k.trim().eq_ignore_ascii_case("authorization") {
+                    auth = v.trim().to_string();
+                } else if k.trim().eq_ignore_ascii_case("content-length") {
+                    content_len = v.trim().parse().unwrap_or(0);
+                }
+            }
+        }
+        let mut body = String::new();
+        if content_len > 0 {
+            let mut buf = vec![0u8; content_len];
+            let _ = reader.read_exact(&mut buf);
+            body = String::from_utf8_lossy(&buf).to_string();
+        }
+        (line.trim().to_string(), auth, body)
+    }
+
+    fn write_http_json(stream: &mut std::net::TcpStream, status: &str, body: &str) {
+        let resp = format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
+    }
 
     #[test]
     fn rejects_non_https_or_untrusted_backend_urls() {
@@ -585,75 +2324,235 @@ mod tests {
     #[test]
     fn mod_payload_never_exposes_tokens_and_filters_equipped_cosmetics() {
         let session = MapleSession {
-            access_token: "secret-access".to_string(),
-            refresh_token: Some("secret-refresh".to_string()),
-            mod_token: Some("secret-mod".to_string()),
-            snapshot: MapleAccountSnapshot {
-                signed_in: true,
-                website_url: DEFAULT_WEBSITE_URL.to_string(),
-                account_id: Some("maple-1".to_string()),
-                username: Some("Steve".to_string()),
-                minecraft_uuid: Some("01234567-89ab-cdef-0123-456789abcdef".to_string()),
-                minecraft_verified: true,
-                verified_badge: true,
-                role: Some("user".to_string()),
-                discord: MapleDiscordLink {
-                    linked: true,
-                    discord_id: Some("12345".to_string()),
-                    username: Some("steve#0".to_string()),
-                    linked_at: None,
-                },
-                entitlement: MapleEntitlement {
-                    maple_plus: true,
-                    tier: "maple_plus".to_string(),
-                    expires_at: Some("2027-01-01T00:00:00Z".to_string()),
-                    badge: "maple_plus".to_string(),
-                },
-                shards_balance: 500,
-                cosmetics: vec![
-                    MapleCosmeticItem {
-                        id: "maple-cape-autumn".to_string(),
-                        kind: "cape".to_string(),
-                        name: "Autumn Cape".to_string(),
-                        equipped: true,
-                        texture_url: None,
-                    },
-                    MapleCosmeticItem {
-                        id: "maple-wings-frost".to_string(),
-                        kind: "wings".to_string(),
-                        name: "Frost Wings".to_string(),
-                        equipped: false,
-                        texture_url: None,
-                    },
-                ],
-                synced_settings: None,
-                synced_at: None,
-                message: None,
-            },
+            access_token: "mpl_la_secret_access".to_string(),
+            refresh_token: Some("mpl_lr_secret_refresh".to_string()),
+            mod_token: Some("mpl_md_secret_mod".to_string()),
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            snapshot: sample_snapshot(),
         };
 
-        let payload = build_mod_payload(Some(&session), None);
+        let payload = build_mod_payload_at(Some(&session), None, 1_700_000_000);
         let serialized = serde_json::to_string(&payload).unwrap();
-        assert!(!serialized.contains("secret-access"));
-        assert!(!serialized.contains("secret-refresh"));
-        assert!(!serialized.contains("secret-mod"));
+        assert!(!serialized.contains("mpl_la_secret_access"));
+        assert!(!serialized.contains("mpl_lr_secret_refresh"));
+        assert!(!serialized.contains("mpl_md_secret_mod"));
         assert!(payload.verified_player);
         assert!(payload.maple_plus);
+        assert_eq!(payload.role.as_deref(), Some("developer"));
+        assert_eq!(payload.badges.len(), 2);
+        assert_eq!(payload.badges[0].color_hex, "#3B82F6");
+        assert_eq!(payload.badges[1].id, "creator_partner");
+        assert_eq!(payload.badges[1].color_hex, "#A855F7");
         assert_eq!(payload.cosmetics.len(), 1);
         assert_eq!(payload.cosmetics[0].id, "maple-cape-autumn");
+    }
+
+    #[test]
+    fn expired_or_unparseable_maple_plus_fails_closed() {
+        let now = parse_rfc3339_epoch_secs("2026-12-01T00:00:00Z").unwrap();
+        let expired = MapleEntitlement {
+            maple_plus: true,
+            tier: "maple_plus".to_string(),
+            plan_id: Some("3m".to_string()),
+            expires_at: Some("2026-11-30T23:59:59Z".to_string()),
+            badge: "maple_plus".to_string(),
+        };
+        assert!(!is_entitlement_active_at(&expired, now));
+
+        let invalid = MapleEntitlement {
+            maple_plus: true,
+            tier: "maple_plus".to_string(),
+            plan_id: None,
+            expires_at: Some("not-a-date".to_string()),
+            badge: "maple_plus".to_string(),
+        };
+        assert!(!is_entitlement_active_at(&invalid, now));
+
+        let active = MapleEntitlement {
+            maple_plus: true,
+            tier: "maple_plus".to_string(),
+            plan_id: Some("12m".to_string()),
+            expires_at: Some("2027-01-01T00:00:00Z".to_string()),
+            badge: "maple_plus".to_string(),
+        };
+        assert!(is_entitlement_active_at(&active, now));
+    }
+
+    #[test]
+    fn role_and_partner_badges_map_strictly_to_backend_colors() {
+        let badges = normalize_badges(
+            Some("Owner"),
+            &[
+                "Manager".to_string(),
+                "Admin".to_string(),
+                "Developer".to_string(),
+                "Maple Team".to_string(),
+                "Creator Partner".to_string(),
+                "Server Partner".to_string(),
+                "Maple+".to_string(),
+                "SuperHacker".to_string(),
+            ],
+        );
+        let mapped: Vec<(&str, &str)> = badges
+            .iter()
+            .map(|b| (b.id.as_str(), b.color_hex.as_str()))
+            .collect();
         assert_eq!(
-            payload.verified_uuids,
-            vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()]
+            mapped,
+            vec![
+                ("owner", "#EF4444"),
+                ("manager", "#EF4444"),
+                ("admin", "#EF4444"),
+                ("developer", "#3B82F6"),
+                ("maple_team", "#22C55E"),
+                ("creator_partner", "#A855F7"),
+                ("server_partner", "#F59E0B"),
+                ("maple_plus", "#E25303"),
+            ]
         );
     }
 
     #[test]
-    fn memory_secret_store_saves_loads_and_clears() {
+    fn exchanges_minecraft_token_and_rotates_refresh_with_reuse_detection() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let snap_json = backend_snapshot_json();
+        let server = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, _auth, body) = read_http_request(&mut stream);
+                if i == 0 {
+                    assert!(req_line.starts_with("POST /client/auth/exchange"));
+                    assert!(body.contains("mc-secret-token"));
+                    let payload = format!(
+                        r#"{{"accessToken":"mpl_la_1","refreshToken":"mpl_lr_1","accessExpiresAtIso":"2099-01-01T00:15:00Z","refreshExpiresAtIso":"2099-02-01T00:00:00Z","tokenType":"Bearer","snapshot":{snap_json}}}"#
+                    );
+                    write_http_json(&mut stream, "200 OK", &payload);
+                } else {
+                    assert!(req_line.starts_with("POST /client/auth/refresh"));
+                    write_http_json(
+                        &mut stream,
+                        "401 Unauthorized",
+                        r#"{"error":"Refresh token reuse detected","code":"REFRESH_TOKEN_REUSE_DETECTED","status":401}"#,
+                    );
+                }
+            }
+        });
+
         let store = MemoryMapleStore::default();
-        assert_eq!(store.load().unwrap(), None);
-        store.save("tok-1").unwrap();
-        assert_eq!(store.load().unwrap().as_deref(), Some("tok-1"));
-        store.clear().unwrap();
-        assert_eq!(store.load().unwrap(), None);
+        let session = exchange_minecraft_session(&base, "mc-secret-token", Some("Test PC"), &store).unwrap();
+        assert_eq!(session.access_token, "mpl_la_1");
+        assert_eq!(store.load().unwrap().as_deref(), Some("mpl_lr_1"));
+        assert_eq!(session.snapshot.pending_shards_balance, 25);
+        assert_eq!(session.snapshot.badge_details.len(), 2);
+
+        let err = refresh_session_with_token_err(&base, "mpl_lr_1", &store).unwrap_err();
+        assert!(err.is_reuse_detected());
+        assert!(store.load().unwrap().is_none());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn mints_mod_token_and_fetches_multiplayer_badges_and_cosmetics() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let state = MapleAuthState::default();
+        state.set_session(MapleSession {
+            access_token: "mpl_la_owner".to_string(),
+            refresh_token: Some("mpl_lr_owner".to_string()),
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: Some(now_unix_secs() + 600),
+            snapshot: sample_snapshot(),
+        });
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_srv = hits.clone();
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, auth, _body) = read_http_request(&mut stream);
+                hits_srv.fetch_add(1, Ordering::SeqCst);
+                if req_line.starts_with("POST /client/auth/mod-token") {
+                    assert_eq!(auth, "Bearer mpl_la_owner");
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"ok":true,"accessToken":"mpl_md_scoped","tokenType":"Bearer","scope":"mod","scopes":["mod:read"],"accessExpiresAtIso":"2099-01-01T00:15:00Z"}"#,
+                    );
+                } else if req_line.starts_with("POST /client/mod/players/lookup") {
+                    assert_eq!(auth, "Bearer mpl_md_scoped");
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"Buddy","mapleVerified":true,"maplePlusActive":true,"maplePlusPlanId":"6m","badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true,"expiresAtIso":null}],"equippedCosmetics":[{"id":"cape-2","kind":"cloaks","name":"Sky Cloak","equipped":true,"textureUrl":null}]}}}"#,
+                    );
+                }
+            }
+        });
+
+        let store = MemoryMapleStore::default();
+        let mod_tok = ensure_mod_token(&state, &base, &store).unwrap();
+        assert_eq!(mod_tok, "mpl_md_scoped");
+
+        let lookup = lookup_verified_players(
+            &base,
+            Some(&mod_tok),
+            &["aaaaaaaa-0000-1111-2222-333344445555".to_string()],
+        )
+        .unwrap();
+        assert_eq!(lookup.verified_uuids, vec!["aaaaaaaa000011112222333344445555".to_string()]);
+        let buddy = lookup.players.get("aaaaaaaa000011112222333344445555").unwrap();
+        assert_eq!(buddy.username.as_deref(), Some("Buddy"));
+        assert_eq!(buddy.badges[0].color_hex, "#A855F7");
+        assert_eq!(buddy.equipped_cosmetics[0].name, "Sky Cloak");
+        assert_eq!(hits.load(Ordering::SeqCst), 2);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn execute_with_refresh_refreshes_once_on_401_and_retries() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let snap_json = backend_snapshot_json();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_srv = hits.clone();
+
+        let server = std::thread::spawn(move || {
+            for _ in 0..3 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, auth, _) = read_http_request(&mut stream);
+                hits_srv.fetch_add(1, Ordering::SeqCst);
+                if req_line.starts_with("GET /launcher/me") && auth == "Bearer stale-access" {
+                    write_http_json(&mut stream, "401 Unauthorized", r#"{"error":"expired","code":"UNAUTHORIZED"}"#);
+                } else if req_line.starts_with("POST /client/auth/refresh") {
+                    let body = format!(
+                        r#"{{"accessToken":"fresh-access","refreshToken":"fresh-refresh","accessExpiresAtIso":"2099-01-01T01:00:00Z","snapshot":{snap_json}}}"#
+                    );
+                    write_http_json(&mut stream, "200 OK", &body);
+                } else if req_line.starts_with("GET /launcher/me") && auth == "Bearer fresh-access" {
+                    write_http_json(&mut stream, "200 OK", &format!(r#"{{"snapshot":{snap_json}}}"#));
+                }
+            }
+        });
+
+        let state = MapleAuthState::default();
+        state.set_session(MapleSession {
+            access_token: "stale-access".to_string(),
+            refresh_token: Some("old-refresh".to_string()),
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        });
+        let store = MemoryMapleStore::default();
+        let synced = execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
+        assert!(synced.signed_in);
+        assert_eq!(store.load().unwrap().as_deref(), Some("fresh-refresh"));
+        assert_eq!(hits.load(Ordering::SeqCst), 3);
+        server.join().unwrap();
     }
 }

@@ -15,6 +15,7 @@ import { SkinHead } from "../components/SkinHead";
 import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { Badge, Banner, Skeleton } from "../components/ui";
+import { formatCosmeticKind } from "../core/maplePlatform";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
@@ -865,9 +866,23 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
           <section className="studio-panel" aria-label="Maple cosmetics">
             <div className="studio-panel-head">
               <h2>Maple Cosmetics</h2>
-              {data.maple?.snapshot?.signedIn && (
-                <Badge tone="good">{data.maple.snapshot.cosmetics.length}</Badge>
-              )}
+              <div className="row">
+                {data.maple?.snapshot?.signedIn && (
+                  <>
+                    <Badge tone="good">{data.maple.snapshot.cosmetics.length}</Badge>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={data.maple.busy}
+                      icon={<RefreshArrowIcon />}
+                      onClick={() => void data.maple?.refreshCosmetics()}
+                    >
+                      Refresh
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             {data.maple?.snapshot?.signedIn ? (
               data.maple.snapshot.cosmetics.length === 0 ? (
@@ -881,7 +896,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     <li key={cos.id} className={`studio-library-item ${cos.equipped ? "is-selected" : ""}`.trim()}>
                       <div className="studio-library-text">
                         <span className="studio-library-name">{cos.name}</span>
-                        <span className="muted small">{cos.kind}</span>
+                        <span className="muted small">{formatCosmeticKind(cos.kind)}</span>
                       </div>
                       <Button
                         type="button"

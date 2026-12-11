@@ -1780,11 +1780,19 @@ async fn launch_game(
 
     // Start ephemeral loopback IPC bridge for Maple Core runtime identity/cosmetics and live server state.
     // Tokens are passed strictly through child process env vars and never written to launch logs.
+    // The bridge receives ONLY a least-privilege read-only `mpl_md_*` token (never `mpl_la_*` or `mpl_lr_*`).
     bridge_state.stop_active();
-    let (maple_session_opt, maple_access) = match maple.session.lock() {
-        Ok(guard) => (guard.clone(), guard.as_ref().map(|s| s.access_token.clone())),
-        Err(_) => (None, None),
-    };
+    let app_for_mod_tok = app.clone();
+    let mod_api_base = maple_auth::api_base();
+    let maple_mod_token = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_for_mod_tok.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::ensure_mod_token(&state, &mod_api_base, &store)
+    })
+    .await
+    .ok()
+    .flatten();
+    let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
     let bridge_app = app.clone();
@@ -1794,7 +1802,7 @@ async fn launch_game(
     let bridge_env = match bridge::start_with_server_callback(
         mod_payload,
         maple_auth::api_base(),
-        maple_access,
+        maple_mod_token,
         Some(server_cb),
     ) {
         Ok(handle) => {
@@ -2670,7 +2678,31 @@ fn push_bridge_update(app: &AppHandle) {
     let ms_profile = app
         .try_state::<AuthState>()
         .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
+    let now = maple_auth::now_unix_secs();
+    let scoped_mod_token = maple_sess
+        .as_ref()
+        .filter(|s| s.is_mod_token_valid_at(now))
+        .and_then(|s| s.mod_token.clone());
+    handle.update_mod_token(scoped_mod_token);
     handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
+}
+
+async fn ensure_mod_token_and_push(app: &AppHandle) {
+    let bridge_active = app
+        .try_state::<bridge::BridgeState>()
+        .and_then(|bs| bs.0.lock().ok().map(|g| g.is_some()))
+        .unwrap_or(false);
+    if bridge_active {
+        let app_clone = app.clone();
+        let base = maple_auth::api_base();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            let state = app_clone.state::<maple_auth::MapleAuthState>();
+            let store = maple_auth::MapleKeyringStore;
+            maple_auth::ensure_mod_token(&state, &base, &store)
+        })
+        .await;
+    }
+    push_bridge_update(app);
 }
 
 #[tauri::command]
@@ -2694,14 +2726,157 @@ async fn maple_restore_account(
         Ok(Some(session)) => {
             let snap = session.snapshot.clone();
             maple.set_session(session);
-            push_bridge_update(&app);
+            ensure_mod_token_and_push(&app).await;
             Ok(snap)
         }
-        Ok(None) => Ok(maple.snapshot()),
-        Err(e) => {
-            maple.clear(Some(e));
+        Ok(None) => {
+            maple.clear(None);
+            push_bridge_update(&app);
             Ok(maple.snapshot())
         }
+        Err(e) => {
+            maple.clear(Some(e));
+            push_bridge_update(&app);
+            Ok(maple.snapshot())
+        }
+    }
+}
+
+/// Option A (Recommended): Exchange the signed-in Microsoft/Minecraft Services access token
+/// server-side via `POST /api/v1/client/auth/exchange` for a Maple Launcher session.
+#[tauri::command]
+async fn maple_sign_in_with_minecraft(
+    app: AppHandle,
+    auth: State<'_, AuthState>,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let (mc_token, owns_minecraft) = auth
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|x| (x.mc_token.clone(), x.profile.owns_minecraft)))
+        .ok_or("Sign in with Microsoft first so Minecraft can verify your Maple account.")?;
+    if !owns_minecraft {
+        return Err("Minecraft: Java Edition ownership was not confirmed on this Microsoft account.".to_string());
+    }
+    let base = maple_auth::api_base();
+    let session = tauri::async_runtime::spawn_blocking(move || {
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::exchange_minecraft_session(&base, &mc_token, Some("Maple Launcher"), &store)
+    })
+    .await
+    .map_err(|e| format!("Maple Minecraft sign-in stopped: {e}"))??;
+    let snap = session.snapshot.clone();
+    maple.set_session(session);
+    ensure_mod_token_and_push(&app).await;
+    Ok(snap)
+}
+
+/// Option B: Browser PKCE S256 handoff -> loopback listener -> `POST /api/v1/client/auth/pkce/exchange`.
+#[tauri::command]
+async fn maple_pkce_sign_in(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let website = maple_auth::website_base_from_api(&base);
+    let (auth_url, pending, listener) = maple_auth::begin_pkce_browser_handoff(&website)?;
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = maple
+            .pkce_cancel
+            .lock()
+            .map_err(|_| "Maple PKCE sign-in state is unavailable.".to_string())?;
+        if slot.is_some() {
+            return Err("A browser Maple sign-in is already waiting to finish.".to_string());
+        }
+        *slot = Some(cancel.clone());
+    }
+    if let Ok(mut slot) = maple.pending_pkce.lock() {
+        *slot = Some(pending.clone());
+    }
+
+    if let Err(err) = open_in_browser(&auth_url) {
+        if let Ok(mut slot) = maple.pkce_cancel.lock() {
+            *slot = None;
+        }
+        if let Ok(mut slot) = maple.pending_pkce.lock() {
+            *slot = None;
+        }
+        return Err(err);
+    }
+
+    let expected_state = pending.state.clone();
+    let flag = cancel.clone();
+    let code_res = tauri::async_runtime::spawn_blocking(move || {
+        maple_auth::wait_for_pkce_callback(
+            listener,
+            &expected_state,
+            &flag,
+            std::time::Duration::from_secs(180),
+        )
+    })
+    .await
+    .map_err(|e| format!("Maple browser sign-in stopped: {e}"));
+
+    if let Ok(mut slot) = maple.pkce_cancel.lock() {
+        *slot = None;
+    }
+
+    let code = match code_res {
+        Ok(Ok(c)) => c,
+        Ok(Err(e)) => {
+            if let Ok(mut slot) = maple.pending_pkce.lock() {
+                *slot = None;
+            }
+            return Err(e);
+        }
+        Err(e) => {
+            if let Ok(mut slot) = maple.pending_pkce.lock() {
+                *slot = None;
+            }
+            return Err(e);
+        }
+    };
+
+    if let Ok(mut slot) = maple.pending_pkce.lock() {
+        *slot = None;
+    }
+
+    let session = tauri::async_runtime::spawn_blocking(move || {
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::exchange_pkce_code(
+            &base,
+            &code,
+            &pending.code_verifier,
+            &pending.redirect_uri,
+            Some("Maple Launcher"),
+            &store,
+        )
+    })
+    .await
+    .map_err(|e| format!("Maple PKCE exchange stopped: {e}"))??;
+
+    let snap = session.snapshot.clone();
+    maple.set_session(session);
+    ensure_mod_token_and_push(&app).await;
+    Ok(snap)
+}
+
+#[tauri::command]
+fn maple_pkce_cancel(maple: State<'_, maple_auth::MapleAuthState>) -> bool {
+    if let Ok(mut pending) = maple.pending_pkce.lock() {
+        *pending = None;
+    }
+    match maple.pkce_cancel.lock() {
+        Ok(slot) => match slot.as_ref() {
+            Some(flag) => {
+                flag.store(true, Ordering::SeqCst);
+                true
+            }
+            None => false,
+        },
+        Err(_) => false,
     }
 }
 
@@ -2711,28 +2886,57 @@ async fn maple_sign_in(
     maple: State<'_, maple_auth::MapleAuthState>,
     code: String,
 ) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let pending = maple
+        .pending_pkce
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take())
+        .ok_or_else(|| {
+            "Start browser PKCE sign-in first or use Connect with Microsoft account to exchange a Maple session."
+                .to_string()
+        })?;
     let base = maple_auth::api_base();
     let session = tauri::async_runtime::spawn_blocking(move || {
         let store = maple_auth::MapleKeyringStore;
-        maple_auth::sign_in_with_code(&base, &code, &store)
+        maple_auth::exchange_pkce_code(
+            &base,
+            &code,
+            &pending.code_verifier,
+            &pending.redirect_uri,
+            Some("Maple Launcher"),
+            &store,
+        )
     })
     .await
     .map_err(|e| format!("Maple sign-in stopped: {e}"))??;
     let snap = session.snapshot.clone();
     maple.set_session(session);
-    push_bridge_update(&app);
+    ensure_mod_token_and_push(&app).await;
     Ok(snap)
 }
 
 #[tauri::command]
-fn maple_sign_out(
+async fn maple_sign_out(
     app: AppHandle,
     maple: State<'_, maple_auth::MapleAuthState>,
-) -> maple_auth::MapleAccountSnapshot {
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let tokens = maple.session.lock().ok().and_then(|g| {
+        g.as_ref()
+            .map(|s| (s.access_token.clone(), s.refresh_token.clone()))
+    });
     let _ = maple_auth::MapleKeyringStore.clear();
     maple.clear(None);
     push_bridge_update(&app);
-    maple.snapshot()
+
+    if let Some((access_token, refresh_token)) = tokens {
+        let base = maple_auth::api_base();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            maple_auth::revoke_session(&base, Some(&access_token), refresh_token.as_deref(), false)
+        })
+        .await;
+    }
+
+    Ok(maple.snapshot())
 }
 
 #[tauri::command]
@@ -2740,23 +2944,29 @@ async fn maple_sync_account(
     app: AppHandle,
     maple: State<'_, maple_auth::MapleAuthState>,
 ) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
     let base = maple_auth::api_base();
-    let snap = tauri::async_runtime::spawn_blocking(move || maple_auth::sync_account(&base, &session))
-        .await
-        .map_err(|e| format!("Maple sync stopped: {e}"))??;
-    if let Ok(mut guard) = maple.session.lock() {
-        if let Some(ref mut s) = *guard {
-            s.snapshot = snap.clone();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::sync_account_err(&base, sess)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Maple sync stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
         }
     }
-    push_bridge_update(&app);
-    Ok(snap)
 }
 
 #[tauri::command]
@@ -2765,66 +2975,145 @@ async fn maple_verify_minecraft(
     auth: State<'_, AuthState>,
     maple: State<'_, maple_auth::MapleAuthState>,
 ) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let session = maple
+    let (mc_token, owns_minecraft) = auth
         .session
         .lock()
         .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
-    let profile = auth
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.as_ref().map(|x| x.profile.clone()))
+        .and_then(|s| s.as_ref().map(|x| (x.mc_token.clone(), x.profile.owns_minecraft)))
         .ok_or("Sign in with Microsoft first so your Minecraft account can be verified.")?;
-    if !profile.owns_minecraft {
+    if !owns_minecraft {
         return Err("Minecraft: Java Edition ownership was not confirmed on this Microsoft account.".to_string());
     }
     let base = maple_auth::api_base();
-    let snap = tauri::async_runtime::spawn_blocking(move || {
-        maple_auth::verify_minecraft_account(&base, &session, &profile.id, &profile.name)
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::exchange_minecraft_session(&base, &mc_token, Some("Maple Launcher"), &store)
     })
     .await
-    .map_err(|e| format!("Minecraft verification stopped: {e}"))??;
-    if let Ok(mut guard) = maple.session.lock() {
-        if let Some(ref mut s) = *guard {
-            s.snapshot = snap.clone();
+    .map_err(|e| format!("Minecraft verification stopped: {e}"))?;
+    match res {
+        Ok(session) => {
+            let snap = session.snapshot.clone();
+            maple.set_session(session);
+            ensure_mod_token_and_push(&app).await;
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
         }
     }
-    push_bridge_update(&app);
-    Ok(snap)
 }
 
 #[tauri::command]
-async fn maple_start_discord_link(maple: State<'_, maple_auth::MapleAuthState>) -> Result<String, String> {
-    let session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
+async fn maple_start_discord_link(app: AppHandle) -> Result<String, String> {
     let base = maple_auth::api_base();
-    let url = tauri::async_runtime::spawn_blocking(move || maple_auth::start_discord_link(&base, &session))
-        .await
-        .map_err(|e| format!("Discord linking stopped: {e}"))??;
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::start_discord_link_err(&base, sess)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Discord linking stopped: {e}"))?;
+    push_bridge_update(&app);
+    let url = res?;
     let _ = open_in_browser(&url);
     Ok(url)
 }
 
 #[tauri::command]
 async fn maple_transactions(
-    maple: State<'_, maple_auth::MapleAuthState>,
+    app: AppHandle,
 ) -> Result<Vec<maple_auth::MapleShardTransaction>, String> {
-    let session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
     let base = maple_auth::api_base();
-    tauri::async_runtime::spawn_blocking(move || maple_auth::fetch_transactions(&base, &session))
-        .await
-        .map_err(|e| format!("Could not load Shards history: {e}"))?
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::fetch_transactions_err(&base, sess)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not load Shards history: {e}"))?;
+    push_bridge_update(&app);
+    res
+}
+
+#[tauri::command]
+async fn maple_sessions(
+    app: AppHandle,
+) -> Result<Vec<maple_auth::MapleClientSessionInfo>, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::list_sessions_err(&base, sess)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not load active Maple sessions: {e}"))?;
+    push_bridge_update(&app);
+    res
+}
+
+#[tauri::command]
+async fn maple_revoke_session(
+    app: AppHandle,
+    session_id: String,
+) -> Result<u64, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::revoke_session_by_id_err(&base, sess, &session_id)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not revoke Maple session: {e}"))?;
+    push_bridge_update(&app);
+    res
+}
+
+#[tauri::command]
+async fn maple_refresh_cosmetics(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::refresh_cosmetics_err(&base, sess)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Cosmetics refresh stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
+        }
+    }
 }
 
 #[tauri::command]
@@ -2834,25 +3123,29 @@ async fn maple_equip_cosmetic(
     cosmetic_id: String,
     equipped: bool,
 ) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
     let base = maple_auth::api_base();
-    let snap = tauri::async_runtime::spawn_blocking(move || {
-        maple_auth::equip_cosmetic(&base, &session, &cosmetic_id, equipped)
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::equip_cosmetic_err(&base, sess, &cosmetic_id, equipped)
+        })
+        .map_err(String::from)
     })
     .await
-    .map_err(|e| format!("Cosmetic update stopped: {e}"))??;
-    if let Ok(mut guard) = maple.session.lock() {
-        if let Some(ref mut s) = *guard {
-            s.snapshot = snap.clone();
+    .map_err(|e| format!("Cosmetic update stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
         }
     }
-    push_bridge_update(&app);
-    Ok(snap)
 }
 
 #[tauri::command]
@@ -2860,12 +3153,6 @@ async fn maple_sync_settings(
     app: AppHandle,
     maple: State<'_, maple_auth::MapleAuthState>,
 ) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|s| s.clone())
-        .ok_or("Sign in with your Maple account first.")?;
     let total = system::total_ram_mb();
     let defaults = default_settings(&app, total)?;
     let loaded = settings::load(&settings_file(&app)?, &defaults).settings;
@@ -2877,17 +3164,28 @@ async fn maple_sync_settings(
     .to_string();
     let reduce = loaded.reduce_motion;
     let base = maple_auth::api_base();
-    let snap = tauri::async_runtime::spawn_blocking(move || {
-        maple_auth::sync_remote_settings(&base, &session, reduce, &choice_str)
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::sync_remote_settings_err(&base, sess, reduce, &choice_str)
+        })
+        .map_err(String::from)
     })
     .await
-    .map_err(|e| format!("Settings sync stopped: {e}"))??;
-    if let Ok(mut guard) = maple.session.lock() {
-        if let Some(ref mut s) = *guard {
-            s.snapshot = snap.clone();
+    .map_err(|e| format!("Settings sync stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
         }
     }
-    Ok(snap)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -3048,12 +3346,18 @@ pub fn run() {
             auth_sign_out,
             maple_account_status,
             maple_restore_account,
+            maple_sign_in_with_minecraft,
+            maple_pkce_sign_in,
+            maple_pkce_cancel,
             maple_sign_in,
             maple_sign_out,
             maple_sync_account,
             maple_verify_minecraft,
             maple_start_discord_link,
             maple_transactions,
+            maple_sessions,
+            maple_revoke_session,
+            maple_refresh_cosmetics,
             maple_equip_cosmetic,
             maple_sync_settings,
             maple_core_status,

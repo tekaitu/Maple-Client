@@ -4,28 +4,34 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.cirrus.core.identity.MapleBadge;
 import dev.cirrus.core.identity.MapleIdentity;
+import dev.cirrus.core.identity.MaplePlatformState;
 import dev.cirrus.core.log.CoreLog;
+import dev.cirrus.core.social.SocialData;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Connects Maple Core inside Minecraft to the Maple Launcher's authenticated loopback IPC bridge
  * ({@code MAPLE_BRIDGE_URL} + {@code MAPLE_BRIDGE_TOKEN}).
  *
- * <p>Falls back cleanly when launched standalone without the bridge, leaving {@link MapleIdentity}
- * at its fail-closed default ({@code NOBODY}).
+ * <p>Falls back cleanly when launched standalone without the bridge, leaving {@link MapleIdentity},
+ * {@link MaplePlatformState}, and {@link SocialData} at their fail-closed defaults.
  */
 public final class MapleBridgeClient {
     public record EquippedCosmetic(String id, String kind, String name, String textureUrl) { }
@@ -37,14 +43,28 @@ public final class MapleBridgeClient {
         String minecraftUuid,
         boolean verifiedPlayer,
         boolean maplePlus,
+        String maplePlusExpiresAt,
         String badge,
+        String role,
+        List<MapleBadge> badges,
         List<EquippedCosmetic> cosmetics
     ) {
-        public static final SessionSnapshot OFFLINE = new SessionSnapshot(false, null, null, null, false, false, "none", List.of());
+        public static final SessionSnapshot OFFLINE = new SessionSnapshot(
+            false, null, null, null, false, false, null, "none", null, List.of(), List.of()
+        );
     }
 
+    private record VerifiedCacheEntry(boolean verified, long expiresAtMs) { }
+
+    private static final long BASE_POLL_SECONDS = 20L;
+    private static final long MAX_POLL_SECONDS = 160L;
+    private static final long VERIFIED_TTL_MS = 60_000L;
+    private static final long NEGATIVE_TTL_MS = 20_000L;
+    private static final int FAIL_CLOSED_THRESHOLD = 3;
+
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
-    private static final Set<String> VERIFIED_CACHE = ConcurrentHashMap.newKeySet();
+    private static volatile int consecutiveFailures = 0;
+    private static final ConcurrentHashMap<String, VerifiedCacheEntry> VERIFIED_CACHE = new ConcurrentHashMap<>();
     private static final Set<String> LOOKUP_IN_FLIGHT = ConcurrentHashMap.newKeySet();
     private static volatile String bridgeUrl;
     private static volatile String bridgeToken;
@@ -57,11 +77,14 @@ public final class MapleBridgeClient {
         String url = System.getenv("MAPLE_BRIDGE_URL");
         String token = System.getenv("MAPLE_BRIDGE_TOKEN");
         if (url == null || url.isBlank() || token == null || token.isBlank()) {
-            MapleIdentity.setProvider(null);
+            resetFailClosed();
             return;
         }
         bridgeUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         bridgeToken = token.trim();
+        consecutiveFailures = 0;
+        VERIFIED_CACHE.clear();
+        LOOKUP_IN_FLIGHT.clear();
         synchronized (SERVER_REPORT_LOCK) {
             lastReportedServer = null;
         }
@@ -72,9 +95,13 @@ public final class MapleBridgeClient {
         MapleIdentity.setProvider(uuid -> {
             if (uuid == null) return false;
             String normalized = normalizeUuid(uuid);
-            if (VERIFIED_CACHE.contains(normalized)) return true;
+            VerifiedCacheEntry cached = VERIFIED_CACHE.get(normalized);
+            long now = System.currentTimeMillis();
+            if (cached != null && now < cached.expiresAtMs()) {
+                return cached.verified();
+            }
             schedulePlayerLookup(uuid.toString());
-            return false;
+            return cached != null && cached.verified();
         });
 
         executor = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -82,12 +109,20 @@ public final class MapleBridgeClient {
             t.setDaemon(true);
             return t;
         });
-        executor.execute(MapleBridgeClient::refreshSession);
-        executor.scheduleWithFixedDelay(MapleBridgeClient::refreshSession, 20, 20, java.util.concurrent.TimeUnit.SECONDS);
+        executor.execute(MapleBridgeClient::pollSessionLoop);
     }
 
     public static SessionSnapshot currentSession() {
         return current;
+    }
+
+    private static void pollSessionLoop() {
+        refreshSession();
+        if (executor == null || executor.isShutdown()) return;
+        long delaySec = consecutiveFailures <= 0
+            ? BASE_POLL_SECONDS
+            : Math.min(MAX_POLL_SECONDS, BASE_POLL_SECONDS << Math.min(3, consecutiveFailures));
+        executor.schedule(MapleBridgeClient::pollSessionLoop, delaySec, TimeUnit.SECONDS);
     }
 
     public static void refreshSession() {
@@ -99,7 +134,15 @@ public final class MapleBridgeClient {
                 .GET()
                 .build();
             HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) return;
+            if (resp.statusCode() == 401 || resp.statusCode() == 403) {
+                consecutiveFailures++;
+                clearSessionState();
+                return;
+            }
+            if (resp.statusCode() != 200) {
+                recordFailure();
+                return;
+            }
 
             JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
             boolean signedIn = boolField(root, "signedIn");
@@ -107,39 +150,144 @@ public final class MapleBridgeClient {
             String username = strField(root, "username");
             String mcUuid = strField(root, "minecraftUuid");
             boolean verified = boolField(root, "verifiedPlayer");
-            boolean maplePlus = boolField(root, "maplePlus");
+            boolean maplePlus = boolField(root, "maplePlus") || boolField(root, "maplePlusActive");
+            String maplePlusExpiresAt = strField(root, "maplePlusExpiresAt");
             String badge = strField(root, "badge");
             if (badge == null || badge.isBlank()) badge = "none";
+            String role = strField(root, "role");
 
-            List<EquippedCosmetic> cosmetics = new CopyOnWriteArrayList<>();
-            if (root.has("cosmetics") && root.get("cosmetics").isJsonArray()) {
-                for (JsonElement el : root.getAsJsonArray("cosmetics")) {
-                    if (!el.isJsonObject()) continue;
-                    JsonObject obj = el.getAsJsonObject();
-                    cosmetics.add(new EquippedCosmetic(
-                        strField(obj, "id"),
-                        strField(obj, "kind"),
-                        strField(obj, "name"),
-                        strField(obj, "textureUrl")
-                    ));
-                }
+            List<MapleBadge> badges = signedIn
+                ? parseBadgesFromObject(root, role)
+                : List.of();
+
+            List<EquippedCosmetic> cosmetics = new ArrayList<>();
+            List<MaplePlatformState.Cosmetic> coreCosmetics = new ArrayList<>();
+            if (signedIn && root.has("cosmetics") && root.get("cosmetics").isJsonArray()) {
+                parseCosmetics(root.getAsJsonArray("cosmetics"), cosmetics, coreCosmetics);
             }
 
-            if (root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
+            long now = System.currentTimeMillis();
+            if (signedIn && root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
                 for (JsonElement el : root.getAsJsonArray("verifiedUuids")) {
                     if (el.isJsonPrimitive()) {
-                        VERIFIED_CACHE.add(normalizeUuid(el.getAsString()));
+                        VERIFIED_CACHE.put(normalizeUuid(el.getAsString()), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
                     }
                 }
             }
-            if (verified && mcUuid != null && !mcUuid.isBlank()) {
-                VERIFIED_CACHE.add(normalizeUuid(mcUuid));
+            if (signedIn && verified && mcUuid != null && !mcUuid.isBlank()) {
+                VERIFIED_CACHE.put(normalizeUuid(mcUuid), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
             }
 
-            current = new SessionSnapshot(signedIn, accountId, username, mcUuid, verified, maplePlus, badge, List.copyOf(cosmetics));
+            consecutiveFailures = 0;
+            SessionSnapshot next = new SessionSnapshot(
+                signedIn,
+                accountId,
+                username,
+                mcUuid,
+                verified,
+                maplePlus,
+                maplePlusExpiresAt,
+                badge,
+                role,
+                badges,
+                List.copyOf(cosmetics)
+            );
+            current = next;
+
+            MaplePlatformState.Snapshot coreSnap = new MaplePlatformState.Snapshot(
+                signedIn,
+                accountId,
+                username,
+                mcUuid,
+                verified,
+                maplePlus,
+                maplePlusExpiresAt,
+                badge,
+                badges,
+                coreCosmetics
+            );
+            MaplePlatformState.setSnapshot(coreSnap);
+            SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
         } catch (Exception e) {
+            recordFailure();
             CoreLog.warn("Maple bridge session check could not reach launcher", e);
         }
+    }
+
+    private static List<MapleBadge> parseBadgesFromObject(JsonObject root, String role) {
+        List<MapleBadge> descriptorBadges = new ArrayList<>();
+        List<String> rawBadgeIds = new ArrayList<>();
+        collectBadgeEntries(root.get("badgeDetails"), descriptorBadges, rawBadgeIds);
+        collectBadgeEntries(root.get("badges"), descriptorBadges, rawBadgeIds);
+        return MapleBadge.normalizeAllBadges(descriptorBadges, role, rawBadgeIds);
+    }
+
+    private static void collectBadgeEntries(
+        JsonElement el,
+        List<MapleBadge> descriptorBadges,
+        List<String> rawBadgeIds
+    ) {
+        if (el == null || !el.isJsonArray()) return;
+        for (JsonElement item : el.getAsJsonArray()) {
+            if (item.isJsonPrimitive()) {
+                rawBadgeIds.add(item.getAsString());
+            } else if (item.isJsonObject()) {
+                JsonObject obj = item.getAsJsonObject();
+                String id = strField(obj, "id");
+                String label = strField(obj, "label");
+                if (label == null || label.isBlank()) label = strField(obj, "name");
+                String category = strField(obj, "category");
+                String colorToken = strField(obj, "colorToken");
+                int priority = intField(obj, "priority", 0);
+                boolean equipped = !obj.has("equipped") || boolField(obj, "equipped");
+                String expiresAtIso = strField(obj, "expiresAtIso");
+                MapleBadge parsed = MapleBadge.fromDescriptor(
+                    id, label, category, colorToken, priority, equipped, expiresAtIso
+                );
+                if (parsed != null) {
+                    descriptorBadges.add(parsed);
+                }
+            }
+        }
+    }
+
+    private static void parseCosmetics(
+        JsonArray arr,
+        List<EquippedCosmetic> cosmetics,
+        List<MaplePlatformState.Cosmetic> coreCosmetics
+    ) {
+        for (JsonElement el : arr) {
+            if (!el.isJsonObject()) continue;
+            JsonObject obj = el.getAsJsonObject();
+            String id = strField(obj, "id");
+            String kind = strField(obj, "kind");
+            if (kind == null || kind.isBlank()) kind = strField(obj, "category");
+            String name = strField(obj, "name");
+            String tex = strField(obj, "textureUrl");
+            if (cosmetics != null) {
+                cosmetics.add(new EquippedCosmetic(id, kind, name, tex));
+            }
+            coreCosmetics.add(new MaplePlatformState.Cosmetic(id, kind, name, tex));
+        }
+    }
+
+    private static void recordFailure() {
+        int count = ++consecutiveFailures;
+        if (count >= FAIL_CLOSED_THRESHOLD) {
+            clearSessionState();
+        }
+    }
+
+    private static void clearSessionState() {
+        current = SessionSnapshot.OFFLINE;
+        MaplePlatformState.clear();
+        SocialData.setCosmetics(null);
+        VERIFIED_CACHE.clear();
+    }
+
+    private static void resetFailClosed() {
+        MapleIdentity.setProvider(null);
+        clearSessionState();
     }
 
     private static void schedulePlayerLookup(String rawUuid) {
@@ -160,18 +308,62 @@ public final class MapleBridgeClient {
                     .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                     .build();
                 HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+                long now = System.currentTimeMillis();
+                boolean found = false;
                 if (resp.statusCode() == 200) {
                     JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
                     if (obj.has("verifiedUuids") && obj.get("verifiedUuids").isJsonArray()) {
                         for (JsonElement el : obj.getAsJsonArray("verifiedUuids")) {
                             if (el.isJsonPrimitive()) {
-                                VERIFIED_CACHE.add(normalizeUuid(el.getAsString()));
+                                String normalized = normalizeUuid(el.getAsString());
+                                VERIFIED_CACHE.put(normalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                                if (normalized.equals(key)) {
+                                    found = true;
+                                }
                             }
                         }
                     }
+                    if (obj.has("players") && obj.get("players").isJsonObject()) {
+                        Map<String, MaplePlatformState.VerifiedPlayerProfile> profiles = new LinkedHashMap<>();
+                        for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("players").entrySet()) {
+                            if (!entry.getValue().isJsonObject()) continue;
+                            JsonObject pObj = entry.getValue().getAsJsonObject();
+                            boolean pVerified = !pObj.has("mapleVerified") || boolField(pObj, "mapleVerified");
+                            if (!pVerified) continue;
+                            String pUuid = strField(pObj, "minecraftUuid");
+                            if (pUuid == null || pUuid.isBlank()) pUuid = entry.getKey();
+                            String pNormalized = normalizeUuid(pUuid);
+                            String pName = strField(pObj, "username");
+                            boolean pPlus = boolField(pObj, "maplePlusActive");
+                            String pPlan = strField(pObj, "maplePlusPlanId");
+                            List<MapleBadge> pBadges = parseBadgesFromObject(pObj, null);
+                            List<MaplePlatformState.Cosmetic> pCosmetics = new ArrayList<>();
+                            if (pObj.has("equippedCosmetics") && pObj.get("equippedCosmetics").isJsonArray()) {
+                                parseCosmetics(pObj.getAsJsonArray("equippedCosmetics"), null, pCosmetics);
+                            }
+                            profiles.put(
+                                pNormalized,
+                                new MaplePlatformState.VerifiedPlayerProfile(
+                                    pUuid, pName, true, pPlus, pPlan, pBadges, pCosmetics
+                                )
+                            );
+                            VERIFIED_CACHE.put(pNormalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                            if (pNormalized.equals(key)) {
+                                found = true;
+                            }
+                        }
+                        MaplePlatformState.putVerifiedPlayers(profiles);
+                    }
+                    if (!found) {
+                        VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                    }
+                } else {
+                    VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
                 }
             } catch (Exception ignored) {
-                // Retry naturally only when cache expires/restarts; fail closed in UI.
+                VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, System.currentTimeMillis() + NEGATIVE_TTL_MS));
+            } finally {
+                LOOKUP_IN_FLIGHT.remove(key);
             }
         });
     }
@@ -232,5 +424,13 @@ public final class MapleBridgeClient {
 
     private static String strField(JsonObject obj, String key) {
         return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsString() : null;
+    }
+
+    private static int intField(JsonObject obj, String key, int fallback) {
+        try {
+            return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsInt() : fallback;
+        } catch (RuntimeException e) {
+            return fallback;
+        }
     }
 }

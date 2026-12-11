@@ -165,7 +165,10 @@ public final class WardrobeScreen extends CirrusScreen {
         }
         // Maple's own cosmetics: empty until the platform is linked, or exactly what a real source reports as equipped
         String cat = CATEGORIES[category];
-        var equipped = category == 0 ? dev.cirrus.core.social.SocialData.equippedCosmetics() : java.util.List.<String>of();
+        var mapleState = dev.cirrus.core.identity.MaplePlatformState.current();
+        var equipped = mapleState.signedIn()
+            ? mapleState.cosmeticsForCategory(cat)
+            : java.util.List.<String>of();
         int areaH = Math.max(0, footY - listY - 6);
         if (areaH >= 36) {
             CirrusUi.smallText(g, font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT), rx, listY, t.muted, false);
@@ -181,9 +184,13 @@ public final class WardrobeScreen extends CirrusScreen {
                     }
                 } else {
                     int cy = ay + ah / 2 - 14;
-                    CirrusUi.centered(g, font, "Nothing here yet", rx + noteW / 2, cy, t.text);
+                    String emptyTitle = mapleState.signedIn() ? "No " + cat.toLowerCase(java.util.Locale.ROOT) + " equipped" : "Nothing here yet";
+                    String emptyHint = mapleState.signedIn()
+                        ? "Equip Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " in the launcher or on mapleclient.net to sync them here."
+                        : "Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " will appear here once your Maple account is linked. Nothing is shown as owned until then.";
+                    CirrusUi.centered(g, font, emptyTitle, rx + noteW / 2, cy, t.text);
                     int ly = cy + 14;
-                    for (String line : CirrusUi.wrapSmall(font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " will appear here once your Maple account is linked. Nothing is shown as owned until then.", noteW - 40, 3)) {
+                    for (String line : CirrusUi.wrapSmall(font, emptyHint, noteW - 40, 3)) {
                         if (ly + 10 > ay + ah) break;
                         CirrusUi.centeredSmall(g, font, line, rx + noteW / 2, ly, t.muted);
                         ly += 11;

@@ -657,16 +657,20 @@ export interface MapleDiscordLink {
 export interface MapleEntitlement {
   maplePlus: boolean;
   tier: string;
+  planId?: string | null;
   expiresAt: string | null;
   badge: string;
 }
 
 export interface MapleCosmeticItem {
   id: string;
+  cosmeticId?: string | null;
   kind: string;
   name: string;
+  cosmeticName?: string | null;
   equipped: boolean;
   textureUrl: string | null;
+  grantedAtIso?: string | null;
 }
 
 export interface MapleShardTransaction {
@@ -674,6 +678,9 @@ export interface MapleShardTransaction {
   amount: number;
   reason: string;
   createdAt: string;
+  entryType?: string | null;
+  balanceAfter?: number | null;
+  referenceId?: string | null;
 }
 
 export interface MapleSyncedSettings {
@@ -682,20 +689,66 @@ export interface MapleSyncedSettings {
   updatedAt: string | null;
 }
 
+export interface MapleBackendBadge {
+  id: string;
+  label?: string;
+  name?: string;
+  category?: string;
+  color?: string;
+  colorHex?: string;
+  colorToken?: string;
+  iconKey?: string;
+  priority?: number;
+  source?: string | null;
+  equipped?: boolean;
+  expiresAtIso?: string | null;
+}
+
+export interface MapleClientSessionInfo {
+  id: string;
+  familyId: string;
+  tokenScope: string;
+  deviceLabel: string;
+  createdAtIso: string;
+  lastSeenAtIso: string;
+  accessExpiresAtIso: string;
+  refreshExpiresAtIso: string;
+  current?: boolean;
+}
+
+export interface OptionalMapleAccount {
+  linked: boolean;
+  userId: string | null;
+  handle: string | null;
+  mapleAccountCompleted?: boolean;
+  discordLinked?: boolean;
+  discordUsername?: string | null;
+  pendingLegacyClaimsCount?: number;
+}
+
 export interface MapleAccountSnapshot {
   signedIn: boolean;
   websiteUrl: string;
   accountId: string | null;
   username: string | null;
   minecraftUuid: string | null;
+  skinUrl?: string | null;
+  skinVariant?: string | null;
   minecraftVerified: boolean;
   verifiedBadge: boolean;
   role: string | null;
+  badges?: Array<string | MapleBackendBadge>;
+  badgeDetails?: MapleBackendBadge[];
   discord: MapleDiscordLink;
   entitlement: MapleEntitlement;
+  maplePlusPlanId?: string | null;
+  maplePlusExpiresAtIso?: string | null;
+  betaAccess?: boolean;
   shardsBalance: number;
+  pendingShardsBalance?: number;
   cosmetics: MapleCosmeticItem[];
   syncedSettings: MapleSyncedSettings | null;
+  optionalMapleAccount?: OptionalMapleAccount | null;
   syncedAt: string | null;
   message: string | null;
 }

@@ -1,9 +1,26 @@
 import type { ReactNode } from "react";
 
-export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
+export type Tone =
+  | "neutral"
+  | "good"
+  | "warn"
+  | "bad"
+  | "info"
+  | "role-red"
+  | "role-blue"
+  | "role-green"
+  | "partner";
 
-export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>;
+export function Badge({
+  tone = "neutral",
+  className = "",
+  children,
+}: {
+  tone?: Tone;
+  className?: string;
+  children: ReactNode;
+}) {
+  return <span className={`badge badge-${tone} ${className}`.trim()}>{children}</span>;
 }
 
 export function Card({

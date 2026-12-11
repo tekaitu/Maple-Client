@@ -23,6 +23,7 @@ import type {
   LaunchResult,
   ManagedPerfMod,
   MapleAccountSnapshot,
+  MapleClientSessionInfo,
   MapleShardTransaction,
   ModHit,
   ModInspection,
@@ -1747,6 +1748,7 @@ export const webFallback = {
     minecraftVerified: false,
     verifiedBadge: false,
     role: null,
+    badges: [],
     discord: { linked: false, discordId: null, username: null, linkedAt: null },
     entitlement: { maplePlus: false, tier: "free", expiresAt: null, badge: "none" },
     shardsBalance: 0,
@@ -1757,6 +1759,16 @@ export const webFallback = {
   }),
 
   mapleRestoreAccount: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+
+  mapleSignInWithMinecraft: async (): Promise<MapleAccountSnapshot> => {
+    throw new Error("Maple Account sign-in requires the Maple Client desktop app.");
+  },
+
+  maplePkceSignIn: async (): Promise<MapleAccountSnapshot> => {
+    throw new Error("Maple browser PKCE sign-in requires the Maple Client desktop app.");
+  },
+
+  maplePkceCancel: async (): Promise<boolean> => false,
 
   mapleSignIn: async (_code: string): Promise<MapleAccountSnapshot> => {
     throw new Error("Maple Account sign-in requires the Maple Client desktop app.");
@@ -1769,6 +1781,9 @@ export const webFallback = {
     throw new Error("Discord account linking requires signing in to your Maple Account first.");
   },
   mapleTransactions: async (): Promise<MapleShardTransaction[]> => [],
+  mapleSessions: async (): Promise<MapleClientSessionInfo[]> => [],
+  mapleRevokeSession: async (_sessionId: string): Promise<number> => 0,
+  mapleRefreshCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
 

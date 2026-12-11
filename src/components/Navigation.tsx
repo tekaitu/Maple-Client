@@ -85,7 +85,7 @@ export function Sidebar({
 }: SidebarProps) {
   const subscribed = useSubscribed();
   const snap = maple?.snapshot;
-  const maplePlus = subscribed || Boolean(snap?.signedIn && snap.entitlement.maplePlus);
+  const maplePlus = subscribed || (Boolean(snap?.signedIn && snap.entitlement?.maplePlus) && (!snap?.entitlement?.expiresAt || Date.parse(snap.entitlement.expiresAt) > Date.now()));
   const shards = snap?.signedIn ? snap.shardsBalance : null;
 
   const isCurrent = (item: NavItem) => {
