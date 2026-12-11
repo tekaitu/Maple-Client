@@ -301,9 +301,6 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new WardrobeScreen(null));
         context.waitTicks(20);
         context.takeScreenshot("wardrobe-1280x720-gui2");
-        context.runOnClient(mc -> ((WardrobeScreen) mc.screen).turnForTest());
-        context.waitTicks(30);
-        context.takeScreenshot("wardrobe-back-1280x720-gui2");
         context.setScreen(() -> new SocialScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("social-1280x720-gui2");

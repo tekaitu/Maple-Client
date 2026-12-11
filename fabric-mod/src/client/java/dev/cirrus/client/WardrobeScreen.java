@@ -3,11 +3,11 @@ package dev.cirrus.client;
 import dev.cirrus.client.cosmetics.OptifineCapes;
 import dev.cirrus.client.render.McCanvas;
 import dev.cirrus.client.ui.*;
-import dev.cirrus.core.anim.Anim;
 import dev.cirrus.core.config.CirrusConfig;
 import dev.cirrus.core.theme.CirrusTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -17,7 +17,7 @@ import java.util.function.Supplier;
 
 /**
  * Wardrobe: Maple's own cosmetics page. It is separate from the game's skin settings, which stay in Minecraft's own Options menu; nothing
- * here reads or writes them. The preview shows your skin as the game loaded it, with the cape you pick from the capes your accounts
+ * here reads or writes them. The preview is the game's own 3D skin model (drag to turn it) with your skin as the game loaded it, with the cape you pick from the capes your accounts
  * already have (your Minecraft cape and, if the lookup is on, your OptiFine cape).
  * <p>
  * Maple cosmetics themselves are empty by design until the Maple platform is linked: nothing is shown as owned, bought or equipped
@@ -38,10 +38,6 @@ public final class WardrobeScreen extends CirrusScreen {
     private static int category;
     private static CapeSource picked;                  // null = automatic: the Minecraft cape, else the OptiFine one
     private final Supplier<PlayerSkin> skin;
-    private final Anim.Clock clock = new Anim.Clock();
-    private boolean showBack;
-    private float angle;                       // 0 = front, PI = back; the sprite is squeezed sideways between the two to look like a turn
-    private double dragged;
     private int px, py, pw, ph, sceneX, sceneY, sceneW, sceneH;
 
     public WardrobeScreen(Screen parent) {
@@ -61,9 +57,14 @@ public final class WardrobeScreen extends CirrusScreen {
         int pad = compact() ? 8 : 12;
         int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
         sceneX = px + pad; sceneY = py + pad + 16; sceneW = leftW - pad; sceneH = ph - pad * 2 - 16 - 24;
-        // under the scene: turn around + where it is set
+        // the game's own 3D skin model, drawn in the scene (drag to turn it)
+        Minecraft mc0 = Minecraft.getInstance();
+        PlayerSkinWidget model = new PlayerSkinWidget(sceneW, sceneH, mc0.getEntityModels(), skin);
+        model.setPosition(sceneX, sceneY);
+        addRenderableWidget(model);
+        // under the scene: back to the front view, and the backdrop
         int by = sceneY + sceneH + 4;
-        addRenderableWidget(CirrusButton.of(sceneX, by, sceneW / 2 - 2, 20, Component.literal("Turn"), b -> showBack = !showBack));
+        addRenderableWidget(CirrusButton.of(sceneX, by, sceneW / 2 - 2, 20, Component.literal("Reset view"), b -> rebuildWidgets()));
         addRenderableWidget(CirrusButton.of(sceneX + sceneW / 2 + 2, by, sceneW - sceneW / 2 - 2, 20, Component.literal(scene.label), b -> {
             scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length];
             rebuildWidgets();
@@ -139,19 +140,6 @@ public final class WardrobeScreen extends CirrusScreen {
 
     private int noteX, noteY, noteW;
 
-    /** Turns the character around (used by the in-game screenshot test). */
-    public void turnForTest() { showBack = true; }
-
-    @Override protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
-        if (event.x() >= sceneX && event.x() <= sceneX + sceneW && event.y() >= sceneY && event.y() <= sceneY + sceneH) {
-            dragged += dx;
-            if (Math.abs(dragged) > 28) { showBack = !showBack; dragged = 0; }
-            return true;
-        }
-        return super.onMouseDragged(event, dx, dy);
-    }
-
-    @Override protected boolean onMouseReleased(net.minecraft.client.input.MouseButtonEvent event) { dragged = 0; return super.onMouseReleased(event); }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, CirrusTheme t) {
         CirrusUi.panel(g, px, py, pw, ph, 14, t);
@@ -166,16 +154,10 @@ public final class WardrobeScreen extends CirrusScreen {
 
         // the scene behind the character
         Scene sc = scene;
-        int strips = Math.max(2, Math.min(24, sceneH / 6));
-        for (int i = 0; i < strips; i++) {
-            int y0 = sceneY + sceneH * i / strips, y1 = sceneY + sceneH * (i + 1) / strips;
-            canvas.fill(sceneX, y0, sceneX + sceneW, y1, Gfx.mix(sc.top, sc.bottom, i / (float) (strips - 1)));
-        }
+        g.fillGradient(sceneX, sceneY, sceneX + sceneW, sceneY + sceneH, sc.top, sc.bottom);
         Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 4, 0.5f, t.border);
 
-        float dt = clock.tick();
-        angle = Anim.approach(angle, showBack ? (float) Math.PI : 0f, dt, 9f);
-        drawCharacter(g);
+        drawCapeThumb(g, t);
 
         int bottom = py + ph - pad;
         if (category == 0) {
@@ -219,67 +201,22 @@ public final class WardrobeScreen extends CirrusScreen {
         }
     }
 
-    /** The character, from the skin's own texture: head, body, arms and legs with their outer layers, front or back. */
-    private void drawCharacter(GuiGraphics g) {
+    /** A flat look at the chosen cape (its back panel) in the corner of the scene: the game's skin widget draws the body but not capes. */
+    private void drawCapeThumb(GuiGraphics g, CirrusTheme t) {
+        CapeSource source = effective();
+        if (source == null) return;
         PlayerSkin s = skin.get();
-        if (s == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        Identifier tex = s.body().texturePath();
-        boolean slim = s.model().toString().toLowerCase(java.util.Locale.ROOT).contains("slim");
-        var cape = s.cape();
-        int u = Math.max(1, Math.min((sceneH - 20) / 32, (sceneW - 8) / 20));   // GUI units per skin pixel
-        int cx = sceneX + sceneW / 2, top = sceneY + Math.max(6, (sceneH - 32 * u) / 2 - 4);
-        float cos = (float) Math.cos(angle);
-        boolean back = cos < 0;
-        float squeeze = Math.max(0.06f, Math.abs(cos));
-
-        var floor = McCanvas.of(g);
-        floor.fill(cx - 9 * u, top + 32 * u + 1, cx + 9 * u, top + 32 * u + 3, 0x55000000);
-
-        var pose = g.pose();
-        pose.pushMatrix();
-        pose.translate(cx, 0f);
-        pose.scale(squeeze, 1f);
-        pose.translate(-cx, 0f);
-
-        int aw = slim ? 3 : 4;
-        CapeSource capeSource = effective();
-        boolean showCape = capeSource != null;
-
-        // legs (the character's right leg is on the viewer's left from the front, on the right from the back)
-        int legY = top + 20 * u;
-        part(g, tex, cx - 4 * u, legY, 4, 12, u, back ? 12 : 4, 20, back ? 12 : 4, 36);
-        part(g, tex, cx, legY, 4, 12, u, back ? 28 : 20, 52, back ? 12 : 4, 52);
-        // body
-        part(g, tex, cx - 4 * u, top + 8 * u, 8, 12, u, back ? 32 : 20, 20, back ? 32 : 20, 36);
-        if (back && showCape) {
-            Identifier capeTex; int tw, th;
-            if (capeSource == CapeSource.MINECRAFT) { capeTex = cape.texturePath(); tw = 64; th = 32; }
-            else { capeTex = OptifineCapes.texture(); tw = OptifineCapes.width(); th = OptifineCapes.height(); }
-            // the cape's back panel is the 10x16 rectangle one pixel in from the top left of a 64x32 sheet (OptiFine's 46x22 sheets use the same corner); high-resolution sheets scale it
-            int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
-            Gfx.region(g, capeTex, cx - 5 * u, top + 8 * u, 10 * u, 16 * u, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
-        }
-        // arms
-        int armY = top + 8 * u;
-        int rightU = back ? (slim ? 51 : 52) : 44, rightOver = back ? (slim ? 51 : 52) : 44;
-        int leftU = back ? (slim ? 43 : 44) : 36, leftV = 52, leftOver = back ? (slim ? 59 : 60) : 52;
-        int viewerLeftX = cx - 4 * u - aw * u, viewerRightX = cx + 4 * u;
-        if (!back) {
-            part(g, tex, viewerLeftX, armY, aw, 12, u, rightU, 20, rightOver, 36);
-            part(g, tex, viewerRightX, armY, aw, 12, u, leftU, leftV, leftOver, 52);
-        } else {
-            part(g, tex, viewerLeftX, armY, aw, 12, u, leftU, leftV, leftOver, 52);
-            part(g, tex, viewerRightX, armY, aw, 12, u, rightU, 20, rightOver, 36);
-        }
-        // head
-        part(g, tex, cx - 4 * u, top, 8, 8, u, back ? 24 : 8, 8, back ? 56 : 40, 8);
-        pose.popMatrix();
-    }
-
-    /** One body part: the base layer from (u,v), then the outer layer from (ou,ov) unless ou is -1. Sizes are in skin pixels. */
-    private static void part(GuiGraphics g, Identifier tex, int x, int y, int w, int h, int scale, int u, int v, int ou, int ov) {
-        Gfx.region(g, tex, x, y, w * scale, h * scale, u, v, w, h, 64, 64, 0xFFFFFFFF);
-        if (ou >= 0) Gfx.region(g, tex, x, y, w * scale, h * scale, ou, ov, w, h, 64, 64, 0xFFFFFFFF);
+        Identifier capeTex; int tw, th;
+        if (source == CapeSource.MINECRAFT) {
+            if (s == null || s.cape() == null) return;
+            capeTex = s.cape().texturePath(); tw = 64; th = 32;
+        } else { capeTex = OptifineCapes.texture(); tw = OptifineCapes.width(); th = OptifineCapes.height(); }
+        // the cape's back panel is the 10x16 rectangle one pixel in from the top left of a 64x32 sheet (OptiFine's 46x22 sheets use the same corner); high-resolution sheets scale it
+        int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
+        int u = Math.max(1, Math.min(3, (sceneH - 30) / 40));
+        int x = sceneX + sceneW - 10 * u - 6, y = sceneY + 6;
+        Gfx.fillRound(g, x - 3, y - 3, 10 * u + 6, 16 * u + 16, 4, 0x66000000);
+        Gfx.region(g, capeTex, x, y, 10 * u, 16 * u, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
+        CirrusUi.centeredSmall(g, font, "Cape", x + 5 * u, y + 16 * u + 3, t.muted);
     }
 }
