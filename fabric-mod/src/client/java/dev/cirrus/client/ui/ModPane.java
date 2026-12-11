@@ -104,15 +104,18 @@ public final class ModPane {
         int pad = 8, cy = y + pad;
         if (backBtn != null) {
             boolean hover = backBtn.contains(mx, my);
-            Glyphs.draw(g, Icons.BACK, backBtn.x(), backBtn.y() + 2, 12, hover ? 0xFFFFFFFF : t.muted);
-            CirrusUi.smallText(g, font, "Back", backBtn.x() + 16, backBtn.y() + 3, hover ? 0xFFFFFFFF : t.muted, false);
+            Gfx.fillRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, hover ? t.cardHover : t.cardFill);
+            Gfx.strokeRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
+            Glyphs.draw(g, Icons.BACK, backBtn.x() + 5, backBtn.y() + 2, 12, hover ? 0xFFFFFFFF : t.muted);
+            CirrusUi.smallText(g, font, "Back", backBtn.x() + 20, backBtn.y() + 4, hover ? 0xFFFFFFFF : t.muted, false);
             cy += 22;
         }
         // header
         ModTile.draw(g, mod, on, x + pad, cy, 24);
         CirrusUi.text(g, font, CirrusUi.fitBody(font, mod.name(), w - pad * 2 - 30), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
-        String sub = mod.category().label + (mod.available() ? (on ? " · On" : " · Off") : " · " + mod.statusLabel());
-        CirrusUi.smallText(g, font, sub, x + pad + 30, cy + 14, t.muted, false);
+        String sub = mod.category().label + (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel());
+        int subColor = mod.available() && on ? t.accentLight : t.muted;
+        CirrusUi.smallText(g, font, sub, x + pad + 30, cy + 14, subColor, false);
         cy += 28;
         for (String line : descLines) { CirrusUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
         for (String line : noteLines) { CirrusUi.smallText(g, font, line, x + pad, cy + 2, 0xFF8C8C8C, false); cy += 10; }
@@ -122,13 +125,21 @@ public final class ModPane {
         }
         if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());
         if (enabledRow != null) {
-            CirrusUi.text(g, font, "Enabled", enabledRow.x() + 2, enabledRow.y() + (ROW - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
-            CirrusUi.toggle(g, enabledRow.right() - 28, enabledRow.y() + (ROW - 12) / 2, on, progress, t);
+            boolean rowHover = enabledRow.contains(mx, my);
+            CirrusUi.elevatedCard(g, enabledRow.x(), enabledRow.y(), enabledRow.w(), enabledRow.h(), 6,
+                rowHover ? t.cardHover : t.cardFill,
+                on ? Gfx.withAlpha(t.accent, 0x70) : t.border,
+                on ? t.accent : 0);
+            CirrusUi.text(g, font, "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
+            CirrusUi.toggle(g, enabledRow.right() - 30, enabledRow.y() + (ROW - 12) / 2, on, progress, t);
         }
         if (keyRow != null) {
-            CirrusUi.text(g, font, "Toggle key", keyRow.x() + 2, keyRow.y() + (ROW - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
+            Gfx.fillRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, t.cardFill);
+            Gfx.strokeRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, 0.5f, listening ? t.accentLight : t.border);
+            CirrusUi.text(g, font, "Toggle key", keyRow.x() + 8, keyRow.y() + (ROW - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
             boolean hover = keyBtn.contains(mx, my);
-            Gfx.fillRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, listening ? t.accentDark : (hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE));
+            Gfx.fillRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, listening ? t.accentDark : (hover ? t.cardHover : Look.FIELD));
+            Gfx.strokeRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, 0.5f, listening ? t.accentLight : t.border);
             String label = listening ? "Press a key" : ModKeys.label(mod.id());
             CirrusUi.centeredSmall(g, font, CirrusUi.fitSmall(font, label, keyBtn.w() - 8), keyBtn.x() + keyBtn.w() / 2, keyBtn.y() + (keyBtn.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF);
         }
@@ -136,14 +147,17 @@ public final class ModPane {
             if (twoCol) McCanvas.of(g).fill(dividerX, y + pad, dividerX + 1, y + h - pad, t.border);
             settings.render(g, mx, my, t, focused);
         }
-        if (resetBtn != null) button(g, font, resetBtn, "Reset settings", mx, my, t);
-        if (editBtn != null) button(g, font, editBtn, "Edit position", mx, my, t);
+        if (resetBtn != null) button(g, font, resetBtn, "Reset settings", mx, my, t, false);
+        if (editBtn != null) button(g, font, editBtn, "Edit position", mx, my, t, true);
     }
 
-    private static void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int mx, int my, CirrusTheme t) {
+    private static void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int mx, int my, CirrusTheme t, boolean highlight) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        CirrusUi.centered(g, font, CirrusUi.fitBody(font, label, r.w() - 8), r.x() + r.w() / 2, r.y() + (r.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF);
+        int fill = highlight ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, highlight ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border);
+        int fg = highlight ? dev.cirrus.core.render.Colors.onColor(t.accent) : 0xFFFFFFFF;
+        CirrusUi.centered(g, font, CirrusUi.fitBody(font, label, r.w() - 8), r.x() + r.w() / 2, r.y() + (r.h() - CirrusUi.LINE) / 2, fg);
     }
 
     /** Help text for whatever is under the pointer, or null. */

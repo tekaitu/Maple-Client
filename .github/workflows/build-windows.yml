@@ -109,6 +109,32 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Build the standalone Windows installer (Maple Client Setup.exe)
+        working-directory: src-tauri
+        env:
+          MAPLE_INSTALLER_PAYLOAD: ${{ github.workspace }}/dist-exe/Maple Client.exe
+        run: cargo build --release --bin maple-installer
+
+      - name: Verify and package the standalone installer executable
+        shell: pwsh
+        run: |
+          $setup = "src-tauri/target/release/maple-installer.exe"
+          if (-not (Test-Path $setup)) { throw "Expected installer executable not found: $setup" }
+          $item = Get-Item $setup
+          if ($item.Length -le 0) { throw "Installer executable is empty: $setup" }
+          "{0}  ({1:N2} MB)" -f $item.FullName, ($item.Length / 1MB)
+          "SHA256: " + (Get-FileHash $setup -Algorithm SHA256).Hash
+          New-Item -ItemType Directory -Force -Path dist-exe | Out-Null
+          Copy-Item $setup "dist-exe/Maple Client Setup.exe"
+
+      - name: Upload the standalone Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MapleClient-windows-setup
+          path: dist-exe/Maple Client Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
       # Lets the generated lockfiles be reviewed and committed for reproducible builds.
       - name: Upload generated lockfiles
         uses: actions/upload-artifact@v4

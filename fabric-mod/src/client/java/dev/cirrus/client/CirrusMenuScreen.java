@@ -262,6 +262,11 @@ public final class CirrusMenuScreen extends CirrusScreen {
         tooltip = null;
         var w = layout.window;
         CirrusUi.panel(g, w.x(), w.y(), w.w(), w.h(), 12, t);
+        // Header strip band across top bar
+        Gfx.fillRound(g, w.x() + 1, w.y() + 1, w.w() - 2, layout.topBar.bottom() - w.y() - 1, 11, t.headerFill);
+        // Subtle recessed sidebar backing
+        var sb = layout.sidebar;
+        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom() + 1, sb.right(), w.bottom() - 1, Gfx.withAlpha(t.headerFill, 0x60));
         drawTopBar(g, mx, my, t);
         McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom(), w.right() - 1, layout.topBar.bottom() + 1, t.border);
         drawSidebar(g, mx, my, t);
@@ -280,7 +285,7 @@ public final class CirrusMenuScreen extends CirrusScreen {
             drawGrid(g, mx, my, dt, t);
         }
         boolean gripHover = layout.grip.contains(mx, my) || resizing;
-        Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? WHITE : 0xFF5A5A5A);
+        Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? t.accentLight : 0xFF5A5A5A);
         if (gripHover && tooltip == null) tooltip = "Drag to resize the window. Double-click to reset.";
     }
 
@@ -294,7 +299,8 @@ public final class CirrusMenuScreen extends CirrusScreen {
 
     private void iconButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, int mx, int my, CirrusTheme t, String tip) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? t.cardHover : t.cardFill);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x90) : t.border);
         Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, hover ? WHITE : 0xFFE6E6E6);
         if (hover) tooltip = tip;
     }
@@ -302,36 +308,38 @@ public final class CirrusMenuScreen extends CirrusScreen {
     private void drawHeader(GuiGraphics g, int mx, int my, CirrusTheme t) {
         var s = layout.search;
         boolean focus = search != null && search.isFocused();
-        CirrusUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, dev.cirrus.client.ui.Look.FIELD, focus ? Gfx.withAlpha(t.accent, 0xB0) : 0);
-        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? WHITE : t.muted);
+        CirrusUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, focus ? dev.cirrus.client.ui.Look.FIELD_HOVER : dev.cirrus.client.ui.Look.FIELD, focus ? Gfx.withAlpha(t.accentLight, 0xCC) : t.border);
+        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? t.accentLight : t.muted);
         if (searching()) {
             boolean hover = clearRect().contains(mx, my);
             Glyphs.draw(g, Icons.CLOSE, clearRect().x() + 2, clearRect().y() + 2, 8, hover ? WHITE : t.muted);
         }
         String active = profiles.activeName();
         String pl = layout.profileLabel ? "Profile: " + (active.isEmpty() ? "None" : CirrusUi.fitSmall(font, active, 54)) : null;
-        headerButton(g, layout.profileButton, Icons.BOX, pl, mx, my, t, "Profiles: switch between saved setups, or save the current one.");
+        headerButton(g, layout.profileButton, Icons.BOX, pl, mx, my, t, "Profiles: switch between saved setups, or save the current one.", profileMenu);
         if (layout.profileLabel) {
             var pb = layout.profileButton;
             var pose = g.pose();
             pose.pushMatrix();
             pose.translate(pb.right() - 11, pb.y() + pb.h() / 2f);
             pose.rotate((float) (Math.PI / 2));
-            Glyphs.draw(g, Icons.CHEVRON, -4, -4, 8, profileMenu ? WHITE : 0xFFB0B0B0);
+            Glyphs.draw(g, Icons.CHEVRON, -4, -4, 8, profileMenu ? t.accentLight : 0xFFB0B0B0);
             pose.popMatrix();
         }
-        headerButton(g, layout.shareButton, Icons.EXTERNAL, null, mx, my, t, "Share: copy a code with all your module settings. A friend pastes it under Profiles > Import.");
-        headerButton(g, layout.hudButton, Icons.HUD, layout.hudLabel ? "Edit HUD" : null, mx, my, t, "Edit HUD: move and resize your HUD on screen.");
+        headerButton(g, layout.shareButton, Icons.EXTERNAL, null, mx, my, t, "Share: copy a code with all your module settings. A friend pastes it under Profiles > Import.", false);
+        headerButton(g, layout.hudButton, Icons.HUD, layout.hudLabel ? "Edit HUD" : null, mx, my, t, "Edit HUD: move and resize your HUD on screen.", false);
     }
 
     private ClickGuiLayout.Rect clearRect() { var s = layout.search; return new ClickGuiLayout.Rect(s.right() - 14, s.y() + (s.h() - 12) / 2, 12, 12); }
 
-    private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, CirrusTheme t, String tip) {
+    private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, CirrusTheme t, String tip, boolean activeState) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, WHITE);
+        int fill = activeState ? Gfx.mix(t.cardHover, t.accentGlow, 0.5f) : (hover ? t.cardHover : t.cardFill);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, activeState || hover ? Gfx.withAlpha(t.accent, activeState ? 0xA0 : 0x70) : t.border);
+        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, activeState ? t.accentLight : WHITE);
         else {
-            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 14) / 2, 14, WHITE);
+            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 14) / 2, 14, activeState ? t.accentLight : WHITE);
             CirrusUi.smallText(g, font, label, r.x() + 24, r.y() + (r.h() - CirrusUi.LINE) / 2, WHITE, false);
         }
         if (hover) tooltip = tip;
@@ -348,16 +356,20 @@ public final class CirrusMenuScreen extends CirrusScreen {
             if (i == 2 || i == 4) McCanvas.of(g).fill(sb.x() + 10, y - 5, sb.right() - 10, y - 4, t.border);
             int x = sb.x() + 6, w = sb.w() - 12;
             boolean on = sideSelected(s), hover = mx >= x && mx < x + w && my >= y && my < y + ih && sb.contains(mx, my);
-            if (on || hover) Gfx.fillRound(g, x, y, w, ih, 6, on ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
-            if (on) Gfx.fillRound(g, x, y + 5, 2, ih - 10, 1, t.accent);
+            if (on) {
+                CirrusUi.elevatedCard(g, x, y, w, ih, 6, t.cardHover, Gfx.withAlpha(t.accent, 0x70), t.accentLight);
+            } else if (hover) {
+                Gfx.fillRound(g, x, y, w, ih, 6, t.cardFill);
+                Gfx.strokeRound(g, x, y, w, ih, 6, 0.5f, t.border);
+            }
             int fg = on || hover ? WHITE : t.muted;
             if (layout.rail) {
-                Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? t.accent : fg);
+                Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? t.accentLight : fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
-                Glyphs.draw(g, s.glyph(), x + 6, y + (ih - 14) / 2, 14, on ? t.accent : fg);
-                CirrusUi.smallText(g, font, s.label(), x + 25, y + (ih - CirrusUi.LINE) / 2, fg, false);
-                if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, GRAY);
+                Glyphs.draw(g, s.glyph(), x + 7, y + (ih - 14) / 2, 14, on ? t.accentLight : fg);
+                CirrusUi.smallText(g, font, s.label(), x + 26, y + (ih - CirrusUi.LINE) / 2, fg, false);
+                if (s.count() >= 0) CirrusUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - CirrusUi.LINE) / 2, on ? t.accentLight : GRAY);
             }
         }
         McCanvas.of(g).popClip();
@@ -372,9 +384,11 @@ public final class CirrusMenuScreen extends CirrusScreen {
             int h = c.mod() == null ? headerH() : rowH();
             if (y + h < l.y() || y > l.bottom()) continue;
             if (c.mod() == null) {
-                int tw = CirrusUi.smallWidth(font, c.header());
-                CirrusUi.smallText(g, font, c.header(), l.x() + 2, y + 4, WHITE, false);
-                McCanvas.of(g).fill(l.x() + 2 + tw + 8, y + 8, l.x() + (cw + GAP) * layout.columns - GAP, y + 9, 0xFF2A2A2A);
+                String hdr = c.header().toUpperCase(Locale.ROOT);
+                Gfx.fillRound(g, l.x() + 1, y + 4, 2, 8, 1, t.accent);
+                int tw = CirrusUi.smallWidth(font, hdr);
+                CirrusUi.smallText(g, font, hdr, l.x() + 7, y + 4, t.muted, false);
+                McCanvas.of(g).fill(l.x() + 7 + tw + 8, y + 8, l.x() + (cw + GAP) * layout.columns - GAP, y + 9, t.border);
             } else drawRow(g, c.mod(), cellX(c), y, cw, mx, my, dt, t);
         }
         McCanvas.of(g).popClip();
@@ -394,10 +408,12 @@ public final class CirrusMenuScreen extends CirrusScreen {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h && layout.list.contains(mx, my);
         float prog = Anim.approach(switches.getOrDefault(m.id(), on ? 1f : 0f), on ? 1f : 0f, dt, 14f);
         switches.put(m.id(), prog);
-        Gfx.fillRound(g, x, y, w, h, 8, sel || hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
+        int bg = sel || hover ? (on ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : t.cardHover) : (on ? Gfx.mix(t.cardFill, t.accentGlow, 0.22f) : t.cardFill);
+        int borderCol = sel ? t.accentLight : (on ? Gfx.withAlpha(t.accent, hover ? 0xA0 : 0x58) : (hover ? Gfx.scaleAlpha(t.border, 1.3f) : t.border));
+        CirrusUi.elevatedCard(g, x, y, w, h, 8, bg, borderCol, on && avail ? t.accent : 0);
         int tile = h >= 34 ? 22 : 18;
-        ModTile.draw(g, m, on, x + 6, y + (h - tile) / 2, tile);
-        int tx = x + 6 + tile + 8;
+        ModTile.draw(g, m, on, x + 7, y + (h - tile) / 2, tile);
+        int tx = x + 7 + tile + 8;
         int toggleX = toggleX(m, x, w), starX = toggleX - 8 - 12;
         int textW = starX - 6 - tx;
         boolean twoLine = layout.columns == 1;
@@ -406,11 +422,12 @@ public final class CirrusMenuScreen extends CirrusScreen {
         if (twoLine) CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, m.description(), textW), tx, h >= 34 ? y + 18 : y + 15, avail ? t.muted : 0xFF6E6E6E, false);
         boolean fav = m.favorite(cfg);
         boolean starHover = hover && mx >= starX - 2 && mx < starX + 14;
-        if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? t.accent : (starHover ? WHITE : 0xFF5A5A5A));
+        if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? t.accentLight : (starHover ? WHITE : 0xFF5A5A5A));
         if (avail) CirrusUi.toggle(g, toggleX, y + (h - 12) / 2, on, prog, t);
         else {
             int tw = CirrusUi.smallWidth(font, m.statusLabel()) + 12;
-            Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, 0xFF4A4A4A);
+            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, Gfx.withAlpha(0xFF000000, 0x35));
+            Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, t.border);
             CirrusUi.smallText(g, font, m.statusLabel(), toggleX + 6, y + (h - CirrusUi.LINE) / 2, GRAY, false);
         }
         if (hover) {

@@ -53,6 +53,11 @@ import type {
   UpdateCheck,
   UploadOutcome,
   VersionEntry,
+  DirectoryValidation,
+  InstallerInspection,
+  InstallerOptions,
+  InstallerProgress,
+  InstallerOutcome,
 } from "./types";
 import { defaultSkinForModel } from "../core/defaultSkins";
 import { rankModHitsByQuery } from "../core/mods";
@@ -202,6 +207,8 @@ const gameProgressListeners = new Set<(p: GameProgress) => void>();
 const gameExitListeners = new Set<(e: GameExit) => void>();
 const gameServerListeners = new Set<(server: string | null) => void>();
 const authCodeListeners = new Set<(info: DeviceCodeInfo) => void>();
+const installerProgressListeners = new Set<(p: InstallerProgress) => void>();
+let installerCancelled = false;
 
 let javaInstallCancelled = false;
 let gameInstallCancelled = false;
@@ -1764,4 +1771,132 @@ export const webFallback = {
   mapleTransactions: async (): Promise<MapleShardTransaction[]> => [],
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+
+  validateDirectory: async (path: string): Promise<DirectoryValidation> => {
+    const trimmed = path.trim();
+    if (!trimmed) {
+      return {
+        valid: false,
+        normalizedPath: "",
+        exists: false,
+        writable: false,
+        availableBytes: null,
+        message: "Choose a folder path.",
+      };
+    }
+    const lower = trimmed.toLowerCase();
+    const isAbs = /^[a-z]:[\\/]/i.test(trimmed) || trimmed.startsWith("/");
+    if (!isAbs) {
+      return {
+        valid: false,
+        normalizedPath: trimmed,
+        exists: false,
+        writable: false,
+        availableBytes: null,
+        message: "Enter a full folder path (for example, C:\\Users\\You\\AppData\\Local\\Maple Client).",
+      };
+    }
+    if (lower === "c:\\windows" || lower.startsWith("c:\\windows\\") || lower === "/usr" || lower === "/bin") {
+      return {
+        valid: false,
+        normalizedPath: trimmed,
+        exists: true,
+        writable: false,
+        availableBytes: null,
+        message: "System folders cannot be selected. Choose a user or custom folder instead.",
+      };
+    }
+    return {
+      valid: true,
+      normalizedPath: trimmed,
+      exists: trimmed === DEFAULT_GAME_DIR,
+      writable: true,
+      availableBytes: 96 * 1024 * 1024 * 1024,
+      message: null,
+    };
+  },
+
+  installerInspect: async (targetDir?: string | null): Promise<InstallerInspection> => {
+    const defaultDir = "C:\\Users\\Player\\AppData\\Local\\Maple Client";
+    const chosen = targetDir?.trim() || defaultDir;
+    const validation = await webFallback.validateDirectory(chosen);
+    return {
+      appName: "Maple Client",
+      version: "0.4.0",
+      defaultDir,
+      targetDir: validation.normalizedPath || chosen,
+      requiredBytes: 64 * 1024 * 1024,
+      availableBytes: validation.availableBytes,
+      existingInstall: false,
+      existingVersion: null,
+      executableName: "Maple Client.exe",
+      payloadSource: "embedded",
+      validation,
+    };
+  },
+
+  installerRun: async (options: InstallerOptions): Promise<InstallerOutcome> => {
+    installerCancelled = false;
+    const validation = await webFallback.validateDirectory(options.installDir);
+    if (!validation.valid) {
+      return {
+        status: "failed",
+        message: validation.message ?? "Selected installation folder is not valid.",
+        installDir: null,
+        executablePath: null,
+        sha256: null,
+        upgraded: false,
+        desktopShortcut: false,
+        startMenuShortcut: false,
+      };
+    }
+    const total = 64 * 1024 * 1024;
+    const steps: InstallerProgress[] = [
+      { stage: "validating", message: "Checking installation folder and disk space...", bytesWritten: 0, totalBytes: total, percent: 8 },
+      { stage: "copying", message: "Writing Maple Client application files...", bytesWritten: total * 0.45, totalBytes: total, percent: 45 },
+      { stage: "verifying", message: "Verifying checksum and finalizing executable...", bytesWritten: total, totalBytes: total, percent: 86 },
+      { stage: "shortcuts", message: "Creating requested shortcuts...", bytesWritten: total, totalBytes: total, percent: 95 },
+      { stage: "complete", message: "Maple Client installed and verified.", bytesWritten: total, totalBytes: total, percent: 100 },
+    ];
+    for (const step of steps) {
+      if (installerCancelled) {
+        return {
+          status: "cancelled",
+          message: "Installation was cancelled. No partial files were left behind.",
+          installDir: null,
+          executablePath: null,
+          sha256: null,
+          upgraded: false,
+          desktopShortcut: false,
+          startMenuShortcut: false,
+        };
+      }
+      installerProgressListeners.forEach((cb) => cb(step));
+      await new Promise((r) => setTimeout(r, 110));
+    }
+    return {
+      status: "installed",
+      message: null,
+      installDir: validation.normalizedPath,
+      executablePath: `${validation.normalizedPath}\\Maple Client.exe`,
+      sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      upgraded: false,
+      desktopShortcut: options.createDesktopShortcut,
+      startMenuShortcut: options.createStartMenuShortcut,
+    };
+  },
+
+  installerCancel: async (): Promise<boolean> => {
+    installerCancelled = true;
+    return true;
+  },
+
+  installerLaunch: async (_executablePath: string): Promise<void> => {},
+
+  onInstallerProgress: async (handler: (p: InstallerProgress) => void): Promise<() => void> => {
+    installerProgressListeners.add(handler);
+    return () => {
+      installerProgressListeners.delete(handler);
+    };
+  },
 };

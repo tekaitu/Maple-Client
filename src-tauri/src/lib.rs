@@ -7,6 +7,7 @@ pub mod cirrus_mod;
 pub mod crashlog;
 pub mod discord;
 pub mod game;
+pub mod installer;
 pub mod instance;
 pub mod java;
 pub mod maple_auth;
@@ -81,6 +82,10 @@ struct GameState {
 /// Cancel flag of the installation that is running right now, if any.
 #[derive(Default)]
 struct InstallState(Mutex<Option<Arc<AtomicBool>>>);
+
+/// Cancel flag for standalone installer operations.
+#[derive(Default)]
+pub struct InstallerState(pub Mutex<Option<Arc<AtomicBool>>>);
 
 pub const TARGET_MINECRAFT: &str = "1.21.11";
 
@@ -829,6 +834,70 @@ async fn reset_settings(app: AppHandle) -> Result<SettingsState, String> {
         message: None,
     };
     build_state(&app, loaded, total)
+}
+
+#[tauri::command]
+async fn validate_directory(path: String) -> Result<installer::DirectoryValidation, String> {
+    tauri::async_runtime::spawn_blocking(move || installer::validate_directory_path(&path))
+        .await
+        .map_err(|e| format!("Directory validation failed: {e}"))
+}
+
+#[tauri::command]
+async fn installer_inspect(target_dir: Option<String>) -> Result<installer::InstallerInspection, String> {
+    tauri::async_runtime::spawn_blocking(move || installer::inspect_install(target_dir.as_deref()))
+        .await
+        .map_err(|e| format!("Installer inspection failed: {e}"))
+}
+
+#[tauri::command]
+async fn installer_run(
+    app: AppHandle,
+    state: State<'_, InstallerState>,
+    options: installer::InstallerOptions,
+) -> Result<installer::InstallerOutcome, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut slot = state
+            .0
+            .lock()
+            .map_err(|_| "Installer state is unavailable.".to_string())?;
+        if slot.is_some() {
+            return Err("An installation is already in progress.".to_string());
+        }
+        *slot = Some(cancel.clone());
+    }
+    let handle = app.clone();
+    let flag = cancel.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        installer::run_install_with_payload(Some(&handle), &options, &flag, None)
+    })
+    .await;
+    if let Ok(mut slot) = state.0.lock() {
+        *slot = None;
+    }
+    result.map_err(|e| format!("Installer worker stopped unexpectedly: {e}"))
+}
+
+#[tauri::command]
+fn installer_cancel(state: State<'_, InstallerState>) -> bool {
+    match state.0.lock() {
+        Ok(slot) => match slot.as_ref() {
+            Some(flag) => {
+                flag.store(true, Ordering::SeqCst);
+                true
+            }
+            None => false,
+        },
+        Err(_) => false,
+    }
+}
+
+#[tauri::command]
+async fn installer_launch(executable_path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || installer::launch_installed_binary(&executable_path))
+        .await
+        .map_err(|e| format!("Could not launch Maple Client: {e}"))?
 }
 
 
@@ -2823,6 +2892,7 @@ async fn maple_sync_settings(
 pub fn run() {
     tauri::Builder::default()
         .manage(InstallState::default())
+        .manage(InstallerState::default())
         .manage(AuthState::default())
         .manage(maple_auth::MapleAuthState::default())
         .manage(bridge::BridgeState::default())
@@ -2998,6 +3068,11 @@ pub fn run() {
             load_settings,
             save_settings,
             reset_settings,
+            validate_directory,
+            installer_inspect,
+            installer_run,
+            installer_cancel,
+            installer_launch,
             game_status,
             list_instances,
             list_instance_views,

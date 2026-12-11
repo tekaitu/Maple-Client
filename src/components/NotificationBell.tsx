@@ -83,9 +83,8 @@ export function NotificationBell() {
                     top: place.top,
                     right: place.right,
                     maxHeight: place.maxHeight,
-                    zIndex: 300,
                   }
-                : { position: "fixed", top: 76, right: 24, zIndex: 300 }
+                : { position: "fixed", top: 76, right: 24 }
             }
           >
             <div className="bell-head">

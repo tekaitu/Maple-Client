@@ -101,8 +101,9 @@ public final class ModSettingsScreen extends CirrusScreen {
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, CirrusTheme t) {
         CirrusUi.panel(g, px, py, pw, ph, 16, t);
-        CirrusUi.headingText(g, font, mod.name().toUpperCase(java.util.Locale.ROOT), px + 18, py + 16, t.cyan);
-        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, mod.description(), pw - 36), px + 18, py + 32, t.muted, false);
+        Gfx.fillRound(g, px + 1, py + 1, pw - 2, 46, 15, t.headerFill);
+        CirrusUi.headingText(g, font, mod.name().toUpperCase(java.util.Locale.ROOT), px + 18, py + 15, t.accentLight);
+        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, mod.description(), pw - 36), px + 18, py + 31, t.muted, false);
         McCanvas.of(g).fill(px + 18, py + 46, px + pw - 18, py + 47, t.border);
 
         McCanvas.of(g).pushClip(listX - 4, listTop, (listRight + 4) - (listX - 4), (viewBottom()) - (listTop));
@@ -111,7 +112,8 @@ public final class ModSettingsScreen extends CirrusScreen {
             int y = rowTop(i);
             if (y + rowHeight(r) < listTop || y > viewBottom()) continue;
             if (r.setting() == null) {
-                CirrusUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), listX, y + 5, t.cyan, false);
+                Gfx.fillRound(g, listX - 2, y + 4, 2, 8, 1, t.accent);
+                CirrusUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), listX + 4, y + 5, t.accentLight, false);
             } else {
                 drawRow(g, r.setting(), y, i == selected, mx, my, t);
             }
@@ -129,10 +131,11 @@ public final class ModSettingsScreen extends CirrusScreen {
         boolean active = active(s);
         boolean hover = mx >= listX - 4 && mx < listRight + 4 && my >= y && my < y + ROW_H && my >= listTop && my < viewBottom();
         int w = listRight - listX + 8;
-        if (sel || hover) Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, Gfx.scaleAlpha(t.surface, sel ? 1f : 0.6f));
-        if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.cyan);
+        Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, sel || hover ? t.cardHover : t.cardFill);
+        if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.accentLight);
+        else if (hover) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.border);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
-        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - 110), listX + 2, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
+        CirrusUi.text(g, font, CirrusUi.fitBody(font, s.label(), listRight - listX - 110), listX + 4, y + (ROW_H - CirrusUi.LINE) / 2, textColor, false);
         String v = value(s);
         int cy = y + ROW_H / 2;
         switch (s.kind()) {
@@ -143,7 +146,7 @@ public final class ModSettingsScreen extends CirrusScreen {
             }
             case CHOICE -> {
                 int pillW = 92, x = listRight - pillW - 2;
-                Gfx.fillRound(g, x, cy - 9, pillW, 18, 5, active ? t.surface : Gfx.scaleAlpha(t.surface, 0.5f));
+                Gfx.fillRound(g, x, cy - 9, pillW, 18, 5, active ? dev.cirrus.client.ui.Look.FIELD : Gfx.scaleAlpha(t.surface, 0.5f));
                 Gfx.strokeRound(g, x, cy - 9, pillW, 18, 5, 0.5f, t.border);
                 CirrusUi.centered(g, font, CirrusUi.fitBody(font, s.display(v), pillW - 8), x + pillW / 2, cy - CirrusUi.LINE / 2, textColor);
             }
@@ -156,6 +159,7 @@ public final class ModSettingsScreen extends CirrusScreen {
                 double f = s.fraction(v);
                 Gfx.fillRound(g, x, cy - 2, track, 4, 2, active ? Gfx.scaleAlpha(t.border, 0.9f) : Gfx.scaleAlpha(t.border, 0.4f));
                 Gfx.fillRound(g, x, cy - 2, Math.max(3, (float) (track * f)), 4, 2, active ? t.accent : Gfx.scaleAlpha(t.accent, 0.4f));
+                if (active) Gfx.fillRound(g, x + (float) (track * f) - 5, cy - 6, 10, 12, 5, Gfx.withAlpha(t.accent, 75));
                 Gfx.fillRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.4f));
                 CirrusUi.smallText(g, font, s.display(v), listRight - CirrusUi.smallWidth(font, s.display(v)) - 2, cy - 4, textColor, false);
             }

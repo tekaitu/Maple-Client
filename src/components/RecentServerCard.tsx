@@ -6,12 +6,14 @@ import { requiredJava } from "../core/instances";
 import { javaForVersion } from "../core/java";
 import { formatAgo } from "../core/recent";
 import {
+  MAX_RECENT_SERVERS,
   canJoinDirectly,
   cleanServerMotd,
   formatCount,
   parseMinecraftMotd,
   preserveColoredServerMotd,
   readRecentServers,
+  removeRecentServer,
   subscribeRecentServers,
   updateRecentServerMetadata,
   type RecentServerEntry,
@@ -20,21 +22,19 @@ import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { useServerStatus } from "../hooks/useServerStatus";
 import { Button } from "./Button";
-import { PlayArrowIcon, RefreshArrowIcon, ServerIcon } from "./Icons";
+import { PlayArrowIcon, RefreshArrowIcon, ServerIcon, TrashIcon } from "./Icons";
 import type { PageId } from "./Navigation";
 
-function RecentServerActive({
+function RecentServerItem({
   entry,
-  totalCount,
   data,
-  onNavigate,
   onOpenAccount,
+  onRemove,
 }: {
   entry: RecentServerEntry;
-  totalCount: number;
   data: AppData;
-  onNavigate: (page: PageId, section?: string) => void;
   onOpenAccount: () => void;
+  onRemove: () => void;
 }) {
   const playAs = usePlayAs();
   const { state, refresh } = useServerStatus(entry.address);
@@ -202,10 +202,25 @@ function RecentServerActive({
   };
 
   return (
-    <section className="panel recent-server-panel" aria-label="Recent server">
-      <div className="panel-top">
-        <div>
-          <span className="section-kicker">RECENT SERVER</span>
+    <li className="recent-server-item">
+      <div className="recent-server-item-head">
+        <div className="recent-server-thumb" aria-hidden={!activeImage}>
+          {activeImage ? (
+            <img
+              src={activeImage}
+              alt={`${displayName} server icon`}
+              width={52}
+              height={52}
+              onError={() => setFailedImages((prev) => (prev.includes(activeImage) ? prev : [...prev, activeImage]))}
+            />
+          ) : (
+            <span className="recent-server-thumb-fallback" aria-hidden="true">
+              <ServerIcon />
+            </span>
+          )}
+        </div>
+
+        <div className="recent-server-id">
           <div className="recent-server-title-row">
             <h3>{displayName}</h3>
             <span className={`sv-live sv-live-${dotClass} recent-server-status`} role="status" aria-live="polite">
@@ -215,6 +230,7 @@ function RecentServerActive({
           </div>
           {showAddressSub && <span className="mono recent-server-addr">{entry.address}</span>}
         </div>
+
         <div className="recent-server-head-actions">
           <button
             type="button"
@@ -225,74 +241,62 @@ function RecentServerActive({
           >
             <RefreshArrowIcon />
           </button>
-          <button type="button" className="ghost-button" onClick={() => onNavigate("servers")}>
-            {totalCount > 1 ? `All servers (${totalCount})` : "Servers"}
+          <button
+            type="button"
+            className="square-button square-button-danger"
+            aria-label={`Remove ${entry.address} from recent servers`}
+            title="Remove from recent servers"
+            onClick={onRemove}
+          >
+            <TrashIcon />
           </button>
         </div>
       </div>
 
-      <div className="recent-server-body">
-        <div className="recent-server-thumb" aria-hidden={!activeImage}>
-          {activeImage ? (
-            <img
-              src={activeImage}
-              alt={`${displayName} server icon`}
-              width={56}
-              height={56}
-              onError={() => setFailedImages((prev) => (prev.includes(activeImage) ? prev : [...prev, activeImage]))}
-            />
-          ) : (
-            <span className="recent-server-thumb-fallback" aria-hidden="true">
-              <ServerIcon />
-            </span>
-          )}
-        </div>
-
-        <div className="recent-server-copy">
-          <p className="recent-server-motd" title={motdText ?? undefined}>
-            {motdSegments.length > 0
-              ? motdSegments.map((seg, idx) => (
-                  <span
-                    key={idx}
-                    className="recent-server-motd-seg"
-                    data-colored={seg.color ? "true" : undefined}
-                    style={
-                      {
-                        ...(seg.color ? { "--mc-color": seg.color } : {}),
-                        ...(seg.bold ? { fontWeight: 700 } : {}),
-                        ...(seg.italic ? { fontStyle: "italic" } : {}),
-                        ...(seg.underline || seg.strikethrough
-                          ? {
-                              textDecoration: [
-                                seg.underline ? "underline" : "",
-                                seg.strikethrough ? "line-through" : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" "),
-                            }
-                          : {}),
-                      } as CSSProperties
-                    }
-                  >
-                    {seg.text}
-                  </span>
-                ))
-              : motdText ?? (state.phase === "loading" ? "Loading server MOTD…" : "No MOTD available")}
-          </p>
-          <div className="recent-server-foot">
-            <span className="recent-server-meta">{metaParts.join(" · ")}</span>
-            <Button
-              variant="primary"
-              size="sm"
-              loading={joining}
-              loadingLabel="Starting…"
-              icon={<PlayArrowIcon />}
-              aria-label={`Join recent server ${entry.address}`}
-              onClick={handleJoin}
-            >
-              Join
-            </Button>
-          </div>
+      <div className="recent-server-copy">
+        <p className="recent-server-motd" title={motdText ?? undefined}>
+          {motdSegments.length > 0
+            ? motdSegments.map((seg, idx) => (
+                <span
+                  key={idx}
+                  className="recent-server-motd-seg"
+                  data-colored={seg.color ? "true" : undefined}
+                  style={
+                    {
+                      ...(seg.color ? { "--mc-color": seg.color } : {}),
+                      ...(seg.bold ? { fontWeight: 700 } : {}),
+                      ...(seg.italic ? { fontStyle: "italic" } : {}),
+                      ...(seg.underline || seg.strikethrough
+                        ? {
+                            textDecoration: [
+                              seg.underline ? "underline" : "",
+                              seg.strikethrough ? "line-through" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" "),
+                          }
+                        : {}),
+                    } as CSSProperties
+                  }
+                >
+                  {seg.text}
+                </span>
+              ))
+            : motdText ?? (state.phase === "loading" ? "Loading server MOTD…" : "No MOTD available")}
+        </p>
+        <div className="recent-server-foot">
+          <span className="recent-server-meta">{metaParts.join(" · ")}</span>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={joining}
+            loadingLabel="Starting…"
+            icon={<PlayArrowIcon />}
+            aria-label={`Join recent server ${entry.address}`}
+            onClick={handleJoin}
+          >
+            Join
+          </Button>
         </div>
       </div>
 
@@ -301,7 +305,7 @@ function RecentServerActive({
           {notice}
         </p>
       )}
-    </section>
+    </li>
   );
 }
 
@@ -321,19 +325,37 @@ export function RecentServerCard({
     return subscribeRecentServers(() => setRecentServers(readRecentServers()));
   }, []);
 
-  const latest = recentServers[0] ?? null;
+  const visible = recentServers.slice(0, MAX_RECENT_SERVERS);
 
-  if (!latest) {
+  if (visible.length === 0) {
     return null;
   }
 
   return (
-    <RecentServerActive
-      entry={latest}
-      totalCount={recentServers.length}
-      data={data}
-      onNavigate={onNavigate}
-      onOpenAccount={onOpenAccount}
-    />
+    <section className="panel recent-server-panel" aria-label="Recent server">
+      <div className="panel-top recent-server-panel-head">
+        <div>
+          <span className="section-kicker">{visible.length > 1 ? "RECENT SERVERS" : "RECENT SERVER"}</span>
+          <span className="recent-server-count">
+            {visible.length} of {MAX_RECENT_SERVERS} saved
+          </span>
+        </div>
+        <button type="button" className="ghost-button" onClick={() => onNavigate("servers")}>
+          Partnered servers
+        </button>
+      </div>
+
+      <ul className="recent-server-list" aria-label="Latest servers">
+        {visible.map((entry) => (
+          <RecentServerItem
+            key={entry.address}
+            entry={entry}
+            data={data}
+            onOpenAccount={onOpenAccount}
+            onRemove={() => setRecentServers(removeRecentServer(entry.address))}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }

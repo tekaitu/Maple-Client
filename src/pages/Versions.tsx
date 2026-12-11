@@ -432,7 +432,7 @@ export function VersionsPage({
                 const opened = openedFamilies.includes(family.key);
                 const chips = opened ? versions : versions.slice(0, CHIPS_SHOWN);
                 return (
-                  <article key={family.key} className={`vx-card ${active ? "is-active" : ""}`}>
+                  <article key={family.key} className={`vx-card ${active ? "is-active" : ""} ${opened ? "is-opened" : ""}`.trim()}>
                     <button
                       type="button"
                       className="vx-card-main"

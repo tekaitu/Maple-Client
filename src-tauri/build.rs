@@ -24,6 +24,19 @@ fn main() {
             std::fs::write(&out, []).expect("write placeholder");
         }
     }
+
+    println!("cargo:rerun-if-env-changed=MAPLE_INSTALLER_PAYLOAD");
+    let payload_out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("maple-client-payload.exe");
+    let payload_source = std::env::var("MAPLE_INSTALLER_PAYLOAD").ok().map(PathBuf::from);
+    match payload_source {
+        Some(path) if path.is_file() => {
+            println!("cargo:warning=Embedding Maple Client payload for standalone installer: {}", path.display());
+            std::fs::copy(&path, &payload_out).expect("copy installer payload executable");
+        }
+        _ => {
+            std::fs::write(&payload_out, []).expect("write empty installer payload placeholder");
+        }
+    }
     tauri_build::build()
 }
 

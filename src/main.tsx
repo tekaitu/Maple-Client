@@ -8,6 +8,7 @@ import "@fontsource/inter/700.css";
 import "@fontsource-variable/jetbrains-mono";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { InstallerApp } from "./installer/InstallerApp";
 import { initTheme } from "./core/theme";
 import { initWindowFrame } from "./core/windowFrame";
 import "./styles/legacy.css";
@@ -25,14 +26,18 @@ import "./styles/ember.css";
 import "./styles/versions.css";
 import "./styles/obsidian.css";
 import "./styles/front-design.css";
+import "./styles/setup.css";
 
 initTheme();
 initWindowFrame();
 
+const isInstallerMode =
+  typeof window !== "undefined" &&
+  (new URLSearchParams(window.location.search).get("mode") === "installer" ||
+    window.location.hash === "#installer");
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
+    <ErrorBoundary>{isInstallerMode ? <InstallerApp /> : <App />}</ErrorBoundary>
   </React.StrictMode>,
 );

@@ -5,12 +5,11 @@ import { CommandPalette } from "./components/CommandPalette";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
-import { FirstRun } from "./components/FirstRun";
+import { SetupWizard } from "./components/SetupWizard";
 import { GameDialog } from "./components/GameDialog";
 import { FooterBar } from "./components/FooterBar";
 import { Header, Sidebar, type PageId } from "./components/Navigation";
-import { ThemeChooser } from "./components/ThemeChooser";
-import { hasThemeChoice } from "./core/theme";
+import { resetSetupState, shouldAutoOpenSetup } from "./core/setup";
 import { LICENSE_VERSION } from "./content/license";
 import { api } from "./api/client";
 import { useAppData } from "./hooks/useAppData";
@@ -67,24 +66,9 @@ export default function App() {
     });
   };
 
-  // First launch asks for a look; once answered (or saved by an older build) it never asks again.
-  const [themeChosen, setThemeChosen] = useState(() => hasThemeChoice());
-  // ...and then who is playing: a Microsoft account, or a guest with an offline name.
-  const [onboarded, setOnboarded] = useState(() => {
-    try {
-      return window.localStorage.getItem("unlimited.onboarded") === "true";
-    } catch {
-      return true;
-    }
-  });
-  const finishFirstRun = () => {
-    try {
-      window.localStorage.setItem("unlimited.onboarded", "true");
-    } catch {
-      /* it will be asked again next time */
-    }
-    setOnboarded(true);
-  };
+  // First launch runs the unified 7-step Setup Wizard and resumes incomplete runs cleanly.
+  const [setupOpen, setSetupOpen] = useState(() => shouldAutoOpenSetup());
+  const [setupRerun, setSetupRerun] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [accepted, setAccepted] = useState(() => {
@@ -328,6 +312,12 @@ export default function App() {
               section={settingsSection}
               onNavigate={navigate}
               onClose={() => setSettingsOpen(false)}
+              onOpenSetup={() => {
+                resetSetupState();
+                setSetupRerun(true);
+                setSettingsOpen(false);
+                setSetupOpen(true);
+              }}
               discord={{ enabled: discordOn, onToggle: toggleDiscord }}
             />
           </div>
@@ -337,8 +327,26 @@ export default function App() {
       {!accepted && (
         <LicenseDialog mode="gate" onAccept={accept} onDecline={() => void api.quitApp().catch(() => {})} />
       )}
-      {accepted && !themeChosen && <ThemeChooser onChosen={() => setThemeChosen(true)} />}
-      {accepted && themeChosen && !onboarded && <FirstRun account={data.account} onDone={finishFirstRun} />}
+      {accepted && setupOpen && (
+        <SetupWizard
+          data={data}
+          allowDismiss={setupRerun}
+          onDismiss={() => {
+            setSetupOpen(false);
+            setSetupRerun(false);
+          }}
+          onComplete={(destination) => {
+            setSetupOpen(false);
+            setSetupRerun(false);
+            if (destination === "settings") {
+              setSettingsOpen(true);
+            } else {
+              setSettingsOpen(false);
+              setPage("home");
+            }
+          }}
+        />
+      )}
       {accepted && <SignInDialog account={data.account} />}
       {accepted && <GameDialog data={data} onNavigate={navigate} />}
       {accepted && licenseOpen && <LicenseDialog mode="view" onClose={() => setLicenseOpen(false)} />}

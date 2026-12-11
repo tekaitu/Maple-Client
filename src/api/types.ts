@@ -699,3 +699,52 @@ export interface MapleAccountSnapshot {
   syncedAt: string | null;
   message: string | null;
 }
+
+export interface DirectoryValidation {
+  valid: boolean;
+  normalizedPath: string;
+  exists: boolean;
+  writable: boolean;
+  availableBytes: number | null;
+  message: string | null;
+}
+
+export interface InstallerInspection {
+  appName: string;
+  version: string;
+  defaultDir: string;
+  targetDir: string;
+  requiredBytes: number;
+  availableBytes: number | null;
+  existingInstall: boolean;
+  existingVersion: string | null;
+  executableName: string;
+  payloadSource: string;
+  validation: DirectoryValidation;
+}
+
+export interface InstallerOptions {
+  installDir: string;
+  createDesktopShortcut: boolean;
+  createStartMenuShortcut: boolean;
+}
+
+export interface InstallerProgress {
+  stage: string;
+  message: string;
+  bytesWritten: number;
+  totalBytes: number;
+  percent: number;
+}
+
+export interface InstallerOutcome {
+  status: "installed" | "cancelled" | "failed" | string;
+  message: string | null;
+  installDir: string | null;
+  executablePath: string | null;
+  sha256: string | null;
+  upgraded: boolean;
+  desktopShortcut: boolean;
+  startMenuShortcut: boolean;
+}
+

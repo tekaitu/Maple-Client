@@ -99,7 +99,7 @@ export interface MotdSegment {
 
 export const RECENT_SERVERS_STORAGE_KEY = "maple.recentServers.v1";
 const RECENT_SERVERS_EVENT = "maple:recent-servers";
-const MAX_RECENT_SERVERS = 12;
+export const MAX_RECENT_SERVERS = 2;
 const MAX_CACHED_ICON_CHARS = 180_000;
 
 const MC_COLORS: Record<string, string> = {
@@ -414,7 +414,9 @@ export function readRecentServers(
         icon: typeof item.icon === "string" ? sanitizeCachedServerIcon(item.icon) : null,
       });
     }
-    return list.sort((a, b) => (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt));
+    return list
+      .sort((a, b) => (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt))
+      .slice(0, MAX_RECENT_SERVERS);
   } catch {
     return [];
   }

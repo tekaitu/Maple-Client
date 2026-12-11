@@ -498,34 +498,34 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   box-shadow: none;
   transition: background-color 160ms var(--ease), transform 160ms var(--ease);
 }
-.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.09); transform: translateY(-1px); }
+.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.09); }
 .quick-recent.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.14); }
 .ic {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   background: var(--surface-solid);
   box-shadow: none;
-  transition: border-color 180ms var(--ease), transform 180ms var(--ease), background-color 180ms var(--ease);
+  transition: border-color 180ms var(--ease), background-color 180ms var(--ease);
 }
-.ic:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); }
+.ic:hover { border-color: var(--depth-edge-hover); }
 .ic-selected { border-color: var(--accent); box-shadow: none; }
 .ic-actions { border-top: 0; background: transparent; }
 .vc {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   box-shadow: none;
-  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
+  transition: border-color 180ms var(--ease);
 }
-.vc:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); box-shadow: none; }
+.vc:hover { border-color: var(--depth-edge-hover); box-shadow: none; }
 .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
 .sv-card {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
   background: rgba(255, 255, 255, 0.035);
   box-shadow: var(--shadow);
-  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
+  transition: border-color 180ms var(--ease);
 }
-.sv-card:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); }
+.sv-card:hover { border-color: var(--depth-edge-hover); }
 .sv-status { border: 0; background: rgba(0, 0, 0, 0.22); border-radius: 12px; box-shadow: none; }
 .sv-address { border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.045); box-shadow: none; }
 .sv-address:hover { border-color: transparent; background: rgb(var(--accent-rgb) / 0.12); color: var(--text); box-shadow: none; }
@@ -661,7 +661,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   background: rgba(255, 255, 255, 0.03);
   box-shadow: none;
 }
-.welcome-card:hover { border-color: var(--depth-edge-hover); transform: translateY(-2px); }
+.welcome-card:hover { border-color: var(--depth-edge-hover); }
 .welcome-card.is-on { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.1); }
 .welcome-preview { border: 0; border-radius: 14px; box-shadow: none; }
 .welcome-check { background: var(--accent); color: var(--on-accent); }

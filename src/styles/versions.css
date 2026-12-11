@@ -48,6 +48,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  align-items: start;
 }
 
 .vx-card {
@@ -57,11 +58,10 @@
   overflow: hidden;
   background: var(--surface-solid, #121010);
   isolation: isolate;
-  transition: border-color 180ms var(--ease), transform 180ms var(--ease);
+  transition: border-color 180ms var(--ease);
 }
 .vx-card:hover {
   border-color: var(--depth-edge-hover, var(--border-strong));
-  transform: translateY(-2px);
 }
 .vx-card.is-active {
   border-color: var(--accent);
@@ -150,6 +150,17 @@
   max-height: 44px;
   overflow: hidden;
 }
+.vx-card.is-opened .vx-chips {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  max-height: none;
+  overflow: visible;
+  padding: 8px;
+  border-top: 1px solid var(--line, var(--border));
+  background: var(--surface);
+}
 
 .vx-chip {
   display: inline-flex;
@@ -179,7 +190,11 @@
   font-weight: 650;
   box-shadow: none;
 }
-.vx-chip.is-more,
+.vx-chip.is-more {
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(9, 7, 6, 0.56);
+}
 .vx-chip.is-off {
   cursor: default;
   color: rgba(255, 255, 255, 0.55);
@@ -449,11 +464,10 @@
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+  transition: background-color 160ms var(--ease);
 }
 .vx-pack:hover {
   background: var(--raised-2);
-  transform: translateY(-1px);
 }
 .vx-pack.is-on {
   background: var(--accent-soft);
@@ -569,11 +583,10 @@
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+  transition: background-color 160ms var(--ease);
 }
 .pack-pick:hover {
   background: var(--raised-2);
-  transform: translateY(-1px);
 }
 .pack-pick.is-on {
   background: var(--accent-soft);

@@ -43,11 +43,16 @@ public final class CirrusUi {
         backdrop(g, width, height, t);
     }
 
-    /** Glass panel: soft shadow, translucent body, top sheen and a hairline border. */
+    /** Elevated Maple window panel: subtle drop halo, body fill, top highlight line, optional glass sheen, and crisp hairline border. */
     public static void panel(GuiGraphics g, int x, int y, int w, int h, int radius, CirrusTheme t) {
         if (w <= 0 || h <= 0) return;
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, 0x26000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.panel);
-        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x14);
+        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x16);
+        else if (w > radius * 2 + 4) {
+            int inset = Math.max(4, radius);
+            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, 0x14FFFFFF);
+        }
         Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
     }
 
@@ -67,18 +72,23 @@ public final class CirrusUi {
             float fade = 1f - (float) i / strips;
             int a = Math.round(strength * fade * fade);
             if (a <= 0) break;
-            int ins = inset + i * step;                         // each strip is a little narrower, so the band tapers instead of ending in hard corners
+            int ins = inset + i * step;
             if (x + ins >= x + w - ins) break;
             c.fill(x + ins, y + 1 + i * step, x + w - ins, y + 1 + (i + 1) * step, Gfx.withAlpha(0xFFFFFFFF, a));
         }
         c.fill(x + inset, y + 1, x + w - inset, y + 2, Gfx.withAlpha(0xFFFFFFFF, Math.min(255, strength * 3)));
     }
 
-    /** A small floating surface (context menu, popover, tooltip): near-opaque so text stays readable over the game. */
+    /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body + top edge highlight. */
     public static void popup(GuiGraphics g, int x, int y, int w, int h, int radius, CirrusTheme t) {
         if (w <= 0 || h <= 0) return;
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, 0x30000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.popup);
         if (t.glass) glassSheen(g, x, y, w, h, radius, 0x10);
+        else if (w > radius * 2 + 4) {
+            int inset = Math.max(4, radius);
+            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, 0x18FFFFFF);
+        }
         Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
     }
 
@@ -93,19 +103,29 @@ public final class CirrusUi {
         if (border != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, border);
     }
 
+    /** Elevated Maple card with optional top rim highlight and subtle left accent bar for active states. */
+    public static void elevatedCard(GuiGraphics g, int x, int y, int w, int h, float radius, int fill, int border, int accentBar) {
+        Gfx.fillRound(g, x, y, w, h, radius, fill);
+        if (border != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, border);
+        if (accentBar != 0 && h > 10) {
+            Gfx.fillRound(g, x + 2, y + 5, 2, h - 10, 1, accentBar);
+        }
+    }
+
     public static void section(GuiGraphics g, int x, int y, int w, String label, CirrusTheme t) {
         headingText(g, Minecraft.getInstance().font, label, x, y, t.text);
         McCanvas.of(g).fill(x, y + 13, x + w, y + 14, t.border);
     }
 
-    /** Toggle switch with an animated knob (progress 0..1). */
+    /** Toggle switch with crisp outer track border, animated ember fill, and lifted knob. */
     public static void toggle(GuiGraphics g, int x, int y, boolean on, float progress, CirrusTheme t) {
         int w = 24, h = 12;
-        Gfx.fillRound(g, x, y, w, h, h / 2f, Gfx.mix(0x45FFFFFF, t.accent, progress));
+        int track = Gfx.mix(0x36FFFFFF, t.accent, progress);
+        Gfx.fillRound(g, x, y, w, h, h / 2f, track);
+        Gfx.strokeRound(g, x, y, w, h, h / 2f, 0.5f, Gfx.mix(t.border, Gfx.withAlpha(t.accentLight, 0x90), progress));
         float kx = x + 2 + (w - h) * progress;
-        // A soft shadow under the knob lifts it off the track, like the toggles in OneConfig / Essential.
-        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, 0x38000000);
-        Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(0xFFD0D3D8, 0xFFFFFFFF, progress));
+        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, 0x42000000);
+        Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(0xFFD5D8DD, 0xFFFFFFFF, progress));
     }
 
     public static void scrollbar(GuiGraphics g, int x, int y, int h, float offset, float visible, CirrusTheme t) {
@@ -128,11 +148,9 @@ public final class CirrusUi {
 
     // ---- typography -----------------------------------------------------------------------------------------------
 
-    // With the Minecraft font chosen on the Appearance page, text is plain (default font); measuring uses the same call, so layouts adapt.
     public static Component body(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_FONT_DESC)); }
     public static Component small(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_DESC)); }
     public static Component heading(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_DISPLAY_DESC)); }
-    /** Plain white text follows the Appearance text colour; every other colour is left alone. */
     private static int tc(int color) { return color == 0xFFFFFFFF ? Look.TEXT : color; }
     public static FormattedCharSequence formatSearch(String value) { return Language.getInstance().getVisualOrder(body(value)); }
 
@@ -140,7 +158,6 @@ public final class CirrusUi {
     public static int smallWidth(Font f, String v) { return f.width(small(v)); }
     public static int headingWidth(Font f, String v) { return f.width(heading(v)); }
 
-    /** Trims a string with an ellipsis so it never exceeds maxWidth in the given style. */
     public static String fit(Font f, String value, int maxWidth, java.util.function.Function<String, Component> style) {
         if (maxWidth <= 0) return "";
         if (f.width(style.apply(value)) <= maxWidth) return value;
@@ -148,21 +165,18 @@ public final class CirrusUi {
         while (s.length() > 1 && f.width(style.apply(s + "…")) > maxWidth) s = s.substring(0, s.length() - 1);
         return s + "…";
     }
-    /** Word-wraps text to maxWidth in the small style; at most maxLines lines, the last one ellipsised if the text does not fit. */
     public static java.util.List<String> wrapSmall(Font f, String value, int maxWidth, int maxLines) {
         return TextFit.wrap(McTextMetrics.INSTANCE, value, maxWidth, maxLines, TextStyle.SMALL);
     }
     public static String fitBody(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.BODY); }
     public static String fitSmall(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.SMALL); }
 
-    // Text is drawn by the Canvas (McCanvas owns the font calls); these keep the original static API for existing screens.
     public static void text(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.BODY, x, y, tc(color), shadow); }
     public static void smallText(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.SMALL, x, y, tc(color), shadow); }
     public static void headingText(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.HEADING, x, y, color, false); }
     public static void centered(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.BODY, x - bodyWidth(f, value) / 2, y, tc(color), false); }
     public static void centeredSmall(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.SMALL, x - smallWidth(f, value) / 2, y, tc(color), false); }
     public static void centeredHeading(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.HEADING, x - headingWidth(f, value) / 2, y, color, false); }
-    /** Draws short text centred on (cx, cy) in the largest of heading/body/small that fits maxW (monograms in small tiles). */
     public static void centeredFit(GuiGraphics g, Font f, String value, int cx, int cy, int maxW, int color) {
         if (headingWidth(f, value) <= maxW) centeredHeading(g, f, value, cx, cy - LINE / 2, color);
         else if (bodyWidth(f, value) <= maxW) centered(g, f, value, cx, cy - LINE / 2, color);
@@ -187,13 +201,17 @@ public final class CirrusUi {
         CirrusAssetTextures.drawMark(g, x, y, Brand.markWidth(size), size, markColor(t));
     }
 
-    /** The mark art is white; on light themes it is tinted with the accent so it stays visible. */
     private static int markColor(CirrusTheme t) { return 0xFFFFFFFF; }
 
     public static void brand(GuiGraphics g, int x, int y, int markSize, CirrusTheme t) {
         int markWidth = Brand.markWidth(markSize);
-        CirrusAssetTextures.drawMark(g, x, y, markWidth, markSize, markColor(t));
-        headingText(g, Minecraft.getInstance().font, Brand.NAME, x + markWidth + 8, y + (markSize - LINE) / 2, t.text);
+        Font font = Minecraft.getInstance().font;
+        CirrusAssetTextures.drawMark(g, x, y, markWidth, markSize, t.accentLight);
+        int textX = x + markWidth + 8;
+        int textY = y + (markSize - LINE) / 2;
+        headingText(g, font, Brand.SHORT, textX, textY, t.text);
+        int shortW = headingWidth(font, Brand.SHORT + " ");
+        headingText(g, font, "Client", textX + shortW, textY, t.accentLight);
     }
 
     // ---- compatibility wrappers (older call sites) ----------------------------------------------------------------

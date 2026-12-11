@@ -102,7 +102,8 @@ public final class ColorPickerScreen extends Screen {
         pose.translate(-(px + PW / 2f), -(py + PH / 2f));
         CirrusTheme t = CirrusTheme.current(ClientModContext.INSTANCE.config());
         CirrusUi.popup(g, px, py, PW, PH, 14, t);
-        CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 12, t.cyan);
+        Gfx.fillRound(g, px + 1, py + 1, PW - 2, 26, 13, t.headerFill);
+        CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, t.accentLight);
 
         // Saturation (left to right) and brightness (top to bottom) at the current hue.
         int colW = SV_W / COLS;
@@ -127,14 +128,14 @@ public final class ColorPickerScreen extends Screen {
 
         // Hex field, and the old colour beside the new one.
         int fy = svY + SV_H + 12;
-        Gfx.fillRound(g, svX, fy, 74, 20, 5, t.surface);
+        Gfx.fillRound(g, svX, fy, 74, 20, 5, dev.cirrus.client.ui.Look.FIELD);
         Gfx.strokeRound(g, svX, fy, 74, 20, 5, 0.5f, hex.isFocused() ? t.accentLight : t.border);
         int sw = svX + 84;
         Gfx.fillRound(g, sw, fy, 28, 20, 5, 0xFF000000 | original);
         Gfx.fillRound(g, sw + 30, fy, 28, 20, 5, 0xFF000000 | rgb());
         Gfx.strokeRound(g, sw, fy, 58, 20, 5, 0.5f, t.border);
         CirrusUi.smallText(g, font, "Old", sw + 4, fy + 24, t.muted, false);
-        CirrusUi.smallText(g, font, "New", sw + 34, fy + 24, t.muted, false);
+        CirrusUi.smallText(g, font, "New", sw + 34, fy + 24, t.accentLight, false);
         super.render(g, mx, my, delta);
         pose.popMatrix();
     }

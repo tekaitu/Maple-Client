@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_RECENT_SERVERS,
+  RECENT_SERVERS_STORAGE_KEY,
   cleanServerMotd,
   clearRecentServers,
   markRecentServerClosed,
@@ -110,5 +112,31 @@ test("stripDiscordPromos and parseMinecraftMotd remove invites while keeping Min
     { text: "Realm ", color: "#12AB34", bold: false, italic: true, underline: false, strikethrough: false },
     { text: "[1.8.9]", color: "#AAAAAA", bold: false, italic: false, underline: false, strikethrough: false },
   ]);
+});
+
+test("keeps at most 2 latest servers when recording and reading storage", () => {
+  assert.equal(MAX_RECENT_SERVERS, 2);
+  const store = memoryStorage();
+  recordRecentServer({ address: "oldest.example.net", at: 100 }, store);
+  recordRecentServer({ address: "middle.example.net", at: 200 }, store);
+  recordRecentServer({ address: "newest.example.net", at: 300 }, store);
+
+  assert.deepEqual(
+    readRecentServers(store).map((s) => s.address),
+    ["newest.example.net", "middle.example.net"],
+  );
+
+  store.setItem(
+    RECENT_SERVERS_STORAGE_KEY,
+    JSON.stringify([
+      { address: "old.example.net", lastJoinedAt: 100 },
+      { address: "second.example.net", lastJoinedAt: 200 },
+      { address: "first.example.net", lastJoinedAt: 300 },
+    ]),
+  );
+  assert.deepEqual(
+    readRecentServers(store).map((s) => s.address),
+    ["first.example.net", "second.example.net"],
+  );
 });
 

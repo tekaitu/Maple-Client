@@ -36,36 +36,41 @@ public final class AppearancePage {
         Font font = Minecraft.getInstance().font;
         CirrusUi.card(g, x, y, w, h, 10, Look.FIELD, t.border);
         int pad = 8;
-        Glyphs.draw(g, dev.cirrus.core.render.Icons.SETTINGS, x + pad + 1, y + pad + 3, 14, t.accent);
+        Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 9, t.headerFill);
+        Glyphs.draw(g, dev.cirrus.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, t.accentLight);
         CirrusUi.text(g, font, "Appearance", x + pad + 24, y + pad, 0xFFFFFFFF, false);
-        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 12, t.muted, false);
+        CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
         if (previewRect != null) drawPreview(g, font, t);
         settings.render(g, mx, my, t, true);
         boolean hover = resetBtn.contains(mx, my);
-        Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? Look.SURFACE_HOVER : Look.SURFACE);
+        Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? t.cardHover : t.cardFill);
+        Gfx.strokeRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
         CirrusUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF);
     }
 
     /** A miniature of what the settings change: a panel with a row, a switch, a button, an accent bar and a widget. */
     private void drawPreview(GuiGraphics g, Font font, CirrusTheme t) {
         var r = previewRect;
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0xFF4F6B86);       // stands in for the game behind the menu
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0xFF3A5168);       // stands in for the game behind the menu
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, t.overlay);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0.5f, t.border);
         int px = r.x() + 6, py = r.y() + 6, pw = Math.min(190, r.w() * 60 / 100), ph = r.h() - 12;
         Gfx.fillRound(g, px, py, pw, ph, 6, t.panel);
-        Gfx.fillRound(g, px + 5, py + 5, pw - 10, 16, 5, t.surface);
+        Gfx.strokeRound(g, px, py, pw, ph, 6, 0.5f, t.border);
+        Gfx.fillRound(g, px + 5, py + 5, pw - 10, 16, 5, t.cardFill);
         CirrusUi.smallText(g, font, "Fly speed", px + 10, py + 9, t.text, false);
         CirrusUi.toggle(g, px + pw - 31, py + 7, true, 1f, t);
         Gfx.fillRound(g, px + 5, py + ph - 20, 52, 15, 5, t.accent);
         CirrusUi.centeredSmall(g, font, "Apply", px + 31, py + ph - 17, dev.cirrus.core.render.Colors.onColor(t.accent));
-        Gfx.fillRound(g, px + 62, py + ph - 20, pw - 67, 15, 5, t.surfaceHover);
+        Gfx.fillRound(g, px + 62, py + ph - 20, pw - 67, 15, 5, t.cardHover);
         CirrusUi.smallText(g, font, "Cancel", px + 68, py + ph - 17, t.muted, false);
         int wx = px + pw + 12, wy = r.y() + (r.h() - 18) / 2;
         // the default FPS widget: only the word carries its own colour, the number follows the text colour
         String word = "FPS", num = " : 144";
         int ww = CirrusUi.bodyWidth(font, word + num) + 14;
-        Gfx.fillRound(g, wx, wy, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB0));
-        CirrusUi.text(g, font, word, wx + 7, wy + 4, t.accent, true);
+        Gfx.fillRound(g, wx, wy, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB8));
+        Gfx.strokeRound(g, wx, wy, ww, 18, 5, 0.5f, t.border);
+        CirrusUi.text(g, font, word, wx + 7, wy + 4, t.accentLight, true);
         CirrusUi.text(g, font, num, wx + 7 + CirrusUi.bodyWidth(font, word), wy + 4, t.text, true);
     }
 

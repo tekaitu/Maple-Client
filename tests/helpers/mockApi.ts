@@ -126,5 +126,11 @@ export function createApiMock(): MockApi {
     mapleTransactions: vi.fn(),
     mapleEquipCosmetic: vi.fn(),
     mapleSyncSettings: vi.fn(),
+    validateDirectory: vi.fn(),
+    installerInspect: vi.fn(),
+    installerRun: vi.fn(),
+    installerCancel: vi.fn(),
+    installerLaunch: vi.fn(),
+    onInstallerProgress: vi.fn(),
   };
 }

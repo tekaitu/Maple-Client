@@ -435,7 +435,6 @@ textarea {
   transition: transform var(--fast) var(--ease), box-shadow var(--med) var(--ease), background var(--fast);
 }
 .play-panel.lp-quick .ui-btn.lp-go:hover:not(:disabled) {
-  transform: translateY(-1px);
   background: var(--accent-strong);
   border-color: transparent;
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
@@ -548,7 +547,6 @@ textarea {
   transition: transform var(--med) var(--ease), border-color var(--med), box-shadow var(--med);
 }
 .vc:hover {
-  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.34);
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.46);
 }
@@ -2512,7 +2510,6 @@ textarea {
 .shortcut:hover {
   border-color: var(--border-strong);
   background: var(--raised);
-  transform: translateY(-1px);
 }
 .shortcut-icon {
   display: grid;

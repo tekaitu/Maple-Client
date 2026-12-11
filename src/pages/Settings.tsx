@@ -149,6 +149,7 @@ function SettingsForm({
   initialTab,
   onNavigate,
   onClose,
+  onOpenSetup,
   discord,
 }: {
   state: SettingsState;
@@ -156,6 +157,7 @@ function SettingsForm({
   initialTab: SettingsTab;
   onNavigate: (page: PageId, section?: string) => void;
   onClose?: () => void;
+  onOpenSetup?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -502,6 +504,23 @@ function SettingsForm({
           </button>
         </div>
       </Card>
+      {onOpenSetup && (
+        <Card
+          id="sec-setup-wizard"
+          title="Setup wizard"
+          icon={<RocketIcon />}
+          description="Walk through theme, Java detection, directory, RAM, and game file checks again."
+          action={
+            <button type="button" className="btn" onClick={onOpenSetup}>
+              Re-run Setup Wizard
+            </button>
+          }
+        >
+          <p className="muted small">
+            Changes you make during setup are saved cleanly to your settings without wiping existing instances.
+          </p>
+        </Card>
+      )}
       <Card
         title="Settings file"
         icon={<InfoIcon />}
@@ -1427,12 +1446,14 @@ export function SettingsPage({
   section,
   onNavigate,
   onClose,
+  onOpenSetup,
   discord,
 }: {
   data: AppData;
   section?: string;
   onNavigate: (page: PageId, section?: string) => void;
   onClose?: () => void;
+  onOpenSetup?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
   const s = data.settings;
@@ -1499,6 +1520,7 @@ export function SettingsPage({
       initialTab={isSettingsTab(section) ? section : "general"}
       onNavigate={onNavigate}
       onClose={onClose}
+      onOpenSetup={onOpenSetup}
       discord={discord}
     />
   );

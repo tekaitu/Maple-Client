@@ -1,24 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PartnerServer, RecentServerEntry } from "../core/servers";
-import {
-  canJoinDirectly,
-  clearRecentServers,
-  formatCount,
-  matchesServer,
-  readRecentServers,
-  removeRecentServer,
-  subscribeRecentServers,
-  visibleServers,
-} from "../core/servers";
+import type { PartnerServer } from "../core/servers";
+import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
 import type { ServerStatus } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
-import { formatAgo } from "../core/recent";
 import { usernameError } from "../core/game";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
-import { ClockIcon, CopyIcon, PlayArrowIcon, RefreshArrowIcon, SearchIcon, ServerIcon, TrashIcon, UsersIcon } from "../components/Icons";
+import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
 
@@ -138,107 +128,9 @@ function PartnerCard({
   );
 }
 
-/** One recently played server row (kept as <li> inside <ul>). */
-function LatestServerRow({
-  entry,
-  joining,
-  copied,
-  onJoin,
-  onCopy,
-  onRemove,
-}: {
-  entry: RecentServerEntry;
-  joining: boolean;
-  copied: boolean;
-  onJoin: () => void;
-  onCopy: () => void;
-  onRemove: () => void;
-}) {
-  const { state, refresh } = useServerStatus(entry.address);
-  const line = statusLine(state, entry.address);
-  const stamp = entry.lastLeftAt ?? entry.lastJoinedAt;
-
-  return (
-    <li className="sv-latest-row">
-      <div className="sv-latest-main">
-        <span className="sv-latest-icon" aria-hidden="true">
-          <ServerIcon />
-        </span>
-        <div className="sv-latest-info">
-          <div className="sv-latest-top">
-            <span className="sv-latest-address mono">{entry.address}</span>
-            <LiveStatus state={state} />
-            {line.detail && (
-              <span className="sv-status-detail mono muted small" title={line.hint ?? undefined}>
-                {line.detail}
-              </span>
-            )}
-          </div>
-          <div className="sv-latest-meta">
-            <span>{stamp > 0 ? `${entry.lastLeftAt ? "Last session ended" : "Joined"} ${formatAgo(stamp)}` : "Recent session"}</span>
-            {entry.instanceName && (
-              <>
-                <span>·</span>
-                <span>{entry.instanceName}</span>
-              </>
-            )}
-            {entry.minecraft && (
-              <>
-                <span>·</span>
-                <span className="mono">MC {entry.minecraft}</span>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="sv-latest-row-actions">
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={`Check ${entry.address} again`}
-          title="Check status"
-          onClick={() => void refresh(true)}
-        >
-          <RefreshArrowIcon />
-        </button>
-        <button
-          type="button"
-          className="btn btn-small"
-          aria-label={`Copy ${entry.address}`}
-          onClick={onCopy}
-        >
-          <CopyIcon />
-          {copied ? "Copied" : "Copy"}
-        </button>
-        <Button
-          variant="primary"
-          size="sm"
-          loading={joining}
-          loadingLabel="Starting…"
-          aria-label={`Join ${entry.address}`}
-          icon={<PlayArrowIcon />}
-          onClick={onJoin}
-        >
-          Join
-        </Button>
-        <button
-          type="button"
-          className="icon-btn icon-btn-danger"
-          aria-label={`Remove ${entry.address} from latest servers`}
-          title="Remove from list"
-          onClick={onRemove}
-        >
-          <TrashIcon />
-        </button>
-      </div>
-    </li>
-  );
-}
-
 /**
- * Servers: the latest servers the player joined before closing Minecraft, plus
- * partnered servers published by Maple.
+ * Servers: strictly partnered servers published by Maple. Recent servers live
+ * in the main menu instead so this directory stays focused on partners.
  */
 export function ServersPage({
   data,
@@ -254,12 +146,6 @@ export function ServersPage({
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(() => readRecentServers());
-
-  useEffect(() => {
-    setRecentServers(readRecentServers());
-    return subscribeRecentServers(() => setRecentServers(readRecentServers()));
-  }, []);
 
   const all = useMemo(() => visibleServers(), []);
   const shown = all.filter((server) => matchesServer(server, query, null));
@@ -274,7 +160,7 @@ export function ServersPage({
     if (runPhase === "running" || runPhase === "error" || runPhase === "ended") setJoining(null);
   }, [joining, runPhase]);
 
-  const joinAddress = (targetId: string, address: string) => {
+  const join = (server: PartnerServer) => {
     setNotice(null);
     if (runPhase === "running" || runPhase === "starting") {
       setNotice({ tone: "warn", text: "Minecraft is already running. Close it before joining a server." });
@@ -308,15 +194,13 @@ export function ServersPage({
     if (!canJoinDirectly(version)) {
       setNotice({
         tone: "warn",
-        text: `Minecraft ${version} cannot be opened straight into a server. Joining from here works on 1.20 and newer; add ${address} in Multiplayer with this version instead.`,
+        text: `Minecraft ${version} cannot be opened straight into a server. Joining from here works on 1.20 and newer; add ${server.address} in Multiplayer with this version instead.`,
       });
       return;
     }
-    setJoining(targetId);
-    data.game.play(java.path, playAs.mode, playAs.name, address);
+    setJoining(server.id);
+    data.game.play(java.path, playAs.mode, playAs.name, server.address);
   };
-
-  const join = (server: PartnerServer) => joinAddress(server.id, server.address);
 
   const copyAddress = async (key: string, address: string) => {
     try {
@@ -334,11 +218,7 @@ export function ServersPage({
         <div>
           <p className="eyebrow">Community</p>
           <h1>Servers</h1>
-          <p>
-            {all.length > 0
-              ? "Jump back into your latest servers or browse partnered servers."
-              : "Jump back into the servers you last played before closing Minecraft."}
-          </p>
+          <p>Browse partnered servers published by Maple with live player counts.</p>
         </div>
         {all.length > 0 && (
           <div className="sv-tools">
@@ -362,52 +242,6 @@ export function ServersPage({
         </Banner>
       )}
 
-      <section className="sv-section sv-latest" aria-labelledby="latest-servers-title">
-        <header className="sv-section-head">
-          <h2 id="latest-servers-title">
-            <ClockIcon /> Latest servers
-          </h2>
-          {recentServers.length > 0 && (
-            <div className="sv-latest-actions">
-              <span className="muted small">
-                {recentServers.length} {recentServers.length === 1 ? "server" : "servers"} saved
-              </span>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => setRecentServers(clearRecentServers())}
-              >
-                Clear history
-              </button>
-            </div>
-          )}
-        </header>
-
-        {recentServers.length === 0 ? (
-          <div className="sv-empty">
-            <ClockIcon />
-            <h3>No recent servers yet</h3>
-            <p className="muted small">
-              When you connect to a multiplayer server and close Minecraft, it appears here so you can rejoin in one click.
-            </p>
-          </div>
-        ) : (
-          <ul className="sv-latest-list" aria-label="Latest servers">
-            {recentServers.map((entry) => (
-              <LatestServerRow
-                key={entry.address}
-                entry={entry}
-                joining={joining === `latest:${entry.address}`}
-                copied={copied === `latest:${entry.address}`}
-                onJoin={() => joinAddress(`latest:${entry.address}`, entry.address)}
-                onCopy={() => void copyAddress(`latest:${entry.address}`, entry.address)}
-                onRemove={() => setRecentServers(removeRecentServer(entry.address))}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-
       <section className="sv-section" aria-labelledby="partnered-title">
         <header className="sv-section-head">
           <h2 id="partnered-title">
@@ -425,8 +259,8 @@ export function ServersPage({
             <ServerIcon />
             <h3>No partnered servers yet</h3>
             <p className="muted small">
-              Partnered servers are cleared until the Maple backend feed is connected. Use Latest servers above or
-              launch Multiplayer in Minecraft in the meantime.
+              Partnered servers will appear here once the Maple backend feed is connected. Your latest played servers are
+              available directly from the main menu.
             </p>
           </div>
         ) : shown.length > 0 ? (

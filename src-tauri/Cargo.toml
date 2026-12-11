@@ -5,6 +5,15 @@ authors = ["Maple Client"]
 description = "Maple Client: a Windows launcher for Minecraft Java Edition 1.21.11 with Fabric"
 edition = "2021"
 rust-version = "1.77"
+default-run = "maple-client"
+
+[[bin]]
+name = "maple-client"
+path = "src/main.rs"
+
+[[bin]]
+name = "maple-installer"
+path = "src/bin/maple-installer.rs"
 
 [lib]
 name = "cirrus_client_lib"

@@ -139,11 +139,16 @@ public final class TopNavBar {
             hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
             selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            int fill = Gfx.mix(0x00FFFFFF, t.surfaceHover, Math.max(hover, selectedBlend * 0.6f));
-            Gfx.fillRound(g, x, y, w, h, 5, fill);
-            if (selectedBlend > 0.01f) Gfx.fillRound(g, x + 8, y + h - 2, w - 16, 2, 1, Gfx.scaleAlpha(t.accent, selectedBlend));
+            int fill = Gfx.mix(0x00FFFFFF, selected ? t.cardHover : t.cardFill, Math.max(hover, selectedBlend * 0.85f));
+            Gfx.fillRound(g, x, y + 1, w, h - 2, 5, fill);
+            if (selectedBlend > 0.05f) {
+                Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.accent, 0x80), selectedBlend));
+                Gfx.fillRound(g, x + 7, y + h - 3, w - 14, 2, 1, Gfx.scaleAlpha(t.accentLight, selectedBlend));
+            } else if (hover > 0.05f) {
+                Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(t.border, hover));
+            }
 
-            int tint = !active ? 0x66FFFFFF : Gfx.mix(0xFFC4C4C4, 0xFFFFFFFF, Math.max(hover, selectedBlend));
+            int tint = !active ? 0x66FFFFFF : Gfx.mix(0xFFC4C4C4, selected ? t.accentLight : 0xFFFFFFFF, Math.max(hover * 0.7f, selectedBlend));
             int is = iconSize();
             String label = getMessage().getString();
             int textW = label.isEmpty() ? 0 : CirrusUi.bodyWidth(mc.font, label);
@@ -174,11 +179,12 @@ public final class TopNavBar {
             Minecraft mc = Minecraft.getInstance();
             CirrusTheme t = CirrusTheme.current(CirrusConfig.get(mc.gameDirectory.toPath()));
             int w = getWidth();
-            g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.panel, Math.max(0xB0, Gfx.alpha(t.panel))));
+            g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.headerFill, Math.max(0xB8, Gfx.alpha(t.headerFill))));
             g.fill(0, HEIGHT - 1, w, HEIGHT, t.border);
             if (!chip) return;
             int cx = w - chipW - 6, cy = 3, ch = HEIGHT - 6;
-            Gfx.fillRound(g, cx, cy, chipW, ch, 5, t.surface);
+            Gfx.fillRound(g, cx, cy, chipW, ch, 5, t.cardFill);
+            Gfx.strokeRound(g, cx, cy, chipW, ch, 5, 0.5f, t.border);
             int face = 12;
             PlayerFaceRenderer.draw(g, skin.get(), cx + 4, cy + (ch - face) / 2, face);
             int tx = cx + 4 + face + 5;

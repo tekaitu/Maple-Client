@@ -55,6 +55,11 @@ import type {
   MapleAccountSnapshot,
   MapleShardTransaction,
   PlaytimeStats,
+  DirectoryValidation,
+  InstallerInspection,
+  InstallerOptions,
+  InstallerProgress,
+  InstallerOutcome,
 } from "./types";
 
 export function errorMessage(e: unknown): string {
@@ -86,6 +91,7 @@ export const GAME_PROGRESS_EVENT = "game-install-progress";
 export const GAME_EXITED_EVENT = "game-exited";
 export const GAME_SERVER_EVENT = "game-server-changed";
 export const JAVA_INSTALL_PROGRESS_EVENT = "java-install-progress";
+export const INSTALLER_PROGRESS_EVENT = "installer-progress";
 
 export const api = {
   getAppInfo: () => call<AppInfo>("get_app_info", undefined, webFallback.getAppInfo),
@@ -493,4 +499,20 @@ export const api = {
     ),
   mapleSyncSettings: () =>
     call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
+
+  validateDirectory: (path: string) =>
+    call<DirectoryValidation>("validate_directory", { path }, () => webFallback.validateDirectory(path)),
+  installerInspect: (targetDir?: string | null) =>
+    call<InstallerInspection>("installer_inspect", { targetDir: targetDir ?? null }, () =>
+      webFallback.installerInspect(targetDir ?? null),
+    ),
+  installerRun: (options: InstallerOptions) =>
+    call<InstallerOutcome>("installer_run", { options }, () => webFallback.installerRun(options)),
+  installerCancel: () => call<boolean>("installer_cancel", undefined, webFallback.installerCancel),
+  installerLaunch: (executablePath: string) =>
+    call<void>("installer_launch", { executablePath }, () => webFallback.installerLaunch(executablePath)),
+  onInstallerProgress: async (handler: (p: InstallerProgress) => void): Promise<() => void> => {
+    if (!insideTauri()) return webFallback.onInstallerProgress(handler);
+    return listen<InstallerProgress>(INSTALLER_PROGRESS_EVENT, (event) => handler(event.payload));
+  },
 };

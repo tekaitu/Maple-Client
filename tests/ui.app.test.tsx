@@ -1470,19 +1470,19 @@ describe("Themes", () => {
     window.localStorage.removeItem("unlimited.theme");
     initTheme();
     render(<App />);
-    const dialog = await screen.findByRole("dialog", { name: "Choose your Maple experience" });
+    const dialog = await screen.findByRole("dialog", { name: "Maple Client Setup" });
     expect(dialog).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "Colorful theme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Colorful theme" }));
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Choose your Maple experience" })).toBeNull());
     await settled();
   });
 
   it("does not ask again once a theme is saved", async () => {
     initTheme();
     render(<App />);
-    expect(screen.queryByRole("dialog", { name: "Choose your Maple experience" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Maple Client Setup" })).toBeNull();
     await settled();
   });
 

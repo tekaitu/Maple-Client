@@ -672,7 +672,6 @@
   background: #1f2027;
   border-color: #c99d2c;
   color: #f6e4a8;
-  transform: translateY(-1px);
 }
 :root #root .hdr-subscribe:hover .hdr-plus .logo-mark {
   filter: hue-rotate(28deg) brightness(1.72) saturate(1.45);
@@ -724,7 +723,6 @@
 .hdr-account[aria-expanded="true"] {
   background: rgba(255, 255, 255, 0.1);
   border-color: var(--depth-edge-hover, var(--border-strong));
-  transform: translateY(-1px);
 }
 .hdr-account:active { transform: translateY(0); }
 .hdr-account .skin-head,

@@ -1,0 +1,689 @@
+/* ==========================================================================
+   Maple Client — Unified Installer & Setup Wizard Design System
+   Shares semantic tokens from tokens.css across Classic, Colorful, and Light.
+   ========================================================================== */
+
+.maple-setup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: clamp(14px, 2.6vw, 32px);
+  background: color-mix(in srgb, var(--bg) 78%, rgba(8, 9, 10, 0.88));
+  backdrop-filter: blur(12px);
+}
+
+.maple-setup-shell {
+  width: min(860px, 100%);
+  max-height: min(680px, calc(100vh - 28px));
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  border-radius: var(--radius-window, 20px);
+  border: 1px solid var(--border-strong);
+  background: var(--shell);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.maple-setup-shell--installer {
+  width: min(780px, 100vw);
+  height: 100vh;
+  max-height: 100vh;
+  grid-template-columns: 224px minmax(0, 1fr);
+  border-radius: 0;
+  border: 0;
+}
+
+.maple-installer-root {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+
+/* Frameless window titlebar for Standalone Installer */
+.maple-installer-window {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--shell);
+  border: 1px solid var(--border);
+}
+
+.maple-winbar {
+  height: 40px;
+  padding: 0 10px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: var(--sidebar);
+  user-select: none;
+  flex: none;
+}
+
+.maple-winbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 700 12.5px var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.maple-winbar-version {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.maple-winbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.maple-winbar-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.maple-winbar-btn:hover {
+  background: var(--surface-strong);
+  color: var(--ink);
+}
+
+.maple-winbar-btn--close:hover {
+  background: color-mix(in srgb, var(--bad) 22%, transparent);
+  color: #fff;
+}
+
+/* Left Rail */
+.maple-setup-rail {
+  padding: 22px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.maple-setup-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.maple-setup-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--maple) 15%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--maple) 32%, transparent);
+  flex: none;
+}
+
+.maple-setup-brand-copy {
+  min-width: 0;
+}
+
+.maple-setup-brand-copy strong {
+  display: block;
+  font: 700 14px var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.maple-setup-brand-copy span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.maple-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.maple-step-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+  cursor: default;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+button.maple-step-item:not(:disabled) {
+  cursor: pointer;
+}
+
+button.maple-step-item:not(:disabled):hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.maple-step-item.is-active {
+  background: color-mix(in srgb, var(--maple) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--maple) 35%, transparent);
+  color: var(--ink);
+}
+
+.maple-step-item.is-done {
+  color: var(--text-soft);
+}
+
+.maple-step-item.is-error {
+  border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+}
+
+.maple-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-strong);
+  color: var(--muted);
+  flex: none;
+}
+
+.maple-step-item.is-active .maple-step-num {
+  background: var(--maple);
+  color: var(--on-accent);
+}
+
+.maple-step-item.is-done .maple-step-num {
+  background: color-mix(in srgb, var(--good) 22%, var(--surface));
+  color: var(--good);
+}
+
+.maple-step-item.is-error .maple-step-num {
+  background: color-mix(in srgb, var(--bad) 20%, var(--surface));
+  color: var(--bad);
+}
+
+.maple-step-label {
+  min-width: 0;
+  flex: 1;
+}
+
+.maple-step-label strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.maple-step-label small {
+  display: block;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.maple-rail-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Main Content Pane */
+.maple-setup-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--shell);
+}
+
+.maple-setup-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.maple-setup-header {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.maple-setup-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--maple);
+}
+
+.maple-setup-header h1,
+.maple-setup-header h2 {
+  margin: 0;
+  font: 700 22px/1.2 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.maple-setup-header p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.maple-setup-card {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.maple-setup-card--accent {
+  border-color: color-mix(in srgb, var(--maple) 36%, var(--line));
+  background: color-mix(in srgb, var(--maple) 5%, var(--surface));
+}
+
+.maple-setup-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.maple-setup-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Theme Cards inside Setup Wizard */
+.maple-theme-card {
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.maple-theme-card:hover {
+  border-color: var(--border-strong);
+}
+
+.maple-theme-card.is-selected {
+  border-color: var(--maple);
+  background: color-mix(in srgb, var(--maple) 8%, var(--surface));
+}
+
+.maple-theme-thumb {
+  height: 76px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 8px;
+}
+
+.maple-theme-thumb-rail {
+  border-radius: 5px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.maple-theme-thumb-rail span {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.maple-theme-thumb-main {
+  border-radius: 5px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.maple-theme-thumb-cta {
+  width: 44px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.maple-theme-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.maple-theme-card-head strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.maple-theme-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--maple);
+}
+
+.maple-theme-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Key-value & List rows */
+.maple-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maple-check-row {
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.maple-check-row.is-selected {
+  border-color: color-mix(in srgb, var(--maple) 55%, transparent);
+  background: color-mix(in srgb, var(--maple) 8%, var(--surface-soft));
+}
+
+.maple-check-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.maple-check-main strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.maple-check-main small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.maple-check-main code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-soft);
+}
+
+.maple-status-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.maple-status-tag--good {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
+
+.maple-status-tag--warn {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+}
+
+.maple-status-tag--bad {
+  background: color-mix(in srgb, var(--bad) 18%, transparent);
+  color: var(--bad);
+}
+
+.maple-status-tag--neutral {
+  background: var(--surface-strong);
+  color: var(--muted);
+}
+
+/* Progress Bar */
+.maple-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.maple-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+.maple-progress-head strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.maple-progress-head span {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.maple-progress-track {
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--surface-strong);
+}
+
+.maple-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--maple), var(--accent-bright));
+  transition: width 0.2s ease;
+}
+
+.maple-progress-fill--indeterminate {
+  width: 38%;
+  animation: maple-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes maple-indeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+/* Summary Table */
+.maple-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.maple-summary-cell {
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.maple-summary-cell dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.maple-summary-cell dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Path input row & Disk readout */
+.maple-path-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.maple-path-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.maple-disk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Footer actions */
+.maple-setup-footer {
+  padding: 14px 28px;
+  border-top: 1px solid var(--line);
+  background: var(--sidebar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+
+.maple-setup-footer-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Focus visibility */
+.maple-setup-shell button:focus-visible,
+.maple-setup-shell input:focus-visible,
+.maple-installer-window button:focus-visible,
+.maple-installer-window input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+@media (max-width: 720px) {
+  .maple-setup-shell,
+  .maple-setup-shell--installer {
+    grid-template-columns: 1fr;
+  }
+  .maple-setup-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 14px 16px;
+  }
+  .maple-step-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+  .maple-setup-grid-2,
+  .maple-setup-grid-3,
+  .maple-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maple-progress-fill,
+  .maple-theme-card,
+  .maple-step-item {
+    transition: none;
+  }
+  .maple-progress-fill--indeterminate {
+    animation: none;
+  }
+}
+
+:root[data-reduce-motion="true"] .maple-progress-fill,
+:root[data-reduce-motion="true"] .maple-theme-card,
+:root[data-reduce-motion="true"] .maple-step-item {
+  transition: none;
+}
+
+:root[data-reduce-motion="true"] .maple-progress-fill--indeterminate {
+  animation: none;
+}

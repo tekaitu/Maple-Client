@@ -142,8 +142,12 @@ public final class SettingsPanel {
             Row r = rows.get(i);
             int top = rowTop(i);
             if (top + rowHeight(r) < y || top > y + h) continue;
-            if (r.setting() == null) CirrusUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), x + 2, top + 5, t.muted, false);
-            else drawRow(g, font, r.setting(), top, focused && i == selected, mx, my, t);
+            if (r.setting() == null) {
+                Gfx.fillRound(g, x + 1, top + 4, 2, 8, 1, t.accent);
+                CirrusUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), x + 7, top + 5, t.accentLight, false);
+            } else {
+                drawRow(g, font, r.setting(), top, focused && i == selected, mx, my, t);
+            }
         }
         McCanvas.of(g).popClip();
         if (dd != null) drawDropdown(g, font, mx, my, t);
@@ -155,15 +159,17 @@ public final class SettingsPanel {
         boolean active = active(s);
         int rh = rowHeightOf(s), r = right();
         boolean hover = mx >= x && mx < r && my >= top && my < top + rh && my >= y && my < y + h;
-        if (sel || hover) Gfx.fillRound(g, x, top + 1, r - x, rh - 2, 6, sel ? Look.SURFACE_HOVER : Look.SURFACE);
+        Gfx.fillRound(g, x, top + 1, r - x, rh - 2, 6, sel || hover ? t.cardHover : t.cardFill);
+        if (sel) Gfx.strokeRound(g, x, top + 1, r - x, rh - 2, 6, 0.5f, Gfx.withAlpha(t.accent, 0x90));
+        else if (hover) Gfx.strokeRound(g, x, top + 1, r - x, rh - 2, 6, 0.5f, t.border);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
         String v = value(s);
         int cy = oneLine(s) ? top + rh / 2 : top + rh - 10;
         int labelY = oneLine(s) ? top + (rh - CirrusUi.LINE) / 2 : top + 4;
         String fittedLabel = CirrusUi.fitBody(font, s.label(), labelMax(s));
-        CirrusUi.text(g, font, fittedLabel, x + 4, labelY, textColor, false);
+        CirrusUi.text(g, font, fittedLabel, x + 6, labelY, textColor, false);
         if (resetVisible(font, s, v, fittedLabel)) {
-            int rx = resetX(font, fittedLabel), ry = labelY + (CirrusUi.LINE - RESET) / 2;
+            int rx = resetX(font, fittedLabel) + 2, ry = labelY + (CirrusUi.LINE - RESET) / 2;
             boolean overReset = mx >= rx - 2 && mx < rx + RESET + 2 && my >= ry - 2 && my < ry + RESET + 2;
             Glyphs.draw(g, dev.cirrus.core.render.Icons.REFRESH, rx, ry, RESET, overReset ? t.accentLight : Gfx.scaleAlpha(t.muted, hover || sel ? 0.95f : 0.55f));
         }
@@ -176,7 +182,7 @@ public final class SettingsPanel {
             case CHOICE -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
                 boolean isOpen = dd == s;
-                Gfx.fillRound(g, px, cy - 9, pillW, 18, 5, active ? t.surface : Gfx.scaleAlpha(t.surface, 0.5f));
+                Gfx.fillRound(g, px, cy - 9, pillW, 18, 5, active ? Look.FIELD : Gfx.scaleAlpha(t.surface, 0.5f));
                 Gfx.strokeRound(g, px, cy - 9, pillW, 18, 5, 0.5f, isOpen ? t.accentLight : t.border);
                 String shown = CirrusUi.fitBody(font, previewText(s, v), pillW - 24);
                 CirrusUi.text(g, font, shown, px + 7, cy - CirrusUi.LINE / 2, textColor, false);
@@ -185,7 +191,7 @@ public final class SettingsPanel {
                 pose.pushMatrix();
                 pose.translate(px + pillW - 10, cy);
                 pose.rotate((float) (isOpen ? -Math.PI / 2 : Math.PI / 2));
-                Glyphs.draw(g, dev.cirrus.core.render.Icons.CHEVRON, -4, -4, 8, active ? t.muted : Gfx.scaleAlpha(t.muted, 0.5f));
+                Glyphs.draw(g, dev.cirrus.core.render.Icons.CHEVRON, -4, -4, 8, isOpen ? t.accentLight : (active ? t.muted : Gfx.scaleAlpha(t.muted, 0.5f)));
                 pose.popMatrix();
             }
             case COLOR -> {
@@ -203,7 +209,11 @@ public final class SettingsPanel {
                 if (active) Gfx.fillRound(g, kcx - kr - 1, cy - kr - 1, 2 * kr + 2, 2 * kr + 2, kr + 1, Gfx.withAlpha(t.accent, grab ? 120 : 70));
                 Gfx.fillRound(g, kcx - kr, cy - kr, 2 * kr, 2 * kr, kr, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.4f));
                 String shown = s.display(v);
-                CirrusUi.smallText(g, font, shown, r - CirrusUi.smallWidth(font, shown) - 4, cy - 4, textColor, false);
+                int vw = CirrusUi.smallWidth(font, shown);
+                boolean overVal = active && mx >= r - 36 && mx < r && my >= cy - 8 && my < cy + 8;
+                Gfx.fillRound(g, r - vw - 9, cy - 6, vw + 7, 12, 4, overVal ? t.surfaceHover : Look.FIELD);
+                if (overVal) Gfx.strokeRound(g, r - vw - 9, cy - 6, vw + 7, 12, 4, 0.5f, t.accentLight);
+                CirrusUi.smallText(g, font, shown, r - vw - 5, cy - 4, textColor, false);
             }
         }
     }
@@ -392,9 +402,12 @@ public final class SettingsPanel {
             boolean hover = mx >= r[0] && mx < r[0] + r[2] && my >= ry && my < ry + DD_ROW;
             if (hover) ddCursor = idx;
             boolean cur = choice.equals(current);
-            if (idx == ddCursor) Gfx.fillRound(g, r[0] + 3, ry, r[2] - 6, DD_ROW - 2, 5, Look.SURFACE_HOVER);
-            if (cur) Gfx.fillRound(g, r[0] + 3, ry + 4, 2, DD_ROW - 10, 1, t.accent);
-            drawPreview(g, font, previewOf(dd, choice), r[0] + 12, ry + (DD_ROW - 2 - CirrusUi.LINE) / 2, cur ? t.text : Gfx.scaleAlpha(t.text, 0.85f), t.accent);
+            if (idx == ddCursor || cur) {
+                int rowFill = cur ? Gfx.mix(t.cardHover, t.accentGlow, 0.4f) : t.cardHover;
+                Gfx.fillRound(g, r[0] + 3, ry, r[2] - 6, DD_ROW - 2, 5, rowFill);
+            }
+            if (cur) Gfx.fillRound(g, r[0] + 4, ry + 4, 2, DD_ROW - 10, 1, t.accentLight);
+            drawPreview(g, font, previewOf(dd, choice), r[0] + 12, ry + (DD_ROW - 2 - CirrusUi.LINE) / 2, cur ? t.text : Gfx.scaleAlpha(t.text, 0.85f), t.accentLight);
         }
         if (dd.choices().size() > DD_MAX) CirrusUi.scrollbar(g, r[0] + r[2] - 4, r[1] + 4, n * DD_ROW, ddScroll / (float) (dd.choices().size() - DD_MAX), n / (float) dd.choices().size(), t);
         McCanvas.of(g).popClip();

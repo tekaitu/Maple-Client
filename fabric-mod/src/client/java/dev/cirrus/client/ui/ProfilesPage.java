@@ -79,13 +79,14 @@ public final class ProfilesPage {
 
     public void render(GuiGraphics g, int mx, int my, CirrusTheme t) {
         Font font = Minecraft.getInstance().font;
-        CirrusUi.text(g, font, "Profiles", x, y, 0xFFFFFFFF, false);
+        Glyphs.draw(g, Icons.BOX, x, y + 1, 13, t.accentLight);
+        CirrusUi.text(g, font, "Profiles", x + 18, y, 0xFFFFFFFF, false);
         var lines = CirrusUi.wrapSmall(font, "Save your module settings, switch between setups and share them as a code. Key bindings are not included.", w, 2);
         for (int i = 0; i < lines.size(); i++) CirrusUi.smallText(g, font, lines.get(i), x, y + 13 + i * 10, t.muted, false);
-        CirrusUi.card(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7, dev.cirrus.client.ui.Look.FIELD, nameBox.isFocused() ? Gfx.withAlpha(t.accent, 0xB0) : 0);
-        button(g, font, createBtn, "Create", Icons.ADD, false, mx, my, t, true);
-        button(g, font, shareBtn, "Share current settings", Icons.EXTERNAL, false, mx, my, t, false);
-        button(g, font, importBtn, "Import from clipboard", Icons.LIST, false, mx, my, t, false);
+        CirrusUi.card(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7, dev.cirrus.client.ui.Look.FIELD, nameBox.isFocused() ? Gfx.withAlpha(t.accentLight, 0xCC) : t.border);
+        button(g, font, createBtn, "Create", Icons.ADD, false, mx, my, t, true, false);
+        button(g, font, shareBtn, "Share current settings", Icons.EXTERNAL, false, mx, my, t, false, false);
+        button(g, font, importBtn, "Import from clipboard", Icons.LIST, false, mx, my, t, false, false);
         McCanvas.of(g).pushClip(listRect.x() - 2, listRect.y(), (listRect.right() + 2) - (listRect.x() - 2), (listRect.bottom()) - (listRect.y()));
         for (int i = 0; i < names.size(); i++) {
             var r = rowRect(i);
@@ -93,32 +94,37 @@ public final class ProfilesPage {
             String name = names.get(i);
             boolean isActive = name.equalsIgnoreCase(active);
             boolean hover = r.contains(mx, my) && listRect.contains(mx, my);
-            Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE);
+            int rowBg = isActive ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : (hover ? t.cardHover : t.cardFill);
+            int rowBorder = isActive ? Gfx.withAlpha(t.accent, 0x80) : t.border;
+            CirrusUi.elevatedCard(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? t.accentLight : 0);
             int tx = r.x() + 10;
             int reserved = compactButtons ? 4 * 24 + 8 : 50 + 44 * 3 + 4 * 4 + 8;
             int tagW = isActive ? CirrusUi.smallWidth(font, "Active") + 12 : 0;
-            CirrusUi.text(g, font, CirrusUi.fitBody(font, name, r.w() - reserved - tagW - 20), tx, r.y() + (r.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
+            String fittedName = CirrusUi.fitBody(font, name, r.w() - reserved - tagW - 20);
+            CirrusUi.text(g, font, fittedName, tx, r.y() + (r.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
             if (isActive) {
-                int nx = tx + CirrusUi.bodyWidth(font, CirrusUi.fitBody(font, name, r.w() - reserved - tagW - 20)) + 8;
+                int nx = tx + CirrusUi.bodyWidth(font, fittedName) + 8;
                 Gfx.fillRound(g, nx, r.y() + (r.h() - 12) / 2, tagW, 12, 6, t.accent);
-                CirrusUi.smallText(g, font, "Active", nx + 6, r.y() + (r.h() - CirrusUi.LINE) / 2, 0xFFFFFFFF, false);
+                CirrusUi.smallText(g, font, "Active", nx + 6, r.y() + (r.h() - CirrusUi.LINE) / 2, dev.cirrus.core.render.Colors.onColor(t.accent), false);
             }
             for (int s = 0; s < 4; s++) {
                 var b = action(r, s);
                 boolean confirm = s == 0 && name.equals(confirmDelete);
-                button(g, font, b, confirm ? "Sure?" : LABELS[s], GLYPHS[s], compactButtons && !confirm, mx, my, t, false);
+                button(g, font, b, confirm ? "Sure?" : LABELS[s], GLYPHS[s], compactButtons && !confirm, mx, my, t, false, confirm);
             }
         }
         McCanvas.of(g).popClip();
         if (maxScroll() > 0) CirrusUi.scrollbar(g, x + w - 3, listRect.y(), listRect.h(), scroll / (float) maxScroll(), listRect.h() / (float) (names.size() * ROW_H), t);
         if (names.isEmpty()) CirrusUi.centeredSmall(g, font, "No profiles yet. Type a name and press Create to save your current settings.", x + w / 2, listRect.y() + 12, 0xFF8C8C8C);
-        if (!status.isEmpty()) CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, status, w), x, y + h - 10, 0xFFFFFFFF, false);
+        if (!status.isEmpty()) CirrusUi.smallText(g, font, CirrusUi.fitSmall(font, status, w), x, y + h - 10, t.accentLight, false);
     }
 
-    private void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int glyph, boolean iconOnly, int mx, int my, CirrusTheme t, boolean primary) {
+    private void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int glyph, boolean iconOnly, int mx, int my, CirrusTheme t, boolean primary, boolean danger) {
         boolean hover = r.contains(mx, my);
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, primary ? (hover ? t.accentLight : t.accent) : (hover ? dev.cirrus.client.ui.Look.SURFACE_HOVER : dev.cirrus.client.ui.Look.SURFACE));
-        int fg = 0xFFFFFFFF;
+        int fill = danger ? (hover ? 0xFFEF4444 : 0xCCDC2626) : (primary ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill));
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, danger ? 0xFFFCA5A5 : (primary ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border));
+        int fg = primary ? dev.cirrus.core.render.Colors.onColor(t.accent) : 0xFFFFFFFF;
         if (iconOnly || r.w() < 30) { Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, fg); return; }
         boolean small = r.w() < 60;
         int tw = small ? CirrusUi.smallWidth(font, label) : CirrusUi.bodyWidth(font, label);

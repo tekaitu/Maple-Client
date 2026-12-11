@@ -234,7 +234,7 @@ describe("Desktop app functionality", () => {
     expect(screen.getByText("Quick jump (Command Palette)")).toBeTruthy();
   });
 
-  it("shows Latest servers recorded before closing the game and lets the player join or remove them", async () => {
+  it("shows partnered servers only on Servers even when recent servers exist", async () => {
     window.localStorage.setItem(
       "maple.recentServers.v1",
       JSON.stringify([
@@ -254,26 +254,9 @@ describe("Desktop app functionality", () => {
 
     goTo("Servers");
     expect(screen.queryByRole("textbox", { name: "Direct connect" })).toBeNull();
-    expect(await screen.findByText("play.hypixel.net")).toBeTruthy();
-    await waitFor(() => expect(mocked.serverStatus).toHaveBeenCalledWith("play.hypixel.net"));
-
-    fireEvent.click(screen.getByRole("button", { name: "Join play.hypixel.net" }));
-    await waitFor(() =>
-      expect(mocked.launchGame).toHaveBeenCalledWith(
-        expect.any(String),
-        "microsoft",
-        null,
-        "1.21.11",
-        "fabric",
-        undefined,
-        "inst-1",
-        "play.hypixel.net",
-      ),
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove play.hypixel.net from latest servers" }));
+    expect(screen.queryByRole("heading", { name: "Latest servers" })).toBeNull();
     expect(screen.queryByText("play.hypixel.net")).toBeNull();
-    expect(await screen.findByText("No recent servers yet")).toBeTruthy();
+    expect(await screen.findByText("No partnered servers yet")).toBeTruthy();
   });
 
   it("filters version families and exposes folder/settings actions on Versions", async () => {
@@ -427,14 +410,31 @@ describe("Desktop app functionality", () => {
     expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
   });
 
-  it("shows the most recent server with colored MOTD, strips Discord links, and lets the player join", async () => {
+  it("shows up to 2 recent servers on Home with colored MOTD, strips Discord links, joins, and removes entries", async () => {
+    const now = Date.now();
     window.localStorage.setItem(
       "maple.recentServers.v1",
       JSON.stringify([
         {
           address: "play.maple-smp.net",
-          lastJoinedAt: Date.now() - 120_000,
-          lastLeftAt: Date.now() - 45_000,
+          lastJoinedAt: now - 120_000,
+          lastLeftAt: now - 45_000,
+          instanceId: "inst-1",
+          instanceName: "Main Fabric",
+          minecraft: "1.21.11",
+        },
+        {
+          address: "play.second-server.net",
+          lastJoinedAt: now - 240_000,
+          lastLeftAt: now - 180_000,
+          instanceId: "inst-1",
+          instanceName: "Main Fabric",
+          minecraft: "1.21.11",
+        },
+        {
+          address: "play.third-oldest.net",
+          lastJoinedAt: now - 360_000,
+          lastLeftAt: now - 300_000,
           instanceId: "inst-1",
           instanceName: "Main Fabric",
           minecraft: "1.21.11",
@@ -442,43 +442,84 @@ describe("Desktop app functionality", () => {
       ]),
     );
 
-    mocked.serverStatus.mockResolvedValue({
-      address: "play.maple-smp.net",
-      online: true,
-      latencyMs: 19,
-      version: "Paper 1.21.11",
-      playersOnline: 84,
-      playersMax: 250,
-      motd: "§6Maple SMP §7— Autumn Season §8| §9Join our Discord: discord.gg/maple",
-      icon: "data:image/png;base64,iVBORw0KGgo=",
-      error: null,
+    mocked.serverStatus.mockImplementation(async (address: string) => {
+      if (address === "play.maple-smp.net") {
+        return {
+          address: "play.maple-smp.net",
+          online: true,
+          latencyMs: 19,
+          version: "Paper 1.21.11",
+          playersOnline: 84,
+          playersMax: 250,
+          motd: "§6Maple SMP §7— Autumn Season §8| §9Join our Discord: discord.gg/maple",
+          icon: "data:image/png;base64,iVBORw0KGgo=",
+          error: null,
+        };
+      }
+      return {
+        address,
+        online: true,
+        latencyMs: 25,
+        version: "Paper 1.21.11",
+        playersOnline: 12,
+        playersMax: 100,
+        motd: "§aSecond Server",
+        icon: null,
+        error: null,
+      };
     });
-    mocked.resolveServerIdentity.mockResolvedValue({
-      address: "play.maple-smp.net",
-      host: "play.maple-smp.net",
-      port: null,
-      resolvedAddress: null,
-      recognized: true,
-      serverName: "Maple SMP",
-      canonicalHost: "play.maple-smp.net",
-      iconUrl: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
-      faviconDataUrl: "data:image/png;base64,iVBORw0KGgo=",
-      hasUsableIcon: true,
-      motd: "Maple SMP — Autumn Season | discord.gg/maple",
-      version: "Paper 1.21.11",
-      playersOnline: 84,
-      playersMax: 250,
-      online: true,
-      source: "directory",
-      discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
+    mocked.resolveServerIdentity.mockImplementation(async (address: string) => {
+      if (address === "play.maple-smp.net") {
+        return {
+          address: "play.maple-smp.net",
+          host: "play.maple-smp.net",
+          port: null,
+          resolvedAddress: null,
+          recognized: true,
+          serverName: "Maple SMP",
+          canonicalHost: "play.maple-smp.net",
+          iconUrl: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
+          faviconDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+          hasUsableIcon: true,
+          motd: "Maple SMP — Autumn Season | discord.gg/maple",
+          version: "Paper 1.21.11",
+          playersOnline: 84,
+          playersMax: 250,
+          online: true,
+          source: "directory",
+          discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/maple/logo.png",
+        };
+      }
+      return {
+        address,
+        host: address,
+        port: null,
+        resolvedAddress: null,
+        recognized: false,
+        serverName: "Second Server",
+        canonicalHost: address,
+        iconUrl: null,
+        faviconDataUrl: null,
+        hasUsableIcon: false,
+        motd: "Second Server",
+        version: "Paper 1.21.11",
+        playersOnline: 12,
+        playersMax: 100,
+        online: true,
+        source: "live",
+        discordLargeImage: "maple_logo",
+      };
     });
 
     render(<App />);
     await settled();
 
     const region = screen.getByRole("region", { name: "Recent server" });
+    expect(within(region).getByText("2 of 2 saved")).toBeTruthy();
     expect(await within(region).findByRole("heading", { name: "Maple SMP" })).toBeTruthy();
     expect(within(region).getByText("play.maple-smp.net")).toBeTruthy();
+    expect(within(region).getByText("play.second-server.net")).toBeTruthy();
+    expect(within(region).queryByText("play.third-oldest.net")).toBeNull();
     expect(
       await within(region).findByText((_, el) => el?.tagName === "P" && el.textContent === "Maple SMP — Autumn Season"),
     ).toBeTruthy();
@@ -504,5 +545,12 @@ describe("Desktop app functionality", () => {
         "play.maple-smp.net",
       ),
     );
+
+    fireEvent.click(within(region).getByRole("button", { name: "Remove play.second-server.net from recent servers" }));
+    expect(within(region).queryByText("play.second-server.net")).toBeNull();
+    expect(within(region).getByText("1 of 2 saved")).toBeTruthy();
+
+    fireEvent.click(within(region).getByRole("button", { name: "Remove play.maple-smp.net from recent servers" }));
+    expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
   });
 });

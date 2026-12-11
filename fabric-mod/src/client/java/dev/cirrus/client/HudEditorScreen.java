@@ -212,10 +212,12 @@ public final class HudEditorScreen extends CirrusScreen {
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, CirrusTheme t) {
         drawCanvas(g, mx, my, t);
+        // Framed backdrop pill behind the top floating cluster (Mods / Widgets / Done)
+        CirrusUi.popup(g, clusterX - 5, clusterY - 4, clusterW + 10, 32, 10, t);
         if (pop == Pop.LIST) drawList(g, mx, my, t);
     }
 
-    /** The live HUD: every widget in the layout (disabled ones dimmed), a soft highlight on hover/selection, snap guides and a hint. */
+    /** The live HUD: every widget in the layout (disabled ones dimmed), crisp selection frame + corner handles, snap guides and hint. */
     private void drawCanvas(GuiGraphics g, int mx, int my, CirrusTheme t) {
         var cfg = config();
         var canvas = McCanvas.of(g);
@@ -226,25 +228,55 @@ public final class HudEditorScreen extends CirrusScreen {
             any = true;
             int x = e.x(cfg, width), y = e.y(cfg, height), w = e.width(), h = e.height();
             boolean sel = e.id().equals(selected);
-            if (sel || e == hover) Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 6, sel ? Gfx.withAlpha(t.accent, 0x30) : 0x22FFFFFF);
+            if (sel) {
+                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 5, t.accentGlow);
+                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0.8f, t.accentLight);
+            } else if (e == hover) {
+                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0x1EFFFFFF);
+                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0.5f, t.border);
+            }
             e.render(canvas, x, y, 0, ClientModContext.INSTANCE);
             if (!e.enabled(cfg)) {
                 Gfx.fillRound(g, x, y, w, h, 5, 0x80000000);
                 String off = CirrusUi.fitSmall(font, "Disabled", Math.max(8, w - 4));
                 CirrusUi.centeredSmall(g, font, off, x + w / 2, y + (h - 8) / 2, 0xFFE6E6E6);
             }
+            if (sel) {
+                // Crisp 3x3 corner anchor handles + coordinate pill
+                int[][] corners = {{x - 4, y - 4}, {x + w + 1, y - 4}, {x - 4, y + h + 1}, {x + w + 1, y + h + 1}};
+                for (int[] c : corners) {
+                    canvas.fill(c[0], c[1], c[0] + 3, c[1] + 3, 0xFFFFFFFF);
+                }
+                String coords = x + ", " + y;
+                int cw = CirrusUi.smallWidth(font, coords) + 8;
+                int cy = y >= 18 ? y - 16 : y + h + 6;
+                int cx = Math.max(4, Math.min(width - cw - 4, x));
+                Gfx.fillRound(g, cx, cy, cw, 11, 4, t.popup);
+                Gfx.strokeRound(g, cx, cy, cw, 11, 4, 0.5f, Gfx.withAlpha(t.accent, 0x90));
+                CirrusUi.smallText(g, font, coords, cx + 4, cy + 2, t.accentLight, false);
+            }
         }
         if (drag.active()) {
-            int guide = Gfx.withAlpha(t.accent, 200);
-            if (drag.guideX() != SnapEngine.NONE) canvas.fill(Math.min(drag.guideX(), width - 1), 0, Math.min(drag.guideX(), width - 1) + 1, height, guide);
-            if (drag.guideY() != SnapEngine.NONE) canvas.fill(0, Math.min(drag.guideY(), height - 1), width, Math.min(drag.guideY(), height - 1) + 1, guide);
+            int guide = Gfx.withAlpha(t.accentLight, 220);
+            int halo = Gfx.withAlpha(t.accent, 55);
+            if (drag.guideX() != SnapEngine.NONE) {
+                int gx = Math.min(drag.guideX(), width - 1);
+                canvas.fill(Math.max(0, gx - 1), 0, Math.min(width, gx + 2), height, halo);
+                canvas.fill(gx, 0, gx + 1, height, guide);
+            }
+            if (drag.guideY() != SnapEngine.NONE) {
+                int gy = Math.min(drag.guideY(), height - 1);
+                canvas.fill(0, Math.max(0, gy - 1), width, Math.min(height, gy + 2), halo);
+                canvas.fill(0, gy, width, gy + 1, guide);
+            }
         }
         if (!any) CirrusUi.centeredSmall(g, font, "Every widget is removed. Open Widgets to bring one back.", width / 2, height / 2 - 4, 0xFFE6E6E6);
         if (pop == Pop.NONE && !drag.active() && width >= 300) {
             String hint = CirrusUi.fitSmall(font, "Right-click a widget for options  -  drag to move  -  arrow keys nudge", width - 200);
-            int hw = CirrusUi.smallWidth(font, hint) + 16;
-            Gfx.fillRound(g, (width - hw) / 2f, height - 24, hw, 16, 8, 0x59000000);
-            CirrusUi.centeredSmall(g, font, hint, width / 2, height - 20, 0xFFE0E0E0);
+            int hw = CirrusUi.smallWidth(font, hint) + 18;
+            Gfx.fillRound(g, (width - hw) / 2f, height - 25, hw, 17, 8.5f, t.popup);
+            Gfx.strokeRound(g, (width - hw) / 2f, height - 25, hw, 17, 8.5f, 0.5f, t.border);
+            CirrusUi.centeredSmall(g, font, hint, width / 2, height - 20, 0xFFE8EAEE);
         }
     }
 
@@ -261,14 +293,14 @@ public final class HudEditorScreen extends CirrusScreen {
         for (int i = 0; i < menuActs.size(); i++) {
             int ry = popY + 4 + i * MENU_ROW;
             boolean hover = mx >= popX + 4 && mx < popX + popW - 4 && my >= ry && my < ry + MENU_ROW;
-            if (hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, MENU_ROW, 5, Look.SURFACE_HOVER);
+            if (hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, MENU_ROW, 5, t.cardHover);
             String label = switch (menuActs.get(i)) {
                 case TOGGLE -> enabled ? "Disable widget" : "Enable widget";
                 case REMOVE -> "Remove widget";
                 case CUSTOMIZE -> "Customize";
             };
-            CirrusUi.text(g, font, label, popX + 12, ry + (MENU_ROW - CirrusUi.LINE) / 2, t.text, false);
-            if (menuActs.get(i) == Act.CUSTOMIZE) CirrusUi.icon(g, popX + popW - 22, ry + (MENU_ROW - 10) / 2, 10, CirrusUi.ICON_SETTINGS, t.muted);
+            CirrusUi.text(g, font, label, popX + 12, ry + (MENU_ROW - CirrusUi.LINE) / 2, hover ? 0xFFFFFFFF : t.text, false);
+            if (menuActs.get(i) == Act.CUSTOMIZE) CirrusUi.icon(g, popX + popW - 22, ry + (MENU_ROW - 10) / 2, 10, CirrusUi.ICON_SETTINGS, hover ? t.accentLight : t.muted);
         }
     }
 
@@ -277,7 +309,8 @@ public final class HudEditorScreen extends CirrusScreen {
     private int chipW() { return (popW - POP_PAD * 2 - 6) / 2; }
 
     private void drawChip(GuiGraphics g, int x, int y, int w, String label, boolean hover, CirrusTheme t) {
-        Gfx.fillRound(g, x, y, w, 20, 6, hover ? Look.SURFACE_HOVER : Look.SURFACE);
+        Gfx.fillRound(g, x, y, w, 20, 6, hover ? t.cardHover : t.cardFill);
+        Gfx.strokeRound(g, x, y, w, 20, 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
         CirrusUi.centered(g, font, CirrusUi.fitBody(font, label, w - 8), x + w / 2, y + (20 - CirrusUi.LINE) / 2, t.text);
     }
 
@@ -285,10 +318,11 @@ public final class HudEditorScreen extends CirrusScreen {
         HudElement e = selectedElement();
         if (e == null || style == null) return;
         CirrusUi.popup(g, popX, popY, popW, popH, 10, t);
-        CirrusUi.headingText(g, font, CirrusUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 26), popX + POP_PAD, popY + 13, t.accent);
+        Gfx.fillRound(g, popX + 1, popY + 1, popW - 2, 28, 9, t.headerFill);
+        CirrusUi.headingText(g, font, CirrusUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 26), popX + POP_PAD, popY + 12, t.accentLight);
         boolean overClose = mx >= popX + popW - 26 && mx < popX + popW - 8 && my >= popY + 8 && my < popY + 26;
-        if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, Look.SURFACE_HOVER);
-        CirrusUi.icon(g, popX + popW - 22, popY + 12, 10, CirrusUi.ICON_CLOSE, t.muted);
+        if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, t.cardHover);
+        CirrusUi.icon(g, popX + popW - 22, popY + 12, 10, CirrusUi.ICON_CLOSE, overClose ? 0xFFFFFFFF : t.muted);
         style.render(g, mx, my, t, true);
         int cw = chipW(), fy = footY();
         drawChip(g, popX + POP_PAD, fy, cw, "Reset options", mx >= popX + POP_PAD && mx < popX + POP_PAD + cw && my >= fy && my < fy + 20, t);
@@ -299,11 +333,13 @@ public final class HudEditorScreen extends CirrusScreen {
     private void drawList(GuiGraphics g, int mx, int my, CirrusTheme t) {
         var cfg = config();
         CirrusUi.popup(g, popX, popY, popW, popH, 10, t);
-        CirrusUi.headingText(g, font, "WIDGETS", popX + POP_PAD, popY + 13, t.accent);
+        Gfx.fillRound(g, popX + 1, popY + 1, popW - 2, 24, 9, t.headerFill);
+        CirrusUi.headingText(g, font, "WIDGETS", popX + POP_PAD, popY + 10, t.accentLight);
         int sx = popX + POP_PAD, sy = popY + 28, sw = popW - POP_PAD * 2;
         boolean focus = search != null && search.isFocused();
         Gfx.fillRound(g, sx, sy, sw, 18, 9, focus ? Look.FIELD_HOVER : Look.FIELD);
-        CirrusUi.icon(g, sx + 6, sy + 4, 10, CirrusUi.ICON_SEARCH, focus ? t.text : t.muted);
+        Gfx.strokeRound(g, sx, sy, sw, 18, 9, 0.5f, focus ? t.accentLight : t.border);
+        CirrusUi.icon(g, sx + 6, sy + 4, 10, CirrusUi.ICON_SEARCH, focus ? t.accentLight : t.muted);
         List<HudElement> rows = listMatches();
         if (rows.isEmpty()) { CirrusUi.centeredSmall(g, font, "No widgets match.", popX + popW / 2, listTop() + 7, t.muted); return; }
         for (int i = 0; i < listVisible; i++) {
@@ -312,12 +348,14 @@ public final class HudEditorScreen extends CirrusScreen {
             HudElement e = rows.get(idx);
             int ry = listTop() + i * LIST_ROW;
             boolean hover = mx >= popX + 4 && mx < popX + popW - 4 && my >= ry && my < ry + LIST_ROW;
-            if (hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, LIST_ROW, 5, Look.SURFACE_HOVER);
+            boolean isSel = e.id().equals(selected);
+            if (isSel || hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, LIST_ROW, 5, isSel ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : t.cardHover);
             boolean removed = e.removed(cfg), off = !removed && !e.enabled(cfg);
             int chipW = 52, chipX = popX + popW - POP_PAD - chipW, cy = ry + 2;
             boolean overChip = mx >= chipX && mx < chipX + chipW && my >= cy && my < cy + LIST_ROW - 4;
-            Gfx.fillRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, overChip ? Look.SURFACE_HOVER : Look.SURFACE);
-            CirrusUi.centeredSmall(g, font, removed ? "Add" : "Remove", chipX + chipW / 2, cy + (LIST_ROW - 4 - 8) / 2, removed ? t.accentLight : t.text);
+            Gfx.fillRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, removed ? (overChip ? t.accentLight : t.accent) : (overChip ? t.cardHover : t.cardFill));
+            Gfx.strokeRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, 0.5f, removed ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border);
+            CirrusUi.centeredSmall(g, font, removed ? "Add" : "Remove", chipX + chipW / 2, cy + (LIST_ROW - 4 - 8) / 2, removed ? dev.cirrus.core.render.Colors.onColor(t.accent) : t.text);
             int labelMax = chipX - (popX + POP_PAD) - (off ? 34 : 6);
             CirrusUi.text(g, font, CirrusUi.fitBody(font, e.label(), labelMax), popX + POP_PAD, ry + (LIST_ROW - CirrusUi.LINE) / 2, removed || off ? t.muted : t.text, false);
             if (off) CirrusUi.rightSmall(g, font, "Off", chipX - 6, ry + (LIST_ROW - 8) / 2, t.muted);

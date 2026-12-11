@@ -77,9 +77,10 @@ public final class ValueEntryScreen extends Screen {
         g.fill(0, 0, width, height, 0x88000000);
         CirrusTheme t = CirrusTheme.current(ClientModContext.INSTANCE.config());
         CirrusUi.popup(g, px, py, PW, PH, 14, t);
-        CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 12, t.cyan);
+        Gfx.fillRound(g, px + 1, py + 1, PW - 2, 26, 13, t.headerFill);
+        CirrusUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, t.accentLight);
         int fy = py + 36;
-        Gfx.fillRound(g, px + 14, fy, 78, 22, 5, t.surface);
+        Gfx.fillRound(g, px + 14, fy, 78, 22, 5, dev.cirrus.client.ui.Look.FIELD);
         Gfx.strokeRound(g, px + 14, fy, 78, 22, 5, 0.5f, box.isFocused() ? t.accentLight : t.border);
         CirrusUi.text(g, font, unit, px + 100, fy + 6, t.muted, false);
         String range = "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
