@@ -17,14 +17,33 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 const MAX_REQUEST_BYTES: usize = 32 * 1024;
 const MAX_VERIFIED_LOOKUP_UUIDS: usize = 50;
+const MOD_TOKEN_PROACTIVE_LEEWAY_SECS: u64 = 60;
+const MAX_ACTIVE_BRIDGE_HANDLERS: usize = 8;
+
 pub type ServerUpdateCallback = Arc<dyn Fn(Option<String>) + Send + Sync>;
+
+#[derive(Debug, Clone)]
+pub enum ModTokenRefreshDecision {
+    Ready {
+        token: String,
+        expires_at_epoch: u64,
+        payload: Option<ModIdentityPayload>,
+    },
+    /// Refresh or mint could not be authorized (signed out, revoked, reuse detected).
+    Unauthorized,
+    /// Transient network/server/cooldown failure.
+    Unavailable,
+}
+
+pub type ModTokenRefreshCallback =
+    Arc<dyn Fn(Option<&str>) -> ModTokenRefreshDecision + Send + Sync>;
 
 pub struct BridgeHandle {
     pub url: String,
@@ -33,6 +52,7 @@ pub struct BridgeHandle {
     payload: Arc<RwLock<ModIdentityPayload>>,
     /// Least-privilege read-only mod token (`mpl_md_*`). Never `mpl_la_*` or `mpl_lr_*`.
     mod_token: Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: Arc<RwLock<Option<u64>>>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
@@ -57,8 +77,21 @@ impl BridgeHandle {
     /// Updates the scoped read-only `mpl_md_*` token used by `/v1/verified-players`.
     /// Passing `None` clears the token immediately (e.g. on sign-out).
     pub fn update_mod_token(&self, next: Option<String>) {
+        self.update_mod_token_with_expiry(next, None);
+    }
+
+    /// Updates the scoped read-only `mpl_md_*` token and its known Unix expiry epoch.
+    pub fn update_mod_token_with_expiry(
+        &self,
+        next: Option<String>,
+        expires_at_epoch: Option<u64>,
+    ) {
+        let cleared = next.is_none();
         if let Ok(mut guard) = self.mod_token.write() {
             *guard = next;
+        }
+        if let Ok(mut exp_guard) = self.mod_token_expires_at.write() {
+            *exp_guard = if cleared { None } else { expires_at_epoch };
         }
     }
 
@@ -151,6 +184,115 @@ struct ServerUpdateBody {
     server_address: Option<String>,
 }
 
+fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload {
+    ModIdentityPayload {
+        signed_in: false,
+        account_id: None,
+        username: prev.and_then(|p| p.username.clone()),
+        minecraft_uuid: prev.and_then(|p| p.minecraft_uuid.clone()),
+        verified_player: false,
+        maple_plus: false,
+        maple_plus_expires_at: None,
+        badge: "none".to_string(),
+        role: None,
+        badges: Vec::new(),
+        cosmetics: Vec::new(),
+        verified_uuids: Vec::new(),
+    }
+}
+
+fn clear_mod_token_and_fail_closed(
+    payload: &Arc<RwLock<ModIdentityPayload>>,
+    mod_token: &Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    clear_session_payload: bool,
+) {
+    if let Ok(mut guard) = mod_token.write() {
+        *guard = None;
+    }
+    if let Ok(mut exp_guard) = mod_token_expires_at.write() {
+        *exp_guard = None;
+    }
+    if clear_session_payload {
+        if let Ok(mut p_guard) = payload.write() {
+            let prev = p_guard.clone();
+            *p_guard = fail_closed_payload(Some(&prev));
+        }
+    }
+}
+
+fn resolve_mod_token(
+    payload: &Arc<RwLock<ModIdentityPayload>>,
+    mod_token: &Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    rejected_token: Option<&str>,
+) -> Option<String> {
+    let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
+    if !signed_in {
+        clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+        return None;
+    }
+
+    let cur_tok = mod_token.read().ok().and_then(|g| g.clone());
+    let cur_exp = mod_token_expires_at.read().ok().and_then(|g| *g);
+    let now = maple_auth::now_unix_secs();
+
+    if rejected_token.is_none() {
+        if on_mod_token_refresh.is_none() {
+            return cur_tok;
+        }
+        if let (Some(tok), Some(exp)) = (&cur_tok, cur_exp) {
+            if !tok.is_empty() && now.saturating_add(MOD_TOKEN_PROACTIVE_LEEWAY_SECS) < exp {
+                return Some(tok.clone());
+            }
+        }
+    }
+
+    let Some(cb) = on_mod_token_refresh else {
+        if rejected_token.is_some() {
+            clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+            return None;
+        }
+        return cur_tok;
+    };
+
+    match cb(rejected_token) {
+        ModTokenRefreshDecision::Ready {
+            token,
+            expires_at_epoch,
+            payload: next_payload,
+        } => {
+            if let Ok(mut guard) = mod_token.write() {
+                *guard = Some(token.clone());
+            }
+            if let Ok(mut exp_guard) = mod_token_expires_at.write() {
+                *exp_guard = Some(expires_at_epoch);
+            }
+            if let Some(p) = next_payload {
+                if let Ok(mut p_guard) = payload.write() {
+                    *p_guard = p;
+                }
+            }
+            Some(token)
+        }
+        ModTokenRefreshDecision::Unauthorized => {
+            clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, true);
+            None
+        }
+        ModTokenRefreshDecision::Unavailable => {
+            if rejected_token.is_some() {
+                clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+                return None;
+            }
+            match (&cur_tok, cur_exp) {
+                (Some(tok), Some(exp)) if !tok.is_empty() && now < exp => Some(tok.clone()),
+                _ => None,
+            }
+        }
+    }
+}
+
 fn handle_client(
     mut stream: TcpStream,
     bound_port: u16,
@@ -158,7 +300,9 @@ fn handle_client(
     payload: &Arc<RwLock<ModIdentityPayload>>,
     backend_base: &str,
     mod_token: &Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
     on_server_update: Option<&ServerUpdateCallback>,
+    on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -248,6 +392,15 @@ fn handle_client(
 
     match (method, path) {
         ("GET", "/v1/session") => {
+            if on_mod_token_refresh.is_some() {
+                let _ = resolve_mod_token(
+                    payload,
+                    mod_token,
+                    mod_token_expires_at,
+                    on_mod_token_refresh,
+                    None,
+                );
+            }
             let json = payload
                 .read()
                 .ok()
@@ -271,61 +424,108 @@ fn handle_client(
                 .take(MAX_VERIFIED_LOOKUP_UUIDS)
                 .collect();
 
-            let snap_payload = payload.read().ok().map(|p| p.clone());
-            let local_known: HashSet<String> = snap_payload
-                .as_ref()
-                .map(|p| p.verified_uuids.iter().map(|s| s.replace('-', "").to_ascii_lowercase()).collect())
-                .unwrap_or_default();
+            let mut remote_result: Option<maple_auth::VerifiedPlayersLookupResult> = None;
+            if !normalized_uuids.is_empty() {
+                let live_mod_token = resolve_mod_token(
+                    payload,
+                    mod_token,
+                    mod_token_expires_at,
+                    on_mod_token_refresh,
+                    None,
+                );
+                if let Some(ref tok) = live_mod_token {
+                    match maple_auth::lookup_verified_players_err(
+                        backend_base,
+                        Some(tok.as_str()),
+                        &normalized_uuids,
+                    ) {
+                        Ok(res) => remote_result = Some(res),
+                        Err(err) if err.is_auth_failure() => {
+                            let renewed = resolve_mod_token(
+                                payload,
+                                mod_token,
+                                mod_token_expires_at,
+                                on_mod_token_refresh,
+                                Some(tok.as_str()),
+                            );
+                            if let Some(ref fresh_tok) = renewed {
+                                if fresh_tok != tok {
+                                    if let Ok(res) = maple_auth::lookup_verified_players_err(
+                                        backend_base,
+                                        Some(fresh_tok.as_str()),
+                                        &normalized_uuids,
+                                    ) {
+                                        remote_result = Some(res);
+                                    }
+                                }
+                            }
+                        }
+                        Err(_) => {}
+                    }
+                }
+            }
 
-            let mut verified: Vec<String> = normalized_uuids
-                .iter()
-                .filter(|u| local_known.contains(&u.replace('-', "").to_ascii_lowercase()))
-                .cloned()
-                .collect();
+            let snap_payload = payload.read().ok().map(|p| p.clone());
+            let still_signed_in = snap_payload.as_ref().map(|p| p.signed_in).unwrap_or(false);
+            let mut verified: Vec<String> = Vec::new();
             let mut players: HashMap<String, ModVerifiedPlayerInfo> = HashMap::new();
 
-            if let Some(ref local) = snap_payload {
-                if local.signed_in && local.verified_player {
-                    if let Some(ref own_uuid) = local.minecraft_uuid {
-                        let own_norm = own_uuid.replace('-', "").to_ascii_lowercase();
-                        if normalized_uuids
+            if still_signed_in {
+                let local_known: HashSet<String> = snap_payload
+                    .as_ref()
+                    .map(|p| {
+                        p.verified_uuids
                             .iter()
-                            .any(|u| u.replace('-', "").eq_ignore_ascii_case(&own_norm))
-                        {
-                            players.insert(
-                                own_norm,
-                                ModVerifiedPlayerInfo {
-                                    minecraft_uuid: own_uuid.clone(),
-                                    username: local.username.clone(),
-                                    maple_verified: local.verified_player,
-                                    maple_plus_active: local.maple_plus,
-                                    maple_plus_plan_id: None,
-                                    badges: local.badges.clone(),
-                                    equipped_cosmetics: local.cosmetics.clone(),
-                                },
-                            );
+                            .map(|s| s.replace('-', "").to_ascii_lowercase())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+
+                verified = normalized_uuids
+                    .iter()
+                    .filter(|u| local_known.contains(&u.replace('-', "").to_ascii_lowercase()))
+                    .cloned()
+                    .collect();
+
+                if let Some(ref local) = snap_payload {
+                    if local.signed_in && local.verified_player {
+                        if let Some(ref own_uuid) = local.minecraft_uuid {
+                            let own_norm = own_uuid.replace('-', "").to_ascii_lowercase();
+                            if normalized_uuids
+                                .iter()
+                                .any(|u| u.replace('-', "").eq_ignore_ascii_case(&own_norm))
+                            {
+                                players.insert(
+                                    own_norm,
+                                    ModVerifiedPlayerInfo {
+                                        minecraft_uuid: own_uuid.clone(),
+                                        username: local.username.clone(),
+                                        maple_verified: local.verified_player,
+                                        maple_plus_active: local.maple_plus,
+                                        maple_plus_plan_id: None,
+                                        badges: local.badges.clone(),
+                                        equipped_cosmetics: local.cosmetics.clone(),
+                                    },
+                                );
+                            }
                         }
                     }
                 }
-            }
 
-            let live_mod_token = mod_token.read().ok().and_then(|g| g.clone());
-            if let Ok(remote) = maple_auth::lookup_verified_players(
-                backend_base,
-                live_mod_token.as_deref(),
-                &normalized_uuids,
-            ) {
-                for u in remote.verified_uuids {
-                    if !verified.iter().any(|existing| {
-                        existing.replace('-', "").eq_ignore_ascii_case(&u.replace('-', ""))
-                    }) {
-                        verified.push(u);
+                if let Some(remote) = remote_result {
+                    for u in remote.verified_uuids {
+                        if !verified.iter().any(|existing| {
+                            existing.replace('-', "").eq_ignore_ascii_case(&u.replace('-', ""))
+                        }) {
+                            verified.push(u);
+                        }
+                    }
+                    for (k, info) in remote.players {
+                        players.insert(k, info);
                     }
                 }
-                for (k, info) in remote.players {
-                    players.insert(k, info);
-                }
             }
+
             let out = serde_json::json!({
                 "verifiedUuids": verified,
                 "players": players,
@@ -355,12 +555,20 @@ fn handle_client(
     }
 }
 
+struct ActiveWorkerGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveWorkerGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub fn start(
     initial_payload: ModIdentityPayload,
     backend_base: String,
     mod_token: Option<String>,
 ) -> Result<BridgeHandle, String> {
-    start_with_server_callback(initial_payload, backend_base, mod_token, None)
+    start_with_callbacks(initial_payload, backend_base, mod_token, None, None, None)
 }
 
 pub fn start_with_server_callback(
@@ -368,6 +576,24 @@ pub fn start_with_server_callback(
     backend_base: String,
     mod_token: Option<String>,
     on_server_update: Option<ServerUpdateCallback>,
+) -> Result<BridgeHandle, String> {
+    start_with_callbacks(
+        initial_payload,
+        backend_base,
+        mod_token,
+        None,
+        on_server_update,
+        None,
+    )
+}
+
+pub fn start_with_callbacks(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -384,30 +610,60 @@ pub fn start_with_server_callback(
     let payload_ref = payload.clone();
     let token_slot = Arc::new(RwLock::new(mod_token));
     let token_slot_ref = token_slot.clone();
+    let exp_slot = Arc::new(RwLock::new(mod_token_expires_at));
+    let exp_slot_ref = exp_slot.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_ref = stop.clone();
     let expected = token.clone();
+    let active_workers = Arc::new(AtomicUsize::new(0));
 
     let worker = std::thread::spawn(move || {
         while !stop_ref.load(Ordering::SeqCst) {
             match listener.accept() {
-                Ok((stream, _)) => {
+                Ok((mut stream, _)) => {
                     let _ = stream.set_nonblocking(false);
-                    handle_client(
-                        stream,
-                        port,
-                        &expected,
-                        &payload_ref,
-                        &backend_base,
-                        &token_slot_ref,
-                        on_server_update.as_ref(),
-                    );
+                    let prev = active_workers.fetch_add(1, Ordering::SeqCst);
+                    if prev >= MAX_ACTIVE_BRIDGE_HANDLERS {
+                        active_workers.fetch_sub(1, Ordering::SeqCst);
+                        write_response(
+                            &mut stream,
+                            "503 Service Unavailable",
+                            r#"{"error":"bridge_busy"}"#,
+                        );
+                        continue;
+                    }
+                    let guard_counter = active_workers.clone();
+                    let expected_c = expected.clone();
+                    let payload_c = payload_ref.clone();
+                    let backend_c = backend_base.clone();
+                    let token_c = token_slot_ref.clone();
+                    let exp_c = exp_slot_ref.clone();
+                    let server_cb_c = on_server_update.clone();
+                    let refresh_cb_c = on_mod_token_refresh.clone();
+                    std::thread::spawn(move || {
+                        let _guard = ActiveWorkerGuard(guard_counter);
+                        handle_client(
+                            stream,
+                            port,
+                            &expected_c,
+                            &payload_c,
+                            &backend_c,
+                            &token_c,
+                            &exp_c,
+                            server_cb_c.as_ref(),
+                            refresh_cb_c.as_ref(),
+                        );
+                    });
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(80));
+                    std::thread::sleep(Duration::from_millis(40));
                 }
                 Err(_) => break,
             }
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while active_workers.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
         }
     });
 
@@ -417,6 +673,7 @@ pub fn start_with_server_callback(
         token,
         payload,
         mod_token: token_slot,
+        mod_token_expires_at: exp_slot,
         stop,
         worker: Some(worker),
     })
@@ -616,6 +873,235 @@ mod tests {
         let buddy = parsed.players.get("aaaaaaaa000011112222333344445555").unwrap();
         assert_eq!(buddy.badges[0].id, "creator_partner");
         assert_eq!(buddy.badges[0].color_hex, "#A855F7");
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_renews_near_expiry_mod_token_on_session_poll_and_never_leaks_tokens() {
+        let now = maple_auth::now_unix_secs();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let calls_cb = calls.clone();
+        let cb: ModTokenRefreshCallback = Arc::new(move |rejected| {
+            assert!(rejected.is_none());
+            calls_cb.fetch_add(1, Ordering::SeqCst);
+            ModTokenRefreshDecision::Ready {
+                token: "mpl_md_rotated_2".to_string(),
+                expires_at_epoch: maple_auth::now_unix_secs() + 900,
+                payload: None,
+            }
+        });
+
+        let handle = start_with_callbacks(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            Some("mpl_md_expiring_1".into()),
+            Some(now + 10), // inside 60s proactive renewal leeway
+            None,
+            Some(cb),
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let r1 = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(r1.status().as_u16(), 200);
+        let text1 = r1.text().unwrap();
+        assert!(!text1.contains("mpl_md_"));
+        assert!(!text1.contains("mpl_la_"));
+        assert!(!text1.contains("mpl_lr_"));
+        assert_eq!(
+            handle.mod_token.read().unwrap().as_deref(),
+            Some("mpl_md_rotated_2")
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        // Second poll while token is valid must NOT invoke renewal callback again.
+        let r2 = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(r2.status().as_u16(), 200);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+        handle.stop();
+    }
+
+    #[test]
+    fn bridge_reactively_renews_mod_token_on_401_lookup_and_retries_once() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                assert!(req_line.starts_with("POST /client/mod/players/lookup"));
+                let mut auth = String::new();
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("authorization") {
+                            auth = v.trim().to_string();
+                        } else if k.trim().eq_ignore_ascii_case("content-length") {
+                            len = v.trim().parse().unwrap_or(0);
+                        }
+                    }
+                }
+                if len > 0 {
+                    let mut buf = vec![0u8; len];
+                    let _ = reader.read_exact(&mut buf);
+                }
+                if i == 0 {
+                    assert_eq!(auth, "Bearer mpl_md_rejected");
+                    let body = r#"{"error":"expired mod token"}"#;
+                    let resp = format!(
+                        "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                } else {
+                    assert_eq!(auth, "Bearer mpl_md_renewed");
+                    let body = r#"{"verifiedUuids":["bbbbbbbb000011112222333344445555"],"players":{"bbbbbbbb000011112222333344445555":{"minecraftUuid":"bbbbbbbb000011112222333344445555","username":"RenewedBuddy","mapleVerified":true,"maplePlusActive":true,"badges":[{"id":"maple_team","name":"Maple Team","category":"staff","colorHex":"#22C55E","colorToken":"green","iconKey":"leaf","priority":50,"source":"system_role","equipped":true}],"equippedCosmetics":[]}}}"#;
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                }
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let refresh_calls = Arc::new(AtomicUsize::new(0));
+        let refresh_calls_cb = refresh_calls.clone();
+        let cb: ModTokenRefreshCallback = Arc::new(move |rejected| {
+            assert_eq!(rejected, Some("mpl_md_rejected"));
+            refresh_calls_cb.fetch_add(1, Ordering::SeqCst);
+            ModTokenRefreshDecision::Ready {
+                token: "mpl_md_renewed".to_string(),
+                expires_at_epoch: maple_auth::now_unix_secs() + 900,
+                payload: None,
+            }
+        });
+
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_rejected".into()),
+            Some(now + 600),
+            None,
+            Some(cb),
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let res = client
+            .post(format!("{}/v1/verified-players", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({
+                "uuids": ["bbbbbbbb-0000-1111-2222-333344445555"]
+            }))
+            .send()
+            .unwrap();
+        assert_eq!(res.status().as_u16(), 200);
+        let text = res.text().unwrap();
+        assert!(!text.contains("mpl_md_"));
+        let parsed: maple_auth::VerifiedPlayersLookupResult = serde_json::from_str(&text).unwrap();
+        let buddy = parsed.players.get("bbbbbbbb000011112222333344445555").unwrap();
+        assert_eq!(buddy.username.as_deref(), Some("RenewedBuddy"));
+        assert_eq!(buddy.badges[0].id, "maple_team");
+        assert_eq!(refresh_calls.load(Ordering::SeqCst), 1);
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_fails_closed_when_mod_token_renewal_is_unauthorized() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            let (mut stream, _) = mock_backend.accept().unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut req_line = String::new();
+            let _ = reader.read_line(&mut req_line);
+            let mut len = 0usize;
+            loop {
+                let mut h = String::new();
+                if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                    break;
+                }
+                if let Some((k, v)) = h.split_once(':') {
+                    if k.trim().eq_ignore_ascii_case("content-length") {
+                        len = v.trim().parse().unwrap_or(0);
+                    }
+                }
+            }
+            if len > 0 {
+                let mut buf = vec![0u8; len];
+                let _ = reader.read_exact(&mut buf);
+            }
+            let body = r#"{"error":"session revoked"}"#;
+            let resp = format!(
+                "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let cb: ModTokenRefreshCallback = Arc::new(|_| ModTokenRefreshDecision::Unauthorized);
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_revoked".into()),
+            Some(now + 600),
+            None,
+            Some(cb),
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let lookup = client
+            .post(format!("{}/v1/verified-players", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({
+                "uuids": [
+                    "01234567-89ab-cdef-0123-456789abcdef",
+                    "cccccccc-0000-1111-2222-333344445555"
+                ]
+            }))
+            .send()
+            .unwrap();
+        assert_eq!(lookup.status().as_u16(), 200);
+        let parsed: maple_auth::VerifiedPlayersLookupResult = lookup.json().unwrap();
+        assert!(parsed.verified_uuids.is_empty());
+        assert!(parsed.players.is_empty());
+        assert!(handle.mod_token.read().unwrap().is_none());
+
+        let sess_res = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        let sess: ModIdentityPayload = sess_res.json().unwrap();
+        assert!(!sess.signed_in);
+        assert!(!sess.verified_player);
+        assert!(!sess.maple_plus);
+        assert!(sess.badges.is_empty());
+        assert!(sess.cosmetics.is_empty());
+        assert!(sess.verified_uuids.is_empty());
 
         handle.stop();
         srv.join().unwrap();

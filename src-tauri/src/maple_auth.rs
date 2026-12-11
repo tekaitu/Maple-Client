@@ -44,6 +44,9 @@ pub const DEFAULT_API_BASE: &str = "https://mapleclient.net/api/v1";
 const ALLOWED_API_HOSTS: &[&str] = &["mapleclient.net", "api.mapleclient.net"];
 const MAX_BODY: u64 = 2 * 1024 * 1024;
 const ACCESS_EXPIRY_LEEWAY_SECS: u64 = 30;
+const MOD_EXPIRY_LEEWAY_SECS: u64 = 60;
+const DEFAULT_MOD_TOKEN_TTL_SECS: u64 = 15 * 60;
+const MOD_RENEWAL_FAILURE_COOLDOWN_SECS: u64 = 15;
 const GET_RETRY_DELAYS_MS: &[u64] = &[150, 300];
 const DEFAULT_DEVICE_LABEL: &str = "Maple Launcher";
 const DEFAULT_MOD_DEVICE_LABEL: &str = "Maple Fabric Mod";
@@ -622,8 +625,9 @@ impl MapleSession {
 
     pub fn is_mod_token_valid_at(&self, now_secs: u64) -> bool {
         match (&self.mod_token, self.mod_token_expires_at_epoch) {
-            (Some(tok), Some(exp)) if !tok.is_empty() => now_secs.saturating_add(ACCESS_EXPIRY_LEEWAY_SECS) < exp,
-            (Some(tok), None) if !tok.is_empty() => true,
+            (Some(tok), Some(exp)) if !tok.is_empty() => {
+                now_secs.saturating_add(MOD_EXPIRY_LEEWAY_SECS) < exp
+            }
             _ => false,
         }
     }
@@ -654,6 +658,8 @@ pub struct MapleAuthState {
     pub session: Mutex<Option<MapleSession>>,
     pub last_message: Mutex<Option<String>>,
     pub refresh_lock: Mutex<()>,
+    pub mod_token_lock: Mutex<()>,
+    pub mod_token_backoff_until: Mutex<Option<Instant>>,
     pub pending_pkce: Mutex<Option<PendingPkceState>>,
     pub pkce_cancel: Mutex<Option<Arc<AtomicBool>>>,
 }
@@ -679,6 +685,9 @@ impl MapleAuthState {
         if let Ok(mut guard) = self.session.lock() {
             *guard = Some(session);
         }
+        if let Ok(mut backoff) = self.mod_token_backoff_until.lock() {
+            *backoff = None;
+        }
     }
 
     pub fn update_snapshot(&self, snapshot: MapleAccountSnapshot) {
@@ -699,11 +708,26 @@ impl MapleAuthState {
                 session.mod_token_expires_at_epoch = expires_at_epoch;
             }
         }
+        if let Ok(mut backoff) = self.mod_token_backoff_until.lock() {
+            *backoff = None;
+        }
+    }
+
+    pub fn clear_mod_token(&self) {
+        if let Ok(mut guard) = self.session.lock() {
+            if let Some(ref mut session) = *guard {
+                session.mod_token = None;
+                session.mod_token_expires_at_epoch = None;
+            }
+        }
     }
 
     pub fn clear(&self, message: Option<String>) {
         if let Ok(mut guard) = self.session.lock() {
             *guard = None;
+        }
+        if let Ok(mut backoff) = self.mod_token_backoff_until.lock() {
+            *backoff = None;
         }
         if let Ok(mut pkce) = self.pending_pkce.lock() {
             *pkce = None;
@@ -1471,14 +1495,22 @@ fn session_from_exchange(
         .and_then(parse_rfc3339_epoch_secs)
         .or_else(|| parsed.expires_in.map(|ttl| now_secs.saturating_add(ttl)));
 
+    let mod_token = parsed
+        .mod_token
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let mod_token_expires_at_epoch = mod_token
+        .as_ref()
+        .map(|_| now_secs.saturating_add(DEFAULT_MOD_TOKEN_TTL_SECS));
+
     let wire_snap = parsed.snapshot.or(parsed.account).unwrap_or_default();
     let mut snapshot = wire_snap.into_snapshot(now_secs);
     snapshot.signed_in = true;
     MapleSession {
         access_token: parsed.access_token,
         refresh_token: parsed.refresh_token.or(fallback_refresh_token),
-        mod_token: parsed.mod_token,
-        mod_token_expires_at_epoch: None,
+        mod_token,
+        mod_token_expires_at_epoch,
         expires_at_epoch,
         snapshot,
     }
@@ -1769,6 +1801,96 @@ pub fn mint_mod_token_err(base: &str, session: &MapleSession) -> Result<MintedMo
     read_json_response(res)
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModTokenRenewalOutcome {
+    Ready {
+        token: String,
+        expires_at_epoch: u64,
+    },
+    /// Session is signed out, expired, or revoked (refresh/mint unauthorized).
+    /// Callers MUST fail closed immediately.
+    Unauthorized(String),
+    /// Transient network, server, or cooldown condition; session itself is not revoked.
+    Unavailable(String),
+}
+
+/// Ensures `MapleAuthState` holds a valid `mpl_md_*` read-only mod token for `bridge.rs`,
+/// using single-flight locking, proactive expiry leeway, failure cooldowns, and launcher refresh
+/// rotation when needed. Fails closed (`Unauthorized`) if the session was revoked or expired.
+pub fn renew_mod_token_for_bridge(
+    state: &MapleAuthState,
+    base: &str,
+    store: &dyn MapleSecretStore,
+    rejected_token: Option<&str>,
+) -> ModTokenRenewalOutcome {
+    let Ok(_mod_guard) = state.mod_token_lock.lock() else {
+        return ModTokenRenewalOutcome::Unavailable("Maple mod token lock is unavailable.".to_string());
+    };
+
+    let now = now_unix_secs();
+    let current = state.session.lock().ok().and_then(|g| g.clone());
+    let Some(sess) = current else {
+        return ModTokenRenewalOutcome::Unauthorized("Sign in with your Maple account first.".to_string());
+    };
+    if !sess.snapshot.signed_in {
+        return ModTokenRenewalOutcome::Unauthorized("Sign in with your Maple account first.".to_string());
+    }
+
+    let same_as_rejected = rejected_token
+        .map(|bad| sess.mod_token.as_deref() == Some(bad))
+        .unwrap_or(false);
+
+    if !same_as_rejected && sess.is_mod_token_valid_at(now) {
+        if let (Some(tok), Some(exp)) = (sess.mod_token.clone(), sess.mod_token_expires_at_epoch) {
+            return ModTokenRenewalOutcome::Ready {
+                token: tok,
+                expires_at_epoch: exp,
+            };
+        }
+    }
+
+    if rejected_token.is_some() && same_as_rejected {
+        state.clear_mod_token();
+    }
+
+    if let Ok(guard) = state.mod_token_backoff_until.lock() {
+        if let Some(until) = *guard {
+            if Instant::now() < until {
+                return ModTokenRenewalOutcome::Unavailable(
+                    "Mod token renewal is temporarily cooling down after an earlier failure.".to_string(),
+                );
+            }
+        }
+    }
+
+    match execute_with_refresh(state, base, store, |s| mint_mod_token_err(base, s)) {
+        Ok(res) => {
+            let now_after = now_unix_secs();
+            let exp_epoch = res
+                .access_expires_at_iso
+                .as_deref()
+                .and_then(parse_rfc3339_epoch_secs)
+                .unwrap_or_else(|| now_after.saturating_add(DEFAULT_MOD_TOKEN_TTL_SECS));
+            state.set_mod_token(res.access_token.clone(), Some(exp_epoch));
+            ModTokenRenewalOutcome::Ready {
+                token: res.access_token,
+                expires_at_epoch: exp_epoch,
+            }
+        }
+        Err(err) if err.is_auth_failure() => {
+            let _ = store.clear();
+            state.clear(Some(err.message.clone()));
+            ModTokenRenewalOutcome::Unauthorized(err.message)
+        }
+        Err(err) => {
+            if let Ok(mut backoff) = state.mod_token_backoff_until.lock() {
+                *backoff = Some(Instant::now() + Duration::from_secs(MOD_RENEWAL_FAILURE_COOLDOWN_SECS));
+            }
+            ModTokenRenewalOutcome::Unavailable(err.message)
+        }
+    }
+}
+
 /// Ensures `MapleAuthState` holds a valid `mpl_md_*` read-only mod token for `bridge.rs`,
 /// refreshing the launcher session or minting a fresh mod token when needed.
 pub fn ensure_mod_token(
@@ -1776,28 +1898,9 @@ pub fn ensure_mod_token(
     base: &str,
     store: &dyn MapleSecretStore,
 ) -> Option<String> {
-    let now = now_unix_secs();
-    if let Ok(guard) = state.session.lock() {
-        if let Some(sess) = guard.as_ref() {
-            if sess.is_mod_token_valid_at(now) {
-                return sess.mod_token.clone();
-            }
-        } else {
-            return None;
-        }
-    }
-
-    let minted = execute_with_refresh(state, base, store, |sess| mint_mod_token_err(base, sess));
-    match minted {
-        Ok(res) => {
-            let exp_epoch = res
-                .access_expires_at_iso
-                .as_deref()
-                .and_then(parse_rfc3339_epoch_secs);
-            state.set_mod_token(res.access_token.clone(), exp_epoch);
-            Some(res.access_token)
-        }
-        Err(_) => None,
+    match renew_mod_token_for_bridge(state, base, store, None) {
+        ModTokenRenewalOutcome::Ready { token, .. } => Some(token),
+        ModTokenRenewalOutcome::Unauthorized(_) | ModTokenRenewalOutcome::Unavailable(_) => None,
     }
 }
 
@@ -2118,19 +2221,16 @@ pub fn sync_remote_settings(
 }
 
 /// Queries `POST /api/v1/client/mod/players/lookup` using a scoped read-only `mpl_md_*` token
-/// (or launcher session token when in direct unit-test harnesses). Returns BOTH verified UUIDs
-/// and full verified player rendering metadata (`badges` + `equippedCosmetics`).
-pub fn lookup_verified_players(
+/// (or launcher session token when in direct unit-test harnesses). Preserves typed `MapleApiError`
+/// so callers (`bridge.rs`) can detect `401`/`403` and trigger single-flight token renewal.
+pub fn lookup_verified_players_err(
     base: &str,
     mod_or_access_token: Option<&str>,
     uuids: &[String],
-) -> Result<VerifiedPlayersLookupResult, String> {
+) -> Result<VerifiedPlayersLookupResult, MapleApiError> {
     if uuids.is_empty() {
         return Ok(VerifiedPlayersLookupResult::default());
     }
-    let Some(token) = mod_or_access_token.map(str::trim).filter(|t| !t.is_empty()) else {
-        return Ok(VerifiedPlayersLookupResult::default());
-    };
     let batch: Vec<String> = uuids
         .iter()
         .map(|u| u.trim().to_string())
@@ -2140,6 +2240,13 @@ pub fn lookup_verified_players(
     if batch.is_empty() {
         return Ok(VerifiedPlayersLookupResult::default());
     }
+    let Some(token) = mod_or_access_token.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::Unauthorized,
+            Some(401),
+            "Missing Maple mod read token.",
+        ));
+    };
 
     let url = validate_api_url(&format!("{base}/client/mod/players/lookup"))?;
     let client = shared_http_client()?;
@@ -2148,7 +2255,7 @@ pub fn lookup_verified_players(
         .bearer_auth(token)
         .json(&serde_json::json!({ "uuids": batch }))
         .send()
-        .map_err(|e| format!("Could not query verified Maple players: {e}"))?;
+        .map_err(|e| classify_reqwest_error("Could not query verified Maple players", &e))?;
     let parsed: VerifiedPlayersResponse = read_json_response(res)?;
     let now_secs = now_unix_secs();
 
@@ -2185,6 +2292,20 @@ pub fn lookup_verified_players(
         verified_uuids: parsed.verified_uuids,
         players,
     })
+}
+
+/// Queries `POST /api/v1/client/mod/players/lookup` using a scoped read-only `mpl_md_*` token
+/// (or launcher session token when in direct unit-test harnesses). Returns BOTH verified UUIDs
+/// and full verified player rendering metadata (`badges` + `equippedCosmetics`).
+pub fn lookup_verified_players(
+    base: &str,
+    mod_or_access_token: Option<&str>,
+    uuids: &[String],
+) -> Result<VerifiedPlayersLookupResult, String> {
+    let Some(token) = mod_or_access_token.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Ok(VerifiedPlayersLookupResult::default());
+    };
+    lookup_verified_players_err(base, Some(token), uuids).map_err(Into::into)
 }
 
 pub fn query_verified_players(
@@ -2648,6 +2769,189 @@ mod tests {
             aliased.snapshot.synced_settings.and_then(|s| s.updated_at).as_deref(),
             Some("2026-12-11T01:00:00Z")
         );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn renews_mod_token_proactively_when_within_leeway_and_rotates_expired_launcher_token() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let snap_json = backend_snapshot_json();
+        let now = now_unix_secs();
+
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, auth, body) = read_http_request(&mut stream);
+                if req_line.starts_with("POST /client/auth/refresh") {
+                    assert!(body.contains("mpl_lr_old"));
+                    let payload = format!(
+                        r#"{{"accessToken":"mpl_la_rotated","refreshToken":"mpl_lr_rotated","accessExpiresAtIso":"2099-01-01T00:15:00Z","snapshot":{snap_json}}}"#
+                    );
+                    write_http_json(&mut stream, "200 OK", &payload);
+                } else if req_line.starts_with("POST /client/auth/mod-token") {
+                    assert_eq!(auth, "Bearer mpl_la_rotated");
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"ok":true,"accessToken":"mpl_md_fresh_proactive","tokenType":"Bearer","scope":"mod","scopes":["mod:read"],"accessExpiresAtIso":"2099-01-01T00:30:00Z"}"#,
+                    );
+                } else {
+                    panic!("Unexpected request: {req_line}");
+                }
+            }
+        });
+
+        let state = MapleAuthState::default();
+        state.set_session(MapleSession {
+            access_token: "mpl_la_expired".to_string(),
+            refresh_token: Some("mpl_lr_old".to_string()),
+            mod_token: Some("mpl_md_near_expiry".to_string()),
+            mod_token_expires_at_epoch: Some(now + 15),
+            expires_at_epoch: Some(now.saturating_sub(5)),
+            snapshot: sample_snapshot(),
+        });
+        let store = MemoryMapleStore::default();
+        store.save("mpl_lr_old").unwrap();
+
+        match renew_mod_token_for_bridge(&state, &base, &store, None) {
+            ModTokenRenewalOutcome::Ready { token, .. } => {
+                assert_eq!(token, "mpl_md_fresh_proactive");
+            }
+            other => panic!("Expected Ready, got {other:?}"),
+        }
+
+        assert_eq!(store.load().unwrap().as_deref(), Some("mpl_lr_rotated"));
+        let sess = state.session.lock().unwrap().clone().unwrap();
+        assert_eq!(sess.access_token, "mpl_la_rotated");
+        assert_eq!(sess.mod_token.as_deref(), Some("mpl_md_fresh_proactive"));
+        assert!(sess.is_mod_token_valid_at(now));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn mod_token_renewal_single_flight_dedupes_and_cooldown_prevents_spam() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let mint_hits = Arc::new(AtomicUsize::new(0));
+        let mint_hits_srv = mint_hits.clone();
+
+        let server = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, auth, _) = read_http_request(&mut stream);
+                assert!(req_line.starts_with("POST /client/auth/mod-token"));
+                assert_eq!(auth, "Bearer mpl_la_active");
+                mint_hits_srv.fetch_add(1, Ordering::SeqCst);
+                if i == 0 {
+                    std::thread::sleep(Duration::from_millis(60));
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"accessToken":"mpl_md_deduped","accessExpiresAtIso":"2099-01-01T00:30:00Z"}"#,
+                    );
+                } else {
+                    write_http_json(&mut stream, "503 Service Unavailable", r#"{"error":"busy"}"#);
+                }
+            }
+        });
+
+        let now = now_unix_secs();
+        let state = Arc::new(MapleAuthState::default());
+        state.set_session(MapleSession {
+            access_token: "mpl_la_active".to_string(),
+            refresh_token: Some("mpl_lr_active".to_string()),
+            mod_token: Some("mpl_md_stale".to_string()),
+            mod_token_expires_at_epoch: Some(now + 600),
+            expires_at_epoch: Some(now + 600),
+            snapshot: sample_snapshot(),
+        });
+        let store = Arc::new(MemoryMapleStore::default());
+
+        let mut threads = Vec::new();
+        for _ in 0..4 {
+            let s = state.clone();
+            let b = base.clone();
+            let st = store.clone();
+            threads.push(std::thread::spawn(move || {
+                renew_mod_token_for_bridge(&s, &b, st.as_ref(), Some("mpl_md_stale"))
+            }));
+        }
+        for th in threads {
+            match th.join().unwrap() {
+                ModTokenRenewalOutcome::Ready { token, .. } => {
+                    assert_eq!(token, "mpl_md_deduped");
+                }
+                other => panic!("Expected Ready, got {other:?}"),
+            }
+        }
+        assert_eq!(mint_hits.load(Ordering::SeqCst), 1);
+
+        // Now force a transient 503 failure; immediate retry must hit cooldown without dialing server.
+        let first_err = renew_mod_token_for_bridge(
+            &state,
+            &base,
+            store.as_ref(),
+            Some("mpl_md_deduped"),
+        );
+        assert!(matches!(first_err, ModTokenRenewalOutcome::Unavailable(_)));
+        assert_eq!(mint_hits.load(Ordering::SeqCst), 2);
+
+        let second_err = renew_mod_token_for_bridge(
+            &state,
+            &base,
+            store.as_ref(),
+            Some("mpl_md_deduped"),
+        );
+        assert!(matches!(second_err, ModTokenRenewalOutcome::Unavailable(_)));
+        assert_eq!(mint_hits.load(Ordering::SeqCst), 2);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn revoked_or_reused_refresh_token_fails_closed_on_mod_token_renewal() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+
+        let server = std::thread::spawn(move || {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, _, _) = read_http_request(&mut stream);
+                if req_line.starts_with("POST /client/auth/mod-token") {
+                    write_http_json(&mut stream, "401 Unauthorized", r#"{"error":"revoked"}"#);
+                } else if req_line.starts_with("POST /client/auth/refresh") {
+                    write_http_json(
+                        &mut stream,
+                        "401 Unauthorized",
+                        r#"{"error":"Reuse detected","code":"REFRESH_TOKEN_REUSE_DETECTED"}"#,
+                    );
+                } else {
+                    panic!("Unexpected request: {req_line}");
+                }
+            }
+        });
+
+        let now = now_unix_secs();
+        let state = MapleAuthState::default();
+        state.set_session(MapleSession {
+            access_token: "mpl_la_revoked".to_string(),
+            refresh_token: Some("mpl_lr_reused".to_string()),
+            mod_token: Some("mpl_md_old".to_string()),
+            mod_token_expires_at_epoch: Some(now + 300),
+            expires_at_epoch: Some(now + 300),
+            snapshot: sample_snapshot(),
+        });
+        let store = MemoryMapleStore::default();
+        store.save("mpl_lr_reused").unwrap();
+
+        let outcome = renew_mod_token_for_bridge(&state, &base, &store, Some("mpl_md_old"));
+        assert!(matches!(outcome, ModTokenRenewalOutcome::Unauthorized(_)));
+        assert!(store.load().unwrap().is_none());
+        assert!(state.session.lock().unwrap().is_none());
+        assert!(!state.snapshot().signed_in);
         server.join().unwrap();
     }
 }

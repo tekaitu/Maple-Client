@@ -16,7 +16,7 @@ All platform HTTP requests target `https://mapleclient.net/api/v1` (strict HTTPS
 | Session Revoke | `POST /api/v1/client/auth/revoke` | `Bearer mpl_la_*` or refresh token | Body `{ refreshToken }` -> revokes the active session family remotely (`maple_sign_out` always clears Credential Manager + Rust memory + Bridge state regardless of network status). |
 | Active Sessions List | `GET /api/v1/client/auth/sessions` | `Bearer mpl_la_*` | Returns `{ sessions: [{ id, familyId, deviceLabel, tokenScope, createdAtIso, lastSeenAtIso, accessExpiresAtIso, refreshExpiresAtIso, current }] }`. |
 | Revoke Session by ID | `DELETE /api/v1/client/auth/sessions/:id` | `Bearer mpl_la_*` | Revokes a single non-current or active session (`id` validated as non-empty safe identifier). |
-| Mint Read-Only Mod Token | `POST /api/v1/client/auth/mod-token` | `Bearer mpl_la_*` | Mints a 15-minute least-privilege `mpl_md_*` token (`scope: "mod:read"`) with `{ deviceLabel }`. Cached in Rust (`MapleSession` + `BridgeHandle`) and refreshed on launch / account sync when within 30s of expiry. |
+| Mint Read-Only Mod Token | `POST /api/v1/client/auth/mod-token` | `Bearer mpl_la_*` | Mints a 15-minute least-privilege `mpl_md_*` token (`scope: "mod:read"`) with `{ deviceLabel }`. Cached in Rust (`MapleSession` + `BridgeHandle`), proactively renewed within 60s of expiry via `GET /v1/session` or lookup paths, and reactively rotated on `401`/`403` with single-flight + 15s failure cooldown. |
 | Authoritative Account Snapshot | `GET /api/v1/launcher/me` | `Bearer mpl_la_*` | Returns `LauncherSnapshot` (`{ snapshot }`, `{ account }`, or flat object): `accountId` (alias `userId`), `username`, `minecraftUsername`, `minecraftUuid`, `skinUrl`, `skinVariant`, `minecraftVerified`, `verifiedBadge`, `role`, `badges` (string IDs + `PlayerBadge` objects), `discord`, `maplePlus`, `maplePlusPlanId`, `maplePlusExpiresAtIso`, `betaAccess`, `shardsBalance`, `pendingShardsBalance`, `cosmetics`, `syncedSettings`, `optionalMapleAccount`, `syncedAt` (alias `syncedAtIso`). |
 | Discord Link URL | `GET /api/v1/launcher/auth/discord-link-url` *(implemented live; omitted from OpenAPI)* | `Bearer mpl_la_*` | Live server enforces `401 UNAUTHORIZED` unauthenticated; returns `{ authorizeUrl }` / `{ url }` for `mapleclient.net` or `discord.com` (`409 MAPLE_ACCOUNT_LINK_REQUIRED` when Minecraft identity is not yet linked to a Maple web profile). |
 | Shards Ledger | `GET /api/v1/launcher/transactions` *(implemented live; omitted from OpenAPI)* | `Bearer mpl_la_*` | Live server enforces `401 UNAUTHORIZED` unauthenticated; returns `{ transactions: [{ id, amount, reason, entryType, balanceAfter, referenceId, createdAt }] }` (`createdAtIso` alias supported). |
@@ -51,7 +51,7 @@ Every sensitive credential is strictly scoped by process boundary and redaction 
   - Rejects missing, duplicate, or non-loopback `Host` headers (`Host` must exactly match `127.0.0.1:<bound_port>`, `localhost:<bound_port>`, or `[::1]:<bound_port>`, case-insensitive) with `403 Forbidden` (`invalid_host`).
   - Sets `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on all HTTP responses.
 - **Sign-Out Cleanup:** `maple_sign_out` clears `MapleSession`, revokes the session remotely, deletes the Credential Manager entry, resets `BridgeHandle` payload to signed-out offline state, and sets `bridge.update_mod_token(None)`.
-- **Mod Token TTL Caveat:** `BridgeHandle` receives a 15-minute `mpl_md_*` token at launch and refreshes it whenever launcher sync/session commands run; if a user plays >15 minutes without triggering launcher account sync, `/v1/verified-players` remote lookups fail closed until refreshed or relaunched (local cached session & self-identity remain intact).
+- **Mod Token Renewal & Fail-Closed Lifecycle:** `BridgeHandle` receives a 15-minute `mpl_md_*` token at launch (`maple_auth::renew_mod_token_for_bridge`), renews proactively when within 60s of expiry during `MapleBridgeClient`'s 20s `/v1/session` poll or lookup path, and reacts once to `401`/`403` from `/client/mod/players/lookup` using single-flight locking (`mod_token_lock` + `refresh_lock`) and a 15s cooldown on transient failures. If `mpl_lr_*` rotation or `mod-token` minting returns `401`/`403`/`REFRESH_TOKEN_REUSE_DETECTED`, Rust clears Credential Manager + `MapleAuthState` + `BridgeHandle`, and `MapleBridgeClient` wipes its verified-player caches immediately when `signedIn` becomes `false` or on `401`/`403`.
 - **Endpoints Exposed to Java (`MapleBridgeClient`):**
   - `GET /v1/session` -> `{ signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus, maplePlusExpiresAt, badge, role, badges, cosmetics, verifiedUuids }`
   - `POST /v1/verified-players` (`{ uuids }` capped at 50 UUIDs) -> `{ verifiedUuids, players }` with `60s` client TTL
@@ -89,3 +89,28 @@ Unknown arbitrary `"role"` or `"partner"` IDs and local config files (`settings.
 3. **Live Server Probes & OpenAPI Spec Drift:**
    - Unauthenticated `GET /api/v1/client/launcher/config`, `GET /api/v1/client/cosmetics`, and `GET /api/v1/client/badges` currently return `500 INTERNAL_ERROR` on `mapleclient.net` (Launcher does not depend on those 3 unauthenticated routes; it calls `GET /api/v1/launcher/me`, `POST /api/v1/client/cosmetics/refresh`, and `PATCH /api/v1/client/cosmetics/equipped` with Bearer auth).
    - Live endpoints `GET /api/v1/launcher/auth/discord-link-url`, `GET /api/v1/launcher/transactions`, and `PUT /api/v1/launcher/settings` enforce `401 UNAUTHORIZED` as expected, though they are omitted from the published `openapi.json` (`1.0.0`).
+
+---
+
+## 6. End-to-End Verification Checklist (Non-Production / Post-Website Blockers)
+
+Run native unit suites first on Windows or GitHub Actions (`build-windows.yml`) with Rust stable + Temurin JDK 21:
+
+```bash
+# 1. Rust backend auth, renewal, and loopback IPC bridge suite
+cd src-tauri && cargo test
+
+# 2. Fabric Mod + Java 8 Core boundary + MapleBridgeClient suite
+cd fabric-mod && ./gradlew test
+```
+
+Once `tekaitu/Maple-Website` deploys `/auth/launcher-handoff` and cosmetic CDN metadata (`textureUrl` + SHA-256), verify all scenarios against a non-production/staging account:
+
+1. **PKCE Browser Authorization:** Trigger browser PKCE sign-in in Launcher -> confirm `127.0.0.1:<port>/callback` receives `code` + matching `state` -> confirm `POST /api/v1/client/auth/pkce/exchange` issues `mpl_la_*`/`mpl_lr_*` stored in Windows Credential Manager without exposing secrets to React or Java logs.
+2. **Minecraft-to-Maple Identity Exchange:** Sign in with Microsoft (`mc_token`) -> trigger `maple_sign_in_with_minecraft` (`POST /api/v1/client/auth/exchange`) -> confirm `GET /api/v1/launcher/me` snapshot populates verified Minecraft UUID, role/badges, and Shards balance.
+3. **Maple+ Synchronization:** Confirm active `maple_plus` + future `expiresAt` renders badge & status in Launcher and `/v1/session`, while past/invalid expiry fails closed (`false`).
+4. **Cosmetics Ownership & Equipping:** Call refresh (`POST /api/v1/client/cosmetics/refresh`) and toggle equip (`PATCH /api/v1/client/cosmetics/equipped`) -> verify `/v1/session` reflects equipped cosmetics in-game (`MaplePlatformState` + `SocialData`).
+5. **Multiplayer Badge & Cosmetic Lookups (>15 min Session):** Keep Minecraft running past 15 minutes without manual Launcher sync or game restart -> confirm `/v1/session` & `/v1/verified-players` renew `mpl_md_*` (and rotate `mpl_la_*` via `POST /api/v1/client/auth/refresh` as needed) cleanly, returning remote player badges and equipped cosmetics with zero game/render-thread stalls and no `mpl_*` token leaks in logs/IPC.
+6. **Discord Linking:** Trigger Discord link flow (`GET /api/v1/launcher/auth/discord-link-url`), complete browser link, then sync account -> confirm `discord.linked === true` and username displays.
+7. **Settings Synchronization:** Change Launcher appearance/performance-pack choice and sync (`PUT /api/v1/launcher/settings`) -> confirm updated `syncedSettings` persists across `maple_sync_account` / `maple_restore_account`.
+8. **Session Revocation & Sign-Out:** Revoke the active session remotely (or click Sign Out -> `POST /api/v1/client/auth/revoke`) while Minecraft is running -> confirm Launcher clears Credential Manager + `MapleAuthState`, `BridgeHandle` flips `/v1/session` to `signedIn: false`, and `MapleBridgeClient` clears `VERIFIED_CACHE` and `MaplePlatformState` immediately (failing closed).

@@ -22,9 +22,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Connects Maple Core inside Minecraft to the Maple Launcher's authenticated loopback IPC bridge
@@ -61,11 +63,15 @@ public final class MapleBridgeClient {
     private static final long VERIFIED_TTL_MS = 60_000L;
     private static final long NEGATIVE_TTL_MS = 20_000L;
     private static final int FAIL_CLOSED_THRESHOLD = 3;
+    private static final int MAX_LOOKUP_BATCH = 50;
 
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
+    private static volatile boolean hasPolledSession = false;
     private static volatile int consecutiveFailures = 0;
     private static final ConcurrentHashMap<String, VerifiedCacheEntry> VERIFIED_CACHE = new ConcurrentHashMap<>();
     private static final Set<String> LOOKUP_IN_FLIGHT = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentLinkedQueue<String> PENDING_UUIDS = new ConcurrentLinkedQueue<>();
+    private static final AtomicBoolean BATCH_FLUSH_SCHEDULED = new AtomicBoolean(false);
     private static volatile String bridgeUrl;
     private static volatile String bridgeToken;
     private static volatile HttpClient http;
@@ -74,8 +80,11 @@ public final class MapleBridgeClient {
     private MapleBridgeClient() { }
 
     public static synchronized void startFromEnv() {
-        String url = System.getenv("MAPLE_BRIDGE_URL");
-        String token = System.getenv("MAPLE_BRIDGE_TOKEN");
+        startWithEndpoint(System.getenv("MAPLE_BRIDGE_URL"), System.getenv("MAPLE_BRIDGE_TOKEN"));
+    }
+
+    static synchronized void startWithEndpoint(String url, String token) {
+        stopInternal(false);
         if (url == null || url.isBlank() || token == null || token.isBlank()) {
             resetFailClosed();
             return;
@@ -83,8 +92,11 @@ public final class MapleBridgeClient {
         bridgeUrl = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
         bridgeToken = token.trim();
         consecutiveFailures = 0;
+        hasPolledSession = false;
         VERIFIED_CACHE.clear();
         LOOKUP_IN_FLIGHT.clear();
+        PENDING_UUIDS.clear();
+        BATCH_FLUSH_SCHEDULED.set(false);
         synchronized (SERVER_REPORT_LOCK) {
             lastReportedServer = null;
         }
@@ -94,6 +106,9 @@ public final class MapleBridgeClient {
 
         MapleIdentity.setProvider(uuid -> {
             if (uuid == null) return false;
+            if (hasPolledSession && !current.signedIn()) {
+                return false;
+            }
             String normalized = normalizeUuid(uuid);
             VerifiedCacheEntry cached = VERIFIED_CACHE.get(normalized);
             long now = System.currentTimeMillis();
@@ -112,17 +127,43 @@ public final class MapleBridgeClient {
         executor.execute(MapleBridgeClient::pollSessionLoop);
     }
 
+    static synchronized void stopForTesting() {
+        stopInternal(true);
+    }
+
+    private static synchronized void stopInternal(boolean clearProvider) {
+        if (executor != null) {
+            executor.shutdownNow();
+            executor = null;
+        }
+        bridgeUrl = null;
+        bridgeToken = null;
+        http = null;
+        consecutiveFailures = 0;
+        hasPolledSession = false;
+        LOOKUP_IN_FLIGHT.clear();
+        PENDING_UUIDS.clear();
+        BATCH_FLUSH_SCHEDULED.set(false);
+        synchronized (SERVER_REPORT_LOCK) {
+            lastReportedServer = null;
+        }
+        if (clearProvider) {
+            resetFailClosed();
+        }
+    }
+
     public static SessionSnapshot currentSession() {
         return current;
     }
 
     private static void pollSessionLoop() {
         refreshSession();
-        if (executor == null || executor.isShutdown()) return;
+        ScheduledExecutorService exec = executor;
+        if (exec == null || exec.isShutdown()) return;
         long delaySec = consecutiveFailures <= 0
             ? BASE_POLL_SECONDS
             : Math.min(MAX_POLL_SECONDS, BASE_POLL_SECONDS << Math.min(3, consecutiveFailures));
-        executor.schedule(MapleBridgeClient::pollSessionLoop, delaySec, TimeUnit.SECONDS);
+        exec.schedule(MapleBridgeClient::pollSessionLoop, delaySec, TimeUnit.SECONDS);
     }
 
     public static void refreshSession() {
@@ -146,6 +187,12 @@ public final class MapleBridgeClient {
 
             JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
             boolean signedIn = boolField(root, "signedIn");
+            hasPolledSession = true;
+            if (!signedIn) {
+                consecutiveFailures = 0;
+                clearSessionState();
+                return;
+            }
             String accountId = strField(root, "accountId");
             String username = strField(root, "username");
             String mcUuid = strField(root, "minecraftUuid");
@@ -156,25 +203,23 @@ public final class MapleBridgeClient {
             if (badge == null || badge.isBlank()) badge = "none";
             String role = strField(root, "role");
 
-            List<MapleBadge> badges = signedIn
-                ? parseBadgesFromObject(root, role)
-                : List.of();
+            List<MapleBadge> badges = parseBadgesFromObject(root, role);
 
             List<EquippedCosmetic> cosmetics = new ArrayList<>();
             List<MaplePlatformState.Cosmetic> coreCosmetics = new ArrayList<>();
-            if (signedIn && root.has("cosmetics") && root.get("cosmetics").isJsonArray()) {
+            if (root.has("cosmetics") && root.get("cosmetics").isJsonArray()) {
                 parseCosmetics(root.getAsJsonArray("cosmetics"), cosmetics, coreCosmetics);
             }
 
             long now = System.currentTimeMillis();
-            if (signedIn && root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
+            if (root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
                 for (JsonElement el : root.getAsJsonArray("verifiedUuids")) {
                     if (el.isJsonPrimitive()) {
                         VERIFIED_CACHE.put(normalizeUuid(el.getAsString()), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
                     }
                 }
             }
-            if (signedIn && verified && mcUuid != null && !mcUuid.isBlank()) {
+            if (verified && mcUuid != null && !mcUuid.isBlank()) {
                 VERIFIED_CACHE.put(normalizeUuid(mcUuid), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
             }
 
@@ -291,81 +336,129 @@ public final class MapleBridgeClient {
     }
 
     private static void schedulePlayerLookup(String rawUuid) {
-        if (bridgeUrl == null || bridgeToken == null || http == null || executor == null) return;
+        ScheduledExecutorService exec = executor;
+        if (bridgeUrl == null || bridgeToken == null || http == null || exec == null || exec.isShutdown()) return;
         String key = normalizeUuid(rawUuid);
-        if (!LOOKUP_IN_FLIGHT.add(key)) return;
-        executor.execute(() -> {
-            try {
-                JsonObject payload = new JsonObject();
-                JsonArray arr = new JsonArray();
-                arr.add(rawUuid);
-                payload.add("uuids", arr);
+        if (key.isEmpty() || !LOOKUP_IN_FLIGHT.add(key)) return;
+        PENDING_UUIDS.add(rawUuid);
+        if (BATCH_FLUSH_SCHEDULED.compareAndSet(false, true)) {
+            exec.execute(MapleBridgeClient::flushPendingLookups);
+        }
+    }
 
-                HttpRequest req = HttpRequest.newBuilder(URI.create(bridgeUrl + "/v1/verified-players"))
-                    .timeout(Duration.ofSeconds(3))
-                    .header("Authorization", "Bearer " + bridgeToken)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-                    .build();
-                HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-                long now = System.currentTimeMillis();
-                boolean found = false;
-                if (resp.statusCode() == 200) {
-                    JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
-                    if (obj.has("verifiedUuids") && obj.get("verifiedUuids").isJsonArray()) {
-                        for (JsonElement el : obj.getAsJsonArray("verifiedUuids")) {
-                            if (el.isJsonPrimitive()) {
-                                String normalized = normalizeUuid(el.getAsString());
-                                VERIFIED_CACHE.put(normalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
-                                if (normalized.equals(key)) {
-                                    found = true;
-                                }
-                            }
-                        }
-                    }
-                    if (obj.has("players") && obj.get("players").isJsonObject()) {
-                        Map<String, MaplePlatformState.VerifiedPlayerProfile> profiles = new LinkedHashMap<>();
-                        for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("players").entrySet()) {
-                            if (!entry.getValue().isJsonObject()) continue;
-                            JsonObject pObj = entry.getValue().getAsJsonObject();
-                            boolean pVerified = !pObj.has("mapleVerified") || boolField(pObj, "mapleVerified");
-                            if (!pVerified) continue;
-                            String pUuid = strField(pObj, "minecraftUuid");
-                            if (pUuid == null || pUuid.isBlank()) pUuid = entry.getKey();
-                            String pNormalized = normalizeUuid(pUuid);
-                            String pName = strField(pObj, "username");
-                            boolean pPlus = boolField(pObj, "maplePlusActive");
-                            String pPlan = strField(pObj, "maplePlusPlanId");
-                            List<MapleBadge> pBadges = parseBadgesFromObject(pObj, null);
-                            List<MaplePlatformState.Cosmetic> pCosmetics = new ArrayList<>();
-                            if (pObj.has("equippedCosmetics") && pObj.get("equippedCosmetics").isJsonArray()) {
-                                parseCosmetics(pObj.getAsJsonArray("equippedCosmetics"), null, pCosmetics);
-                            }
-                            profiles.put(
-                                pNormalized,
-                                new MaplePlatformState.VerifiedPlayerProfile(
-                                    pUuid, pName, true, pPlus, pPlan, pBadges, pCosmetics
-                                )
-                            );
-                            VERIFIED_CACHE.put(pNormalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
-                            if (pNormalized.equals(key)) {
-                                found = true;
-                            }
-                        }
-                        MaplePlatformState.putVerifiedPlayers(profiles);
-                    }
-                    if (!found) {
-                        VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
-                    }
-                } else {
+    private static void flushPendingLookups() {
+        BATCH_FLUSH_SCHEDULED.set(false);
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        if (url == null || token == null || client == null) {
+            PENDING_UUIDS.clear();
+            LOOKUP_IN_FLIGHT.clear();
+            return;
+        }
+
+        List<String> batchRaw = new ArrayList<>();
+        List<String> batchKeys = new ArrayList<>();
+        while (batchRaw.size() < MAX_LOOKUP_BATCH) {
+            String next = PENDING_UUIDS.poll();
+            if (next == null) break;
+            String key = normalizeUuid(next);
+            if (!key.isEmpty()) {
+                batchRaw.add(next);
+                batchKeys.add(key);
+            }
+        }
+        if (batchRaw.isEmpty()) {
+            return;
+        }
+
+        try {
+            JsonObject payload = new JsonObject();
+            JsonArray arr = new JsonArray();
+            for (String u : batchRaw) {
+                arr.add(u);
+            }
+            payload.add("uuids", arr);
+
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/v1/verified-players"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                .build();
+            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+            long now = System.currentTimeMillis();
+            if (resp.statusCode() == 401 || resp.statusCode() == 403) {
+                clearSessionState();
+                for (String key : batchKeys) {
                     VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
                 }
-            } catch (Exception ignored) {
-                VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, System.currentTimeMillis() + NEGATIVE_TTL_MS));
-            } finally {
+            } else if (resp.statusCode() == 200) {
+                Set<String> foundKeys = ConcurrentHashMap.newKeySet();
+                JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
+                if (obj.has("verifiedUuids") && obj.get("verifiedUuids").isJsonArray()) {
+                    for (JsonElement el : obj.getAsJsonArray("verifiedUuids")) {
+                        if (el.isJsonPrimitive()) {
+                            String normalized = normalizeUuid(el.getAsString());
+                            VERIFIED_CACHE.put(normalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                            foundKeys.add(normalized);
+                        }
+                    }
+                }
+                if (obj.has("players") && obj.get("players").isJsonObject()) {
+                    Map<String, MaplePlatformState.VerifiedPlayerProfile> profiles = new LinkedHashMap<>();
+                    for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("players").entrySet()) {
+                        if (!entry.getValue().isJsonObject()) continue;
+                        JsonObject pObj = entry.getValue().getAsJsonObject();
+                        boolean pVerified = !pObj.has("mapleVerified") || boolField(pObj, "mapleVerified");
+                        if (!pVerified) continue;
+                        String pUuid = strField(pObj, "minecraftUuid");
+                        if (pUuid == null || pUuid.isBlank()) pUuid = entry.getKey();
+                        String pNormalized = normalizeUuid(pUuid);
+                        String pName = strField(pObj, "username");
+                        boolean pPlus = boolField(pObj, "maplePlusActive");
+                        String pPlan = strField(pObj, "maplePlusPlanId");
+                        List<MapleBadge> pBadges = parseBadgesFromObject(pObj, null);
+                        List<MaplePlatformState.Cosmetic> pCosmetics = new ArrayList<>();
+                        if (pObj.has("equippedCosmetics") && pObj.get("equippedCosmetics").isJsonArray()) {
+                            parseCosmetics(pObj.getAsJsonArray("equippedCosmetics"), null, pCosmetics);
+                        }
+                        profiles.put(
+                            pNormalized,
+                            new MaplePlatformState.VerifiedPlayerProfile(
+                                pUuid, pName, true, pPlus, pPlan, pBadges, pCosmetics
+                            )
+                        );
+                        VERIFIED_CACHE.put(pNormalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                        foundKeys.add(pNormalized);
+                    }
+                    MaplePlatformState.putVerifiedPlayers(profiles);
+                }
+                for (String key : batchKeys) {
+                    if (!foundKeys.contains(key)) {
+                        VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                    }
+                }
+            } else {
+                for (String key : batchKeys) {
+                    VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                }
+            }
+        } catch (Exception ignored) {
+            long negExp = System.currentTimeMillis() + NEGATIVE_TTL_MS;
+            for (String key : batchKeys) {
+                VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, negExp));
+            }
+        } finally {
+            for (String key : batchKeys) {
                 LOOKUP_IN_FLIGHT.remove(key);
             }
-        });
+            ScheduledExecutorService exec = executor;
+            if (!PENDING_UUIDS.isEmpty() && exec != null && !exec.isShutdown()
+                && BATCH_FLUSH_SCHEDULED.compareAndSet(false, true)) {
+                exec.execute(MapleBridgeClient::flushPendingLookups);
+            }
+        }
     }
 
     private static volatile String lastReportedServer = null;

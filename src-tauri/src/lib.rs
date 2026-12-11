@@ -1784,14 +1784,20 @@ async fn launch_game(
     bridge_state.stop_active();
     let app_for_mod_tok = app.clone();
     let mod_api_base = maple_auth::api_base();
-    let maple_mod_token = tauri::async_runtime::spawn_blocking(move || {
+    let (maple_mod_token, maple_mod_exp) = tauri::async_runtime::spawn_blocking(move || {
         let state = app_for_mod_tok.state::<maple_auth::MapleAuthState>();
         let store = maple_auth::MapleKeyringStore;
-        maple_auth::ensure_mod_token(&state, &mod_api_base, &store)
+        match maple_auth::renew_mod_token_for_bridge(&state, &mod_api_base, &store, None) {
+            maple_auth::ModTokenRenewalOutcome::Ready {
+                token,
+                expires_at_epoch,
+            } => (Some(token), Some(expires_at_epoch)),
+            maple_auth::ModTokenRenewalOutcome::Unauthorized(_)
+            | maple_auth::ModTokenRenewalOutcome::Unavailable(_) => (None, None),
+        }
     })
     .await
-    .ok()
-    .flatten();
+    .unwrap_or((None, None));
     let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
@@ -1799,11 +1805,48 @@ async fn launch_game(
     let server_cb: bridge::ServerUpdateCallback = Arc::new(move |next_server| {
         update_active_server(&bridge_app, next_server);
     });
-    let bridge_env = match bridge::start_with_server_callback(
+    let refresh_app = app.clone();
+    let refresh_api_base = maple_auth::api_base();
+    let mod_refresh_cb: bridge::ModTokenRefreshCallback = Arc::new(move |rejected_token| {
+        let maple_state = refresh_app.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        match maple_auth::renew_mod_token_for_bridge(
+            &maple_state,
+            &refresh_api_base,
+            &store,
+            rejected_token,
+        ) {
+            maple_auth::ModTokenRenewalOutcome::Ready {
+                token,
+                expires_at_epoch,
+            } => {
+                let updated_sess = maple_state.session.lock().ok().and_then(|g| g.clone());
+                let ms_prof = refresh_app
+                    .try_state::<AuthState>()
+                    .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
+                let next_payload =
+                    maple_auth::build_mod_payload(updated_sess.as_ref(), ms_prof.as_ref());
+                bridge::ModTokenRefreshDecision::Ready {
+                    token,
+                    expires_at_epoch,
+                    payload: Some(next_payload),
+                }
+            }
+            maple_auth::ModTokenRenewalOutcome::Unauthorized(_) => {
+                bridge::ModTokenRefreshDecision::Unauthorized
+            }
+            maple_auth::ModTokenRenewalOutcome::Unavailable(_) => {
+                bridge::ModTokenRefreshDecision::Unavailable
+            }
+        }
+    });
+    let bridge_env = match bridge::start_with_callbacks(
         mod_payload,
         maple_auth::api_base(),
         maple_mod_token,
+        maple_mod_exp,
         Some(server_cb),
+        Some(mod_refresh_cb),
     ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
@@ -2679,11 +2722,12 @@ fn push_bridge_update(app: &AppHandle) {
         .try_state::<AuthState>()
         .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
     let now = maple_auth::now_unix_secs();
-    let scoped_mod_token = maple_sess
+    let (scoped_mod_token, scoped_mod_exp) = maple_sess
         .as_ref()
         .filter(|s| s.is_mod_token_valid_at(now))
-        .and_then(|s| s.mod_token.clone());
-    handle.update_mod_token(scoped_mod_token);
+        .map(|s| (s.mod_token.clone(), s.mod_token_expires_at_epoch))
+        .unwrap_or((None, None));
+    handle.update_mod_token_with_expiry(scoped_mod_token, scoped_mod_exp);
     handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
 }
 
@@ -2959,7 +3003,7 @@ async fn maple_sync_account(
     match res {
         Ok(snap) => {
             maple.update_snapshot(snap.clone());
-            push_bridge_update(&app);
+            ensure_mod_token_and_push(&app).await;
             Ok(snap)
         }
         Err(err) => {
