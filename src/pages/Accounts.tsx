@@ -444,31 +444,35 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
 
           {showSessions && (
             <div className="maple-sessions">
-              <p className="field-label">Active Launcher Sessions</p>
+              <p className="field-label">Active Launcher &amp; Mod Sessions</p>
               {maple.sessions.length === 0 ? (
                 <p className="muted small">No active launcher sessions reported.</p>
               ) : (
                 <ul className="account-list">
-                  {maple.sessions.map((sess) => (
-                    <li key={sess.id} className={sess.current ? "on" : ""}>
-                      <div className="account-list-text">
-                        <strong>{sess.deviceLabel}</strong>
-                        <span className="muted small">
-                          {sess.tokenScope} · seen {sess.lastSeenAtIso}
-                        </span>
-                      </div>
-                      {sess.current && <Badge tone="good">This device</Badge>}
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        disabled={maple.busy}
-                        onClick={() => void maple.revokeSession(sess.id)}
-                      >
-                        Revoke
-                      </Button>
-                    </li>
-                  ))}
+                  {maple.sessions.map((sess) => {
+                    const isMod = sess.tokenScope.toLowerCase().startsWith("mod");
+                    return (
+                      <li key={sess.id} className={sess.current ? "on" : ""}>
+                        <div className="account-list-text">
+                          <strong>{sess.deviceLabel}</strong>
+                          <span className="muted small">
+                            {sess.tokenScope} · seen {sess.lastSeenAtIso}
+                          </span>
+                        </div>
+                        {sess.current && <Badge tone="good">This device</Badge>}
+                        {isMod && <Badge tone="info">Mod session</Badge>}
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          disabled={maple.busy}
+                          onClick={() => void maple.revokeSession(sess.id)}
+                        >
+                          Revoke
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

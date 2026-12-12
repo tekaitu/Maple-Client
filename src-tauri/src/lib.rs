@@ -1791,7 +1791,23 @@ async fn launch_game(
             maple_auth::ModTokenRenewalOutcome::Ready {
                 token,
                 expires_at_epoch,
-            } => (Some(token), Some(expires_at_epoch)),
+            } => {
+                let cur_etag = state
+                    .session
+                    .lock()
+                    .ok()
+                    .and_then(|g| g.as_ref().and_then(|s| s.mod_bootstrap_etag.clone()));
+                if let Ok(maple_auth::ModBootstrapFetchResult::Updated { payload: boot, etag }) =
+                    maple_auth::fetch_mod_bootstrap_with_etag_err(
+                        &mod_api_base,
+                        Some(token.as_str()),
+                        cur_etag.as_deref(),
+                    )
+                {
+                    state.set_mod_bootstrap(boot, etag, maple_auth::now_unix_secs());
+                }
+                (Some(token), Some(expires_at_epoch))
+            }
             maple_auth::ModTokenRenewalOutcome::Unauthorized(_)
             | maple_auth::ModTokenRenewalOutcome::Unavailable(_) => (None, None),
         }
@@ -1799,6 +1815,9 @@ async fn launch_game(
     .await
     .unwrap_or((None, None));
     let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
+    let initial_boot_etag = maple_session_opt
+        .as_ref()
+        .and_then(|s| s.mod_bootstrap_etag.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
     let bridge_app = app.clone();
@@ -1840,13 +1859,25 @@ async fn launch_game(
             }
         }
     });
-    let bridge_env = match bridge::start_with_callbacks(
+    let boot_app = app.clone();
+    let mod_boot_cb: bridge::ModBootstrapUpdateCallback = Arc::new(move |boot, etag| {
+        let maple_state = boot_app.state::<maple_auth::MapleAuthState>();
+        maple_state.set_mod_bootstrap(
+            boot.clone(),
+            etag.map(str::to_string),
+            maple_auth::now_unix_secs(),
+        );
+    });
+    let bridge_env = match bridge::start_with_bootstrap_callbacks(
         mod_payload,
         maple_auth::api_base(),
         maple_mod_token,
         maple_mod_exp,
+        true,
+        initial_boot_etag,
         Some(server_cb),
         Some(mod_refresh_cb),
+        Some(mod_boot_cb),
     ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
@@ -3098,10 +3129,13 @@ async fn maple_sessions(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let state = app_clone.state::<maple_auth::MapleAuthState>();
         let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+        let out = maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
             maple_auth::list_sessions_err(&base, sess)
-        })
-        .map_err(String::from)
+        });
+        if let Ok(ref list) = out {
+            state.record_sessions_metadata(list);
+        }
+        out.map_err(String::from)
     })
     .await
     .map_err(|e| format!("Could not load active Maple sessions: {e}"))?;
@@ -3119,10 +3153,9 @@ async fn maple_revoke_session(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let state = app_clone.state::<maple_auth::MapleAuthState>();
         let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::revoke_session_by_id_err(&base, sess, &session_id)
-        })
-        .map_err(String::from)
+        maple_auth::revoke_session_by_id_with_state(&state, &base, &store, &session_id)
+            .map(|outcome| outcome.revoked_count)
+            .map_err(String::from)
     })
     .await
     .map_err(|e| format!("Could not revoke Maple session: {e}"))?;

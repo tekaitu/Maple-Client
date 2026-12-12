@@ -179,4 +179,61 @@ class MaplePlatformTest {
         MaplePlatformState.clear();
         assertNull(MaplePlatformState.verifiedPlayer(remoteUuid));
     }
+
+    @Test
+    void validatesSha256ApprovedCdnHostsAndBbmodelDescriptors() {
+        String validSha = "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertTrue(MaplePlatformState.isValidSha256Hex(validSha));
+        assertFalse(MaplePlatformState.isValidSha256Hex("short"));
+        assertFalse(MaplePlatformState.isValidSha256Hex("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"));
+        assertEquals(validSha.toLowerCase(), MaplePlatformState.normalizeSha256Hex(validSha));
+        assertNull(MaplePlatformState.normalizeSha256Hex("bad-hash"));
+
+        List<String> cdnHosts = Collections.singletonList("assets.examplecdn.com");
+        assertTrue(MaplePlatformState.isApprovedAssetUrl("https://cdn.mapleclient.net/models/cape.bbmodel", null));
+        assertTrue(MaplePlatformState.isApprovedAssetUrl("https://assets.examplecdn.com/cape.bbmodel", cdnHosts));
+        assertFalse(MaplePlatformState.isApprovedAssetUrl("http://cdn.mapleclient.net/models/cape.bbmodel", cdnHosts));
+        assertFalse(MaplePlatformState.isApprovedAssetUrl("https://user:pass@cdn.mapleclient.net/cape.bbmodel", cdnHosts));
+        assertFalse(MaplePlatformState.isApprovedAssetUrl("https://evil.example.net/cape.bbmodel", cdnHosts));
+
+        MaplePlatformState.Cosmetic item = new MaplePlatformState.Cosmetic(
+            "cape-3d", "cloaks", "Autumn 3D Cape",
+            "https://assets.examplecdn.com/cape.png",
+            "bbmodel", "v4",
+            "https://assets.examplecdn.com/cape.bbmodel",
+            validSha, "bad-sha"
+        );
+        assertEquals(validSha.toLowerCase(), item.modelSha256());
+        assertNull(item.textureSha256());
+        assertTrue(item.hasVerified3dModel(cdnHosts));
+        assertFalse(item.hasVerified3dModel(Collections.<String>emptyList()));
+    }
+
+    @Test
+    void signedOutSnapshotStripsBootstrapScopesFeaturesAndCdnHosts() {
+        Map<String, Boolean> feats = Collections.singletonMap("cosmetics3d", Boolean.TRUE);
+        MaplePlatformState.Snapshot offline = new MaplePlatformState.Snapshot(
+            false, "acct-1", "Steve", null, true, true, null, "maple_plus",
+            Collections.<MapleBadge>emptyList(), Collections.<MaplePlatformState.Cosmetic>emptyList(),
+            "mod", Collections.singletonList("mod:read"), feats,
+            Collections.singletonList("cdn.mapleclient.net"), "2026-12-11T00:00:00Z"
+        );
+        assertNull(offline.tokenScope());
+        assertTrue(offline.scopes().isEmpty());
+        assertFalse(offline.isFeatureEnabled("cosmetics3d"));
+        assertTrue(offline.approvedCdnHosts().isEmpty());
+        assertNull(offline.syncedAtIso());
+
+        MaplePlatformState.Snapshot online = new MaplePlatformState.Snapshot(
+            true, "acct-1", "Steve", null, true, true, null, "maple_plus",
+            Collections.<MapleBadge>emptyList(), Collections.<MaplePlatformState.Cosmetic>emptyList(),
+            "mod", Collections.singletonList("mod:read"), feats,
+            Collections.singletonList("cdn.mapleclient.net"), "2026-12-11T00:00:00Z"
+        );
+        assertEquals("mod", online.tokenScope());
+        assertEquals(Collections.singletonList("mod:read"), online.scopes());
+        assertTrue(online.isFeatureEnabled("cosmetics3d"));
+        assertFalse(online.isFeatureEnabled("other"));
+        assertEquals(Collections.singletonList("cdn.mapleclient.net"), online.approvedCdnHosts());
+    }
 }

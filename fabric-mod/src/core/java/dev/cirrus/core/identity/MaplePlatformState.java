@@ -1,8 +1,11 @@
 package dev.cirrus.core.identity;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,18 +25,54 @@ public final class MaplePlatformState {
         private final String kind;
         private final String name;
         private final String textureUrl;
+        private final String modelFormat;
+        private final String assetVersion;
+        private final String modelUrl;
+        private final String modelSha256;
+        private final String textureSha256;
 
         public Cosmetic(String id, String kind, String name, String textureUrl) {
+            this(id, kind, name, textureUrl, null, null, null, null, null);
+        }
+
+        public Cosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256
+        ) {
             this.id = id;
             this.kind = kind;
             this.name = name;
             this.textureUrl = textureUrl;
+            this.modelFormat = trimToNull(modelFormat);
+            this.assetVersion = trimToNull(assetVersion);
+            this.modelUrl = trimToNull(modelUrl);
+            this.modelSha256 = normalizeSha256Hex(modelSha256);
+            this.textureSha256 = normalizeSha256Hex(textureSha256);
         }
 
         public String id() { return id; }
         public String kind() { return kind; }
         public String name() { return name; }
         public String textureUrl() { return textureUrl; }
+        public String modelFormat() { return modelFormat; }
+        public String assetVersion() { return assetVersion; }
+        public String modelUrl() { return modelUrl; }
+        public String modelSha256() { return modelSha256; }
+        public String textureSha256() { return textureSha256; }
+
+        public boolean hasVerified3dModel(List<String> approvedCdnHosts) {
+            if (modelFormat == null || !"bbmodel".equalsIgnoreCase(modelFormat)) {
+                return false;
+            }
+            return isApprovedAssetUrl(modelUrl, approvedCdnHosts);
+        }
 
         public boolean matchesCategory(String categoryLabel) {
             if (categoryLabel == null || kind == null) return false;
@@ -97,7 +136,9 @@ public final class MaplePlatformState {
     public static final class Snapshot {
         public static final Snapshot OFFLINE = new Snapshot(
             false, null, null, null, false, false, null, "none",
-            Collections.<MapleBadge>emptyList(), Collections.<Cosmetic>emptyList()
+            Collections.<MapleBadge>emptyList(), Collections.<Cosmetic>emptyList(),
+            null, Collections.<String>emptyList(), Collections.<String, Boolean>emptyMap(),
+            Collections.<String>emptyList(), null
         );
 
         private final boolean signedIn;
@@ -110,6 +151,11 @@ public final class MaplePlatformState {
         private final String badge;
         private final List<MapleBadge> badges;
         private final List<Cosmetic> cosmetics;
+        private final String tokenScope;
+        private final List<String> scopes;
+        private final Map<String, Boolean> features;
+        private final List<String> approvedCdnHosts;
+        private final String syncedAtIso;
 
         public Snapshot(
             boolean signedIn,
@@ -122,6 +168,31 @@ public final class MaplePlatformState {
             String badge,
             List<MapleBadge> badges,
             List<Cosmetic> cosmetics
+        ) {
+            this(
+                signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge, badges, cosmetics,
+                null, Collections.<String>emptyList(), Collections.<String, Boolean>emptyMap(),
+                Collections.<String>emptyList(), null
+            );
+        }
+
+        public Snapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            List<MapleBadge> badges,
+            List<Cosmetic> cosmetics,
+            String tokenScope,
+            List<String> scopes,
+            Map<String, Boolean> features,
+            List<String> approvedCdnHosts,
+            String syncedAtIso
         ) {
             this.signedIn = signedIn;
             this.accountId = accountId;
@@ -137,6 +208,17 @@ public final class MaplePlatformState {
             this.cosmetics = signedIn && cosmetics != null
                 ? Collections.unmodifiableList(new ArrayList<Cosmetic>(cosmetics))
                 : Collections.<Cosmetic>emptyList();
+            this.tokenScope = signedIn ? trimToNull(tokenScope) : null;
+            this.scopes = signedIn && scopes != null
+                ? Collections.unmodifiableList(new ArrayList<String>(scopes))
+                : Collections.<String>emptyList();
+            this.features = signedIn && features != null
+                ? Collections.unmodifiableMap(new LinkedHashMap<String, Boolean>(features))
+                : Collections.<String, Boolean>emptyMap();
+            this.approvedCdnHosts = signedIn && approvedCdnHosts != null
+                ? Collections.unmodifiableList(new ArrayList<String>(approvedCdnHosts))
+                : Collections.<String>emptyList();
+            this.syncedAtIso = signedIn ? trimToNull(syncedAtIso) : null;
         }
 
         public boolean signedIn() { return signedIn; }
@@ -148,6 +230,17 @@ public final class MaplePlatformState {
         public String badge() { return badge; }
         public List<MapleBadge> badges() { return badges; }
         public List<Cosmetic> cosmetics() { return cosmetics; }
+        public String tokenScope() { return tokenScope; }
+        public List<String> scopes() { return scopes; }
+        public Map<String, Boolean> features() { return features; }
+        public List<String> approvedCdnHosts() { return approvedCdnHosts; }
+        public String syncedAtIso() { return syncedAtIso; }
+
+        public boolean isFeatureEnabled(String featureKey) {
+            if (!signedIn || featureKey == null) return false;
+            Boolean enabled = features.get(featureKey);
+            return enabled != null && enabled.booleanValue();
+        }
 
         public boolean isMaplePlusActiveNow() {
             return isMaplePlusActiveAt(System.currentTimeMillis());
@@ -245,5 +338,59 @@ public final class MaplePlatformState {
     public static String normalizeUuid(String raw) {
         if (raw == null) return null;
         return raw.replace("-", "").trim().toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean isValidSha256Hex(String raw) {
+        if (raw == null) return false;
+        String trimmed = raw.trim();
+        if (trimmed.length() != 64) return false;
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    public static String normalizeSha256Hex(String raw) {
+        if (!isValidSha256Hex(raw)) return null;
+        return raw.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean isApprovedAssetUrl(String rawUrl, List<String> approvedCdnHosts) {
+        String trimmed = trimToNull(rawUrl);
+        if (trimmed == null) return false;
+        URI uri;
+        try {
+            uri = new URI(trimmed);
+        } catch (URISyntaxException e) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !"https".equalsIgnoreCase(scheme)) return false;
+        if (uri.getRawUserInfo() != null && !uri.getRawUserInfo().isEmpty()) return false;
+        String host = uri.getHost();
+        if (host == null) return false;
+        String lowerHost = host.trim().toLowerCase(Locale.ROOT);
+        if (lowerHost.isEmpty()) return false;
+        if ("mapleclient.net".equals(lowerHost) || lowerHost.endsWith(".mapleclient.net")) {
+            return true;
+        }
+        if (approvedCdnHosts != null) {
+            for (String candidate : approvedCdnHosts) {
+                if (candidate == null) continue;
+                String clean = candidate.trim().toLowerCase(Locale.ROOT);
+                if (!clean.isEmpty() && clean.indexOf('*') < 0 && clean.equals(lowerHost)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String trimToNull(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

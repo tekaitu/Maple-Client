@@ -45,6 +45,9 @@ pub enum ModTokenRefreshDecision {
 pub type ModTokenRefreshCallback =
     Arc<dyn Fn(Option<&str>) -> ModTokenRefreshDecision + Send + Sync>;
 
+pub type ModBootstrapUpdateCallback =
+    Arc<dyn Fn(&maple_auth::ModBootstrapPayload, Option<&str>) + Send + Sync>;
+
 pub struct BridgeHandle {
     pub url: String,
     pub port: u16,
@@ -53,6 +56,7 @@ pub struct BridgeHandle {
     /// Least-privilege read-only mod token (`mpl_md_*`). Never `mpl_la_*` or `mpl_lr_*`.
     mod_token: Arc<RwLock<Option<String>>>,
     mod_token_expires_at: Arc<RwLock<Option<u64>>>,
+    bootstrap_etag: Arc<RwLock<Option<String>>>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
@@ -92,6 +96,11 @@ impl BridgeHandle {
         }
         if let Ok(mut exp_guard) = self.mod_token_expires_at.write() {
             *exp_guard = if cleared { None } else { expires_at_epoch };
+        }
+        if cleared {
+            if let Ok(mut etag_guard) = self.bootstrap_etag.write() {
+                *etag_guard = None;
+            }
         }
     }
 
@@ -198,6 +207,11 @@ fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload 
         badges: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
+        token_scope: None,
+        scopes: Vec::new(),
+        features: HashMap::new(),
+        approved_cdn_hosts: Vec::new(),
+        synced_at_iso: None,
     }
 }
 
@@ -218,6 +232,76 @@ fn clear_mod_token_and_fail_closed(
             let prev = p_guard.clone();
             *p_guard = fail_closed_payload(Some(&prev));
         }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sync_mod_bootstrap_in_bridge(
+    backend_base: &str,
+    payload: &Arc<RwLock<ModIdentityPayload>>,
+    mod_token: &Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    bootstrap_etag: &Arc<RwLock<Option<String>>>,
+    on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    on_bootstrap_update: Option<&ModBootstrapUpdateCallback>,
+    active_token: Option<&str>,
+) {
+    let Some(tok) = active_token.map(str::trim).filter(|s| !s.is_empty()) else {
+        return;
+    };
+    let cur_etag = bootstrap_etag.read().ok().and_then(|g| g.clone());
+    match maple_auth::fetch_mod_bootstrap_with_etag_err(backend_base, Some(tok), cur_etag.as_deref()) {
+        Ok(maple_auth::ModBootstrapFetchResult::Updated { payload: boot, etag }) => {
+            if let Some(ref next_etag) = etag {
+                if let Ok(mut guard) = bootstrap_etag.write() {
+                    *guard = Some(next_etag.clone());
+                }
+            }
+            if let Ok(mut p_guard) = payload.write() {
+                maple_auth::apply_bootstrap_to_mod_payload(&mut p_guard, &boot);
+            }
+            if let Some(cb) = on_bootstrap_update {
+                cb(&boot, etag.as_deref());
+            }
+        }
+        Ok(maple_auth::ModBootstrapFetchResult::NotModified) => {}
+        Err(err) if err.is_auth_failure() => {
+            let renewed = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                on_mod_token_refresh,
+                Some(tok),
+            );
+            if let Some(ref fresh_tok) = renewed {
+                if fresh_tok != tok {
+                    if let Ok(maple_auth::ModBootstrapFetchResult::Updated { payload: boot, etag }) =
+                        maple_auth::fetch_mod_bootstrap_with_etag_err(
+                            backend_base,
+                            Some(fresh_tok.as_str()),
+                            cur_etag.as_deref(),
+                        )
+                    {
+                        if let Some(ref next_etag) = etag {
+                            if let Ok(mut guard) = bootstrap_etag.write() {
+                                *guard = Some(next_etag.clone());
+                            }
+                        }
+                        if let Ok(mut p_guard) = payload.write() {
+                            maple_auth::apply_bootstrap_to_mod_payload(&mut p_guard, &boot);
+                        }
+                        if let Some(cb) = on_bootstrap_update {
+                            cb(&boot, etag.as_deref());
+                        }
+                    }
+                }
+            } else {
+                if let Ok(mut guard) = bootstrap_etag.write() {
+                    *guard = None;
+                }
+            }
+        }
+        Err(_) => {}
     }
 }
 
@@ -293,6 +377,7 @@ fn resolve_mod_token(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_client(
     mut stream: TcpStream,
     bound_port: u16,
@@ -301,8 +386,11 @@ fn handle_client(
     backend_base: &str,
     mod_token: &Arc<RwLock<Option<String>>>,
     mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    bootstrap_etag: &Arc<RwLock<Option<String>>>,
+    sync_bootstrap: bool,
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    on_bootstrap_update: Option<&ModBootstrapUpdateCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -392,13 +480,23 @@ fn handle_client(
 
     match (method, path) {
         ("GET", "/v1/session") => {
-            if on_mod_token_refresh.is_some() {
-                let _ = resolve_mod_token(
+            let resolved_tok = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                on_mod_token_refresh,
+                None,
+            );
+            if sync_bootstrap {
+                sync_mod_bootstrap_in_bridge(
+                    backend_base,
                     payload,
                     mod_token,
                     mod_token_expires_at,
+                    bootstrap_etag,
                     on_mod_token_refresh,
-                    None,
+                    on_bootstrap_update,
+                    resolved_tok.as_deref(),
                 );
             }
             let json = payload
@@ -595,6 +693,31 @@ pub fn start_with_callbacks(
     on_server_update: Option<ServerUpdateCallback>,
     on_mod_token_refresh: Option<ModTokenRefreshCallback>,
 ) -> Result<BridgeHandle, String> {
+    start_with_bootstrap_callbacks(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        false,
+        None,
+        on_server_update,
+        on_mod_token_refresh,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn start_with_bootstrap_callbacks(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    sync_bootstrap: bool,
+    initial_bootstrap_etag: Option<String>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_bootstrap_update: Option<ModBootstrapUpdateCallback>,
+) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("Could not start local Maple IPC bridge: {e}"))?;
@@ -612,6 +735,8 @@ pub fn start_with_callbacks(
     let token_slot_ref = token_slot.clone();
     let exp_slot = Arc::new(RwLock::new(mod_token_expires_at));
     let exp_slot_ref = exp_slot.clone();
+    let etag_slot = Arc::new(RwLock::new(initial_bootstrap_etag));
+    let etag_slot_ref = etag_slot.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_ref = stop.clone();
     let expected = token.clone();
@@ -638,8 +763,10 @@ pub fn start_with_callbacks(
                     let backend_c = backend_base.clone();
                     let token_c = token_slot_ref.clone();
                     let exp_c = exp_slot_ref.clone();
+                    let etag_c = etag_slot_ref.clone();
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
+                    let boot_cb_c = on_bootstrap_update.clone();
                     std::thread::spawn(move || {
                         let _guard = ActiveWorkerGuard(guard_counter);
                         handle_client(
@@ -650,8 +777,11 @@ pub fn start_with_callbacks(
                             &backend_c,
                             &token_c,
                             &exp_c,
+                            &etag_c,
+                            sync_bootstrap,
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
+                            boot_cb_c.as_ref(),
                         );
                     });
                 }
@@ -674,6 +804,7 @@ pub fn start_with_callbacks(
         payload,
         mod_token: token_slot,
         mod_token_expires_at: exp_slot,
+        bootstrap_etag: etag_slot,
         stop,
         worker: Some(worker),
     })
@@ -716,9 +847,19 @@ mod tests {
                 cosmetic_name: Some("Maple Cape".to_string()),
                 equipped: true,
                 texture_url: None,
+                model_format: Some("bbmodel".to_string()),
+                asset_version: Some("v1".to_string()),
+                model_url: None,
+                model_sha256: None,
+                texture_sha256: None,
                 granted_at_iso: None,
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
+            token_scope: Some("mod".to_string()),
+            scopes: vec!["mod:read".to_string()],
+            features: HashMap::new(),
+            approved_cdn_hosts: vec!["cdn.mapleclient.net".to_string()],
+            synced_at_iso: Some("2026-12-11T00:00:00Z".to_string()),
         }
     }
 
@@ -1102,6 +1243,140 @@ mod tests {
         assert!(sess.badges.is_empty());
         assert!(sess.cosmetics.is_empty());
         assert!(sess.verified_uuids.is_empty());
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_syncs_mod_bootstrap_with_etag_304_and_renews_on_401() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..4 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                assert!(req_line.starts_with("GET /client/mod/bootstrap"));
+                let mut auth = String::new();
+                let mut if_none_match = String::new();
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        let key = k.trim();
+                        if key.eq_ignore_ascii_case("authorization") {
+                            auth = v.trim().to_string();
+                        } else if key.eq_ignore_ascii_case("if-none-match") {
+                            if_none_match = v.trim().to_string();
+                        }
+                    }
+                }
+                match i {
+                    0 => {
+                        assert_eq!(auth, "Bearer mpl_md_boot_1");
+                        let body = r#"{"minecraftUuid":"01234567-89ab-cdef-0123-456789abcdef","username":"BootSynced","mapleVerified":true,"tokenScope":"mod","scopes":["mod:read"],"maplePlus":{"active":true,"expiresAtIso":"2099-01-01T00:00:00Z"},"badges":[],"equippedCosmetics":[{"id":"cloak-3d","kind":"cloaks","name":"3D Autumn Cloak","modelFormat":"bbmodel","assetVersion":"v4","modelUrl":"https://cdn.mapleclient.net/cloak-3d.bbmodel","modelSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}],"features":{"cosmetics3d":true},"approvedCdnHosts":["cdn.mapleclient.net"],"syncedAtIso":"2026-12-11T15:00:00Z"}"#;
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nETag: \"boot-e1\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                    1 => {
+                        assert_eq!(auth, "Bearer mpl_md_boot_1");
+                        assert_eq!(if_none_match, "\"boot-e1\"");
+                        let _ = stream.write_all(
+                            b"HTTP/1.1 304 Not Modified\r\nETag: \"boot-e1\"\r\nConnection: close\r\n\r\n",
+                        );
+                    }
+                    2 => {
+                        assert_eq!(auth, "Bearer mpl_md_boot_1");
+                        let body = r#"{"error":"expired mod token","code":"UNAUTHORIZED","status":401}"#;
+                        let resp = format!(
+                            "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                    _ => {
+                        assert_eq!(auth, "Bearer mpl_md_boot_2");
+                        let body = r#"{"minecraftUuid":"01234567-89ab-cdef-0123-456789abcdef","username":"BootRotated","mapleVerified":true,"tokenScope":"mod","scopes":["mod:read"],"maplePlus":{"active":true},"badges":[],"equippedCosmetics":[],"features":{"cosmetics3d":true},"approvedCdnHosts":["cdn.mapleclient.net"],"syncedAtIso":"2026-12-11T15:05:00Z"}"#;
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nETag: \"boot-e2\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                }
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let rotated = Arc::new(AtomicUsize::new(0));
+        let rotated_cb = rotated.clone();
+        let cb: ModTokenRefreshCallback = Arc::new(move |rejected| {
+            assert_eq!(rejected, Some("mpl_md_boot_1"));
+            rotated_cb.fetch_add(1, Ordering::SeqCst);
+            ModTokenRefreshDecision::Ready {
+                token: "mpl_md_boot_2".to_string(),
+                expires_at_epoch: maple_auth::now_unix_secs() + 900,
+                payload: None,
+            }
+        });
+
+        let handle = start_with_bootstrap_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_boot_1".into()),
+            Some(now + 600),
+            true,
+            None,
+            None,
+            Some(cb),
+            None,
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        // 1st poll: 200 OK updates cosmetics/features/username
+        let r1 = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        let text1 = r1.text().unwrap();
+        assert!(!text1.contains("mpl_md_"));
+        assert!(!text1.contains("mpl_la_"));
+        let p1: ModIdentityPayload = serde_json::from_str(&text1).unwrap();
+        assert_eq!(p1.username.as_deref(), Some("BootSynced"));
+        assert_eq!(p1.features.get("cosmetics3d"), Some(&true));
+        assert_eq!(p1.cosmetics[0].id, "cloak-3d");
+
+        // 2nd poll: 304 Not Modified preserves previous payload
+        let p2: ModIdentityPayload = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap()
+            .json()
+            .unwrap();
+        assert_eq!(p2.username.as_deref(), Some("BootSynced"));
+        assert_eq!(p2.cosmetics[0].id, "cloak-3d");
+
+        // 3rd poll: server returns 401 -> reactive mod-token renewal -> single retry returns 200 OK
+        let p3: ModIdentityPayload = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap()
+            .json()
+            .unwrap();
+        assert_eq!(p3.username.as_deref(), Some("BootRotated"));
+        assert!(p3.cosmetics.is_empty());
+        assert_eq!(rotated.load(Ordering::SeqCst), 1);
 
         handle.stop();
         srv.join().unwrap();

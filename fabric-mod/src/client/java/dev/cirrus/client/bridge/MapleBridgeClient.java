@@ -14,10 +14,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -36,7 +40,21 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@link MaplePlatformState}, and {@link SocialData} at their fail-closed defaults.
  */
 public final class MapleBridgeClient {
-    public record EquippedCosmetic(String id, String kind, String name, String textureUrl) { }
+    public record EquippedCosmetic(
+        String id,
+        String kind,
+        String name,
+        String textureUrl,
+        String modelFormat,
+        String assetVersion,
+        String modelUrl,
+        String modelSha256,
+        String textureSha256
+    ) {
+        public EquippedCosmetic(String id, String kind, String name, String textureUrl) {
+            this(id, kind, name, textureUrl, null, null, null, null, null);
+        }
+    }
 
     public record SessionSnapshot(
         boolean signedIn,
@@ -49,12 +67,42 @@ public final class MapleBridgeClient {
         String badge,
         String role,
         List<MapleBadge> badges,
-        List<EquippedCosmetic> cosmetics
+        List<EquippedCosmetic> cosmetics,
+        String tokenScope,
+        List<String> scopes,
+        Map<String, Boolean> features,
+        List<String> approvedCdnHosts,
+        String syncedAtIso
     ) {
         public static final SessionSnapshot OFFLINE = new SessionSnapshot(
-            false, null, null, null, false, false, null, "none", null, List.of(), List.of()
+            false, null, null, null, false, false, null, "none", null, List.of(), List.of(),
+            null, List.of(), Map.of(), List.of(), null
         );
+
+        public SessionSnapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            String role,
+            List<MapleBadge> badges,
+            List<EquippedCosmetic> cosmetics
+        ) {
+            this(signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge, role, badges, cosmetics,
+                null, List.of(), Map.of(), List.of(), null);
+        }
     }
+
+    public record CachedAsset(byte[] bytes, String sha256Hex, String etag, String contentType) { }
+
+    public enum AssetDownloadStatus { MODIFIED, NOT_MODIFIED, REJECTED }
+
+    public record AssetDownloadResult(AssetDownloadStatus status, CachedAsset asset, String error) { }
 
     private record VerifiedCacheEntry(boolean verified, long expiresAtMs) { }
 
@@ -64,11 +112,14 @@ public final class MapleBridgeClient {
     private static final long NEGATIVE_TTL_MS = 20_000L;
     private static final int FAIL_CLOSED_THRESHOLD = 3;
     private static final int MAX_LOOKUP_BATCH = 50;
+    private static final int MAX_COSMETIC_ASSET_BYTES = 4 * 1024 * 1024;
+    private static final String ASSET_CHECKSUM_HEADER = "X-Maple-Asset-Sha256";
 
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
     private static volatile boolean hasPolledSession = false;
     private static volatile int consecutiveFailures = 0;
     private static final ConcurrentHashMap<String, VerifiedCacheEntry> VERIFIED_CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, CachedAsset> ASSET_CACHE = new ConcurrentHashMap<>();
     private static final Set<String> LOOKUP_IN_FLIGHT = ConcurrentHashMap.newKeySet();
     private static final ConcurrentLinkedQueue<String> PENDING_UUIDS = new ConcurrentLinkedQueue<>();
     private static final AtomicBoolean BATCH_FLUSH_SCHEDULED = new AtomicBoolean(false);
@@ -202,6 +253,11 @@ public final class MapleBridgeClient {
             String badge = strField(root, "badge");
             if (badge == null || badge.isBlank()) badge = "none";
             String role = strField(root, "role");
+            String tokenScope = strField(root, "tokenScope");
+            List<String> scopes = parseStringList(root.get("scopes"));
+            Map<String, Boolean> features = parseFeaturesMap(root.get("features"));
+            List<String> approvedCdnHosts = parseStringList(root.get("approvedCdnHosts"));
+            String syncedAtIso = strField(root, "syncedAtIso");
 
             List<MapleBadge> badges = parseBadgesFromObject(root, role);
 
@@ -235,7 +291,12 @@ public final class MapleBridgeClient {
                 badge,
                 role,
                 badges,
-                List.copyOf(cosmetics)
+                List.copyOf(cosmetics),
+                tokenScope,
+                List.copyOf(scopes),
+                Collections.unmodifiableMap(features),
+                List.copyOf(approvedCdnHosts),
+                syncedAtIso
             );
             current = next;
 
@@ -249,7 +310,12 @@ public final class MapleBridgeClient {
                 maplePlusExpiresAt,
                 badge,
                 badges,
-                coreCosmetics
+                coreCosmetics,
+                tokenScope,
+                scopes,
+                features,
+                approvedCdnHosts,
+                syncedAtIso
             );
             MaplePlatformState.setSnapshot(coreSnap);
             SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
@@ -309,10 +375,19 @@ public final class MapleBridgeClient {
             if (kind == null || kind.isBlank()) kind = strField(obj, "category");
             String name = strField(obj, "name");
             String tex = strField(obj, "textureUrl");
+            String modelFormat = strField(obj, "modelFormat");
+            String assetVersion = strField(obj, "assetVersion");
+            String modelUrl = strField(obj, "modelUrl");
+            String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
+            String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
             if (cosmetics != null) {
-                cosmetics.add(new EquippedCosmetic(id, kind, name, tex));
+                cosmetics.add(new EquippedCosmetic(
+                    id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+                ));
             }
-            coreCosmetics.add(new MaplePlatformState.Cosmetic(id, kind, name, tex));
+            coreCosmetics.add(new MaplePlatformState.Cosmetic(
+                id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+            ));
         }
     }
 
@@ -328,6 +403,7 @@ public final class MapleBridgeClient {
         MaplePlatformState.clear();
         SocialData.setCosmetics(null);
         VERIFIED_CACHE.clear();
+        ASSET_CACHE.clear();
     }
 
     private static void resetFailClosed() {
@@ -503,12 +579,144 @@ public final class MapleBridgeClient {
         });
     }
 
+    public static CachedAsset getCachedAsset(String url) {
+        return url == null ? null : ASSET_CACHE.get(url);
+    }
+
+    /**
+     * Downloads and SHA-256 verifies a `.bbmodel` JSON or texture asset from an approved CDN or Maple origin.
+     * Supports `If-None-Match` (`304 Not Modified`) and validates `X-Maple-Asset-Sha256` against actual bytes.
+     */
+    public static AssetDownloadResult fetchVerifiedAsset(String assetUrl, String expectedSha256, boolean requireJson) {
+        return fetchVerifiedAssetInternal(assetUrl, expectedSha256, requireJson, false);
+    }
+
+    static AssetDownloadResult fetchVerifiedAssetForTesting(String assetUrl, String expectedSha256, boolean requireJson) {
+        return fetchVerifiedAssetInternal(assetUrl, expectedSha256, requireJson, true);
+    }
+
+    private static AssetDownloadResult fetchVerifiedAssetInternal(
+        String assetUrl,
+        String expectedSha256,
+        boolean requireJson,
+        boolean allowLoopbackTest
+    ) {
+        if (assetUrl == null || assetUrl.isBlank()) {
+            return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Missing asset URL.");
+        }
+        String trimmedUrl = assetUrl.trim();
+        boolean approved = MaplePlatformState.isApprovedAssetUrl(trimmedUrl, current.approvedCdnHosts());
+        if (!approved && allowLoopbackTest) {
+            URI testUri = URI.create(trimmedUrl);
+            String host = testUri.getHost();
+            approved = "http".equalsIgnoreCase(testUri.getScheme())
+                && ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host));
+        }
+        if (!approved) {
+            return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Unapproved cosmetic asset host.");
+        }
+
+        String normalizedExpected = null;
+        if (expectedSha256 != null && !expectedSha256.isBlank()) {
+            normalizedExpected = MaplePlatformState.normalizeSha256Hex(expectedSha256);
+            if (normalizedExpected == null) {
+                return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Invalid SHA-256 descriptor.");
+            }
+        }
+
+        HttpClient client = http != null ? http : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        CachedAsset existing = ASSET_CACHE.get(trimmedUrl);
+        try {
+            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(trimmedUrl))
+                .timeout(Duration.ofSeconds(4))
+                .GET();
+            if (existing != null && existing.etag() != null && !existing.etag().isBlank()) {
+                reqBuilder.header("If-None-Match", existing.etag());
+            }
+            HttpResponse<byte[]> resp = client.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofByteArray());
+            if (resp.statusCode() == 304 && existing != null) {
+                return new AssetDownloadResult(AssetDownloadStatus.NOT_MODIFIED, existing, null);
+            }
+            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                return new AssetDownloadResult(
+                    AssetDownloadStatus.REJECTED, null, "HTTP " + resp.statusCode() + " fetching cosmetic asset"
+                );
+            }
+            byte[] bytes = resp.body();
+            if (bytes == null || bytes.length > MAX_COSMETIC_ASSET_BYTES) {
+                return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Cosmetic asset size limit exceeded.");
+            }
+            String actualSha = sha256Hex(bytes);
+            String headerSha = resp.headers().firstValue(ASSET_CHECKSUM_HEADER).orElse(null);
+            if (headerSha != null && !headerSha.isBlank()) {
+                String normalizedHeader = MaplePlatformState.normalizeSha256Hex(headerSha);
+                if (normalizedHeader == null || !normalizedHeader.equals(actualSha)) {
+                    return new AssetDownloadResult(
+                        AssetDownloadStatus.REJECTED, null, "X-Maple-Asset-Sha256 header mismatch."
+                    );
+                }
+            }
+            if (normalizedExpected != null && !normalizedExpected.equals(actualSha)) {
+                return new AssetDownloadResult(
+                    AssetDownloadStatus.REJECTED, null, "Cosmetic asset SHA-256 mismatch."
+                );
+            }
+            if (requireJson) {
+                JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
+                if (!parsed.isJsonObject()) {
+                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Invalid .bbmodel JSON object.");
+                }
+            }
+            String etag = resp.headers().firstValue("ETag").orElse(null);
+            String contentType = resp.headers().firstValue("Content-Type").orElse(null);
+            CachedAsset cached = new CachedAsset(bytes, actualSha, etag, contentType);
+            ASSET_CACHE.put(trimmedUrl, cached);
+            return new AssetDownloadResult(AssetDownloadStatus.MODIFIED, cached, null);
+        } catch (Exception e) {
+            return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, e.getMessage());
+        }
+    }
+
+    private static String sha256Hex(byte[] bytes) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] digest = md.digest(bytes);
+        StringBuilder sb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+            sb.append(Character.forDigit(b & 0xF, 16));
+        }
+        return sb.toString();
+    }
+
+    private static List<String> parseStringList(JsonElement el) {
+        if (el == null || !el.isJsonArray()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (JsonElement item : el.getAsJsonArray()) {
+            if (item.isJsonPrimitive()) {
+                String v = item.getAsString().trim();
+                if (!v.isEmpty()) out.add(v);
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, Boolean> parseFeaturesMap(JsonElement el) {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        if (el == null || !el.isJsonObject()) return out;
+        for (Map.Entry<String, JsonElement> entry : el.getAsJsonObject().entrySet()) {
+            if (entry.getValue().isJsonPrimitive() && entry.getValue().getAsJsonPrimitive().isBoolean()) {
+                out.put(entry.getKey(), entry.getValue().getAsBoolean());
+            }
+        }
+        return out;
+    }
+
     private static String normalizeUuid(UUID uuid) {
         return normalizeUuid(uuid.toString());
     }
 
     private static String normalizeUuid(String raw) {
-        return raw.replace("-", "").trim().toLowerCase();
+        return raw.replace("-", "").trim().toLowerCase(Locale.ROOT);
     }
 
     private static boolean boolField(JsonObject obj, String key) {

@@ -330,3 +330,56 @@ export function groupCosmeticsByKind(
   }
   return Array.from(buckets.values());
 }
+
+export function isValidSha256Hex(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  return /^[0-9a-f]{64}$/i.test(raw.trim());
+}
+
+export function isApprovedCosmeticAssetUrl(
+  rawUrl: string | null | undefined,
+  approvedCdnHosts?: readonly string[] | null,
+): boolean {
+  if (!rawUrl) return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+  const host = parsed.hostname.trim().toLowerCase();
+  if (!host) return false;
+  if (host === "mapleclient.net" || host.endsWith(".mapleclient.net")) {
+    return true;
+  }
+  if (approvedCdnHosts && approvedCdnHosts.length > 0) {
+    for (const candidate of approvedCdnHosts) {
+      const clean = candidate.trim().toLowerCase();
+      if (clean && !clean.includes("*") && host === clean) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function hasVerified3dModelAsset(
+  item: MapleCosmeticItem | null | undefined,
+  approvedCdnHosts?: readonly string[] | null,
+): boolean {
+  if (!item) return false;
+  if ((item.modelFormat ?? "").trim().toLowerCase() !== "bbmodel") return false;
+  if (!isApprovedCosmeticAssetUrl(item.modelUrl, approvedCdnHosts)) return false;
+  if (item.modelSha256 != null && item.modelSha256.trim() !== "" && !isValidSha256Hex(item.modelSha256)) {
+    return false;
+  }
+  if (item.textureSha256 != null && item.textureSha256.trim() !== "" && !isValidSha256Hex(item.textureSha256)) {
+    return false;
+  }
+  return true;
+}
+

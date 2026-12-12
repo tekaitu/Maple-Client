@@ -7,9 +7,12 @@ import type { AuthStatus, GameStatus, InstanceView, MapleAccountSnapshot } from 
 import {
   formatCosmeticKind,
   groupCosmeticsByKind,
+  hasVerified3dModelAsset,
+  isApprovedCosmeticAssetUrl,
   isEntitlementActive,
   isEntitlementExpired,
   isMaplePlusActive,
+  isValidSha256Hex,
   normalizeMapleBadge,
   normalizeMapleBadges,
 } from "../src/core/maplePlatform";
@@ -178,6 +181,46 @@ describe("maplePlatform domain logic", () => {
     expect(grouped).toHaveLength(2);
     expect(grouped[0]!.items).toHaveLength(2);
     expect(grouped[1]!.label).toBe("Wings");
+  });
+
+  it("validates 3D .bbmodel cosmetic descriptors, approved CDN hosts, and SHA-256 digests", () => {
+    const validSha = "a".repeat(64);
+    expect(isValidSha256Hex(validSha)).toBe(true);
+    expect(isValidSha256Hex("short")).toBe(false);
+    expect(isValidSha256Hex("g".repeat(64))).toBe(false);
+
+    expect(isApprovedCosmeticAssetUrl("https://cdn.mapleclient.net/models/cape.bbmodel")).toBe(true);
+    expect(isApprovedCosmeticAssetUrl("https://assets.examplecdn.com/cape.bbmodel", ["assets.examplecdn.com"])).toBe(true);
+    expect(isApprovedCosmeticAssetUrl("http://cdn.mapleclient.net/models/cape.bbmodel")).toBe(false);
+    expect(isApprovedCosmeticAssetUrl("https://evil.example.net/cape.bbmodel", ["assets.examplecdn.com"])).toBe(false);
+    expect(isApprovedCosmeticAssetUrl("https://user:pass@cdn.mapleclient.net/cape.bbmodel")).toBe(false);
+
+    expect(
+      hasVerified3dModelAsset({
+        id: "cape-3d",
+        kind: "cloaks",
+        name: "3D Cape",
+        equipped: true,
+        textureUrl: null,
+        modelFormat: "bbmodel",
+        assetVersion: "v1",
+        modelUrl: "https://cdn.mapleclient.net/models/cape-3d.bbmodel",
+        modelSha256: validSha,
+        textureSha256: validSha,
+      }),
+    ).toBe(true);
+    expect(
+      hasVerified3dModelAsset({
+        id: "cape-bad-hash",
+        kind: "cloaks",
+        name: "Bad Hash Cape",
+        equipped: true,
+        textureUrl: null,
+        modelFormat: "bbmodel",
+        modelUrl: "https://cdn.mapleclient.net/models/cape.bbmodel",
+        modelSha256: "not-a-sha256",
+      }),
+    ).toBe(false);
   });
 });
 
@@ -519,6 +562,55 @@ describe("Maple website platform launcher integration", () => {
     // Sign out clears session cleanly back to sign-in prompt.
     mocked.mapleSignOut.mockResolvedValueOnce(defaultMapleSnapshot());
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByRole("button", { name: "Connect Maple account" })).toBeTruthy();
+  });
+
+  it("Scenario F: renders Mod read-only sessions cleanly and resets UI when revoking the current launcher session", async () => {
+    const activeSnap = defaultMapleSnapshot({
+      signedIn: true,
+      accountId: "maple-acct-6",
+      username: "SessionTester",
+    });
+    mocked.mapleRestoreAccount.mockResolvedValue(activeSnap);
+    mocked.mapleSessions.mockResolvedValueOnce([
+      {
+        id: "sess-current",
+        familyId: "fam-cur",
+        deviceLabel: "Maple Launcher",
+        tokenScope: "launcher:full",
+        createdAtIso: "2026-12-01T00:00:00Z",
+        lastSeenAtIso: "2026-12-11T09:00:00Z",
+        accessExpiresAtIso: "2026-12-11T10:00:00Z",
+        refreshExpiresAtIso: "2027-01-11T00:00:00Z",
+        current: true,
+      },
+      {
+        id: "sess-mod",
+        familyId: "fam-mod",
+        deviceLabel: "Maple Fabric Mod",
+        tokenScope: "mod:read",
+        createdAtIso: "2026-12-11T09:00:00Z",
+        lastSeenAtIso: "2026-12-11T09:05:00Z",
+        accessExpiresAtIso: "2026-12-11T09:20:00Z",
+        refreshExpiresAtIso: "2026-12-11T09:20:00Z",
+        current: false,
+      },
+    ]);
+    mocked.mapleAccountStatus.mockResolvedValueOnce(
+      defaultMapleSnapshot({ signedIn: false, message: "This device session was revoked." }),
+    );
+
+    render(<App />);
+    await settled();
+    await goToAccounts();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Active sessions" }));
+    expect(await screen.findByText("Maple Fabric Mod")).toBeTruthy();
+    expect(screen.getByText("Mod session")).toBeTruthy();
+    expect(screen.getByText("This device")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]!);
+    await waitFor(() => expect(mocked.mapleRevokeSession).toHaveBeenCalledWith("sess-current"));
     expect(await screen.findByRole("button", { name: "Connect Maple account" })).toBeTruthy();
   });
 });

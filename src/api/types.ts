@@ -670,7 +670,29 @@ export interface MapleCosmeticItem {
   cosmeticName?: string | null;
   equipped: boolean;
   textureUrl: string | null;
+  modelFormat?: "bbmodel" | string | null;
+  assetVersion?: string | null;
+  modelUrl?: string | null;
+  modelSha256?: string | null;
+  textureSha256?: string | null;
   grantedAtIso?: string | null;
+}
+
+export interface MapleAssetDeliveryDescriptor {
+  supportedModelFormats?: string[];
+  approvedCdnHosts?: string[];
+  assetBaseUrl?: string | null;
+  modelEndpointTemplate?: string | null;
+  textureEndpointTemplate?: string | null;
+  checksumHeader?: string | null;
+  versionQueryParam?: string | null;
+}
+
+export interface MapleErrorEnvelope {
+  error: string;
+  code: string;
+  status: number;
+  retryAfterSeconds?: number;
 }
 
 export interface MapleShardTransaction {
@@ -749,6 +771,8 @@ export interface MapleAccountSnapshot {
   cosmetics: MapleCosmeticItem[];
   syncedSettings: MapleSyncedSettings | null;
   optionalMapleAccount?: OptionalMapleAccount | null;
+  approvedCdnHosts?: string[];
+  features?: Record<string, boolean>;
   syncedAt: string | null;
   message: string | null;
 }
