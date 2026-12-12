@@ -314,6 +314,16 @@ public final class MaplePlatformState {
         return VERIFIED_PLAYERS.get(key);
     }
 
+    public static List<Cosmetic> allVerifiedPlayerCosmetics() {
+        List<Cosmetic> out = new ArrayList<Cosmetic>();
+        for (VerifiedPlayerProfile profile : VERIFIED_PLAYERS.values()) {
+            if (profile != null && profile.mapleVerified() && profile.equippedCosmetics() != null) {
+                out.addAll(profile.equippedCosmetics());
+            }
+        }
+        return Collections.unmodifiableList(out);
+    }
+
     public static List<MapleBadge> badgesFor(UUID playerId) {
         if (playerId == null || playerId.version() == 3) return Collections.<MapleBadge>emptyList();
         Snapshot snap = current;

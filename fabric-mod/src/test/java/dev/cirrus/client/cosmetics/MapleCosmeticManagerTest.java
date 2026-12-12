@@ -133,12 +133,33 @@ class MapleCosmeticManagerTest {
         });
         assertTrue(texBackend.released.contains(crownTexId));
 
-        // Unequip all cosmetics for local player -> stops returning cosmetics on local player.
+        // Unequip all cosmetics for local player -> stops returning cosmetics on local player while retaining buddy's wings.
         MaplePlatformState.setSnapshot(signedInSnapshot(List.of()));
         MapleCosmeticManager.onSessionStateChanged();
         assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(1, MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).size());
 
-        // Sign out / clear -> wipes all resolved cosmetics and releases all GPU textures.
+        // Remote player also unequips wings -> GPU texture is released even before sign-out.
+        MaplePlatformState.putVerifiedPlayers(Map.of(
+            MaplePlatformState.normalizeUuid(BUDDY_ID.toString()),
+            new MaplePlatformState.VerifiedPlayerProfile(
+                BUDDY_ID.toString(), "Buddy", true, true, "plus", List.of(), List.of()
+            )
+        ));
+        MapleCosmeticManager.onSessionStateChanged();
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
+        assertEquals(0, MapleCosmeticManager.cachedResolvedCount());
+        assertTrue(texBackend.active.isEmpty());
+
+        // Re-equip on buddy and verify sign out / clear wipes all resolved cosmetics and releases all GPU textures.
+        MaplePlatformState.putVerifiedPlayers(Map.of(
+            MaplePlatformState.normalizeUuid(BUDDY_ID.toString()),
+            new MaplePlatformState.VerifiedPlayerProfile(
+                BUDDY_ID.toString(), "Buddy", true, true, "plus", List.of(), List.of(wings)
+            )
+        ));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
         MaplePlatformState.clear();
         MapleCosmeticManager.onSessionStateChanged();
         assertEquals(0, MapleCosmeticManager.cachedResolvedCount());

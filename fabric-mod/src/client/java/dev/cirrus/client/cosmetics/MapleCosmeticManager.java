@@ -169,7 +169,7 @@ public final class MapleCosmeticManager {
         if (!snap.signedIn()) {
             return Collections.emptyList();
         }
-        if (snap.features().containsKey("cosmetics3d") && !snap.isFeatureEnabled("cosmetics3d")) {
+        if (!isCosmetics3dEnabled(snap)) {
             return Collections.emptyList();
         }
 
@@ -200,7 +200,7 @@ public final class MapleCosmeticManager {
     }
 
     /** Called asynchronously from MapleBridgeClient listeners whenever session or player lookup state changes. */
-    static void onSessionStateChanged() {
+    public static void onSessionStateChanged() {
         MaplePlatformState.Snapshot snap = MaplePlatformState.current();
         if (!snap.signedIn()) {
             clear();
@@ -228,6 +228,30 @@ public final class MapleCosmeticManager {
         }
     }
 
+    private static boolean isCosmetics3dEnabled(MaplePlatformState.Snapshot snap) {
+        return !snap.features().containsKey("cosmetics3d") || snap.isFeatureEnabled("cosmetics3d");
+    }
+
+    private static Set<AssetKey> collectActiveKeys(MaplePlatformState.Snapshot snap) {
+        if (!snap.signedIn() || !isCosmetics3dEnabled(snap)) {
+            return Collections.emptySet();
+        }
+        Set<AssetKey> activeKeys = new HashSet<>();
+        if (snap.verifiedPlayer()) {
+            for (MaplePlatformState.Cosmetic c : snap.cosmetics()) {
+                if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
+                    activeKeys.add(AssetKey.from(c));
+                }
+            }
+        }
+        for (MaplePlatformState.Cosmetic c : MaplePlatformState.allVerifiedPlayerCosmetics()) {
+            if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
+                activeKeys.add(AssetKey.from(c));
+            }
+        }
+        return activeKeys;
+    }
+
     /** Pre-fetches newly equipped cosmetics and drops models/textures no longer worn by any active player. */
     private static void reconcileActiveAssets() {
         MaplePlatformState.Snapshot snap = MaplePlatformState.current();
@@ -235,43 +259,26 @@ public final class MapleCosmeticManager {
             clear();
             return;
         }
-        Set<AssetKey> activeKeys = new HashSet<>();
+        if (!isCosmetics3dEnabled(snap)) {
+            pruneStaleEntries(Collections.emptySet());
+            return;
+        }
+        Set<AssetKey> activeKeys = collectActiveKeys(snap);
+        long now = System.currentTimeMillis();
         if (snap.verifiedPlayer()) {
             for (MaplePlatformState.Cosmetic c : snap.cosmetics()) {
                 if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
                     AssetKey key = AssetKey.from(c);
-                    activeKeys.add(key);
                     if (!RESOLVED.containsKey(key)) {
-                        scheduleLoad(c, key);
+                        FailedEntry failure = FAILED.get(key);
+                        if (failure == null || now >= failure.retryAfterMs()) {
+                            scheduleLoad(c, key);
+                        }
                     }
                 }
             }
         }
-        // Release RESOLVED entries that belong to unequipped/replaced cosmetics unless worn by local player;
-        // remote players keep their verified cache entries until verified list refreshes or session signs out.
-        // We retain remote entries if active elsewhere, pruning only when replaced/cleared or session signs out.
-        if (activeKeys.isEmpty() && RESOLVED.size() > 32) {
-            // Keep memory bounded while allowing nearby verified players' cosmetics to stay resident.
-            pruneStaleEntries(activeKeys);
-        } else if (!snap.cosmetics().isEmpty()) {
-            // If local player changed an item of the same id, remove older versions for that same cosmetic id.
-            Set<String> localIds = new HashSet<>();
-            for (MaplePlatformState.Cosmetic c : snap.cosmetics()) {
-                if (c.id() != null) localIds.add(c.id());
-            }
-            Iterator<Map.Entry<AssetKey, RenderableCosmetic>> it = RESOLVED.entrySet().iterator();
-            while (it.hasNext()) {
-                Map.Entry<AssetKey, RenderableCosmetic> entry = it.next();
-                AssetKey k = entry.getKey();
-                if (localIds.contains(k.id()) && !activeKeys.contains(k)) {
-                    Identifier texId = entry.getValue().textureId();
-                    it.remove();
-                    if (texId != null) {
-                        textureBackend.release(texId);
-                    }
-                }
-            }
-        }
+        pruneStaleEntries(activeKeys);
     }
 
     private static void pruneStaleEntries(Set<AssetKey> keep) {
@@ -418,7 +425,8 @@ public final class MapleCosmeticManager {
             String safeId = sanitizeId(key.id());
             String hashSuffix = Integer.toHexString(Objects.hashCode(key)) + "_" + UPLOAD_SEQ.incrementAndGet();
             UploadedTexture uploaded = textureBackend.upload(safeId, hashSuffix, pngBytes);
-            if (!MaplePlatformState.current().signedIn()) {
+            MaplePlatformState.Snapshot latestSnap = MaplePlatformState.current();
+            if (!latestSnap.signedIn() || !collectActiveKeys(latestSnap).contains(key)) {
                 textureBackend.release(uploaded.textureId());
                 return;
             }
@@ -547,7 +555,7 @@ public final class MapleCosmeticManager {
         return sb.length() == 0 ? "cosmetic" : sb.toString();
     }
 
-    static int cachedResolvedCount() {
+    public static int cachedResolvedCount() {
         return RESOLVED.size();
     }
 
