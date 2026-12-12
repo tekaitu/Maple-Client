@@ -729,6 +729,11 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             check("your own nametag is on by default", dev.cirrus.client.mod.PvpHooks.showOwnNametag());
             check("the Nametag module is in the module list", java.util.Arrays.stream(dev.cirrus.client.mod.PvpHooks.modules()).anyMatch(m -> m.id().equals("nametag")));
             check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
+            check("the cosmetic layer hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$attachCosmeticLayer"));
+            check("the cosmetic extract hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$extractCosmeticState"));
+            check("AvatarRenderState implements MapleAvatarRenderStateAccess",
+                dev.cirrus.client.cosmetics.MapleAvatarRenderStateAccess.class.isAssignableFrom(
+                    net.minecraft.client.renderer.entity.state.AvatarRenderState.class));
             check("the armour hit-tint hooks are applied", hasHook("net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "maple$armorBegin") && hasHook("net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer", "maple$armorOverlay"));
             var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.cirrus.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
@@ -829,8 +834,103 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 FORCE_HURT = false;
                 dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false);
             });
+            verifyWorldCosmeticRendering(context);
         }
-        context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(null));
+        context.runOnClient(mc -> {
+            dev.cirrus.core.identity.MaplePlatformState.clear();
+            dev.cirrus.client.cosmetics.MapleCosmeticManager.clear();
+            dev.cirrus.core.identity.MapleIdentity.setProvider(null);
+        });
+    }
+
+    /** Verifies non-blocking .bbmodel download, parsing, GPU texture upload, entity rendering, and sign-out cleanup inside a live world. */
+    private static void verifyWorldCosmeticRendering(ClientGameTestContext context) {
+        try {
+            byte[] pngBytes = new byte[] {
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+                0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+                0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02,
+                0x08, 0x02, 0x00, 0x00, 0x00, (byte) 0xFD, (byte) 0xD4, (byte) 0x9A, 0x73,
+                0x00, 0x00, 0x00, 0x14, 0x49, 0x44, 0x41, 0x54,
+                0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                0x01, 0x01, 0x00, 0x39, (byte) 0xAD, 0x05, (byte) 0xFE, 0x77, 0x48, (byte) 0xCD, (byte) 0xBA,
+                0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+                (byte) 0xAE, 0x42, 0x60, (byte) 0x82
+            };
+            String crownJson = "{\"name\":\"CI Test Crown\",\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"elements\":[{\"uuid\":\"crown1\",\"from\":[-4,32,-4],\"to\":[4,35,4],\"origin\":[0,24,0],\"uv_offset\":[0,0]}],"
+                + "\"outliner\":[{\"name\":\"head\",\"origin\":[0,24,0],\"children\":[\"crown1\"]}],"
+                + "\"textures\":[{\"source\":\"data:image/png;base64,"
+                + java.util.Base64.getEncoder().encodeToString(pngBytes) + "\"}]}";
+            byte[] modelBytes = crownJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(modelBytes);
+            StringBuilder shaSb = new StringBuilder();
+            for (byte b : digest) {
+                shaSb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                shaSb.append(Character.forDigit(b & 0xF, 16));
+            }
+            String sha = shaSb.toString();
+
+            com.sun.net.httpserver.HttpServer srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            srv.createContext("/ci-crown.bbmodel", ex -> {
+                ex.getResponseHeaders().set("Content-Type", "application/json");
+                ex.getResponseHeaders().set("X-Maple-Asset-Sha256", sha);
+                ex.sendResponseHeaders(200, modelBytes.length);
+                try (java.io.OutputStream os = ex.getResponseBody()) { os.write(modelBytes); }
+            });
+            srv.start();
+            try {
+                String url = "http://127.0.0.1:" + srv.getAddress().getPort() + "/ci-crown.bbmodel";
+                var crownItem = new dev.cirrus.core.identity.MaplePlatformState.Cosmetic(
+                    "ci-crown", "hats", "CI Test Crown", null, "bbmodel", "v1", url, sha, null
+                );
+                context.runOnClient(mc -> {
+                    try {
+                        var cfgMethod = dev.cirrus.client.cosmetics.MapleCosmeticManager.class.getDeclaredMethod(
+                            "configureForTesting",
+                            java.nio.file.Path.class,
+                            Class.forName("dev.cirrus.client.cosmetics.MapleCosmeticManager$TextureBackend"),
+                            boolean.class
+                        );
+                        cfgMethod.setAccessible(true);
+                        cfgMethod.invoke(null, mc.gameDirectory.toPath().resolve("maple/cache/cosmetics"), null, true);
+                    } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+
+                    dev.cirrus.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.cirrus.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.cirrus.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(crownItem)
+                        )
+                    ));
+                    dev.cirrus.core.identity.MaplePlatformState.setSnapshot(new dev.cirrus.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
+                        true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(),
+                        "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
+                        java.util.List.of(), "2026-12-12T00:00:00Z"
+                    ));
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                });
+                context.waitTicks(20);
+                context.runOnClient(mc -> {
+                    var resolved = dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    check("verified player receives 3D cosmetic in world", !resolved.isEmpty());
+                    check("unverified player receives zero 3D cosmetics in world",
+                        dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(PLAIN_ID).isEmpty());
+                });
+                context.takeScreenshot("world-cosmetics-crown-1280x720-gui2");
+                context.runOnClient(mc -> {
+                    dev.cirrus.core.identity.MaplePlatformState.clear();
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.clear();
+                    check("signed-out state clears 3D cosmetics cleanly",
+                        dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+                });
+            } finally {
+                srv.stop(0);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("In-world cosmetic verification failed", e);
+        }
     }
 
     /** While true every remote player is kept in the "just hit" state, so the hurt overlay can be looked at. */

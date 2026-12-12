@@ -2759,6 +2759,13 @@ fn push_bridge_update(app: &AppHandle) {
         .map(|s| (s.mod_token.clone(), s.mod_token_expires_at_epoch))
         .unwrap_or((None, None));
     handle.update_mod_token_with_expiry(scoped_mod_token, scoped_mod_exp);
+    if maple_sess
+        .as_ref()
+        .and_then(|s| s.mod_bootstrap_etag.as_ref())
+        .is_none()
+    {
+        handle.clear_bootstrap_etag();
+    }
     handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
 }
 

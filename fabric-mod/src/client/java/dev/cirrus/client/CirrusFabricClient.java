@@ -27,6 +27,7 @@ public final class CirrusFabricClient implements ClientModInitializer {
         final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Maple Client");
         dev.cirrus.core.log.CoreLog.setSink((message, error) -> coreLog.warn(message, error));
         dev.cirrus.client.bridge.MapleBridgeClient.startFromEnv();
+        dev.cirrus.client.cosmetics.MapleCosmeticManager.initialize(Minecraft.getInstance().gameDirectory.toPath());
         ModRegistry.bind(dev.cirrus.client.mod.ClientModContext.INSTANCE);
         ModRegistry.register(new dev.cirrus.core.hud.FpsMod());
         ModRegistry.register(new dev.cirrus.core.hud.PingMod());

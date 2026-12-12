@@ -783,13 +783,62 @@ impl MapleAuthState {
         }
     }
 
-    pub fn update_snapshot(&self, snapshot: MapleAccountSnapshot) {
+    pub fn update_snapshot(&self, mut snapshot: MapleAccountSnapshot) {
         if let Ok(mut msg) = self.last_message.lock() {
             *msg = snapshot.message.clone();
         }
         if let Ok(mut guard) = self.session.lock() {
             if let Some(ref mut session) = *guard {
+                let mut prior_by_id: HashMap<String, &MapleCosmeticItem> = HashMap::new();
+                for c in &session.snapshot.cosmetics {
+                    if !c.id.is_empty() {
+                        prior_by_id.insert(c.id.clone(), c);
+                    }
+                }
+                if let Some(ref boot) = session.mod_bootstrap {
+                    for c in &boot.equipped_cosmetics {
+                        if !c.id.is_empty() {
+                            prior_by_id.insert(c.id.clone(), c);
+                        }
+                    }
+                }
+                for item in &mut snapshot.cosmetics {
+                    if let Some(prev) = prior_by_id.get(&item.id) {
+                        if item.texture_url.is_none() {
+                            item.texture_url = prev.texture_url.clone();
+                        }
+                        if item.model_format.is_none() {
+                            item.model_format = prev.model_format.clone();
+                        }
+                        if item.asset_version.is_none() {
+                            item.asset_version = prev.asset_version.clone();
+                        }
+                        if item.model_url.is_none() {
+                            item.model_url = prev.model_url.clone();
+                        }
+                        if item.model_sha256.is_none() {
+                            item.model_sha256 = prev.model_sha256.clone();
+                        }
+                        if item.texture_sha256.is_none() {
+                            item.texture_sha256 = prev.texture_sha256.clone();
+                        }
+                    }
+                }
+                snapshot.cosmetics = normalize_cosmetic_items(snapshot.cosmetics);
+                let equipped_cosmetics: Vec<MapleCosmeticItem> = snapshot
+                    .cosmetics
+                    .iter()
+                    .filter(|c| c.equipped)
+                    .cloned()
+                    .collect();
                 session.snapshot = snapshot;
+                if let Some(ref mut boot) = session.mod_bootstrap {
+                    boot.equipped_cosmetics = equipped_cosmetics;
+                    if let Some(ref synced_at) = session.snapshot.synced_at {
+                        boot.synced_at_iso = Some(synced_at.clone());
+                    }
+                }
+                session.mod_bootstrap_etag = None;
             }
         }
     }
@@ -3241,9 +3290,38 @@ pub fn equip_cosmetic_err(
         updated.cosmetics = normalize_cosmetic_items(list);
     } else if let Some(equipped_list) = parsed.equipped_cosmetics {
         let normalized_equipped = normalize_cosmetic_items(equipped_list);
-        let equipped_ids: HashSet<String> = normalized_equipped.into_iter().map(|c| c.id).collect();
+        let mut equipped_by_id: HashMap<String, MapleCosmeticItem> = HashMap::new();
+        for item in normalized_equipped {
+            equipped_by_id.insert(item.id.clone(), item);
+        }
         for c in &mut updated.cosmetics {
-            c.equipped = equipped_ids.contains(&c.id);
+            if let Some(fresh) = equipped_by_id.remove(&c.id) {
+                c.equipped = true;
+                if fresh.texture_url.is_some() {
+                    c.texture_url = fresh.texture_url;
+                }
+                if fresh.model_format.is_some() {
+                    c.model_format = fresh.model_format;
+                }
+                if fresh.asset_version.is_some() {
+                    c.asset_version = fresh.asset_version;
+                }
+                if fresh.model_url.is_some() {
+                    c.model_url = fresh.model_url;
+                }
+                if fresh.model_sha256.is_some() {
+                    c.model_sha256 = fresh.model_sha256;
+                }
+                if fresh.texture_sha256.is_some() {
+                    c.texture_sha256 = fresh.texture_sha256;
+                }
+            } else {
+                c.equipped = false;
+            }
+        }
+        for (_, mut added) in equipped_by_id {
+            added.equipped = true;
+            updated.cosmetics.push(added);
         }
     }
     Ok(updated)
@@ -4400,5 +4478,97 @@ mod tests {
         .unwrap_err();
         assert_eq!(err.kind, MapleApiErrorKind::ValidationFailed);
         server.join().unwrap();
+    }
+
+    #[test]
+    fn update_snapshot_synchronizes_equipped_cosmetics_into_mod_bootstrap_and_clears_etag() {
+        let state = MapleAuthState::default();
+        let initial_hat = MapleCosmeticItem {
+            id: "hat-maple".to_string(),
+            cosmetic_id: None,
+            kind: "hats".to_string(),
+            name: "Maple Crown".to_string(),
+            cosmetic_name: None,
+            equipped: true,
+            texture_url: Some("https://cdn.mapleclient.net/hat.png".to_string()),
+            model_format: Some("bbmodel".to_string()),
+            asset_version: Some("v2".to_string()),
+            model_url: Some("https://cdn.mapleclient.net/hat.bbmodel".to_string()),
+            model_sha256: Some("a".repeat(64)),
+            texture_sha256: Some("b".repeat(64)),
+            granted_at_iso: None,
+        };
+        let spare_wings = MapleCosmeticItem {
+            id: "wings-amber".to_string(),
+            cosmetic_id: None,
+            kind: "wings".to_string(),
+            name: "Amber Wings".to_string(),
+            cosmetic_name: None,
+            equipped: false,
+            texture_url: Some("https://cdn.mapleclient.net/wings.png".to_string()),
+            model_format: Some("bbmodel".to_string()),
+            asset_version: Some("v1".to_string()),
+            model_url: Some("https://cdn.mapleclient.net/wings.bbmodel".to_string()),
+            model_sha256: Some("c".repeat(64)),
+            texture_sha256: Some("d".repeat(64)),
+            granted_at_iso: None,
+        };
+
+        let mut snap = sample_snapshot();
+        snap.cosmetics = vec![initial_hat.clone(), spare_wings.clone()];
+        let boot = ModBootstrapPayload {
+            equipped_cosmetics: vec![initial_hat.clone()],
+            ..ModBootstrapPayload::default()
+        };
+        state.set_session(MapleSession {
+            access_token: "mpl_la_1".to_string(),
+            refresh_token: Some("mpl_lr_1".to_string()),
+            mod_token: Some("mpl_md_1".to_string()),
+            mod_token_expires_at_epoch: Some(now_unix_secs() + 600),
+            expires_at_epoch: Some(now_unix_secs() + 600),
+            refresh_expires_at_epoch: None,
+            snapshot: snap.clone(),
+            mod_bootstrap: Some(boot),
+            mod_bootstrap_etag: Some("\"etag-initial\"".to_string()),
+            approved_cdn_hosts: vec!["cdn.mapleclient.net".to_string()],
+        });
+
+        // Swap to wings while unequipping hat (with wings omitting modelUrl in brief equip response)
+        let mut updated = snap.clone();
+        updated.cosmetics = vec![
+            MapleCosmeticItem { equipped: false, ..initial_hat.clone() },
+            MapleCosmeticItem {
+                equipped: true,
+                model_url: None,
+                texture_url: None,
+                model_sha256: None,
+                texture_sha256: None,
+                ..spare_wings.clone()
+            },
+        ];
+        state.update_snapshot(updated);
+
+        let guard = state.session.lock().unwrap();
+        let sess = guard.as_ref().unwrap();
+        assert!(sess.mod_bootstrap_etag.is_none());
+        let payload = build_mod_payload(Some(sess), None);
+        assert_eq!(payload.cosmetics.len(), 1);
+        assert_eq!(payload.cosmetics[0].id, "wings-amber");
+        assert_eq!(
+            payload.cosmetics[0].model_url.as_deref(),
+            Some("https://cdn.mapleclient.net/wings.bbmodel")
+        );
+        drop(guard);
+
+        // Unequip all cosmetics
+        let mut none_equipped = snap;
+        none_equipped.cosmetics = vec![
+            MapleCosmeticItem { equipped: false, ..initial_hat },
+            MapleCosmeticItem { equipped: false, ..spare_wings },
+        ];
+        state.update_snapshot(none_equipped);
+        let guard2 = state.session.lock().unwrap();
+        let payload2 = build_mod_payload(guard2.as_ref(), None);
+        assert!(payload2.cosmetics.is_empty());
     }
 }

@@ -78,6 +78,14 @@ impl BridgeHandle {
         }
     }
 
+    /// Clears the cached bootstrap ETag so the next `/v1/session` poll performs an unconditional
+    /// check against the backend after live cosmetic/account changes in the Launcher.
+    pub fn clear_bootstrap_etag(&self) {
+        if let Ok(mut guard) = self.bootstrap_etag.write() {
+            *guard = None;
+        }
+    }
+
     /// Updates the scoped read-only `mpl_md_*` token used by `/v1/verified-players`.
     /// Passing `None` clears the token immediately (e.g. on sign-out).
     pub fn update_mod_token(&self, next: Option<String>) {
@@ -1380,5 +1388,25 @@ mod tests {
 
         handle.stop();
         srv.join().unwrap();
+    }
+
+    #[test]
+    fn clear_bootstrap_etag_resets_cached_etag() {
+        let handle = start_with_bootstrap_callbacks(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            Some("mpl_md_1".into()),
+            Some(maple_auth::now_unix_secs() + 600),
+            false,
+            Some("\"boot-old\"".into()),
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(handle.bootstrap_etag.read().unwrap().as_deref(), Some("\"boot-old\""));
+        handle.clear_bootstrap_etag();
+        assert!(handle.bootstrap_etag.read().unwrap().is_none());
+        handle.stop();
     }
 }

@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -127,8 +128,29 @@ public final class MapleBridgeClient {
     private static volatile String bridgeToken;
     private static volatile HttpClient http;
     private static ScheduledExecutorService executor;
+    private static final CopyOnWriteArrayList<Runnable> SESSION_LISTENERS = new CopyOnWriteArrayList<>();
 
     private MapleBridgeClient() { }
+
+    public static void addSessionListener(Runnable listener) {
+        if (listener != null) {
+            SESSION_LISTENERS.addIfAbsent(listener);
+        }
+    }
+
+    public static void removeSessionListener(Runnable listener) {
+        if (listener != null) {
+            SESSION_LISTENERS.remove(listener);
+        }
+    }
+
+    private static void notifySessionListeners() {
+        for (Runnable listener : SESSION_LISTENERS) {
+            try {
+                listener.run();
+            } catch (Exception ignored) { }
+        }
+    }
 
     public static synchronized void startFromEnv() {
         startWithEndpoint(System.getenv("MAPLE_BRIDGE_URL"), System.getenv("MAPLE_BRIDGE_TOKEN"));
@@ -319,6 +341,7 @@ public final class MapleBridgeClient {
             );
             MaplePlatformState.setSnapshot(coreSnap);
             SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
+            notifySessionListeners();
         } catch (Exception e) {
             recordFailure();
             CoreLog.warn("Maple bridge session check could not reach launcher", e);
@@ -404,6 +427,7 @@ public final class MapleBridgeClient {
         SocialData.setCosmetics(null);
         VERIFIED_CACHE.clear();
         ASSET_CACHE.clear();
+        notifySessionListeners();
     }
 
     private static void resetFailClosed() {
@@ -509,6 +533,7 @@ public final class MapleBridgeClient {
                         foundKeys.add(pNormalized);
                     }
                     MaplePlatformState.putVerifiedPlayers(profiles);
+                    notifySessionListeners();
                 }
                 for (String key : batchKeys) {
                     if (!foundKeys.contains(key)) {
