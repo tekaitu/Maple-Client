@@ -76,7 +76,26 @@ jobs:
 
       - name: Run Rust tests
         working-directory: src-tauri
-        run: cargo test --lib
+        shell: bash
+        run: |
+          set +e
+          cargo test --lib -- --nocapture > "$RUNNER_TEMP/cargo-test-lib.log" 2>&1
+          CARGO_EXIT=$?
+          set -e
+          cat "$RUNNER_TEMP/cargo-test-lib.log"
+          exit "$CARGO_EXIT"
+
+      - name: Upload Windows Rust and Fabric test logs & reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-windows-test-reports
+          path: |
+            ${{ runner.temp }}/cargo-test-lib.log
+            fabric-mod/build/reports/tests/
+            fabric-mod/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build the Windows executable (no installer)
         # Optional repository variable: the public Azure Application (client) ID built into the app.
@@ -165,11 +184,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           build-root-directory: fabric-mod
-      - name: Build the Fabric mod
+      - name: Build and test the Fabric mod
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew.bat build --no-daemon; then
+            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain test build --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
@@ -178,6 +197,16 @@ jobs:
             echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
             sleep 10
           done
+      - name: Upload Fabric mod test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-fabric-mod-test-reports
+          path: |
+            fabric-mod/build/reports/tests/
+            fabric-mod/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: maple-client-fabric-mod
