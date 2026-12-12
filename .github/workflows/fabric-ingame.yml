@@ -38,8 +38,6 @@ jobs:
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: fabric-mod
 
       - name: Install a virtual display and software OpenGL
         working-directory: .
@@ -230,8 +228,6 @@ jobs:
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: fabric-mod
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable

@@ -33,8 +33,6 @@ jobs:
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: fabric-mod
 
       - name: Build the Maple Client Fabric mod (it is embedded into the launcher)
         working-directory: fabric-mod
@@ -182,8 +180,6 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v4
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-        with:
-          build-root-directory: fabric-mod
       - name: Build and test the Fabric mod
         shell: bash
         run: |

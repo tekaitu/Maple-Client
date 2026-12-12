@@ -1,0 +1,1265 @@
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.2/release-notes.html
+
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=8fffade7-caeb-46cd-b010-3376cafc5972,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.626 secs.
+The client will now receive all logging from the daemon (pid: 3382). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-3382.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Caching disabled for Groovy DSL script compilation (cp_init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.build-result-capture.init.gradle' using SubsetScriptTransformer.
+Caching disabled for Groovy DSL script compilation (init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.build-result-capture.init.gradle' using BuildScriptTransformer.
+Caching disabled for Groovy DSL script compilation (cp_dsl) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling script '/home/runner/.gradle/init.d/gradle-actions.build-result-capture-service.plugin.groovy' using SubsetScriptTransformer.
+Caching disabled for Groovy DSL script compilation (dsl) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling script '/home/runner/.gradle/init.d/gradle-actions.build-result-capture-service.plugin.groovy' using BuildScriptTransformer.
+Caching disabled for Groovy DSL script compilation (cp_init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.github-dependency-graph.init.gradle' using SubsetScriptTransformer.
+Caching disabled for Groovy DSL script compilation (init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.github-dependency-graph.init.gradle' using BuildScriptTransformer.
+Caching disabled for Groovy DSL script compilation (cp_init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.inject-develocity.init.gradle' using SubsetScriptTransformer.
+Caching disabled for Groovy DSL script compilation (init) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling initialization script '/home/runner/.gradle/init.d/gradle-actions.inject-develocity.init.gradle' using BuildScriptTransformer.
+Starting Build
+Caching disabled for Groovy DSL script compilation (cp_settings) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle' using SubsetScriptTransformer.
+Caching disabled for Groovy DSL script compilation (settings) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle' using BuildScriptTransformer.
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Caching disabled for Groovy DSL script compilation (cp_proj) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle' using SubsetScriptTransformer.
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom-remap/net.fabricmc.fabric-loom-remap.gradle.plugin/1.17.21/net.fabricmc.fabric-loom-remap.gradle.plugin-1.17.21.pom to /home/runner/.gradle/.tmp/gradle_download11138988984174331746bin
+Resource missing. [HTTP HEAD: https://maven.fabricmc.net/net/fabricmc/fabric-loom-remap/net.fabricmc.fabric-loom-remap.gradle.plugin/1.17.21/net.fabricmc.fabric-loom-remap.gradle.plugin-1.17.21.jar]
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom/1.17.21/fabric-loom-1.17.21.pom to /home/runner/.gradle/.tmp/gradle_download5869101514195544456bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom/1.17.21/fabric-loom-1.17.21.module to /home/runner/.gradle/.tmp/gradle_download1455881429935157957bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.pom to /home/runner/.gradle/.tmp/gradle_download14248500993156655747bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-remapper/0.14.0/tiny-remapper-0.14.0.pom to /home/runner/.gradle/.tmp/gradle_download11143561987143213298bin
+Downloading https://maven.fabricmc.net/net/fabricmc/class-tweaker/0.3.0-beta.2/class-tweaker-0.3.0-beta.2.pom to /home/runner/.gradle/.tmp/gradle_download16087699660827168062bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.pom to /home/runner/.gradle/.tmp/gradle_download12196936505971227719bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mapping-io/0.8.0/mapping-io-0.8.0.pom to /home/runner/.gradle/.tmp/gradle_download14054787841077340355bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mercurymixin/0.2.2/mercurymixin-0.2.2.pom to /home/runner/.gradle/.tmp/gradle_download10694878754980075673bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-remapper/0.14.0/tiny-remapper-0.14.0.module to /home/runner/.gradle/.tmp/gradle_download11843544174020110988bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.pom to /home/runner/.gradle/.tmp/gradle_download16882058860443470017bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.pom to /home/runner/.gradle/.tmp/gradle_download6721510753503250144bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick/3.0.0-beta.13/unpick-3.0.0-beta.13.pom to /home/runner/.gradle/.tmp/gradle_download11617365779832375978bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick-format-utils/3.0.0-beta.13/unpick-format-utils-3.0.0-beta.13.pom to /home/runner/.gradle/.tmp/gradle_download6241861203784145242bin
+Downloading https://maven.fabricmc.net/net/fabricmc/class-tweaker/0.3.0-beta.2/class-tweaker-0.3.0-beta.2.module to /home/runner/.gradle/.tmp/gradle_download1334849133896950939bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.pom to /home/runner/.gradle/.tmp/gradle_download2208538565152929089bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom-native/0.2.0/fabric-loom-native-0.2.0.pom to /home/runner/.gradle/.tmp/gradle_download8982983493547015970bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/jetbrains/kotlin/kotlin-metadata-jvm/2.3.20/kotlin-metadata-jvm-2.3.20.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/code/gson/gson/2.14.0/gson-2.14.0.pom]
+Downloading https://maven.fabricmc.net/net/fabricmc/stitch/0.6.2/stitch-0.6.2.pom to /home/runner/.gradle/.tmp/gradle_download15803100214697599289bin
+Downloading https://maven.fabricmc.net/net/fabricmc/lorenz-tiny/4.0.2/lorenz-tiny-4.0.2.pom to /home/runner/.gradle/.tmp/gradle_download7254228215819516313bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mercury/0.4.3/mercury-0.4.3.pom to /home/runner/.gradle/.tmp/gradle_download13741966646399771111bin
+Downloading https://maven.fabricmc.net/net/fabricmc/stitch/0.6.2/stitch-0.6.2.module to /home/runner/.gradle/.tmp/gradle_download3437104642768534465bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick-format-utils/3.0.0-beta.13/unpick-format-utils-3.0.0-beta.13.module to /home/runner/.gradle/.tmp/gradle_download17888255599920136989bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mercurymixin/0.2.2/mercurymixin-0.2.2.module to /home/runner/.gradle/.tmp/gradle_download5296573496627837332bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick/3.0.0-beta.13/unpick-3.0.0-beta.13.module to /home/runner/.gradle/.tmp/gradle_download11555726175627807340bin
+Downloading https://maven.fabricmc.net/net/fabricmc/lorenz-tiny/4.0.2/lorenz-tiny-4.0.2.module to /home/runner/.gradle/.tmp/gradle_download4408698270193947260bin
+Downloading https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-metadata-jvm/2.3.20/kotlin-metadata-jvm-2.3.20.pom to /home/runner/.gradle/.tmp/gradle_download2998457256483515189bin
+Downloading https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.14.0/gson-2.14.0.pom to /home/runner/.gradle/.tmp/gradle_download9336600016659625143bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/ow2/ow2/1.5.1/ow2-1.5.1.pom]
+Downloading https://repo.maven.apache.org/maven2/org/ow2/ow2/1.5.1/ow2-1.5.1.pom to /home/runner/.gradle/.tmp/gradle_download8923032526697726492bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/code/gson/gson-parent/2.14.0/gson-parent-2.14.0.pom]
+Downloading https://repo.maven.apache.org/maven2/com/google/code/gson/gson-parent/2.14.0/gson-parent-2.14.0.pom to /home/runner/.gradle/.tmp/gradle_download3570140850556140852bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.pom]
+Downloading https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.pom to /home/runner/.gradle/.tmp/gradle_download14677590006919707197bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/errorprone/error_prone_parent/2.48.0/error_prone_parent-2.48.0.pom]
+Downloading https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_parent/2.48.0/error_prone_parent-2.48.0.pom to /home/runner/.gradle/.tmp/gradle_download12268182111950650985bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-mappings-parser/0.3.0+build.17/tiny-mappings-parser-0.3.0+build.17.pom to /home/runner/.gradle/.tmp/gradle_download10099007892357719364bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-mappings-parser/0.3.0+build.17/tiny-mappings-parser-0.3.0+build.17.module to /home/runner/.gradle/.tmp/gradle_download867370753733512669bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/cadixdev/at/0.1.0-rc1/at-0.1.0-rc1.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/cadixdev/lorenz/0.5.7/lorenz-0.5.7.pom]
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/at/0.1.0-rc1/at-0.1.0-rc1.pom to /home/runner/.gradle/.tmp/gradle_download11346863975293517159bin
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/lorenz/0.5.7/lorenz-0.5.7.pom to /home/runner/.gradle/.tmp/gradle_download16562210431070935875bin
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/lorenz/0.5.7/lorenz-0.5.7.module to /home/runner/.gradle/.tmp/gradle_download18158654831096557231bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/cadixdev/bombe/0.3.4/bombe-0.3.4.pom]
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/bombe/0.3.4/bombe-0.3.4.pom to /home/runner/.gradle/.tmp/gradle_download13261846921369014029bin
+Downloading https://maven.fabricmc.net/net/fabricmc/class-tweaker/0.3.0-beta.2/class-tweaker-0.3.0-beta.2.jar to /home/runner/.gradle/.tmp/gradle_download2832966024332225825bin
+Downloading https://maven.fabricmc.net/net/fabricmc/stitch/0.6.2/stitch-0.6.2.jar to /home/runner/.gradle/.tmp/gradle_download8239346017920016754bin
+Downloading https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.14.0/gson-2.14.0.jar to /home/runner/.gradle/.tmp/gradle_download13589510783585361432bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom/1.17.21/fabric-loom-1.17.21.jar to /home/runner/.gradle/.tmp/gradle_download2000773416006386234bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-remapper/0.14.0/tiny-remapper-0.14.0.jar to /home/runner/.gradle/.tmp/gradle_download3138162851236073693bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick/3.0.0-beta.13/unpick-3.0.0-beta.13.jar to /home/runner/.gradle/.tmp/gradle_download13309108451068296052bin
+Downloading https://maven.fabricmc.net/net/fabricmc/unpick/unpick-format-utils/3.0.0-beta.13/unpick-format-utils-3.0.0-beta.13.jar to /home/runner/.gradle/.tmp/gradle_download7068589009668191044bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar to /home/runner/.gradle/.tmp/gradle_download2776543510418440797bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar to /home/runner/.gradle/.tmp/gradle_download7824969106406826774bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar to /home/runner/.gradle/.tmp/gradle_download16402053646446281163bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm/9.10.1/asm-9.10.1.jar to /home/runner/.gradle/.tmp/gradle_download15438736523998144398bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mapping-io/0.8.0/mapping-io-0.8.0.jar to /home/runner/.gradle/.tmp/gradle_download8561330430650036329bin
+Downloading https://maven.fabricmc.net/net/fabricmc/lorenz-tiny/4.0.2/lorenz-tiny-4.0.2.jar to /home/runner/.gradle/.tmp/gradle_download1044876178688791998bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loom-native/0.2.0/fabric-loom-native-0.2.0.jar to /home/runner/.gradle/.tmp/gradle_download9204859223156720602bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mercurymixin/0.2.2/mercurymixin-0.2.2.jar to /home/runner/.gradle/.tmp/gradle_download6459836410269078814bin
+Downloading https://maven.fabricmc.net/net/fabricmc/mercury/0.4.3/mercury-0.4.3.jar to /home/runner/.gradle/.tmp/gradle_download3016081586250317219bin
+Downloading https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-metadata-jvm/2.3.20/kotlin-metadata-jvm-2.3.20.jar to /home/runner/.gradle/.tmp/gradle_download4350677701046253759bin
+Downloading https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.48.0/error_prone_annotations-2.48.0.jar to /home/runner/.gradle/.tmp/gradle_download1853481676288384220bin
+Downloading https://maven.fabricmc.net/net/fabricmc/tiny-mappings-parser/0.3.0+build.17/tiny-mappings-parser-0.3.0+build.17.jar to /home/runner/.gradle/.tmp/gradle_download18426338135618414515bin
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/lorenz/0.5.7/lorenz-0.5.7.jar to /home/runner/.gradle/.tmp/gradle_download11568019112788146160bin
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/at/0.1.0-rc1/at-0.1.0-rc1.jar to /home/runner/.gradle/.tmp/gradle_download8362732966983564235bin
+Downloading https://repo.maven.apache.org/maven2/org/cadixdev/bombe/0.3.4/bombe-0.3.4.jar to /home/runner/.gradle/.tmp/gradle_download4462011529474936496bin
+Downloading https://maven.fabricmc.net/org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar to /home/runner/.gradle/.tmp/gradle_download4050546709605145046bin
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/stitch/0.6.2/258353092961557791208c9653e7d93610dfe74a/stitch-0.6.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom/1.17.21/971f00d987dc10c381551ed8533bbbc768b9fe8/fabric-loom-1.17.21.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/class-tweaker/0.3.0-beta.2/71c710f85eb78d1873f548bad325bdd6d8992f82/class-tweaker-0.3.0-beta.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-remapper/0.14.0/e9249ca2d1503164c4d4c9891e683d776b95af76/tiny-remapper-0.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick-format-utils/3.0.0-beta.13/7a5ee3ff320e973a6a53f3d8557f17db6b92e698/unpick-format-utils-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick/3.0.0-beta.13/29de601c914d8cbf5aa0af3b63c852e2d143248d/unpick-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mapping-io/0.8.0/6e572f573c1fcd4916a5a3f457f2a8a950eb31b9/mapping-io-0.8.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/lorenz-tiny/4.0.2/1f5e748f1ff977a9ccbb3bdb35b2ec6a6e78d04a/lorenz-tiny-4.0.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom-native/0.2.0/2b335b1b1918af7a7d6ae5c739c708a99b3c1f9e/fabric-loom-native-0.2.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercury/0.4.3/e007ec37a7e64ff6eaaa38413c202d38ea4f63bd/mercury-0.4.3.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercurymixin/0.2.2/801fbebdd6a9ab19d142ba16bfd16cd15a8e4ebd/mercurymixin-0.2.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-metadata-jvm/2.3.20/4b6dc7915d060ec8c619f4be820e85fa69d738d1/kotlin-metadata-jvm-2.3.20.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.48.0/bbe30942a31d1778c74cb272321267eca82dc708/error_prone_annotations-2.48.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-mappings-parser/0.3.0+build.17/2f10540a290e382a7cd35c16ec3900046a4e252/tiny-mappings-parser-0.3.0+build.17.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/at/0.1.0-rc1/5265fad46414922d093c124dc3a6d247c1314ec3/at-0.1.0-rc1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/lorenz/0.5.7/68b615cec8ca89db6e55789b63046ccf363c8698/lorenz-0.5.7.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for InstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/bombe/0.3.4/5025aa95f382f9eeadc87eeb88dd2be0e08f17ec/bombe-0.3.4.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/b8c1efea3ced070b71f1c24c7a67c734/transformed/.gradle-instrumented-classpath.marker because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/64ab6f368a61da1e7a17daeada977393/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/b8c1efea3ced070b71f1c24c7a67c734/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/bf625602c9ac0c9bbea76cf9c8859429/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/39b99d398cca85ee2b1f83fa0d891154/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/bf625602c9ac0c9bbea76cf9c8859429/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/39b99d398cca85ee2b1f83fa0d891154/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/64ab6f368a61da1e7a17daeada977393/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/b8c1efea3ced070b71f1c24c7a67c734/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/class-tweaker/0.3.0-beta.2/71c710f85eb78d1873f548bad325bdd6d8992f82/class-tweaker-0.3.0-beta.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/stitch/0.6.2/258353092961557791208c9653e7d93610dfe74a/stitch-0.6.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/d4942a14a8fccbd349ab3f99110162e1/transformed/.gradle-instrumented-classpath.marker because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom/1.17.21/971f00d987dc10c381551ed8533bbbc768b9fe8/fabric-loom-1.17.21.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/a0d03271cf20a04534759a9500d6fbf1/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/296b1d6b7062564e7e4e58728c28d90d/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/d4942a14a8fccbd349ab3f99110162e1/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/752c10b13dcaa4a99f86d6d4a34dffee/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/class-tweaker/0.3.0-beta.2/71c710f85eb78d1873f548bad325bdd6d8992f82/class-tweaker-0.3.0-beta.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/461a0ce258c04f270fd64db190b43a48/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/461a0ce258c04f270fd64db190b43a48/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-remapper/0.14.0/e9249ca2d1503164c4d4c9891e683d776b95af76/tiny-remapper-0.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/0296d43ff57a88d0ef8654b344fb8a1c/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/stitch/0.6.2/258353092961557791208c9653e7d93610dfe74a/stitch-0.6.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/e08c34fba9a9cf937d6f19ee31c9b99f/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/e08c34fba9a9cf937d6f19ee31c9b99f/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick/3.0.0-beta.13/29de601c914d8cbf5aa0af3b63c852e2d143248d/unpick-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-remapper/0.14.0/e9249ca2d1503164c4d4c9891e683d776b95af76/tiny-remapper-0.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/50d39392822f7ec6d4f75a9389d7c416/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/47f21339aebbc77d6a7e335f6cfd2d99/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/50d39392822f7ec6d4f75a9389d7c416/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick-format-utils/3.0.0-beta.13/7a5ee3ff320e973a6a53f3d8557f17db6b92e698/unpick-format-utils-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/548c332aa9b1afd024efd6012609a78a/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/43891b65470770aa8a58a4aeba5f1d1b/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick-format-utils/3.0.0-beta.13/7a5ee3ff320e973a6a53f3d8557f17db6b92e698/unpick-format-utils-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/43891b65470770aa8a58a4aeba5f1d1b/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/689044e54ee49932f46ab557feba5666/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc.unpick/unpick/3.0.0-beta.13/29de601c914d8cbf5aa0af3b63c852e2d143248d/unpick-3.0.0-beta.13.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/a14ea5c6e39702f6f8a641e638f4a450/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/a14ea5c6e39702f6f8a641e638f4a450/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/264a0d3d2e045fd18bb6f115b148ec7d/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/689044e54ee49932f46ab557feba5666/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/9749e37a664dfe0c5b053453456c70c8/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/437c5475a1ddc54e123433772217b60c/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/dfed893da3f0a6f0b6bada1e8a0cb0b5/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/c2130462210e79bce826119636ac85ad/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/dfed893da3f0a6f0b6bada1e8a0cb0b5/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/c2130462210e79bce826119636ac85ad/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/17d1cc611d0bc16d66e04392cfc38e0b/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/17d1cc611d0bc16d66e04392cfc38e0b/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/e8eca2338134648f86a5f90634009cbf/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/f2f9031f780a627dcc1adb692d6a61f6/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mapping-io/0.8.0/6e572f573c1fcd4916a5a3f457f2a8a950eb31b9/mapping-io-0.8.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/536d68e06b30a25186ca731bb6240c00/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/aca1f6d444ddf981f046c38fc7c323a0/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/aca1f6d444ddf981f046c38fc7c323a0/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/lorenz-tiny/4.0.2/1f5e748f1ff977a9ccbb3bdb35b2ec6a6e78d04a/lorenz-tiny-4.0.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/89b1a4dba574d146d0f32b9695b61c12/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/89b1a4dba574d146d0f32b9695b61c12/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/1c90bc1a1e21e430974edbad4f94b366/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom-native/0.2.0/2b335b1b1918af7a7d6ae5c739c708a99b3c1f9e/fabric-loom-native-0.2.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/eb4b56046cfe88a97c40fc2df5531007/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/lorenz-tiny/4.0.2/1f5e748f1ff977a9ccbb3bdb35b2ec6a6e78d04a/lorenz-tiny-4.0.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/4dfed717c79d6c42b20e53966cf2d66e/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom-native/0.2.0/2b335b1b1918af7a7d6ae5c739c708a99b3c1f9e/fabric-loom-native-0.2.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mapping-io/0.8.0/6e572f573c1fcd4916a5a3f457f2a8a950eb31b9/mapping-io-0.8.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/89e1ef0f6f3b7cb4e6748a28af4914ce/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/4dfed717c79d6c42b20e53966cf2d66e/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/89e1ef0f6f3b7cb4e6748a28af4914ce/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/e0d2dca8ba20364378e2696a01761bfb/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercurymixin/0.2.2/801fbebdd6a9ab19d142ba16bfd16cd15a8e4ebd/mercurymixin-0.2.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/e0d2dca8ba20364378e2696a01761bfb/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/90dba5f1c5c59f3ec9c30ca253f0011e/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-metadata-jvm/2.3.20/4b6dc7915d060ec8c619f4be820e85fa69d738d1/kotlin-metadata-jvm-2.3.20.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercury/0.4.3/e007ec37a7e64ff6eaaa38413c202d38ea4f63bd/mercury-0.4.3.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loom/1.17.21/971f00d987dc10c381551ed8533bbbc768b9fe8/fabric-loom-1.17.21.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercurymixin/0.2.2/801fbebdd6a9ab19d142ba16bfd16cd15a8e4ebd/mercurymixin-0.2.2.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/eb3240bfb25758dc47456b191dd97abe/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/a542107a63a455ba298c0681104cee2f/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/eca0ccfde273205c91438d3a910ec252/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/14c129f0f4d5be1f5f1e34923316023b/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.48.0/bbe30942a31d1778c74cb272321267eca82dc708/error_prone_annotations-2.48.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/14c129f0f4d5be1f5f1e34923316023b/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/45493bf7a5970da04722629e7c13005e/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-mappings-parser/0.3.0+build.17/2f10540a290e382a7cd35c16ec3900046a4e252/tiny-mappings-parser-0.3.0+build.17.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/1e79af8421de7f6f3b031ebbb5a71f35/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.48.0/bbe30942a31d1778c74cb272321267eca82dc708/error_prone_annotations-2.48.0.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/725111cb3abe7616db1d9f072096cea6/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/tiny-mappings-parser/0.3.0+build.17/2f10540a290e382a7cd35c16ec3900046a4e252/tiny-mappings-parser-0.3.0+build.17.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/725111cb3abe7616db1d9f072096cea6/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/8780c73d40d6c9f68acbca49b6c3a401/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/8780c73d40d6c9f68acbca49b6c3a401/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/at/0.1.0-rc1/5265fad46414922d093c124dc3a6d247c1314ec3/at-0.1.0-rc1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/lorenz/0.5.7/68b615cec8ca89db6e55789b63046ccf363c8698/lorenz-0.5.7.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/a5dc562de156f5d15165d652d575c28c/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/5c58ac814abec0e68d366819af3a2c1d/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/at/0.1.0-rc1/5265fad46414922d093c124dc3a6d247c1314ec3/at-0.1.0-rc1.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/f0bdcc99620f6870c7f06b8fd9c873fb/transformed/analysis/instrumentation-hierarchy.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/9.8.2/transforms/f0bdcc99620f6870c7f06b8fd9c873fb/transformed/analysis/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/lorenz/0.5.7/68b615cec8ca89db6e55789b63046ccf363c8698/lorenz-0.5.7.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for MergeInstrumentationAnalysisTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/bombe/0.3.4/5025aa95f382f9eeadc87eeb88dd2be0e08f17ec/bombe-0.3.4.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/9.8.2/transforms/731119129a7b4da60c3cbdd1970baeda/transformed/merge/instrumentation-dependencies.bin because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.cadixdev/bombe/0.3.4/5025aa95f382f9eeadc87eeb88dd2be0e08f17ec/bombe-0.3.4.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-metadata-jvm/2.3.20/4b6dc7915d060ec8c619f4be820e85fa69d738d1/kotlin-metadata-jvm-2.3.20.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Caching disabled for ExternalDependencyInstrumentingArtifactTransform: /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/mercury/0.4.3/e007ec37a7e64ff6eaaa38413c202d38ea4f63bd/mercury-0.4.3.jar because:
+  Build cache is disabled
+  Caching not enabled.
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Caching disabled for Groovy DSL script compilation (proj) because:
+  Build cache is disabled
+  Not worth caching.
+Compiling build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle' using BuildScriptTransformer.
+Downloaded new Minecraft jars
+:Extracting server jar from bootstrap
+Skipping Minecraft jar verification!
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Downloading https://maven.fabricmc.net/net/fabricmc/intermediary/1.21.11/intermediary-1.21.11.pom to /home/runner/.gradle/.tmp/gradle_download6471392259082087022bin
+Downloading https://maven.fabricmc.net/net/fabricmc/intermediary/1.21.11/intermediary-1.21.11-v2.jar to /home/runner/.gradle/.tmp/gradle_download10569420746870220588bin
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Using of the official minecraft mappings is at your own risk!
+Please make sure to read and understand the following license:
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# (c) 2020 Microsoft Corporation. These mappings are provided "as-is" and you bear the risk of using them. You may copy and use the mappings for development purposes, but you may not redistribute the mappings complete and unmodified. Microsoft makes no warranties, express or implied, with respect to the mappings provided here.  Use and modification of this document or the source code (in any form) of Minecraft: Java Edition is governed by the Minecraft End User License Agreement available at https://account.mojang.com/documents/minecraft_eula.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+:extracting mappings-layered+hash.2198.jar
+:merging mappings
+:merged mappings in 357ms
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.6+1.21.11/fabric-api-0.141.6+1.21.11.pom to /home/runner/.gradle/.tmp/gradle_download16802773150370960207bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.pom to /home/runner/.gradle/.tmp/gradle_download3842502945089962840bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-lookup-api-v1/1.6.114+20dc27073e/fabric-api-lookup-api-v1-1.6.114+20dc27073e.pom to /home/runner/.gradle/.tmp/gradle_download3887454690321315298bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-base/1.0.5+4ebb5c083e/fabric-api-base-1.0.5+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download10906802254927744857bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-client-gametest-api-v1/4.3.5+bfe9fcf43e/fabric-client-gametest-api-v1-4.3.5+bfe9fcf43e.pom to /home/runner/.gradle/.tmp/gradle_download5162459346463839754bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-dimensions-v1/4.0.28+4fc5413f3e/fabric-dimensions-v1-4.0.28+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download12503837349595018145bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-crash-report-info-v1/0.3.23+4ebb5c083e/fabric-crash-report-info-v1-0.3.23+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download16989491826058818154bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-convention-tags-v2/2.17.3+8ef948ba3e/fabric-convention-tags-v2-2.17.3+8ef948ba3e.pom to /home/runner/.gradle/.tmp/gradle_download8730394824803387415bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-events-interaction-v0/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4.1.1+3b89ecf63e.pom to /home/runner/.gradle/.tmp/gradle_download7471179156976071678bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-content-registries-v0/10.2.14+4fc5413f3e/fabric-content-registries-v0-10.2.14+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download6879166161957018717bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-gametest-api-v1/3.1.27+4fc5413f3e/fabric-gametest-api-v1-3.1.27+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download13867522534923411654bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-command-api-v2/2.4.7+6b42a6003e/fabric-command-api-v2-2.4.7+6b42a6003e.pom to /home/runner/.gradle/.tmp/gradle_download17719385946753756277bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-game-rule-api-v1/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-2.0.3+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download9688733107552099098bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-key-binding-api-v1/1.1.7+4fc5413f3e/fabric-key-binding-api-v1-1.1.7+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download17984580711179774318bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-block-api-v1/1.1.10+4ebb5c083e/fabric-block-api-v1-1.1.10+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download12678360677242602334bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-item-group-api-v1/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4.2.36+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download14246960049187319442bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-data-generation-api-v1/23.5.0+88d7da613e/fabric-data-generation-api-v1-23.5.0+88d7da613e.pom to /home/runner/.gradle/.tmp/gradle_download8606088533456305458bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-data-attachment-api-v1/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-1.8.48+eed0806f3e.pom to /home/runner/.gradle/.tmp/gradle_download17989919099750452160bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-item-api-v1/11.6.0+67f17bb43e/fabric-item-api-v1-11.6.0+67f17bb43e.pom to /home/runner/.gradle/.tmp/gradle_download13412692871929722024bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-block-view-api-v2/1.0.39+4ebb5c083e/fabric-block-view-api-v2-1.0.39+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download9209177417339142189bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-biome-api-v1/17.1.1+4fc5413f3e/fabric-biome-api-v1-17.1.1+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download13585230274517153101bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-entity-events-v1/3.1.1+1d0ab4303e/fabric-entity-events-v1-3.1.1+1d0ab4303e.pom to /home/runner/.gradle/.tmp/gradle_download5273437181095105554bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-lifecycle-events-v1/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-2.6.15+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download15373848093623495949bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-renderer-indigo/5.0.3+f4ffd2e53e/fabric-renderer-indigo-5.0.3+f4ffd2e53e.pom to /home/runner/.gradle/.tmp/gradle_download15501574558235499259bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-tag-api-v1/1.3.0+88d7da613e/fabric-tag-api-v1-1.3.0+88d7da613e.pom to /home/runner/.gradle/.tmp/gradle_download12262579580416676364bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-screen-api-v1/3.1.7+4ebb5c083e/fabric-screen-api-v1-3.1.7+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download7344527688219777233bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-message-api-v1/6.1.12+4ebb5c083e/fabric-message-api-v1-6.1.12+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download12849815955754677351bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-model-loading-api-v1/6.0.15+4fc5413f3e/fabric-model-loading-api-v1-6.0.15+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download17455756200866688547bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-networking-api-v1/5.1.6+6b6d71a53e/fabric-networking-api-v1-5.1.6+6b6d71a53e.pom to /home/runner/.gradle/.tmp/gradle_download14616872422803582832bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-screen-handler-api-v1/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-1.3.162+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download2920812825804054085bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-recipe-api-v1/8.2.4+4ebb5c083e/fabric-recipe-api-v1-8.2.4+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download6437976535749856639bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-sound-api-v1/1.0.51+4fc5413f3e/fabric-sound-api-v1-1.0.51+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download16681261628695054717bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-renderer-api-v1/8.0.3+f4ffd2e53e/fabric-renderer-api-v1-8.0.3+f4ffd2e53e.pom to /home/runner/.gradle/.tmp/gradle_download16957841002151115066bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-conditions-api-v1/5.0.35+4fc5413f3e/fabric-resource-conditions-api-v1-5.0.35+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download5398323662824320337bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-loot-api-v3/2.0.20+78c8b4663e/fabric-loot-api-v3-2.0.20+78c8b4663e.pom to /home/runner/.gradle/.tmp/gradle_download8540033513856115152bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-object-builder-api-v1/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-21.1.40+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download13279792204258163862bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-rendering-fluids-v1/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-3.1.43+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download8151565091448746341bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-transfer-api-v1/6.0.25+4fc5413f3e/fabric-transfer-api-v1-6.0.25+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download16125771218671187887bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-serialization-api-v1/1.0.5+4ebb5c083e/fabric-serialization-api-v1-1.0.5+4ebb5c083e.pom to /home/runner/.gradle/.tmp/gradle_download3893603364968657380bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-deprecated/0.141.6+1.21.11/fabric-api-deprecated-0.141.6+1.21.11.pom to /home/runner/.gradle/.tmp/gradle_download14887069354965612074bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-rendering-v1/16.2.10+0290ad933e/fabric-rendering-v1-16.2.10+0290ad933e.pom to /home/runner/.gradle/.tmp/gradle_download12080759300570358347bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-transitive-access-wideners-v1/7.1.0+014c8cec3e/fabric-transitive-access-wideners-v1-7.1.0+014c8cec3e.pom to /home/runner/.gradle/.tmp/gradle_download10195206917167608235bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-registry-sync-v0/6.2.6+1718722b3e/fabric-registry-sync-v0-6.2.6+1718722b3e.pom to /home/runner/.gradle/.tmp/gradle_download3883104306069412200bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-particles-v1/4.2.12+4fc5413f3e/fabric-particles-v1-4.2.12+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download8160757933092007233bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-loader-v1/1.0.10+78c8b4663e/fabric-resource-loader-v1-1.0.10+78c8b4663e.pom to /home/runner/.gradle/.tmp/gradle_download11551260356648500556bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-loader-v0/3.3.4+4fc5413f3e/fabric-resource-loader-v0-3.3.4+4fc5413f3e.pom to /home/runner/.gradle/.tmp/gradle_download16875158638208331403bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-convention-tags-v1/2.1.55+7f945d5b3e/fabric-convention-tags-v1-2.1.55+7f945d5b3e.pom to /home/runner/.gradle/.tmp/gradle_download12724874585870698784bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-loot-api-v2/3.0.73+3f89f5a53e/fabric-loot-api-v2-3.0.73+3f89f5a53e.pom to /home/runner/.gradle/.tmp/gradle_download1287462184210495470bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.20.1/fabric-loader-0.20.1.jar to /home/runner/.gradle/.tmp/gradle_download7489499204750487700bin
+Resource missing. [HTTP HEAD: https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-deprecated/0.141.6+1.21.11/fabric-api-deprecated-0.141.6+1.21.11.jar]
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-command-api-v2/2.4.7+6b42a6003e/fabric-command-api-v2-2.4.7+6b42a6003e.jar to /home/runner/.gradle/.tmp/gradle_download11880841766735410304bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-content-registries-v0/10.2.14+4fc5413f3e/fabric-content-registries-v0-10.2.14+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download10415314909239862477bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-lookup-api-v1/1.6.114+20dc27073e/fabric-api-lookup-api-v1-1.6.114+20dc27073e.jar to /home/runner/.gradle/.tmp/gradle_download17006613992788803922bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.6+1.21.11/fabric-api-0.141.6+1.21.11.jar to /home/runner/.gradle/.tmp/gradle_download3734989315826144829bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-transfer-api-v1/6.0.25+4fc5413f3e/fabric-transfer-api-v1-6.0.25+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download12568274442520964749bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-data-generation-api-v1/23.5.0+88d7da613e/fabric-data-generation-api-v1-23.5.0+88d7da613e.jar to /home/runner/.gradle/.tmp/gradle_download11086217014760143813bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-convention-tags-v1/2.1.55+7f945d5b3e/fabric-convention-tags-v1-2.1.55+7f945d5b3e.jar to /home/runner/.gradle/.tmp/gradle_download10167281776448155059bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-data-attachment-api-v1/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-1.8.48+eed0806f3e.jar to /home/runner/.gradle/.tmp/gradle_download7732066490488238824bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-convention-tags-v2/2.17.3+8ef948ba3e/fabric-convention-tags-v2-2.17.3+8ef948ba3e.jar to /home/runner/.gradle/.tmp/gradle_download3944424217042389250bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-entity-events-v1/3.1.1+1d0ab4303e/fabric-entity-events-v1-3.1.1+1d0ab4303e.jar to /home/runner/.gradle/.tmp/gradle_download11344929484469896052bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-events-interaction-v0/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4.1.1+3b89ecf63e.jar to /home/runner/.gradle/.tmp/gradle_download10045787875646323491bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-gametest-api-v1/3.1.27+4fc5413f3e/fabric-gametest-api-v1-3.1.27+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download2898648224831070270bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-game-rule-api-v1/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-2.0.3+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download6322903702082904595bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-item-api-v1/11.6.0+67f17bb43e/fabric-item-api-v1-11.6.0+67f17bb43e.jar to /home/runner/.gradle/.tmp/gradle_download2814875919397999789bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-item-group-api-v1/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4.2.36+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download3012595240524767890bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-renderer-indigo/5.0.3+f4ffd2e53e/fabric-renderer-indigo-5.0.3+f4ffd2e53e.jar to /home/runner/.gradle/.tmp/gradle_download12089500538257425046bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-recipe-api-v1/8.2.4+4ebb5c083e/fabric-recipe-api-v1-8.2.4+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download15050207024242191489bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-renderer-api-v1/8.0.3+f4ffd2e53e/fabric-renderer-api-v1-8.0.3+f4ffd2e53e.jar to /home/runner/.gradle/.tmp/gradle_download8712402635137110430bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-model-loading-api-v1/6.0.15+4fc5413f3e/fabric-model-loading-api-v1-6.0.15+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download11517114799227279577bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-rendering-v1/16.2.10+0290ad933e/fabric-rendering-v1-16.2.10+0290ad933e.jar to /home/runner/.gradle/.tmp/gradle_download6916537233343319064bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-loot-api-v2/3.0.73+3f89f5a53e/fabric-loot-api-v2-3.0.73+3f89f5a53e.jar to /home/runner/.gradle/.tmp/gradle_download939810205914322449bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-loot-api-v3/2.0.20+78c8b4663e/fabric-loot-api-v3-2.0.20+78c8b4663e.jar to /home/runner/.gradle/.tmp/gradle_download10065550405215030102bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-lifecycle-events-v1/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-2.6.15+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download6218051562866332361bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-particles-v1/4.2.12+4fc5413f3e/fabric-particles-v1-4.2.12+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download15407003415822574000bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-screen-handler-api-v1/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-1.3.162+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download16230207186753213863bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-object-builder-api-v1/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-21.1.40+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download7864437333276129261bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-message-api-v1/6.1.12+4ebb5c083e/fabric-message-api-v1-6.1.12+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download6336670326749388179bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-registry-sync-v0/6.2.6+1718722b3e/fabric-registry-sync-v0-6.2.6+1718722b3e.jar to /home/runner/.gradle/.tmp/gradle_download8196045155661959866bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-networking-api-v1/5.1.6+6b6d71a53e/fabric-networking-api-v1-5.1.6+6b6d71a53e.jar to /home/runner/.gradle/.tmp/gradle_download17783717720154503381bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-rendering-fluids-v1/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-3.1.43+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download3017852526382929900bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-tag-api-v1/1.3.0+88d7da613e/fabric-tag-api-v1-1.3.0+88d7da613e.jar to /home/runner/.gradle/.tmp/gradle_download2482104002084628227bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-loader-v0/3.3.4+4fc5413f3e/fabric-resource-loader-v0-3.3.4+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download10772528111480101075bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-loader-v1/1.0.10+78c8b4663e/fabric-resource-loader-v1-1.0.10+78c8b4663e.jar to /home/runner/.gradle/.tmp/gradle_download10379566261556581065bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-screen-api-v1/3.1.7+4ebb5c083e/fabric-screen-api-v1-3.1.7+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download2404597004772927225bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api-base/1.0.5+4ebb5c083e/fabric-api-base-1.0.5+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download15503104939306316023bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-biome-api-v1/17.1.1+4fc5413f3e/fabric-biome-api-v1-17.1.1+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download5220876789984694012bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-client-gametest-api-v1/4.3.5+bfe9fcf43e/fabric-client-gametest-api-v1-4.3.5+bfe9fcf43e.jar to /home/runner/.gradle/.tmp/gradle_download9266626823879509985bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-block-api-v1/1.1.10+4ebb5c083e/fabric-block-api-v1-1.1.10+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download14597780308508221688bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-block-view-api-v2/1.0.39+4ebb5c083e/fabric-block-view-api-v2-1.0.39+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download4161208445910501614bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-crash-report-info-v1/0.3.23+4ebb5c083e/fabric-crash-report-info-v1-0.3.23+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download6824595696049149646bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-key-binding-api-v1/1.1.7+4fc5413f3e/fabric-key-binding-api-v1-1.1.7+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download14465034174745317577bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-dimensions-v1/4.0.28+4fc5413f3e/fabric-dimensions-v1-4.0.28+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download12099265118492017423bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-resource-conditions-api-v1/5.0.35+4fc5413f3e/fabric-resource-conditions-api-v1-5.0.35+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download18336709154237573917bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-sound-api-v1/1.0.51+4fc5413f3e/fabric-sound-api-v1-1.0.51+4fc5413f3e.jar to /home/runner/.gradle/.tmp/gradle_download3532277281717373766bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-serialization-api-v1/1.0.5+4ebb5c083e/fabric-serialization-api-v1-1.0.5+4ebb5c083e.jar to /home/runner/.gradle/.tmp/gradle_download5072263942909556070bin
+Downloading https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-transitive-access-wideners-v1/7.1.0+014c8cec3e/fabric-transitive-access-wideners-v1-7.1.0+014c8cec3e.jar to /home/runner/.gradle/.tmp/gradle_download8711319283998599444bin
+Refreshing outputs for mapped jar, as net.fabricmc.loom.configuration.providers.minecraft.MinecraftJar$Common@51552ecd does not exist
+Refreshing outputs for mapped jar, as net.fabricmc.loom.configuration.providers.minecraft.MinecraftJar$Common@b53bd10 does not exist
+Refreshing outputs for mapped jar, as net.fabricmc.loom.configuration.providers.minecraft.MinecraftJar$Common@2cd03626 does not exist
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+:remapping 46 mods from modImplementation (java-api)
+Applying mod processor extension: MixinRemap
+
+Cannot remap modifiers because it does not exist in any of the targets [] or their parents.
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#2480,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#2482,Execution worker Thread 3,5,main]) started.
+:compileJava (Thread[#2480,Execution worker,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#2480,Execution worker,5,main]) started.
+:processResources (Thread[#2482,Execution worker Thread 3,5,main]) started.
+
+> Task :processResources
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Task ':processResources' is not up-to-date because:
+  No history is available.
+Resolve mutations for :classes (Thread[#2482,Execution worker Thread 3,5,main]) started.
+:classes (Thread[#2482,Execution worker Thread 3,5,main]) started.
+
+> Task :classes
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#2479,included builds,5,main]) started.
+:compileClientJava (Thread[#2479,included builds,5,main]) started.
+
+> Task :compileClientJava
+Downloading https://maven.fabricmc.net/io/github/llamalad7/mixinextras-fabric/0.5.5/mixinextras-fabric-0.5.5.pom to /home/runner/.gradle/.tmp/gradle_download8968220915682565893bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/ibm/icu/icu4j/77.1/icu4j-77.1.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/jetbrains/annotations/26.0.2/annotations-26.0.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/logging/1.6.11/logging-1.6.11.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/authlib/7.0.61/authlib-7.0.61.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/brigadier/1.3.10/brigadier-1.3.10.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/code/gson/gson/2.13.2/gson-2.13.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/commons-io/commons-io/2.20.0/commons-io-2.20.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/jtracy/1.0.37/jtracy-1.0.37.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/azure/azure-json/1.4.0/azure-json-1.4.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.pom]
+Downloading https://libraries.minecraft.net/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.pom to /home/runner/.gradle/.tmp/gradle_download9235245080428034244bin
+Downloading https://libraries.minecraft.net/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.pom to /home/runner/.gradle/.tmp/gradle_download16080807277812058976bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.6.11/logging-1.6.11.pom to /home/runner/.gradle/.tmp/gradle_download45587160618379224bin
+Downloading https://libraries.minecraft.net/com/google/code/gson/gson/2.13.2/gson-2.13.2.pom to /home/runner/.gradle/.tmp/gradle_download8341197349012614472bin
+Downloading https://libraries.minecraft.net/com/mojang/brigadier/1.3.10/brigadier-1.3.10.pom to /home/runner/.gradle/.tmp/gradle_download4798607882303489660bin
+Downloading https://libraries.minecraft.net/com/mojang/authlib/7.0.61/authlib-7.0.61.pom to /home/runner/.gradle/.tmp/gradle_download14214492240553158296bin
+Downloading https://libraries.minecraft.net/com/ibm/icu/icu4j/77.1/icu4j-77.1.pom to /home/runner/.gradle/.tmp/gradle_download326880866686920022bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.pom]
+Downloading https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.pom to /home/runner/.gradle/.tmp/gradle_download17656265875783896686bin
+Downloading https://libraries.minecraft.net/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.pom to /home/runner/.gradle/.tmp/gradle_download7033642750722668078bin
+Downloading https://libraries.minecraft.net/commons-io/commons-io/2.20.0/commons-io-2.20.0.pom to /home/runner/.gradle/.tmp/gradle_download9963223877873124660bin
+Downloading https://libraries.minecraft.net/com/mojang/jtracy/1.0.37/jtracy-1.0.37.pom to /home/runner/.gradle/.tmp/gradle_download6073568446158617174bin
+Downloading https://libraries.minecraft.net/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.pom to /home/runner/.gradle/.tmp/gradle_download14143763543796402258bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download11106398904765206760bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.pom]
+Downloading https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.pom to /home/runner/.gradle/.tmp/gradle_download6282016146567171580bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download12820423810478698628bin
+Downloading https://libraries.minecraft.net/com/azure/azure-json/1.4.0/azure-json-1.4.0.pom to /home/runner/.gradle/.tmp/gradle_download4822371010968731917bin
+Downloading https://libraries.minecraft.net/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.pom to /home/runner/.gradle/.tmp/gradle_download3887849282348466693bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download6075378624693316227bin
+Downloading https://libraries.minecraft.net/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.pom to /home/runner/.gradle/.tmp/gradle_download8419423518247170140bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/text2speech/1.18.11/text2speech-1.18.11.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/patchy/2.2.10/patchy-2.2.10.pom]
+Downloading https://libraries.minecraft.net/com/mojang/text2speech/1.18.11/text2speech-1.18.11.pom to /home/runner/.gradle/.tmp/gradle_download10009883542370885585bin
+Downloading https://libraries.minecraft.net/com/mojang/patchy/2.2.10/patchy-2.2.10.pom to /home/runner/.gradle/.tmp/gradle_download2147690771352091127bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.pom]
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.pom to /home/runner/.gradle/.tmp/gradle_download7821506560710363570bin
+Downloading https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.pom to /home/runner/.gradle/.tmp/gradle_download411090432244104246bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download16707340040724180642bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom]
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.pom to /home/runner/.gradle/.tmp/gradle_download18332237280827936760bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download363434333928380455bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download9355687751885242632bin
+Downloading https://libraries.minecraft.net/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download15612833848330787187bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/joml/joml/1.10.8/joml-1.10.8.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download4052726168569387782bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.pom]
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download15511524596661954605bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.pom to /home/runner/.gradle/.tmp/gradle_download10005528881329662252bin
+Downloading https://libraries.minecraft.net/org/joml/joml/1.10.8/joml-1.10.8.pom to /home/runner/.gradle/.tmp/gradle_download7682730045765606213bin
+Downloading https://libraries.minecraft.net/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.pom to /home/runner/.gradle/.tmp/gradle_download8613063910073675677bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.pom]
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download11577500669255351809bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.pom to /home/runner/.gradle/.tmp/gradle_download16723475255456423506bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.pom to /home/runner/.gradle/.tmp/gradle_download15788722479771518515bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.pom]
+Downloading https://libraries.minecraft.net/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.pom to /home/runner/.gradle/.tmp/gradle_download135517277275370717bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.pom]
+Downloading https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.pom to /home/runner/.gradle/.tmp/gradle_download17492018970150537988bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download8257065893160483493bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/jetbrains/annotations/26.0.2/annotations-26.0.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/guava/guava-parent/33.5.0-jre/guava-parent-33.5.0-jre.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/net/java/dev/jna/jna/5.17.0/jna-5.17.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.pom]
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna/5.17.0/jna-5.17.0.pom to /home/runner/.gradle/.tmp/gradle_download10505171656430717224bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.pom]
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download7107486193479795409bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download6958604893770141519bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download12488617730382845313bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/commons/commons-parent/85/commons-parent-85.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/guava/guava-parent/33.4.0-android/guava-parent-33.4.0-android.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.pom]
+Downloading https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.pom to /home/runner/.gradle/.tmp/gradle_download14355688893930252970bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/google/code/gson/gson-parent/2.13.2/gson-parent-2.13.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/github/oshi/oshi-parent/6.9.0/oshi-parent-6.9.0.pom]
+Downloading https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.pom to /home/runner/.gradle/.tmp/gradle_download6435134671409462726bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport-native-kqueue/4.2.7.Final/netty-transport-native-kqueue-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/logging/log4j/log4j/2.25.2/log4j-2.25.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download1746295611832066745bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.pom]
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download9041887525109520342bin
+Downloading https://libraries.minecraft.net/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download6139507397458114519bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/io/netty/netty-parent/4.2.7.Final/netty-parent-4.2.7.Final.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download6331138059089624036bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.pom to /home/runner/.gradle/.tmp/gradle_download8459891074963983498bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/github/oshi/oshi-parent/6.9.0/oshi-parent-6.9.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/commons/commons-parent/88/commons-parent-88.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/azure/azure-client-sdk-parent/1.7.0/azure-client-sdk-parent-1.7.0.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/sonatype/oss/oss-parent/7/oss-parent-7.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/jetbrains/annotations/26.0.2/annotations-26.0.2.jar]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/google/guava/guava-parent/33.5.0-jre/guava-parent-33.5.0-jre.pom]
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.pom to /home/runner/.gradle/.tmp/gradle_download6471660475548321670bin
+Downloading https://repo.maven.apache.org/maven2/org/jetbrains/annotations/26.0.2/annotations-26.0.2.pom to /home/runner/.gradle/.tmp/gradle_download14714828709309257967bin
+Downloading https://repo.maven.apache.org/maven2/org/jetbrains/annotations/26.0.2/annotations-26.0.2.module to /home/runner/.gradle/.tmp/gradle_download7050947471750168447bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download14782240604831923103bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/google/guava/guava-parent/33.4.0-android/guava-parent-33.4.0-android.pom]
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-kqueue/4.2.7.Final/netty-transport-native-kqueue-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download5233761226534613866bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/commons/commons-parent/85/commons-parent-85.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/google/code/gson/gson-parent/2.13.2/gson-parent-2.13.2.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/logging/log4j/log4j/2.25.2/log4j-2.25.2.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/io/netty/netty-parent/4.2.7.Final/netty-parent-4.2.7.Final.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/google/guava/guava-parent/33.5.0-jre/guava-parent-33.5.0-jre.jar]
+Downloading https://repo.maven.apache.org/maven2/com/google/guava/guava-parent/33.5.0-jre/guava-parent-33.5.0-jre.pom to /home/runner/.gradle/.tmp/gradle_download18115707096522075552bin
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/github/oshi/oshi-parent/6.9.0/oshi-parent-6.9.0.jar]
+Downloading https://repo.maven.apache.org/maven2/com/github/oshi/oshi-parent/6.9.0/oshi-parent-6.9.0.pom to /home/runner/.gradle/.tmp/gradle_download3175172396004431531bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/commons/commons-parent/88/commons-parent-88.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/sonatype/oss/oss-parent/7/oss-parent-7.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/azure/azure-client-sdk-parent/1.7.0/azure-client-sdk-parent-1.7.0.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/google/guava/guava-parent/33.4.0-android/guava-parent-33.4.0-android.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/commons/commons-parent/85/commons-parent-85.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/google/code/gson/gson-parent/2.13.2/gson-parent-2.13.2.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/logging/log4j/log4j/2.25.2/log4j-2.25.2.jar]
+Downloading https://repo.maven.apache.org/maven2/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.pom to /home/runner/.gradle/.tmp/gradle_download9803756997090313510bin
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/io/netty/netty-parent/4.2.7.Final/netty-parent-4.2.7.Final.jar]
+Downloading https://repo.maven.apache.org/maven2/com/google/guava/guava-parent/33.4.0-android/guava-parent-33.4.0-android.pom to /home/runner/.gradle/.tmp/gradle_download13744481649907676066bin
+Downloading https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/85/commons-parent-85.pom to /home/runner/.gradle/.tmp/gradle_download8881968372804001014bin
+Downloading https://repo.maven.apache.org/maven2/com/google/code/gson/gson-parent/2.13.2/gson-parent-2.13.2.pom to /home/runner/.gradle/.tmp/gradle_download7982078498897924362bin
+Downloading https://repo.maven.apache.org/maven2/io/netty/netty-parent/4.2.7.Final/netty-parent-4.2.7.Final.pom to /home/runner/.gradle/.tmp/gradle_download2617171577315938994bin
+Downloading https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j/2.25.2/log4j-2.25.2.pom to /home/runner/.gradle/.tmp/gradle_download4944252234140817561bin
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/commons/commons-parent/88/commons-parent-88.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/azure/azure-client-sdk-parent/1.7.0/azure-client-sdk-parent-1.7.0.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/sonatype/oss/oss-parent/7/oss-parent-7.jar]
+Downloading https://repo.maven.apache.org/maven2/org/apache/commons/commons-parent/88/commons-parent-88.pom to /home/runner/.gradle/.tmp/gradle_download5585945818731226781bin
+Downloading https://repo.maven.apache.org/maven2/org/sonatype/oss/oss-parent/7/oss-parent-7.pom to /home/runner/.gradle/.tmp/gradle_download10548511667656155229bin
+Downloading https://repo.maven.apache.org/maven2/com/azure/azure-client-sdk-parent/1.7.0/azure-client-sdk-parent-1.7.0.pom to /home/runner/.gradle/.tmp/gradle_download17494800113869794186bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/apache/35/apache-35.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/sonatype/oss/oss-parent/9/oss-parent-9.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/logging/log4j/log4j-bom/2.25.2/log4j-bom-2.25.2.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/apache/35/apache-35.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/apache/35/apache-35.jar]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/azure/azure-sdk-parent/1.6.0/azure-sdk-parent-1.6.0.pom]
+Downloading https://repo.maven.apache.org/maven2/org/apache/apache/35/apache-35.pom to /home/runner/.gradle/.tmp/gradle_download4185517953492211261bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/sonatype/oss/oss-parent/9/oss-parent-9.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/logging/log4j/log4j-bom/2.25.2/log4j-bom-2.25.2.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.pom]
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/junit/junit-bom/5.13.1/junit-bom-5.13.1.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/azure/azure-sdk-parent/1.6.0/azure-sdk-parent-1.6.0.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/sonatype/oss/oss-parent/9/oss-parent-9.jar]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/logging/log4j/log4j-bom/2.25.2/log4j-bom-2.25.2.jar]
+Downloading https://repo.maven.apache.org/maven2/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom to /home/runner/.gradle/.tmp/gradle_download6400538871725627208bin
+Downloading https://repo.maven.apache.org/maven2/org/sonatype/oss/oss-parent/9/oss-parent-9.pom to /home/runner/.gradle/.tmp/gradle_download11654290901527703829bin
+Downloading https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-bom/2.25.2/log4j-bom-2.25.2.pom to /home/runner/.gradle/.tmp/gradle_download11670163047154672390bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/junit/junit-bom/5.13.1/junit-bom-5.13.1.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/azure/azure-sdk-parent/1.6.0/azure-sdk-parent-1.6.0.jar]
+Downloading https://repo.maven.apache.org/maven2/com/azure/azure-sdk-parent/1.6.0/azure-sdk-parent-1.6.0.pom to /home/runner/.gradle/.tmp/gradle_download528088986400301988bin
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/junit/junit-bom/5.13.1/junit-bom-5.13.1.jar]
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.1/junit-bom-5.13.1.pom to /home/runner/.gradle/.tmp/gradle_download13623437861889513121bin
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.1/junit-bom-5.13.1.module to /home/runner/.gradle/.tmp/gradle_download1812373914981647779bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.jar]
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.pom to /home/runner/.gradle/.tmp/gradle_download6337886578312811570bin
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.4/junit-bom-5.13.4.module to /home/runner/.gradle/.tmp/gradle_download14479870015688073863bin
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.jar]
+Downloading https://repo.maven.apache.org/maven2/org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.pom to /home/runner/.gradle/.tmp/gradle_download8421894325521890038bin
+Downloading https://repo.maven.apache.org/maven2/org/apache/groovy/groovy-bom/4.0.27/groovy-bom-4.0.27.module to /home/runner/.gradle/.tmp/gradle_download17084160315777036205bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/fasterxml/jackson/jackson-bom/2.19.1/jackson-bom-2.19.1.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/fasterxml/jackson/jackson-bom/2.19.1/jackson-bom-2.19.1.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/fasterxml/jackson/jackson-bom/2.19.1/jackson-bom-2.19.1.jar]
+Downloading https://repo.maven.apache.org/maven2/com/fasterxml/jackson/jackson-bom/2.19.1/jackson-bom-2.19.1.pom to /home/runner/.gradle/.tmp/gradle_download2320604441969024792bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/fasterxml/jackson/jackson-parent/2.19.2/jackson-parent-2.19.2.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/fasterxml/jackson/jackson-parent/2.19.2/jackson-parent-2.19.2.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/fasterxml/jackson/jackson-parent/2.19.2/jackson-parent-2.19.2.jar]
+Downloading https://repo.maven.apache.org/maven2/com/fasterxml/jackson/jackson-parent/2.19.2/jackson-parent-2.19.2.pom to /home/runner/.gradle/.tmp/gradle_download9396125322778671273bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/com/fasterxml/oss-parent/68/oss-parent-68.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/com/fasterxml/oss-parent/68/oss-parent-68.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/com/fasterxml/oss-parent/68/oss-parent-68.jar]
+Downloading https://repo.maven.apache.org/maven2/com/fasterxml/oss-parent/68/oss-parent-68.pom to /home/runner/.gradle/.tmp/gradle_download3341295141056159523bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/jakarta/platform/jakarta.jakartaee-bom/9.1.0/jakarta.jakartaee-bom-9.1.0.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/jakarta/platform/jakarta.jakartaee-bom/9.1.0/jakarta.jakartaee-bom-9.1.0.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/jakarta/platform/jakarta.jakartaee-bom/9.1.0/jakarta.jakartaee-bom-9.1.0.jar]
+Downloading https://repo.maven.apache.org/maven2/jakarta/platform/jakarta.jakartaee-bom/9.1.0/jakarta.jakartaee-bom-9.1.0.pom to /home/runner/.gradle/.tmp/gradle_download3597247234468689929bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/jakarta/platform/jakartaee-api-parent/9.1.0/jakartaee-api-parent-9.1.0.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/jakarta/platform/jakartaee-api-parent/9.1.0/jakartaee-api-parent-9.1.0.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/jakarta/platform/jakartaee-api-parent/9.1.0/jakartaee-api-parent-9.1.0.jar]
+Downloading https://repo.maven.apache.org/maven2/jakarta/platform/jakartaee-api-parent/9.1.0/jakartaee-api-parent-9.1.0.pom to /home/runner/.gradle/.tmp/gradle_download4606548544347569493bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/eclipse/ee4j/project/1.0.7/project-1.0.7.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/eclipse/ee4j/project/1.0.7/project-1.0.7.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/eclipse/ee4j/project/1.0.7/project-1.0.7.jar]
+Downloading https://repo.maven.apache.org/maven2/org/eclipse/ee4j/project/1.0.7/project-1.0.7.pom to /home/runner/.gradle/.tmp/gradle_download13504397843113146289bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/junit/junit-bom/5.13.2/junit-bom-5.13.2.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/junit/junit-bom/5.13.2/junit-bom-5.13.2.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/junit/junit-bom/5.13.2/junit-bom-5.13.2.jar]
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.2/junit-bom-5.13.2.pom to /home/runner/.gradle/.tmp/gradle_download16933214907674359677bin
+Downloading https://repo.maven.apache.org/maven2/org/junit/junit-bom/5.13.2/junit-bom-5.13.2.module to /home/runner/.gradle/.tmp/gradle_download8784972357209863878bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/mockito/mockito-bom/4.11.0/mockito-bom-4.11.0.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/mockito/mockito-bom/4.11.0/mockito-bom-4.11.0.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/mockito/mockito-bom/4.11.0/mockito-bom-4.11.0.jar]
+Downloading https://repo.maven.apache.org/maven2/org/mockito/mockito-bom/4.11.0/mockito-bom-4.11.0.pom to /home/runner/.gradle/.tmp/gradle_download1896681804505674086bin
+Resource missing. [HTTP GET: https://maven.fabricmc.net/org/springframework/spring-framework-bom/5.3.39/spring-framework-bom-5.3.39.pom]
+Resource missing. [HTTP GET: https://libraries.minecraft.net/org/springframework/spring-framework-bom/5.3.39/spring-framework-bom-5.3.39.pom]
+Resource missing. [HTTP HEAD: https://libraries.minecraft.net/org/springframework/spring-framework-bom/5.3.39/spring-framework-bom-5.3.39.jar]
+Downloading https://repo.maven.apache.org/maven2/org/springframework/spring-framework-bom/5.3.39/spring-framework-bom-5.3.39.pom to /home/runner/.gradle/.tmp/gradle_download4629742639753986219bin
+Downloading https://repo.maven.apache.org/maven2/org/springframework/spring-framework-bom/5.3.39/spring-framework-bom-5.3.39.module to /home/runner/.gradle/.tmp/gradle_download15770942144898451488bin
+Downloading https://libraries.minecraft.net/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar to /home/runner/.gradle/.tmp/gradle_download11132301889612740600bin
+Downloading https://libraries.minecraft.net/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar to /home/runner/.gradle/.tmp/gradle_download11197871240671309501bin
+Downloading https://libraries.minecraft.net/com/github/oshi/oshi-core/6.9.0/oshi-core-6.9.0.jar to /home/runner/.gradle/.tmp/gradle_download8084979669878406394bin
+Downloading https://maven.fabricmc.net/io/github/llamalad7/mixinextras-fabric/0.5.5/mixinextras-fabric-0.5.5.jar to /home/runner/.gradle/.tmp/gradle_download2858753367969129712bin
+Downloading https://repo.maven.apache.org/maven2/org/jetbrains/annotations/26.0.2/annotations-26.0.2.jar to /home/runner/.gradle/.tmp/gradle_download13039710478116219388bin
+Downloading https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar to /home/runner/.gradle/.tmp/gradle_download12168714452550073432bin
+Downloading https://libraries.minecraft.net/com/google/code/gson/gson/2.13.2/gson-2.13.2.jar to /home/runner/.gradle/.tmp/gradle_download3082488557891726758bin
+Downloading https://libraries.minecraft.net/com/google/guava/guava/33.5.0-jre/guava-33.5.0-jre.jar to /home/runner/.gradle/.tmp/gradle_download3685313734278808457bin
+Downloading https://libraries.minecraft.net/com/google/guava/failureaccess/1.0.3/failureaccess-1.0.3.jar to /home/runner/.gradle/.tmp/gradle_download12521519358422833635bin
+Downloading https://libraries.minecraft.net/com/microsoft/azure/msal4j/1.23.1/msal4j-1.23.1.jar to /home/runner/.gradle/.tmp/gradle_download8278429347979916043bin
+Downloading https://libraries.minecraft.net/com/ibm/icu/icu4j/77.1/icu4j-77.1.jar to /home/runner/.gradle/.tmp/gradle_download12808695060328245381bin
+Downloading https://libraries.minecraft.net/com/mojang/authlib/7.0.61/authlib-7.0.61.jar to /home/runner/.gradle/.tmp/gradle_download12226584330692023879bin
+Downloading https://libraries.minecraft.net/com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar to /home/runner/.gradle/.tmp/gradle_download17410032029042958376bin
+Downloading https://libraries.minecraft.net/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar to /home/runner/.gradle/.tmp/gradle_download688767999453108994bin
+Downloading https://libraries.minecraft.net/com/mojang/jtracy/1.0.37/jtracy-1.0.37.jar to /home/runner/.gradle/.tmp/gradle_download15532319575416662876bin
+Downloading https://libraries.minecraft.net/com/mojang/datafixerupper/9.0.19/datafixerupper-9.0.19.jar to /home/runner/.gradle/.tmp/gradle_download11105705823156631550bin
+Downloading https://libraries.minecraft.net/com/mojang/logging/1.6.11/logging-1.6.11.jar to /home/runner/.gradle/.tmp/gradle_download7052936890050778858bin
+Downloading https://libraries.minecraft.net/com/mojang/text2speech/1.18.11/text2speech-1.18.11.jar to /home/runner/.gradle/.tmp/gradle_download11879896921875660540bin
+Downloading https://libraries.minecraft.net/com/mojang/patchy/2.2.10/patchy-2.2.10.jar to /home/runner/.gradle/.tmp/gradle_download5835298645952164036bin
+Downloading https://libraries.minecraft.net/commons-codec/commons-codec/1.19.0/commons-codec-1.19.0.jar to /home/runner/.gradle/.tmp/gradle_download333963650219123352bin
+Downloading https://libraries.minecraft.net/io/netty/netty-buffer/4.2.7.Final/netty-buffer-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download11707219249522899843bin
+Downloading https://libraries.minecraft.net/commons-io/commons-io/2.20.0/commons-io-2.20.0.jar to /home/runner/.gradle/.tmp/gradle_download1801640317463653147bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-base/4.2.7.Final/netty-codec-base-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download15694146195530705884bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-http/4.2.7.Final/netty-codec-http-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download6197606483063644810bin
+Downloading https://libraries.minecraft.net/io/netty/netty-codec-compression/4.2.7.Final/netty-codec-compression-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download5084495323276280925bin
+Downloading https://libraries.minecraft.net/io/netty/netty-common/4.2.7.Final/netty-common-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download16603768310161996824bin
+Downloading https://libraries.minecraft.net/io/netty/netty-resolver/4.2.7.Final/netty-resolver-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download13432129134069857116bin
+Downloading https://libraries.minecraft.net/io/netty/netty-handler/4.2.7.Final/netty-handler-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download1381241436545562368bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-epoll/4.2.7.Final/netty-transport-classes-epoll-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download13437341265947172691bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-classes-kqueue/4.2.7.Final/netty-transport-classes-kqueue-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download18308477944791930004bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-aarch_64.jar to /home/runner/.gradle/.tmp/gradle_download824246547521857127bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-epoll/4.2.7.Final/netty-transport-native-epoll-4.2.7.Final-linux-x86_64.jar to /home/runner/.gradle/.tmp/gradle_download18147439361596573174bin
+Downloading https://libraries.minecraft.net/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar to /home/runner/.gradle/.tmp/gradle_download16741698412659306298bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-unix-common/4.2.7.Final/netty-transport-native-unix-common-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download3138432443064526616bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar to /home/runner/.gradle/.tmp/gradle_download17332248325238341237bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport/4.2.7.Final/netty-transport-4.2.7.Final.jar to /home/runner/.gradle/.tmp/gradle_download15037049744286840871bin
+Downloading https://libraries.minecraft.net/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar to /home/runner/.gradle/.tmp/gradle_download11714190450159766635bin
+Downloading https://libraries.minecraft.net/net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar to /home/runner/.gradle/.tmp/gradle_download17205583297644969907bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-compress/1.28.0/commons-compress-1.28.0.jar to /home/runner/.gradle/.tmp/gradle_download306688187073897193bin
+Downloading https://libraries.minecraft.net/org/apache/commons/commons-lang3/3.19.0/commons-lang3-3.19.0.jar to /home/runner/.gradle/.tmp/gradle_download1421303092097848204bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-core/2.25.2/log4j-core-2.25.2.jar to /home/runner/.gradle/.tmp/gradle_download16969659820488483385bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-slf4j2-impl/2.25.2/log4j-slf4j2-impl-2.25.2.jar to /home/runner/.gradle/.tmp/gradle_download9451112480955519891bin
+Downloading https://libraries.minecraft.net/org/apache/logging/log4j/log4j-api/2.25.2/log4j-api-2.25.2.jar to /home/runner/.gradle/.tmp/gradle_download13213657919058870885bin
+Downloading https://libraries.minecraft.net/org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar to /home/runner/.gradle/.tmp/gradle_download1814413285718772696bin
+Downloading https://libraries.minecraft.net/org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar to /home/runner/.gradle/.tmp/gradle_download10967452280486929369bin
+Downloading https://libraries.minecraft.net/org/joml/joml/1.10.8/joml-1.10.8.jar to /home/runner/.gradle/.tmp/gradle_download11866620518386888535bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download432379910391492187bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download7365128591864306640bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download11534750643695371593bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download10318661988448379169bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download1652613783756802188bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download1490421150618392857bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download14592944710683612831bin
+Downloading https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar to /home/runner/.gradle/.tmp/gradle_download14362443503330124778bin
+Downloading https://libraries.minecraft.net/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar to /home/runner/.gradle/.tmp/gradle_download15178475415758806251bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-kqueue/4.2.7.Final/netty-transport-native-kqueue-4.2.7.Final-osx-x86_64.jar to /home/runner/.gradle/.tmp/gradle_download5824683486184897711bin
+Downloading https://libraries.minecraft.net/io/netty/netty-transport-native-kqueue/4.2.7.Final/netty-transport-native-kqueue-4.2.7.Final-osx-aarch_64.jar to /home/runner/.gradle/.tmp/gradle_download11997103932859486797bin
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Task ':compileClientJava' is not up-to-date because:
+  No history is available.
+The input changes require a full rebuild for incremental task ':compileClientJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain '/usr/lib/jvm/temurin-21-jdk-amd64'.
+Compiling with JDK Java compiler API.
+/home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                      ^
+1 error
+
+> Task :compileClientJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797083178229.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileClientJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                  0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                        ^
+  1 error
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 47s
+2 actionable tasks: 2 executed
+Gradle test/build failed (attempt 1/3); retrying in 10s...
+Initialized native services in: /home/runner/.gradle/native
+Initialized jansi services in: /home/runner/.gradle/native
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=14b9f24b-54d2-4bc3-875f-1ee00013a480,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.616 secs.
+The client will now receive all logging from the daemon (pid: 3639). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-3639.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Starting Build
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Using cached Minecraft jars
+:Extracting server jar from bootstrap
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#159,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#158,included builds,5,main]) started.
+:compileJava (Thread[#159,Execution worker,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#159,Execution worker,5,main]) started.
+:processResources (Thread[#159,Execution worker,5,main]) started.
+
+> Task :processResources UP-TO-DATE
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processResources' as it is up-to-date.
+Resolve mutations for :classes (Thread[#159,Execution worker,5,main]) started.
+:classes (Thread[#161,Execution worker Thread 3,5,main]) started.
+
+> Task :classes UP-TO-DATE
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#161,Execution worker Thread 3,5,main]) started.
+:compileClientJava (Thread[#161,Execution worker Thread 3,5,main]) started.
+
+> Task :compileClientJava
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Task ':compileClientJava' is not up-to-date because:
+  Task has failed previously.
+The input changes require a full rebuild for incremental task ':compileClientJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain '/usr/lib/jvm/temurin-21-jdk-amd64'.
+Compiling with JDK Java compiler API.
+/home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                      ^
+1 error
+
+> Task :compileClientJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797083233730.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileClientJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                  0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                        ^
+  1 error
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 8s
+2 actionable tasks: 1 executed, 1 up-to-date
+Gradle test/build failed (attempt 2/3); retrying in 10s...
+Initialized native services in: /home/runner/.gradle/native
+Initialized jansi services in: /home/runner/.gradle/native
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=7d4777ef-23df-41ec-8e05-e50d7518e226,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.646 secs.
+The client will now receive all logging from the daemon (pid: 3813). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-3813.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Starting Build
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Using cached Minecraft jars
+:Extracting server jar from bootstrap
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#160,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#162,Execution worker Thread 3,5,main]) started.
+:compileJava (Thread[#160,Execution worker,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#160,Execution worker,5,main]) started.
+:processResources (Thread[#160,Execution worker,5,main]) started.
+
+> Task :processResources UP-TO-DATE
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processResources' as it is up-to-date.
+Resolve mutations for :classes (Thread[#160,Execution worker,5,main]) started.
+:classes (Thread[#160,Execution worker,5,main]) started.
+
+> Task :classes UP-TO-DATE
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#160,Execution worker,5,main]) started.
+:compileClientJava (Thread[#160,Execution worker,5,main]) started.
+
+> Task :compileClientJava
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Task ':compileClientJava' is not up-to-date because:
+  Task has failed previously.
+The input changes require a full rebuild for incremental task ':compileClientJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain '/usr/lib/jvm/temurin-21-jdk-amd64'.
+Compiling with JDK Java compiler API.
+/home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                      ^
+1 error
+
+> Task :compileClientJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797083252579.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileClientJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').
+> Compilation failed; see the compiler output below.
+  /home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/client/java/dev/cirrus/client/gametest/CirrusScreenshotTest.java:855: error: incompatible types: possible lossy conversion from int to byte
+                  0x78, (byte) 0x9C, 0x63, (byte) 0xF8, (byte) 0xCF, (byte) 0xC0, 0x00, 0xC4, (byte) 0xFF, (byte) 0x9F,
+                                                                                        ^
+  1 error
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 8s
+2 actionable tasks: 1 executed, 1 up-to-date
+Error: Process completed with exit code 1.
