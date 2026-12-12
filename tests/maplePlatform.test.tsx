@@ -132,7 +132,17 @@ describe("maplePlatform domain logic", () => {
       variantClass: "badge-color-orange",
       tone: "info",
     });
+    expect(normalizeMapleBadge("Maple+")).toMatchObject({
+      id: "maple_plus",
+      label: "Maple+",
+      colorHex: "#E25303",
+      variantClass: "badge-color-orange",
+      tone: "info",
+    });
+    expect(normalizeMapleBadge("dev")).toMatchObject({ id: "developer", label: "Developer", color: "blue", colorHex: "#3B82F6", tone: "role-blue" });
+    expect(normalizeMapleBadge("staff")).toMatchObject({ id: "maple_team", label: "Maple Team", color: "green", colorHex: "#22C55E", tone: "role-green" });
     expect(normalizeMapleBadge("fake_admin")).toBeNull();
+    expect(normalizeMapleBadge("shards_vip")).toBeNull();
 
     const list = normalizeMapleBadges("admin", ["developer", "maple_team", "creator_partner", "unknown_flag"], true);
     expect(list.map((b) => b.id)).toEqual(["admin", "developer", "maple_team", "creator_partner"]);

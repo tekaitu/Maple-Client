@@ -156,6 +156,28 @@ const ROLE_ALLOWLIST: Record<string, MaplePlatformBadge> = {
     variantClass: "badge-color-orange",
     priority: 80,
   },
+  "maple+": {
+    id: "maple_plus",
+    label: "Maple+",
+    category: "subscription",
+    color: "orange",
+    colorHex: "#E25303",
+    colorToken: "orange",
+    tone: "info",
+    variantClass: "badge-color-orange",
+    priority: 80,
+  },
+  "maple_+": {
+    id: "maple_plus",
+    label: "Maple+",
+    category: "subscription",
+    color: "orange",
+    colorHex: "#E25303",
+    colorToken: "orange",
+    tone: "info",
+    variantClass: "badge-color-orange",
+    priority: 80,
+  },
 };
 
 function toneFromToken(token: string): { tone: MapleBadgeTone; color: MapleRoleColor; variantClass?: string } {

@@ -1138,7 +1138,7 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             equipped: true,
             expires_at_iso: None,
         }),
-        "maple_plus" => Some(MapleBadgeInfo {
+        "maple_plus" | "maple+" | "maple_+" => Some(MapleBadgeInfo {
             id: "maple_plus".to_string(),
             label: "Maple+".to_string(),
             category: "subscription".to_string(),

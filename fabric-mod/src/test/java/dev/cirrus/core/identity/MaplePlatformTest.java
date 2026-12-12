@@ -35,6 +35,15 @@ class MaplePlatformTest {
         assertEquals(MapleBadge.Color.PARTNER, parsed.get(6).color());
         assertEquals(MapleBadge.Color.ORANGE, parsed.get(7).color());
         assertNull(MapleBadge.fromId("local_override"));
+        assertNull(MapleBadge.fromId(null));
+        assertNull(MapleBadge.fromId("shards_vip"));
+        assertEquals(MapleBadge.Color.RED, MapleBadge.fromId("administrator").color());
+        assertEquals(MapleBadge.Color.BLUE, MapleBadge.fromId("dev").color());
+        assertEquals(MapleBadge.Color.GREEN, MapleBadge.fromId("team").color());
+        assertEquals(MapleBadge.Color.GREEN, MapleBadge.fromId("staff").color());
+        assertEquals(MapleBadge.Color.ORANGE, MapleBadge.fromId("maple+").color());
+        assertEquals(MapleBadge.Color.ORANGE, MapleBadge.fromId("Maple +").color());
+        assertEquals(MapleBadge.Color.ORANGE, MapleBadge.fromId("maple_plus").color());
     }
 
     @Test
