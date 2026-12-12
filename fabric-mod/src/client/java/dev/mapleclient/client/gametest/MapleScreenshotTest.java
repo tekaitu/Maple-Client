@@ -1,0 +1,1459 @@
+package dev.mapleclient.client.gametest;
+
+
+import dev.mapleclient.core.input.Keys;
+import dev.mapleclient.client.MapleDashboardScreen;
+import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.SocialScreen;
+import dev.mapleclient.client.WardrobeScreen;
+import dev.mapleclient.client.MapleJoinMultiplayerScreen;
+import dev.mapleclient.client.MapleTitleScreen;
+import dev.mapleclient.client.HudEditorScreen;
+import dev.mapleclient.client.ValueEntryScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * Runs the real Minecraft client and photographs every Maple screen at several window sizes and GUI scales.
+ * Only used by CI (runClientGameTest); it never runs for players.
+ */
+public final class MapleScreenshotTest implements FabricClientGameTest {
+    private static final int[][] WINDOWS = {{854, 480}, {1280, 720}, {1920, 1080}};
+    private static final int[][] SCALES = {{854, 480, 2}, {854, 480, 3}, {1280, 720, 1}, {1280, 720, 2}, {1280, 720, 3}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}};
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
+        screens.put("title", MapleTitleScreen::new);
+        screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
+        screens.put("menu", () -> new MapleMenuScreen(null));
+        screens.put("menu-profiles", () -> new MapleMenuScreen(null, true));
+        screens.put("menu-fps", () -> new MapleMenuScreen(null).withModule("fps"));
+        screens.put("menu-armor_status", () -> new MapleMenuScreen(null).withModule("armor_status"));
+        screens.put("menu-planned", () -> new MapleMenuScreen(null).withModule("zoom"));
+        screens.put("dashboard", () -> new MapleDashboardScreen(null));
+        screens.put("hud-editor", () -> new HudEditorScreen(null));
+        screens.put("hud-editor-fps", () -> new HudEditorScreen(null, "fps"));
+        for (String id : new String[] {"armor_status", "keystrokes", "fps", "ping"})
+            screens.put("settings-" + id, () -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow()));
+
+        context.waitTicks(40);
+        context.takeScreenshot("boot");
+        // A labelled test-only dashboard so the partner features can be photographed. These servers do not exist (127.0.0.1 has no
+        // Minecraft server in CI), so their rows honestly show as unreachable; nothing here ships in the mod.
+        context.runOnClient(mc -> {
+            try {
+                var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+                java.nio.file.Files.createDirectories(cache.getParent());
+                java.nio.file.Files.writeString(cache, FIXTURE);
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+        });
+        context.runOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true"));
+        context.runOnClient(mc -> {      // a couple of saved servers so the Multiplayer screenshots show real rows
+            var list = new net.minecraft.client.multiplayer.ServerList(mc);
+            list.load();
+            if (list.size() == 0) {
+                list.add(new net.minecraft.client.multiplayer.ServerData("My Survival World", "survival.example.com", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+                list.add(new net.minecraft.client.multiplayer.ServerData("Friends Realm", "friends.example.com:25570", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+                list.save();
+            }
+        });
+        for (int[] combo : SCALES) {
+            context.getInput().resizeWindow(combo[0], combo[1]);
+            int scale = combo[2];
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(scale);
+                mc.resizeDisplay();
+            });
+            context.waitTicks(5);
+            for (Map.Entry<String, Supplier<Screen>> entry : screens.entrySet()) {
+                context.setScreen(entry.getValue());
+                context.waitTicks(25);
+                context.takeScreenshot(entry.getKey() + "-" + combo[0] + "x" + combo[1] + "-gui" + scale);
+            }
+        }
+        // Enable the HUD elements at the most common setup.
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+            var cfg = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
+            cfg.put("enabled.armor_status", "true");
+        });
+        context.waitTicks(5);
+        // Multiplayer states that need interaction: a selected personal row, the advertised partner row, a plain partner row.
+        context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
+        context.waitTicks(20);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
+        context.getInput().pressKey(Keys.DOWN);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-advertised-1280x720-gui2");
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-partner-1280x720-gui2");
+        // Non-default options, to prove the settings change what is drawn: armor as percentages, side by side, no background.
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
+            var armor = dev.mapleclient.core.module.ModRegistry.find("armor_status").orElseThrow();
+            for (var st : armor.settings()) {
+                String v = switch (st.key()) { case "display" -> "Percentage"; case "layout" -> "Horizontal"; case "background" -> "false"; case "shadow" -> "true"; case "scale" -> "130"; default -> st.defaultValue(); };
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "armor_status", st, v);
+            }
+            var keys = dev.mapleclient.core.module.ModRegistry.find("keystrokes").orElseThrow();
+            for (var st : keys.settings()) {
+                String v = switch (st.key()) { case "mouse" -> "false"; case "background" -> "false"; default -> st.defaultValue(); };
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "keystrokes", st, v);
+            }
+        });
+        for (String id : new String[] {"armor_status", "keystrokes"}) {
+            context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow()));
+            context.waitTicks(15);
+            context.takeScreenshot("settings-" + id + "-custom-1280x720-gui2");
+        }
+        context.setScreen(() -> new HudEditorScreen(null, "armor_status"));
+        context.waitTicks(15);
+        context.takeScreenshot("hud-editor-custom-1280x720-gui2");
+        // Real profile round trip: save two setups, switch between them, share one as a code and import it again.
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
+            var profiles = new dev.mapleclient.core.profile.Profiles(mc.gameDirectory.toPath());
+            var fps = dev.mapleclient.core.module.ModRegistry.find("fps").orElseThrow();
+            var scale = fps.settings().stream().filter(st -> st.key().equals("scale")).findFirst().orElseThrow();
+            try {
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "fps", scale, "150");
+                fps.setEnabled(cfg, true);
+                profiles.create("PvP");
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "fps", scale, "80");
+                fps.setEnabled(cfg, false);
+                profiles.create("Casual");
+                profiles.apply("PvP");
+                check("PvP restores scale", dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("150"));
+                check("PvP restores the switch", fps.enabled(cfg));
+                String code = profiles.share("Casual");
+                String imported = profiles.importCode(code);
+                check("import is a new profile", imported.equals("Casual 2"));
+                profiles.apply(imported);
+                check("imported profile restores scale", dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("80"));
+                check("imported profile restores the switch", !fps.enabled(cfg));
+                profiles.apply("PvP");
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        });
+        context.setScreen(() -> new MapleMenuScreen(null).withProfileMenu());
+        context.waitTicks(20);
+        context.takeScreenshot("menu-profile-dropdown-1280x720-gui2");
+        for (String shot : new String[] {"menu-profiles", "menu-fps"}) {
+            context.setScreen(screens.get(shot));
+            context.waitTicks(20);
+            context.takeScreenshot(shot + "-with-profiles-1280x720-gui2");
+        }
+        dumpSignatures(context);
+        dumpPvpSignatures(context);
+        verifyArchitecture(context);
+        verifyHudEditor(context, screens);
+        verifyAppearance(context);
+        verifyPvpModules(context);
+        verifyMapleGlyph(context);
+        measurePerformance(context, screens);
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(10);
+        ensureServerStopped(context, null);
+    }
+
+    /** Prints the method signatures of the vanilla classes the PvP modules hook, so mixin targets are taken from the real 1.21.11 jar. */
+    private static void dumpPvpSignatures(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            String[] names = {"net.minecraft.client.renderer.GameRenderer", "net.minecraft.client.renderer.ScreenEffectRenderer", "net.minecraft.client.KeyMapping",
+                "net.minecraft.client.Options", "net.minecraft.client.renderer.entity.EntityRenderDispatcher", "net.minecraft.client.gui.Gui",
+                "net.minecraft.client.Camera", "net.minecraft.world.effect.MobEffectInstance", "net.minecraft.client.player.LocalPlayer",
+                "net.minecraft.client.renderer.debug.DebugRenderer", "net.minecraft.client.gui.components.debug.DebugScreenEntries",
+                "net.minecraft.client.gui.components.debug.DebugScreenEntryList", "net.minecraft.client.Minecraft"};
+            java.util.Set<String> keep = new java.util.HashSet<>(java.util.Arrays.asList("GameRenderer", "ScreenEffectRenderer", "KeyMapping", "Options", "EntityRenderDispatcher", "Gui",
+                "Camera", "MobEffectInstance", "LocalPlayer", "DebugRenderer", "DebugScreenEntries", "DebugScreenEntryList", "Minecraft"));
+            for (String n : names) {
+                try {
+                    Class<?> c = Class.forName(n);
+                    System.out.println("[maple-pvp] class " + n);
+                    for (var f : c.getDeclaredFields()) {
+                        String fn = f.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (fn.contains("hitbox") || fn.contains("raw") || fn.contains("gamma") || fn.contains("particle") || fn.contains("fov") || fn.contains("sprint") || fn.contains("shift") || fn.contains("sneak") || fn.contains("crosshair") || fn.contains("debug"))
+                            System.out.println("[maple-pvp]   field " + f.getType().getName() + " " + f.getName());
+                    }
+                    for (var me : c.getDeclaredMethods()) {
+                        if (me.isSynthetic()) continue;
+                        String mn = me.getName().toLowerCase(java.util.Locale.ROOT);
+                        boolean all = !n.endsWith("Minecraft") && !n.endsWith("Options") && !n.endsWith("LocalPlayer");
+                        if (all || mn.contains("hitbox") || mn.contains("sprint") || mn.contains("shift") || mn.contains("sneak") || mn.contains("raw") || mn.contains("particle") || mn.contains("fov") || mn.contains("effect") || mn.contains("debug"))
+                            System.out.println("[maple-pvp]   method " + java.lang.reflect.Modifier.toString(me.getModifiers()) + " " + me.getReturnType().getName() + " " + me.getName() + java.util.Arrays.toString(me.getParameterTypes()));
+                    }
+                } catch (Throwable t) { System.out.println("[maple-pvp] missing " + n + " (" + t.getClass().getSimpleName() + ")"); }
+            }
+            try {
+                var src = net.minecraft.client.Minecraft.class.getProtectionDomain().getCodeSource().getLocation();
+                try (var zip = new java.util.zip.ZipFile(new java.io.File(src.toURI()))) {
+                    zip.stream().map(e -> e.getName()).filter(e -> e.toLowerCase(java.util.Locale.ROOT).contains("hitbox") && e.endsWith(".class")).forEach(e -> System.out.println("[maple-pvp] jar class " + e));
+                }
+            } catch (Throwable t) { System.out.println("[maple-pvp] jar scan failed " + t); }
+        });
+    }
+
+    /** The PvP modules on the real game: registered, hooks merged into the game's classes, vanilla options switched and restored, and a look at the drawing. */
+    private static void verifyPvpModules(ClientGameTestContext context) {
+        String[] ids = {"cps", "coordinates", "potion_effects", "crosshair", "zoom", "hit_color", "low_fire", "toggle_sprint", "raw_input", "hitboxes"};
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : ids) {
+                var m = dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow(() -> new AssertionError("module not registered: " + id));
+                check(id + " is a real module, not a catalogue entry", m.available());
+                check(id + " starts off for a new player", !m.defaultEnabled());
+            }
+            check("Zoom hook is merged into GameRenderer", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$zoomFov"));
+            check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
+            check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
+            check("Custom Crosshair native-sprite hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$nativeCrosshair"));
+            check("Custom Crosshair starts on the game's own (Native) shape", dev.mapleclient.core.pvp.CrosshairMod.isNative(cfg));
+            check("the game has a hitbox display Maple can drive", dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc) != null);
+            check("hitboxes start hidden", Boolean.FALSE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc)));
+            for (String id : new String[] {"toggle_sprint", "raw_input", "hitboxes"}) dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, true);
+        });
+        context.waitTicks(4);
+        boolean[] before = new boolean[1];
+        context.runOnClient(mc -> {
+            check("Toggle Sprint switches the game's own toggle-sprint option on", mc.options.toggleSprint().get());
+            check("Raw Mouse Input switches the game's raw input option on", mc.options.rawMouseInput().get());
+            check("Hitboxes turns the game's hitbox display on", Boolean.TRUE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc)));
+            check("Toggle Sneak stays the player's own choice by default", !mc.options.toggleCrouch().get());
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"toggle_sprint", "raw_input", "hitboxes"}) dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            check("switching Toggle Sprint off puts the player's own value back", !mc.options.toggleSprint().get());
+            check("switching Hitboxes off hides them again", Boolean.FALSE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc)));
+        });
+
+        // Hit Color repaints the game's own hit-flash texture; Zoom narrows the field of view the game's renderer reports.
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var hit = dev.mapleclient.client.mod.PvpHooks.HIT_COLOR;
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "color"), "Blue");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "opacity"), "100");
+            hit.setEnabled(cfg, true);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            int px = dev.mapleclient.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("Hit Color paints the game's hit flash (read back 0x" + Integer.toHexString(px) + ")", px == 0xFF5AA9FF);
+            dev.mapleclient.client.mod.PvpHooks.HIT_COLOR.setEnabled(cfg, false);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            int px = dev.mapleclient.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("switching Hit Color off puts the game's own flash back (read back 0x" + Integer.toHexString(px) + ")", px == dev.mapleclient.core.pvp.HitColorMod.vanillaArgb());
+            dev.mapleclient.core.settings.ModSettings.reset(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), "hit_color", dev.mapleclient.client.mod.PvpHooks.HIT_COLOR.settings());
+        });
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            float plain = gameFov(mc);
+            var zoom = dev.mapleclient.client.mod.PvpHooks.ZOOM;
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "zoom", dev.mapleclient.core.settings.ModSettings.find(zoom.settings(), "smooth"), "false");
+            zoom.setEnabled(cfg, true);
+            float released = gameFov(mc);
+            float hookReleased = dev.mapleclient.client.mod.PvpHooks.applyZoom(70f);
+            dev.mapleclient.client.mod.PvpHooks.testHoldZoom = true;
+            float zoomed = gameFov(mc);
+            float hookZoomed = dev.mapleclient.client.mod.PvpHooks.applyZoom(70f);
+            dev.mapleclient.client.mod.PvpHooks.testHoldZoom = false;
+            zoom.setEnabled(cfg, false);
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, "zoom", zoom.settings());
+            check("the Zoom hook leaves the field of view alone with the key up (" + hookReleased + ")", Math.abs(hookReleased - 70f) < 0.01f);
+            check("the Zoom hook narrows 70 to 21 degrees with the key held (" + hookZoomed + ")", Math.abs(hookZoomed - 21f) < 0.05f);
+            if (plain > 1f) {
+                check("Zoom with the key up leaves the game's field of view alone (" + released + ")", Math.abs(released - plain) < 0.01f);
+                check("Zoom with the key held narrows the game's field of view to 30% (" + plain + " -> " + zoomed + ")", Math.abs(zoomed - plain * 0.3f) < 0.05f);
+            } else {
+                System.out.println("[maple-pvp] the game's getFov reports " + plain + " outside a world, so Zoom could not be measured through the renderer here");
+            }
+        });
+
+        // How the widgets and the crosshair look on the real renderer (sample values; there is no world here).
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, true);
+        });
+        context.setScreen(PvpPreview::new);
+        context.waitTicks(10);
+        context.takeScreenshot("pvp-widgets-crosshairs-1280x720-gui2");
+        // The crosshair's own settings (with its preview), and the colour picker over them.
+        context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.client.mod.PvpHooks.CROSSHAIR));
+        context.waitTicks(8);
+        context.takeScreenshot("crosshair-settings-1280x720-gui2");
+        // Wardrobe (the player's real skin and the game's own layer options) and Social (honest about the platform), solid panels, under the nav bar.
+        context.setScreen(() -> new WardrobeScreen(null));
+        context.waitTicks(20);
+        context.takeScreenshot("wardrobe-1280x720-gui2");
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("social-1280x720-gui2");
+        // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
+        context.setScreen(() -> new MapleMenuScreen(null).withModule("fps"));
+        context.waitTicks(8);
+        context.runOnClient(mc -> check("the FPS format dropdown opens", ((MapleMenuScreen) mc.screen).openChoiceForTest("format")));
+        context.waitTicks(8);
+        context.takeScreenshot("dropdown-fps-format-1280x720-gui2");
+        context.setScreen(() -> new dev.mapleclient.client.ColorPickerScreen(new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.client.mod.PvpHooks.CROSSHAIR),
+            "Colour", "#E25303", "#FFFFFF", hex -> { }));
+        context.waitTicks(8);
+        context.takeScreenshot("color-picker-1280x720-gui2");
+        context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, new dev.mapleclient.core.hud.KeystrokesMod()));
+        context.waitTicks(8);
+        context.takeScreenshot("keystrokes-settings-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
+        });
+    }
+
+    /** The field of view the game's renderer computes for the main camera, or -1 when it cannot be asked. */
+    private static float gameFov(net.minecraft.client.Minecraft mc) {
+        try {
+            for (var m : net.minecraft.client.renderer.GameRenderer.class.getDeclaredMethods()) {
+                if (!m.getName().equals("getFov") || m.getParameterCount() != 3) continue;
+                m.setAccessible(true);
+                return (Float) m.invoke(mc.gameRenderer, mc.gameRenderer.getMainCamera(), 0f, true);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { System.out.println("[maple-pvp] getFov could not be called: " + e); }
+        return -1f;
+    }
+
+    /** Draws the new widgets and the four crosshair shapes with the real renderer. */
+    private static final class PvpPreview extends Screen {
+        PvpPreview() { super(net.minecraft.network.chat.Component.literal("pvp")); }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fill(0, 0, width, height, 0xFF3B7A3B);
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var canvas = dev.mapleclient.client.render.McCanvas.of(g);
+            int y = 10;
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) {
+                var e = (dev.mapleclient.core.hud.HudElement) dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow();
+                e.render(canvas, 10, y, 0f, ctx);
+                y += e.height() + 8;
+            }
+            var cfg = ctx.config();
+            var settings = dev.mapleclient.client.mod.PvpHooks.CROSSHAIR.settings();
+            String[] styles = {dev.mapleclient.core.pvp.CrosshairMod.CROSS, dev.mapleclient.core.pvp.CrosshairMod.DOT, dev.mapleclient.core.pvp.CrosshairMod.CIRCLE, dev.mapleclient.core.pvp.CrosshairMod.CROSS_DOT};
+            for (int i = 0; i < styles.length; i++) {
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), styles[i]);
+                int cx = width / 2 - 90 + i * 60, cy = height / 2;
+                dev.mapleclient.core.pvp.CrosshairMod.draw(canvas, cx, cy, cfg);
+                g.drawCenteredString(font, styles[i], cx, cy + 22, 0xFFFFFFFF);
+            }
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), dev.mapleclient.core.pvp.CrosshairMod.NATIVE);
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "color"), "#FF3B3B");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "scale"), "200");
+            dev.mapleclient.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2);
+            g.drawCenteredString(font, "Native, red, 200%", width / 2 + 150, height / 2 + 22, 0xFFFFFFFF);
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, "crosshair", settings);
+        }
+    }
+
+    /** Phase 2 integration checks on the real 1.21.11 game: Core input events, ModContext and the Core HUD model. */
+    private static void verifyArchitecture(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            check("ModContext reports a GUI size", ctx.screenWidth() > 0 && ctx.screenHeight() > 0);
+            check("ModContext reports fps", ctx.fps() >= 0);
+            check("ModContext measures text", ctx.text().width("FPS: 000", dev.mapleclient.core.text.TextStyle.BODY) > 0);
+            check("no world: not in world and no ping", !ctx.inWorld() && ctx.pingMillis() == -1);
+            var input = dev.mapleclient.client.render.McInput.INSTANCE;
+            check("input polling: nothing held", !input.isKeyDown(Keys.SPACE) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.LEFT)
+                && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.RIGHT) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.MIDDLE) && input.modifiers() == 0);
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            fps.setPosition(cfg, 100, 60, ctx.screenWidth(), ctx.screenHeight());
+            dev.mapleclient.core.hud.HudLayout.remove(fps, cfg);
+            check("removed widget leaves the active list", !dev.mapleclient.core.hud.HudLayout.isActive(fps, cfg)
+                && dev.mapleclient.core.hud.HudLayout.removed(dev.mapleclient.core.hud.HudElementRegistry.all(), cfg).contains(fps));
+            dev.mapleclient.core.hud.HudLayout.restore(fps, cfg);
+            check("restored widget is back where it was", dev.mapleclient.core.hud.HudLayout.isActive(fps, cfg)
+                && fps.x(cfg, ctx.screenWidth()) == 100 && fps.y(cfg, ctx.screenHeight()) == 60);
+            var drag = new dev.mapleclient.core.hud.HudDrag();
+            drag.begin(fps, cfg, ctx.screenWidth(), ctx.screenHeight(), 105, 63);
+            drag.update(cfg, ctx.screenWidth(), ctx.screenHeight(), 205, 93);
+            drag.end();
+            check("dragging moves and persists the widget", fps.x(cfg, ctx.screenWidth()) == 200 && fps.y(cfg, ctx.screenHeight()) == 90);
+            dev.mapleclient.core.hud.HudLayout.resetPosition(fps, cfg, ctx.screenWidth(), ctx.screenHeight());
+        });
+        // Real key events through a Maple screen must reach the Core input model.
+        final int[] pressed = {0};
+        final dev.mapleclient.core.input.InputAdapter counter = new dev.mapleclient.core.input.InputAdapter() {
+            @Override public void onKeyPressed(int key, int modifiers) { if (key == Keys.DOWN) pressed[0]++; }
+        };
+        context.runOnClient(mc -> dev.mapleclient.client.render.McInput.INSTANCE.events().addListener(counter));
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(10);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            dev.mapleclient.client.render.McInput.INSTANCE.events().removeListener(counter);
+            check("a real key press reaches the Core input listeners", pressed[0] >= 1);
+        });
+    }
+
+    /**
+     * Logs the real method signatures of the 1.21.11 classes the Maple glyph hooks into, as "[maple-dump]" lines. The hooks are written
+     * against these names; this keeps them checkable on every run instead of guessed.
+     */
+    private static void dumpSignatures(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            String[] names = {"net.minecraft.client.gui.components.PlayerTabOverlay", "net.minecraft.client.renderer.entity.EntityRenderer",
+                "net.minecraft.client.renderer.entity.player.AvatarRenderer", "net.minecraft.client.renderer.entity.player.PlayerRenderer",
+                "net.minecraft.client.renderer.entity.LivingEntityRenderer", "net.minecraft.client.renderer.entity.state.EntityRenderState",
+                "net.minecraft.client.renderer.entity.state.AvatarRenderState", "net.minecraft.client.renderer.entity.state.PlayerRenderState",
+                "net.minecraft.client.multiplayer.PlayerInfo", "com.mojang.authlib.GameProfile", "net.minecraft.client.player.RemotePlayer",
+                "net.minecraft.client.multiplayer.ClientLevel"};
+            for (String n : names) {
+                try {
+                    Class<?> c = Class.forName(n);
+                    System.out.println("[maple-dump] class " + n + " extends " + c.getSuperclass().getName());
+                    for (var f : c.getDeclaredFields()) if (n.contains("State")) System.out.println("[maple-dump]   field " + f.getType().getName() + " " + f.getName());
+                    for (var ctor : c.getDeclaredConstructors()) System.out.println("[maple-dump]   ctor " + java.util.Arrays.toString(ctor.getParameterTypes()));
+                    for (var me : c.getDeclaredMethods()) {
+                        String name = me.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (name.contains("name") || name.equals("id") || name.contains("profile") || name.contains("addentity") || name.contains("addplayer") || name.contains("display") || name.contains("extract") || name.contains("tag") || name.contains("render") && n.endsWith("TabOverlay"))
+                            System.out.println("[maple-dump]   method " + me.getReturnType().getName() + " " + me.getName() + java.util.Arrays.toString(me.getParameterTypes()));
+                    }
+                } catch (Throwable t) { System.out.println("[maple-dump] missing " + n + " (" + t.getClass().getSimpleName() + ")"); }
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T onEditor(ClientGameTestContext context, java.util.function.Function<HudEditorScreen, T> fn) {
+        Object[] out = new Object[1];
+        context.runOnClient(mc -> out[0] = fn.apply((HudEditorScreen) mc.screen));
+        return (T) out[0];
+    }
+
+    /** Moves the real cursor to a GUI-unit point and presses a real mouse button there (0 = left, 1 = right). */
+    private static void clickGui(ClientGameTestContext context, int[] gui, int button) {
+        moveGui(context, gui);
+        context.getInput().pressMouse(button);
+        context.waitTick();
+    }
+
+    private static void moveGui(ClientGameTestContext context, int[] gui) {
+        double[] px = new double[2];
+        context.runOnClient(mc -> { double scale = mc.getWindow().getGuiScale(); px[0] = gui[0] * scale; px[1] = gui[1] * scale; });
+        context.getInput().setCursorPos(px[0], px[1]);
+        context.waitTick();
+    }
+
+    private static boolean hideGui(ClientGameTestContext context) {
+        boolean[] out = new boolean[1];
+        context.runOnClient(mc -> out[0] = mc.options.hideGui);
+        return out[0];
+    }
+
+    /**
+     * Redesign checks on the real game, driven with real mouse and keyboard input: the editor hides the vanilla HUD, the right-click menu
+     * disables, enables and removes a widget, the Widgets list restores it where it was, Customize changes and resets options, dragging
+     * moves and persists, Mods opens the Click GUI and Esc returns to the same editor, and Done restores the vanilla HUD.
+     */
+    private static void verifyHudEditor(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("FPS format defaults to the Maple style (FPS : 144)", dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", ((dev.mapleclient.core.module.MapleMod) fps).settings(), "format").equals("Maple"));
+            for (var e : dev.mapleclient.core.hud.HudElementRegistry.all()) dev.mapleclient.core.hud.HudLayout.restore(e, cfg);
+            fps.setPosition(cfg, 520, 200, ctx.screenWidth(), ctx.screenHeight());
+        });
+        boolean hiddenBefore = hideGui(context);
+        context.setScreen(screens.get("hud-editor-fps"));
+        context.waitTicks(15);
+        check("the editor hides the vanilla HUD", hideGui(context));
+        context.takeScreenshot("hud-editor-fps-1280x720-gui2");
+        context.getInput().pressKey(Keys.RIGHT);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("arrow keys nudge the selected widget by one unit", fps.x(ctx.config(), ctx.screenWidth()) == 521 && fps.y(ctx.config(), ctx.screenHeight()) == 201);
+            fps.setPosition(ctx.config(), 520, 200, ctx.screenWidth(), ctx.screenHeight());
+        });
+
+        // Right-click -> compact menu.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        context.waitTicks(3);
+        check("right-click opens the context menu", onEditor(context, HudEditorScreen::openPopup).equals("MENU"));
+        check("the menu offers Disable, Remove and Customize", onEditor(context, HudEditorScreen::menuLabels).equals(java.util.List.of("Disable widget", "Remove widget", "Customize")));
+        context.takeScreenshot("hud-editor-context-menu-1280x720-gui2");
+
+        // Disable: stays configured and in the layout, off the HUD.
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Disable switches the widget off but keeps it in the layout", dev.mapleclient.core.hud.HudLayout.isDisabled(fps, cfg) && !dev.mapleclient.core.hud.HudLayout.isActive(fps, cfg));
+        });
+        context.takeScreenshot("hud-editor-disabled-1280x720-gui2");
+
+        // Enable it again from the same menu.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        check("a disabled widget offers Enable", onEditor(context, HudEditorScreen::menuLabels).get(0).equals("Enable widget"));
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            check("Enable puts it back on the HUD", dev.mapleclient.core.hud.HudLayout.isActive(dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow(), cfg));
+        });
+
+        // Remove: leaves the layout.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(1)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Remove takes the widget out of the layout", dev.mapleclient.core.hud.HudLayout.isRemoved(fps, cfg) && !dev.mapleclient.core.hud.HudLayout.isPresent(fps, cfg));
+        });
+        context.takeScreenshot("hud-editor-removed-1280x720-gui2");
+
+        // Restore from the Widgets list, back where it was.
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(1)), 0);
+        context.waitTicks(3);
+        check("Widgets opens the list", onEditor(context, HudEditorScreen::openPopup).equals("LIST"));
+        context.takeScreenshot("hud-editor-widgets-list-1280x720-gui2");
+        int fpsIndex = dev.mapleclient.core.hud.HudElementRegistry.all().indexOf(dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow());
+        clickGui(context, onEditor(context, e -> e.listChipCentre(fpsIndex)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("the list restores a removed widget where it was", dev.mapleclient.core.hud.HudLayout.isActive(fps, ctx.config())
+                && fps.x(ctx.config(), ctx.screenWidth()) == 520 && fps.y(ctx.config(), ctx.screenHeight()) == 200);
+        });
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
+        check("Esc closes the list before leaving the editor", onEditor(context, HudEditorScreen::openPopup).equals("NONE"));
+
+        // Customize: popover with the widget's options; change, then reset with a real click.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(2)), 0);
+        context.waitTicks(3);
+        check("Customize opens the options popover", onEditor(context, HudEditorScreen::openPopup).equals("CUSTOMIZE"));
+        context.takeScreenshot("hud-editor-customize-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var fps = (dev.mapleclient.core.module.MapleMod) dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            for (var st : fps.settings()) {
+                String v = switch (st.key()) { case "color" -> "#E25303"; case "labelcolor" -> "#5AA9FF"; case "background" -> "true"; case "bgcolor" -> "#14284B"; case "opacity" -> "55"; case "scale" -> "130"; default -> st.defaultValue(); };
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "fps", st, v);
+            }
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("hud-editor-customize-styled-1280x720-gui2");
+        clickGui(context, onEditor(context, e -> e.customizeChipCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var fps = (dev.mapleclient.core.module.MapleMod) dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Reset options restores the defaults", dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "color").equals("#FFFFFF")
+                && dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "opacity").equals("80")
+                && dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("100"));
+        });
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
+
+        // Drag with the left button: moves and persists.
+        int[] from = onEditor(context, e -> e.widgetCentre("fps"));
+        moveGui(context, from);
+        context.getInput().holdMouse(0);
+        context.waitTick();
+        moveGui(context, new int[] {from[0] + 90, from[1] + 50});
+        context.waitTicks(2);
+        context.takeScreenshot("hud-editor-dragging-1280x720-gui2");
+        context.getInput().releaseMouse(0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("left-drag moves the widget and keeps the new position", fps.x(ctx.config(), ctx.screenWidth()) >= 560 && fps.y(ctx.config(), ctx.screenHeight()) >= 240);
+            System.out.println("[maple-pvp] menu background blurriness option = " + mc.options.menuBackgroundBlurriness().get());
+        });
+
+        // Mods opens the Click GUI; Esc comes back to the very same editor with its state.
+        HudEditorScreen[] editor = new HudEditorScreen[1];
+        context.runOnClient(mc -> editor[0] = (HudEditorScreen) mc.screen);
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(0)), 0);
+        context.waitTicks(10);
+        context.runOnClient(mc -> check("the floating Mods button opens the Click GUI", mc.screen instanceof MapleMenuScreen));
+        context.takeScreenshot("hud-editor-to-mods-1280x720-gui2");
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(10);
+        context.runOnClient(mc -> check("closing Mods returns to the same editor, vanilla HUD still hidden", mc.screen == editor[0] && mc.options.hideGui));
+
+        // Done leaves the editor and brings the vanilla HUD back.
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(2)), 0);
+        context.waitTicks(5);
+        check("leaving the editor restores the vanilla HUD", hideGui(context) == hiddenBefore);
+        context.runOnClient(mc -> {
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            dev.mapleclient.core.hud.HudLayout.resetPosition(dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow(), ctx.config(), ctx.screenWidth(), ctx.screenHeight());
+        });
+        context.setScreen(screens.get("hud-editor"));
+        context.waitTicks(10);
+        context.takeScreenshot("hud-editor-1280x720-gui2");
+    }
+
+    /**
+     * Appearance page on the real game: opened from the Click GUI, every option changes the live theme (checked on the values the menus read),
+     * the page is photographed in the default look and with a different theme, accent, text colour and font, and Reset appearance restores the defaults.
+     */
+    private static void verifyAppearance(ClientGameTestContext context) {
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings()));
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(10);
+        context.runOnClient(mc -> ((MapleMenuScreen) mc.screen).showAppearance());
+        context.waitTicks(5);
+        context.takeScreenshot("appearance-default-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var all = dev.mapleclient.core.theme.Appearance.settings();
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "theme"), "Midnight");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "accent"), "Ocean");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "textcolor"), "Warm");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "font"), "Minecraft");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "menuopacity"), "60");
+        });
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var t = dev.mapleclient.core.theme.MapleTheme.current(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config());
+            check("the Appearance choices reach the live theme", t.accent == 0xFF2E8BE6 && t.text == 0xFFFFF0E3 && (t.panel >>> 24) == Math.round(255 * 0.6f));
+            check("the font choice reaches the menus", dev.mapleclient.client.ui.Look.MINECRAFT_FONT);
+        });
+        context.takeScreenshot("appearance-midnight-ocean-1280x720-gui2");
+        // The first screen a player sees must follow the theme and accent too, and the colour icons sit on the menu.
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null).withModule("fps"));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-fps-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null).withModule("fps"));
+        context.waitTicks(5);
+        context.runOnClient(mc -> mc.setScreen(new ValueEntryScreen(mc.screen, "Corner radius", "6", "6", 0, 14, "px", v -> { })));   // opened over the live, initialised screen like in the game
+        context.waitTicks(10);
+        context.takeScreenshot("value-entry-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(3);
+        context.runOnClient(mc -> ((MapleMenuScreen) mc.screen).showAppearance());
+        context.waitTicks(3);
+        // Glass: translucent panels with a sheen and a rim; blur is the game's own and follows the vanilla blur option.
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings());
+            var all = dev.mapleclient.core.theme.Appearance.settings();
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "theme"), "Glass");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "menuopacity"), "60");
+        });
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            check("the Glass theme is live", dev.mapleclient.core.theme.MapleTheme.current(cfg).glass && dev.mapleclient.client.ui.Look.GLASS);
+            check("Glass blurs behind menus by default", dev.mapleclient.core.theme.Appearance.blurMenus(cfg));
+        });
+        context.takeScreenshot("appearance-glass-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-glass-1280x720-gui2");
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-glass-1280x720-gui2");
+        context.setScreen(() -> null);
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings()));
+    }
+
+    private static final java.util.UUID VERIFIED_ID = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+    private static final java.util.UUID PLAIN_ID = java.util.UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+
+    /** A plain screen that draws name components the way the tab list does, to photograph the real hooked output. */
+    private static final class NameRows extends Screen {
+        private final java.util.List<net.minecraft.network.chat.Component> rows;
+        NameRows(java.util.List<net.minecraft.network.chat.Component> rows) { super(net.minecraft.network.chat.Component.literal("names")); this.rows = rows; }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fill(0, 0, width, height, 0xFF3B7A3B);
+            int w = 140, x = (width - w) / 2, y = height / 2 - rows.size() * 5 - 4;
+            g.fill(x - 4, y - 4, x + w + 4, y + rows.size() * 10 + 2, 0x80000000);
+            for (int i = 0; i < rows.size(); i++) g.drawString(font, rows.get(i), x, y + i * 10, 0xFFFFFFFF);
+        }
+    }
+
+    /**
+     * Maple glyph checks on the real game. The verified-identity source is a test double installed only here: this client has no real
+     * source yet, so with nothing installed nobody is verified (also checked). Tab list: the real PlayerTabOverlay#getNameForDisplay runs
+     * through the mixin for crafted PlayerInfo entries (it needs a world for team lookups). Name tag: the real EntityRenderer#getNameTag runs for real remote players in a world.
+     */
+    private static void verifyMapleGlyph(ClientGameTestContext context) {
+        String glyph = dev.mapleclient.client.glyph.MapleGlyph.CHARACTER;
+
+        // Part A, no world needed: the two hooks are really applied to the game's classes, and the decoration itself behaves.
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.identity.MapleIdentity.setProvider(null);
+            check("the tab list hook is applied to PlayerTabOverlay", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay"));
+            check("the name tag hook is applied to EntityRenderer", hasHook("net.minecraft.client.renderer.entity.EntityRenderer"));
+            var name = net.minecraft.network.chat.Component.literal("Maple_Verified");
+            check("no glyph while nobody is verified", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals("Maple_Verified"));
+            dev.mapleclient.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
+            check("a verified player's name is prefixed with the glyph", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals(glyph + " Maple_Verified"));
+            check("an unverified player's name is untouched", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, PLAIN_ID).getString().equals("Maple_Verified"));
+            // The leaf is part of the client: no setting turns it off, and the Nametag module starts on with your own name shown.
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            check("no Appearance option can switch the Maple leaf off", dev.mapleclient.core.theme.Appearance.settings().stream().noneMatch(o -> o.key().equals("nametagicon")));
+            check("the Nametag module is on by default", dev.mapleclient.client.mod.PvpHooks.NAMETAG.enabled(cfg));
+            check("your own nametag is on by default", dev.mapleclient.client.mod.PvpHooks.showOwnNametag());
+            check("the Nametag module is in the module list", java.util.Arrays.stream(dev.mapleclient.client.mod.PvpHooks.modules()).anyMatch(m -> m.id().equals("nametag")));
+            check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
+            check("the cosmetic layer hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$attachCosmeticLayer"));
+            check("the cosmetic extract hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$extractCosmeticState"));
+            check("AvatarRenderState implements MapleAvatarRenderStateAccess",
+                dev.mapleclient.client.cosmetics.MapleAvatarRenderStateAccess.class.isAssignableFrom(
+                    net.minecraft.client.renderer.entity.state.AvatarRenderState.class));
+            check("the armour hit-tint hooks are applied", hasHook("net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "maple$armorBegin") && hasHook("net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer", "maple$armorOverlay"));
+            var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
+        });
+        context.setScreen(() -> new NameRows(java.util.List.of(
+            dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Maple_Verified"), VERIFIED_ID),
+            dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Plain_Player"), PLAIN_ID),
+            dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Cracked_Player"),
+                java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8))))));
+        context.waitTicks(10);
+        context.takeScreenshot("tab-names-glyph-preview-1280x720-gui2");
+        context.runOnClient(mc -> dev.mapleclient.core.identity.MapleIdentity.setProvider(null));
+
+        // Part B, needs a world: the real hooked methods. Always restore client options and guarantee clean integrated server shutdown.
+        int[] prevRenderDist = new int[1];
+        int[] prevSimDist = new int[1];
+        int[] prevFpsLimit = new int[1];
+        context.runOnClient(mc -> {
+            prevRenderDist[0] = mc.options.renderDistance().get();
+            prevSimDist[0] = mc.options.simulationDistance().get();
+            prevFpsLimit[0] = mc.options.framerateLimit().get();
+            mc.options.renderDistance().set(2);
+            mc.options.simulationDistance().set(5);
+            if (prevFpsLimit[0] < 60) mc.options.framerateLimit().set(60);
+        });
+        if (!Boolean.getBoolean("maple.worldTests")) {
+            System.out.println("[maple-world] SKIPPED: in-world checks are opt-in (-Dmaple.worldTests=true); tab list and name tag were not exercised in a world");
+            context.runOnClient(mc -> {
+                mc.options.renderDistance().set(prevRenderDist[0]);
+                mc.options.simulationDistance().set(prevSimDist[0]);
+                mc.options.framerateLimit().set(prevFpsLimit[0]);
+            });
+            return;
+        }
+        registerHurtHook();
+        registerServerLifecycleHook();
+        Throwable failure = null;
+        net.minecraft.server.MinecraftServer[] worldServer = new net.minecraft.server.MinecraftServer[1];
+        try (var world = context.worldBuilder().create()) {
+            context.waitTicks(60);
+            context.runOnClient(mc -> {
+                worldServer[0] = mc.getSingleplayerServer();
+                dev.mapleclient.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
+            });
+            context.setScreen(() -> {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                var tab = new net.minecraft.client.gui.components.PlayerTabOverlay(mc, mc.gui);
+                var verified = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(VERIFIED_ID, "Maple_Verified"), false));
+                var plain = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(PLAIN_ID, "Plain_Player"), false));
+                var offline = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(
+                    new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "Cracked_Player"), false));
+                check("the real tab list shows the glyph for a verified player", verified.getString().contains(glyph) && verified.getString().endsWith("Maple_Verified"));
+                check("the real tab list leaves an unverified player alone", plain.getString().equals("Plain_Player"));
+                check("the real tab list never decorates an offline-mode player", offline.getString().equals("Cracked_Player"));
+                return new NameRows(java.util.List.of(verified, plain, offline));
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("tab-names-glyph-1280x720-gui2");
+            context.setScreen(() -> null);
+            context.waitTicks(10);
+            context.takeScreenshot("world-hud-1280x720-gui2");
+            context.setScreen(() -> new HudEditorScreen(null, "fps"));
+            context.waitTicks(10);
+            context.takeScreenshot("world-hud-editor-1280x720-gui2");
+            clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+            context.waitTicks(3);
+            context.takeScreenshot("world-hud-editor-menu-1280x720-gui2");
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.setScreen(() -> null);
+            context.waitTicks(5);
+            context.runOnClient(mc -> {
+                spawnRemote(mc, VERIFIED_ID, "Maple_Verified", -0.9);
+                spawnRemote(mc, PLAIN_ID, "Plain_Player", 0.9);
+            });
+            context.waitTicks(20);
+            context.runOnClient(mc -> {
+                for (var p : mc.level.players()) {
+                    if (p == mc.player) continue;
+                    String tag = nameTagOf(mc, p);
+                    System.out.println("[maple-nametag] " + p.getName().getString() + " -> '" + tag + "'");
+                    if (p.getUUID().equals(VERIFIED_ID)) check("a verified player's name tag carries the glyph", tag.contains(glyph));
+                    else check("an unverified player's name tag is untouched", !tag.contains(glyph));
+                }
+            });
+            context.takeScreenshot("world-nametags-1280x720-gui2");
+            // Hit Color on worn armour and the Hitboxes display, in a real world, on two remote players in diamond armour that are held in the "just hit" state.
+            context.runOnClient(mc -> {
+                var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+                for (var p : mc.level.players()) {
+                    if (p == mc.player) continue;
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                }
+                FORCE_HURT = true;
+                var hit = dev.mapleclient.core.module.ModRegistry.find("hit_color").orElseThrow();
+                dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "color"), "#2E8BE6");
+                hit.setEnabled(cfg, true);
+                dev.mapleclient.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(cfg, true);
+            });
+            context.waitTicks(15);
+            context.runOnClient(mc -> check("Hitboxes turns the game's hitbox display on inside a world", Boolean.TRUE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc))));
+            context.takeScreenshot("world-hit-tint-armor-on-hitboxes-1280x720-gui2");
+            context.runOnClient(mc -> dev.mapleclient.core.module.ModRegistry.find("hit_color").orElseThrow().setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false));
+            context.waitTicks(10);
+            context.takeScreenshot("world-hit-tint-armor-off-1280x720-gui2");
+            context.runOnClient(mc -> {
+                FORCE_HURT = false;
+                dev.mapleclient.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false);
+            });
+            verifyWorldCosmeticRendering(context);
+            context.setScreen(() -> null);
+            context.waitTicks(2);
+        } catch (RuntimeException | Error t) {
+            failure = t;
+            throw t;
+        } finally {
+            FORCE_HURT = false;
+            context.runOnClient(mc -> {
+                dev.mapleclient.core.identity.MaplePlatformState.clear();
+                dev.mapleclient.client.cosmetics.MapleCosmeticManager.clear();
+                dev.mapleclient.core.identity.MapleIdentity.setProvider(null);
+                mc.options.renderDistance().set(prevRenderDist[0]);
+                mc.options.simulationDistance().set(prevSimDist[0]);
+                mc.options.framerateLimit().set(prevFpsLimit[0]);
+            });
+            try {
+                ensureServerStopped(context, worldServer[0]);
+            } catch (RuntimeException | Error shutdownErr) {
+                if (failure != null) {
+                    failure.addSuppressed(shutdownErr);
+                } else {
+                    throw shutdownErr;
+                }
+            }
+        }
+    }
+
+    /** Verifies non-blocking .bbmodel download, parsing, GPU texture upload, local & remote rendering across player models, swap/unequip/sign-out cleanup, and lookup overhead inside a live world. */
+    private static void verifyWorldCosmeticRendering(ClientGameTestContext context) {
+        try {
+            byte[] pngBytes = new byte[] {
+                (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+                0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02,
+                0x08, 0x02, 0x00, 0x00, 0x00, (byte) 0xFD, (byte) 0xD4, (byte) 0x9A, 0x73, 0x00, 0x00, 0x00,
+                0x10, 0x49, 0x44, 0x41, 0x54, 0x78, (byte) 0x9C, 0x63, (byte) 0xF8, 0x3A, (byte) 0x8F, 0x1B,
+                (byte) 0x88, 0x18, 0x20, 0x14, 0x00, 0x30, (byte) 0xFE, 0x06, 0x79, (byte) 0x89, (byte) 0xE7, (byte) 0xBC,
+                (byte) 0xB6, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, (byte) 0xAE, 0x42, 0x60,
+                (byte) 0x82
+            };
+            String embeddedTex = java.util.Base64.getEncoder().encodeToString(pngBytes);
+            String crownJson = "{\"name\":\"CI Test Crown\",\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"elements\":[{\"uuid\":\"crown1\",\"from\":[-4,32,-4],\"to\":[4,35,4],\"origin\":[0,24,0],\"uv_offset\":[0,0]}],"
+                + "\"outliner\":[{\"name\":\"head\",\"origin\":[0,24,0],\"children\":[\"crown1\"]}],"
+                + "\"textures\":[{\"source\":\"data:image/png;base64," + embeddedTex + "\"}]}";
+            String wingsJson = "{\"name\":\"CI Test Wings\",\"resolution\":{\"width\":16,\"height\":16},"
+                + "\"elements\":["
+                + "{\"uuid\":\"lw1\",\"from\":[1,14,2],\"to\":[9,22,3],\"origin\":[1,20,2],\"rotation\":[0,18,0],\"uv_offset\":[0,0]},"
+                + "{\"uuid\":\"rw1\",\"from\":[-9,14,2],\"to\":[-1,22,3],\"origin\":[-1,20,2],\"rotation\":[0,-18,0],\"uv_offset\":[0,0]}"
+                + "],"
+                + "\"outliner\":["
+                + "{\"name\":\"left_wing\",\"origin\":[1,20,2],\"children\":[\"lw1\"]},"
+                + "{\"name\":\"right_wing\",\"origin\":[-1,20,2],\"children\":[\"rw1\"]}"
+                + "],"
+                + "\"textures\":[{\"source\":\"data:image/png;base64," + embeddedTex + "\"}]}";
+
+            byte[] crownBytes = crownJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            byte[] wingsBytes = wingsJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            String crownSha = sha256Hex(crownBytes);
+            String wingsSha = sha256Hex(wingsBytes);
+
+            com.sun.net.httpserver.HttpServer srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+            srv.createContext("/ci-crown.bbmodel", ex -> {
+                ex.getResponseHeaders().set("Content-Type", "application/json");
+                ex.getResponseHeaders().set("X-Maple-Asset-Sha256", crownSha);
+                ex.sendResponseHeaders(200, crownBytes.length);
+                try (java.io.OutputStream os = ex.getResponseBody()) { os.write(crownBytes); }
+            });
+            srv.createContext("/ci-wings.bbmodel", ex -> {
+                ex.getResponseHeaders().set("Content-Type", "application/json");
+                ex.getResponseHeaders().set("X-Maple-Asset-Sha256", wingsSha);
+                ex.sendResponseHeaders(200, wingsBytes.length);
+                try (java.io.OutputStream os = ex.getResponseBody()) { os.write(wingsBytes); }
+            });
+            srv.start();
+            net.minecraft.client.CameraType[] prevCamera = new net.minecraft.client.CameraType[1];
+            try {
+                String baseUrl = "http://127.0.0.1:" + srv.getAddress().getPort();
+                var crownItem = new dev.mapleclient.core.identity.MaplePlatformState.Cosmetic(
+                    "ci-crown", "hats", "CI Test Crown", null, "bbmodel", "v1", baseUrl + "/ci-crown.bbmodel", crownSha, null
+                );
+                var wingsItem = new dev.mapleclient.core.identity.MaplePlatformState.Cosmetic(
+                    "ci-wings", "wings", "CI Test Wings", null, "bbmodel", "v1", baseUrl + "/ci-wings.bbmodel", wingsSha, null
+                );
+
+                context.runOnClient(mc -> {
+                    // Verify MapleCosmeticLayer is attached to BOTH classic and slim AvatarRenderers.
+                    int attachedCount = countCosmeticLayerRenderers(mc);
+                    check("MapleCosmeticLayer attaches to all classic and slim AvatarRenderers (found " + attachedCount + ")",
+                        attachedCount >= 2);
+                    check("local player's active AvatarRenderer has MapleCosmeticLayer attached",
+                        hasCosmeticLayerOnRenderer(mc.getEntityRenderDispatcher().getRenderer(mc.player)));
+
+                    try {
+                        var cfgMethod = dev.mapleclient.client.cosmetics.MapleCosmeticManager.class.getDeclaredMethod(
+                            "configureForTesting",
+                            java.nio.file.Path.class,
+                            Class.forName("dev.mapleclient.client.cosmetics.MapleCosmeticManager$TextureBackend"),
+                            boolean.class
+                        );
+                        cfgMethod.setAccessible(true);
+                        cfgMethod.invoke(null, mc.gameDirectory.toPath().resolve("maple/cache/cosmetics"), null, true);
+                    } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+
+                    prevCamera[0] = mc.options.getCameraType();
+                    mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+
+                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(crownItem)
+                        )
+                    ));
+                    dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
+                        true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(crownItem),
+                        "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
+                        java.util.List.of(), "2026-12-12T00:00:00Z"
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                });
+                awaitCondition(context, 200, "initial 3D cosmetic downloads & uploads", mc ->
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty()
+                        && !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+                context.waitTicks(2);
+                context.runOnClient(mc -> {
+                    var localResolved = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    var remoteResolved = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    check("local verified player receives 3D cosmetic in world", !localResolved.isEmpty());
+                    check("remote verified player receives 3D cosmetic in world", !remoteResolved.isEmpty());
+                    check("unverified player receives zero 3D cosmetics in world",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(PLAIN_ID).isEmpty());
+                });
+                context.takeScreenshot("world-cosmetics-crown-1280x720-gui2");
+
+                // Swap local player from crown -> wings live while game is running, keeping remote on crown.
+                context.runOnClient(mc -> {
+                    dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
+                        true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(wingsItem),
+                        "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
+                        java.util.List.of(), "2026-12-12T00:00:01Z"
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                });
+                awaitCondition(context, 200, "live cosmetic swap to wings", mc -> {
+                    var sw = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    return dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && sw.size() == 1 && "ci-wings".equals(sw.get(0).id());
+                });
+                context.waitTicks(2);
+                context.runOnClient(mc -> {
+                    var localSwapped = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    check("local player swapped to wings live in world",
+                        localSwapped.size() == 1 && "ci-wings".equals(localSwapped.get(0).id()));
+                    check("remote player retains crown while local swapped",
+                        !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+
+                    // Verify non-blocking per-frame cosmetic lookup stays sub-millisecond across 1,000 calls.
+                    long t0 = System.nanoTime();
+                    for (int i = 0; i < 1000; i++) {
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    }
+                    long elapsedUs = (System.nanoTime() - t0) / 1_000L;
+                    System.out.println("[maple-perf] cosmetic-lookup 2000_calls=" + elapsedUs + "us");
+                    check("cosmetic render-path lookup stays fast and non-blocking", elapsedUs < 200_000L);
+                });
+                context.takeScreenshot("world-cosmetics-wings-local-1280x720-gui2");
+
+                // Swap remote to wings as well -> stale crown texture must be evicted automatically (cached == 1).
+                context.runOnClient(mc -> {
+                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(wingsItem)
+                        )
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                    check("unreferenced crown texture was evicted after swap",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 1);
+
+                    // Unequip all cosmetics on both local and remote -> zero cached textures remain while still running.
+                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of()
+                        )
+                    ));
+                    dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
+                        true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(),
+                        "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
+                        java.util.List.of(), "2026-12-12T00:00:02Z"
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                    check("unequipping all cosmetics drops all cached GPU textures",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 0);
+                    check("local player has zero cosmetics after unequip",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty());
+                    check("remote player has zero cosmetics after unequip",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+
+                    // Re-equip and verify logout cleanup wipes state + GPU cache cleanly.
+                    dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
+                        true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(crownItem),
+                        "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
+                        java.util.List.of(), "2026-12-12T00:00:03Z"
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                });
+                awaitCondition(context, 200, "re-equipped cosmetic resolution before logout", mc ->
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() >= 1);
+                context.runOnClient(mc -> {
+                    check("re-equipped cosmetic resolves before logout",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() >= 1);
+                    dev.mapleclient.core.identity.MaplePlatformState.clear();
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                    check("signed-out state clears 3D cosmetics cleanly for local & remote",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty()
+                            && dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty()
+                            && dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 0);
+                });
+            } finally {
+                context.runOnClient(mc -> {
+                    dev.mapleclient.core.identity.MaplePlatformState.clear();
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.clear();
+                    if (prevCamera[0] != null) {
+                        mc.options.setCameraType(prevCamera[0]);
+                    }
+                });
+                awaitCondition(context, 100, "background cosmetic loader tasks to finish", mc ->
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0);
+                srv.stop(0);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("In-world cosmetic verification failed", e);
+        }
+    }
+
+    private static void awaitCondition(ClientGameTestContext context, int maxTicks, String description, java.util.function.Predicate<net.minecraft.client.Minecraft> predicate) {
+        for (int i = 0; i < maxTicks; i++) {
+            boolean[] met = new boolean[1];
+            context.runOnClient(mc -> met[0] = predicate.test(mc));
+            if (met[0]) return;
+            context.waitTick();
+        }
+        throw new IllegalStateException("Timed out after " + maxTicks + " ticks waiting for: " + description);
+    }
+
+    private static final java.util.Set<net.minecraft.server.MinecraftServer> ACTIVE_SERVERS =
+        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+    private static volatile boolean serverLifecycleHooked;
+
+    private static void registerServerLifecycleHook() {
+        if (serverLifecycleHooked) return;
+        serverLifecycleHooked = true;
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTING.register(ACTIVE_SERVERS::add);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(ACTIVE_SERVERS::remove);
+    }
+
+    private static java.util.List<net.minecraft.server.MinecraftServer> trackedServers(
+            net.minecraft.client.Minecraft mc,
+            net.minecraft.server.MinecraftServer capturedServer) {
+        java.util.List<net.minecraft.server.MinecraftServer> servers = new java.util.ArrayList<>();
+        if (capturedServer != null) servers.add(capturedServer);
+        var current = mc.getSingleplayerServer();
+        if (current != null && !servers.contains(current)) servers.add(current);
+        synchronized (ACTIVE_SERVERS) {
+            for (var s : ACTIVE_SERVERS) {
+                if (s != null && !servers.contains(s)) servers.add(s);
+            }
+        }
+        return servers;
+    }
+
+    private static void ensureServerStopped(ClientGameTestContext context, net.minecraft.server.MinecraftServer capturedServer) {
+        for (int tick = 0; tick < 600; tick++) {
+            boolean[] active = new boolean[1];
+            final int step = tick;
+            context.runOnClient(mc -> {
+                var servers = trackedServers(mc, capturedServer);
+                boolean serverRunning = false;
+                for (var s : servers) {
+                    if (!s.isStopped() || ACTIVE_SERVERS.contains(s)) {
+                        serverRunning = true;
+                        break;
+                    }
+                }
+                boolean clientAttached = mc.level != null || mc.getSingleplayerServer() != null || mc.hasSingleplayerServer();
+                if (!clientAttached && !serverRunning) {
+                    return;
+                }
+                active[0] = true;
+                if (step == 0) {
+                    System.out.println("[maple-world] Waiting for integrated server shutdown (level="
+                        + (mc.level != null)
+                        + ", singleplayerServer=" + (mc.getSingleplayerServer() != null)
+                        + ", hasSingleplayer=" + mc.hasSingleplayerServer()
+                        + ", activeServers=" + ACTIVE_SERVERS.size()
+                        + ", capturedStopped=" + (capturedServer == null || capturedServer.isStopped())
+                        + ", screen=" + (mc.screen == null ? "null" : mc.screen.getClass().getSimpleName())
+                        + ")");
+                    if (mc.level != null) {
+                        disconnectClientLevelCleanly(mc);
+                    } else if (mc.getSingleplayerServer() != null || mc.hasSingleplayerServer()) {
+                        detachSingleplayerServerCleanly(mc);
+                    }
+                }
+                if (step == 20 || step == 200) {
+                    for (var s : servers) {
+                        if (!s.isStopped()) {
+                            System.out.println("[maple-world] Integrated server still running after " + step + " ticks; requesting clean halt(false)");
+                            s.halt(false);
+                        }
+                    }
+                }
+                if (step == 40 || step == 80) {
+                    if (mc.level != null) {
+                        disconnectClientLevelCleanly(mc);
+                    } else if (mc.getSingleplayerServer() != null || mc.hasSingleplayerServer()) {
+                        detachSingleplayerServerCleanly(mc);
+                    }
+                }
+            });
+            if (!active[0]) {
+                return;
+            }
+            context.waitTick();
+        }
+        context.runOnClient(mc -> {
+            var servers = trackedServers(mc, capturedServer);
+            boolean anyRunning = false;
+            for (var s : servers) {
+                if (!s.isStopped() || ACTIVE_SERVERS.contains(s)) {
+                    anyRunning = true;
+                    break;
+                }
+            }
+            if (mc.level != null || mc.getSingleplayerServer() != null || mc.hasSingleplayerServer() || anyRunning) {
+                throw new IllegalStateException(
+                    "Integrated server did not shut down cleanly after world test (level="
+                        + (mc.level != null)
+                        + ", singleplayerServer=" + (mc.getSingleplayerServer() != null)
+                        + ", hasSingleplayer=" + mc.hasSingleplayerServer()
+                        + ", activeServers=" + ACTIVE_SERVERS.size()
+                        + ", serverRunning=" + anyRunning
+                        + ")"
+                );
+            }
+        });
+    }
+
+    private static void disconnectClientLevelCleanly(net.minecraft.client.Minecraft mc) {
+        try {
+            if (invokeDisconnectMethod(mc, false)) {
+                return;
+            }
+            if (mc.level != null) {
+                var quitting = net.minecraft.network.chat.Component.translatable("menu.quitting");
+                for (var m : mc.level.getClass().getMethods()) {
+                    if (!m.getName().equals("disconnect")) continue;
+                    var p = m.getParameterTypes();
+                    if (p.length == 1 && net.minecraft.network.chat.Component.class.isAssignableFrom(p[0])) {
+                        System.out.println("[maple-world] Disconnecting client level via ClientLevel#disconnect(Component)");
+                        m.invoke(mc.level, quitting);
+                        return;
+                    }
+                    if (p.length == 0) {
+                        System.out.println("[maple-world] Disconnecting client level via ClientLevel#disconnect()");
+                        m.invoke(mc.level);
+                        return;
+                    }
+                }
+            }
+            if (mc.level != null) {
+                java.util.List<String> available = new java.util.ArrayList<>();
+                for (var m : mc.getClass().getMethods()) {
+                    if (m.getName().contains("disconnect") || m.getName().contains("clear")) {
+                        available.add(m.getName() + java.util.Arrays.toString(m.getParameterTypes()));
+                    }
+                }
+                throw new IllegalStateException("No compatible disconnect method found on Minecraft (" + available + ")");
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not disconnect client level cleanly", e);
+        }
+    }
+
+    private static void detachSingleplayerServerCleanly(net.minecraft.client.Minecraft mc) {
+        try {
+            invokeDisconnectMethod(mc, true);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not detach singleplayer server cleanly", e);
+        }
+    }
+
+    private static boolean invokeDisconnectMethod(net.minecraft.client.Minecraft mc, boolean preferClear) throws ReflectiveOperationException {
+        if (preferClear) {
+            for (var m : mc.getClass().getMethods()) {
+                if (!m.getName().equals("clearClientLevel")) continue;
+                var p = m.getParameterTypes();
+                if (p.length == 1 && Screen.class.isAssignableFrom(p[0])) {
+                    System.out.println("[maple-world] Detaching client level via Minecraft#clearClientLevel(Screen)");
+                    m.invoke(mc, new TitleScreen());
+                    return true;
+                }
+            }
+        }
+        for (var m : mc.getClass().getMethods()) {
+            if (m.getName().equals("disconnectWithSavingScreen") && m.getParameterCount() == 0) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnectWithSavingScreen()");
+                m.invoke(mc);
+                return true;
+            }
+        }
+        var quitting = net.minecraft.network.chat.Component.translatable("menu.quitting");
+        for (var m : mc.getClass().getMethods()) {
+            if (m.getName().equals("disconnectFromWorld") && m.getParameterCount() == 1
+                    && net.minecraft.network.chat.Component.class.isAssignableFrom(m.getParameterTypes()[0])) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnectFromWorld(Component)");
+                m.invoke(mc, quitting);
+                return true;
+            }
+        }
+        for (var m : mc.getClass().getMethods()) {
+            if (!m.getName().equals("disconnect")) continue;
+            var p = m.getParameterTypes();
+            if (p.length == 3 && Screen.class.isAssignableFrom(p[0]) && p[1] == boolean.class && p[2] == boolean.class) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnect(Screen, boolean, boolean)");
+                m.invoke(mc, new TitleScreen(), false, false);
+                return true;
+            }
+        }
+        for (var m : mc.getClass().getMethods()) {
+            if (!m.getName().equals("disconnect")) continue;
+            var p = m.getParameterTypes();
+            if (p.length == 2 && Screen.class.isAssignableFrom(p[0]) && p[1] == boolean.class) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnect(Screen, boolean)");
+                m.invoke(mc, new TitleScreen(), false);
+                return true;
+            }
+        }
+        for (var m : mc.getClass().getMethods()) {
+            if (!m.getName().equals("disconnect")) continue;
+            var p = m.getParameterTypes();
+            if (p.length == 1 && Screen.class.isAssignableFrom(p[0])) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnect(Screen)");
+                m.invoke(mc, new TitleScreen());
+                return true;
+            }
+            if (p.length == 0) {
+                System.out.println("[maple-world] Disconnecting via Minecraft#disconnect()");
+                m.invoke(mc);
+                return true;
+            }
+        }
+        if (!preferClear) {
+            for (var m : mc.getClass().getMethods()) {
+                if (!m.getName().equals("clearClientLevel")) continue;
+                var p = m.getParameterTypes();
+                if (p.length == 1 && Screen.class.isAssignableFrom(p[0])) {
+                    System.out.println("[maple-world] Disconnecting via Minecraft#clearClientLevel(Screen)");
+                    m.invoke(mc, new TitleScreen());
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String sha256Hex(byte[] bytes) throws java.security.NoSuchAlgorithmException {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder shaSb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            shaSb.append(Character.forDigit((b >> 4) & 0xF, 16));
+            shaSb.append(Character.forDigit(b & 0xF, 16));
+        }
+        return shaSb.toString();
+    }
+
+    private static int countCosmeticLayerRenderers(net.minecraft.client.Minecraft mc) {
+        int attached = 0;
+        var dispatcher = mc.getEntityRenderDispatcher();
+        for (var f : dispatcher.getClass().getDeclaredFields()) {
+            if (!java.util.Map.class.isAssignableFrom(f.getType())) continue;
+            f.setAccessible(true);
+            try {
+                var map = (java.util.Map<?, ?>) f.get(dispatcher);
+                if (map == null || map.isEmpty()) continue;
+                int hits = 0;
+                for (Object val : map.values()) {
+                    if (val instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> && hasCosmeticLayerOnRenderer(val)) {
+                        hits++;
+                    }
+                }
+                attached = Math.max(attached, hits);
+            } catch (IllegalAccessException ignored) { }
+        }
+        return attached;
+    }
+
+    private static boolean hasCosmeticLayerOnRenderer(Object renderer) {
+        if (renderer == null) return false;
+        for (Class<?> cls = renderer.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+            for (var f : cls.getDeclaredFields()) {
+                if (!java.util.List.class.isAssignableFrom(f.getType())) continue;
+                f.setAccessible(true);
+                try {
+                    var list = (java.util.List<?>) f.get(renderer);
+                    if (list == null) continue;
+                    for (Object item : list) {
+                        if (item instanceof dev.mapleclient.client.cosmetics.MapleCosmeticLayer<?>) {
+                            return true;
+                        }
+                    }
+                } catch (IllegalAccessException ignored) { }
+            }
+        }
+        return false;
+    }
+
+    /** While true every remote player is kept in the "just hit" state, so the hurt overlay can be looked at. */
+    private static volatile boolean FORCE_HURT;
+    private static boolean hurtHookRegistered;
+
+    private static void registerHurtHook() {
+        if (hurtHookRegistered) return;
+        hurtHookRegistered = true;
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!FORCE_HURT || mc.level == null) return;
+            for (var p : mc.level.players()) if (p != mc.player) { p.hurtTime = 10; p.hurtDuration = 10; }
+        });
+    }
+
+    /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */
+    private static boolean hasHook(String className) { return hasHook(className, "maple$prefixVerified"); }
+
+    private static boolean hasHook(String className, String handler) {
+        try {
+            for (var m : Class.forName(className).getDeclaredMethods()) if (m.getName().contains(handler)) return true;
+            return false;
+        } catch (ClassNotFoundException e) { return false; }
+    }
+
+    private static void spawnRemote(net.minecraft.client.Minecraft mc, java.util.UUID id, String name, double side) {
+        try {
+            var profile = new com.mojang.authlib.GameProfile(id, name);
+            Class<?> type = Class.forName("net.minecraft.client.player.RemotePlayer");
+            var remote = (net.minecraft.world.entity.Entity) type.getConstructor(net.minecraft.client.multiplayer.ClientLevel.class, com.mojang.authlib.GameProfile.class).newInstance(mc.level, profile);
+            var look = mc.player.getLookAngle();
+            var forward = new net.minecraft.world.phys.Vec3(look.x, 0, look.z).normalize();
+            var right = new net.minecraft.world.phys.Vec3(-forward.z, 0, forward.x);
+            var pos = mc.player.position().add(forward.scale(4)).add(right.scale(side * 1.5));
+            remote.setPos(pos.x, pos.y, pos.z);
+            boolean added = false;
+            for (var m : mc.level.getClass().getMethods()) {
+                var p = m.getParameterTypes();
+                if (!m.getName().equals("addEntity") && !m.getName().equals("addPlayer")) continue;
+                if (p.length == 1 && p[0].isAssignableFrom(remote.getClass())) { m.invoke(mc.level, remote); added = true; break; }
+                if (p.length == 2 && p[0] == int.class && p[1].isAssignableFrom(remote.getClass())) { m.invoke(mc.level, 9000 + (int) (side * 10), remote); added = true; break; }
+            }
+            check("a remote player could be added to the test world", added);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static String nameTagOf(net.minecraft.client.Minecraft mc, net.minecraft.world.entity.Entity entity) {
+        try {
+            var renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
+            var method = net.minecraft.client.renderer.entity.EntityRenderer.class.getDeclaredMethod("getNameTag", net.minecraft.world.entity.Entity.class);
+            method.setAccessible(true);
+            return ((net.minecraft.network.chat.Component) method.invoke(renderer, entity)).getString();
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /**
+     * Phase 1 performance prototype: times how long Maple spends issuing its own draw calls per frame on three screens at 1280x720,
+     * GUI scale 2. The numbers are printed to the log as "[maple-perf]" lines. They are CPU time on the CI machine's software
+     * renderer, so they say nothing about a player's GPU; the draw-operation counts per frame are meaningful on any machine.
+     */
+    private static void measurePerformance(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
+        context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.setEnabled(true));
+        for (String name : new String[] {"menu", "menu-fps", "menu-profiles"}) {
+            context.setScreen(screens.get(name));
+            context.waitTicks(10);
+            context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.MENU.clear());
+            context.waitTicks(200);
+            context.runOnClient(mc -> System.out.println("[maple-perf] screen=" + name + " 1280x720 gui2: " + dev.mapleclient.core.perf.PerfMeter.MENU.stats()));
+        }
+        context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.setEnabled(false));
+    }
+
+    private static void check(String what, boolean ok) { if (!ok) throw new IllegalStateException("Profile check failed: " + what); }
+
+    private static final String FIXTURE = """
+        {"schema":1,"revision":1,
+         "partners":[
+           {"id":"fixture-network","name":"Fixture Network","address":"127.0.0.1:25598","tagline":"CI fixture","order":1},
+           {"id":"fixture-minigames","name":"Fixture Minigames","address":"127.0.0.1:25597","tagline":"CI fixture","order":2}],
+         "advertised":{"partnerId":"fixture-network","startButton":true,"label":"START"}}
+        """;
+}

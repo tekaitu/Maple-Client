@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draw the original Cirrus Cloud cape texture (64 x 32, Minecraft cape layout).
+"""Draw a Maple cape texture (64 x 32, Minecraft cape layout).
 
 The cape's back face lives at (1, 1) and is 10 x 16 pixels; the inside face is
 at (12, 1). Only the back is ever seen in the launcher, but both are painted so
 the texture is valid if it is ever used elsewhere.
 
 Usage: python branding/make_cape.py        Needs Pillow and numpy.
-Output: src/assets/capes/cirrus.png
+Output: src/assets/capes/maple.png
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / "src" / "assets" / "capes" / "cirrus.png"
+OUT = ROOT / "src" / "assets" / "capes" / "maple.png"
 
 TOP = (24, 41, 74)      # deep night blue at the shoulders
 BOTTOM = (12, 18, 34)   # darker hem

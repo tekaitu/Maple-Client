@@ -7,11 +7,11 @@
   "authors": ["Maple Client"],
   "license": "All-Rights-Reserved",
   "environment": "client",
-  "accessWidener": "cirrus_fabric.accesswidener",
-  "mixins": [{ "config": "cirrus_fabric.mixins.json", "environment": "client" }],
+  "accessWidener": "maple_core.accesswidener",
+  "mixins": [{ "config": "maple_core.mixins.json", "environment": "client" }],
   "entrypoints": {
-    "client": ["dev.cirrus.client.CirrusFabricClient"],
-    "fabric-client-gametest": ["dev.cirrus.client.gametest.CirrusScreenshotTest"]
+    "client": ["dev.mapleclient.client.MapleFabricClient"],
+    "fabric-client-gametest": ["dev.mapleclient.client.gametest.MapleScreenshotTest"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

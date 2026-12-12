@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the Maple leaf shown before a Maple player's name (the nametag and tab-list font glyph): just the leaf, no badge or box behind it.
 
-Reads  src/main/resources/assets/cirrus_fabric/textures/gui/maple-mark.png     (white leaf)
-writes src/main/resources/assets/cirrus_fabric/textures/font/maple_glyph.png   (36x36, drawn 9 units high in the font, see font/maple_glyph.json)
+Reads  src/main/resources/assets/maple_core/textures/gui/maple-mark.png     (white leaf)
+writes src/main/resources/assets/maple_core/textures/font/maple_glyph.png   (36x36, drawn 9 units high in the font, see font/maple_glyph.json)
 
 The leaf is 8 units tall and centred vertically in its 9-unit cell, so its middle sits at the middle of the game's capital letters (7 units
 tall, resting on the baseline; the cell starts 8 above the baseline). It is flush with the left edge of the cell: the game measures a glyph from
@@ -16,8 +16,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "src/main/resources/assets/cirrus_fabric/textures/gui/maple-mark.png"
-OUT = ROOT / "src/main/resources/assets/cirrus_fabric/textures/font/maple_glyph.png"
+SRC = ROOT / "src/main/resources/assets/maple_core/textures/gui/maple-mark.png"
+OUT = ROOT / "src/main/resources/assets/maple_core/textures/font/maple_glyph.png"
 SIZE, SS = 36, 8                      # final size and supersampling factor
 TOP, BOTTOM = (255, 150, 70), (222, 78, 2)
 LEAF = 32                             # leaf height in texels: 8 font units at 4 texels each

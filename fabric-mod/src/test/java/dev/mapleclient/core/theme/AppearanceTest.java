@@ -1,0 +1,159 @@
+package dev.mapleclient.core.theme;
+
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.settings.ModSettings;
+import dev.mapleclient.core.settings.Setting;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class AppearanceTest {
+    private static MapleConfig config() {
+        try { return MapleConfig.get(java.nio.file.Files.createTempDirectory("maple-appearance")); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+    private static Setting setting(String key) { return ModSettings.find(Appearance.settings(), key); }
+    private static void set(MapleConfig c, String key, String value) { ModSettings.set(c, Appearance.ID, setting(key), value); }
+
+    @Test void theNametagLeafIsNotAnAppearanceOption() {
+        for (Setting s : Appearance.settings()) {
+            assertFalse(s.key().equals("nametagicon") || s.key().equals("ownnametag"), "nametag options live in the Nametag module: " + s.key());
+        }
+    }
+
+    @Test void defaultsAreTheMapleLook() {
+        MapleTheme t = Appearance.theme(config());
+        MapleTheme d = MapleTheme.DARK;
+        assertEquals(d.accent, t.accent);
+        assertEquals(d.accentLight, t.accentLight);
+        assertEquals(d.accentDark, t.accentDark);
+        assertEquals(d.text, t.text);
+        assertEquals(d.muted, t.muted);
+        assertEquals(d.panel, t.panel);
+        assertEquals(d.popup, t.popup);
+        assertEquals(d.overlay, t.overlay);
+        assertEquals(d.surface, t.surface);
+        assertFalse(Appearance.minecraftFont(config()));
+        assertTrue(Appearance.blurHudEditor(config()), "the HUD editor blurs the game by default");
+        assertFalse(Appearance.blurMenus(config()));
+    }
+
+    @Test void anOldNamedAccentKeepsItsColour() {
+        MapleConfig c = config();
+        set(c, "accent", "Ocean");
+        assertEquals(0xFF2E8BE6, Appearance.theme(c).accent);
+    }
+
+    @Test void anyHexAccentIsUsedAsIs() {
+        MapleConfig c = config();
+        set(c, "accent", "#12AB9F");
+        assertEquals(0xFF12AB9F, Appearance.theme(c).accent);
+    }
+
+    @Test void accentChoiceChangesTheHighlightColours() {
+        MapleConfig c = config();
+        set(c, "accent", "#2E8BE6");
+        MapleTheme t = Appearance.theme(c);
+        assertNotEquals(Brand.MAIN, t.accent);
+        assertEquals(0xFF2E8BE6, t.accent);
+        assertNotEquals(t.accent, t.accentLight);
+        assertNotEquals(t.accent, t.accentDark);
+        set(c, "accent", "#E25303");
+        assertEquals(Brand.MAIN, Appearance.theme(c).accent);
+    }
+
+    @Test void menusAreSolidByDefault() {
+        MapleTheme t = Appearance.theme(config());
+        assertEquals(255, t.panel >>> 24, "menu panels are opaque unless the player lowers Menu opacity");
+        assertEquals(255, MapleTheme.DARK.panel >>> 24);
+    }
+
+    @Test void menuOpacityScalesThePanelAlphaOnly() {
+        MapleConfig c = config();
+        set(c, "menuopacity", "100");
+        MapleTheme solid = Appearance.theme(c);
+        set(c, "menuopacity", "40");
+        MapleTheme airy = Appearance.theme(c);
+        assertEquals(255, solid.panel >>> 24);
+        assertEquals(Math.round(255 * 0.4f), airy.panel >>> 24);
+        assertEquals(solid.panel & 0xFFFFFF, airy.panel & 0xFFFFFF);
+        assertEquals(solid.popup, airy.popup, "popups stay near-opaque so their text is always readable");
+    }
+
+    @Test void screenDimSetsTheOverlayAlpha() {
+        MapleConfig c = config();
+        set(c, "dim", "0");
+        assertEquals(0, Appearance.theme(c).overlay >>> 24);
+        set(c, "dim", "60");
+        assertEquals(Math.round(255 * 0.6f), Appearance.theme(c).overlay >>> 24);
+    }
+
+    @Test void themesChangeTheSurfacesAndStayDark() {
+        MapleConfig c = config();
+        int maple = Appearance.theme(c).panel;
+        for (String name : Appearance.THEMES) {
+            set(c, "theme", name);
+            MapleTheme t = Appearance.theme(c);
+            int rgb = t.panel & 0xFFFFFF;
+            int luma = (((rgb >> 16) & 0xFF) * 3 + ((rgb >> 8) & 0xFF) * 6 + (rgb & 0xFF)) / 10;
+            assertTrue(luma < 70, name + " must stay dark for white text");
+        }
+        set(c, "theme", "Midnight");
+        assertNotEquals(maple & 0xFFFFFF, Appearance.theme(c).panel & 0xFFFFFF);
+    }
+
+    @Test void textColourAndFontAndBlurAreReadable() {
+        MapleConfig c = config();
+        set(c, "textcolor", "Warm");
+        assertEquals(0xFFFFF0E3, Appearance.theme(c).text);
+        set(c, "font", "Minecraft");
+        assertTrue(Appearance.minecraftFont(c));
+        set(c, "blur", "All menus");
+        assertTrue(Appearance.blurMenus(c));
+        assertTrue(Appearance.blurHudEditor(c));
+        set(c, "blur", "Off");
+        assertFalse(Appearance.blurHudEditor(c));
+    }
+
+    @Test void unknownStoredValuesFallBackToDefaults() {
+        MapleConfig c = config();
+        c.put(ModSettings.configKey(Appearance.ID, "accent"), "Hotpink");
+        c.put(ModSettings.configKey(Appearance.ID, "menuopacity"), "9999");
+        MapleTheme t = Appearance.theme(c);
+        assertEquals(Brand.MAIN, t.accent);
+        assertTrue((t.panel >>> 24) <= 255);
+    }
+
+    @Test void glassIsAirierBrighterRimmedAndBlursMenus() {
+        MapleConfig c = config();
+        set(c, "theme", "Graphite");
+        MapleTheme graphite = Appearance.theme(c);
+        assertFalse(graphite.glass);
+        assertFalse(Appearance.blurMenus(c), "only Glass blurs menus on its own");
+        set(c, "theme", "Glass");
+        MapleTheme glass = Appearance.theme(c);
+        assertTrue(glass.glass && Appearance.glass(c));
+        assertTrue((glass.panel >>> 24) < (graphite.panel >>> 24), "more of the game shows through");
+        assertTrue((glass.border >>> 24) > (graphite.border >>> 24), "a visible rim");
+        assertTrue(Appearance.blurMenus(c), "Glass blurs behind menus by default");
+        set(c, "blur", "Off");
+        assertFalse(Appearance.blurMenus(c), "blur Off wins");
+        set(c, "blur", "All menus");
+        set(c, "theme", "Maple");
+        assertTrue(Appearance.blurMenus(c));
+    }
+
+    @Test void menuOpacityCanGoDownToFifteenPercent() {
+        MapleConfig c = config();
+        set(c, "menuopacity", "5");
+        assertEquals(Math.round(255 * 0.15f), Appearance.theme(c).panel >>> 24);
+    }
+
+    @Test void resetRestoresTheDefaultLook() {
+        MapleConfig c = config();
+        set(c, "accent", "Rose");
+        set(c, "theme", "Glass");
+        ModSettings.reset(c, Appearance.ID, Appearance.settings());
+        assertEquals(MapleTheme.DARK.accent, Appearance.theme(c).accent);
+        assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+    }
+}

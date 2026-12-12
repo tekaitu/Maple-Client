@@ -1,0 +1,207 @@
+package dev.mapleclient.client.ui;
+
+import dev.mapleclient.client.render.McCanvas;
+
+
+import dev.mapleclient.core.input.Keys;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.layout.ClickGuiLayout;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.hud.HudElement;
+import dev.mapleclient.client.mod.ModKeys;
+import dev.mapleclient.core.settings.Setting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.List;
+
+/**
+ * The settings pane of the Click GUI for one module: header and description, live preview (HUD elements), the enable switch,
+ * the optional toggle key and the module's own settings. Everything for one module lives in this one pane.
+ */
+public final class ModPane {
+    private static final int ROW = 22;
+    private final MapleMod mod;
+    private final Runnable editPosition, back;
+    private final SettingsPanel settings;
+    private int x, y, w, h;
+    private boolean showBack, listening, focused;
+    private List<String> descLines = List.of(), noteLines = List.of();
+    private ClickGuiLayout.Rect backBtn, previewRect, enabledRow, keyRow, keyBtn, resetBtn, editBtn, settingsRect;
+    private float progress = -1f;
+    private boolean twoCol;
+    private int dividerX;
+
+    public ModPane(MapleMod mod, Runnable editPosition, Runnable back) {
+        this.mod = mod; this.editPosition = editPosition; this.back = back;
+        this.settings = new SettingsPanel(mod);
+    }
+
+    public MapleMod mod() { return mod; }
+    public boolean isListening() { return listening; }
+    /** See {@link SettingsPanel#openChoiceForTest}. */
+    public boolean openChoiceForTest(String key) { return settings.openChoiceForTest(key); }
+    public boolean focused() { return focused; }
+    public void setFocused(boolean f) { focused = f; }
+    public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
+    private boolean hud() { return mod instanceof HudElement && mod.available(); }
+
+    public void layout(Font font, int x, int y, int w, int h, boolean showBack) {
+        this.x = x; this.y = y; this.w = w; this.h = h; this.showBack = showBack;
+        int pad = 8, iw = w - pad * 2, cy = y + pad;
+        // Wide panes put the settings list in its own column on the right; narrow ones stack everything.
+        twoCol = iw >= 320 && mod.available() && !mod.settings().isEmpty();
+        int lw = twoCol ? Math.min(190, iw * 42 / 100) : iw;
+        int rx = x + pad + lw + 12, rw = iw - lw - 12;
+        dividerX = rx - 6;
+        backBtn = null; previewRect = null; enabledRow = null; keyRow = null; keyBtn = null; resetBtn = null; editBtn = null; settingsRect = null;
+        if (showBack) { backBtn = new ClickGuiLayout.Rect(x + pad, cy, 52, 16); cy += 22; }
+        cy += 28; // header: icon tile and title
+        descLines = MapleUi.wrapSmall(font, mod.description(), lw, 3);
+        cy += descLines.size() * 10 + 4;
+        noteLines = mod.note().isEmpty() ? List.of() : MapleUi.wrapSmall(font, mod.note(), lw, 3);
+        cy += noteLines.size() * 10 + (noteLines.isEmpty() ? 0 : 2);
+        if (!mod.available()) return;
+        boolean hasFooter = !settings.isEmpty() || hud();
+        int footerH = hasFooter ? 28 : 0;
+        int rowsH = (ROW + 2) * (ModKeys.supported(mod.id()) ? 2 : 1);
+        if (hud() && (y + h - pad) - cy - footerH - rowsH >= 58) { previewRect = new ClickGuiLayout.Rect(x + pad, cy, lw, 52); cy += 58; }
+        enabledRow = new ClickGuiLayout.Rect(x + pad, cy, lw, ROW); cy += ROW + 2;
+        if (ModKeys.supported(mod.id())) {
+            keyRow = new ClickGuiLayout.Rect(x + pad, cy, lw, ROW);
+            int bw = Math.min(84, lw / 2);
+            keyBtn = new ClickGuiLayout.Rect(x + pad + lw - bw - 4, cy + 2, bw, ROW - 4);
+            cy += ROW + 2;
+        }
+        int by = y + h - pad - 20;
+        if (hasFooter) {
+            boolean both = hud() && !settings.isEmpty();
+            int bw = both ? (lw - 4) / 2 : lw;
+            int bx = x + pad;
+            if (!settings.isEmpty()) { resetBtn = new ClickGuiLayout.Rect(bx, by, bw, 20); bx += bw + 4; }
+            if (hud()) editBtn = new ClickGuiLayout.Rect(bx, by, bw, 20);
+        }
+        if (!settings.isEmpty()) {
+            if (twoCol) settingsRect = new ClickGuiLayout.Rect(rx, y + pad, rw, h - pad * 2);
+            else { int top = cy + 4, bottom = by - 6; settingsRect = new ClickGuiLayout.Rect(x + pad, top, iw, Math.max(0, bottom - top)); }
+            settings.layout(settingsRect.x(), settingsRect.y(), settingsRect.w(), settingsRect.h(), settingsRect.w() < 230);
+        }
+    }
+
+    // ---- drawing -----------------------------------------------------------------------------------------------------
+
+    public void render(GuiGraphics g, int mx, int my, float dt, MapleTheme t) {
+        Font font = Minecraft.getInstance().font;
+        MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
+        MapleUi.card(g, x, y, w, h, 10, dev.mapleclient.client.ui.Look.FIELD, t.border);
+        boolean on = mod.enabled(cfg);
+        if (progress < 0) progress = on ? 1f : 0f;
+        progress = Anim.approach(progress, on ? 1f : 0f, dt, 14f);
+        int pad = 8, cy = y + pad;
+        if (backBtn != null) {
+            boolean hover = backBtn.contains(mx, my);
+            Gfx.fillRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, hover ? t.cardHover : t.cardFill);
+            Gfx.strokeRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
+            Glyphs.draw(g, Icons.BACK, backBtn.x() + 5, backBtn.y() + 2, 12, hover ? 0xFFFFFFFF : t.muted);
+            MapleUi.smallText(g, font, "Back", backBtn.x() + 20, backBtn.y() + 4, hover ? 0xFFFFFFFF : t.muted, false);
+            cy += 22;
+        }
+        // header
+        ModTile.draw(g, mod, on, x + pad, cy, 24);
+        MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 30), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
+        String sub = mod.category().label + (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel());
+        int subColor = mod.available() && on ? t.accentLight : t.muted;
+        MapleUi.smallText(g, font, sub, x + pad + 30, cy + 14, subColor, false);
+        cy += 28;
+        for (String line : descLines) { MapleUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
+        for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, 0xFF8C8C8C, false); cy += 10; }
+        if (!mod.available()) {
+            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "On hold: built, waiting for the Maple platform." : "Not available yet.", x + pad, y + h - pad - 8, 0xFF8C8C8C, false);
+            return;
+        }
+        if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());
+        if (enabledRow != null) {
+            boolean rowHover = enabledRow.contains(mx, my);
+            MapleUi.elevatedCard(g, enabledRow.x(), enabledRow.y(), enabledRow.w(), enabledRow.h(), 6,
+                rowHover ? t.cardHover : t.cardFill,
+                on ? Gfx.withAlpha(t.accent, 0x70) : t.border,
+                on ? t.accent : 0);
+            MapleUi.text(g, font, "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - MapleUi.LINE) / 2, 0xFFFFFFFF, false);
+            MapleUi.toggle(g, enabledRow.right() - 30, enabledRow.y() + (ROW - 12) / 2, on, progress, t);
+        }
+        if (keyRow != null) {
+            Gfx.fillRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, t.cardFill);
+            Gfx.strokeRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, 0.5f, listening ? t.accentLight : t.border);
+            MapleUi.text(g, font, "Toggle key", keyRow.x() + 8, keyRow.y() + (ROW - MapleUi.LINE) / 2, 0xFFFFFFFF, false);
+            boolean hover = keyBtn.contains(mx, my);
+            Gfx.fillRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, listening ? t.accentDark : (hover ? t.cardHover : Look.FIELD));
+            Gfx.strokeRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, 0.5f, listening ? t.accentLight : t.border);
+            String label = listening ? "Press a key" : ModKeys.label(mod.id());
+            MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, label, keyBtn.w() - 8), keyBtn.x() + keyBtn.w() / 2, keyBtn.y() + (keyBtn.h() - MapleUi.LINE) / 2, 0xFFFFFFFF);
+        }
+        if (settingsRect != null) {
+            if (twoCol) McCanvas.of(g).fill(dividerX, y + pad, dividerX + 1, y + h - pad, t.border);
+            settings.render(g, mx, my, t, focused);
+        }
+        if (resetBtn != null) button(g, font, resetBtn, "Reset settings", mx, my, t, false);
+        if (editBtn != null) button(g, font, editBtn, "Edit position", mx, my, t, true);
+    }
+
+    private static void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int mx, int my, MapleTheme t, boolean highlight) {
+        boolean hover = r.contains(mx, my);
+        int fill = highlight ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, highlight ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border);
+        int fg = highlight ? dev.mapleclient.core.render.Colors.onColor(t.accent) : 0xFFFFFFFF;
+        MapleUi.centered(g, font, MapleUi.fitBody(font, label, r.w() - 8), r.x() + r.w() / 2, r.y() + (r.h() - MapleUi.LINE) / 2, fg);
+    }
+
+    /** Help text for whatever is under the pointer, or null. */
+    public String tooltip(double mx, double my) {
+        if (!mod.available()) return null;
+        if (keyBtn != null && keyBtn.contains(mx, my)) return "Click, then press the key that switches this module on or off in game. Backspace clears it.";
+        if (enabledRow != null && enabledRow.contains(mx, my)) return "Turn this module on or off.";
+        if (editBtn != null && editBtn.contains(mx, my)) return "Open the HUD editor with this element selected.";
+        if (resetBtn != null && resetBtn.contains(mx, my)) return "Put every setting of this module back to its default.";
+        Setting s = settings.hovered(mx, my);
+        return s == null ? null : s.hint();
+    }
+
+    // ---- input -------------------------------------------------------------------------------------------------------
+
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (!contains(mx, my)) return false;
+        focused = true;
+        if (listening) { listening = false; return true; }
+        MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
+        if (backBtn != null && backBtn.contains(mx, my)) { back.run(); return true; }
+        if (!mod.available()) return true;
+        if (enabledRow != null && enabledRow.contains(mx, my)) { mod.setEnabled(cfg, !mod.enabled(cfg)); return true; }
+        if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
+        if (resetBtn != null && resetBtn.contains(mx, my)) { settings.reset(); return true; }
+        if (editBtn != null && editBtn.contains(mx, my)) { editPosition.run(); return true; }
+        if (settings.dropdownOpen() || (settingsRect != null && settingsRect.contains(mx, my))) settings.mouseClicked(mx, my, button);
+        return true;
+    }
+
+    public boolean mouseDragged(double mx) { return settings.mouseDragged(mx); }
+    public void mouseReleased() { settings.mouseReleased(); }
+    public boolean mouseScrolled(double mx, double my, double v) { return settings.mouseScrolled(mx, my, v); }
+
+    /** Handles a key while the pane has focus or is waiting for a key to bind. Returns true if the key was used. */
+    public boolean keyPressed(int key) {
+        if (listening) {
+            if (key == Keys.ESCAPE) listening = false;
+            else {
+                ModKeys.bind(mod.id(), key == Keys.BACKSPACE || key == Keys.DELETE ? -1 : key);
+                listening = false;
+            }
+            return true;
+        }
+        return focused && mod.available() && settings.keyPressed(key);
+    }
+}

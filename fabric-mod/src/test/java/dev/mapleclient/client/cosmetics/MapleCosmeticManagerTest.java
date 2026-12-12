@@ -1,0 +1,328 @@
+package dev.mapleclient.client.cosmetics;
+
+import com.sun.net.httpserver.HttpServer;
+import dev.mapleclient.core.cosmetics.BbModel;
+import dev.mapleclient.core.identity.MaplePlatformState;
+import net.minecraft.resources.Identifier;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MapleCosmeticManagerTest {
+    private static final UUID SELF_ID = UUID.fromString("01234567-89ab-4def-8123-456789abcdef");
+    private static final UUID BUDDY_ID = UUID.fromString("aaaaaaaa-1111-4222-8333-444455556666");
+    private static final UUID UNVERIFIED_ID = UUID.fromString("bbbbbbbb-1111-4222-8333-444455556666");
+    private static final UUID OFFLINE_V3_ID = UUID.nameUUIDFromBytes("OfflinePlayer:Hacker".getBytes(StandardCharsets.UTF_8));
+
+    private static final byte[] VALID_PNG = new byte[] {
+        (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x10,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, (byte) 0xF3, (byte) 0xFF, 0x61,
+        0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54,
+        0x78, (byte) 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01,
+        0x0D, 0x0A, 0x2D, (byte) 0xB4,
+        0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44,
+        (byte) 0xAE, 0x42, 0x60, (byte) 0x82
+    };
+
+    private HttpServer server;
+
+    @AfterEach
+    void tearDown() {
+        MapleCosmeticManager.resetForTesting();
+        MaplePlatformState.clear();
+        if (server != null) {
+            server.stop(0);
+            server = null;
+        }
+    }
+
+    @Test
+    void loadsVerifiedBbmodelAndTextureAsyncHandlesSwapUnequipAndSignOutCleanup(@TempDir Path tempDir) throws Exception {
+        byte[] crownJson = sampleModelJson("Maple Crown", false).getBytes(StandardCharsets.UTF_8);
+        String crownSha = sha256Hex(crownJson);
+        byte[] wingsJson = sampleModelJson("Amber Wings", false).getBytes(StandardCharsets.UTF_8);
+        String wingsSha = sha256Hex(wingsJson);
+        String pngSha = sha256Hex(VALID_PNG);
+
+        AtomicInteger crownHits = new AtomicInteger(0);
+        AtomicInteger pngHits = new AtomicInteger(0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/crown.bbmodel", ex -> {
+            crownHits.incrementAndGet();
+            sendBytes(ex, 200, "application/json", crownSha, crownJson);
+        });
+        server.createContext("/wings.bbmodel", ex ->
+            sendBytes(ex, 200, "application/json", wingsSha, wingsJson)
+        );
+        server.createContext("/tex.png", ex -> {
+            pngHits.incrementAndGet();
+            sendBytes(ex, 200, "image/png", pngSha, VALID_PNG);
+        });
+        server.start();
+
+        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
+
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        MaplePlatformState.Cosmetic crown = new MaplePlatformState.Cosmetic(
+            "hat-crown", "hats", "Maple Crown", baseUrl + "/tex.png",
+            "bbmodel", "v1", baseUrl + "/crown.bbmodel", crownSha, pngSha
+        );
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(crown)));
+
+        // Non-blocking call returns immediately; background worker resolves asynchronously
+        long t0 = System.nanoTime();
+        List<MapleCosmeticManager.RenderableCosmetic> firstCall = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+        assertTrue(elapsedMs < 150L);
+        assertTrue(firstCall.isEmpty());
+
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        List<MapleCosmeticManager.RenderableCosmetic> loaded = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
+        assertEquals(1, loaded.size());
+        assertEquals("hat-crown", loaded.get(0).id());
+        assertEquals(BbModel.BoneAnchor.HEAD, loaded.get(0).model().rootGroups().get(0).anchor());
+        assertTrue(texBackend.active.contains(loaded.get(0).textureId()));
+        assertTrue(Files.isRegularFile(tempDir.resolve(crownSha + ".bbmodel")));
+        assertTrue(Files.isRegularFile(tempDir.resolve(pngSha + ".png")));
+
+        // Verified remote buddy renders equipped wings while unverified & offline v3 UUID fail closed.
+        MaplePlatformState.Cosmetic wings = new MaplePlatformState.Cosmetic(
+            "wings-amber", "wings", "Amber Wings", baseUrl + "/tex.png",
+            "bbmodel", "v1", baseUrl + "/wings.bbmodel", wingsSha, pngSha
+        );
+        MaplePlatformState.putVerifiedPlayers(Map.of(
+            MaplePlatformState.normalizeUuid(BUDDY_ID.toString()),
+            new MaplePlatformState.VerifiedPlayerProfile(
+                BUDDY_ID.toString(), "Buddy", true, true, "plus", List.of(), List.of(wings)
+            )
+        ));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
+        assertEquals("wings-amber", MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).get(0).id());
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(UNVERIFIED_ID).isEmpty());
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(OFFLINE_V3_ID).isEmpty());
+
+        // Swap local player's cosmetic from crown to wings (replaces resolved item and triggers texture release of old hat).
+        Identifier crownTexId = loaded.get(0).textureId();
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(wings)));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> {
+            var cur = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
+            return cur.size() == 1 && "wings-amber".equals(cur.get(0).id());
+        });
+        assertTrue(texBackend.released.contains(crownTexId));
+
+        // Unequip all cosmetics for local player -> stops returning cosmetics on local player while retaining buddy's wings.
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of()));
+        MapleCosmeticManager.onSessionStateChanged();
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(1, MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).size());
+
+        // Remote player also unequips wings -> GPU texture is released even before sign-out.
+        MaplePlatformState.putVerifiedPlayers(Map.of(
+            MaplePlatformState.normalizeUuid(BUDDY_ID.toString()),
+            new MaplePlatformState.VerifiedPlayerProfile(
+                BUDDY_ID.toString(), "Buddy", true, true, "plus", List.of(), List.of()
+            )
+        ));
+        MapleCosmeticManager.onSessionStateChanged();
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
+        assertEquals(0, MapleCosmeticManager.cachedResolvedCount());
+        assertTrue(texBackend.active.isEmpty());
+
+        // Re-equip on buddy and verify sign out / clear wipes all resolved cosmetics and releases all GPU textures.
+        MaplePlatformState.putVerifiedPlayers(Map.of(
+            MaplePlatformState.normalizeUuid(BUDDY_ID.toString()),
+            new MaplePlatformState.VerifiedPlayerProfile(
+                BUDDY_ID.toString(), "Buddy", true, true, "plus", List.of(), List.of(wings)
+            )
+        ));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
+        MaplePlatformState.clear();
+        MapleCosmeticManager.onSessionStateChanged();
+        assertEquals(0, MapleCosmeticManager.cachedResolvedCount());
+        assertTrue(texBackend.active.isEmpty());
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(BUDDY_ID).isEmpty());
+
+        // Subsequent launch with same tempDir hits SHA-256 verified disk cache without re-fetching crown over HTTP.
+        int hitsBefore = crownHits.get();
+        int pngHitsBefore = pngHits.get();
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(crown)));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(hitsBefore, crownHits.get());
+        assertEquals(pngHitsBefore, pngHits.get());
+    }
+
+    @Test
+    void supportsEmbeddedPngFallbackAndRejectsTamperedOrInvalidAssets(@TempDir Path tempDir) throws Exception {
+        byte[] embeddedModel = sampleModelJson("Embedded Crown", true).getBytes(StandardCharsets.UTF_8);
+        String embeddedSha = sha256Hex(embeddedModel);
+        byte[] invalidModel = "{bad json".getBytes(StandardCharsets.UTF_8);
+        String invalidSha = sha256Hex(invalidModel);
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/embedded.bbmodel", ex ->
+            sendBytes(ex, 200, "application/json", embeddedSha, embeddedModel)
+        );
+        server.createContext("/tampered.bbmodel", ex ->
+            sendBytes(ex, 200, "application/json", embeddedSha, embeddedModel)
+        );
+        server.createContext("/corrupt.bbmodel", ex ->
+            sendBytes(ex, 200, "application/json", invalidSha, invalidModel)
+        );
+        server.start();
+
+        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
+
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        MaplePlatformState.Cosmetic validEmbedded = new MaplePlatformState.Cosmetic(
+            "hat-embedded", "hats", "Embedded Crown", null,
+            "bbmodel", "v1", baseUrl + "/embedded.bbmodel", embeddedSha, null
+        );
+        MaplePlatformState.Cosmetic shaMismatch = new MaplePlatformState.Cosmetic(
+            "hat-badsha", "hats", "Bad Sha", null,
+            "bbmodel", "v1", baseUrl + "/tampered.bbmodel", "f".repeat(64), null
+        );
+        MaplePlatformState.Cosmetic corruptJson = new MaplePlatformState.Cosmetic(
+            "hat-corrupt", "hats", "Corrupt", null,
+            "bbmodel", "v1", baseUrl + "/corrupt.bbmodel", invalidSha, null
+        );
+        MaplePlatformState.Cosmetic untrustedHost = new MaplePlatformState.Cosmetic(
+            "hat-evil", "hats", "Evil", null,
+            "bbmodel", "v1", "https://evil.attacker.example/hat.bbmodel", embeddedSha, null
+        );
+
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(validEmbedded, shaMismatch, corruptJson, untrustedHost)));
+        MapleCosmeticManager.onSessionStateChanged();
+
+        awaitCondition(3000, () ->
+            !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty()
+                && MapleCosmeticManager.isFailed(shaMismatch)
+                && MapleCosmeticManager.isFailed(corruptJson)
+        );
+        List<MapleCosmeticManager.RenderableCosmetic> ready = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
+        assertEquals(1, ready.size());
+        assertEquals("hat-embedded", ready.get(0).id());
+        assertFalse(MapleCosmeticManager.isEligible3dCosmetic(untrustedHost, List.of("cdn.mapleclient.net")));
+    }
+
+    private static MaplePlatformState.Snapshot signedInSnapshot(List<MaplePlatformState.Cosmetic> cosmetics) {
+        return new MaplePlatformState.Snapshot(
+            true,
+            "acct-1",
+            "MaplePlayer",
+            SELF_ID.toString(),
+            true,
+            true,
+            "2099-01-01T00:00:00Z",
+            "maple_plus",
+            List.of(),
+            cosmetics,
+            "mod",
+            List.of("mod:read"),
+            Map.of("cosmetics3d", true),
+            List.of("cdn.mapleclient.net"),
+            "2026-12-12T00:00:00Z"
+        );
+    }
+
+    private static String sampleModelJson(String name, boolean embedPng) {
+        String texPart = embedPng
+            ? ",\"textures\":[{\"source\":\"data:image/png;base64," + Base64.getEncoder().encodeToString(VALID_PNG) + "\"}]"
+            : "";
+        return "{"
+            + "\"name\":\"" + name + "\","
+            + "\"resolution\":{\"width\":16,\"height\":16},"
+            + "\"elements\":[{"
+            + "  \"uuid\":\"cube1\","
+            + "  \"from\":[-4,24,-4],\"to\":[4,32,4],"
+            + "  \"origin\":[0,24,0],"
+            + "  \"uv_offset\":[0,0]"
+            + "}],"
+            + "\"outliner\":[{\"name\":\"head\",\"origin\":[0,24,0],\"children\":[\"cube1\"]}]"
+            + texPart
+            + "}";
+    }
+
+    private static void sendBytes(
+        com.sun.net.httpserver.HttpExchange ex,
+        int status,
+        String contentType,
+        String sha256,
+        byte[] body
+    ) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", contentType);
+        ex.getResponseHeaders().set("X-Maple-Asset-Sha256", sha256);
+        ex.sendResponseHeaders(status, body.length);
+        try (OutputStream os = ex.getResponseBody()) {
+            os.write(body);
+        }
+    }
+
+    private static String sha256Hex(byte[] bytes) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder sb = new StringBuilder(digest.length * 2);
+        for (byte b : digest) {
+            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+            sb.append(Character.forDigit(b & 0xF, 16));
+        }
+        return sb.toString();
+    }
+
+    private interface Condition {
+        boolean check();
+    }
+
+    private static void awaitCondition(long timeoutMs, Condition cond) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            if (cond.check()) return;
+            Thread.sleep(20);
+        }
+        assertTrue(cond.check(), "Timed out waiting for async cosmetic condition");
+    }
+
+    private static final class RecordingTextureBackend implements MapleCosmeticManager.TextureBackend {
+        final Set<Identifier> active = ConcurrentHashMap.newKeySet();
+        final Set<Identifier> released = ConcurrentHashMap.newKeySet();
+
+        @Override
+        public MapleCosmeticManager.UploadedTexture upload(String cosmeticId, String keyHash, byte[] pngBytes) {
+            Identifier id = Identifier.fromNamespaceAndPath("maple_core", "test/" + cosmeticId + "/" + keyHash);
+            active.add(id);
+            return new MapleCosmeticManager.UploadedTexture(id, 16, 16);
+        }
+
+        @Override
+        public void release(Identifier textureId) {
+            if (textureId != null) {
+                active.remove(textureId);
+                released.add(textureId);
+            }
+        }
+    }
+}

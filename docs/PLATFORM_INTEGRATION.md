@@ -74,7 +74,7 @@ Authoritative badge mapping implemented consistently across Rust (`maple_auth.rs
 | `maple_plus` | Maple+ | Subscription | `#E25303` (Orange) | Requires `signedIn && maplePlus && future expiresAt` |
 | Backend catalog items | Backend label | `purchasable` / `earned` | Backend color token | Requires `equipped !== false` & valid non-expired `expiresAtIso` |
 
-Unknown arbitrary `"role"` or `"partner"` IDs and local config files (`settings.json`, `localStorage`, `CirrusConfig`) can never grant badges.
+Unknown arbitrary `"role"` or `"partner"` IDs and local config files (`settings.json`, `localStorage`, `MapleConfig`) can never grant badges.
 
 ---
 

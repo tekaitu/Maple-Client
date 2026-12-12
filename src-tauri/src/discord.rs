@@ -241,7 +241,7 @@ pub fn sanitize_small_image_asset(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed.len() > MAX_URL_CHARS || trimmed.chars().any(char::is_control) {
         return None;
     }
-    if trimmed.eq_ignore_ascii_case(LEGACY_CIRRUS_LOGO_KEY) || trimmed == LARGE_IMAGE_KEY {
+    if trimmed.eq_ignore_ascii_case(LEGACY_LOGO_KEY) || trimmed == LARGE_IMAGE_KEY {
         return None;
     }
     if !trimmed.contains("://") {
@@ -257,7 +257,7 @@ pub fn sanitize_small_image_for_large(raw: &str, large_image: &str) -> Option<St
     if trimmed.is_empty() || trimmed.len() > MAX_URL_CHARS || trimmed.chars().any(char::is_control) {
         return None;
     }
-    if trimmed.eq_ignore_ascii_case(LEGACY_CIRRUS_LOGO_KEY) {
+    if trimmed.eq_ignore_ascii_case(LEGACY_LOGO_KEY) {
         return None;
     }
     if large_image != LARGE_IMAGE_KEY {

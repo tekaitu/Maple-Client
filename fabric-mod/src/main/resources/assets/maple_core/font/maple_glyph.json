@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": [""]
+    },
+    {
+      "type": "space",
+      "advances": { " ": 1 }
+    }
+  ]
+}

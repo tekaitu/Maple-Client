@@ -3,8 +3,8 @@
 
 Style: solid silhouettes with the detail cut out of them (not thin outlines), so every icon stays readable at the 10-16 px it is
 drawn at in the game. All shapes are built here from primitives, so the sheet is original Maple artwork. It is tinted at draw time
-by dev.cirrus.client.ui.Glyphs. Run: python3 tools/make_glyphs.py  (writes src/main/resources/assets/cirrus_fabric/textures/gui/glyphs.png)
-Glyph order must match NAMES and dev.cirrus.core.render.Icons.
+by dev.mapleclient.client.ui.Glyphs. Run: python3 tools/make_glyphs.py  (writes src/main/resources/assets/maple_core/textures/gui/glyphs.png)
+Glyph order must match NAMES and dev.mapleclient.core.render.Icons.
 """
 import math
 import sys
@@ -15,7 +15,7 @@ CELL, COLS, ROWS, SS = 64, 8, 8, 8          # supersample factor
 K = SS
 W = (255, 255, 255, 255)
 CLEAR = (0, 0, 0, 0)
-OUT = Path(__file__).resolve().parent.parent / "src/main/resources/assets/cirrus_fabric/textures/gui/glyphs.png"
+OUT = Path(__file__).resolve().parent.parent / "src/main/resources/assets/maple_core/textures/gui/glyphs.png"
 
 
 class Pen:

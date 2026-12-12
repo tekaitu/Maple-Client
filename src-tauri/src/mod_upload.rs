@@ -478,11 +478,11 @@ pub fn inspect(file_name: &str, bytes: &[u8], mc: &str, installed: &[InstalledMo
         problems.push(warning("A file with this name is already in the mods folder."));
     }
 
-    if crate::cirrus_mod::is_core_file_name(file_name)
+    if crate::maple_core::is_core_file_name(file_name)
         || result
             .mod_id
             .as_deref()
-            .map(crate::cirrus_mod::is_core_mod_id)
+            .map(crate::maple_core::is_core_mod_id)
             .unwrap_or(false)
     {
         problems.push(error(

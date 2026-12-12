@@ -1,0 +1,21 @@
+{
+  "key.maple.open_gui": "Open Maple menu",
+  "key.category.maple_core.general": "Maple",
+  "key.category.maple_core.modules": "Maple modules",
+  "key.maple.toggle.fps": "Toggle FPS",
+  "key.maple.toggle.ping": "Toggle Ping",
+  "key.maple.toggle.armor_status": "Toggle Armor Status",
+  "key.maple.toggle.keystrokes": "Toggle Keystrokes",
+  "key.maple.toggle.cps": "Toggle CPS",
+  "key.maple.toggle.coordinates": "Toggle Coordinates",
+  "key.maple.toggle.potion_effects": "Toggle Potion Effects",
+  "key.maple.toggle.crosshair": "Toggle Custom Crosshair",
+  "key.maple.toggle.zoom": "Toggle Zoom",
+  "key.maple.toggle.hit_color": "Toggle Hit Color",
+  "key.maple.toggle.low_fire": "Toggle Low Fire",
+  "key.maple.toggle.toggle_sprint": "Toggle Toggle Sprint/Sneak",
+  "key.maple.toggle.raw_input": "Toggle Raw Mouse Input",
+  "key.maple.toggle.hitboxes": "Toggle Hitboxes",
+  "key.maple.toggle.nametag": "Toggle Nametag",
+  "key.maple.zoom": "Zoom (hold)"
+}
