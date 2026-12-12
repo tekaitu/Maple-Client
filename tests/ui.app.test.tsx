@@ -356,7 +356,7 @@ describe("Home", () => {
     fireEvent.click(toggle);
     expect(toggle.checked).toBe(false);
     await waitFor(() => expect(mocked.discordClearPresence).toHaveBeenCalled());
-    expect(window.localStorage.getItem("cirrus.discordPresence")).toBe("off");
+    expect(window.localStorage.getItem("maple.discordPresence")).toBe("off");
   });
 
   it("jumps between pages with Alt + a number", async () => {
@@ -547,7 +547,7 @@ const installedResult = (extra: Partial<InstallResult> = {}): InstallResult => (
   message: null,
   javaPath: "C:\\Users\\player\\AppData\\Local\\com.limitedfps.app\\runtime\\temurin-21\\jdk-21.0.5_11-jre\\bin\\java.exe",
   version: "21.0.5",
-  source: "Cirrus Client runtime",
+  source: "Maple Client runtime",
   configured: true,
   settings: settingsState({
     javaPath:
@@ -1637,7 +1637,7 @@ describe("Launch log and crash details", () => {
     mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
-    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\cirrus-launch.log" });
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\maple-launch.log" });
     render(<App />);
     await loaded();
     await screen.findAllByText("Steve");
@@ -2075,7 +2075,7 @@ describe("Skins page", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
     expect(await screen.findByText("In use")).toBeTruthy();
-    expect(window.localStorage.getItem("cirrus.appliedSkin")).toBe("alex");
+    expect(window.localStorage.getItem("maple.appliedSkin")).toBe("alex");
   });
 
   it("shows an honest empty state when the account has no cape", async () => {
@@ -2494,7 +2494,7 @@ describe("Settings sections in 0.3.1", () => {
     const spin = (await screen.findByRole("checkbox", { name: /Turn the character preview automatically/ })) as HTMLInputElement;
     expect(spin.checked).toBe(true);
     fireEvent.click(spin);
-    expect(window.localStorage.getItem("cirrus.characterSpin")).toBe("off");
+    expect(window.localStorage.getItem("maple.characterSpin")).toBe("off");
   });
 });
 

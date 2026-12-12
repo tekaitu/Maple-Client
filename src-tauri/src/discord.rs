@@ -29,7 +29,7 @@ pub const MAPLE_APP_TITLE: &str = "Maple Client";
 pub const COMMUNITY_URL: &str = "https://discord.gg/tWmvXNP7Af";
 
 /// Legacy asset key that must no longer appear in Rich Presence payloads.
-const LEGACY_CIRRUS_LOGO_KEY: &str = "cirrus_logo";
+const LEGACY_LOGO_KEY: &str = "cirrus_logo";
 
 /// Minimum spacing between redundant/non-critical IPC updates (Discord allows ~5 / 20s).
 const MIN_UPDATE_INTERVAL: Duration = Duration::from_secs(4);
@@ -110,9 +110,10 @@ pub fn is_valid_app_id(id: &str) -> bool {
 /// Maple Client's own Discord application. The ID is public (it is not a secret).
 pub const DEFAULT_APP_ID: &str = "1571269169968840854";
 
-/// The application ID to use: `CIRRUS_DISCORD_APP_ID` from the build when it is set and valid, else Maple Client's own.
+/// The application ID to use: `MAPLE_DISCORD_APP_ID` (or legacy `CIRRUS_DISCORD_APP_ID`) from the build when set and valid, else Maple Client's own.
 pub fn builtin_app_id() -> Option<&'static str> {
-    option_env!("CIRRUS_DISCORD_APP_ID")
+    option_env!("MAPLE_DISCORD_APP_ID")
+        .or_else(|| option_env!("CIRRUS_DISCORD_APP_ID"))
         .map(str::trim)
         .filter(|id| is_valid_app_id(id))
         .or(Some(DEFAULT_APP_ID))
@@ -206,7 +207,7 @@ pub fn sanitize_server_icon_url(raw: &str) -> Option<String> {
 
 fn is_safe_asset_key(trimmed: &str) -> bool {
     trimmed.len() <= 64
-        && !trimmed.eq_ignore_ascii_case(LEGACY_CIRRUS_LOGO_KEY)
+        && !trimmed.eq_ignore_ascii_case(LEGACY_LOGO_KEY)
         && trimmed
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')

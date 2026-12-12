@@ -559,6 +559,10 @@ public final class MapleCosmeticManager {
         return RESOLVED.size();
     }
 
+    public static int inFlightCount() {
+        return IN_FLIGHT.size();
+    }
+
     static boolean isFailed(MaplePlatformState.Cosmetic cosmetic) {
         return FAILED.containsKey(AssetKey.from(cosmetic));
     }

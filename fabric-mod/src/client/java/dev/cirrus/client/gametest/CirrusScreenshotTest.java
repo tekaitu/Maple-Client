@@ -747,23 +747,30 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
         context.takeScreenshot("tab-names-glyph-preview-1280x720-gui2");
         context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(null));
 
-        // Part B, needs a world: the real hooked methods. The CI runner renders in software, so loading a world can time out; that is
-        // reported, not hidden, and does not hide the checks above.
+        // Part B, needs a world: the real hooked methods. Always restore client options and guarantee clean integrated server shutdown.
+        int[] prevRenderDist = new int[1];
+        int[] prevSimDist = new int[1];
+        int[] prevFpsLimit = new int[1];
         context.runOnClient(mc -> {
+            prevRenderDist[0] = mc.options.renderDistance().get();
+            prevSimDist[0] = mc.options.simulationDistance().get();
+            prevFpsLimit[0] = mc.options.framerateLimit().get();
             mc.options.renderDistance().set(2);
             mc.options.simulationDistance().set(5);
-            mc.options.framerateLimit().set(20);
+            if (prevFpsLimit[0] < 60) mc.options.framerateLimit().set(60);
         });
         if (!Boolean.getBoolean("maple.worldTests")) {
-            // A timed-out world load leaves a server running, which makes the whole client gametest
-            // fail on the software-GL CI runner. In-world checks are opt-in (-Dmaple.worldTests=true).
             System.out.println("[maple-world] SKIPPED: in-world checks are opt-in (-Dmaple.worldTests=true); tab list and name tag were not exercised in a world");
+            context.runOnClient(mc -> {
+                mc.options.renderDistance().set(prevRenderDist[0]);
+                mc.options.simulationDistance().set(prevSimDist[0]);
+                mc.options.framerateLimit().set(prevFpsLimit[0]);
+            });
             return;
         }
         registerHurtHook();
-        var world = createWorldOrNull(() -> context.worldBuilder().create());
-        if (world == null) return;
-        try (world) {
+        Throwable failure = null;
+        try (var world = context.worldBuilder().create()) {
             context.waitTicks(60);
             context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3));
             context.setScreen(() -> {
@@ -835,12 +842,31 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false);
             });
             verifyWorldCosmeticRendering(context);
+            context.setScreen(() -> null);
+            context.waitTicks(2);
+        } catch (RuntimeException | Error t) {
+            failure = t;
+            throw t;
+        } finally {
+            FORCE_HURT = false;
+            context.runOnClient(mc -> {
+                dev.cirrus.core.identity.MaplePlatformState.clear();
+                dev.cirrus.client.cosmetics.MapleCosmeticManager.clear();
+                dev.cirrus.core.identity.MapleIdentity.setProvider(null);
+                mc.options.renderDistance().set(prevRenderDist[0]);
+                mc.options.simulationDistance().set(prevSimDist[0]);
+                mc.options.framerateLimit().set(prevFpsLimit[0]);
+            });
+            try {
+                ensureServerStopped(context);
+            } catch (RuntimeException | Error shutdownErr) {
+                if (failure != null) {
+                    failure.addSuppressed(shutdownErr);
+                } else {
+                    throw shutdownErr;
+                }
+            }
         }
-        context.runOnClient(mc -> {
-            dev.cirrus.core.identity.MaplePlatformState.clear();
-            dev.cirrus.client.cosmetics.MapleCosmeticManager.clear();
-            dev.cirrus.core.identity.MapleIdentity.setProvider(null);
-        });
     }
 
     /** Verifies non-blocking .bbmodel download, parsing, GPU texture upload, local & remote rendering across player models, swap/unequip/sign-out cleanup, and lookup overhead inside a live world. */
@@ -890,6 +916,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                 try (java.io.OutputStream os = ex.getResponseBody()) { os.write(wingsBytes); }
             });
             srv.start();
+            net.minecraft.client.CameraType[] prevCamera = new net.minecraft.client.CameraType[1];
             try {
                 String baseUrl = "http://127.0.0.1:" + srv.getAddress().getPort();
                 var crownItem = new dev.cirrus.core.identity.MaplePlatformState.Cosmetic(
@@ -899,7 +926,6 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                     "ci-wings", "wings", "CI Test Wings", null, "bbmodel", "v1", baseUrl + "/ci-wings.bbmodel", wingsSha, null
                 );
 
-                net.minecraft.client.CameraType[] prevCamera = new net.minecraft.client.CameraType[1];
                 context.runOnClient(mc -> {
                     // Verify MapleCosmeticLayer is attached to BOTH classic and slim AvatarRenderers.
                     int attachedCount = countCosmeticLayerRenderers(mc);
@@ -938,7 +964,11 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                     dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
                     dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
                 });
-                context.waitTicks(20);
+                awaitCondition(context, 200, "initial 3D cosmetic downloads & uploads", mc ->
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && !dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty()
+                        && !dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+                context.waitTicks(2);
                 context.runOnClient(mc -> {
                     var localResolved = dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
                     var remoteResolved = dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
@@ -960,7 +990,12 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                     ));
                     dev.cirrus.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
                 });
-                context.waitTicks(20);
+                awaitCondition(context, 200, "live cosmetic swap to wings", mc -> {
+                    var sw = dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    return dev.cirrus.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && sw.size() == 1 && "ci-wings".equals(sw.get(0).id());
+                });
+                context.waitTicks(2);
                 context.runOnClient(mc -> {
                     var localSwapped = dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
                     check("local player swapped to wings live in world",
@@ -975,7 +1010,7 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                         dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
                     }
                     long elapsedUs = (System.nanoTime() - t0) / 1_000L;
-                    System.out.println("[cirrus-perf] cosmetic-lookup 2000_calls=" + elapsedUs + "us");
+                    System.out.println("[maple-perf] cosmetic-lookup 2000_calls=" + elapsedUs + "us");
                     check("cosmetic render-path lookup stays fast and non-blocking", elapsedUs < 200_000L);
                 });
                 context.takeScreenshot("world-cosmetics-wings-local-1280x720-gui2");
@@ -1024,7 +1059,9 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                     ));
                     dev.cirrus.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
                 });
-                context.waitTicks(15);
+                awaitCondition(context, 200, "re-equipped cosmetic resolution before logout", mc ->
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && dev.cirrus.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() >= 1);
                 context.runOnClient(mc -> {
                     check("re-equipped cosmetic resolves before logout",
                         dev.cirrus.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() >= 1);
@@ -1034,15 +1071,103 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
                         dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty()
                             && dev.cirrus.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty()
                             && dev.cirrus.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 0);
+                });
+            } finally {
+                context.runOnClient(mc -> {
+                    dev.cirrus.core.identity.MaplePlatformState.clear();
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.clear();
                     if (prevCamera[0] != null) {
                         mc.options.setCameraType(prevCamera[0]);
                     }
                 });
-            } finally {
+                awaitCondition(context, 100, "background cosmetic loader tasks to finish", mc ->
+                    dev.cirrus.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0);
                 srv.stop(0);
             }
         } catch (Exception e) {
             throw new IllegalStateException("In-world cosmetic verification failed", e);
+        }
+    }
+
+    private static void awaitCondition(ClientGameTestContext context, int maxTicks, String description, java.util.function.Predicate<net.minecraft.client.Minecraft> predicate) {
+        for (int i = 0; i < maxTicks; i++) {
+            boolean[] met = new boolean[1];
+            context.runOnClient(mc -> met[0] = predicate.test(mc));
+            if (met[0]) return;
+            context.waitTick();
+        }
+        throw new IllegalStateException("Timed out after " + maxTicks + " ticks waiting for: " + description);
+    }
+
+    private static void ensureServerStopped(ClientGameTestContext context) {
+        for (int tick = 0; tick < 600; tick++) {
+            boolean[] active = new boolean[1];
+            final int step = tick;
+            context.runOnClient(mc -> {
+                var server = mc.getSingleplayerServer();
+                if (mc.level == null && server == null) {
+                    return;
+                }
+                active[0] = true;
+                if (step == 0 && mc.level != null) {
+                    disconnectClientLevelCleanly(mc);
+                }
+                if (step == 60 && server != null && !server.isStopped()) {
+                    System.out.println("[maple-world] Integrated server still stopping after 60 ticks; requesting clean halt(false)");
+                    server.halt(false);
+                }
+            });
+            if (!active[0]) {
+                return;
+            }
+            context.waitTick();
+        }
+        context.runOnClient(mc -> {
+            var server = mc.getSingleplayerServer();
+            if (mc.level != null || server != null) {
+                throw new IllegalStateException(
+                    "Integrated server did not shut down cleanly after world test (level="
+                        + (mc.level != null)
+                        + ", serverStopped="
+                        + (server == null || server.isStopped())
+                        + ")"
+                );
+            }
+        });
+    }
+
+    private static void disconnectClientLevelCleanly(net.minecraft.client.Minecraft mc) {
+        try {
+            for (var m : mc.getClass().getMethods()) {
+                if (!m.getName().equals("disconnect")) continue;
+                var p = m.getParameterTypes();
+                if (p.length == 2 && Screen.class.isAssignableFrom(p[0]) && p[1] == boolean.class) {
+                    m.invoke(mc, new TitleScreen(), false);
+                    return;
+                }
+            }
+            for (var m : mc.getClass().getMethods()) {
+                if (!m.getName().equals("disconnect")) continue;
+                var p = m.getParameterTypes();
+                if (p.length == 1 && Screen.class.isAssignableFrom(p[0])) {
+                    m.invoke(mc, new TitleScreen());
+                    return;
+                }
+                if (p.length == 0) {
+                    m.invoke(mc);
+                    return;
+                }
+            }
+            if (mc.level != null) {
+                for (var m : mc.level.getClass().getMethods()) {
+                    if (m.getName().equals("disconnect") && m.getParameterCount() == 0) {
+                        m.invoke(mc.level);
+                        return;
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not disconnect client level cleanly", e);
         }
     }
 
@@ -1108,15 +1233,6 @@ public final class CirrusScreenshotTest implements FabricClientGameTest {
             if (!FORCE_HURT || mc.level == null) return;
             for (var p : mc.level.players()) if (p != mc.player) { p.hurtTime = 10; p.hurtDuration = 10; }
         });
-    }
-
-    private static <T> T createWorldOrNull(java.util.function.Supplier<T> create) {
-        try {
-            return create.get();
-        } catch (AssertionError e) {
-            System.out.println("[maple-world] SKIPPED: the test world did not load in time on this runner (" + e.getMessage() + "); tab list and name tag hooks were not exercised in a world");
-            return null;
-        }
     }
 
     /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */

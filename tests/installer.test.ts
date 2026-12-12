@@ -7,7 +7,7 @@ const base: InstallResult = {
   message: null,
   javaPath: "C:\\x\\java.exe",
   version: "21.0.5",
-  source: "Cirrus Client runtime",
+  source: "Maple Client runtime",
   configured: true,
   settings: null,
 };

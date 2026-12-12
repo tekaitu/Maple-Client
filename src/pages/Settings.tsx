@@ -180,7 +180,9 @@ function SettingsForm({
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
-  const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
+  const [characterSpin, setCharacterSpin] = useState(
+    () => (readLocal("maple.characterSpin") ?? readLocal("cirrus.characterSpin")) !== "off",
+  );
   // Whether a Discord client is actually reachable, so the panel never claims a
   // connection that is not there.
   const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
@@ -595,7 +597,12 @@ function SettingsForm({
             checked={characterSpin}
             onChange={(e) => {
               setCharacterSpin(e.target.checked);
-              writeLocal("cirrus.characterSpin", e.target.checked ? "on" : "off");
+              writeLocal("maple.characterSpin", e.target.checked ? "on" : "off");
+              try {
+                window.localStorage.removeItem("cirrus.characterSpin");
+              } catch {
+                /* best-effort cleanup */
+              }
             }}
           />
           <span>

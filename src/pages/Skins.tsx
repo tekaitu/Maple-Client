@@ -21,12 +21,27 @@ import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
 import type { PageId } from "../components/Navigation";
 
-const APPLIED_KEY = "cirrus.appliedSkin";
-const PREVIOUS_KEY = "cirrus.previousSkin";
+const APPLIED_KEY = "maple.appliedSkin";
+const PREVIOUS_KEY = "maple.previousSkin";
+const LEGACY_KEYS: Record<string, string> = {
+  [APPLIED_KEY]: "cirrus.appliedSkin",
+  [PREVIOUS_KEY]: "cirrus.previousSkin",
+};
 
 function read(key: string): string | null {
   try {
-    return window.localStorage.getItem(key);
+    const val = window.localStorage.getItem(key);
+    if (val !== null) return val;
+    const legacyKey = LEGACY_KEYS[key];
+    if (legacyKey) {
+      const legacy = window.localStorage.getItem(legacyKey);
+      if (legacy !== null) {
+        window.localStorage.setItem(key, legacy);
+        window.localStorage.removeItem(legacyKey);
+        return legacy;
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -36,6 +51,8 @@ function remember(key: string, value: string | null) {
   try {
     if (value) window.localStorage.setItem(key, value);
     else window.localStorage.removeItem(key);
+    const legacyKey = LEGACY_KEYS[key];
+    if (legacyKey) window.localStorage.removeItem(legacyKey);
   } catch {
     /* only used to mark which skin is in use */
   }

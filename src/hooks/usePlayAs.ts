@@ -13,7 +13,7 @@ import type { PlayMode } from "../core/game";
 
 const MODE_KEY = "unlimited.playMode";
 const NAME_KEY = "unlimited.username";
-const CHANGE = "cirrus:play-as";
+const CHANGE = "maple:play-as";
 
 export interface PlayAs {
   /** "microsoft" uses the signed-in account; "offline" uses `name`. */

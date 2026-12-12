@@ -6,7 +6,8 @@ import {
   sanitizeServerIconUrl,
 } from "./serverRecognition";
 
-const KEY = "cirrus.discordPresence";
+const KEY = "maple.discordPresence";
+const LEGACY_KEY = "cirrus.discordPresence";
 
 export const MAPLE_LOGO_ASSET = "https://mapleclient.net/apple-touch-icon.png";
 export const MAPLE_APP_NAME = "Maple Client";
@@ -23,7 +24,15 @@ export function normalizeServerAddress(
 /** Discord Presence is on unless the person switched it off. */
 export function readDiscordEnabled(): boolean {
   try {
-    return window.localStorage.getItem(KEY) !== "off";
+    const val = window.localStorage.getItem(KEY);
+    if (val !== null) return val !== "off";
+    const legacy = window.localStorage.getItem(LEGACY_KEY);
+    if (legacy !== null) {
+      window.localStorage.setItem(KEY, legacy);
+      window.localStorage.removeItem(LEGACY_KEY);
+      return legacy !== "off";
+    }
+    return true;
   } catch {
     return true;
   }
@@ -32,6 +41,7 @@ export function readDiscordEnabled(): boolean {
 export function writeDiscordEnabled(on: boolean): void {
   try {
     window.localStorage.setItem(KEY, on ? "on" : "off");
+    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* it just resets to "on" next time */
   }

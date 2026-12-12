@@ -11,12 +11,21 @@ export interface AppNotification {
   read: boolean;
 }
 
-const KEY = "cirrus.notifications";
+const KEY = "maple.notifications";
+const LEGACY_KEY = "cirrus.notifications";
 const MAX = 30;
 
 function load(): AppNotification[] {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    let raw = window.localStorage.getItem(KEY);
+    if (!raw) {
+      const legacy = window.localStorage.getItem(LEGACY_KEY);
+      if (legacy) {
+        raw = legacy;
+        window.localStorage.setItem(KEY, legacy);
+        window.localStorage.removeItem(LEGACY_KEY);
+      }
+    }
     const list = raw ? (JSON.parse(raw) as AppNotification[]) : [];
     return Array.isArray(list) ? list.slice(0, MAX) : [];
   } catch {
@@ -31,6 +40,7 @@ function commit(next: AppNotification[]) {
   items = next.slice(0, MAX);
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items));
+    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* the list just will not survive a restart */
   }
