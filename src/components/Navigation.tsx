@@ -22,6 +22,7 @@ export type PageId =
   | "modpacks"
   | "skins"
   | "servers"
+  | "social"
   | "accounts"
   | "settings"
   | "about"
@@ -36,6 +37,7 @@ export const PAGE_TITLES: Record<PageId, string> = {
   modpacks: "Modpacks",
   skins: "Skins",
   servers: "Servers",
+  social: "Friends & Chat",
   accounts: "Accounts",
   settings: "Settings",
   about: "About",
@@ -196,14 +198,25 @@ interface HeaderProps {
   accountOpen: boolean;
   player: { name: string; id: string | null; offline?: boolean } | null;
   maple?: MapleAccount;
+  unreadSocialCount?: number;
+  onOpenSocial?: () => void;
 }
 
 /**
  * Workspace topbar matching the new design: mobile brand mark, current page title,
  * Online/Offline play-mode switch, Dark/Light theme toggle, notification bell,
- * player account button, and optional Tauri window controls.
+ * friends & chat button, player account button, and optional Tauri window controls.
  */
-export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, player, maple }: HeaderProps) {
+export function Header({
+  page,
+  onOpenAccount,
+  onAccountToggle,
+  accountOpen,
+  player,
+  maple,
+  unreadSocialCount = 0,
+  onOpenSocial,
+}: HeaderProps) {
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
@@ -264,6 +277,26 @@ export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, play
         </button>
 
         <NotificationBell />
+
+        {onOpenSocial && (
+          <button
+            type="button"
+            className={`icon-button header-friends-btn ${page === "social" ? "is-active" : ""}`.trim()}
+            onClick={onOpenSocial}
+            aria-label={
+              unreadSocialCount > 0 ? `Friends (${unreadSocialCount} unread)` : "Friends"
+            }
+            aria-current={page === "social" ? "page" : undefined}
+            title="Friends & Private Chat"
+          >
+            <FrontIcon name="users" size={18} />
+            {unreadSocialCount > 0 && (
+              <span className="header-friends-badge" aria-hidden="true">
+                {unreadSocialCount > 99 ? "99+" : unreadSocialCount}
+              </span>
+            )}
+          </button>
+        )}
 
         <button
           type="button"

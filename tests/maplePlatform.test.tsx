@@ -125,21 +125,21 @@ describe("maplePlatform domain logic", () => {
     expect(normalizeMapleBadge("Server Partner")).toMatchObject({
       id: "server_partner",
       label: "Server Partner",
-      colorHex: "#F59E0B",
+      colorHex: "#D946EF",
       variantClass: "badge-color-amber",
       tone: "partner",
     });
     expect(normalizeMapleBadge("maple_plus")).toMatchObject({
       id: "maple_plus",
       label: "Maple+",
-      colorHex: "#E25303",
+      colorHex: "#EAB308",
       variantClass: "badge-color-orange",
       tone: "info",
     });
     expect(normalizeMapleBadge("Maple+")).toMatchObject({
       id: "maple_plus",
       label: "Maple+",
-      colorHex: "#E25303",
+      colorHex: "#EAB308",
       variantClass: "badge-color-orange",
       tone: "info",
     });
@@ -650,7 +650,7 @@ describe("Maple website platform launcher integration", () => {
       entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01T00:00:00Z", badge: "maple_plus" },
     });
     expect(plusRank.key).toBe("maple_plus");
-    expect(plusRank.leafHex).toBe("#956D00");
+    expect(plusRank.leafHex).toBe("#EAB308");
     expect(plusRank.isStaff).toBe(false);
 
     const adminRank = resolveMapleRankIdentity({

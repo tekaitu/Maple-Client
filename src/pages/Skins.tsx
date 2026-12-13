@@ -11,9 +11,11 @@ import {
   WarningIcon,
 } from "../components/Icons";
 import { SkinViewer } from "../components/SkinViewer";
+import type { PreviewCosmeticLayer } from "../components/SkinModel";
 import { SkinHead } from "../components/SkinHead";
 import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
 import { parseBbModel, type ParsedBbModel } from "../core/bbmodel";
+import type { CapeSpriteSheetSpec } from "../core/capeFormat";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import { formatCosmeticKind } from "../core/maplePlatform";
@@ -100,9 +102,10 @@ function matchesCosmeticFilter(kind: string, filter: CosmeticFilter): boolean {
   return false;
 }
 
-function safeHttpsImageUrl(raw?: string | null): string | null {
+function safeAssetUrl(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
+  if (trimmed.startsWith("data:image/png;base64,")) return trimmed;
   if (!trimmed.startsWith("https://")) return null;
   try {
     const u = new URL(trimmed);
@@ -113,6 +116,61 @@ function safeHttpsImageUrl(raw?: string | null): string | null {
 }
 
 const bbModelMemoryCache = new Map<string, ParsedBbModel | null>();
+const verifiedPngMemoryCache = new Map<string, string | null>();
+const pendingAssetFetches = new Map<string, Promise<unknown>>();
+
+async function loadVerifiedBbModel(
+  url: string,
+  sha256: string | null | undefined,
+  kind: string,
+): Promise<ParsedBbModel | null> {
+  const key = `${url}#${sha256 ?? ""}`;
+  if (bbModelMemoryCache.has(key)) return bbModelMemoryCache.get(key) ?? null;
+  const existing = pendingAssetFetches.get(`bb:${key}`);
+  if (existing) return (await existing) as ParsedBbModel | null;
+  const work = (async (): Promise<ParsedBbModel | null> => {
+    try {
+      if (typeof api.mapleFetchVerifiedCosmeticAsset !== "function") return null;
+      const rawJson = await api.mapleFetchVerifiedCosmeticAsset(url, sha256 ?? null, "bbmodel");
+      const parsed = parseBbModel(rawJson, kind);
+      bbModelMemoryCache.set(key, parsed);
+      return parsed;
+    } catch {
+      bbModelMemoryCache.set(key, null);
+      return null;
+    } finally {
+      pendingAssetFetches.delete(`bb:${key}`);
+    }
+  })();
+  pendingAssetFetches.set(`bb:${key}`, work);
+  return work;
+}
+
+async function loadVerifiedPng(
+  url: string,
+  sha256: string | null | undefined,
+): Promise<string | null> {
+  if (url.startsWith("data:image/png;base64,")) return url;
+  const key = `${url}#${sha256 ?? ""}`;
+  if (verifiedPngMemoryCache.has(key)) return verifiedPngMemoryCache.get(key) ?? null;
+  const existing = pendingAssetFetches.get(`png:${key}`);
+  if (existing) return (await existing) as string | null;
+  const work = (async (): Promise<string | null> => {
+    try {
+      if (typeof api.mapleFetchVerifiedCosmeticAsset !== "function") return null;
+      const dataUrl = await api.mapleFetchVerifiedCosmeticAsset(url, sha256 ?? null, "png");
+      verifiedPngMemoryCache.set(key, dataUrl);
+      return dataUrl;
+    } catch {
+      verifiedPngMemoryCache.set(key, null);
+      return null;
+    } finally {
+      pendingAssetFetches.delete(`png:${key}`);
+    }
+  })();
+  pendingAssetFetches.set(`png:${key}`, work);
+  return work;
+}
 
 /**
  * Skins: the signed-in account's real Minecraft character in the middle, its own
@@ -147,6 +205,8 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   const [previewDisabled, setPreviewDisabled] = useState(false);
   const [previewBbModel, setPreviewBbModel] = useState<ParsedBbModel | null>(null);
   const [previewModelLoading, setPreviewModelLoading] = useState(false);
+  const [resolvedLayers, setResolvedLayers] = useState<PreviewCosmeticLayer[]>([]);
+  const [previewMapleCapeDataUrl, setPreviewMapleCapeDataUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const playAs = usePlayAs();
@@ -287,36 +347,58 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
     return mapleOwnedCosmetics.find((c) => c.equipped) ?? null;
   }, [previewDisabled, previewCosmeticId, mapleCatalogCosmetics, mapleOwnedCosmetics]);
 
+  const activeCosmeticItems = useMemo(() => {
+    if (previewDisabled) return [] as MapleCosmeticItem[];
+    const list: MapleCosmeticItem[] = [];
+    const seenIds = new Set<string>();
+    const addIfModel = (item: MapleCosmeticItem) => {
+      if (seenIds.has(item.id)) return;
+      if (matchesCosmeticFilter(item.kind, "capes")) return;
+      seenIds.add(item.id);
+      list.push(item);
+    };
+    for (const item of mapleOwnedCosmetics) {
+      if (item.equipped) addIfModel(item);
+    }
+    if (previewCosmetic) addIfModel(previewCosmetic);
+    return list;
+  }, [previewDisabled, mapleOwnedCosmetics, previewCosmetic]);
+
   useEffect(() => {
-    const target = previewCosmetic;
-    if (!target || target.modelFormat?.toLowerCase() !== "bbmodel" || !target.modelUrl) {
+    if (activeCosmeticItems.length === 0) {
+      setResolvedLayers([]);
       setPreviewBbModel(null);
-      setPreviewModelLoading(false);
-      return;
-    }
-    const url = safeHttpsImageUrl(target.modelUrl);
-    if (!url) {
-      setPreviewBbModel(null);
-      setPreviewModelLoading(false);
-      return;
-    }
-    if (bbModelMemoryCache.has(url)) {
-      setPreviewBbModel(bbModelMemoryCache.get(url) ?? null);
       setPreviewModelLoading(false);
       return;
     }
     let cancelled = false;
     setPreviewModelLoading(true);
-    void fetch(url)
-      .then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
-      .then((json) => {
-        const parsed = parseBbModel(json, target.kind);
-        bbModelMemoryCache.set(url, parsed);
-        if (!cancelled) setPreviewBbModel(parsed);
-      })
-      .catch(() => {
-        bbModelMemoryCache.set(url, null);
-        if (!cancelled) setPreviewBbModel(null);
+    void Promise.all(
+      activeCosmeticItems.map(async (item): Promise<PreviewCosmeticLayer | null> => {
+        if (item.modelFormat?.toLowerCase() !== "bbmodel" || !item.modelUrl) return null;
+        const mUrl = safeAssetUrl(item.modelUrl);
+        if (!mUrl) return null;
+        const tUrl = safeAssetUrl(item.textureUrl);
+        const [model, tex] = await Promise.all([
+          loadVerifiedBbModel(mUrl, item.modelSha256, item.kind),
+          tUrl ? loadVerifiedPng(tUrl, item.textureSha256) : Promise.resolve(null),
+        ]);
+        if (!model) return null;
+        return {
+          id: item.id,
+          kind: item.kind,
+          model,
+          texture: tex ?? model.textureDataUrl,
+        };
+      }),
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const layers = results.filter((l): l is PreviewCosmeticLayer => l !== null);
+        setResolvedLayers(layers);
+        const focusedId = previewCosmetic?.id;
+        const focusedLayer = focusedId ? layers.find((l) => l.id === focusedId) : layers[0];
+        setPreviewBbModel(focusedLayer?.model ?? null);
       })
       .finally(() => {
         if (!cancelled) setPreviewModelLoading(false);
@@ -324,18 +406,46 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
     return () => {
       cancelled = true;
     };
-  }, [previewCosmetic]);
+  }, [activeCosmeticItems, previewCosmetic?.id]);
 
-  const previewMapleCapeUrl =
-    !previewBbModel &&
-    previewCosmetic &&
-    matchesCosmeticFilter(previewCosmetic.kind, "capes")
-      ? safeHttpsImageUrl(previewCosmetic.textureUrl)
+  const activeMapleCapeItem = useMemo(() => {
+    if (previewDisabled) return null;
+    if (previewCosmetic && matchesCosmeticFilter(previewCosmetic.kind, "capes")) {
+      return previewCosmetic;
+    }
+    return mapleOwnedCosmetics.find((c) => c.equipped && matchesCosmeticFilter(c.kind, "capes")) ?? null;
+  }, [previewDisabled, previewCosmetic, mapleOwnedCosmetics]);
+
+  useEffect(() => {
+    const rawUrl = safeAssetUrl(activeMapleCapeItem?.textureUrl);
+    if (!activeMapleCapeItem || !rawUrl) {
+      setPreviewMapleCapeDataUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void loadVerifiedPng(rawUrl, activeMapleCapeItem.textureSha256).then((dataUrl) => {
+      if (!cancelled) setPreviewMapleCapeDataUrl(dataUrl);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeMapleCapeItem]);
+
+  const effectivePreviewCape =
+    capeId === "none"
+      ? null
+      : capeId !== null
+        ? (chosenCape?.cape ?? previewMapleCapeDataUrl ?? null)
+        : (previewMapleCapeDataUrl ?? chosenCape?.cape ?? null);
+
+  const effectiveCapeAnimation: CapeSpriteSheetSpec | null =
+    effectivePreviewCape && effectivePreviewCape === previewMapleCapeDataUrl
+      ? (activeMapleCapeItem?.animation ?? null)
       : null;
 
-  const effectivePreviewCape = chosenCape?.cape ?? previewMapleCapeUrl ?? null;
-  const effectivePreviewTexture =
-    safeHttpsImageUrl(previewCosmetic?.textureUrl) ?? previewBbModel?.textureDataUrl ?? null;
+  const isMapleCapeActive = Boolean(
+    effectivePreviewCape && previewMapleCapeDataUrl && effectivePreviewCape === previewMapleCapeDataUrl,
+  );
 
   const run = async (work: () => Promise<SkinEntry | void>, done: (r: SkinEntry | void) => string) => {
     setBusy(true);
@@ -543,9 +653,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     key={`default-preview-${assignedDefaultSkin.id}`}
                     skin={assignedDefaultSkin.texture}
                     model={assignedDefaultSkin.model}
-                    cape={previewMapleCapeUrl}
-                    cosmeticModel={previewBbModel}
-                    cosmeticTexture={effectivePreviewTexture}
+                    cape={previewMapleCapeDataUrl}
+                    capeAnimation={effectiveCapeAnimation}
+                    cosmetics={resolvedLayers}
                     initialScale={11}
                     label={`${offlineMode ? "Offline random" : "Default"} Minecraft character preview`}
                   />
@@ -583,9 +693,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     skin={selected.dataUrl}
                     model={stageModel}
                     legacy={false}
-                    cape={previewMapleCapeUrl}
-                    cosmeticModel={previewBbModel}
-                    cosmeticTexture={effectivePreviewTexture}
+                    cape={previewMapleCapeDataUrl}
+                    capeAnimation={effectiveCapeAnimation}
+                    cosmetics={resolvedLayers}
                     initialScale={11}
                     label={`${selected.name}, ${MODEL_LABEL[stageModel]} model, preview`}
                   />
@@ -622,8 +732,8 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     model={stageModel}
                     legacy={showingLibrary ? false : (appearance.legacy ?? false)}
                     cape={effectivePreviewCape}
-                    cosmeticModel={previewBbModel}
-                    cosmeticTexture={effectivePreviewTexture}
+                    capeAnimation={effectiveCapeAnimation}
+                    cosmetics={resolvedLayers}
                     initialScale={11}
                     label={
                       showingLibrary && selected
@@ -635,7 +745,15 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 <div className="studio-badge-row">
                   <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
                   <span className="studio-badge">
-                    {showingLibrary ? "Preview only" : effectivePreviewCape ? "Account cape" : "No cape"}
+                    {showingLibrary
+                      ? isMapleCapeActive
+                        ? "Maple cape"
+                        : "Preview only"
+                      : isMapleCapeActive
+                        ? "Maple cape"
+                        : effectivePreviewCape
+                          ? "Account cape"
+                          : "No cape"}
                   </span>
                   {previewCosmetic && (
                     <span className="studio-badge studio-badge-accent">
@@ -854,8 +972,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
               </>
             )}
             <p className="muted small">
-              Maple capes are not available yet. When the Maple platform confirms ownership of one, it will appear in
-              this list and only then can it be equipped.
+              Owned or catalog Maple capes automatically preview above and sync in-game through Maple Core.
             </p>
           </section>
 
@@ -1132,7 +1249,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 ) : (
                   <ul className="studio-library">
                     {visibleCosmetics.map((cos) => {
-                      const thumbUrl = safeHttpsImageUrl(cos.previewUrl) ?? safeHttpsImageUrl(cos.textureUrl);
+                      const thumbUrl = safeAssetUrl(cos.previewUrl) ?? safeAssetUrl(cos.textureUrl);
                       const isSelected = activeCosmeticDetail?.id === cos.id;
                       return (
                         <li

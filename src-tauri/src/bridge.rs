@@ -13,10 +13,12 @@
 
 use crate::discord;
 use crate::maple_auth::{self, ModIdentityPayload, ModVerifiedPlayerInfo};
+use crate::maple_social;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
@@ -189,6 +191,45 @@ fn write_response(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
+fn write_binary_response(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    sha256: Option<&str>,
+    bytes: &[u8],
+) {
+    let mut head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n",
+        bytes.len()
+    );
+    if let Some(hash) = sha256.filter(|s| !s.is_empty()) {
+        head.push_str(&format!("X-Maple-Asset-Sha256: {hash}\r\n"));
+    }
+    head.push_str("\r\n");
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(bytes);
+    let _ = stream.flush();
+}
+
+fn http_status_phrase(code: u16) -> &'static str {
+    match code {
+        200 => "200 OK",
+        201 => "201 Created",
+        204 => "204 No Content",
+        400 => "400 Bad Request",
+        401 => "401 Unauthorized",
+        403 => "403 Forbidden",
+        404 => "404 Not Found",
+        405 => "405 Method Not Allowed",
+        409 => "409 Conflict",
+        429 => "429 Too Many Requests",
+        500 => "500 Internal Server Error",
+        502 => "502 Bad Gateway",
+        503 => "503 Service Unavailable",
+        _ => "200 OK",
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VerifiedLookupBody {
@@ -213,6 +254,8 @@ fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload 
         badge: "none".to_string(),
         role: None,
         rank: None,
+        primary_role: None,
+        maple_icon: None,
         equipped_badge: None,
         badges: Vec::new(),
         cosmetics: Vec::new(),
@@ -398,6 +441,7 @@ fn handle_client(
     mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
     bootstrap_etag: &Arc<RwLock<Option<String>>>,
     sync_bootstrap: bool,
+    asset_cache_dir: Option<&PathBuf>,
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
     on_bootstrap_update: Option<&ModBootstrapUpdateCallback>,
@@ -612,6 +656,8 @@ fn handle_client(
                                         maple_plus_active: local.maple_plus,
                                         maple_plus_plan_id: None,
                                         rank: local.rank.clone(),
+                                        primary_role: local.primary_role.clone(),
+                                        maple_icon: local.maple_icon.clone(),
                                         equipped_badge: local.equipped_badge.clone(),
                                         badges: local.badges.clone(),
                                         equipped_cosmetics: local.cosmetics.clone(),
@@ -660,6 +706,159 @@ fn handle_client(
                 cb(normalized);
             }
             write_response(&mut stream, "200 OK", r#"{"ok":true}"#);
+        }
+        ("GET", "/v1/cosmetic-asset") => {
+            let Ok(parsed_target) = reqwest::Url::parse(&format!("http://127.0.0.1{raw_target}")) else {
+                write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_query","code":"VALIDATION_ERROR","status":400}"#);
+                return;
+            };
+            let mut asset_url: Option<String> = None;
+            let mut sha256: Option<String> = None;
+            let mut kind: Option<String> = None;
+            for (k, v) in parsed_target.query_pairs() {
+                match k.as_ref() {
+                    "url" => asset_url = Some(v.into_owned()),
+                    "sha256" => sha256 = Some(v.into_owned()),
+                    "kind" => kind = Some(v.into_owned()),
+                    _ => {}
+                }
+            }
+            let Some(clean_url) = asset_url.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
+                write_response(&mut stream, "400 Bad Request", r#"{"error":"Missing cosmetic asset URL.","code":"VALIDATION_ERROR","status":400}"#);
+                return;
+            };
+            let require_bbmodel = kind
+                .as_deref()
+                .map(|k| k.trim().eq_ignore_ascii_case("bbmodel") || k.trim().eq_ignore_ascii_case("model"))
+                .unwrap_or_else(|| {
+                    clean_url.to_ascii_lowercase().contains(".bbmodel")
+                        || clean_url.to_ascii_lowercase().contains("/model")
+                });
+            let approved_hosts = payload
+                .read()
+                .ok()
+                .map(|p| p.approved_cdn_hosts.clone())
+                .unwrap_or_default();
+            let cache_ref = asset_cache_dir.map(PathBuf::as_path);
+            let live_mod_token = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                on_mod_token_refresh,
+                None,
+            );
+            let mut result = maple_auth::fetch_verified_cosmetic_asset_cached(
+                cache_ref,
+                &clean_url,
+                &approved_hosts,
+                sha256.as_deref(),
+                live_mod_token.as_deref(),
+                require_bbmodel,
+            );
+            if let Err(ref err) = result {
+                if err.status == Some(401) {
+                    if let Some(ref old_tok) = live_mod_token {
+                        let renewed = resolve_mod_token(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            on_mod_token_refresh,
+                            Some(old_tok.as_str()),
+                        );
+                        if let Some(ref fresh_tok) = renewed {
+                            if fresh_tok != old_tok {
+                                result = maple_auth::fetch_verified_cosmetic_asset_cached(
+                                    cache_ref,
+                                    &clean_url,
+                                    &approved_hosts,
+                                    sha256.as_deref(),
+                                    Some(fresh_tok.as_str()),
+                                    require_bbmodel,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            match result {
+                Ok((bytes, actual_sha, content_type)) => {
+                    let ct = if require_bbmodel {
+                        "application/json"
+                    } else {
+                        content_type.as_deref().unwrap_or("image/png")
+                    };
+                    write_binary_response(&mut stream, "200 OK", ct, Some(&actual_sha), &bytes);
+                }
+                Err(err) => {
+                    let (status_line, err_json) = maple_social::maple_api_error_to_http_response(&err);
+                    write_response(&mut stream, status_line, &err_json);
+                }
+            }
+        }
+        _ if path.starts_with("/v1/social/") => {
+            let req_method = match method {
+                "GET" => reqwest::Method::GET,
+                "POST" => reqwest::Method::POST,
+                "PATCH" => reqwest::Method::PATCH,
+                "DELETE" => reqwest::Method::DELETE,
+                _ => {
+                    write_response(&mut stream, "405 Method Not Allowed", r#"{"error":"Method not allowed.","code":"METHOD_NOT_ALLOWED","status":405}"#);
+                    return;
+                }
+            };
+            let rel = raw_target.strip_prefix("/v1/social").unwrap_or("");
+            let Some(live_tok) = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                on_mod_token_refresh,
+                None,
+            ) else {
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"Sign in with Maple to use Friends & Chat.","code":"UNAUTHORIZED","status":401}"#,
+                );
+                return;
+            };
+            let mut result = maple_social::proxy_social_raw(
+                backend_base,
+                Some(live_tok.as_str()),
+                req_method.clone(),
+                rel,
+                Some(&body),
+            );
+            if let Err(ref err) = result {
+                if err.status == Some(401) {
+                    let renewed = resolve_mod_token(
+                        payload,
+                        mod_token,
+                        mod_token_expires_at,
+                        on_mod_token_refresh,
+                        Some(live_tok.as_str()),
+                    );
+                    if let Some(ref fresh_tok) = renewed {
+                        if fresh_tok != &live_tok {
+                            result = maple_social::proxy_social_raw(
+                                backend_base,
+                                Some(fresh_tok.as_str()),
+                                req_method,
+                                rel,
+                                Some(&body),
+                            );
+                        }
+                    }
+                }
+            }
+            match result {
+                Ok((status_code, json_body)) => {
+                    write_response(&mut stream, http_status_phrase(status_code), &json_body);
+                }
+                Err(err) => {
+                    let (status_line, err_json) = maple_social::maple_api_error_to_http_response(&err);
+                    write_response(&mut stream, status_line, &err_json);
+                }
+            }
         }
         _ => write_response(&mut stream, "404 Not Found", r#"{"error":"not_found"}"#),
     }
@@ -730,6 +929,33 @@ pub fn start_with_bootstrap_callbacks(
     on_mod_token_refresh: Option<ModTokenRefreshCallback>,
     on_bootstrap_update: Option<ModBootstrapUpdateCallback>,
 ) -> Result<BridgeHandle, String> {
+    start_with_bootstrap_and_cache(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        sync_bootstrap,
+        initial_bootstrap_etag,
+        None,
+        on_server_update,
+        on_mod_token_refresh,
+        on_bootstrap_update,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn start_with_bootstrap_and_cache(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    sync_bootstrap: bool,
+    initial_bootstrap_etag: Option<String>,
+    asset_cache_dir: Option<PathBuf>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_bootstrap_update: Option<ModBootstrapUpdateCallback>,
+) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("Could not start local Maple IPC bridge: {e}"))?;
@@ -776,6 +1002,7 @@ pub fn start_with_bootstrap_callbacks(
                     let token_c = token_slot_ref.clone();
                     let exp_c = exp_slot_ref.clone();
                     let etag_c = etag_slot_ref.clone();
+                    let cache_c = asset_cache_dir.clone();
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
                     let boot_cb_c = on_bootstrap_update.clone();
@@ -791,6 +1018,7 @@ pub fn start_with_bootstrap_callbacks(
                             &exp_c,
                             &etag_c,
                             sync_bootstrap,
+                            cache_c.as_ref(),
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
                             boot_cb_c.as_ref(),
@@ -839,6 +1067,8 @@ mod tests {
             badge: "maple_plus".to_string(),
             role: Some("developer".to_string()),
             rank: Some("development".to_string()),
+            primary_role: None,
+            maple_icon: None,
             equipped_badge: None,
             badges: vec![MapleBadgeInfo {
                 id: "developer".to_string(),
@@ -849,6 +1079,7 @@ mod tests {
                 color_token: "blue".to_string(),
                 icon_key: "code".to_string(),
                 icon_url: None,
+                preview_url: None,
                 partner_id: None,
                 priority: 40,
                 source: Some("system_role".to_string()),
@@ -871,6 +1102,7 @@ mod tests {
                 model_url: None,
                 model_sha256: None,
                 texture_sha256: None,
+                animation: None,
                 granted_at_iso: None,
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
@@ -1419,5 +1651,187 @@ mod tests {
         handle.clear_bootstrap_etag();
         assert!(handle.bootstrap_etag.read().unwrap().is_none());
         handle.stop();
+    }
+
+    #[test]
+    fn bridge_proxies_social_with_401_renewal_and_preserves_429_rate_limit() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..3 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                let mut auth = String::new();
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("authorization") {
+                            auth = v.trim().to_string();
+                        } else if k.trim().eq_ignore_ascii_case("content-length") {
+                            len = v.trim().parse().unwrap_or(0);
+                        }
+                    }
+                }
+                if len > 0 {
+                    let mut buf = vec![0u8; len];
+                    let _ = reader.read_exact(&mut buf);
+                }
+                match i {
+                    0 => {
+                        assert!(req_line.starts_with("GET /client/social/friends "));
+                        assert_eq!(auth, "Bearer mpl_md_old");
+                        let body = r#"{"error":"expired","code":"UNAUTHORIZED","status":401}"#;
+                        let resp = format!(
+                            "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                    1 => {
+                        assert!(req_line.starts_with("GET /client/social/friends "));
+                        assert_eq!(auth, "Bearer mpl_md_fresh");
+                        let body = r#"{"friends":[],"count":0}"#;
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                    _ => {
+                        assert!(req_line.starts_with("POST /client/social/conversations/dm_1/messages"));
+                        assert_eq!(auth, "Bearer mpl_md_fresh");
+                        let body = r#"{"error":"Too many requests","code":"RATE_LIMITED","status":429,"retryAfterSeconds":15}"#;
+                        let resp = format!(
+                            "HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                            body.len()
+                        );
+                        let _ = stream.write_all(resp.as_bytes());
+                    }
+                }
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let cb: ModTokenRefreshCallback = Arc::new(|rejected| {
+            assert_eq!(rejected, Some("mpl_md_old"));
+            ModTokenRefreshDecision::Ready {
+                token: "mpl_md_fresh".to_string(),
+                expires_at_epoch: maple_auth::now_unix_secs() + 900,
+                payload: None,
+            }
+        });
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_old".into()),
+            Some(now + 600),
+            None,
+            Some(cb),
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let r1 = client
+            .get(format!("{}/v1/social/friends", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(r1.status().as_u16(), 200);
+        assert_eq!(r1.text().unwrap(), r#"{"friends":[],"count":0}"#);
+
+        let r2 = client
+            .post(format!("{}/v1/social/conversations/dm_1/messages", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({ "body": "hello" }))
+            .send()
+            .unwrap();
+        assert_eq!(r2.status().as_u16(), 429);
+        let text2 = r2.text().unwrap();
+        assert!(text2.contains("RATE_LIMITED"));
+        assert!(text2.contains("\"retryAfterSeconds\":15"));
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_serves_verified_png_asset_and_rejects_gif() {
+        let png_bytes: Vec<u8> = vec![
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, b'I', b'H', b'D', b'R',
+            0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x20,
+            8, 6, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        let expected_sha = maple_auth::sha256_hex_lowercase(&png_bytes);
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let png_clone = png_bytes.clone();
+        let srv = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                }
+                if i == 0 {
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        png_clone.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(&png_clone);
+                } else {
+                    let gif = b"GIF89a\x01\x00\x01\x00\x80\x00\x00";
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: image/gif\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        gif.len()
+                    );
+                    let _ = stream.write_all(head.as_bytes());
+                    let _ = stream.write_all(gif);
+                }
+            }
+        });
+
+        let handle = start(sample_payload(), format!("http://127.0.0.1:{mock_port}"), None).unwrap();
+        let client = reqwest::blocking::Client::new();
+
+        let ok_url = format!("http://127.0.0.1:{mock_port}/cape.png");
+        let r1 = client
+            .get(format!("{}/v1/cosmetic-asset", handle.url))
+            .bearer_auth(&handle.token)
+            .query(&[("url", ok_url.as_str()), ("sha256", expected_sha.as_str()), ("kind", "png")])
+            .send()
+            .unwrap();
+        assert_eq!(r1.status().as_u16(), 200);
+        assert_eq!(
+            r1.headers()
+                .get("X-Maple-Asset-Sha256")
+                .and_then(|v| v.to_str().ok()),
+            Some(expected_sha.as_str())
+        );
+        assert_eq!(r1.bytes().unwrap().as_ref(), png_bytes.as_slice());
+
+        let gif_url = format!("http://127.0.0.1:{mock_port}/bad.gif");
+        let r2 = client
+            .get(format!("{}/v1/cosmetic-asset", handle.url))
+            .bearer_auth(&handle.token)
+            .query(&[("url", gif_url.as_str()), ("kind", "png")])
+            .send()
+            .unwrap();
+        assert_eq!(r2.status().as_u16(), 502);
+
+        handle.stop();
+        srv.join().unwrap();
     }
 }
