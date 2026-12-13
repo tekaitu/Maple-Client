@@ -1217,7 +1217,7 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             equipped: true,
             expires_at_iso: None,
         }),
-        "maple_plus" => Some(MapleBadgeInfo {
+        "maple_plus" | "maple+" => Some(MapleBadgeInfo {
             id: "maple_plus".to_string(),
             label: "Maple+".to_string(),
             category: "subscription".to_string(),
@@ -2071,7 +2071,7 @@ pub fn wait_for_pkce_callback(
                         ).as_bytes(),
                     );
                     let _ = stream.flush();
-                    return Err("Maple PKCE callback state was missing or did not match.".to_string());
+                    return Err("Maple PKCE callback state mismatch: the state was missing or did not match.".to_string());
                 }
                 if let Some(err) = err_param {
                     let body = "<html><body><h2>Maple Launcher authorization declined</h2><p>You may return to Maple Client.</p></body></html>";
@@ -3893,7 +3893,9 @@ mod tests {
         let base = format!("http://127.0.0.1:{port}");
         let snap_json = backend_snapshot_json();
         let server = std::thread::spawn(move || {
-            for _ in 0..3 {
+            // The session below is already expired locally, so the client refreshes first (1) and then
+            // syncs with the rotated token (2); the expired token is never sent.
+            for _ in 0..2 {
                 let (mut stream, _) = listener.accept().unwrap();
                 let (req_line, headers, _) = read_http_with_headers(&mut stream);
                 let auth = headers.get("authorization").map(String::as_str).unwrap_or("");
