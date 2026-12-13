@@ -3288,7 +3288,7 @@ async fn maple_sync_settings(
 async fn run_social_command<T, F>(app: AppHandle, task_label: &'static str, op: F) -> Result<T, String>
 where
     T: Send + 'static,
-    F: FnOnce(&str, &maple_auth::MapleSession) -> Result<T, maple_auth::MapleApiError> + Send + 'static,
+    F: Fn(&str, &maple_auth::MapleSession) -> Result<T, maple_auth::MapleApiError> + Send + 'static,
 {
     let base = maple_auth::api_base();
     let app_clone = app.clone();
