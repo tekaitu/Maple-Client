@@ -276,6 +276,7 @@ export default function App() {
             onAccountToggle={toggleAccount}
             accountOpen={accountOpen}
             player={identity}
+            maple={data.maple}
           />
           <div className="workspace-col">
             <div className="content">

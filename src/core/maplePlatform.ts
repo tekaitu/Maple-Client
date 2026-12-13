@@ -281,6 +281,296 @@ export function normalizeMapleBadges(
   );
 }
 
+export type MapleRankKey =
+  | "regular"
+  | "admin"
+  | "development"
+  | "head"
+  | "moderation"
+  | "production"
+  | "creator"
+  | "partner"
+  | "booster"
+  | "maple_plus";
+
+export interface MapleRankIdentity {
+  key: MapleRankKey;
+  label: string;
+  iconSrc: string;
+  leafHex: string;
+  textColor: string;
+  isStaff: boolean;
+}
+
+export interface MapleEquippedBadge {
+  id: string;
+  label: string;
+  category: string;
+  color: string;
+  iconUrl: string | null;
+  partnerId: string | null;
+  expiresAtIso: string | null;
+}
+
+export interface MapleOwnedBadge extends MapleEquippedBadge {
+  equipped: boolean;
+}
+
+const RANK_IDENTITIES: Record<MapleRankKey, MapleRankIdentity> = {
+  regular: {
+    key: "regular",
+    label: "Regular",
+    iconSrc: "/assets/ranks/regular.png",
+    leafHex: "#DF4D0E",
+    textColor: "var(--text)",
+    isStaff: false,
+  },
+  admin: {
+    key: "admin",
+    label: "Administration",
+    iconSrc: "/assets/ranks/admin.png",
+    leafHex: "#B70000",
+    textColor: "#EF4444",
+    isStaff: true,
+  },
+  development: {
+    key: "development",
+    label: "Development",
+    iconSrc: "/assets/ranks/development.png",
+    leafHex: "#617AEB",
+    textColor: "#617AEB",
+    isStaff: true,
+  },
+  head: {
+    key: "head",
+    label: "Head",
+    iconSrc: "/assets/ranks/head.png",
+    leafHex: "#E3DF74",
+    textColor: "#E3DF74",
+    isStaff: true,
+  },
+  moderation: {
+    key: "moderation",
+    label: "Moderation",
+    iconSrc: "/assets/ranks/moderation.png",
+    leafHex: "#73E6CF",
+    textColor: "#73E6CF",
+    isStaff: true,
+  },
+  production: {
+    key: "production",
+    label: "Production",
+    iconSrc: "/assets/ranks/production.png",
+    leafHex: "#5EF072",
+    textColor: "#5EF072",
+    isStaff: true,
+  },
+  creator: {
+    key: "creator",
+    label: "Creator",
+    iconSrc: "/assets/ranks/creator.png",
+    leafHex: "#8F5BBD",
+    textColor: "#A855F7",
+    isStaff: false,
+  },
+  partner: {
+    key: "partner",
+    label: "Partner",
+    iconSrc: "/assets/ranks/partner.png",
+    leafHex: "#7A00B6",
+    textColor: "#A855F7",
+    isStaff: false,
+  },
+  booster: {
+    key: "booster",
+    label: "Booster",
+    iconSrc: "/assets/ranks/booster.png",
+    leafHex: "#FF74DC",
+    textColor: "#FF74DC",
+    isStaff: false,
+  },
+  maple_plus: {
+    key: "maple_plus",
+    label: "+Maple",
+    iconSrc: "/assets/ranks/maple_plus.png",
+    leafHex: "#956D00",
+    textColor: "#F59E0B",
+    isStaff: false,
+  },
+};
+
+function rankKeyFromRawRole(rawRole: string | null | undefined): MapleRankKey | null {
+  if (!rawRole) return null;
+  const norm = rawRole.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  switch (norm) {
+    case "owner":
+    case "manager":
+    case "admin":
+    case "administration":
+    case "administrator":
+      return "admin";
+    case "development":
+    case "developement":
+    case "developer":
+    case "dev":
+      return "development";
+    case "head":
+      return "head";
+    case "moderation":
+    case "moderator":
+    case "mod":
+      return "moderation";
+    case "production":
+    case "maple_team":
+    case "team":
+    case "staff":
+      return "production";
+    case "creator":
+    case "creator_partner":
+      return "creator";
+    case "partner":
+    case "server_partner":
+      return "partner";
+    case "booster":
+      return "booster";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Resolves the user's permanent pre-name Maple rank identity from authoritative backend state.
+ * Signed-out or unranked accounts receive the permanent Regular Maple Leaf.
+ * +Maple is derived solely from active verified Tebex entitlement and never grants staff rights.
+ */
+export function resolveMapleRankIdentity(
+  snapshot: Pick<MapleAccountSnapshot, "signedIn" | "role" | "entitlement"> | null | undefined,
+  nowMs = Date.now(),
+): MapleRankIdentity {
+  if (!snapshot?.signedIn) return RANK_IDENTITIES.regular;
+  const roleKey = rankKeyFromRawRole(snapshot.role);
+  if (roleKey) return RANK_IDENTITIES[roleKey];
+  if (isMaplePlusActive(snapshot, nowMs)) return RANK_IDENTITIES.maple_plus;
+  return RANK_IDENTITIES.regular;
+}
+
+const EQUIPPABLE_BADGE_CATEGORIES = new Set([
+  "partner",
+  "event",
+  "special",
+  "creator",
+  "community",
+  "earned",
+  "purchasable",
+  "subscription",
+  "badge",
+]);
+
+function safeHttpsIconUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Normalizes owned Badges strictly separate from Ranks and the permanent Maple Leaf.
+ * Enforces at most ONE equipped badge (`equippedBadgeId` takes precedence, else first flagged).
+ */
+export function normalizeOwnedBadges(
+  snapshot: Pick<MapleAccountSnapshot, "signedIn" | "badges" | "badgeDetails" | "equippedBadgeId"> | null | undefined,
+  nowMs = Date.now(),
+): MapleOwnedBadge[] {
+  if (!snapshot?.signedIn) return [];
+  const byId = new Map<string, MapleOwnedBadge>();
+  const rawList: Array<string | MapleBackendBadge> = [
+    ...(snapshot.badgeDetails ?? []),
+    ...(snapshot.badges ?? []),
+  ];
+
+  for (const item of rawList) {
+    if (typeof item === "string") {
+      const id = item.trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (!id || rankKeyFromRawRole(id) || id === "regular" || id === "maple_plus" || id === "maple+") continue;
+      const allow = ROLE_ALLOWLIST[id];
+      if (!allow || allow.category === "role" || allow.category === "subscription") continue;
+      if (!byId.has(allow.id)) {
+        byId.set(allow.id, {
+          id: allow.id,
+          label: allow.label,
+          category: allow.category,
+          color: allow.colorHex,
+          iconUrl: null,
+          partnerId: null,
+          expiresAtIso: null,
+          equipped: false,
+        });
+      }
+      continue;
+    }
+    if (!item?.id) continue;
+    const id = item.id.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const cat = (item.category ?? "").trim().toLowerCase();
+    if (!id || cat === "role" || cat === "staff") continue;
+    if (rankKeyFromRawRole(id) && cat !== "partner") continue;
+    if (cat && !EQUIPPABLE_BADGE_CATEGORIES.has(cat)) continue;
+
+    const rawExp = item.expiresAtIso?.trim();
+    if (rawExp) {
+      const expMs = Date.parse(rawExp);
+      if (!Number.isFinite(expMs) || expMs <= nowMs) continue;
+    }
+
+    const color =
+      item.colorHex?.trim() ||
+      (cat === "partner" || id === "creator_partner" || id === "server_partner" ? "#A855F7" : "#E25303");
+
+    byId.set(id, {
+      id,
+      label: item.label?.trim() || item.name?.trim() || id,
+      category: cat || "earned",
+      color,
+      iconUrl: safeHttpsIconUrl(item.iconUrl),
+      partnerId: item.partnerId?.trim() || null,
+      expiresAtIso: rawExp || null,
+      equipped: item.equipped === true,
+    });
+  }
+
+  const list = Array.from(byId.values());
+  const preferredId = snapshot.equippedBadgeId?.trim().toLowerCase().replace(/[\s-]+/g, "_") || null;
+  let equippedAssigned = false;
+  if (preferredId && list.some((b) => b.id === preferredId)) {
+    for (const b of list) {
+      b.equipped = b.id === preferredId;
+      if (b.equipped) equippedAssigned = true;
+    }
+  } else {
+    for (const b of list) {
+      if (b.equipped && !equippedAssigned) {
+        equippedAssigned = true;
+      } else {
+        b.equipped = false;
+      }
+    }
+  }
+  return list;
+}
+
+export function resolveEquippedBadge(
+  snapshot: Pick<MapleAccountSnapshot, "signedIn" | "badges" | "badgeDetails" | "equippedBadgeId"> | null | undefined,
+  nowMs = Date.now(),
+): MapleEquippedBadge | null {
+  const owned = normalizeOwnedBadges(snapshot, nowMs);
+  return owned.find((b) => b.equipped) ?? null;
+}
+
 /**
  * Fail-closed Maple+ entitlement check. Requires `signedIn === true`,
  * `entitlement.maplePlus === true`, and `expiresAt` either null or strictly in the future.

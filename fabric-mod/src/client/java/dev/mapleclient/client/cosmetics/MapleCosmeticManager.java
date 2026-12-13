@@ -555,6 +555,32 @@ public final class MapleCosmeticManager {
         return sb.length() == 0 ? "cosmetic" : sb.toString();
     }
 
+    public static boolean isCosmeticReady(MaplePlatformState.Cosmetic cosmetic) {
+        if (cosmetic == null) return false;
+        return RESOLVED.containsKey(AssetKey.from(cosmetic));
+    }
+
+    public static String cosmeticStatusLabel(
+        MaplePlatformState.Cosmetic cosmetic,
+        List<String> approvedCdnHosts
+    ) {
+        if (cosmetic == null) return "Unavailable";
+        if (!isEligible3dCosmetic(cosmetic, approvedCdnHosts)) {
+            return "Verified";
+        }
+        AssetKey key = AssetKey.from(cosmetic);
+        if (RESOLVED.containsKey(key)) {
+            return "3D Ready";
+        }
+        if (IN_FLIGHT.contains(key)) {
+            return "Loading...";
+        }
+        if (FAILED.containsKey(key)) {
+            return "Unavailable";
+        }
+        return "Queued";
+    }
+
     public static int cachedResolvedCount() {
         return RESOLVED.size();
     }

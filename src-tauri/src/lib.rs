@@ -68,6 +68,23 @@ struct DiscordRuntimeState {
     active_server: Mutex<Option<String>>,
 }
 
+struct LauncherAppearance {
+    theme: String,
+    accent: String,
+}
+
+impl Default for LauncherAppearance {
+    fn default() -> Self {
+        Self {
+            theme: "classic".to_string(),
+            accent: "#e25303".to_string(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct LauncherAppearanceState(Mutex<LauncherAppearance>);
+
 /// The Minecraft download that is running, and the game process, if any.
 #[derive(Default)]
 struct GameState {
@@ -1579,6 +1596,7 @@ async fn launch_game(
     state: State<'_, GameState>,
     auth: State<'_, AuthState>,
     maple: State<'_, maple_auth::MapleAuthState>,
+    appearance: State<'_, LauncherAppearanceState>,
     bridge_state: State<'_, bridge::BridgeState>,
     java_path: String,
     mode: String,
@@ -1899,6 +1917,10 @@ async fn launch_game(
     if let Some((url, bridge_token)) = bridge_env {
         command.env("MAPLE_BRIDGE_URL", url);
         command.env("MAPLE_BRIDGE_TOKEN", bridge_token);
+    }
+    if let Ok(look) = appearance.0.lock() {
+        command.env("MAPLE_THEME", &look.theme);
+        command.env("MAPLE_ACCENT", &look.accent);
     }
     #[cfg(windows)]
     {
@@ -3233,6 +3255,85 @@ async fn maple_equip_cosmetic(
 }
 
 #[tauri::command]
+async fn maple_equip_badge(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    badge_id: Option<String>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::equip_badge_err(&base, sess, badge_id.as_deref())
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Badge update stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
+        }
+    }
+}
+
+#[tauri::command]
+async fn maple_report_partner_participation(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    partner_id_or_address: String,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_auth::MapleKeyringStore;
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::report_partner_participation_err(&base, sess, &partner_id_or_address)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Partner participation report stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
+        }
+    }
+}
+
+#[tauri::command]
+async fn fetch_partner_servers(
+    maple: State<'_, maple_auth::MapleAuthState>,
+) -> Result<Vec<maple_auth::PartnerServerItem>, String> {
+    let base = maple_auth::api_base();
+    let token = maple
+        .session
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|s| s.access_token.clone()));
+    tauri::async_runtime::spawn_blocking(move || {
+        maple_auth::fetch_partner_servers_err(&base, token.as_deref()).map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Partner server lookup stopped: {e}"))?
+}
+
+#[tauri::command]
 async fn maple_sync_settings(
     app: AppHandle,
     maple: State<'_, maple_auth::MapleAuthState>,
@@ -3272,6 +3373,30 @@ async fn maple_sync_settings(
     }
 }
 
+#[tauri::command]
+fn set_launcher_appearance(
+    state: State<'_, LauncherAppearanceState>,
+    theme: String,
+    accent: String,
+) {
+    let norm_theme = match theme.trim().to_ascii_lowercase().as_str() {
+        "dark" => "dark",
+        "colorful" => "colorful",
+        "light" => "light",
+        _ => "classic",
+    };
+    let clean_accent = accent.trim();
+    let valid_hex = clean_accent.len() == 7
+        && clean_accent.starts_with('#')
+        && clean_accent[1..].chars().all(|c| c.is_ascii_hexdigit());
+    if let Ok(mut guard) = state.0.lock() {
+        guard.theme = norm_theme.to_string();
+        if valid_hex {
+            guard.accent = clean_accent.to_ascii_lowercase();
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -3285,6 +3410,7 @@ pub fn run() {
         .manage(AppLifecycleState::default())
         .manage(discord::DiscordState::default())
         .manage(DiscordRuntimeState::default())
+        .manage(LauncherAppearanceState::default())
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -3443,6 +3569,9 @@ pub fn run() {
             maple_revoke_session,
             maple_refresh_cosmetics,
             maple_equip_cosmetic,
+            maple_equip_badge,
+            maple_report_partner_participation,
+            fetch_partner_servers,
             maple_sync_settings,
             maple_core_status,
             repair_maple_core,
@@ -3458,6 +3587,7 @@ pub fn run() {
             load_settings,
             save_settings,
             reset_settings,
+            set_launcher_appearance,
             validate_directory,
             installer_inspect,
             installer_run,

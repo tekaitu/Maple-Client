@@ -1,20 +1,27 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PartnerServer } from "../core/servers";
-import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, errorMessage } from "../api/client";
 import type { ServerStatus } from "../api/types";
+import {
+  canJoinDirectly,
+  formatCount,
+  matchesServer,
+  normalizePartnerServer,
+  serverTags,
+  visibleServers,
+  type NormalizedPartnerServer,
+} from "../core/servers";
 import type { AppData } from "../hooks/useAppData";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { usernameError } from "../core/game";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
-import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
+import { CopyIcon, ExternalIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
 
 function statusLine(state: ServerStatusState, address: string) {
   if (state.phase === "loading" || state.phase === "unavailable" || !state.status) {
-    // The reason a check failed is a tooltip, not something the card reads out.
     return { detail: null as string | null, hint: state.phase === "unavailable" ? state.message : null };
   }
   const status = state.status;
@@ -35,7 +42,6 @@ function statusLine(state: ServerStatusState, address: string) {
 function LiveStatus({ state }: { state: ServerStatusState }) {
   const status: ServerStatus | null = state.phase === "ready" ? state.status : null;
   const line = status ? null : state.phase === "loading" ? "Checking…" : "Status unavailable";
-  // An unanswered check is not the same as a server that said it is offline.
   const dot = !status ? (state.phase === "loading" ? "busy" : "unknown") : status.online ? "online" : "offline";
   return (
     <span className={`sv-live sv-live-${dot}`} aria-live="polite">
@@ -46,8 +52,8 @@ function LiveStatus({ state }: { state: ServerStatusState }) {
 }
 
 /**
- * One partnered server: the official banner and icon, who is online right now,
- * and the button that starts the game straight into it. Nothing else.
+ * One partnered server: official artwork, live server status, tags, verified links,
+ * and direct launch CTA.
  */
 function PartnerCard({
   server,
@@ -56,7 +62,7 @@ function PartnerCard({
   onCopy,
   copied,
 }: {
-  server: PartnerServer;
+  server: NormalizedPartnerServer;
   joining: boolean;
   onJoin: () => void;
   onCopy: () => void;
@@ -64,19 +70,22 @@ function PartnerCard({
 }) {
   const { state, refresh } = useServerStatus(server.address);
   const line = statusLine(state, server.address);
+  const status = state.phase === "ready" ? state.status : null;
+  const logoSrc = server.logoUrl ?? status?.icon ?? null;
+  const badgeText = server.partnerTag ?? (server.featured ? "Partnered" : null);
 
   return (
     <article className="sv-card sv-card-compact" aria-label={server.name}>
-      <div className="sv-art">
-        {server.banner ? (
-          <img className="sv-art-img" src={server.banner} alt="" />
+      <div className="sv-art sv-partner-banner">
+        {server.bannerUrl ? (
+          <img className="sv-art-img" src={server.bannerUrl} alt="" />
         ) : (
           <img className="sv-art-img sv-art-neutral" src={ART.wilderness.full} alt="" />
         )}
         <span className="sv-art-shade" aria-hidden="true" />
         <div className="sv-art-id">
-          {server.icon ? (
-            <img className="sv-icon" src={server.icon} alt="" width={56} height={56} />
+          {logoSrc ? (
+            <img className="sv-icon" src={logoSrc} alt="" width={56} height={56} />
           ) : (
             <span className="sv-icon sv-icon-fallback" aria-hidden="true">
               <ServerIcon />
@@ -85,11 +94,23 @@ function PartnerCard({
           <div className="sv-art-text">
             <h2 className="sv-name">{server.name}</h2>
           </div>
-          {server.featured && <span className="sv-featured">Partnered</span>}
+          {badgeText && <span className="sv-featured">{badgeText}</span>}
         </div>
       </div>
 
       <div className="sv-body">
+        {server.description && <p className="sv-desc">{server.description}</p>}
+
+        {server.tags.length > 0 && (
+          <div className="sv-tags" aria-label="Server tags">
+            {server.tags.slice(0, 4).map((tag) => (
+              <span key={tag} className="tag-badge">
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
         <div className="sv-status" role="status">
           <LiveStatus state={state} />
           <span className="sv-status-detail mono" title={line.hint ?? undefined}>
@@ -105,6 +126,21 @@ function PartnerCard({
             <RefreshArrowIcon />
           </button>
         </div>
+
+        {(server.websiteUrl || server.discordUrl) && (
+          <div className="sv-partner-links">
+            {server.websiteUrl && (
+              <a href={server.websiteUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalIcon /> Website
+              </a>
+            )}
+            {server.discordUrl && (
+              <a href={server.discordUrl} target="_blank" rel="noopener noreferrer">
+                <ExternalIcon /> Discord
+              </a>
+            )}
+          </div>
+        )}
 
         <div className="sv-actions">
           <Button
@@ -129,8 +165,8 @@ function PartnerCard({
 }
 
 /**
- * Servers: strictly partnered servers published by Maple. Recent servers live
- * in the main menu instead so this directory stays focused on partners.
+ * Servers: strictly partnered servers published by the Maple backend (`GET /api/v1/client/servers/partners`).
+ * Recent servers live on the Home page only so this directory stays focused on partners.
  */
 export function ServersPage({
   data,
@@ -143,12 +179,46 @@ export function ServersPage({
 }) {
   const playAs = usePlayAs();
   const [query, setQuery] = useState("");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [remoteServers, setRemoteServers] = useState<NormalizedPartnerServer[] | null>(null);
+  const [loadingFeed, setLoadingFeed] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
 
-  const all = useMemo(() => visibleServers(), []);
-  const shown = all.filter((server) => matchesServer(server, query, null));
+  const loadPartnerServers = useCallback(async () => {
+    if (typeof api.fetchPartnerServers !== "function") return;
+    setLoadingFeed(true);
+    setFeedError(null);
+    try {
+      const result = await api.fetchPartnerServers();
+      if (Array.isArray(result)) {
+        setRemoteServers(result.map(normalizePartnerServer));
+      }
+    } catch (err) {
+      setFeedError(errorMessage(err));
+    } finally {
+      setLoadingFeed(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPartnerServers();
+  }, [loadPartnerServers]);
+
+  const fallbackList = useMemo(() => visibleServers().map(normalizePartnerServer), []);
+  const all = useMemo(() => {
+    if (remoteServers && remoteServers.length > 0) return remoteServers;
+    if (fallbackList.length > 0) return fallbackList;
+    return remoteServers ?? [];
+  }, [remoteServers, fallbackList]);
+
+  const tags = useMemo(() => serverTags(all), [all]);
+  const shown = useMemo(
+    () => all.filter((server) => matchesServer(server, query, selectedTag)),
+    [all, query, selectedTag],
+  );
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
   const java = data.java.status === "ready" ? data.java.data.selected : null;
@@ -160,7 +230,7 @@ export function ServersPage({
     if (runPhase === "running" || runPhase === "error" || runPhase === "ended") setJoining(null);
   }, [joining, runPhase]);
 
-  const join = (server: PartnerServer) => {
+  const join = (server: NormalizedPartnerServer) => {
     setNotice(null);
     if (runPhase === "running" || runPhase === "starting") {
       setNotice({ tone: "warn", text: "Minecraft is already running. Close it before joining a server." });
@@ -199,6 +269,9 @@ export function ServersPage({
       return;
     }
     setJoining(server.id);
+    if (data.maple?.snapshot?.signedIn && data.maple.reportPartnerParticipation) {
+      void data.maple.reportPartnerParticipation(server.id || server.address).catch(() => {});
+    }
     data.game.play(java.path, playAs.mode, playAs.name, server.address);
   };
 
@@ -220,8 +293,8 @@ export function ServersPage({
           <h1>Servers</h1>
           <p>Browse partnered servers published by Maple with live player counts.</p>
         </div>
-        {all.length > 0 && (
-          <div className="sv-tools">
+        <div className="sv-tools">
+          {all.length > 0 && (
             <div className="search-box sv-search">
               <SearchIcon />
               <input
@@ -232,14 +305,60 @@ export function ServersPage({
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-          </div>
-        )}
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={loadingFeed}
+            loadingLabel="Refreshing…"
+            icon={<RefreshArrowIcon />}
+            onClick={() => void loadPartnerServers()}
+          >
+            Refresh
+          </Button>
+        </div>
       </header>
 
       {notice && (
         <Banner tone={notice.tone} title="Before Minecraft starts">
           {notice.text}
         </Banner>
+      )}
+
+      {feedError && (
+        <Banner
+          tone="warn"
+          title="Partner server feed unavailable"
+          actions={
+            <Button variant="secondary" size="sm" onClick={() => void loadPartnerServers()}>
+              Retry
+            </Button>
+          }
+        >
+          {feedError}
+        </Banner>
+      )}
+
+      {tags.length > 0 && (
+        <div className="cosmetics-cat-row" role="group" aria-label="Filter servers by tag">
+          <button
+            type="button"
+            className={`cosmetics-cat-btn ${selectedTag === null ? "is-on" : ""}`}
+            onClick={() => setSelectedTag(null)}
+          >
+            All
+          </button>
+          {tags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className={`cosmetics-cat-btn ${selectedTag === tag ? "is-on" : ""}`}
+              onClick={() => setSelectedTag((cur) => (cur === tag ? null : tag))}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
       )}
 
       <section className="sv-section" aria-labelledby="partnered-title">
@@ -257,9 +376,9 @@ export function ServersPage({
         {all.length === 0 ? (
           <div className="sv-empty">
             <ServerIcon />
-            <h3>No partnered servers yet</h3>
+            <h3>{loadingFeed ? "Loading partnered servers…" : "No partnered servers yet"}</h3>
             <p className="muted small">
-              Partnered servers will appear here once the Maple backend feed is connected. Your latest played servers are
+              Partnered servers will appear here once published by the Maple backend. Your latest played servers are
               available directly from the main menu.
             </p>
           </div>
@@ -281,8 +400,15 @@ export function ServersPage({
             <SearchIcon />
             <h3>No server matches</h3>
             <p className="muted small">Try another name or clear the tag filter.</p>
-            <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
-              Clear search
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                setSelectedTag(null);
+              }}
+            >
+              Clear filters
             </Button>
           </div>
         )}

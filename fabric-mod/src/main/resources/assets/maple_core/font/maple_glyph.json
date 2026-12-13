@@ -5,7 +5,70 @@
       "file": "maple_core:font/maple_glyph.png",
       "ascent": 8,
       "height": 9,
-      "chars": [""]
+      "chars": ["\uE000"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_admin.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE001"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_dev.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE002"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_head.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE003"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_mod.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE004"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_prod.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE005"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_creator.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE006"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_partner.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE007"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_booster.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE008"]
+    },
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_glyph_plus.png",
+      "ascent": 8,
+      "height": 9,
+      "chars": ["\uE009"]
     },
     {
       "type": "space",

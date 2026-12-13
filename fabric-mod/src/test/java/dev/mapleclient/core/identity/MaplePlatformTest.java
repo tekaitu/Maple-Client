@@ -245,4 +245,63 @@ class MaplePlatformTest {
         assertFalse(online.isFeatureEnabled("other"));
         assertEquals(Collections.singletonList("cdn.mapleclient.net"), online.approvedCdnHosts());
     }
+
+    @Test
+    void ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights() {
+        assertEquals(MapleRank.ADMIN, MapleRank.fromWire("admin", false, true));
+        assertTrue(MapleRank.ADMIN.isStaff());
+        assertEquals(MapleRank.DEVELOPMENT, MapleRank.fromWire("developer", false, true));
+        assertTrue(MapleRank.DEVELOPMENT.isStaff());
+        assertEquals(MapleRank.MODERATION, MapleRank.fromWire("mod", false, true));
+        assertTrue(MapleRank.MODERATION.isStaff());
+        assertEquals(MapleRank.PRODUCTION, MapleRank.fromWire("maple_team", false, true));
+        assertTrue(MapleRank.PRODUCTION.isStaff());
+        assertEquals(MapleRank.HEAD, MapleRank.fromWire("head", false, true));
+        assertTrue(MapleRank.HEAD.isStaff());
+
+        // +Maple is strictly Tebex-only and must never grant staff privileges or be claimed via rawRole.
+        MapleRank plus = MapleRank.fromWire("maple_plus", true, true);
+        assertEquals(MapleRank.MAPLE_PLUS, plus);
+        assertFalse(plus.isStaff());
+        assertEquals(0xFF956D00, plus.argb());
+        assertEquals(MapleRank.REGULAR, MapleRank.fromWire("maple_plus", false, true));
+        assertEquals(MapleRank.REGULAR, MapleRank.fromWire("admin", true, false));
+    }
+
+    @Test
+    void rankOnlyEntriesAreExcludedFromEquippedPostNameBadge() {
+        MapleBadge roleBadge = MapleBadge.fromId("admin");
+        MapleBadge plusBadge = MapleBadge.fromId("maple_plus");
+        MapleBadge partnerBadge = MapleBadge.fromDescriptor(
+            "partner_event", "Partner Event", "partner", "purple", 10, true, null,
+            "https://mapleclient.net/badge.png", "partner-42"
+        );
+        assertNotNull(roleBadge);
+        assertTrue(roleBadge.isRankOnly());
+        assertNotNull(plusBadge);
+        assertTrue(plusBadge.isRankOnly());
+        assertNotNull(partnerBadge);
+        assertFalse(partnerBadge.isRankOnly());
+        assertEquals("https://mapleclient.net/badge.png", partnerBadge.iconUrl());
+        assertEquals("partner-42", partnerBadge.partnerId());
+
+        UUID playerUuid = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        MaplePlatformState.Snapshot snap = new MaplePlatformState.Snapshot(
+            true, "acct-rank", "RankedUser", playerUuid.toString(),
+            true, true, "2099-01-01T00:00:00Z", "maple_plus",
+            MapleRank.ADMIN,
+            partnerBadge,
+            Arrays.asList(roleBadge, partnerBadge),
+            Collections.<MaplePlatformState.Cosmetic>emptyList(),
+            "mod", Collections.singletonList("mod:read"),
+            Collections.<String, Boolean>emptyMap(),
+            Collections.<String>emptyList(),
+            "2026-12-12T00:00:00Z"
+        );
+        MaplePlatformState.setSnapshot(snap);
+
+        assertEquals(MapleRank.ADMIN, MaplePlatformState.rankFor(playerUuid));
+        assertEquals(partnerBadge, MaplePlatformState.equippedBadgeFor(playerUuid));
+        assertNull(MaplePlatformState.deriveFirstPostNameBadge(Arrays.asList(roleBadge, plusBadge)));
+    }
 }

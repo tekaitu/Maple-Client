@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SettingsState, UpdateCheck } from "../api/types";
+import { AccentPicker } from "../components/AccentPicker";
 import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
@@ -582,6 +583,7 @@ function SettingsForm({
             ))}
           </div>
         </div>
+        <AccentPicker />
         {insideTauri() && <NativeFrameSwitch />}
         <label className="check switch">
           <input
@@ -1159,7 +1161,7 @@ function SettingsForm({
       <Card
         title="Unified Maple account"
         icon={<ShieldIcon />}
-        description="Synchronizes Maple+, Shards, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
+        description="Synchronizes Maple+, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
         action={
           <Badge tone={data.maple?.snapshot?.signedIn ? "good" : "neutral"}>
             {data.maple?.snapshot?.signedIn ? "Connected" : "Not linked"}
@@ -1168,7 +1170,7 @@ function SettingsForm({
       >
         <p className="muted small">
           {data.maple?.snapshot?.signedIn
-            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"} · ${data.maple.snapshot.shardsBalance} Shards.`
+            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"}.`
             : "Link your Maple account on the Accounts page to sync entitlements, cosmetics, and verified player badges into Minecraft."}
         </p>
         <div className="row">

@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
+import dev.mapleclient.core.identity.MapleRank;
 import dev.mapleclient.core.log.CoreLog;
 import dev.mapleclient.core.social.SocialData;
 
@@ -67,6 +68,8 @@ public final class MapleBridgeClient {
         String maplePlusExpiresAt,
         String badge,
         String role,
+        MapleRank rank,
+        MapleBadge equippedBadge,
         List<MapleBadge> badges,
         List<EquippedCosmetic> cosmetics,
         String tokenScope,
@@ -76,7 +79,8 @@ public final class MapleBridgeClient {
         String syncedAtIso
     ) {
         public static final SessionSnapshot OFFLINE = new SessionSnapshot(
-            false, null, null, null, false, false, null, "none", null, List.of(), List.of(),
+            false, null, null, null, false, false, null, "none", null,
+            MapleRank.REGULAR, null, List.of(), List.of(),
             null, List.of(), Map.of(), List.of(), null
         );
 
@@ -94,8 +98,37 @@ public final class MapleBridgeClient {
             List<EquippedCosmetic> cosmetics
         ) {
             this(signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
-                maplePlusExpiresAt, badge, role, badges, cosmetics,
+                maplePlusExpiresAt, badge, role,
+                MaplePlatformState.deriveRank(role, badges, maplePlus, signedIn),
+                MaplePlatformState.deriveFirstPostNameBadge(badges),
+                badges, cosmetics,
                 null, List.of(), Map.of(), List.of(), null);
+        }
+
+        public SessionSnapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            String role,
+            List<MapleBadge> badges,
+            List<EquippedCosmetic> cosmetics,
+            String tokenScope,
+            List<String> scopes,
+            Map<String, Boolean> features,
+            List<String> approvedCdnHosts,
+            String syncedAtIso
+        ) {
+            this(signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge, role,
+                MaplePlatformState.deriveRank(role, badges, maplePlus, signedIn),
+                MaplePlatformState.deriveFirstPostNameBadge(badges),
+                badges, cosmetics,
+                tokenScope, scopes, features, approvedCdnHosts, syncedAtIso);
         }
     }
 
@@ -281,7 +314,11 @@ public final class MapleBridgeClient {
             List<String> approvedCdnHosts = parseStringList(root.get("approvedCdnHosts"));
             String syncedAtIso = strField(root, "syncedAtIso");
 
+            String rawRank = strField(root, "rank");
+            if (rawRank == null || rawRank.isBlank()) rawRank = role;
             List<MapleBadge> badges = parseBadgesFromObject(root, role);
+            MapleRank rank = MaplePlatformState.deriveRank(rawRank, badges, maplePlus, signedIn);
+            MapleBadge equippedBadge = parseSingleBadgeField(root, badges);
 
             List<EquippedCosmetic> cosmetics = new ArrayList<>();
             List<MaplePlatformState.Cosmetic> coreCosmetics = new ArrayList<>();
@@ -312,6 +349,8 @@ public final class MapleBridgeClient {
                 maplePlusExpiresAt,
                 badge,
                 role,
+                rank,
+                equippedBadge,
                 badges,
                 List.copyOf(cosmetics),
                 tokenScope,
@@ -331,6 +370,8 @@ public final class MapleBridgeClient {
                 maplePlus,
                 maplePlusExpiresAt,
                 badge,
+                rank,
+                equippedBadge,
                 badges,
                 coreCosmetics,
                 tokenScope,
@@ -356,6 +397,55 @@ public final class MapleBridgeClient {
         return MapleBadge.normalizeAllBadges(descriptorBadges, role, rawBadgeIds);
     }
 
+    private static MapleBadge parseBadgeDescriptorObj(JsonObject obj, boolean forceEquipped) {
+        if (obj == null) return null;
+        String id = strField(obj, "id");
+        String label = strField(obj, "label");
+        if (label == null || label.isBlank()) label = strField(obj, "name");
+        String category = strField(obj, "category");
+        String colorToken = strField(obj, "colorToken");
+        int priority = intField(obj, "priority", 0);
+        boolean equipped = forceEquipped || !obj.has("equipped") || boolField(obj, "equipped");
+        String expiresAtIso = strField(obj, "expiresAtIso");
+        String iconUrl = strField(obj, "iconUrl");
+        String partnerId = strField(obj, "partnerId");
+        return MapleBadge.fromDescriptor(
+            id, label, category, colorToken, priority, equipped, expiresAtIso, iconUrl, partnerId
+        );
+    }
+
+    private static MapleBadge parseSingleBadgeField(JsonObject root, List<MapleBadge> fallbackBadges) {
+        if (root.has("equippedBadge")) {
+            JsonElement el = root.get("equippedBadge");
+            if (el == null || el.isJsonNull()) {
+                return null;
+            }
+            if (el.isJsonObject()) {
+                MapleBadge parsed = parseBadgeDescriptorObj(el.getAsJsonObject(), true);
+                return (parsed != null && !parsed.isRankOnly()) ? parsed : null;
+            }
+        }
+        if (root.has("equippedBadgeId")) {
+            JsonElement idEl = root.get("equippedBadgeId");
+            if (idEl == null || idEl.isJsonNull()) {
+                return null;
+            }
+            if (idEl.isJsonPrimitive()) {
+                String wanted = idEl.getAsString().trim();
+                if (wanted.isEmpty()) return null;
+                if (fallbackBadges != null) {
+                    for (MapleBadge candidate : fallbackBadges) {
+                        if (candidate != null && !candidate.isRankOnly() && wanted.equalsIgnoreCase(candidate.id())) {
+                            return candidate;
+                        }
+                    }
+                }
+                return null;
+            }
+        }
+        return MaplePlatformState.deriveFirstPostNameBadge(fallbackBadges);
+    }
+
     private static void collectBadgeEntries(
         JsonElement el,
         List<MapleBadge> descriptorBadges,
@@ -366,18 +456,7 @@ public final class MapleBridgeClient {
             if (item.isJsonPrimitive()) {
                 rawBadgeIds.add(item.getAsString());
             } else if (item.isJsonObject()) {
-                JsonObject obj = item.getAsJsonObject();
-                String id = strField(obj, "id");
-                String label = strField(obj, "label");
-                if (label == null || label.isBlank()) label = strField(obj, "name");
-                String category = strField(obj, "category");
-                String colorToken = strField(obj, "colorToken");
-                int priority = intField(obj, "priority", 0);
-                boolean equipped = !obj.has("equipped") || boolField(obj, "equipped");
-                String expiresAtIso = strField(obj, "expiresAtIso");
-                MapleBadge parsed = MapleBadge.fromDescriptor(
-                    id, label, category, colorToken, priority, equipped, expiresAtIso
-                );
+                MapleBadge parsed = parseBadgeDescriptorObj(item.getAsJsonObject(), false);
                 if (parsed != null) {
                     descriptorBadges.add(parsed);
                 }
@@ -519,6 +598,8 @@ public final class MapleBridgeClient {
                         boolean pPlus = boolField(pObj, "maplePlusActive");
                         String pPlan = strField(pObj, "maplePlusPlanId");
                         List<MapleBadge> pBadges = parseBadgesFromObject(pObj, null);
+                        MapleRank pRank = MaplePlatformState.deriveRank(strField(pObj, "rank"), pBadges, pPlus, true);
+                        MapleBadge pEquippedBadge = parseSingleBadgeField(pObj, pBadges);
                         List<MaplePlatformState.Cosmetic> pCosmetics = new ArrayList<>();
                         if (pObj.has("equippedCosmetics") && pObj.get("equippedCosmetics").isJsonArray()) {
                             parseCosmetics(pObj.getAsJsonArray("equippedCosmetics"), null, pCosmetics);
@@ -526,7 +607,7 @@ public final class MapleBridgeClient {
                         profiles.put(
                             pNormalized,
                             new MaplePlatformState.VerifiedPlayerProfile(
-                                pUuid, pName, true, pPlus, pPlan, pBadges, pCosmetics
+                                pUuid, pName, true, pPlus, pPlan, pRank, pEquippedBadge, pBadges, pCosmetics
                             )
                         );
                         VERIFIED_CACHE.put(pNormalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));

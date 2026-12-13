@@ -97,6 +97,8 @@ class MapleBridgeClientTest {
         awaitCondition(3000, () -> MapleBridgeClient.currentSession().signedIn());
         assertTrue(MaplePlatformState.current().verifiedPlayer());
         assertTrue(MaplePlatformState.current().isMaplePlusActiveNow());
+        assertEquals(dev.mapleclient.core.identity.MapleRank.DEVELOPMENT, MaplePlatformState.rankForLocal());
+        assertNull(MaplePlatformState.equippedBadgeFor(SELF_ID));
         assertEquals(1, SocialData.equippedCosmetics().size());
 
         // Non-blocking lookup triggers background batch for BUDDY_A and BUDDY_B without blocking caller.
@@ -109,6 +111,8 @@ class MapleBridgeClientTest {
         awaitCondition(3000, () -> MapleIdentity.isVerified(BUDDY_A) && MapleIdentity.isVerified(BUDDY_B));
         assertNotNull(MaplePlatformState.verifiedPlayer(BUDDY_A));
         assertEquals(MapleBadge.Color.PURPLE, MaplePlatformState.primaryBadgeFor(BUDDY_A).color());
+        assertNotNull(MaplePlatformState.equippedBadgeFor(BUDDY_A));
+        assertEquals("creator_partner", MaplePlatformState.equippedBadgeFor(BUDDY_A).id());
         assertTrue(lookupRequests.get() >= 1);
 
         // Simulate session revocation or sign-out while Minecraft remains open.
@@ -118,6 +122,8 @@ class MapleBridgeClientTest {
         assertFalse(MapleBridgeClient.currentSession().signedIn());
         assertFalse(MaplePlatformState.current().verifiedPlayer());
         assertFalse(MaplePlatformState.current().isMaplePlusActiveNow());
+        assertEquals(dev.mapleclient.core.identity.MapleRank.REGULAR, MaplePlatformState.rankForLocal());
+        assertNull(MaplePlatformState.equippedBadgeFor(BUDDY_A));
         assertFalse(MapleIdentity.isVerified(BUDDY_A));
         assertNull(MaplePlatformState.verifiedPlayer(BUDDY_A));
         assertTrue(SocialData.equippedCosmetics().isEmpty());

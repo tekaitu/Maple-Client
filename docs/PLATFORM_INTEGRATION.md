@@ -19,12 +19,16 @@ All platform HTTP requests target `https://mapleclient.net/api/v1` by default, o
 | Mint Read-Only Mod Token | `POST /api/v1/client/auth/mod-token` | `Bearer mpl_la_*` | Mints a 15-minute least-privilege `mpl_md_*` token (`scope: "mod"` / `scopes: ["mod:read"]`) with `{ deviceLabel }`. Cached in Rust (`MapleSession` + `BridgeHandle`), proactively renewed within 60s of expiry via `GET /v1/session` or lookup paths, and reactively rotated on `401`/`403` with single-flight + failure cooldown. |
 | Mod Bootstrap | `GET /api/v1/client/mod/bootstrap` | `Bearer mpl_md_*` | Compact startup payload `{ minecraftUuid, username, mapleVerified, tokenScope, scopes, maplePlus, badges, equippedCosmetics, features, syncedAtIso, approvedCdnHosts?, assetDelivery? }`. Supports `ETag` / `If-None-Match` (`304 Not Modified`) without clobbering unequipped catalog items or `syncedSettings`. |
 | Multiplayer Player Lookup | `POST /api/v1/client/mod/players/lookup` | `Bearer mpl_md_*` | Body `{ uuids }` (deduped, capped at `<= 50` UUIDs) -> returns `{ verifiedUuids, players: { "<uuid>": { minecraftUuid, username, mapleVerified, maplePlusActive, maplePlusPlanId, badges, equippedCosmetics } } }`. |
-| Authoritative Account Snapshot | `GET /api/v1/launcher/me` | `Bearer mpl_la_*` | Returns full `LauncherSnapshot`: `accountId`, `username`, `minecraftUsername`, `minecraftUuid`, `skinUrl`, `skinVariant`, `minecraftVerified`, `verifiedBadge`, `role`, `badges`, `discord`, `maplePlus`, `maplePlusPlanId`, `maplePlusExpiresAtIso`, `betaAccess`, `shardsBalance`, `pendingShardsBalance`, `cosmetics`, `syncedSettings`, `optionalMapleAccount`, `syncedAt`. |
+| Authoritative Account Snapshot | `GET /api/v1/launcher/me` | `Bearer mpl_la_*` | Returns full `LauncherSnapshot`: `accountId`, `username`, `minecraftUsername`, `minecraftUuid`, `skinUrl`, `skinVariant`, `minecraftVerified`, `verifiedBadge`, `rank`, `role`, `equippedBadge`, `badges`, `discord`, `maplePlus`, `maplePlusPlanId`, `maplePlusExpiresAtIso`, `betaAccess`, `cosmetics`, `syncedSettings`, `optionalMapleAccount`, `syncedAt`. |
 | Discord Link URL | `GET /api/v1/launcher/auth/discord-link-url` | `Bearer mpl_la_*` | Returns `{ authorizeUrl }` / `{ url }` for `mapleclient.net` or `discord.com` (`409 MAPLE_ACCOUNT_LINK_REQUIRED` when Minecraft identity is not yet linked to a Maple web profile). |
-| Shards Ledger | `GET /api/v1/launcher/transactions` | `Bearer mpl_la_*` | Returns `{ transactions: [{ id, amount, reason, entryType, balanceAfter, referenceId, createdAt }] }`. |
-| Cosmetics Catalog & Assets | `GET /api/v1/client/cosmetics`, `GET /api/v1/client/cosmetics/:id/model`, `GET /api/v1/client/cosmetics/:id/textures/:textureIndex` | `Bearer mpl_la_*` / `mpl_md_*` | Returns owned/equipped cosmetics, `assetDelivery` (`approvedCdnHosts`, `modelFormat: "bbmodel"`), Blockbench `.bbmodel` JSON, and binary texture assets with `ETag`/`304`, `X-Maple-Asset-Sha256`, `modelSha256`, `textureSha256`, and `403 ASSET_OWNERSHIP_REQUIRED` enforcement. |
+| Equipped Badge | `GET` / `PATCH /api/v1/client/badges/equipped` | `Bearer mpl_la_*` | Reads or updates `{ badgeId }` for the player's **single equipped post-name badge** (`0` or `1` equipped badge at a time; never governs rank leaf or staff rights). |
+| Partner Participation | `POST /api/v1/client/partners/participation` | `Bearer mpl_la_*` | Reports partner server join participation (`{ partnerId, serverAddress, joinedAtIso }`) for backend-verified Partner badge eligibility (`{ granted, badge?, alreadyOwned?, message? }`). |
+| Partner Servers Directory | `GET /api/v1/client/servers/partners` | Optional `Bearer mpl_la_*` | Returns backend-curated `{ servers: [...] }` with validated `address` and strict HTTPS `logoUrl` / `bannerUrl` / `websiteUrl` / `discordUrl`. |
+| Cosmetics Catalog & Assets | `GET /api/v1/client/cosmetics`, `GET /api/v1/client/cosmetics/:id/model`, `GET /api/v1/client/cosmetics/:id/textures/:textureIndex` | `Bearer mpl_la_*` / `mpl_md_*` | Returns owned/catalog cosmetics, `assetDelivery` (`approvedCdnHosts`, `modelFormat: "bbmodel"`), Blockbench `.bbmodel` JSON, and binary texture assets with `ETag`/`304`, `X-Maple-Asset-Sha256`, `modelSha256`, `textureSha256`, and `403 ASSET_OWNERSHIP_REQUIRED` enforcement. |
 | Cosmetic Equip / Refresh | `PATCH /api/v1/client/cosmetics/equipped` & `POST /api/v1/client/cosmetics/refresh` | `Bearer mpl_la_*` | Toggles equip (`{ cosmeticId, equipped }`) or recomputes server-authoritative owned/equipped cosmetics. |
 | Settings Sync | `GET /api/v1/launcher/settings` & `PUT /api/v1/launcher/settings` | `Bearer mpl_la_*` | Reads and updates `{ reduceMotion, performancePackChoice }` synced launcher preferences. |
+
+See also [`BACKEND_SPEC.md`](./BACKEND_SPEC.md) for the complete `mapleclient.net` schema and Rank vs. Single-Equipped-Badge specification.
 
 ---
 
@@ -39,6 +43,7 @@ Every sensitive credential is strictly scoped by process boundary and redaction 
 | **Maple Launcher Access Token** (`mpl_la_*`) | Rust heap `MapleSession` (volatile) | Rust `maple_auth.rs` | Never | Never | Never |
 | **Maple Read-Only Mod Token** (`mpl_md_*`, 15m `mod:read`) | Rust heap `MapleSession` & `BridgeHandle` (cleared on sign-out or session revoke) | Rust `maple_auth.rs` & `bridge.rs` worker | Never | Never (only `/v1/session` & `/v1/verified-players` data cross IPC) | Never |
 | **Loopback IPC Bridge Token** (`MAPLE_BRIDGE_TOKEN`, 256-bit CSPRNG hex) | Rust `BridgeHandle` & spawned Java child env (`MAPLE_BRIDGE_TOKEN`) | Rust `bridge.rs` + Child Minecraft JVM (`MapleBridgeClient`) | Never | Yes (process env var, per-launch ephemeral) | Never (not in launch logs or args) |
+| **Launcher Theme / Accent Sync** (`MAPLE_THEME`, `MAPLE_ACCENT`) | Launcher `localStorage` + Rust `LauncherAppearanceState` -> child JVM env | Rust `lib.rs` -> `MapleFabricClient` -> `Appearance.syncFromLauncher` | Theme/accent UI | Yes (read-only env on spawn) | `Appearance` settings in `MapleConfig` |
 
 ---
 
@@ -52,40 +57,46 @@ Every sensitive credential is strictly scoped by process boundary and redaction 
   - Rejects missing, duplicate, or non-loopback `Host` headers (`Host` must exactly match `127.0.0.1:<bound_port>`, `localhost:<bound_port>`, or `[::1]:<bound_port>`, case-insensitive) with `403 Forbidden` (`invalid_host`).
   - Sets `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` on all HTTP responses.
 - **Sign-Out & Session Revocation Cleanup:** `maple_sign_out` and current-session revocation via `maple_revoke_session` clear `MapleSession`, delete the Credential Manager entry, reset `BridgeHandle` payload to signed-out offline state, clear `bootstrap_etag`, and set `bridge.update_mod_token(None)`. Revoking a Mod session clears `mod_token` & `mod_bootstrap` and pushes the updated bridge state immediately.
-- **Mod Bootstrap & Token Renewal Lifecycle:** `launch_game` fetches initial bootstrap via `GET /api/v1/client/mod/bootstrap`, and bridge `GET /v1/session` polls refresh `mod_bootstrap` conditionally with `If-None-Match` (`304 Not Modified`), renewing near-expiry `mpl_md_*` proactively (60s leeway) or reactively once on `401`/`403`. `MapleBridgeClient` wipes `VERIFIED_CACHE`, `ASSET_CACHE`, and `MaplePlatformState` immediately when `signedIn` becomes `false` or on `401`/`403`.
+- **Mod Bootstrap & Token Renewal Lifecycle:** `launch_game` fetches initial bootstrap via `GET /api/v1/client/mod/bootstrap`, and bridge `GET /v1/session` polls refresh `mod_bootstrap` conditionally with `If-None-Match` (`304 Not Modified`), renewing near-expiry `mpl_md_*` proactively (60s leeway) or reactively once on `401`/`403`. `MapleBridgeClient` wipes `VERIFIED_CACHE`, `ASSET_CACHE`, `MapleCosmeticManager`, and `MaplePlatformState` immediately when `signedIn` becomes `false` or on `401`/`403`.
 - **Endpoints Exposed to Java (`MapleBridgeClient`):**
-  - `GET /v1/session` -> `{ signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus, maplePlusExpiresAt, badge, role, badges, cosmetics, verifiedUuids, tokenScope, scopes, features, approvedCdnHosts, syncedAtIso }` (each cosmetic includes `modelFormat`, `assetVersion`, `modelUrl`, `modelSha256`, `textureSha256`)
+  - `GET /v1/session` -> `{ signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus, maplePlusExpiresAt, rank, role, badge, equippedBadge, badges, cosmetics, verifiedUuids, tokenScope, scopes, features, approvedCdnHosts, syncedAtIso }` (each cosmetic includes `modelFormat`, `assetVersion`, `modelUrl`, `modelSha256`, `textureSha256`)
   - `POST /v1/verified-players` (`{ uuids }` capped at 50 UUIDs) -> `{ verifiedUuids, players }` with `60s` client TTL
   - `POST /v1/server` (`{ serverAddress }`) -> updates active server IP for Discord Rich Presence
 
 ---
 
-## 4. Role, Partner, Entitlement & Catalog Badges
+## 4. Authoritative Ranks & Single-Equipped Badges
 
-Authoritative badge mapping implemented consistently across Rust (`maple_auth.rs`), TypeScript (`src/core/maplePlatform.ts`), CSS (`src/styles/ember.css`), and Java (`MapleBadge.java`):
+Identity rendering strictly enforces **`[Maple Role Leaf] PlayerName [0 or 1 Equipped Badge]`** across nametags (`EntityRendererMixin`), Tab list (`PlayerTabOverlayMixin`), `MapleTitleScreen`, `WardrobeScreen`, and Launcher UI:
 
-| Badge ID | Display Label | Category | Color Hex | Fail-Closed Rule |
-| --- | --- | --- | --- | --- |
-| `owner` / `manager` / `admin` | Owner / Manager / Admin | Role | `#EF4444` (Red) | Allowlist only |
-| `developer` | Developer | Role | `#3B82F6` (Blue) | Allowlist only |
-| `maple_team` | Maple Team | Role | `#22C55E` (Green) | Allowlist only |
-| `creator_partner` | Creator Partner | Partner | `#A855F7` (Purple) | Allowlist only |
-| `server_partner` | Server Partner | Partner | `#F59E0B` (Amber) | Allowlist only |
-| `maple_plus` | Maple+ | Subscription | `#E25303` (Orange) | Requires `signedIn && maplePlus && future expiresAt` |
-| Backend catalog items | Backend label | `purchasable` / `earned` | Backend color token | Requires `equipped !== false` & valid non-expired `expiresAtIso` |
+### 4.1 Ranks (Pre-Name Official Maple Leaf — Permanent & Unequippable)
+| Rank ID | Display Label | Accent Hex | Staff Rights |
+| --- | --- | --- | --- |
+| `regular` | Regular User | `#6366F1` | No |
+| `admin` | Administration | `#DC2626` | Yes (Allowlist only) |
+| `development` | Development | `#2563EB` | Yes (Allowlist only) |
+| `head` | Head | `#9333EA` | Yes (Allowlist only) |
+| `moderation` | Moderation | `#16A34A` | Yes (Allowlist only) |
+| `production` | Production | `#0D9488` | Yes (Allowlist only) |
+| `creator` | Creator | `#F97316` | No |
+| `partner` | Partner | `#EC4899` | No |
+| `booster` | Booster | `#A855F7` | No |
+| `maple_plus` | +Maple (Tebex) | `#956D00` | **Never** |
 
-Unknown arbitrary `"role"` or `"partner"` IDs and local config files (`settings.json`, `localStorage`, `MapleConfig`) can never grant badges.
+### 4.2 Badges (Post-Name — Max 1 Equipped at a Time)
+Users may hold multiple earned/unlocked badges (`partner`, `event`, `special`, `creator`, `community`, `earned`, `purchasable`), and equip at most **one** via `maple_equip_badge` -> `PATCH /api/v1/client/badges/equipped`. Rank IDs are excluded from equippable badges (`MapleBadge.isRankOnly()`), and arbitrary local config files (`settings.json`, `localStorage`, `MapleConfig`) can never grant ranks or badges.
 
 ---
 
-## 5. Cosmetics Delivery & Asset Verification
+## 5. Cosmetics Delivery, 3D Preview & In-Game Rendering
 
 1. **`.bbmodel` Metadata & Integrity Pipeline:**
    - Cosmetic items across Rust (`MapleCosmeticItem`), TypeScript (`MapleCosmeticItem` + `hasVerified3dModelAsset`), Java Core (`MaplePlatformState.Cosmetic` + `hasVerified3dModel`), and Java Bridge (`MapleBridgeClient.fetchVerifiedAsset`) propagate `modelFormat`, `assetVersion`, `modelUrl`, `modelSha256`, and `textureSha256`.
    - Category aliases `"cloaks"` and `"cloak"` normalize to `"Cape"` in both Launcher (`src/core/maplePlatform.ts`) and Fabric Mod (`MaplePlatformState.Cosmetic.matchesCategory` under `Capes`).
    - Asset downloads enforce HTTPS, zero userinfo, host validation against Maple hosts + backend `approvedCdnHosts`, `If-None-Match` / `ETag` (`304 Not Modified`), `X-Maple-Asset-Sha256`, expected SHA-256 verification, and 4–8 MiB size caps.
-2. **Remaining Mod Renderer Hook:**
-   - The Fabric mod caches verified `.bbmodel` JSON and texture bytes inside `MapleBridgeClient.ASSET_CACHE` (wiped automatically on sign-out/revoke). Binding custom Blockbench `.bbmodel` mesh geometry directly into Minecraft's entity layer renderer remains a client-side 3D rendering step on top of this verified asset cache.
+2. **Launcher & In-Game Mesh Rendering:**
+   - Launcher `Skins.tsx` (`src/core/bbmodel.ts` + `src/components/SkinModel.tsx` + `SkinViewer.tsx`) renders interactive 3D `.bbmodel` cosmetics in Owned & Catalog tabs with live inspection.
+   - Fabric Mod `MapleCosmeticManager`, `MapleCosmeticLayer`, and `WardrobeScreen` download, validate, triangulate `.bbmodel` cube geometry, bind DynamicTextures, and render equipped wings/hats/backpacks/halos/capes on `AbstractClientPlayer` entities.
 
 ---
 

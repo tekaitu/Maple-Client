@@ -24,11 +24,14 @@ import { usernameError } from "../core/game";
 import { formatPlaytime, summarizePlaytime } from "../core/instances";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { usePlayAs } from "../hooks/usePlayAs";
+import { MapleIdentityTag } from "../components/MapleIdentityTag";
 import {
   formatCosmeticKind,
   isEntitlementExpired,
   isMaplePlusActive,
-  normalizeMapleBadges,
+  normalizeOwnedBadges,
+  resolveEquippedBadge,
+  resolveMapleRankIdentity,
 } from "../core/maplePlatform";
 
 /**
@@ -202,12 +205,11 @@ function SavedAccounts({ data }: { data: AppData }) {
   );
 }
 
-/** Authoritative Maple account: Maple+, Shards, cosmetics, Discord linking, Role/Partner badges, active sessions, and Minecraft verification. */
+/** Authoritative Maple account: Maple+, cosmetics, Discord linking, Role rank, single equipped Badge, active sessions, and Minecraft verification. */
 function MapleEcosystemCard({ data }: { data: AppData }) {
   const maple = data.maple;
   const snap = maple?.snapshot;
   const [code, setCode] = useState("");
-  const [showTx, setShowTx] = useState(false);
   const [showSessions, setShowSessions] = useState(false);
 
   if (!maple) return null;
@@ -216,12 +218,9 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
   const plusExpired = isEntitlementExpired(snap);
   const plusPlan = snap?.maplePlusPlanId ?? snap?.entitlement.planId ?? null;
   const plusExpiry = snap?.maplePlusExpiresAtIso ?? snap?.entitlement.expiresAt ?? null;
-  const badges = normalizeMapleBadges(
-    snap?.role,
-    snap?.badges,
-    Boolean(snap?.signedIn),
-    snap?.badgeDetails,
-  );
+  const rank = resolveMapleRankIdentity(snap);
+  const ownedBadges = normalizeOwnedBadges(snap);
+  const equippedBadge = resolveEquippedBadge(snap);
   const msSignedIn = data.account.state.phase === "signedIn";
   const canExchangeMinecraft =
     data.account.state.phase === "signedIn" && data.account.state.profile.ownsMinecraft !== false;
@@ -236,10 +235,10 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
     <Card
       title="Maple Account & Ecosystem"
       icon={<SparkIcon />}
-      description="Unified account synced with mapleclient.net for Maple+, Shards, cosmetics, Discord link, and verified badge."
+      description="Unified account synced with mapleclient.net for Maple+, cosmetics, Discord link, rank identity, and badges."
       action={
         <Badge tone={snap?.signedIn ? (plusActive ? "good" : "info") : "neutral"}>
-          {snap?.signedIn ? (plusActive ? "Maple+" : "Connected") : "Not connected"}
+          {snap?.signedIn ? (plusActive ? "+Maple" : "Connected") : "Not connected"}
         </Badge>
       }
     >
@@ -253,7 +252,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
         <div className="maple-account-signin">
           <p className="muted small">
             Connect with your signed-in Microsoft / Minecraft account in one click, or authorize in your browser on
-            mapleclient.net. Ownership, Maple+, Shards, badges, and cosmetics are verified by the Maple backend.
+            mapleclient.net. Ownership, +Maple, ranks, badges, and cosmetics are verified by the Maple backend.
           </p>
           <div className="row">
             <Button
@@ -309,18 +308,19 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             <div>
               <dt>Maple User</dt>
               <dd>
-                <strong>{snap.username ?? snap.accountId ?? "Player"}</strong>
+                <MapleIdentityTag
+                  name={snap.username ?? snap.accountId ?? "Player"}
+                  rank={rank}
+                  badge={equippedBadge}
+                  large
+                />
                 <span className="maple-badges-row">
+                  <Badge tone="neutral">{rank.label}</Badge>
                   {snap.verifiedBadge && (
                     <Badge tone="good">
                       <CheckIcon /> Verified player
                     </Badge>
                   )}
-                  {badges.map((b) => (
-                    <Badge key={b.id} tone={b.tone} className={b.variantClass}>
-                      {b.label}
-                    </Badge>
-                  ))}
                 </span>
               </dd>
             </div>
@@ -341,15 +341,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               </dd>
             </div>
             <div>
-              <dt>Maple Shards</dt>
-              <dd className="mono">
-                {snap.shardsBalance} Shards
-                {(snap.pendingShardsBalance ?? 0) > 0 && (
-                  <span className="muted small"> (+{snap.pendingShardsBalance} pending)</span>
-                )}
-              </dd>
-            </div>
-            <div>
               <dt>Minecraft Verification</dt>
               <dd>
                 {snap.minecraftVerified
@@ -366,6 +357,46 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               </dd>
             </div>
           </dl>
+
+          <div className="maple-badges-section">
+            <p className="field-label">Badges (1 equipped at a time)</p>
+            {ownedBadges.length === 0 ? (
+              <p className="muted small">
+                No badges earned yet. Partner, event, and creator badges appear here after backend verification.
+              </p>
+            ) : (
+              <div className="badge-grid">
+                {ownedBadges.map((b) => (
+                  <div key={b.id} className={`badge-slot-card ${b.equipped ? "is-equipped" : ""}`}>
+                    <div className="badge-slot-meta">
+                      <span className="badge-slot-title">
+                        {b.iconUrl && (
+                          <img
+                            src={b.iconUrl}
+                            alt=""
+                            aria-hidden="true"
+                            className="maple-equipped-badge-icon"
+                            draggable={false}
+                          />
+                        )}
+                        <strong style={{ color: b.color }}>{b.label}</strong>
+                      </span>
+                      <span className="muted small">{b.category}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant={b.equipped ? "secondary" : "primary"}
+                      size="sm"
+                      disabled={maple.busy}
+                      onClick={() => void maple.equipBadge(b.equipped ? null : b.id)}
+                    >
+                      {b.equipped ? "Unequip" : "Equip"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="row">
             <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()}>
@@ -396,19 +427,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               size="sm"
               loading={maple.busy}
               onClick={() => {
-                const next = !showTx;
-                setShowTx(next);
-                if (next) void maple.loadTransactions();
-              }}
-            >
-              {showTx ? "Hide Shards history" : "Shards history"}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={maple.busy}
-              onClick={() => {
                 const next = !showSessions;
                 setShowSessions(next);
                 if (next) void maple.loadSessions();
@@ -423,24 +441,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               Disconnect
             </Button>
           </div>
-
-          {showTx && (
-            <div className="maple-transactions">
-              <p className="field-label">Recent Shards transactions</p>
-              {maple.transactions.length === 0 ? (
-                <p className="muted small">No Shards transactions recorded yet.</p>
-              ) : (
-                <ul className="muted small">
-                  {maple.transactions.slice(0, 10).map((t) => (
-                    <li key={t.id}>
-                      <strong className="mono">{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong> · {t.reason} (
-                      <span className="mono">{t.createdAt}</span>)
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
 
           {showSessions && (
             <div className="maple-sessions">

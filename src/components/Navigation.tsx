@@ -1,8 +1,10 @@
 import { api } from "../api/client";
-import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
+import { CloseIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
+import { MapleRankLeaf } from "./MapleIdentityTag";
 import { NotificationBell } from "./NotificationBell";
 import { SkinHead } from "./SkinHead";
+import { resolveMapleRankIdentity } from "../core/maplePlatform";
 import { setTheme } from "../core/theme";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
@@ -86,7 +88,6 @@ export function Sidebar({
   const subscribed = useSubscribed();
   const snap = maple?.snapshot;
   const maplePlus = subscribed || (Boolean(snap?.signedIn && snap.entitlement?.maplePlus) && (!snap?.entitlement?.expiresAt || Date.parse(snap.entitlement.expiresAt) > Date.now()));
-  const shards = snap?.signedIn ? snap.shardsBalance : null;
 
   const isCurrent = (item: NavItem) => {
     if (settingsOpen) return false;
@@ -166,7 +167,7 @@ export function Sidebar({
             onClick={() => void api.openWebsite().catch(() => {})}
           >
             <img
-              src="/assets/aistudio/image_7_592b277a.png"
+              src="/assets/ranks/maple_plus.png"
               alt=""
               className="maple-plus-leaf"
               aria-hidden="true"
@@ -174,12 +175,6 @@ export function Sidebar({
             />
             <span>Maple+</span>
           </button>
-          {shards !== null && (
-            <span className="sidebar-shards" title={`${shards} Maple Shards`}>
-              <LeafIcon />
-              <span className="mono">{shards}</span>
-            </span>
-          )}
         </div>
 
         <div className="client-version">
@@ -200,6 +195,7 @@ interface HeaderProps {
   onAccountToggle: () => void;
   accountOpen: boolean;
   player: { name: string; id: string | null; offline?: boolean } | null;
+  maple?: MapleAccount;
 }
 
 /**
@@ -207,12 +203,13 @@ interface HeaderProps {
  * Online/Offline play-mode switch, Dark/Light theme toggle, notification bell,
  * player account button, and optional Tauri window controls.
  */
-export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, player }: HeaderProps) {
+export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, player, maple }: HeaderProps) {
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
   const theme = useTheme();
   const dark = theme !== "light";
+  const rank = resolveMapleRankIdentity(maple?.snapshot);
 
   const toggleTheme = () => {
     setTheme(dark ? "light" : "classic");
@@ -290,7 +287,10 @@ export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, play
             }
           />
           <div className="account-copy">
-            <strong>{player ? player.name : "Sign in"}</strong>
+            <strong>
+              {player && !player.offline && <MapleRankLeaf rank={rank} />}
+              {player ? player.name : "Sign in"}
+            </strong>
             <small>{player ? (player.offline ? "Offline" : "Microsoft") : "Minecraft Account"}</small>
           </div>
           <FrontIcon name="chevron" size={16} />

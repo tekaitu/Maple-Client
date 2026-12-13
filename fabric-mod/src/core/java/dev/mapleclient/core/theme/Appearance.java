@@ -24,9 +24,9 @@ public final class Appearance {
     private Appearance() { }
 
     public static final String ID = "appearance";
-    private static final int GLASS = 3; // index of "Glass" in THEMES
+    private static final int GLASS = 4; // index of "Glass" in THEMES
 
-    public static final String[] THEMES = {"Maple", "Graphite", "Midnight", "Glass"};
+    public static final String[] THEMES = {"Maple", "Dark", "Graphite", "Midnight", "Glass"};
     /** The old named accents; only understood so a saved choice keeps its colour. The accent is a free colour now. */
     private static final String[] OLD_ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
     public static final String[] TEXTS = {"White", "Warm", "Cool", "Soft"};
@@ -35,10 +35,10 @@ public final class Appearance {
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
     // panel / popup RGB and the white-ish tint used for rows, per theme (same order as THEMES)
-    private static final int[] PANEL = {0x14161A, 0x1E1E1E, 0x0D1530, 0x0F141B};
-    private static final int[] POPUP = {0x181A1F, 0x242424, 0x121B3A, 0x20252E};
-    private static final int[] TINT = {0xFFFFFF, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
-    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 62}; // Glass is airier at the same opacity setting
+    private static final int[] PANEL = {0x14161A, 0x0E1015, 0x1E1E1E, 0x0D1530, 0x0F141B};
+    private static final int[] POPUP = {0x181A1F, 0x151820, 0x242424, 0x121B3A, 0x20252E};
+    private static final int[] TINT = {0xFFFFFF, 0xE6ECFF, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
+    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 62}; // Glass is airier at the same opacity setting
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
     private static final int[] TEXT_COLOR = {0xFFFFFFFF, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
 
@@ -113,4 +113,34 @@ public final class Appearance {
         return blur.equals(BLUR_ALL) || (glass(config) && !blur.equals(BLUR_OFF));
     }
     public static boolean glass(MapleConfig config) { return config != null && index(THEMES, get(config, "theme")) == GLASS; }
+
+    /**
+     * Synchronizes theme and accent color supplied by the Maple Launcher when starting Minecraft.
+     * Applies changes whenever the launcher's theme/accent pair changed since the last launch so
+     * Launcher Appearance selections flow seamlessly into the in-game Click GUI without clobbering
+     * subsequent in-game edits during the same configuration.
+     */
+    public static void syncFromLauncher(MapleConfig config, String launcherTheme, String launcherAccent) {
+        if (config == null) return;
+        String normTheme = launcherTheme == null ? "" : launcherTheme.trim().toLowerCase();
+        String mappedTheme;
+        if ("dark".equals(normTheme)) mappedTheme = "Dark";
+        else if ("colorful".equals(normTheme)) mappedTheme = "Midnight";
+        else if ("light".equals(normTheme)) mappedTheme = "Glass";
+        else mappedTheme = "Maple";
+        String rawAccent = launcherAccent == null ? "" : launcherAccent.trim();
+        String mappedAccent = rawAccent.isEmpty() ? "" : ColorValue.hex(ColorValue.parse(rawAccent));
+        String key = mappedTheme + "|" + mappedAccent;
+        String lastKey = config.getString("appearance.lastLauncherKey", "");
+        if (key.equals(lastKey)) return;
+        if (!normTheme.isEmpty()) {
+            config.put("mod.appearance.theme", mappedTheme);
+        }
+        if (!mappedAccent.isEmpty()) {
+            config.put("mod.appearance.accent", mappedAccent);
+        }
+        config.put("appearance.lastLauncherKey", key);
+        cached = null;
+        cachedKey = null;
+    }
 }

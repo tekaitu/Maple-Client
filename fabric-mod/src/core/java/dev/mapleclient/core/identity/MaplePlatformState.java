@@ -16,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Authoritative Maple platform session state and multiplayer verified-player profile cache
  * delivered by the launcher bridge.
  * Fail-closed: signed-out and expired entitlements grant zero privileges or cosmetics.
+ * Pure Java 8 compatible.
  */
 public final class MaplePlatformState {
     private MaplePlatformState() { }
@@ -95,6 +96,8 @@ public final class MaplePlatformState {
         private final boolean mapleVerified;
         private final boolean maplePlusActive;
         private final String maplePlusPlanId;
+        private final MapleRank rank;
+        private final MapleBadge equippedBadge;
         private final List<MapleBadge> badges;
         private final List<Cosmetic> equippedCosmetics;
 
@@ -107,11 +110,34 @@ public final class MaplePlatformState {
             List<MapleBadge> badges,
             List<Cosmetic> equippedCosmetics
         ) {
+            this(
+                minecraftUuid, username, mapleVerified, maplePlusActive, maplePlusPlanId,
+                deriveRank(null, badges, maplePlusActive, mapleVerified),
+                deriveFirstPostNameBadge(badges),
+                badges, equippedCosmetics
+            );
+        }
+
+        public VerifiedPlayerProfile(
+            String minecraftUuid,
+            String username,
+            boolean mapleVerified,
+            boolean maplePlusActive,
+            String maplePlusPlanId,
+            MapleRank rank,
+            MapleBadge equippedBadge,
+            List<MapleBadge> badges,
+            List<Cosmetic> equippedCosmetics
+        ) {
             this.minecraftUuid = minecraftUuid;
             this.username = username;
             this.mapleVerified = mapleVerified;
             this.maplePlusActive = mapleVerified && maplePlusActive;
             this.maplePlusPlanId = maplePlusPlanId;
+            this.rank = mapleVerified && rank != null ? rank : MapleRank.REGULAR;
+            this.equippedBadge = mapleVerified && equippedBadge != null && !equippedBadge.isRankOnly()
+                ? equippedBadge
+                : null;
             this.badges = mapleVerified && badges != null
                 ? Collections.unmodifiableList(new ArrayList<MapleBadge>(badges))
                 : Collections.<MapleBadge>emptyList();
@@ -125,6 +151,8 @@ public final class MaplePlatformState {
         public boolean mapleVerified() { return mapleVerified; }
         public boolean maplePlusActive() { return maplePlusActive; }
         public String maplePlusPlanId() { return maplePlusPlanId; }
+        public MapleRank rank() { return rank; }
+        public MapleBadge equippedBadge() { return equippedBadge; }
         public List<MapleBadge> badges() { return badges; }
         public List<Cosmetic> equippedCosmetics() { return equippedCosmetics; }
 
@@ -136,6 +164,7 @@ public final class MaplePlatformState {
     public static final class Snapshot {
         public static final Snapshot OFFLINE = new Snapshot(
             false, null, null, null, false, false, null, "none",
+            MapleRank.REGULAR, null,
             Collections.<MapleBadge>emptyList(), Collections.<Cosmetic>emptyList(),
             null, Collections.<String>emptyList(), Collections.<String, Boolean>emptyMap(),
             Collections.<String>emptyList(), null
@@ -149,6 +178,8 @@ public final class MaplePlatformState {
         private final boolean maplePlus;
         private final String maplePlusExpiresAt;
         private final String badge;
+        private final MapleRank rank;
+        private final MapleBadge equippedBadge;
         private final List<MapleBadge> badges;
         private final List<Cosmetic> cosmetics;
         private final String tokenScope;
@@ -171,7 +202,10 @@ public final class MaplePlatformState {
         ) {
             this(
                 signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
-                maplePlusExpiresAt, badge, badges, cosmetics,
+                maplePlusExpiresAt, badge,
+                deriveRank(null, badges, maplePlus, signedIn),
+                deriveFirstPostNameBadge(badges),
+                badges, cosmetics,
                 null, Collections.<String>emptyList(), Collections.<String, Boolean>emptyMap(),
                 Collections.<String>emptyList(), null
             );
@@ -194,6 +228,35 @@ public final class MaplePlatformState {
             List<String> approvedCdnHosts,
             String syncedAtIso
         ) {
+            this(
+                signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge,
+                deriveRank(null, badges, maplePlus, signedIn),
+                deriveFirstPostNameBadge(badges),
+                badges, cosmetics,
+                tokenScope, scopes, features, approvedCdnHosts, syncedAtIso
+            );
+        }
+
+        public Snapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            MapleRank rank,
+            MapleBadge equippedBadge,
+            List<MapleBadge> badges,
+            List<Cosmetic> cosmetics,
+            String tokenScope,
+            List<String> scopes,
+            Map<String, Boolean> features,
+            List<String> approvedCdnHosts,
+            String syncedAtIso
+        ) {
             this.signedIn = signedIn;
             this.accountId = accountId;
             this.username = username;
@@ -202,6 +265,10 @@ public final class MaplePlatformState {
             this.maplePlus = signedIn && maplePlus;
             this.maplePlusExpiresAt = maplePlusExpiresAt;
             this.badge = badge == null || badge.trim().isEmpty() ? "none" : badge;
+            this.rank = signedIn && rank != null ? rank : MapleRank.REGULAR;
+            this.equippedBadge = signedIn && equippedBadge != null && !equippedBadge.isRankOnly()
+                ? equippedBadge
+                : null;
             this.badges = signedIn && badges != null
                 ? Collections.unmodifiableList(new ArrayList<MapleBadge>(badges))
                 : Collections.<MapleBadge>emptyList();
@@ -228,6 +295,8 @@ public final class MaplePlatformState {
         public boolean verifiedPlayer() { return verifiedPlayer; }
         public String maplePlusExpiresAt() { return maplePlusExpiresAt; }
         public String badge() { return badge; }
+        public MapleRank rank() { return rank; }
+        public MapleBadge equippedBadge() { return equippedBadge; }
         public List<MapleBadge> badges() { return badges; }
         public List<Cosmetic> cosmetics() { return cosmetics; }
         public String tokenScope() { return tokenScope; }
@@ -338,6 +407,76 @@ public final class MaplePlatformState {
     public static MapleBadge primaryBadgeFor(UUID playerId) {
         List<MapleBadge> list = badgesFor(playerId);
         return list.isEmpty() ? null : list.get(0);
+    }
+
+    public static MapleRank rankForLocal() {
+        Snapshot snap = current;
+        if (!snap.signedIn()) {
+            return MapleRank.REGULAR;
+        }
+        return snap.rank();
+    }
+
+    public static MapleRank rankFor(UUID playerId) {
+        if (playerId == null || playerId.version() == 3) return MapleRank.REGULAR;
+        Snapshot snap = current;
+        String key = normalizeUuid(playerId.toString());
+        if (snap.signedIn() && key != null && key.equals(normalizeUuid(snap.minecraftUuid()))) {
+            return snap.rank();
+        }
+        VerifiedPlayerProfile remote = VERIFIED_PLAYERS.get(key);
+        return remote != null ? remote.rank() : MapleRank.REGULAR;
+    }
+
+    public static MapleBadge equippedBadgeFor(UUID playerId) {
+        if (playerId == null || playerId.version() == 3) return null;
+        Snapshot snap = current;
+        String key = normalizeUuid(playerId.toString());
+        if (snap.signedIn() && key != null && key.equals(normalizeUuid(snap.minecraftUuid()))) {
+            MapleBadge b = snap.equippedBadge();
+            return (b != null && !b.isRankOnly()) ? b : null;
+        }
+        VerifiedPlayerProfile remote = VERIFIED_PLAYERS.get(key);
+        if (remote == null) return null;
+        MapleBadge b = remote.equippedBadge();
+        return (b != null && !b.isRankOnly()) ? b : null;
+    }
+
+    public static MapleRank deriveRank(
+        String rawRank,
+        List<MapleBadge> badges,
+        boolean maplePlusActive,
+        boolean authorized
+    ) {
+        if (!authorized) {
+            return MapleRank.REGULAR;
+        }
+        if (rawRank != null && !rawRank.trim().isEmpty()) {
+            MapleRank fromRaw = MapleRank.fromWire(rawRank, maplePlusActive, true);
+            if (fromRaw != MapleRank.REGULAR) {
+                return fromRaw;
+            }
+        }
+        if (badges != null) {
+            for (MapleBadge badge : badges) {
+                if (badge == null) continue;
+                MapleRank candidate = MapleRank.fromWire(badge.id(), maplePlusActive, true);
+                if (candidate != MapleRank.REGULAR && candidate != MapleRank.MAPLE_PLUS) {
+                    return candidate;
+                }
+            }
+        }
+        return maplePlusActive ? MapleRank.MAPLE_PLUS : MapleRank.REGULAR;
+    }
+
+    public static MapleBadge deriveFirstPostNameBadge(List<MapleBadge> badges) {
+        if (badges == null) return null;
+        for (MapleBadge badge : badges) {
+            if (badge != null && !badge.isRankOnly()) {
+                return badge;
+            }
+        }
+        return null;
     }
 
     public static void clear() {

@@ -668,6 +668,9 @@ export interface MapleCosmeticItem {
   kind: string;
   name: string;
   cosmeticName?: string | null;
+  description?: string | null;
+  previewUrl?: string | null;
+  owned?: boolean;
   equipped: boolean;
   textureUrl: string | null;
   modelFormat?: "bbmodel" | string | null;
@@ -676,6 +679,20 @@ export interface MapleCosmeticItem {
   modelSha256?: string | null;
   textureSha256?: string | null;
   grantedAtIso?: string | null;
+}
+
+export interface PartnerServer {
+  id: string;
+  name: string;
+  address: string;
+  description: string | null;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  tags: string[];
+  websiteUrl: string | null;
+  discordUrl: string | null;
+  featured: boolean;
+  partnerTag: string | null;
 }
 
 export interface MapleAssetDeliveryDescriptor {
@@ -720,6 +737,8 @@ export interface MapleBackendBadge {
   colorHex?: string;
   colorToken?: string;
   iconKey?: string;
+  iconUrl?: string | null;
+  partnerId?: string | null;
   priority?: number;
   source?: string | null;
   equipped?: boolean;
@@ -761,6 +780,7 @@ export interface MapleAccountSnapshot {
   role: string | null;
   badges?: Array<string | MapleBackendBadge>;
   badgeDetails?: MapleBackendBadge[];
+  equippedBadgeId?: string | null;
   discord: MapleDiscordLink;
   entitlement: MapleEntitlement;
   maplePlusPlanId?: string | null;
@@ -769,6 +789,7 @@ export interface MapleAccountSnapshot {
   shardsBalance: number;
   pendingShardsBalance?: number;
   cosmetics: MapleCosmeticItem[];
+  catalogCosmetics?: MapleCosmeticItem[];
   syncedSettings: MapleSyncedSettings | null;
   optionalMapleAccount?: OptionalMapleAccount | null;
   approvedCdnHosts?: string[];

@@ -111,12 +111,15 @@ public final class ModPane {
             cy += 22;
         }
         // header
+        Gfx.fillRound(g, x + pad - 2, cy - 2, (twoCol ? dividerX - x - pad - 4 : w - pad * 2 + 4), 28, 7, t.headerFill);
         ModTile.draw(g, mod, on, x + pad, cy, 24);
-        MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 30), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
+        MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 34), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
+        int dotCol = mod.available() ? (on ? t.good : t.muted) : t.muted;
+        Gfx.fillRound(g, x + pad + 30, cy + 16, 4, 4, 2, dotCol);
         String sub = mod.category().label + (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel());
         int subColor = mod.available() && on ? t.accentLight : t.muted;
-        MapleUi.smallText(g, font, sub, x + pad + 30, cy + 14, subColor, false);
-        cy += 28;
+        MapleUi.smallText(g, font, sub, x + pad + 37, cy + 14, subColor, false);
+        cy += 30;
         for (String line : descLines) { MapleUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
         for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, 0xFF8C8C8C, false); cy += 10; }
         if (!mod.available()) {

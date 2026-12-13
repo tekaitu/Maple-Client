@@ -2,6 +2,7 @@ package dev.mapleclient.client.asset;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.core.identity.MapleRank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -83,6 +84,12 @@ public final class MapleAssetTextures {
 
     public static void drawMark(GuiGraphics g,int x,int y,int width,int height,int color) {
         Gfx.region(g,mark(),x,y,width,height,0,0,256,256,256,256,color);
+    }
+
+    public static void drawRankLeaf(GuiGraphics g, MapleRank rank, int x, int y, int size) {
+        MapleRank safe = rank == null ? MapleRank.REGULAR : rank;
+        Identifier tex = Identifier.fromNamespaceAndPath(NS, safe.texturePath());
+        Gfx.region(g, tex, x, y, size, size, 0, 0, 32, 32, 32, 32, 0xFFFFFFFF);
     }
 
     private static final int ICONS_WIDTH=1024;

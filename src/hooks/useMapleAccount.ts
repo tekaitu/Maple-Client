@@ -30,6 +30,8 @@ export interface MapleAccount {
   revokeSession: (sessionId: string) => Promise<void>;
   refreshCosmetics: () => Promise<void>;
   equipCosmetic: (cosmeticId: string, equipped: boolean) => Promise<void>;
+  equipBadge: (badgeId: string | null) => Promise<void>;
+  reportPartnerParticipation: (partnerIdOrAddress: string) => Promise<void>;
   syncSettings: () => Promise<void>;
 }
 
@@ -264,6 +266,22 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     [run],
   );
 
+  const equipBadge = useCallback(
+    async (badgeId: string | null) => {
+      if (typeof api.mapleEquipBadge !== "function") return;
+      await run(() => api.mapleEquipBadge(badgeId));
+    },
+    [run],
+  );
+
+  const reportPartnerParticipation = useCallback(
+    async (partnerIdOrAddress: string) => {
+      if (typeof api.mapleReportPartnerParticipation !== "function") return;
+      await run(() => api.mapleReportPartnerParticipation(partnerIdOrAddress));
+    },
+    [run],
+  );
+
   const syncSettings = useCallback(async () => {
     if (typeof api.mapleSyncSettings !== "function") return;
     await run(() => api.mapleSyncSettings());
@@ -290,6 +308,8 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     revokeSession,
     refreshCosmetics,
     equipCosmetic,
+    equipBadge,
+    reportPartnerParticipation,
     syncSettings,
   };
 }

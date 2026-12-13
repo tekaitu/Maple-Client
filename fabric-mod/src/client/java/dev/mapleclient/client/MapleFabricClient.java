@@ -43,7 +43,12 @@ public final class MapleFabricClient implements ClientModInitializer {
         dev.mapleclient.core.module.PlannedCatalog.registerAll();
         dev.mapleclient.client.mod.ModKeys.registerAll();
         dev.mapleclient.client.mod.PvpHooks.register();
-        ModRegistry.initialize(MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath()));
+        MapleConfig mapleConfig = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
+        dev.mapleclient.core.theme.Appearance.syncFromLauncher(
+            mapleConfig,
+            System.getenv("MAPLE_THEME"),
+            System.getenv("MAPLE_ACCENT"));
+        ModRegistry.initialize(mapleConfig);
         AssetManager assets = AssetManager.get(Minecraft.getInstance().gameDirectory.toPath());
         assets.initialize();
         MapleKeyBindings.register();

@@ -15,7 +15,11 @@ import {
   isValidSha256Hex,
   normalizeMapleBadge,
   normalizeMapleBadges,
+  resolveEquippedBadge,
+  resolveMapleRankIdentity,
 } from "../src/core/maplePlatform";
+import { parseBbModel } from "../src/core/bbmodel";
+import { normalizePartnerServer } from "../src/core/servers";
 import { resetAppearanceCache } from "../src/hooks/useAppearance";
 import { resetServerStatusCache } from "../src/hooks/useServerStatus";
 import { appInfo, java17Raw, java21Raw, settingsState, systemInfo } from "./helpers/fixtures";
@@ -356,7 +360,7 @@ describe("Maple website platform launcher integration", () => {
     vi.clearAllMocks();
   });
 
-  it("Scenario A & C: displays separated identity, Role/Partner badge colors, and toggles/refreshes cosmetics", async () => {
+  it("Scenario A & C: displays separated identity, permanent rank leaf, single equipped badge, and toggles/refreshes cosmetics", async () => {
     const initialSnap = defaultMapleSnapshot({
       signedIn: true,
       accountId: "maple-acct-99",
@@ -365,7 +369,16 @@ describe("Maple website platform launcher integration", () => {
       minecraftVerified: true,
       verifiedBadge: true,
       role: "developer",
-      badges: ["owner", "maple_team", "creator_partner", "server_partner", "spoofed_godmode"],
+      badges: ["owner", "maple_team", "spoofed_godmode"],
+      badgeDetails: [
+        {
+          id: "creator_partner",
+          label: "Creator Partner",
+          category: "partner",
+          colorHex: "#A855F7",
+          equipped: true,
+        },
+      ],
       entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01T00:00:00Z", badge: "maple_plus" },
       shardsBalance: 420,
       pendingShardsBalance: 35,
@@ -399,30 +412,38 @@ describe("Maple website platform launcher integration", () => {
     expect(await screen.findByText("MapleDev")).toBeTruthy();
     expect(screen.getByText("maple-acct-99")).toBeTruthy();
     expect(screen.getByText(/01234567-89ab-cdef-0123-456789abcdef/)).toBeTruthy();
-    expect(screen.getByText(/\(\+35 pending\)/)).toBeTruthy();
+    // Visible Shards UI must be completely hidden.
+    expect(screen.queryByText(/pending/i)).toBeNull();
+    expect(screen.queryByText(/Shards/i)).toBeNull();
 
-    // Verify exact Role/Partner badge color classes and fail-closed exclusion of unknown roles.
-    expect(screen.getByText("Developer").className).toContain("badge-role-blue");
-    expect(screen.getByText("Owner").className).toContain("badge-role-red");
-    expect(screen.getByText("Maple Team").className).toContain("badge-role-green");
-    expect(screen.getByText("Creator Partner").className).toContain("badge-color-purple");
-    expect(screen.getByText("Server Partner").className).toContain("badge-color-amber");
+    // Permanent pre-name Development rank leaf + separated equipped post-name Badge; spoofed/rank strings excluded.
+    const leafImg = screen.getByRole("img", { name: "Development" }) as HTMLImageElement;
+    expect(leafImg.getAttribute("src")).toContain("/assets/ranks/development.png");
+    expect(screen.getByText("Development")).toBeTruthy();
+    expect(screen.getAllByText("Creator Partner").length).toBeGreaterThan(0);
     expect(screen.queryByText(/spoofed_godmode/i)).toBeNull();
 
     // Equip cosmetic on Accounts page and confirm state updates.
-    const equipBtn = screen.getByRole("button", { name: "Equip" });
-    fireEvent.click(equipBtn);
+    const cosmeticEquipButtons = screen
+      .getAllByRole("button", { name: "Equip" })
+      .filter((btn) => btn.closest(".maple-cosmetics"));
+    expect(cosmeticEquipButtons).toHaveLength(1);
+    fireEvent.click(cosmeticEquipButtons[0]!);
     await waitFor(() => expect(mocked.mapleEquipCosmetic).toHaveBeenCalledWith("cape-autumn", true));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Unequip" })).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("button", { name: "Unequip" }).filter((btn) => btn.closest(".maple-cosmetics")),
+      ).toHaveLength(2),
+    );
 
     // Refresh cosmetics from server and verify new cloak appears on Skins page.
     fireEvent.click(screen.getByRole("button", { name: "Refresh cosmetics" }));
     await waitFor(() => expect(mocked.mapleRefreshCosmetics).toHaveBeenCalledTimes(1));
 
     goTo("Skins");
-    expect(await screen.findByText("Autumn Cape")).toBeTruthy();
-    expect(screen.getByText("Frost Wings")).toBeTruthy();
-    expect(screen.getByText("Ember Cloak")).toBeTruthy();
+    expect((await screen.findAllByText("Autumn Cape")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Frost Wings").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Ember Cloak").length).toBeGreaterThan(0);
   });
 
   it("Scenario A2: supports 1-click Microsoft account token exchange when Microsoft session is signed in", async () => {
@@ -564,10 +585,8 @@ describe("Maple website platform launcher integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Link Discord" }));
     expect(await screen.findByText(/Link a Maple website account first/i)).toBeTruthy();
 
-    // Simulate backend timeout on Shards history load: launcher stays interactive with error banner.
-    mocked.mapleTransactions.mockRejectedValueOnce(new Error("Could not fetch Maple Shards history: request timed out."));
-    fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
-    expect(await screen.findByText(/request timed out/i)).toBeTruthy();
+    // Visible Shards UI must remain completely absent.
+    expect(screen.queryByRole("button", { name: "Shards history" })).toBeNull();
 
     // Sign out clears session cleanly back to sign-in prompt.
     mocked.mapleSignOut.mockResolvedValueOnce(defaultMapleSnapshot());
@@ -622,5 +641,237 @@ describe("Maple website platform launcher integration", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]!);
     await waitFor(() => expect(mocked.mapleRevokeSession).toHaveBeenCalledWith("sess-current"));
     expect(await screen.findByRole("button", { name: "Connect Maple account" })).toBeTruthy();
+  });
+
+  it("enforces permanent pre-name rank identity, +Maple non-staff boundary, and max 1 equipped post-name badge", async () => {
+    const plusRank = resolveMapleRankIdentity({
+      signedIn: true,
+      role: "member",
+      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01T00:00:00Z", badge: "maple_plus" },
+    });
+    expect(plusRank.key).toBe("maple_plus");
+    expect(plusRank.leafHex).toBe("#956D00");
+    expect(plusRank.isStaff).toBe(false);
+
+    const adminRank = resolveMapleRankIdentity({
+      signedIn: true,
+      role: "admin",
+      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01T00:00:00Z", badge: "maple_plus" },
+    });
+    expect(adminRank.key).toBe("admin");
+    expect(adminRank.isStaff).toBe(true);
+
+    const signedOutRank = resolveMapleRankIdentity({
+      signedIn: false,
+      role: "admin",
+      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01T00:00:00Z", badge: "maple_plus" },
+    });
+    expect(signedOutRank.key).toBe("regular");
+    expect(signedOutRank.isStaff).toBe(false);
+
+    // Only 1 equipped non-rank badge may resolve; insecure HTTP iconUrl is stripped.
+    const eq = resolveEquippedBadge(
+      defaultMapleSnapshot({
+        signedIn: true,
+        role: "admin",
+        badgeDetails: [
+          {
+            id: "admin",
+            label: "Admin",
+            category: "role",
+            equipped: true,
+            iconUrl: "https://mapleclient.net/admin.png",
+          },
+          {
+            id: "partner_hypixel",
+            label: "Partner Crown",
+            category: "partner",
+            equipped: true,
+            iconUrl: "http://insecure.example/icon.png",
+            partnerId: "partner-1",
+          },
+          {
+            id: "event_two",
+            label: "Second Badge",
+            category: "event",
+            equipped: true,
+            iconUrl: "https://mapleclient.net/ev.png",
+          },
+        ],
+      }),
+    );
+    expect(eq?.id).toBe("partner_hypixel");
+    expect(eq?.iconUrl).toBeNull();
+
+    // Test equipBadge wiring in Accounts UI.
+    const snap = defaultMapleSnapshot({
+      signedIn: true,
+      accountId: "maple-acct-eq",
+      username: "BadgeUser",
+      badgeDetails: [
+        { id: "event_cup", label: "Event Cup", category: "event", equipped: false },
+      ],
+    });
+    mocked.mapleRestoreAccount.mockResolvedValue(snap);
+    mocked.mapleEquipBadge.mockResolvedValue(
+      defaultMapleSnapshot({
+        ...snap,
+        badgeDetails: [{ id: "event_cup", label: "Event Cup", category: "event", equipped: true }],
+      }),
+    );
+
+    render(<App />);
+    await settled();
+    await goToAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: "Equip" }));
+    await waitFor(() => expect(mocked.mapleEquipBadge).toHaveBeenCalledWith("event_cup"));
+    expect(await screen.findByRole("button", { name: "Unequip" })).toBeTruthy();
+  });
+
+  it("renders backend-driven partner servers cleanly, sanitizes non-HTTPS URLs, and reports participation on join", async () => {
+    const normalized = normalizePartnerServer({
+      id: "srv-alpha",
+      name: "Alpha Realm",
+      address: "play.alpharealm.net",
+      description: "Official Maple Partner Arena",
+      bannerUrl: "http://insecure.example/banner.png",
+      logoUrl: "https://cdn.mapleclient.net/alpha.png",
+      websiteUrl: "javascript:alert(1)",
+      discordUrl: "https://discord.gg/alpha",
+      partnerTag: "Official Partner",
+      featured: true,
+      tags: ["PvP", "Minigames"],
+    });
+    expect(normalized).not.toBeNull();
+    expect(normalized?.bannerUrl).toBeNull();
+    expect(normalized?.websiteUrl).toBeNull();
+    expect(normalized?.logoUrl).toBe("https://cdn.mapleclient.net/alpha.png");
+    expect(normalized?.discordUrl).toBe("https://discord.gg/alpha");
+
+    mocked.fetchPartnerServers.mockResolvedValueOnce([
+      {
+        id: "srv-alpha",
+        name: "Alpha Realm",
+        address: "play.alpharealm.net",
+        description: "Official Maple Partner Arena",
+        logoUrl: null,
+        bannerUrl: null,
+        websiteUrl: null,
+        discordUrl: null,
+        partnerTag: "Official Partner",
+        featured: true,
+        tags: ["PvP"],
+      },
+    ]);
+    mocked.mapleRestoreAccount.mockResolvedValue(
+      defaultMapleSnapshot({ signedIn: true, accountId: "acct-p", username: "PartnerJoiner" }),
+    );
+    mocked.mapleReportPartnerParticipation.mockResolvedValue(
+      defaultMapleSnapshot({ signedIn: true, accountId: "acct-p", username: "PartnerJoiner" }),
+    );
+    mocked.listInstanceViews.mockResolvedValue([
+      instanceView({ id: "inst-1", name: "Maple 1.21.11", minecraft: "1.21.11", loader: "fabric" }),
+    ]);
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.authStatus.mockResolvedValue(
+      authStatus({
+        state: "signedIn",
+        configured: true,
+        savedLogin: true,
+        profile: { id: "0123456789abcdef0123456789abcdef", name: "Steve", ownsMinecraft: true },
+        accounts: [{ id: "0123456789abcdef0123456789abcdef", name: "Steve" }],
+        activeId: "0123456789abcdef0123456789abcdef",
+      }),
+    );
+
+    window.localStorage.setItem("unlimited.onboarded", "true");
+    window.localStorage.setItem("unlimited.theme", "classic");
+    render(<App />);
+    await settled();
+    goTo("Servers");
+    expect(await screen.findByRole("heading", { name: "Alpha Realm" })).toBeTruthy();
+    expect(screen.getByText("Official Partner")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Join server" }));
+    await waitFor(() =>
+      expect(mocked.mapleReportPartnerParticipation).toHaveBeenCalledWith("srv-alpha"),
+    );
+  });
+
+  it("parses .bbmodel geometry and renders Owned/Catalog cosmetic tabs with category filters and details", async () => {
+    const parsed = parseBbModel(
+      JSON.stringify({
+        name: "Autumn Wings",
+        resolution: { width: 64, height: 64 },
+        elements: [
+          {
+            uuid: "el-1",
+            name: "wing_left",
+            from: [0, 8, 2],
+            to: [8, 20, 3],
+            origin: [0, 14, 2],
+            rotation: [0, 15, 0],
+            faces: {
+              north: { uv: [0, 0, 8, 12] },
+              south: { uv: [8, 0, 16, 12] },
+            },
+          },
+        ],
+        outliner: [{ uuid: "grp-1", name: "wings", origin: [0, 16, 0], children: ["el-1"] }],
+      }),
+      "wings",
+    );
+    expect(parsed).not.toBeNull();
+    expect(parsed?.cubeCount).toBe(1);
+    expect(parsed?.groups[0]?.limb).toBe("body");
+
+    mocked.mapleRestoreAccount.mockResolvedValue(
+      defaultMapleSnapshot({
+        signedIn: true,
+        accountId: "acct-cos",
+        username: "CosTester",
+        cosmetics: [
+          {
+            id: "wing-1",
+            name: "Maple Ember Wings",
+            kind: "wings",
+            owned: true,
+            equipped: false,
+            textureUrl: null,
+            modelFormat: "bbmodel",
+            modelUrl: "https://cdn.mapleclient.net/wings.bbmodel",
+            modelSha256: "a".repeat(64),
+          },
+          {
+            id: "hat-catalog",
+            name: "Crown of Leaves",
+            kind: "hat",
+            owned: false,
+            equipped: false,
+            textureUrl: null,
+            modelFormat: "bbmodel",
+          },
+        ],
+      }),
+    );
+
+    window.localStorage.setItem("unlimited.onboarded", "true");
+    window.localStorage.setItem("unlimited.theme", "classic");
+    render(<App />);
+    await settled();
+    goTo("Skins");
+    expect((await screen.findAllByText("Maple Ember Wings")).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("tab", { name: /Catalog/i }));
+    expect((await screen.findAllByText("Crown of Leaves")).length).toBeGreaterThan(0);
+
+    // Filter to Hats & inspect details
+    fireEvent.click(screen.getByRole("button", { name: "Hats" }));
+    expect(screen.getAllByText("Crown of Leaves").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Maple Ember Wings")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Crown of Leaves" }));
+    expect(await screen.findByText("Catalog preview")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Previewing|Preview on character/i })).toBeTruthy();
   });
 });

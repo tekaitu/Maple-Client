@@ -185,7 +185,7 @@ button {
 
 .collapse-button:hover {
   color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 
 .collapse-button:active {
@@ -271,7 +271,7 @@ button {
   place-items: center;
   border-radius: 6px;
   color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
   font-size: 9px;
   font-style: normal;
 }
@@ -377,25 +377,6 @@ button {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
-.sidebar-shards {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  color: var(--maple);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.sidebar-shards svg {
-  width: 13px;
-  height: 13px;
-}
-
 .client-version {
   padding: 11px 12px;
   display: flex;
@@ -439,8 +420,7 @@ button {
 .launcher--collapsed .nav-item span,
 .launcher--collapsed .nav-item em,
 .launcher--collapsed .client-version div,
-.launcher--collapsed .sidebar-maple-btn span,
-.launcher--collapsed .sidebar-shards {
+.launcher--collapsed .sidebar-maple-btn span {
   display: none;
 }
 
@@ -1316,7 +1296,7 @@ button {
 .select-menu button.is-selected,
 .select-menu button.is-selected.is-active {
   color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 
 .select-menu button svg {
@@ -1487,7 +1467,7 @@ button {
 
 .avatar-large {
   padding: 0;
-  border: 1px solid rgba(229, 84, 22, 0.28);
+  border: 1px solid rgb(var(--accent-rgb) / 0.28);
   border-radius: 12px;
   overflow: hidden;
   background: var(--surface-soft);
@@ -1544,13 +1524,13 @@ button {
 }
 
 .model-selector > button:hover {
-  border-color: rgba(229, 84, 22, 0.3);
+  border-color: rgb(var(--accent-rgb) / 0.3);
 }
 
 .model-selector > button.is-selected {
   color: var(--ink);
-  border-color: rgba(229, 84, 22, 0.48);
-  background: rgba(229, 84, 22, 0.09);
+  border-color: rgb(var(--accent-rgb) / 0.48);
+  background: rgb(var(--accent-rgb) / 0.09);
   box-shadow: none;
 }
 
@@ -1825,7 +1805,7 @@ button {
   place-items: center;
   border-radius: 12px;
   color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 
 .download-copy {
@@ -2068,7 +2048,7 @@ button {
   margin: 0;
   padding: 8px 10px;
   border-radius: 9px;
-  background: rgba(229, 84, 22, 0.1);
+  background: rgb(var(--accent-rgb) / 0.1);
   color: var(--maple);
   font-size: 11.5px;
   font-weight: 600;
@@ -2530,7 +2510,7 @@ button {
 
 .sel-item.is-on,
 .sel-item.is-on.is-active {
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
   color: var(--maple);
 }
 
@@ -2859,7 +2839,7 @@ button {
 
 :root #root .pager-btn.pager-on {
   border-color: var(--maple);
-  background: rgba(229, 84, 22, 0.14);
+  background: rgb(var(--accent-rgb) / 0.14);
   color: var(--maple);
 }
 
@@ -2900,7 +2880,7 @@ button {
 }
 
 :root #root .radio-row.radio-on {
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
   color: var(--maple);
 }
 
@@ -2949,7 +2929,7 @@ button {
 :root #root .mod-results .mod-card-art {
   display: grid;
   height: 84px;
-  background: linear-gradient(135deg, rgba(229, 84, 22, 0.16), var(--surface-soft));
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.16), var(--surface-soft));
 }
 
 :root #root .mod-results .mod-card-art .mod-icon {
@@ -3259,7 +3239,7 @@ button {
 :root #root .theme-dark .studio-stage {
   background:
     radial-gradient(52% 22% at 50% 63%, rgba(255, 255, 255, 0.08), transparent 72%),
-    radial-gradient(62% 45% at 50% 24%, rgba(255, 100, 31, 0.09), transparent 70%),
+    radial-gradient(62% 45% at 50% 24%, rgb(var(--accent-rgb) / 0.09), transparent 70%),
     linear-gradient(180deg, #212622 0%, #171b18 56%, #101311 100%);
 }
 
@@ -3302,7 +3282,7 @@ button {
 
 :root #root .studio-badge-accent {
   border: 0;
-  background: rgba(229, 84, 22, 0.14);
+  background: rgb(var(--accent-rgb) / 0.14);
   color: var(--maple);
 }
 
@@ -3314,11 +3294,11 @@ button {
 }
 
 :root #root .studio-upload:hover:not(:disabled) {
-  background: rgba(229, 84, 22, 0.1);
+  background: rgb(var(--accent-rgb) / 0.1);
 }
 
 :root #root .studio-upload-icon {
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
   color: var(--maple);
 }
 
@@ -3333,7 +3313,7 @@ button {
 
 :root #root .studio-library-item.is-selected {
   border: 0;
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 
 :root #root .cape-option,
@@ -3345,7 +3325,7 @@ button {
 
 :root #root .cape-option-on {
   border: 0;
-  background: rgba(229, 84, 22, 0.14);
+  background: rgb(var(--accent-rgb) / 0.14);
 }
 
 /* ---------------------------------------------------------------- 3D Character Articulated Limbs, Live Poses & Grounded Floor Shadow */
@@ -4085,8 +4065,8 @@ button {
 }
 
 :root #root .account-list li.on {
-  border: 1px solid rgba(229, 84, 22, 0.4);
-  background: rgba(229, 84, 22, 0.08);
+  border: 1px solid rgb(var(--accent-rgb) / 0.4);
+  background: rgb(var(--accent-rgb) / 0.08);
 }
 
 :root #root .account-connection-pill {
@@ -4168,7 +4148,7 @@ button {
 :root #root .chip.chip-on,
 :root #root .chip.chip-accent {
   border-color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
   color: var(--maple);
 }
 
@@ -4398,7 +4378,7 @@ button {
 :root .toast-icon {
   border-radius: 9px;
   color: var(--maple);
-  background: rgba(229, 84, 22, 0.12);
+  background: rgb(var(--accent-rgb) / 0.12);
 }
 
 :root .toast-good .toast-icon {
@@ -4491,8 +4471,7 @@ button {
   .nav-item em,
   .client-version div,
   .collapse-button,
-  .sidebar-maple-btn span,
-  .sidebar-shards {
+  .sidebar-maple-btn span {
     display: none;
   }
   .brand-row {
@@ -5079,4 +5058,272 @@ button {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* ==========================================================================
+   Custom Accent Picker, Rank Leaf & Identity Tag, Partner Servers & Cosmetics
+   ========================================================================== */
+.accent-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.accent-picker.is-compact {
+  padding-top: 10px;
+}
+
+.accent-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.accent-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.accent-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.accent-swatch:hover {
+  transform: translateY(-1px);
+}
+
+.accent-swatch.is-on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35);
+}
+
+.accent-custom-wheel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.accent-custom-wheel input[type="color"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.accent-hex-input {
+  width: 84px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+/* Official Maple Leaf Rank Icon + Identity Tag */
+.maple-rank-leaf {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.maple-rank-leaf--lg {
+  width: 20px;
+  height: 20px;
+}
+
+.maple-identity-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.maple-identity-name {
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maple-equipped-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.maple-equipped-badge-icon {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  object-fit: cover;
+  flex: none;
+}
+
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.badge-slot-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.badge-slot-card.is-equipped {
+  border-color: var(--maple);
+  background: rgb(var(--accent-rgb) / 0.08);
+}
+
+/* Cosmetics Studio Catalog & 3D Model */
+.cosmetics-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cosmetics-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cosmetics-cat-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cosmetics-cat-btn:hover {
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.cosmetics-cat-btn.is-on {
+  color: var(--on-accent);
+  background: var(--maple);
+  border-color: var(--maple);
+}
+
+.cosmetic-detail-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cosmetic-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+
+.cosmetic-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Partner Server Cards (Lunar/Feather inspired) */
+.sv-partner-banner {
+  position: relative;
+  height: 116px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.16), var(--surface-strong));
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.sv-partner-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sv-partner-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sv-partner-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sv-partner-links a:hover {
+  border-color: var(--maple);
+  color: var(--ink);
+}
+
 

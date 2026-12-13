@@ -258,6 +258,12 @@ pub struct MapleCosmeticItem {
     #[serde(default)]
     pub cosmetic_name: Option<String>,
     #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub preview_url: Option<String>,
+    #[serde(default)]
+    pub owned: Option<bool>,
+    #[serde(default)]
     pub equipped: bool,
     #[serde(default)]
     pub texture_url: Option<String>,
@@ -324,6 +330,14 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
     c.model_format = c
         .model_format
         .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty());
+    c.description = c
+        .description
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    c.preview_url = c
+        .preview_url
+        .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
     c.asset_version = c
         .asset_version
@@ -415,6 +429,10 @@ pub struct MapleBadgeInfo {
     pub color_token: String,
     #[serde(default)]
     pub icon_key: String,
+    #[serde(default)]
+    pub icon_url: Option<String>,
+    #[serde(default)]
+    pub partner_id: Option<String>,
     #[serde(default = "default_badge_priority")]
     pub priority: u32,
     #[serde(default)]
@@ -449,6 +467,8 @@ pub struct MapleAccountSnapshot {
     pub verified_badge: bool,
     pub role: Option<String>,
     #[serde(default)]
+    pub equipped_badge_id: Option<String>,
+    #[serde(default)]
     pub badges: Vec<String>,
     #[serde(default)]
     pub badge_details: Vec<MapleBadgeInfo>,
@@ -464,6 +484,8 @@ pub struct MapleAccountSnapshot {
     #[serde(default)]
     pub pending_shards_balance: i64,
     pub cosmetics: Vec<MapleCosmeticItem>,
+    #[serde(default)]
+    pub catalog_cosmetics: Vec<MapleCosmeticItem>,
     pub synced_settings: Option<MapleSyncedSettings>,
     #[serde(default)]
     pub optional_maple_account: Option<OptionalMapleAccount>,
@@ -484,6 +506,7 @@ impl Default for MapleAccountSnapshot {
             minecraft_verified: false,
             verified_badge: false,
             role: None,
+            equipped_badge_id: None,
             badges: Vec::new(),
             badge_details: Vec::new(),
             discord: MapleDiscordLink::default(),
@@ -494,6 +517,7 @@ impl Default for MapleAccountSnapshot {
             shards_balance: 0,
             pending_shards_balance: 0,
             cosmetics: Vec::new(),
+            catalog_cosmetics: Vec::new(),
             synced_settings: None,
             optional_maple_account: None,
             synced_at: None,
@@ -521,6 +545,10 @@ enum WireBadge {
         color_token: Option<String>,
         #[serde(rename = "iconKey", default)]
         icon_key: Option<String>,
+        #[serde(rename = "iconUrl", default)]
+        icon_url: Option<String>,
+        #[serde(rename = "partnerId", default)]
+        partner_id: Option<String>,
         #[serde(default)]
         priority: Option<u32>,
         #[serde(default)]
@@ -558,13 +586,17 @@ struct WireLauncherSnapshot {
     #[serde(default)]
     role: Option<String>,
     #[serde(default)]
+    equipped_badge_id: Option<String>,
+    #[serde(default)]
     badges: Vec<WireBadge>,
     #[serde(default)]
     discord: Option<MapleDiscordLink>,
     #[serde(default)]
     entitlement: Option<MapleEntitlement>,
     #[serde(default)]
-    maple_plus: Option<bool>,
+    maple_plus: Option<WireMaplePlusField>,
+    #[serde(default)]
+    maple_plus_active: Option<bool>,
     #[serde(default)]
     maple_plus_plan_id: Option<String>,
     #[serde(default)]
@@ -577,6 +609,8 @@ struct WireLauncherSnapshot {
     pending_shards_balance: i64,
     #[serde(default)]
     cosmetics: Vec<MapleCosmeticItem>,
+    #[serde(alias = "catalog", default)]
+    catalog_cosmetics: Vec<MapleCosmeticItem>,
     #[serde(default)]
     synced_settings: Option<MapleSyncedSettings>,
     #[serde(default)]
@@ -589,7 +623,14 @@ struct WireLauncherSnapshot {
 
 impl WireLauncherSnapshot {
     fn into_snapshot(self, now_secs: u64) -> MapleAccountSnapshot {
-        let entitlement_from_top = self.maple_plus.map(|active| MapleEntitlement {
+        let plus_active = match self.maple_plus {
+            Some(WireMaplePlusField::Bool(b)) => Some(b || self.maple_plus_active.unwrap_or(false)),
+            Some(WireMaplePlusField::Object { active, .. }) => {
+                Some(active || self.maple_plus_active.unwrap_or(false))
+            }
+            None => self.maple_plus_active,
+        };
+        let entitlement_from_top = plus_active.map(|active| MapleEntitlement {
             maple_plus: active,
             tier: if active {
                 "maple_plus".to_string()
@@ -613,15 +654,13 @@ impl WireLauncherSnapshot {
             entitlement.expires_at = self.maple_plus_expires_at_iso.clone();
         }
 
-        let mut badge_ids: Vec<String> = Vec::new();
         let mut badge_details: Vec<MapleBadgeInfo> = Vec::new();
         let mut seen = HashSet::new();
 
         // Parse rich badge objects or raw badge IDs against backend authority + allowlist.
         for item in self.badges {
-            if let Some(info) = normalize_wire_badge(item, now_secs) {
+            if let Some(info) = normalize_wire_badge_preserving_owned(item, now_secs) {
                 if seen.insert(info.id.clone()) {
-                    badge_ids.push(info.id.clone());
                     badge_details.push(info);
                 }
             }
@@ -629,18 +668,26 @@ impl WireLauncherSnapshot {
         if let Some(ref r) = self.role {
             if let Some(info) = canonical_badge_entry(r) {
                 if seen.insert(info.id.clone()) {
-                    badge_ids.push(info.id.clone());
                     badge_details.push(info);
                 }
             }
         }
         badge_details.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
-        badge_ids = badge_details.iter().map(|b| b.id.clone()).collect();
+        let equipped_badge_id = normalize_equipped_badge_selection(
+            &mut badge_details,
+            self.equipped_badge_id.as_deref(),
+        );
+        let badge_ids = badge_details
+            .iter()
+            .filter(|b| b.equipped)
+            .map(|b| b.id.clone())
+            .collect();
 
         let mc_verified = self.minecraft_verified.unwrap_or(self.minecraft_uuid.is_some());
         let verified_badge = self.verified_badge.unwrap_or(mc_verified);
 
         let cosmetics = normalize_cosmetic_items(self.cosmetics);
+        let catalog_cosmetics = normalize_cosmetic_items(self.catalog_cosmetics);
 
         let discord = self.discord.unwrap_or_else(|| {
             if let Some(ref opt) = self.optional_maple_account {
@@ -672,6 +719,7 @@ impl WireLauncherSnapshot {
             minecraft_verified: mc_verified,
             verified_badge,
             role: self.role,
+            equipped_badge_id,
             badges: badge_ids,
             badge_details,
             discord,
@@ -682,6 +730,7 @@ impl WireLauncherSnapshot {
             shards_balance: self.shards_balance,
             pending_shards_balance: self.pending_shards_balance,
             cosmetics,
+            catalog_cosmetics,
             synced_settings: self.synced_settings,
             optional_maple_account: self.optional_maple_account,
             synced_at: self.synced_at,
@@ -804,6 +853,15 @@ impl MapleAuthState {
                 }
                 for item in &mut snapshot.cosmetics {
                     if let Some(prev) = prior_by_id.get(&item.id) {
+                        if item.description.is_none() {
+                            item.description = prev.description.clone();
+                        }
+                        if item.preview_url.is_none() {
+                            item.preview_url = prev.preview_url.clone();
+                        }
+                        if item.owned.is_none() {
+                            item.owned = prev.owned;
+                        }
                         if item.texture_url.is_none() {
                             item.texture_url = prev.texture_url.clone();
                         }
@@ -825,15 +883,32 @@ impl MapleAuthState {
                     }
                 }
                 snapshot.cosmetics = normalize_cosmetic_items(snapshot.cosmetics);
+                if snapshot.catalog_cosmetics.is_empty() && !session.snapshot.catalog_cosmetics.is_empty() {
+                    snapshot.catalog_cosmetics = session.snapshot.catalog_cosmetics.clone();
+                } else {
+                    snapshot.catalog_cosmetics = normalize_cosmetic_items(snapshot.catalog_cosmetics);
+                }
                 let equipped_cosmetics: Vec<MapleCosmeticItem> = snapshot
                     .cosmetics
                     .iter()
                     .filter(|c| c.equipped)
                     .cloned()
                     .collect();
+                let next_role = resolve_authoritative_rank(
+                    snapshot.role.as_deref(),
+                    is_entitlement_active_at(&snapshot.entitlement, now_unix_secs()),
+                    snapshot.signed_in,
+                );
+                let next_equipped_badge = resolve_single_equipped_badge(
+                    &snapshot.badge_details,
+                    snapshot.equipped_badge_id.as_deref(),
+                );
                 session.snapshot = snapshot;
                 if let Some(ref mut boot) = session.mod_bootstrap {
                     boot.equipped_cosmetics = equipped_cosmetics;
+                    boot.rank = next_role;
+                    boot.equipped_badge_id = session.snapshot.equipped_badge_id.clone();
+                    boot.equipped_badge = next_equipped_badge;
                     if let Some(ref synced_at) = session.snapshot.synced_at {
                         boot.synced_at_iso = Some(synced_at.clone());
                     }
@@ -939,6 +1014,12 @@ pub struct ModBootstrapPayload {
     #[serde(default)]
     pub maple_plus_expires_at_iso: Option<String>,
     #[serde(default)]
+    pub rank: Option<String>,
+    #[serde(default)]
+    pub equipped_badge_id: Option<String>,
+    #[serde(default)]
+    pub equipped_badge: Option<MapleBadgeInfo>,
+    #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
     #[serde(default)]
     pub equipped_cosmetics: Vec<MapleCosmeticItem>,
@@ -969,6 +1050,10 @@ pub struct ModIdentityPayload {
     #[serde(default)]
     pub role: Option<String>,
     #[serde(default)]
+    pub rank: Option<String>,
+    #[serde(default)]
+    pub equipped_badge: Option<MapleBadgeInfo>,
+    #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub verified_uuids: Vec<String>,
@@ -994,6 +1079,10 @@ pub struct ModVerifiedPlayerInfo {
     pub maple_plus_active: bool,
     #[serde(default)]
     pub maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    pub rank: Option<String>,
+    #[serde(default)]
+    pub equipped_badge: Option<MapleBadgeInfo>,
     #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
     #[serde(default)]
@@ -1090,6 +1179,124 @@ pub fn is_entitlement_active_at(entitlement: &MapleEntitlement, now_secs: u64) -
     }
 }
 
+fn sanitize_badge_icon_url(raw: Option<String>) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with('/') && !trimmed.starts_with("//") {
+        return Some(trimmed);
+    }
+    if let Ok(url) = Url::parse(&trimmed) {
+        let host = url.host_str().map(|h| h.to_ascii_lowercase()).unwrap_or_default();
+        let loopback = cfg!(test) && (host == "127.0.0.1" || host == "localhost");
+        if (url.scheme() == "https" || loopback) && url.username().is_empty() && url.password().is_none() {
+            return Some(trimmed);
+        }
+    }
+    None
+}
+
+fn is_post_name_badge(b: &MapleBadgeInfo) -> bool {
+    !matches!(b.category.as_str(), "staff" | "role" | "subscription")
+}
+
+pub fn resolve_authoritative_rank(role: Option<&str>, maple_plus: bool, signed_in: bool) -> Option<String> {
+    if !signed_in {
+        return None;
+    }
+    if let Some(raw) = role {
+        let norm = raw.trim().to_ascii_lowercase().replace([' ', '-'], "_");
+        match norm.as_str() {
+            "owner" | "manager" | "admin" | "administration" | "administrator" => {
+                return Some("admin".to_string());
+            }
+            "development" | "developement" | "developer" | "dev" => {
+                return Some("development".to_string());
+            }
+            "head" => return Some("head".to_string()),
+            "moderation" | "moderator" | "mod" => return Some("moderation".to_string()),
+            "production" | "maple_team" | "team" | "staff" => {
+                return Some("production".to_string());
+            }
+            "creator" | "creator_partner" => return Some("creator".to_string()),
+            "partner" | "server_partner" => return Some("partner".to_string()),
+            "booster" => return Some("booster".to_string()),
+            _ => {}
+        }
+    }
+    if maple_plus {
+        Some("maple_plus".to_string())
+    } else {
+        Some("regular".to_string())
+    }
+}
+
+fn normalize_equipped_badge_selection(
+    badge_details: &mut [MapleBadgeInfo],
+    requested_id: Option<&str>,
+) -> Option<String> {
+    let explicit_empty = matches!(requested_id, Some(raw) if raw.trim().is_empty());
+    let clean_req = requested_id
+        .map(|s| s.trim().to_ascii_lowercase().replace([' ', '-'], "_"))
+        .filter(|s| !s.is_empty());
+
+    let mut chosen: Option<String> = None;
+    if let Some(ref req_id) = clean_req {
+        for b in badge_details.iter_mut() {
+            if is_post_name_badge(b) {
+                let is_match = b.id == *req_id;
+                b.equipped = is_match;
+                if is_match {
+                    chosen = Some(b.id.clone());
+                }
+            }
+        }
+        return chosen;
+    }
+
+    if explicit_empty {
+        for b in badge_details.iter_mut() {
+            if is_post_name_badge(b) {
+                b.equipped = false;
+            }
+        }
+        return None;
+    }
+
+    for b in badge_details.iter_mut() {
+        if is_post_name_badge(b) && b.equipped {
+            if chosen.is_none() {
+                chosen = Some(b.id.clone());
+            } else {
+                b.equipped = false;
+            }
+        }
+    }
+    chosen
+}
+
+fn resolve_single_equipped_badge(
+    badge_details: &[MapleBadgeInfo],
+    equipped_badge_id: Option<&str>,
+) -> Option<MapleBadgeInfo> {
+    if let Some(req) = equipped_badge_id
+        .map(|s| s.trim().to_ascii_lowercase().replace([' ', '-'], "_"))
+        .filter(|s| !s.is_empty())
+    {
+        if let Some(found) = badge_details
+            .iter()
+            .find(|b| is_post_name_badge(b) && b.equipped && b.id == req)
+        {
+            return Some(found.clone());
+        }
+    }
+    badge_details
+        .iter()
+        .find(|b| is_post_name_badge(b) && b.equipped)
+        .cloned()
+}
+
 fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
     let norm = raw
         .trim()
@@ -1104,6 +1311,8 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#EF4444".to_string(),
             color_token: "red".to_string(),
             icon_key: "crown".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 10,
             source: Some("system_role".to_string()),
             equipped: true,
@@ -1117,12 +1326,14 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#EF4444".to_string(),
             color_token: "red".to_string(),
             icon_key: "shield-alert".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 20,
             source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
         }),
-        "admin" | "administrator" => Some(MapleBadgeInfo {
+        "admin" | "administrator" | "administration" => Some(MapleBadgeInfo {
             id: "admin".to_string(),
             label: "Admin".to_string(),
             category: "staff".to_string(),
@@ -1130,7 +1341,24 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#EF4444".to_string(),
             color_token: "red".to_string(),
             icon_key: "shield".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 30,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "head" => Some(MapleBadgeInfo {
+            id: "head".to_string(),
+            label: "Head".to_string(),
+            category: "staff".to_string(),
+            color: "yellow".to_string(),
+            color_hex: "#E3DF74".to_string(),
+            color_token: "yellow".to_string(),
+            icon_key: "crown".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 35,
             source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
@@ -1143,7 +1371,54 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#3B82F6".to_string(),
             color_token: "blue".to_string(),
             icon_key: "code".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 40,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "development" | "developement" => Some(MapleBadgeInfo {
+            id: "development".to_string(),
+            label: "Development".to_string(),
+            category: "staff".to_string(),
+            color: "blue".to_string(),
+            color_hex: "#617AEB".to_string(),
+            color_token: "blue".to_string(),
+            icon_key: "code".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 40,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "moderation" | "mod" => Some(MapleBadgeInfo {
+            id: "moderation".to_string(),
+            label: "Moderation".to_string(),
+            category: "staff".to_string(),
+            color: "cyan".to_string(),
+            color_hex: "#73E6CF".to_string(),
+            color_token: "cyan".to_string(),
+            icon_key: "shield".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 45,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "production" => Some(MapleBadgeInfo {
+            id: "production".to_string(),
+            label: "Production".to_string(),
+            category: "staff".to_string(),
+            color: "green".to_string(),
+            color_hex: "#5EF072".to_string(),
+            color_token: "green".to_string(),
+            icon_key: "sparkles".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 48,
             source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
@@ -1156,6 +1431,8 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#22C55E".to_string(),
             color_token: "green".to_string(),
             icon_key: "leaf".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 50,
             source: Some("system_role".to_string()),
             equipped: true,
@@ -1169,7 +1446,24 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#A855F7".to_string(),
             color_token: "purple".to_string(),
             icon_key: "video".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 60,
+            source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "partner" => Some(MapleBadgeInfo {
+            id: "partner".to_string(),
+            label: "Partner".to_string(),
+            category: "partner".to_string(),
+            color: "purple".to_string(),
+            color_hex: "#7A00B6".to_string(),
+            color_token: "purple".to_string(),
+            icon_key: "server".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 65,
             source: Some("admin_grant".to_string()),
             equipped: true,
             expires_at_iso: None,
@@ -1182,8 +1476,25 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#F59E0B".to_string(),
             color_token: "amber".to_string(),
             icon_key: "server".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 70,
             source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "booster" => Some(MapleBadgeInfo {
+            id: "booster".to_string(),
+            label: "Booster".to_string(),
+            category: "partner".to_string(),
+            color: "pink".to_string(),
+            color_hex: "#FF74DC".to_string(),
+            color_token: "pink".to_string(),
+            icon_key: "zap".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 75,
+            source: Some("discord_boost".to_string()),
             equipped: true,
             expires_at_iso: None,
         }),
@@ -1195,8 +1506,25 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_hex: "#E25303".to_string(),
             color_token: "orange".to_string(),
             icon_key: "sparkles".to_string(),
+            icon_url: None,
+            partner_id: None,
             priority: 80,
             source: Some("tebex".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "regular" => Some(MapleBadgeInfo {
+            id: "regular".to_string(),
+            label: "Regular".to_string(),
+            category: "role".to_string(),
+            color: "orange".to_string(),
+            color_hex: "#DF4D0E".to_string(),
+            color_token: "orange".to_string(),
+            icon_key: "leaf".to_string(),
+            icon_url: None,
+            partner_id: None,
+            priority: 95,
+            source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
         }),
@@ -1205,6 +1533,18 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
 }
 
 fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo> {
+    normalize_wire_badge_inner(wire, now_secs, false)
+}
+
+fn normalize_wire_badge_preserving_owned(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo> {
+    normalize_wire_badge_inner(wire, now_secs, true)
+}
+
+fn normalize_wire_badge_inner(
+    wire: WireBadge,
+    now_secs: u64,
+    keep_unequipped: bool,
+) -> Option<MapleBadgeInfo> {
     match wire {
         WireBadge::String(s) => canonical_badge_entry(&s),
         WireBadge::Object {
@@ -1215,12 +1555,14 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
             color_hex,
             color_token,
             icon_key,
+            icon_url,
+            partner_id,
             priority,
             source,
             equipped,
             expires_at_iso,
         } => {
-            if !equipped {
+            if !equipped && !keep_unequipped {
                 return None;
             }
             if let Some(ref exp) = expires_at_iso {
@@ -1232,6 +1574,10 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
                     }
                 }
             }
+            let clean_icon_url = sanitize_badge_icon_url(icon_url);
+            let clean_partner_id = partner_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
             if let Some(mut base) = canonical_badge_entry(&id) {
                 if let Some(n) = name.or(label).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
                     base.label = n;
@@ -1245,21 +1591,38 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
                 if let Some(icon) = icon_key.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
                     base.icon_key = icon;
                 }
+                if clean_icon_url.is_some() {
+                    base.icon_url = clean_icon_url;
+                }
+                if clean_partner_id.is_some() {
+                    base.partner_id = clean_partner_id;
+                }
                 if let Some(p) = priority {
                     base.priority = p;
                 }
                 if source.is_some() {
                     base.source = source;
                 }
+                base.equipped = equipped;
                 base.expires_at_iso = expires_at_iso;
                 return Some(base);
             }
-            // Also preserve valid catalog badges (purchasable/earned) returned by the authoritative backend.
+            // Also preserve valid catalog badges (partner/earned/purchasable/event/special/creator/community) returned by the authoritative backend.
             let clean_id = id.trim().to_ascii_lowercase().replace([' ', '-'], "_");
             let clean_cat = category.unwrap_or_default().trim().to_ascii_lowercase();
             let allowed_cat = matches!(
                 clean_cat.as_str(),
-                "staff" | "partner" | "subscription" | "purchasable" | "earned"
+                "staff"
+                    | "role"
+                    | "partner"
+                    | "subscription"
+                    | "purchasable"
+                    | "earned"
+                    | "event"
+                    | "special"
+                    | "creator"
+                    | "community"
+                    | "badge"
             );
             if clean_id.is_empty() || !allowed_cat {
                 return None;
@@ -1279,9 +1642,11 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
                 color_hex: hex,
                 color_token: token,
                 icon_key: icon_key.unwrap_or_else(|| "badge".to_string()),
+                icon_url: clean_icon_url,
+                partner_id: clean_partner_id,
                 priority: priority.unwrap_or(100),
                 source,
-                equipped: true,
+                equipped,
                 expires_at_iso,
             })
         }
@@ -1349,8 +1714,26 @@ fn apply_bootstrap_to_session(
         session.snapshot.maple_plus_expires_at_iso = bootstrap.maple_plus_expires_at_iso.clone();
     }
     if !bootstrap.badges.is_empty() {
-        session.snapshot.badges = bootstrap.badges.iter().map(|b| b.id.clone()).collect();
-        session.snapshot.badge_details = bootstrap.badges.clone();
+        let mut merged_badges = bootstrap.badges.clone();
+        let req_id = bootstrap
+            .equipped_badge_id
+            .as_deref()
+            .or_else(|| bootstrap.equipped_badge.as_ref().map(|b| b.id.as_str()));
+        let chosen_id = normalize_equipped_badge_selection(&mut merged_badges, req_id);
+        session.snapshot.equipped_badge_id = chosen_id;
+        session.snapshot.badges = merged_badges
+            .iter()
+            .filter(|b| b.equipped)
+            .map(|b| b.id.clone())
+            .collect();
+        session.snapshot.badge_details = merged_badges;
+    } else if let Some(ref eq_badge) = bootstrap.equipped_badge {
+        session.snapshot.equipped_badge_id = Some(eq_badge.id.clone());
+    }
+    if let Some(ref rank) = bootstrap.rank {
+        if !rank.trim().is_empty() {
+            session.snapshot.role = Some(rank.clone());
+        }
     }
 
     // Update equipped cosmetics state without clobbering unequipped owned catalog entries.
@@ -1443,6 +1826,15 @@ pub fn apply_bootstrap_to_mod_payload(payload: &mut ModIdentityPayload, boot: &M
             .map(|b| b.id.clone());
         payload.badges = filtered;
     }
+    let resolved_rank = resolve_authoritative_rank(
+        boot.rank.as_deref().or(payload.role.as_deref()),
+        boot.maple_plus,
+        true,
+    );
+    payload.rank = resolved_rank;
+    payload.equipped_badge = boot.equipped_badge.clone().or_else(|| {
+        resolve_single_equipped_badge(&payload.badges, boot.equipped_badge_id.as_deref())
+    });
     payload.cosmetics = boot
         .equipped_cosmetics
         .iter()
@@ -1532,6 +1924,28 @@ pub fn build_mod_payload_at(
             .iter()
             .find(|b| b.category == "staff" || b.category == "role")
             .map(|b| b.id.clone());
+        let rank = resolve_authoritative_rank(
+            bootstrap
+                .and_then(|b| b.rank.as_deref())
+                .or(snap.role.as_deref())
+                .or(normalized_role.as_deref()),
+            maple_plus,
+            snap.signed_in,
+        );
+        let equipped_badge = if snap.signed_in {
+            bootstrap
+                .and_then(|b| b.equipped_badge.clone())
+                .or_else(|| {
+                    resolve_single_equipped_badge(
+                        &badges,
+                        bootstrap
+                            .and_then(|b| b.equipped_badge_id.as_deref())
+                            .or(snap.equipped_badge_id.as_deref()),
+                    )
+                })
+        } else {
+            None
+        };
         let cosmetics = if !snap.signed_in {
             Vec::new()
         } else if let Some(b) = bootstrap {
@@ -1579,6 +1993,8 @@ pub fn build_mod_payload_at(
                 "none".to_string()
             },
             role: normalized_role,
+            rank,
+            equipped_badge,
             badges,
             cosmetics,
             verified_uuids,
@@ -1623,6 +2039,8 @@ pub fn build_mod_payload_at(
         maple_plus_expires_at: None,
         badge: "none".to_string(),
         role: None,
+        rank: None,
+        equipped_badge: None,
         badges: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
@@ -1965,6 +2383,8 @@ struct WireCosmeticsCatalogResponse {
     owned_cosmetics: Vec<MapleCosmeticItem>,
     #[serde(default)]
     equipped_cosmetics: Vec<MapleCosmeticItem>,
+    #[serde(alias = "catalog", default)]
+    catalog_cosmetics: Vec<MapleCosmeticItem>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1974,6 +2394,7 @@ pub enum CosmeticsCatalogFetchResult {
         asset_delivery: Option<AssetDeliveryDescriptor>,
         owned_cosmetics: Vec<MapleCosmeticItem>,
         equipped_cosmetics: Vec<MapleCosmeticItem>,
+        catalog_cosmetics: Vec<MapleCosmeticItem>,
         etag: Option<String>,
     },
 }
@@ -2013,6 +2434,14 @@ struct WireModBootstrap {
     maple_plus_plan_id: Option<String>,
     #[serde(default)]
     maple_plus_expires_at_iso: Option<String>,
+    #[serde(default)]
+    rank: Option<String>,
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    equipped_badge_id: Option<String>,
+    #[serde(default)]
+    equipped_badge: Option<WireBadge>,
     #[serde(default)]
     badges: Vec<WireBadge>,
     #[serde(default)]
@@ -2102,6 +2531,14 @@ struct WireVerifiedPlayerInfo {
     maple_plus_active: bool,
     #[serde(default)]
     maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    rank: Option<String>,
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    equipped_badge_id: Option<String>,
+    #[serde(default)]
+    equipped_badge: Option<WireBadge>,
     #[serde(default)]
     badges: Vec<WireBadge>,
     #[serde(default)]
@@ -2934,11 +3371,42 @@ pub fn fetch_mod_bootstrap_with_etag_err(
                                 wire.maple_plus_expires_at_iso,
                             ),
                         };
-                        let badges: Vec<MapleBadgeInfo> = wire
+                        let mut badges: Vec<MapleBadgeInfo> = wire
                             .badges
                             .into_iter()
                             .filter_map(|b| normalize_wire_badge(b, now_secs))
                             .collect();
+                        let explicit_eq = wire
+                            .equipped_badge
+                            .and_then(|b| normalize_wire_badge(b, now_secs));
+                        if let Some(ref eq) = explicit_eq {
+                            if !badges.iter().any(|b| b.id == eq.id) {
+                                badges.push(eq.clone());
+                            }
+                        }
+                        badges.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+                        let equipped_badge_id = normalize_equipped_badge_selection(
+                            &mut badges,
+                            wire.equipped_badge_id
+                                .as_deref()
+                                .or_else(|| explicit_eq.as_ref().map(|b| b.id.as_str())),
+                        );
+                        let equipped_badge = explicit_eq.or_else(|| {
+                            resolve_single_equipped_badge(&badges, equipped_badge_id.as_deref())
+                        });
+                        let rank = resolve_authoritative_rank(
+                            wire.rank
+                                .as_deref()
+                                .or(wire.role.as_deref())
+                                .or_else(|| {
+                                    badges
+                                        .iter()
+                                        .find(|b| b.category == "staff" || b.category == "role")
+                                        .map(|b| b.id.as_str())
+                                }),
+                            maple_plus,
+                            true,
+                        );
                         let equipped_cosmetics: Vec<MapleCosmeticItem> =
                             normalize_cosmetic_items(wire.equipped_cosmetics)
                                 .into_iter()
@@ -2963,6 +3431,9 @@ pub fn fetch_mod_bootstrap_with_etag_err(
                                 maple_plus,
                                 maple_plus_plan_id: plus_plan,
                                 maple_plus_expires_at_iso: plus_exp,
+                                rank,
+                                equipped_badge_id,
+                                equipped_badge,
                                 badges,
                                 equipped_cosmetics,
                                 features,
@@ -3030,6 +3501,7 @@ pub fn fetch_cosmetics_catalog_err(
                                     c
                                 })
                                 .collect(),
+                            catalog_cosmetics: normalize_cosmetic_items(wire.catalog_cosmetics),
                             etag,
                         });
                     }
@@ -3297,6 +3769,15 @@ pub fn equip_cosmetic_err(
         for c in &mut updated.cosmetics {
             if let Some(fresh) = equipped_by_id.remove(&c.id) {
                 c.equipped = true;
+                if fresh.description.is_some() {
+                    c.description = fresh.description;
+                }
+                if fresh.preview_url.is_some() {
+                    c.preview_url = fresh.preview_url;
+                }
+                if fresh.owned.is_some() {
+                    c.owned = fresh.owned;
+                }
                 if fresh.texture_url.is_some() {
                     c.texture_url = fresh.texture_url;
                 }
@@ -3334,6 +3815,238 @@ pub fn equip_cosmetic(
     equipped: bool,
 ) -> Result<MapleAccountSnapshot, String> {
     equip_cosmetic_err(base, session, cosmetic_id, equipped).map_err(Into::into)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BadgeEquipResponse {
+    #[serde(default)]
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    equipped_badge_id: Option<String>,
+    #[serde(default)]
+    badges: Option<Vec<WireBadge>>,
+}
+
+/// Equips or clears the user's single post-name badge (`PATCH /api/v1/client/badges/equipped`).
+pub fn equip_badge_err(
+    base: &str,
+    session: &MapleSession,
+    badge_id: Option<&str>,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let clean_id = badge_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let url = validate_api_url(&format!("{base}/client/badges/equipped"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .patch(url)
+        .bearer_auth(&session.access_token)
+        .json(&serde_json::json!({
+            "badgeId": clean_id,
+        }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not update equipped badge", &e))?;
+    let parsed: BadgeEquipResponse = read_json_response(res)?;
+    let now_secs = now_unix_secs();
+    if let Some(wire) = parsed.snapshot.or(parsed.account) {
+        let mut snap = wire.into_snapshot(now_secs);
+        snap.signed_in = true;
+        return Ok(snap);
+    }
+    let mut updated = session.snapshot.clone();
+    updated.signed_in = true;
+    if let Some(list) = parsed.badges {
+        let mut normalized: Vec<MapleBadgeInfo> = list
+            .into_iter()
+            .filter_map(|b| normalize_wire_badge_preserving_owned(b, now_secs))
+            .collect();
+        normalized.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+        updated.badge_details = normalized;
+    }
+    let req_selection = parsed
+        .equipped_badge_id
+        .or_else(|| Some(clean_id.unwrap_or_default()));
+    updated.equipped_badge_id = normalize_equipped_badge_selection(
+        &mut updated.badge_details,
+        req_selection.as_deref(),
+    );
+    updated.badges = updated
+        .badge_details
+        .iter()
+        .filter(|b| b.equipped)
+        .map(|b| b.id.clone())
+        .collect();
+    updated.synced_at = Some(now_secs.to_string());
+    Ok(updated)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PartnerParticipationResponse {
+    #[serde(default)]
+    snapshot: Option<WireLauncherSnapshot>,
+    #[serde(default)]
+    account: Option<WireLauncherSnapshot>,
+}
+
+/// Reports participation on a partner server to the Maple backend (`POST /api/v1/client/partners/participation`).
+/// The backend is the sole authority for whether a partner badge is unlocked or updated.
+pub fn report_partner_participation_err(
+    base: &str,
+    session: &MapleSession,
+    partner_id_or_address: &str,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    let clean = partner_id_or_address.trim();
+    if clean.is_empty() {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            Some(400),
+            "Missing partner identifier or server address.",
+        ));
+    }
+    let url = validate_api_url(&format!("{base}/client/partners/participation"))?;
+    let client = shared_http_client()?;
+    let res = client
+        .post(url)
+        .bearer_auth(&session.access_token)
+        .json(&serde_json::json!({
+            "partnerIdOrAddress": clean,
+        }))
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not verify partner participation", &e))?;
+    let parsed: PartnerParticipationResponse = read_json_response(res)?;
+    let now_secs = now_unix_secs();
+    if let Some(wire) = parsed.snapshot.or(parsed.account) {
+        let mut snap = wire.into_snapshot(now_secs);
+        snap.signed_in = true;
+        return Ok(snap);
+    }
+    let mut updated = session.snapshot.clone();
+    updated.signed_in = true;
+    updated.synced_at = Some(now_secs.to_string());
+    Ok(updated)
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PartnerServerItem {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(alias = "ip", alias = "host", default)]
+    pub address: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(alias = "iconUrl", default)]
+    pub logo_url: Option<String>,
+    #[serde(default)]
+    pub banner_url: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub website_url: Option<String>,
+    #[serde(default)]
+    pub discord_url: Option<String>,
+    #[serde(default)]
+    pub featured: bool,
+    #[serde(default)]
+    pub partner_tag: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum WirePartnerServersResponse {
+    List(Vec<PartnerServerItem>),
+    Envelope {
+        #[serde(default)]
+        servers: Option<Vec<PartnerServerItem>>,
+        #[serde(default)]
+        partners: Option<Vec<PartnerServerItem>>,
+        #[serde(default)]
+        items: Option<Vec<PartnerServerItem>>,
+    },
+}
+
+fn sanitize_https_url(raw: Option<String>) -> Option<String> {
+    let trimmed = raw?.trim().to_string();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let url = Url::parse(&trimmed).ok()?;
+    let host = url.host_str().map(|h| h.to_ascii_lowercase()).unwrap_or_default();
+    let loopback = cfg!(test) && (host == "127.0.0.1" || host == "localhost");
+    if (url.scheme() == "https" || loopback)
+        && url.username().is_empty()
+        && url.password().is_none()
+        && !host.is_empty()
+    {
+        Some(trimmed)
+    } else {
+        None
+    }
+}
+
+/// Fetches backend-published partnered servers (`GET /api/v1/client/servers/partners`).
+/// Never invents local partner servers or player counts; validates addresses and HTTPS URLs.
+pub fn fetch_partner_servers_err(
+    base: &str,
+    access_token: Option<&str>,
+) -> Result<Vec<PartnerServerItem>, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/servers/partners"))?;
+    let client = shared_http_client()?;
+    let mut req = client.get(url);
+    if let Some(tok) = access_token.map(str::trim).filter(|t| !t.is_empty()) {
+        req = req.bearer_auth(tok);
+    }
+    let res = req
+        .send()
+        .map_err(|e| classify_reqwest_error("Could not load Maple partnered servers", &e))?;
+    let parsed: WirePartnerServersResponse = read_json_response(res)?;
+    let raw_items = match parsed {
+        WirePartnerServersResponse::List(items) => items,
+        WirePartnerServersResponse::Envelope {
+            servers,
+            partners,
+            items,
+        } => servers.or(partners).or(items).unwrap_or_default(),
+    };
+    let mut out = Vec::with_capacity(raw_items.len());
+    for mut item in raw_items {
+        item.id = item.id.trim().to_string();
+        item.name = item.name.trim().to_string();
+        item.address = item.address.trim().to_string();
+        if item.name.is_empty() || !crate::servers::valid_address(&item.address) {
+            continue;
+        }
+        if item.id.is_empty() {
+            item.id = item.address.to_ascii_lowercase();
+        }
+        item.description = item
+            .description
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        item.logo_url = sanitize_https_url(item.logo_url);
+        item.banner_url = sanitize_https_url(item.banner_url);
+        item.website_url = sanitize_https_url(item.website_url);
+        item.discord_url = sanitize_https_url(item.discord_url);
+        item.partner_tag = item
+            .partner_tag
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        item.tags = item
+            .tags
+            .into_iter()
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty())
+            .collect();
+        out.push(item);
+    }
+    Ok(out)
 }
 
 pub fn sync_remote_settings_err(
@@ -3408,11 +4121,42 @@ pub fn lookup_verified_players_err(
     let mut players = HashMap::new();
     for (k, v) in parsed.players {
         let norm_key = k.replace('-', "").trim().to_ascii_lowercase();
-        let badges: Vec<MapleBadgeInfo> = v
+        let mut badges: Vec<MapleBadgeInfo> = v
             .badges
             .into_iter()
             .filter_map(|b| normalize_wire_badge(b, now_secs))
             .collect();
+        let explicit_eq = v
+            .equipped_badge
+            .and_then(|b| normalize_wire_badge(b, now_secs));
+        if let Some(ref eq) = explicit_eq {
+            if !badges.iter().any(|b| b.id == eq.id) {
+                badges.push(eq.clone());
+            }
+        }
+        badges.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+        let equipped_badge_id = normalize_equipped_badge_selection(
+            &mut badges,
+            v.equipped_badge_id
+                .as_deref()
+                .or_else(|| explicit_eq.as_ref().map(|b| b.id.as_str())),
+        );
+        let equipped_badge = explicit_eq.or_else(|| {
+            resolve_single_equipped_badge(&badges, equipped_badge_id.as_deref())
+        });
+        let rank = resolve_authoritative_rank(
+            v.rank
+                .as_deref()
+                .or(v.role.as_deref())
+                .or_else(|| {
+                    badges
+                        .iter()
+                        .find(|b| b.category == "staff" || b.category == "role")
+                        .map(|b| b.id.as_str())
+                }),
+            v.maple_plus_active,
+            v.maple_verified,
+        );
         let equipped_cosmetics = normalize_cosmetic_items(v.equipped_cosmetics)
             .into_iter()
             .map(|mut c| {
@@ -3428,6 +4172,8 @@ pub fn lookup_verified_players_err(
                 maple_verified: v.maple_verified,
                 maple_plus_active: v.maple_plus_active,
                 maple_plus_plan_id: v.maple_plus_plan_id,
+                rank,
+                equipped_badge,
                 badges,
                 equipped_cosmetics,
             },
@@ -3481,6 +4227,7 @@ mod tests {
             minecraft_verified: true,
             verified_badge: true,
             role: Some("developer".to_string()),
+            equipped_badge_id: Some("creator_partner".to_string()),
             badges: vec!["developer".to_string(), "creator_partner".to_string()],
             badge_details: normalize_badges(Some("developer"), &["creator_partner".to_string()]),
             discord: MapleDiscordLink {
@@ -3508,6 +4255,9 @@ mod tests {
                     kind: "cloaks".to_string(),
                     name: "Autumn Cape".to_string(),
                     cosmetic_name: Some("Autumn Cape".to_string()),
+                    description: None,
+                    preview_url: None,
+                    owned: Some(true),
                     equipped: true,
                     texture_url: None,
                     model_format: Some("bbmodel".to_string()),
@@ -3523,6 +4273,9 @@ mod tests {
                     kind: "wings".to_string(),
                     name: "Frost Wings".to_string(),
                     cosmetic_name: Some("Frost Wings".to_string()),
+                    description: None,
+                    preview_url: None,
+                    owned: Some(true),
                     equipped: false,
                     texture_url: None,
                     model_format: Some("bbmodel".to_string()),
@@ -3533,6 +4286,7 @@ mod tests {
                     granted_at_iso: None,
                 },
             ],
+            catalog_cosmetics: Vec::new(),
             synced_settings: None,
             optional_maple_account: None,
             synced_at: None,
@@ -4489,6 +5243,9 @@ mod tests {
             kind: "hats".to_string(),
             name: "Maple Crown".to_string(),
             cosmetic_name: None,
+            description: None,
+            preview_url: None,
+            owned: Some(true),
             equipped: true,
             texture_url: Some("https://cdn.mapleclient.net/hat.png".to_string()),
             model_format: Some("bbmodel".to_string()),
@@ -4504,6 +5261,9 @@ mod tests {
             kind: "wings".to_string(),
             name: "Amber Wings".to_string(),
             cosmetic_name: None,
+            description: None,
+            preview_url: None,
+            owned: Some(true),
             equipped: false,
             texture_url: Some("https://cdn.mapleclient.net/wings.png".to_string()),
             model_format: Some("bbmodel".to_string()),

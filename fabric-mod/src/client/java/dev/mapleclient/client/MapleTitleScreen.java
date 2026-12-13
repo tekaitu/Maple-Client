@@ -7,6 +7,7 @@ import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.ServerStatus;
+import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.Glyphs;
@@ -149,15 +150,15 @@ public final class MapleTitleScreen extends TitleScreen {
         int face = Math.max(10, p.h() - 8), pad = Math.max(4, Math.round(layout.scale * 6));
         PlayerFaceRenderer.draw(g, skin.get(), p.x() + pad - 1, p.y() + (p.h() - face) / 2, face);
         int tx = p.x() + pad - 1 + face + pad;
-        // The Maple leaf goes right before the username. It is this client's own mark on the local account chip, not a verification badge.
-        int leaf = leafSlot() - 4;
-        MapleUi.mark(g, tx, p.y() + (p.h() - leaf) / 2, leaf, t);
+        // The Maple role leaf goes right before the username and is always present on the local account chip.
+        int leaf = 10;
+        MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, p.y() + (p.h() - leaf) / 2, leaf);
         tx += leafSlot();
         MapleUi.text(g, font, MapleUi.fitBody(font, playerName, p.right() - pad - tx), tx, p.y() + (p.h() - MapleUi.LINE) / 2, t.text, false);
     }
 
     /** Width reserved for the leaf in front of the username: the leaf (10 px) and a gap. */
-    private static int leafSlot() { return dev.mapleclient.core.theme.Brand.markWidth(10) + 4; }
+    private static int leafSlot() { return 14; }
 
     private void drawBanner(GuiGraphics g, MapleTheme t) {
         MenuLayout.Rect r = layout.banner;

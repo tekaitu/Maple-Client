@@ -1,23 +1,40 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_THEME, THEMES, WELCOME_THEMES, getTheme, hasThemeChoice, initTheme, setTheme } from "../src/core/theme";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_THEME,
+  THEMES,
+  WELCOME_THEMES,
+  getAccentColor,
+  getTheme,
+  hasThemeChoice,
+  initTheme,
+  normalizeHexColor,
+  resetAccentColor,
+  setAccentColor,
+  setTheme,
+} from "../src/core/theme";
 import { getNativeFrame, insideTauri, setNativeFrame } from "../src/core/windowFrame";
 
 beforeEach(() => {
   window.localStorage.clear();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.accent;
 });
 
 describe("appearance", () => {
-  it("offers Classic first, then Colorful, and keeps Light for existing users", () => {
-    expect(WELCOME_THEMES.map((t) => t.id)).toEqual(["classic", "colorful"]);
-    expect(THEMES.map((t) => t.id)).toEqual(["classic", "colorful", "light"]);
+  it("offers Classic, Dark, Colorful, and keeps Light selectable", () => {
+    expect(WELCOME_THEMES.map((t) => t.id)).toEqual(["classic", "dark", "colorful"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["classic", "dark", "colorful", "light"]);
     expect(DEFAULT_THEME).toBe("classic");
   });
 
-  it("starts classic, applies a choice and remembers it", () => {
+  it("starts classic, applies a choice including dark/colorful, and remembers it", () => {
     expect(hasThemeChoice()).toBe(false);
     expect(getTheme()).toBe("classic");
+    setTheme("dark");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("unlimited.theme")).toBe("dark");
     setTheme("colorful");
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
@@ -40,8 +57,23 @@ describe("appearance", () => {
       window.localStorage.setItem("unlimited.theme", old);
       expect(getTheme()).toBe("classic");
     }
-    window.localStorage.setItem("unlimited.theme", "dark");
-    expect(getTheme()).toBe("classic");
+  });
+
+  it("persists and normalizes customizable accent colors with Maple orange default", () => {
+    expect(getAccentColor()).toBe(DEFAULT_ACCENT);
+    expect(normalizeHexColor("abc")).toBe("#aabbcc");
+    expect(normalizeHexColor("not-a-hex")).toBeNull();
+
+    expect(setAccentColor("#3b82f6")).toBe(true);
+    expect(getAccentColor()).toBe("#3b82f6");
+    expect(document.documentElement.dataset.accent).toBe("#3b82f6");
+    expect(document.documentElement.style.getPropertyValue("--accent")).toBe("#3b82f6");
+
+    expect(setAccentColor("invalid")).toBe(false);
+    expect(getAccentColor()).toBe("#3b82f6");
+
+    resetAccentColor();
+    expect(getAccentColor()).toBe(DEFAULT_ACCENT);
   });
 });
 

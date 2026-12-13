@@ -257,6 +257,12 @@ public final class HudEditorScreen extends MapleScreen {
             }
         }
         if (drag.active()) {
+            // Subtle center crosshair ticks for intuitive visual alignment
+            int midX = width / 2, midY = height / 2;
+            canvas.fill(midX, 0, midX + 1, 10, Gfx.withAlpha(t.border, 120));
+            canvas.fill(midX, height - 10, midX + 1, height, Gfx.withAlpha(t.border, 120));
+            canvas.fill(0, midY, 10, midY + 1, Gfx.withAlpha(t.border, 120));
+            canvas.fill(width - 10, midY, width, midY + 1, Gfx.withAlpha(t.border, 120));
             int guide = Gfx.withAlpha(t.accentLight, 220);
             int halo = Gfx.withAlpha(t.accent, 55);
             if (drag.guideX() != SnapEngine.NONE) {
@@ -356,8 +362,11 @@ public final class HudEditorScreen extends MapleScreen {
             Gfx.fillRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, removed ? (overChip ? t.accentLight : t.accent) : (overChip ? t.cardHover : t.cardFill));
             Gfx.strokeRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, 0.5f, removed ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border);
             MapleUi.centeredSmall(g, font, removed ? "Add" : "Remove", chipX + chipW / 2, cy + (LIST_ROW - 4 - 8) / 2, removed ? dev.mapleclient.core.render.Colors.onColor(t.accent) : t.text);
-            int labelMax = chipX - (popX + POP_PAD) - (off ? 34 : 6);
-            MapleUi.text(g, font, MapleUi.fitBody(font, e.label(), labelMax), popX + POP_PAD, ry + (LIST_ROW - MapleUi.LINE) / 2, removed || off ? t.muted : t.text, false);
+            int dotColor = removed ? Gfx.withAlpha(t.muted, 0x70) : (off ? t.muted : t.good);
+            Gfx.fillRound(g, popX + POP_PAD, ry + (LIST_ROW - 4) / 2, 4, 4, 2, dotColor);
+            int textX = popX + POP_PAD + 8;
+            int labelMax = chipX - textX - (off ? 34 : 6);
+            MapleUi.text(g, font, MapleUi.fitBody(font, e.label(), labelMax), textX, ry + (LIST_ROW - MapleUi.LINE) / 2, removed || off ? t.muted : t.text, false);
             if (off) MapleUi.rightSmall(g, font, "Off", chipX - 6, ry + (LIST_ROW - 8) / 2, t.muted);
         }
         int total = rows.size();

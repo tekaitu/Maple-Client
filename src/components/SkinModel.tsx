@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { SkinModel as Model } from "../api/types";
-import { FACE_SHADE, faceRect, groupSkinParts, partSize, type SkinPart } from "../core/skinGeometry";
+import type { BbCube, BbFaceName, BbGroup, ParsedBbModel } from "../core/bbmodel";
+import { FACE_SHADE, faceRect, groupSkinParts, partSize, type SkinLimbId, type SkinPart } from "../core/skinGeometry";
 
 /** The still views the figure can be put in, plus the slow turn. */
 export type SkinView = "spin" | "front" | "back" | "left" | "right";
@@ -204,6 +205,157 @@ function Cape({ texture, s }: { texture: string; s: number }) {
   );
 }
 
+function BbCubeView({ cube, texture, s }: { cube: BbCube; texture: string | null; s: number }) {
+  if (!cube.visible) return null;
+  const wPx = cube.w * s;
+  const hPx = cube.h * s;
+  const dPx = cube.d * s;
+
+  const faceStyle = (
+    bbFace: BbFaceName,
+    shadeKey: "front" | "back" | "right" | "left" | "top" | "bottom",
+    drawW: number,
+    drawH: number,
+    extra: CSSProperties,
+  ) => {
+    const f = cube.faces[bbFace];
+    if (!f || !f.enabled) return null;
+    const uMin = Math.min(f.u, f.u2);
+    const uMax = Math.max(f.u, f.u2);
+    const vMin = Math.min(f.v, f.v2);
+    const vMax = Math.max(f.v, f.v2);
+    const du = Math.max(1e-4, uMax - uMin);
+    const dv = Math.max(1e-4, vMax - vMin);
+    const texStyles: CSSProperties = texture
+      ? {
+          backgroundImage: `url(${texture})`,
+          backgroundRepeat: "no-repeat",
+          backgroundSize: `${(drawW * s) / du}px ${(drawH * s) / dv}px`,
+          backgroundPosition: `-${(uMin / du) * (drawW * s)}px -${(vMin / dv) * (drawH * s)}px`,
+        }
+      : {
+          backgroundColor: "rgba(226, 83, 3, 0.35)",
+          boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.16)",
+        };
+    return (
+      <span
+        key={bbFace}
+        className="skin-face"
+        style={{
+          ...texStyles,
+          width: drawW * s,
+          height: drawH * s,
+          filter: brightnessFilter(FACE_SHADE[shadeKey] ?? 0),
+          ...extra,
+        }}
+      />
+    );
+  };
+
+  const boxNode = (
+    <span
+      className="skin-box skin-box-bbmodel"
+      style={{
+        width: wPx,
+        height: hPx,
+        transform: `translate3d(${cube.cx * s - wPx / 2}px, ${cube.cy * s - hPx / 2}px, ${cube.cz * s}px)`,
+      }}
+    >
+      {faceStyle("north", "front", cube.w, cube.h, { transform: `translateZ(${dPx / 2}px)` })}
+      {faceStyle("south", "back", cube.w, cube.h, { transform: `rotateY(180deg) translateZ(${dPx / 2}px)` })}
+      {faceStyle("west", "right", cube.d, cube.h, {
+        left: "50%",
+        marginLeft: -dPx / 2,
+        transform: `rotateY(-90deg) translateZ(${wPx / 2}px)`,
+      })}
+      {faceStyle("east", "left", cube.d, cube.h, {
+        left: "50%",
+        marginLeft: -dPx / 2,
+        transform: `rotateY(90deg) translateZ(${wPx / 2}px)`,
+      })}
+      {faceStyle("up", "top", cube.w, cube.d, {
+        top: "50%",
+        marginTop: -dPx / 2,
+        transform: `rotateX(90deg) translateZ(${hPx / 2}px)`,
+      })}
+      {faceStyle("down", "bottom", cube.w, cube.d, {
+        top: "50%",
+        marginTop: -dPx / 2,
+        transform: `rotateX(-90deg) translateZ(${hPx / 2}px)`,
+      })}
+    </span>
+  );
+
+  const [rx, ry, rz] = cube.rotDeg;
+  if (rx === 0 && ry === 0 && rz === 0) {
+    return boxNode;
+  }
+  const [ox, oy, oz] = cube.originCss;
+  return (
+    <span
+      style={{
+        position: "absolute",
+        inset: 0,
+        transformStyle: "preserve-3d",
+        transform: `translate3d(${ox * s}px, ${oy * s}px, ${oz * s}px) rotateZ(${rz}deg) rotateY(${ry}deg) rotateX(${rx}deg) translate3d(${-ox * s}px, ${-oy * s}px, ${-oz * s}px)`,
+      }}
+    >
+      {boxNode}
+    </span>
+  );
+}
+
+function BbGroupView({
+  group,
+  texture,
+  s,
+  limbFilter,
+  inheritedLimb,
+}: {
+  group: BbGroup;
+  texture: string | null;
+  s: number;
+  limbFilter: SkinLimbId;
+  inheritedLimb?: SkinLimbId;
+}) {
+  if (!group.visible) return null;
+  const activeLimb = group.limb || inheritedLimb || "body";
+  const [rx, ry, rz] = group.rotDeg;
+  const [ox, oy, oz] = group.originCss;
+  const hasRot = rx !== 0 || ry !== 0 || rz !== 0;
+
+  const content = (
+    <>
+      {activeLimb === limbFilter &&
+        group.cubes.map((cube) => <BbCubeView key={cube.id} cube={cube} texture={texture} s={s} />)}
+      {group.children.map((child) => (
+        <BbGroupView
+          key={child.id}
+          group={child}
+          texture={texture}
+          s={s}
+          limbFilter={limbFilter}
+          inheritedLimb={activeLimb}
+        />
+      ))}
+    </>
+  );
+
+  if (!hasRot) return content;
+  return (
+    <span
+      style={{
+        position: "absolute",
+        inset: 0,
+        transformStyle: "preserve-3d",
+        transform: `translate3d(${ox * s}px, ${oy * s}px, ${oz * s}px) rotateZ(${rz}deg) rotateY(${ry}deg) rotateX(${rx}deg) translate3d(${-ox * s}px, ${-oy * s}px, ${-oz * s}px)`,
+      }}
+    >
+      {content}
+    </span>
+  );
+}
+
 /**
  * A turnable, live-animated Minecraft figure built from the skin's own pixels
  * with pure GPU CSS 3D (no canvas or WebGL required), grounded on a stage floor shadow.
@@ -219,6 +371,8 @@ export function SkinFigure({
   label,
   draggable = false,
   cape = null,
+  cosmeticModel = null,
+  cosmeticTexture = null,
   autoRotate = false,
   resetToken = 0,
   className = "",
@@ -237,6 +391,10 @@ export function SkinFigure({
   draggable?: boolean;
   /** A cape texture (64 x 32) to hang on the figure. */
   cape?: string | null;
+  /** Optional Blockbench .bbmodel cosmetic attached to player bones. */
+  cosmeticModel?: ParsedBbModel | null;
+  /** Texture URL or data URI for the cosmeticModel. */
+  cosmeticTexture?: string | null;
   /** Turn the figure on its own, smoothly, without a per-frame loop. */
   autoRotate?: boolean;
   /** Change this number to put the camera back to the view. */
@@ -400,6 +558,16 @@ export function SkinFigure({
                     {group.parts.map((part) => (
                       <Box key={part.id} part={part} skin={skin} s={scale} />
                     ))}
+                    {cosmeticModel &&
+                      cosmeticModel.groups.map((bbGroup) => (
+                        <BbGroupView
+                          key={`${group.id}-${bbGroup.id}`}
+                          group={bbGroup}
+                          texture={cosmeticTexture ?? cosmeticModel.textureDataUrl}
+                          s={scale}
+                          limbFilter={group.id}
+                        />
+                      ))}
                   </span>
                 </span>
               </span>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
-import type { OwnedCape, SkinEntry, SkinModel } from "../api/types";
+import type { MapleCosmeticItem, OwnedCape, SkinEntry, SkinModel } from "../api/types";
 import { Button } from "../components/Button";
 import {
   PlusIcon,
@@ -13,6 +13,7 @@ import {
 import { SkinViewer } from "../components/SkinViewer";
 import { SkinHead } from "../components/SkinHead";
 import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
+import { parseBbModel, type ParsedBbModel } from "../core/bbmodel";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import { formatCosmeticKind } from "../core/maplePlatform";
@@ -79,6 +80,40 @@ function sourceLabel(source: string): string {
   return "From a file";
 }
 
+type CosmeticFilter = "all" | "capes" | "wings" | "hats" | "pets";
+
+const COSMETIC_FILTERS: ReadonlyArray<{ id: CosmeticFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "capes", label: "Capes" },
+  { id: "wings", label: "Wings" },
+  { id: "hats", label: "Hats" },
+  { id: "pets", label: "Pets" },
+];
+
+function matchesCosmeticFilter(kind: string, filter: CosmeticFilter): boolean {
+  if (filter === "all") return true;
+  const k = kind.trim().toLowerCase();
+  if (filter === "capes") return k.includes("cape") || k.includes("cloak");
+  if (filter === "wings") return k.includes("wing");
+  if (filter === "hats") return k.includes("hat") || k.includes("helm") || k.includes("head");
+  if (filter === "pets") return k.includes("pet") || k.includes("companion");
+  return false;
+}
+
+function safeHttpsImageUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("https://")) return null;
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const bbModelMemoryCache = new Map<string, ParsedBbModel | null>();
+
 /**
  * Skins: the signed-in account's real Minecraft character in the middle, its own
  * skin, arm model and equipped cape on screen, and the ways to change that skin
@@ -105,6 +140,13 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   const [previewModel, setPreviewModel] = useState<SkinModel | null>(null);
   const [capes, setCapes] = useState<OwnedCape[] | null>(null);
   const [capeId, setCapeId] = useState<string | null>(null);
+  const [cosmeticTab, setCosmeticTab] = useState<"owned" | "catalog">("owned");
+  const [cosmeticFilter, setCosmeticFilter] = useState<CosmeticFilter>("all");
+  const [selectedCosmeticId, setSelectedCosmeticId] = useState<string | null>(null);
+  const [previewCosmeticId, setPreviewCosmeticId] = useState<string | null>(null);
+  const [previewDisabled, setPreviewDisabled] = useState(false);
+  const [previewBbModel, setPreviewBbModel] = useState<ParsedBbModel | null>(null);
+  const [previewModelLoading, setPreviewModelLoading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const playAs = usePlayAs();
@@ -192,6 +234,108 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
     capeId === "none"
       ? null
       : (ownedCapes.find((c) => c.id === capeId) ?? ownedCapes.find((c) => c.active) ?? ownedCapes[0] ?? null);
+
+  const mapleOwnedCosmetics = useMemo<MapleCosmeticItem[]>(() => {
+    const raw = data.maple?.snapshot?.cosmetics ?? [];
+    return raw.filter((c) => c.owned !== false).map((c) => ({ ...c, owned: true }));
+  }, [data.maple?.snapshot?.cosmetics]);
+
+  const mapleCatalogCosmetics = useMemo<MapleCosmeticItem[]>(() => {
+    const ownedMap = new Map(mapleOwnedCosmetics.map((c) => [c.id, c]));
+    const catalog = data.maple?.snapshot?.catalogCosmetics ?? [];
+    const merged = new Map<string, MapleCosmeticItem>();
+    for (const item of catalog) {
+      const own = ownedMap.get(item.id);
+      merged.set(item.id, {
+        ...item,
+        owned: Boolean(own) || item.owned === true,
+        equipped: own ? own.equipped : Boolean(item.equipped),
+      });
+    }
+    for (const item of data.maple?.snapshot?.cosmetics ?? []) {
+      if (!merged.has(item.id)) {
+        const own = ownedMap.get(item.id);
+        merged.set(item.id, {
+          ...item,
+          owned: Boolean(own) || item.owned === true,
+          equipped: own ? own.equipped : Boolean(item.equipped),
+        });
+      }
+    }
+    return Array.from(merged.values());
+  }, [data.maple?.snapshot?.catalogCosmetics, data.maple?.snapshot?.cosmetics, mapleOwnedCosmetics]);
+
+  const visibleCosmetics = useMemo(() => {
+    const source = cosmeticTab === "catalog" ? mapleCatalogCosmetics : mapleOwnedCosmetics;
+    return source.filter((c) => matchesCosmeticFilter(c.kind, cosmeticFilter));
+  }, [cosmeticTab, cosmeticFilter, mapleCatalogCosmetics, mapleOwnedCosmetics]);
+
+  const activeCosmeticDetail = useMemo(
+    () =>
+      visibleCosmetics.find((c) => c.id === selectedCosmeticId) ??
+      mapleCatalogCosmetics.find((c) => c.id === selectedCosmeticId) ??
+      visibleCosmetics[0] ??
+      null,
+    [visibleCosmetics, mapleCatalogCosmetics, selectedCosmeticId],
+  );
+
+  const previewCosmetic = useMemo(() => {
+    if (previewDisabled) return null;
+    if (previewCosmeticId) {
+      return mapleCatalogCosmetics.find((c) => c.id === previewCosmeticId) ?? null;
+    }
+    return mapleOwnedCosmetics.find((c) => c.equipped) ?? null;
+  }, [previewDisabled, previewCosmeticId, mapleCatalogCosmetics, mapleOwnedCosmetics]);
+
+  useEffect(() => {
+    const target = previewCosmetic;
+    if (!target || target.modelFormat?.toLowerCase() !== "bbmodel" || !target.modelUrl) {
+      setPreviewBbModel(null);
+      setPreviewModelLoading(false);
+      return;
+    }
+    const url = safeHttpsImageUrl(target.modelUrl);
+    if (!url) {
+      setPreviewBbModel(null);
+      setPreviewModelLoading(false);
+      return;
+    }
+    if (bbModelMemoryCache.has(url)) {
+      setPreviewBbModel(bbModelMemoryCache.get(url) ?? null);
+      setPreviewModelLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setPreviewModelLoading(true);
+    void fetch(url)
+      .then((resp) => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
+      .then((json) => {
+        const parsed = parseBbModel(json, target.kind);
+        bbModelMemoryCache.set(url, parsed);
+        if (!cancelled) setPreviewBbModel(parsed);
+      })
+      .catch(() => {
+        bbModelMemoryCache.set(url, null);
+        if (!cancelled) setPreviewBbModel(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewModelLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewCosmetic]);
+
+  const previewMapleCapeUrl =
+    !previewBbModel &&
+    previewCosmetic &&
+    matchesCosmeticFilter(previewCosmetic.kind, "capes")
+      ? safeHttpsImageUrl(previewCosmetic.textureUrl)
+      : null;
+
+  const effectivePreviewCape = chosenCape?.cape ?? previewMapleCapeUrl ?? null;
+  const effectivePreviewTexture =
+    safeHttpsImageUrl(previewCosmetic?.textureUrl) ?? previewBbModel?.textureDataUrl ?? null;
 
   const run = async (work: () => Promise<SkinEntry | void>, done: (r: SkinEntry | void) => string) => {
     setBusy(true);
@@ -399,6 +543,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     key={`default-preview-${assignedDefaultSkin.id}`}
                     skin={assignedDefaultSkin.texture}
                     model={assignedDefaultSkin.model}
+                    cape={previewMapleCapeUrl}
+                    cosmeticModel={previewBbModel}
+                    cosmeticTexture={effectivePreviewTexture}
                     initialScale={11}
                     label={`${offlineMode ? "Offline random" : "Default"} Minecraft character preview`}
                   />
@@ -410,6 +557,12 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                   <span className="studio-badge">
                     {offlineMode ? "Random offline skin" : "Automatic default look"}
                   </span>
+                  {previewCosmetic && (
+                    <span className="studio-badge studio-badge-accent">
+                      {previewCosmetic.name}
+                      {previewModelLoading ? " · loading 3D…" : previewBbModel ? " · 3D" : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="studio-stage-signedout">
                   <p className="muted small">
@@ -430,7 +583,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     skin={selected.dataUrl}
                     model={stageModel}
                     legacy={false}
-                    cape={null}
+                    cape={previewMapleCapeUrl}
+                    cosmeticModel={previewBbModel}
+                    cosmeticTexture={effectivePreviewTexture}
                     initialScale={11}
                     label={`${selected.name}, ${MODEL_LABEL[stageModel]} model, preview`}
                   />
@@ -466,20 +621,28 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     skin={showingLibrary && selected ? selected.dataUrl : appearance.skin}
                     model={stageModel}
                     legacy={showingLibrary ? false : (appearance.legacy ?? false)}
-                    cape={chosenCape?.cape ?? null}
+                    cape={effectivePreviewCape}
+                    cosmeticModel={previewBbModel}
+                    cosmeticTexture={effectivePreviewTexture}
                     initialScale={11}
                     label={
                       showingLibrary && selected
-                        ? `${selected.name}, ${MODEL_LABEL[stageModel]} model, preview${chosenCape ? ", cape" : ""}`
-                        : `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${chosenCape ? ", cape" : ""}`
+                        ? `${selected.name}, ${MODEL_LABEL[stageModel]} model, preview${effectivePreviewCape ? ", cape" : ""}`
+                        : `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${effectivePreviewCape ? ", cape" : ""}`
                     }
                   />
                 </div>
                 <div className="studio-badge-row">
                   <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
                   <span className="studio-badge">
-                    {showingLibrary ? "Preview only" : chosenCape ? "Account cape" : "No cape"}
+                    {showingLibrary ? "Preview only" : effectivePreviewCape ? "Account cape" : "No cape"}
                   </span>
+                  {previewCosmetic && (
+                    <span className="studio-badge studio-badge-accent">
+                      {previewCosmetic.name}
+                      {previewModelLoading ? " · loading 3D…" : previewBbModel ? " · 3D .bbmodel" : ""}
+                    </span>
+                  )}
                   {showingLibrary && applied !== selected?.id && (
                     <span className="studio-badge studio-badge-accent">Not applied yet</span>
                   )}
@@ -886,7 +1049,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
               <div className="row">
                 {data.maple?.snapshot?.signedIn && (
                   <>
-                    <Badge tone="good">{data.maple.snapshot.cosmetics.length}</Badge>
+                    <Badge tone="good">{mapleOwnedCosmetics.length} owned</Badge>
                     <Button
                       type="button"
                       variant="ghost"
@@ -901,37 +1064,172 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 )}
               </div>
             </div>
+
             {data.maple?.snapshot?.signedIn ? (
-              data.maple.snapshot.cosmetics.length === 0 ? (
-                <p className="muted small">
-                  No Maple cosmetics unlocked on this account yet. Visit mapleclient.net to browse cosmetics with Maple
-                  Shards.
-                </p>
-              ) : (
-                <ul className="studio-library">
-                  {data.maple.snapshot.cosmetics.map((cos) => (
-                    <li key={cos.id} className={`studio-library-item ${cos.equipped ? "is-selected" : ""}`.trim()}>
-                      <div className="studio-library-text">
-                        <span className="studio-library-name">{cos.name}</span>
-                        <span className="muted small">{formatCosmeticKind(cos.kind)}</span>
-                      </div>
+              <>
+                <div className="cosmetics-tabs">
+                  <div className="seg" role="tablist" aria-label="Cosmetic collections">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={cosmeticTab === "owned"}
+                      className={cosmeticTab === "owned" ? "seg-on" : ""}
+                      onClick={() => setCosmeticTab("owned")}
+                    >
+                      Owned ({mapleOwnedCosmetics.length})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={cosmeticTab === "catalog"}
+                      className={cosmeticTab === "catalog" ? "seg-on" : ""}
+                      onClick={() => setCosmeticTab("catalog")}
+                    >
+                      Catalog ({mapleCatalogCosmetics.length})
+                    </button>
+                  </div>
+                  {previewCosmetic && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setPreviewDisabled(true);
+                        setPreviewCosmeticId(null);
+                      }}
+                    >
+                      Clear preview
+                    </Button>
+                  )}
+                </div>
+
+                <div className="cosmetics-cat-row" role="group" aria-label="Filter cosmetics by category">
+                  {COSMETIC_FILTERS.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`cosmetics-cat-btn ${cosmeticFilter === cat.id ? "is-on" : ""}`.trim()}
+                      aria-pressed={cosmeticFilter === cat.id}
+                      onClick={() => setCosmeticFilter(cat.id)}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                {data.maple.error && (
+                  <Banner tone="bad" title="Cosmetics sync error">
+                    {data.maple.error}
+                  </Banner>
+                )}
+
+                {visibleCosmetics.length === 0 ? (
+                  <p className="muted small">
+                    {cosmeticTab === "catalog"
+                      ? "No cosmetics matched this filter in the Maple catalog."
+                      : "No Maple cosmetics unlocked in this category yet. Visit mapleclient.net to explore Maple capes, wings, hats, and pets."}
+                  </p>
+                ) : (
+                  <ul className="studio-library">
+                    {visibleCosmetics.map((cos) => {
+                      const thumbUrl = safeHttpsImageUrl(cos.previewUrl) ?? safeHttpsImageUrl(cos.textureUrl);
+                      const isSelected = activeCosmeticDetail?.id === cos.id;
+                      return (
+                        <li
+                          key={cos.id}
+                          className={`studio-library-item ${isSelected || cos.equipped ? "is-selected" : ""}`.trim()}
+                        >
+                          <button
+                            type="button"
+                            className="studio-library-main"
+                            aria-label={`Inspect ${cos.name}`}
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setSelectedCosmeticId(cos.id);
+                              setPreviewDisabled(false);
+                              setPreviewCosmeticId(cos.id);
+                            }}
+                          >
+                            <span className="cosmetic-thumb" aria-hidden="true">
+                              {thumbUrl ? <img src={thumbUrl} alt="" /> : <ShirtIcon />}
+                            </span>
+                            <span className="studio-library-text">
+                              <span className="studio-library-name">{cos.name}</span>
+                              <span className="muted small">
+                                {formatCosmeticKind(cos.kind)}
+                                {cos.modelFormat === "bbmodel" ? " · 3D" : ""}
+                                {cos.owned === false ? " · Catalog" : ""}
+                              </span>
+                            </span>
+                          </button>
+                          {cos.owned !== false ? (
+                            <Button
+                              type="button"
+                              variant={cos.equipped ? "secondary" : "primary"}
+                              size="sm"
+                              disabled={data.maple.busy}
+                              onClick={() => void data.maple.equipCosmetic(cos.id, !cos.equipped)}
+                            >
+                              {cos.equipped ? "Equipped" : "Equip"}
+                            </Button>
+                          ) : (
+                            <Badge tone="info">Preview</Badge>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {activeCosmeticDetail && (
+                  <div className="cosmetic-detail-box" aria-label="Selected cosmetic details">
+                    <div className="studio-panel-head">
+                      <strong>{activeCosmeticDetail.name}</strong>
+                      <Badge tone={activeCosmeticDetail.owned !== false ? "good" : "info"}>
+                        {activeCosmeticDetail.owned !== false ? "Owned" : "Catalog preview"}
+                      </Badge>
+                    </div>
+                    <p className="muted small">
+                      {formatCosmeticKind(activeCosmeticDetail.kind)}
+                      {activeCosmeticDetail.modelFormat ? ` · ${activeCosmeticDetail.modelFormat.toUpperCase()}` : ""}
+                      {activeCosmeticDetail.assetVersion ? ` · ${activeCosmeticDetail.assetVersion}` : ""}
+                    </p>
+                    {activeCosmeticDetail.description && (
+                      <p className="muted small">{activeCosmeticDetail.description}</p>
+                    )}
+                    <div className="studio-panel-actions">
                       <Button
                         type="button"
-                        variant={cos.equipped ? "secondary" : "primary"}
+                        variant="secondary"
                         size="sm"
-                        disabled={data.maple.busy}
-                        onClick={() => void data.maple.equipCosmetic(cos.id, !cos.equipped)}
+                        onClick={() => {
+                          setPreviewDisabled(false);
+                          setPreviewCosmeticId(activeCosmeticDetail.id);
+                        }}
                       >
-                        {cos.equipped ? "Equipped" : "Equip"}
+                        {previewCosmetic?.id === activeCosmeticDetail.id ? "Previewing" : "Preview on character"}
                       </Button>
-                    </li>
-                  ))}
-                </ul>
-              )
+                      {activeCosmeticDetail.owned !== false && (
+                        <Button
+                          type="button"
+                          variant={activeCosmeticDetail.equipped ? "ghost" : "primary"}
+                          size="sm"
+                          disabled={data.maple.busy}
+                          onClick={() =>
+                            void data.maple.equipCosmetic(activeCosmeticDetail.id, !activeCosmeticDetail.equipped)
+                          }
+                        >
+                          {activeCosmeticDetail.equipped ? "Unequip" : "Equip"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="studio-selected">
                 <p className="muted small">
-                  Connect your Maple Account to synchronize owned Maple capes, wings, and badges into Minecraft.
+                  Connect your Maple Account to synchronize owned Maple capes, wings, hats, pets, and badges into Minecraft.
                 </p>
                 <Button type="button" variant="secondary" size="sm" onClick={() => onNavigate("accounts")}>
                   Open Accounts

@@ -146,9 +146,29 @@ public final class WardrobeScreen extends MapleScreen {
         int pad = compact() ? 8 : 12;
         var canvas = McCanvas.of(g);
         int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
-        MapleUi.headingText(g, font, "YOU", px + pad, py + pad, t.cyan);
+        var mapleState = dev.mapleclient.core.identity.MaplePlatformState.current();
+        var rank = dev.mapleclient.core.identity.MaplePlatformState.rankForLocal();
+        var equippedBadge = mapleState.signedIn() ? mapleState.equippedBadge() : null;
+        String playerLabel = minecraft != null && minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
+        int titleX = px + pad;
+        MapleUi.headingText(g, font, "YOU", titleX, py + pad, t.accentLight);
+        int idX = titleX + MapleUi.headingWidth(font, "YOU") + 8;
+        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, idX, py + pad - 1, 10);
+        int nameX = idX + 13;
+        int maxNameW = Math.max(24, leftW - (nameX - px) - pad - (equippedBadge != null ? 44 : 0));
+        String fittedPlayer = MapleUi.fitSmall(font, playerLabel, maxNameW);
+        MapleUi.smallText(g, font, fittedPlayer, nameX, py + pad, t.text, false);
+        if (equippedBadge != null && equippedBadge.label() != null && !equippedBadge.label().isEmpty()) {
+            int bx = nameX + MapleUi.smallWidth(font, fittedPlayer) + 4;
+            int bw = Math.min(40, Math.max(18, px + leftW - pad - bx));
+            if (bw >= 18) {
+                Gfx.fillRound(g, bx, py + pad - 1, bw, 11, 3, Gfx.withAlpha(equippedBadge.argbColor(), 0x2E));
+                Gfx.strokeRound(g, bx, py + pad - 1, bw, 11, 3, 0.5f, Gfx.withAlpha(equippedBadge.argbColor(), 0x88));
+                MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equippedBadge.label(), bw - 6), bx + bw / 2, py + pad + 1, equippedBadge.argbColor());
+            }
+        }
         int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
-        MapleUi.headingText(g, font, "COSMETICS", rx, py + pad, t.cyan);
+        MapleUi.headingText(g, font, "COSMETICS", rx, py + pad, t.accentLight);
         canvas.fill(rx, py + pad + 14, rx + rw, py + pad + 15, t.border);
         canvas.fill(px + leftW, py + pad, px + leftW + 1, py + ph - pad, t.border);
 
@@ -159,28 +179,53 @@ public final class WardrobeScreen extends MapleScreen {
 
         drawCapeThumb(g, t);
 
-        int bottom = py + ph - pad;
         if (category == 0) {
             MapleUi.smallText(g, font, "From your accounts", rx, srcY, t.muted, false);
         }
         // Maple's own cosmetics: empty until the platform is linked, or exactly what a real source reports as equipped
         String cat = CATEGORIES[category];
-        var mapleState = dev.mapleclient.core.identity.MaplePlatformState.current();
-        var equipped = mapleState.signedIn()
-            ? mapleState.cosmeticsForCategory(cat)
-            : java.util.List.<String>of();
+        java.util.List<dev.mapleclient.core.identity.MaplePlatformState.Cosmetic> equippedItems = new java.util.ArrayList<>();
+        if (mapleState.signedIn()) {
+            for (var item : mapleState.cosmetics()) {
+                if (item != null && item.matchesCategory(cat)) {
+                    equippedItems.add(item);
+                }
+            }
+        }
         int areaH = Math.max(0, footY - listY - 6);
         if (areaH >= 36) {
             MapleUi.smallText(g, font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT), rx, listY, t.muted, false);
             int ay = listY + 13, ah = areaH - 13;
             if (ah >= 24) {
                 Gfx.fillRound(g, rx, ay, noteW, ah, 8, t.surface);
-                if (!equipped.isEmpty()) {
-                    int ey = ay + 8;
-                    for (String name : equipped) {
-                        if (ey + 12 > ay + ah) break;
-                        MapleUi.text(g, font, name, rx + 10, ey, t.text, false);
-                        ey += 13;
+                Gfx.strokeRound(g, rx, ay, noteW, ah, 8, 0.5f, t.border);
+                if (!equippedItems.isEmpty()) {
+                    int ey = ay + 6;
+                    int rowH = 22;
+                    for (var item : equippedItems) {
+                        if (ey + rowH > ay + ah - 4) break;
+                        String statusLabel = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticStatusLabel(item, mapleState.approvedCdnHosts());
+                        boolean ready3d = dev.mapleclient.client.cosmetics.MapleCosmeticManager.isCosmeticReady(item);
+                        MapleUi.elevatedCard(
+                            g,
+                            rx + 6,
+                            ey,
+                            noteW - 12,
+                            rowH - 2,
+                            6,
+                            t.cardFill,
+                            ready3d ? Gfx.withAlpha(t.accent, 0x70) : t.border,
+                            ready3d ? t.accent : t.muted
+                        );
+                        int chipW = MapleUi.smallWidth(font, statusLabel) + 12;
+                        int chipX = rx + noteW - 10 - chipW;
+                        int nameMaxW = Math.max(40, chipX - (rx + 16) - 6);
+                        String title = MapleUi.fitBody(font, item.name() != null ? item.name() : item.id(), nameMaxW);
+                        MapleUi.text(g, font, title, rx + 15, ey + 5, t.text, false);
+                        Gfx.fillRound(g, chipX, ey + 3, chipW, 14, 4, ready3d ? t.accentGlow : Gfx.withAlpha(0xFF000000, 0x35));
+                        Gfx.strokeRound(g, chipX, ey + 3, chipW, 14, 4, 0.5f, ready3d ? Gfx.withAlpha(t.accentLight, 0x90) : t.border);
+                        MapleUi.centeredSmall(g, font, statusLabel, chipX + chipW / 2, ey + 6, ready3d ? t.accentLight : t.muted);
+                        ey += rowH;
                     }
                 } else {
                     int cy = ay + ah / 2 - 14;

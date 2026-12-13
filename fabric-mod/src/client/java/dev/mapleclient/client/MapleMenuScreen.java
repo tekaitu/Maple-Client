@@ -311,8 +311,10 @@ public final class MapleMenuScreen extends MapleScreen {
         MapleUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, focus ? dev.mapleclient.client.ui.Look.FIELD_HOVER : dev.mapleclient.client.ui.Look.FIELD, focus ? Gfx.withAlpha(t.accentLight, 0xCC) : t.border);
         Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? t.accentLight : t.muted);
         if (searching()) {
-            boolean hover = clearRect().contains(mx, my);
-            Glyphs.draw(g, Icons.CLOSE, clearRect().x() + 2, clearRect().y() + 2, 8, hover ? WHITE : t.muted);
+            var cr = clearRect();
+            boolean hover = cr.contains(mx, my);
+            if (hover) Gfx.fillRound(g, cr.x(), cr.y(), cr.w(), cr.h(), cr.h() / 2f, t.cardHover);
+            Glyphs.draw(g, Icons.CLOSE, cr.x() + 2, cr.y() + 2, 8, hover ? WHITE : t.muted);
         }
         String active = profiles.activeName();
         String pl = layout.profileLabel ? "Profile: " + (active.isEmpty() ? "None" : MapleUi.fitSmall(font, active, 54)) : null;
@@ -408,9 +410,12 @@ public final class MapleMenuScreen extends MapleScreen {
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h && layout.list.contains(mx, my);
         float prog = Anim.approach(switches.getOrDefault(m.id(), on ? 1f : 0f), on ? 1f : 0f, dt, 14f);
         switches.put(m.id(), prog);
-        int bg = sel || hover ? (on ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : t.cardHover) : (on ? Gfx.mix(t.cardFill, t.accentGlow, 0.22f) : t.cardFill);
-        int borderCol = sel ? t.accentLight : (on ? Gfx.withAlpha(t.accent, hover ? 0xA0 : 0x58) : (hover ? Gfx.scaleAlpha(t.border, 1.3f) : t.border));
+        int bg = sel || hover ? (on ? Gfx.mix(t.cardHover, t.accentGlow, 0.40f) : t.cardHover) : (on ? Gfx.mix(t.cardFill, t.accentGlow, 0.24f) : t.cardFill);
+        int borderCol = sel ? t.accentLight : (on ? Gfx.withAlpha(t.accent, hover ? 0xB8 : 0x66) : (hover ? Gfx.withAlpha(t.accent, 0x48) : t.border));
         MapleUi.elevatedCard(g, x, y, w, h, 8, bg, borderCol, on && avail ? t.accent : 0);
+        if ((hover || on) && avail && w > 24) {
+            McCanvas.of(g).fill(x + 8, y + 1, x + w - 8, y + 2, on ? Gfx.withAlpha(t.accentLight, 0x26) : 0x16FFFFFF);
+        }
         int tile = h >= 34 ? 22 : 18;
         ModTile.draw(g, m, on, x + 7, y + (h - tile) / 2, tile);
         int tx = x + 7 + tile + 8;
@@ -503,6 +508,7 @@ public final class MapleMenuScreen extends MapleScreen {
             int tx = layout.window.x() + (layout.window.w() - tw) / 2, ty = layout.window.bottom() - th - 14;
             float a = Math.min(1f, left / 400f);
             Gfx.fillRound(g, tx, ty, tw, th, 10, Gfx.scaleAlpha(t.popup, a));
+            Gfx.strokeRound(g, tx, ty, tw, th, 10, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.accentLight, 0x80), a));
             MapleUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - MapleUi.LINE) / 2, Gfx.withAlpha(WHITE, Math.round(255 * a)));
         }
         if (tooltip == null || tooltip.isEmpty()) return;

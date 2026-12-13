@@ -1785,6 +1785,10 @@ export const webFallback = {
   mapleRevokeSession: async (_sessionId: string): Promise<number> => 0,
   mapleRefreshCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+  mapleEquipBadge: async (_badgeId: string | null): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+  mapleReportPartnerParticipation: async (_partnerIdOrAddress: string): Promise<MapleAccountSnapshot> =>
+    webFallback.mapleAccountStatus(),
+  fetchPartnerServers: async () => [],
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
 
   validateDirectory: async (path: string): Promise<DirectoryValidation> => {

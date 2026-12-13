@@ -37,6 +37,7 @@ public final class AppearancePage {
         MapleUi.card(g, x, y, w, h, 10, Look.FIELD, t.border);
         int pad = 8;
         Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 9, t.headerFill);
+        McCanvas.of(g).fill(x + 1, y + 31, x + w - 1, y + 32, t.border);
         Glyphs.draw(g, dev.mapleclient.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, t.accentLight);
         MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, 0xFFFFFFFF, false);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
@@ -48,13 +49,13 @@ public final class AppearancePage {
         MapleUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - MapleUi.LINE) / 2, 0xFFFFFFFF);
     }
 
-    /** A miniature of what the settings change: a panel with a row, a switch, a button, an accent bar and a widget. */
+    /** A miniature of what the settings change: a panel with a row, a switch, a button, an identity tag and a HUD widget. */
     private void drawPreview(GuiGraphics g, Font font, MapleTheme t) {
         var r = previewRect;
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0xFF3A5168);       // stands in for the game behind the menu
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, t.overlay);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0.5f, t.border);
-        int px = r.x() + 6, py = r.y() + 6, pw = Math.min(190, r.w() * 60 / 100), ph = r.h() - 12;
+        int px = r.x() + 6, py = r.y() + 6, pw = Math.min(182, r.w() * 58 / 100), ph = r.h() - 12;
         Gfx.fillRound(g, px, py, pw, ph, 6, t.panel);
         Gfx.strokeRound(g, px, py, pw, ph, 6, 0.5f, t.border);
         Gfx.fillRound(g, px + 5, py + 5, pw - 10, 16, 5, t.cardFill);
@@ -64,14 +65,24 @@ public final class AppearancePage {
         MapleUi.centeredSmall(g, font, "Apply", px + 31, py + ph - 17, dev.mapleclient.core.render.Colors.onColor(t.accent));
         Gfx.fillRound(g, px + 62, py + ph - 20, pw - 67, 15, 5, t.cardHover);
         MapleUi.smallText(g, font, "Cancel", px + 68, py + ph - 17, t.muted, false);
-        int wx = px + pw + 12, wy = r.y() + (r.h() - 18) / 2;
-        // the default FPS widget: only the word carries its own colour, the number follows the text colour
+        int wx = px + pw + 10, maxW = r.right() - wx - 6;
+        if (maxW < 40) return;
+        // Compact FPS widget + live Maple Rank Leaf identity tag preview
         String word = "FPS", num = " : 144";
-        int ww = MapleUi.bodyWidth(font, word + num) + 14;
-        Gfx.fillRound(g, wx, wy, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB8));
-        Gfx.strokeRound(g, wx, wy, ww, 18, 5, 0.5f, t.border);
-        MapleUi.text(g, font, word, wx + 7, wy + 4, t.accentLight, true);
-        MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), wy + 4, t.text, true);
+        int ww = Math.min(maxW, MapleUi.bodyWidth(font, word + num) + 14);
+        Gfx.fillRound(g, wx, r.y() + 7, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB8));
+        Gfx.strokeRound(g, wx, r.y() + 7, ww, 18, 5, 0.5f, t.border);
+        MapleUi.text(g, font, word, wx + 7, r.y() + 11, t.accentLight, true);
+        MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), r.y() + 11, t.text, true);
+
+        String ign = Minecraft.getInstance().getUser() != null ? Minecraft.getInstance().getUser().getName() : "Player";
+        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - 22));
+        int idW = Math.min(maxW, 18 + MapleUi.smallWidth(font, fittedIgn) + 8);
+        int iy = r.y() + 30;
+        Gfx.fillRound(g, wx, iy, idW, 16, 5, t.popup);
+        Gfx.strokeRound(g, wx, iy, idW, 16, 5, 0.5f, Gfx.withAlpha(t.accent, 0x60));
+        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 5, iy + 3, 10);
+        MapleUi.smallText(g, font, fittedIgn, wx + 18, iy + 4, t.text, false);
     }
 
     public String tooltip(double mx, double my) {

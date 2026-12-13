@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "../api/types";
+import type { ParsedBbModel } from "../core/bbmodel";
 import { SkinFigure, type SkinPose, type SkinView } from "./SkinModel";
 
 type StillView = Exclude<SkinView, "spin">;
@@ -83,6 +84,8 @@ export function SkinViewer({
   model,
   legacy = false,
   cape = null,
+  cosmeticModel = null,
+  cosmeticTexture = null,
   label,
   initialScale = 10,
   minScale = MIN_ZOOM,
@@ -93,6 +96,8 @@ export function SkinViewer({
   model: SkinModel;
   legacy?: boolean;
   cape?: string | null;
+  cosmeticModel?: ParsedBbModel | null;
+  cosmeticTexture?: string | null;
   /** Read out by screen readers: who this is and what they are wearing. */
   label: string;
   initialScale?: number;
@@ -147,6 +152,8 @@ export function SkinViewer({
           legacy={legacy}
           draggable
           cape={cape}
+          cosmeticModel={cosmeticModel}
+          cosmeticTexture={cosmeticTexture}
           autoRotate={auto}
           resetToken={resetToken}
           label={label}

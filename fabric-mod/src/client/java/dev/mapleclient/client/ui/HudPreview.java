@@ -13,10 +13,11 @@ public final class HudPreview {
     private HudPreview() { }
 
     public static void draw(GuiGraphics g, HudElement e, MapleConfig cfg, MapleTheme t, int x, int y, int w, int h) {
-        Gfx.fillRound(g, x, y, w, h, 8, Look.FIELD);
+        Gfx.fillRound(g, x, y, w, h, 8, t.panel);
         McCanvas.of(g).pushClip(x + 1, y + 1, (x + w - 1) - (x + 1), (y + h - 1) - (y + 1));
+        int alt = Gfx.mix(t.panel | 0xFF000000, 0xFF000000, 0.25f);
         for (int cy = 0; cy < h; cy += 10) for (int cx = 0; cx < w; cx += 10)
-            if (((cx / 10) + (cy / 10)) % 2 == 0) McCanvas.of(g).fill(x + cx, y + cy, x + cx + 10, y + cy + 10, 0xFF141414);
+            if (((cx / 10) + (cy / 10)) % 2 == 0) McCanvas.of(g).fill(x + cx, y + cy, x + cx + 10, y + cy + 10, alt);
         // Shrink the preview (never the real element) when a large scale would not fit the frame.
         float fit = Math.min(1f, Math.min((w - 12f) / e.width(), (h - 12f) / e.height()));
         Canvas canvas = McCanvas.of(g);

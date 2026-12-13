@@ -1,5 +1,7 @@
 package dev.mapleclient.core.identity;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,6 +16,7 @@ import java.util.Map;
  * from backend snapshots.
  *
  * <p>Fail-closed rule: unknown strings and local config values never map to a badge.
+ * Pure Java 8 compatible.
  */
 public final class MapleBadge {
     public enum Category {
@@ -21,7 +24,11 @@ public final class MapleBadge {
         PARTNER,
         SUBSCRIPTION,
         PURCHASABLE,
-        EARNED
+        EARNED,
+        EVENT,
+        SPECIAL,
+        CREATOR,
+        COMMUNITY
     }
 
     public enum Color {
@@ -30,7 +37,10 @@ public final class MapleBadge {
         GREEN(0xFF22C55E),
         PURPLE(0xFFA855F7),
         PARTNER(0xFFF59E0B),
-        ORANGE(0xFFE25303);
+        ORANGE(0xFFE25303),
+        YELLOW(0xFFE3DF74),
+        CYAN(0xFF73E6CF),
+        PINK(0xFFFF74DC);
 
         private final int argb;
 
@@ -48,13 +58,25 @@ public final class MapleBadge {
     private final Category category;
     private final Color color;
     private final int priority;
+    private final String iconUrl;
+    private final String partnerId;
 
-    private MapleBadge(String id, String label, Category category, Color color, int priority) {
+    private MapleBadge(
+        String id,
+        String label,
+        Category category,
+        Color color,
+        int priority,
+        String iconUrl,
+        String partnerId
+    ) {
         this.id = id;
         this.label = label;
         this.category = category;
         this.color = color;
         this.priority = priority;
+        this.iconUrl = iconUrl;
+        this.partnerId = partnerId;
     }
 
     public String id() { return id; }
@@ -62,34 +84,59 @@ public final class MapleBadge {
     public Category category() { return category; }
     public Color color() { return color; }
     public int priority() { return priority; }
+    public String iconUrl() { return iconUrl; }
+    public String partnerId() { return partnerId; }
+
+    /**
+     * Rank and +Maple entries govern the pre-name Maple leaf only and must not be
+     * rendered as an additional post-name badge slot.
+     */
+    public boolean isRankOnly() {
+        return category == Category.ROLE || category == Category.SUBSCRIPTION;
+    }
 
     public static MapleBadge fromId(String raw) {
         if (raw == null) return null;
         String norm = raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
         switch (norm) {
             case "owner":
-                return new MapleBadge("owner", "Owner", Category.ROLE, Color.RED, 10);
+                return new MapleBadge("owner", "Owner", Category.ROLE, Color.RED, 10, null, null);
             case "manager":
-                return new MapleBadge("manager", "Manager", Category.ROLE, Color.RED, 20);
+                return new MapleBadge("manager", "Manager", Category.ROLE, Color.RED, 20, null, null);
             case "admin":
             case "administrator":
-                return new MapleBadge("admin", "Admin", Category.ROLE, Color.RED, 30);
+            case "administration":
+                return new MapleBadge("admin", "Admin", Category.ROLE, Color.RED, 30, null, null);
+            case "head":
+                return new MapleBadge("head", "Head", Category.ROLE, Color.YELLOW, 35, null, null);
             case "developer":
             case "dev":
-                return new MapleBadge("developer", "Developer", Category.ROLE, Color.BLUE, 40);
+                return new MapleBadge("developer", "Developer", Category.ROLE, Color.BLUE, 40, null, null);
+            case "development":
+            case "developement":
+                return new MapleBadge("development", "Development", Category.ROLE, Color.BLUE, 42, null, null);
+            case "moderation":
+            case "mod":
+                return new MapleBadge("moderation", "Moderation", Category.ROLE, Color.CYAN, 45, null, null);
+            case "production":
+                return new MapleBadge("production", "Production", Category.ROLE, Color.GREEN, 48, null, null);
             case "maple_team":
             case "team":
             case "staff":
-                return new MapleBadge("maple_team", "Maple Team", Category.ROLE, Color.GREEN, 50);
+                return new MapleBadge("maple_team", "Maple Team", Category.ROLE, Color.GREEN, 50, null, null);
             case "creator_partner":
             case "creator":
-                return new MapleBadge("creator_partner", "Creator Partner", Category.PARTNER, Color.PURPLE, 60);
+                return new MapleBadge("creator_partner", "Creator Partner", Category.PARTNER, Color.PURPLE, 60, null, null);
+            case "partner":
+                return new MapleBadge("partner", "Partner", Category.PARTNER, Color.PURPLE, 65, null, null);
             case "server_partner":
-                return new MapleBadge("server_partner", "Server Partner", Category.PARTNER, Color.PARTNER, 70);
+                return new MapleBadge("server_partner", "Server Partner", Category.PARTNER, Color.PARTNER, 70, null, null);
+            case "booster":
+                return new MapleBadge("booster", "Booster", Category.EARNED, Color.PINK, 75, null, null);
             case "maple_plus":
             case "maple+":
             case "maple_+":
-                return new MapleBadge("maple_plus", "Maple+", Category.SUBSCRIPTION, Color.ORANGE, 80);
+                return new MapleBadge("maple_plus", "Maple+", Category.SUBSCRIPTION, Color.ORANGE, 80, null, null);
             default:
                 return null;
         }
@@ -106,7 +153,24 @@ public final class MapleBadge {
     ) {
         return fromDescriptorAt(
             rawId, rawLabel, rawCategory, rawColorToken, priority, equipped, expiresAtIso,
-            System.currentTimeMillis()
+            System.currentTimeMillis(), null, null
+        );
+    }
+
+    public static MapleBadge fromDescriptor(
+        String rawId,
+        String rawLabel,
+        String rawCategory,
+        String rawColorToken,
+        int priority,
+        boolean equipped,
+        String expiresAtIso,
+        String rawIconUrl,
+        String rawPartnerId
+    ) {
+        return fromDescriptorAt(
+            rawId, rawLabel, rawCategory, rawColorToken, priority, equipped, expiresAtIso,
+            System.currentTimeMillis(), rawIconUrl, rawPartnerId
         );
     }
 
@@ -119,6 +183,24 @@ public final class MapleBadge {
         boolean equipped,
         String expiresAtIso,
         long nowEpochMillis
+    ) {
+        return fromDescriptorAt(
+            rawId, rawLabel, rawCategory, rawColorToken, priority, equipped, expiresAtIso,
+            nowEpochMillis, null, null
+        );
+    }
+
+    public static MapleBadge fromDescriptorAt(
+        String rawId,
+        String rawLabel,
+        String rawCategory,
+        String rawColorToken,
+        int priority,
+        boolean equipped,
+        String expiresAtIso,
+        long nowEpochMillis,
+        String rawIconUrl,
+        String rawPartnerId
     ) {
         if (!equipped || rawId == null || rawId.trim().isEmpty()) {
             return null;
@@ -134,30 +216,47 @@ public final class MapleBadge {
             }
         }
 
+        String safeIconUrl = sanitizeIconUrl(rawIconUrl);
+        String safePartnerId = trimToNull(rawPartnerId);
+
         MapleBadge canonical = fromId(rawId);
         if (canonical != null) {
             String label = rawLabel != null && !rawLabel.trim().isEmpty() ? rawLabel.trim() : canonical.label;
             int resolvedPriority = priority > 0 ? priority : canonical.priority;
-            return new MapleBadge(canonical.id, label, canonical.category, canonical.color, resolvedPriority);
+            return new MapleBadge(
+                canonical.id, label, canonical.category, canonical.color, resolvedPriority, safeIconUrl, safePartnerId
+            );
         }
 
         String cat = rawCategory == null ? "" : rawCategory.trim().toLowerCase(Locale.ROOT);
         Category parsedCategory;
         if ("purchasable".equals(cat)) {
             parsedCategory = Category.PURCHASABLE;
-        } else if ("earned".equals(cat)) {
+        } else if ("earned".equals(cat) || "badge".equals(cat)) {
             parsedCategory = Category.EARNED;
+        } else if ("event".equals(cat)) {
+            parsedCategory = Category.EVENT;
+        } else if ("special".equals(cat)) {
+            parsedCategory = Category.SPECIAL;
+        } else if ("creator".equals(cat)) {
+            parsedCategory = Category.CREATOR;
+        } else if ("community".equals(cat)) {
+            parsedCategory = Category.COMMUNITY;
         } else if ("subscription".equals(cat)) {
             parsedCategory = Category.SUBSCRIPTION;
+        } else if ("partner".equals(cat) && safePartnerId != null) {
+            parsedCategory = Category.PARTNER;
         } else {
-            // Never accept non-allowlisted role or partner badges from descriptors.
+            // Never accept non-allowlisted role or unanchored partner badges from descriptors.
             return null;
         }
 
         String normId = rawId.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
         String label = rawLabel != null && !rawLabel.trim().isEmpty() ? rawLabel.trim() : normId;
         int resolvedPriority = priority > 0 ? priority : 100;
-        return new MapleBadge(normId, label, parsedCategory, colorFromToken(rawColorToken), resolvedPriority);
+        return new MapleBadge(
+            normId, label, parsedCategory, colorFromToken(rawColorToken), resolvedPriority, safeIconUrl, safePartnerId
+        );
     }
 
     private static Color colorFromToken(String token) {
@@ -171,6 +270,17 @@ public final class MapleBadge {
                 return Color.GREEN;
             case "purple":
                 return Color.PURPLE;
+            case "yellow":
+            case "gold":
+                return Color.YELLOW;
+            case "cyan":
+            case "aqua":
+            case "teal":
+                return Color.CYAN;
+            case "pink":
+            case "rose":
+            case "magenta":
+                return Color.PINK;
             case "amber":
             case "partner":
                 return Color.PARTNER;
@@ -217,5 +327,24 @@ public final class MapleBadge {
             }
         });
         return Collections.unmodifiableList(sorted);
+    }
+
+    private static String trimToNull(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String sanitizeIconUrl(String raw) {
+        String trimmed = trimToNull(raw);
+        if (trimmed == null) return null;
+        try {
+            URI uri = new URI(trimmed);
+            if (!"https".equalsIgnoreCase(uri.getScheme())) return null;
+            if (uri.getHost() == null || uri.getHost().trim().isEmpty()) return null;
+            return trimmed;
+        } catch (URISyntaxException e) {
+            return null;
+        }
     }
 }

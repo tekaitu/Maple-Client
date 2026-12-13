@@ -55,6 +55,7 @@ import type {
   MapleAccountSnapshot,
   MapleClientSessionInfo,
   MapleShardTransaction,
+  PartnerServer,
   PlaytimeStats,
   DirectoryValidation,
   InstallerInspection,
@@ -510,6 +511,20 @@ export const api = {
       { cosmeticId, equipped },
       () => webFallback.mapleEquipCosmetic(),
     ),
+  mapleEquipBadge: (badgeId: string | null) =>
+    call<MapleAccountSnapshot>(
+      "maple_equip_badge",
+      { badgeId },
+      () => webFallback.mapleEquipBadge(badgeId),
+    ),
+  mapleReportPartnerParticipation: (partnerIdOrAddress: string) =>
+    call<MapleAccountSnapshot>(
+      "maple_report_partner_participation",
+      { partnerIdOrAddress },
+      () => webFallback.mapleReportPartnerParticipation(partnerIdOrAddress),
+    ),
+  fetchPartnerServers: () =>
+    call<PartnerServer[]>("fetch_partner_servers", undefined, webFallback.fetchPartnerServers),
   mapleSyncSettings: () =>
     call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
 
