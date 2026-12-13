@@ -1,5 +1,6 @@
 package dev.mapleclient.client.ui;
 
+import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.layout.ClickGuiLayout;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.theme.Appearance;

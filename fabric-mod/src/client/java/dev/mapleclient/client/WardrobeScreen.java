@@ -162,9 +162,10 @@ public final class WardrobeScreen extends MapleScreen {
             int bx = nameX + MapleUi.smallWidth(font, fittedPlayer) + 4;
             int bw = Math.min(40, Math.max(18, px + leftW - pad - bx));
             if (bw >= 18) {
-                Gfx.fillRound(g, bx, py + pad - 1, bw, 11, 3, Gfx.withAlpha(equippedBadge.argbColor(), 0x2E));
-                Gfx.strokeRound(g, bx, py + pad - 1, bw, 11, 3, 0.5f, Gfx.withAlpha(equippedBadge.argbColor(), 0x88));
-                MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equippedBadge.label(), bw - 6), bx + bw / 2, py + pad + 1, equippedBadge.argbColor());
+                int badgeColor = equippedBadge.color().argb();
+                Gfx.fillRound(g, bx, py + pad - 1, bw, 11, 3, Gfx.withAlpha(badgeColor, 0x2E));
+                Gfx.strokeRound(g, bx, py + pad - 1, bw, 11, 3, 0.5f, Gfx.withAlpha(badgeColor, 0x88));
+                MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equippedBadge.label(), bw - 6), bx + bw / 2, py + pad + 1, badgeColor);
             }
         }
         int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
