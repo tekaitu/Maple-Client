@@ -775,11 +775,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         net.minecraft.server.MinecraftServer[] worldServer = new net.minecraft.server.MinecraftServer[1];
         // A runner with software rendering can be too slow to load the world in time. Then the world checks are skipped, as
         // before; running the manual server shutdown below on a server that is still loading would block the render thread.
-        // On the software renderer the loading screen competes with the server for the CPU, which can push the world load past
-        // the test API's timeout; a low frame limit while it loads leaves the CPU to the server. It is raised again afterwards.
-        context.runOnClient(mc -> mc.options.framerateLimit().set(10));
         var world = createWorldOrNull(() -> context.worldBuilder().create());
-        context.runOnClient(mc -> mc.options.framerateLimit().set(Math.max(60, prevFpsLimit[0])));
         if (world == null) {
             context.runOnClient(mc -> {
                 mc.options.renderDistance().set(prevRenderDist[0]);
