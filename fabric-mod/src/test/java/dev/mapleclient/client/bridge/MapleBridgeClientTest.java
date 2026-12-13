@@ -257,7 +257,7 @@ class MapleBridgeClientTest {
         AtomicBoolean offlineHeartbeatSeen = new AtomicBoolean(false);
         AtomicInteger eventsCallCount = new AtomicInteger(0);
         AtomicBoolean return429OnSecondEvent = new AtomicBoolean(false);
-        java.util.List<String> heartbeats = Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.List<String> heartbeats = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
 
         assertEquals("play.mapleclient.net:25565", MapleSocialClient.normalizeServerAddress("  Play.MapleClient.NET:25565 "));
         assertNull(MapleSocialClient.normalizeServerAddress("https://play.mapleclient.net"));
