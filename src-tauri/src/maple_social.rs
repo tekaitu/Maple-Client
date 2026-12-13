@@ -1316,7 +1316,7 @@ mod tests {
 
     fn sample_player_json(uuid: &str, username: &str) -> String {
         format!(
-            r#"{{
+            r##"{{
                 "minecraftUuid": "{uuid}",
                 "username": "{username}",
                 "skinUrl": "https://textures.minecraft.net/skin/{uuid}",
@@ -1361,7 +1361,7 @@ mod tests {
                     "equipped": true,
                     "expiresAtIso": null
                 }}
-            }}"#
+            }}"##
         )
     }
 

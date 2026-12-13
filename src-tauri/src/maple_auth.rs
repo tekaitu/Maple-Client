@@ -3435,7 +3435,7 @@ mod tests {
                     write_http_json(
                         &mut stream,
                         "200 OK",
-                        r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"Buddy","mapleVerified":true,"maplePlusActive":true,"maplePlusPlanId":"6m","badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true,"expiresAtIso":null}],"equippedCosmetics":[{"id":"cape-2","kind":"cloaks","name":"Sky Cloak","equipped":true,"textureUrl":null}]}}}"#,
+                        r##"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"Buddy","mapleVerified":true,"maplePlusActive":true,"maplePlusPlanId":"6m","badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true,"expiresAtIso":null}],"equippedCosmetics":[{"id":"cape-2","kind":"cloaks","name":"Sky Cloak","equipped":true,"textureUrl":null}]}}}"##,
                     );
                 }
             }
