@@ -27,6 +27,7 @@ import "./styles/versions.css";
 import "./styles/obsidian.css";
 import "./styles/front-design.css";
 import "./styles/setup.css";
+import "./styles/friends.css";
 
 initTheme();
 initWindowFrame();

@@ -74,9 +74,12 @@ jobs:
       - name: Build the frontend (needed by the Rust build)
         run: npm run build
 
-      - name: Run Rust tests
+      - name: Check Rust formatting and tests
         working-directory: src-tauri
-        run: cargo test --lib
+        run: |
+          cargo fmt --check
+          cargo check
+          cargo test --lib
 
       - name: Build the Windows executable (no installer)
         # Optional repository variable: the public Azure Application (client) ID built into the app.

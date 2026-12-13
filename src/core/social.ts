@@ -1,459 +1,341 @@
 import type {
   DmConversation,
   DmMessage,
-  PresenceStatus,
-  SocialErrorEnvelope,
+  SocialBlockEntry,
   SocialEvent,
-  SocialFriendEntry,
-  SocialPlayerCard,
+  SocialFriend,
+  SocialFriendRequest,
+  SocialPresence,
 } from "../api/types";
-import {
-  resolveEquippedBadge,
-  resolveMapleRankIdentity,
-  type MapleEquippedBadge,
-  type MapleRankIdentity,
-} from "./maplePlatform";
 
-export const MAX_DM_BODY_LENGTH = 1000;
-export const CLIENT_NONCE_PATTERN = /^[A-Za-z0-9._:-]{1,80}$/;
-export const SERVER_ADDRESS_PATTERN = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::(\d{1,5}))?$/;
+export const MAX_DM_BODY_CHARS = 1000;
+export const MIN_REPORT_REASON_CHARS = 4;
+export const MAX_REPORT_REASON_CHARS = 1000;
+export const MAX_BLOCK_REASON_CHARS = 240;
+const CLIENT_NONCE_RE = /^[A-Za-z0-9._:-]{1,80}$/;
 
-export interface ParsedSocialError {
-  message: string;
-  code: string | null;
-  status: number | null;
-  retryAfterSeconds: number | null;
+export type PresenceBucket = "online" | "away" | "offline";
+
+export interface PresenceDisplay {
+  bucket: PresenceBucket;
+  label: string;
+  detail: string;
 }
 
-export class SocialApiError extends Error {
-  readonly code: string | null;
-  readonly status: number | null;
-  readonly retryAfterSeconds: number | null;
-
-  constructor(parsed: ParsedSocialError) {
-    super(parsed.message);
-    this.name = "SocialApiError";
-    this.code = parsed.code;
-    this.status = parsed.status;
-    this.retryAfterSeconds = parsed.retryAfterSeconds;
-  }
+export function normalizePresenceBucket(presence: Pick<SocialPresence, "status" | "hidden"> | null | undefined): PresenceBucket {
+  if (!presence || presence.hidden) return "offline";
+  const status = presence.status.trim().toLowerCase();
+  if (status === "online") return "online";
+  if (status === "away") return "away";
+  return "offline";
 }
 
-export function parseSocialError(err: unknown): ParsedSocialError {
-  if (err instanceof SocialApiError) {
+export function formatPresenceDisplay(presence: SocialPresence | null | undefined): PresenceDisplay {
+  const bucket = normalizePresenceBucket(presence);
+  if (!presence || presence.hidden || bucket === "offline") {
     return {
-      message: err.message || "Something went wrong.",
-      code: err.code,
-      status: err.status,
-      retryAfterSeconds: err.retryAfterSeconds,
+      bucket: "offline",
+      label: "Offline",
+      detail: presence?.lastSeenAtIso ? `Last seen ${formatRelativeTime(presence.lastSeenAtIso)}` : "Offline",
     };
   }
 
-  if (typeof err === "string") {
-    const trimmed = err.trim();
-    const prefix = "MAPLE_SOCIAL_ERR:";
-    if (trimmed.startsWith(prefix)) {
-      try {
-        const parsed = JSON.parse(trimmed.slice(prefix.length)) as Partial<SocialErrorEnvelope>;
-        return {
-          message:
-            typeof parsed.error === "string" && parsed.error.trim()
-              ? parsed.error.trim()
-              : "Social request failed.",
-          code: typeof parsed.code === "string" ? parsed.code : null,
-          status: typeof parsed.status === "number" ? parsed.status : null,
-          retryAfterSeconds:
-            typeof parsed.retryAfterSeconds === "number" ? parsed.retryAfterSeconds : null,
-        };
-      } catch {
-        return { message: trimmed, code: null, status: null, retryAfterSeconds: null };
-      }
-    }
+  const surface = presence.clientSurface?.trim().toLowerCase() ?? null;
+  const server = presence.serverAddress?.trim() || null;
+
+  if (bucket === "away") {
+    const surfaceDetail =
+      surface === "mod"
+        ? server
+          ? `Away in Minecraft (${server})`
+          : "Away in Minecraft"
+        : surface === "web"
+          ? "Away on Web"
+          : "Away in Launcher";
     return {
-      message: trimmed || "Something went wrong.",
-      code: null,
-      status: null,
-      retryAfterSeconds: null,
+      bucket: "away",
+      label: "Away",
+      detail: surfaceDetail,
     };
   }
 
-  if (err && typeof err === "object") {
-    const rec = err as Record<string, unknown>;
-    if (typeof rec.error === "string" && rec.error.trim()) {
-      return {
-        message: rec.error.trim(),
-        code: typeof rec.code === "string" ? rec.code : null,
-        status: typeof rec.status === "number" ? rec.status : null,
-        retryAfterSeconds:
-          typeof rec.retryAfterSeconds === "number" ? rec.retryAfterSeconds : null,
-      };
-    }
-    if (typeof rec.message === "string" && rec.message.trim()) {
-      return parseSocialError(rec.message);
-    }
+  if (surface === "mod") {
+    return {
+      bucket: "online",
+      label: "Online",
+      detail: server ? `Playing on ${server}` : "In Minecraft",
+    };
   }
-
+  if (surface === "web") {
+    return {
+      bucket: "online",
+      label: "Online",
+      detail: "On Web",
+    };
+  }
   return {
-    message: "Something went wrong.",
-    code: null,
-    status: null,
-    retryAfterSeconds: null,
+    bucket: "online",
+    label: "Online",
+    detail: "In Launcher",
   };
 }
 
-export function normalizeUuidHex(raw: string | null | undefined): string {
-  if (!raw) return "";
-  return raw.replace(/-/g, "").trim().toLowerCase();
-}
+const BUCKET_ORDER: Record<PresenceBucket, number> = {
+  online: 0,
+  away: 1,
+  offline: 2,
+};
 
-export function isValidUuidHex(raw: string | null | undefined): boolean {
-  return /^[0-9a-f]{32}$/.test(normalizeUuidHex(raw));
-}
-
-export function validateServerAddressInput(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const cleaned = raw.trim().toLowerCase().replace(/\.+$/, "");
-  if (!cleaned || cleaned.length > 120) return null;
-  const match = SERVER_ADDRESS_PATTERN.exec(cleaned);
-  if (!match) return null;
-  if (match[2] !== undefined) {
-    const port = Number(match[2]);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
-  }
-  return cleaned;
-}
-
-export function validateDmBody(
-  raw: string,
-): { ok: true; body: string } | { ok: false; error: string } {
-  if (raw.includes("\0")) {
-    return { ok: false, error: "Message contains unsupported characters." };
-  }
-  const normalized = raw
-    .replace(/\r\n?/g, "\n")
-    .replace(/\t/g, " ")
-    // Strip remaining ASCII control chars other than newline
-    .replace(/[\x00-\x09\x0B-\x1F\x7F]/g, "")
-    .trim();
-
-  if (normalized.length === 0) {
-    return { ok: false, error: "Enter a message before sending." };
-  }
-  if (normalized.length > MAX_DM_BODY_LENGTH) {
-    return {
-      ok: false,
-      error: `Messages must be ${MAX_DM_BODY_LENGTH} characters or fewer.`,
-    };
-  }
-  return { ok: true, body: normalized };
-}
-
-export function validateClientNonce(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed || !CLIENT_NONCE_PATTERN.test(trimmed)) return null;
-  return trimmed;
-}
-
-export function generateClientNonce(prefix = "dm"): string {
-  const safePrefix = prefix.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, 16) || "dm";
-  const ts = Date.now().toString(36);
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-      : `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
-  return `${safePrefix}-${ts}-${rand}`.slice(0, 80);
-}
-
-export function summarizePresence(
-  status: PresenceStatus | string | null | undefined,
-  serverAddress: string | null | undefined,
-  hidden?: boolean,
-): string {
-  if (hidden || status === "offline" || !status) return "Offline";
-  const srv = validateServerAddressInput(serverAddress);
-  if (status === "away") {
-    return srv ? `Away · ${srv}` : "Away";
-  }
-  return srv ? `Playing on ${srv}` : "Online";
-}
-
-function compareMessagesAsc(a: DmMessage, b: DmMessage): number {
-  const ta = Date.parse(a.createdAtIso);
-  const tb = Date.parse(b.createdAtIso);
-  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
-    return ta - tb;
-  }
-  if (a.createdAtIso !== b.createdAtIso) {
-    return a.createdAtIso < b.createdAtIso ? -1 : 1;
-  }
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
-export function mergeDmMessages(
-  existing: readonly DmMessage[],
-  incoming: readonly DmMessage[],
-): DmMessage[] {
-  const byId = new Map<string, DmMessage>();
-  const byNonce = new Map<string, string>();
-
-  const insert = (msg: DmMessage) => {
-    const nonce = validateClientNonce(msg.clientNonce);
-    if (nonce) {
-      const priorId = byNonce.get(nonce);
-      if (priorId && priorId !== msg.id) {
-        if (!msg.id.startsWith("optimistic-")) {
-          byId.delete(priorId);
-          byNonce.set(nonce, msg.id);
-        } else {
-          // Real server copy already stored for this clientNonce.
-          return;
-        }
-      } else {
-        byNonce.set(nonce, msg.id);
-      }
-    }
-    const existingItem = byId.get(msg.id);
-    if (!existingItem || !msg.id.startsWith("optimistic-")) {
-      byId.set(msg.id, msg);
-    }
-  };
-
-  for (const m of existing) insert(m);
-  for (const m of incoming) insert(m);
-
-  return Array.from(byId.values()).sort(compareMessagesAsc);
-}
-
-function conversationActivityKey(conv: DmConversation): string {
-  return conv.lastMessageAtIso || conv.updatedAtIso || conv.createdAtIso || "";
-}
-
-export function sortConversations(list: readonly DmConversation[]): DmConversation[] {
-  return [...list].sort((a, b) => {
-    const ka = conversationActivityKey(a);
-    const kb = conversationActivityKey(b);
-    const ta = Date.parse(ka);
-    const tb = Date.parse(kb);
-    if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
-      return tb - ta;
-    }
-    if (ka !== kb) return ka > kb ? -1 : 1;
-    return b.id < a.id ? -1 : b.id > a.id ? 1 : 0;
+export function sortFriends(friends: readonly SocialFriend[]): SocialFriend[] {
+  return [...friends].sort((a, b) => {
+    const bucketDiff =
+      BUCKET_ORDER[normalizePresenceBucket(a.presence)] -
+      BUCKET_ORDER[normalizePresenceBucket(b.presence)];
+    if (bucketDiff !== 0) return bucketDiff;
+    return a.player.username.localeCompare(b.player.username, undefined, { sensitivity: "base" });
   });
 }
 
-export function countUnreadMessages(conversations: readonly DmConversation[]): number {
-  let total = 0;
-  for (const conv of conversations) {
-    if (Number.isFinite(conv.unreadCount) && conv.unreadCount > 0) {
-      total += conv.unreadCount;
-    }
+export interface GroupedFriends {
+  online: SocialFriend[];
+  away: SocialFriend[];
+  offline: SocialFriend[];
+}
+
+export function groupFriends(friends: readonly SocialFriend[], filterQuery = ""): GroupedFriends {
+  const q = filterQuery.trim().toLowerCase();
+  const sorted = sortFriends(friends).filter((friend) => {
+    if (!q) return true;
+    const badge = friend.player.equippedBadge?.label ?? friend.player.equippedBadge?.name ?? "";
+    return (
+      friend.player.username.toLowerCase().includes(q) ||
+      friend.player.primaryRole.name.toLowerCase().includes(q) ||
+      badge.toLowerCase().includes(q) ||
+      (friend.presence.serverAddress ?? "").toLowerCase().includes(q)
+    );
+  });
+
+  const grouped: GroupedFriends = { online: [], away: [], offline: [] };
+  for (const friend of sorted) {
+    grouped[normalizePresenceBucket(friend.presence)].push(friend);
   }
-  return total;
+  return grouped;
 }
 
-export function countSocialNotifications(
-  unreadMessages: number,
-  incomingRequests: number,
-): { unreadMessages: number; incomingRequests: number; total: number } {
-  const unread = Number.isFinite(unreadMessages) && unreadMessages > 0 ? Math.floor(unreadMessages) : 0;
-  const requests = Number.isFinite(incomingRequests) && incomingRequests > 0 ? Math.floor(incomingRequests) : 0;
-  return {
-    unreadMessages: unread,
-    incomingRequests: requests,
-    total: unread + requests,
-  };
+export function sortConversations(conversations: readonly DmConversation[]): DmConversation[] {
+  return [...conversations].sort((a, b) => {
+    const aTime = Date.parse(a.lastMessageAtIso || a.updatedAtIso || a.createdAtIso) || 0;
+    const bTime = Date.parse(b.lastMessageAtIso || b.updatedAtIso || b.createdAtIso) || 0;
+    if (aTime !== bTime) return bTime - aTime;
+    return a.peer.username.localeCompare(b.peer.username, undefined, { sensitivity: "base" });
+  });
 }
 
-function safeHttpsAssetUrl(raw: string | null | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
-    return parsed.toString();
-  } catch {
-    return null;
+export function mergeDmMessages(existing: readonly DmMessage[], incoming: readonly DmMessage[]): DmMessage[] {
+  const byId = new Map<string, DmMessage>();
+  for (const msg of existing) {
+    byId.set(msg.id, msg);
   }
+  for (const msg of incoming) {
+    byId.set(msg.id, msg);
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const timeDiff = Date.parse(a.createdAtIso) - Date.parse(b.createdAtIso);
+    if (Number.isFinite(timeDiff) && timeDiff !== 0) return timeDiff;
+    return a.id.localeCompare(b.id);
+  });
 }
 
-function validCssHexColor(raw: string | null | undefined): string | null {
-  if (!raw) return null;
+export function validateDmBody(raw: string): { ok: true; body: string } | { ok: false; error: string } {
   const trimmed = raw.trim();
-  return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed : null;
+  if (!trimmed) {
+    return { ok: false, error: "Enter a message before sending." };
+  }
+  const len = Array.from(trimmed).length;
+  if (len > MAX_DM_BODY_CHARS) {
+    return { ok: false, error: `Message cannot exceed ${MAX_DM_BODY_CHARS} characters.` };
+  }
+  return { ok: true, body: trimmed };
 }
 
-export interface SocialPlayerPresentation {
-  displayName: string;
-  rank: MapleRankIdentity;
-  badge: MapleEquippedBadge | null;
-  primaryRoleLabel: string | null;
-  primaryRoleColor: string | null;
+export function validateReportReason(raw: string): { ok: true; reason: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  const len = Array.from(trimmed).length;
+  if (len < MIN_REPORT_REASON_CHARS) {
+    return { ok: false, error: `Please include at least ${MIN_REPORT_REASON_CHARS} characters explaining the issue.` };
+  }
+  if (len > MAX_REPORT_REASON_CHARS) {
+    return { ok: false, error: `Report reason cannot exceed ${MAX_REPORT_REASON_CHARS} characters.` };
+  }
+  return { ok: true, reason: trimmed };
 }
 
-export function resolveSocialPlayerPresentation(
-  player: SocialPlayerCard | null | undefined,
-  fallbackName = "Maple Player",
-): SocialPlayerPresentation {
-  const displayName = player?.username?.trim() || fallbackName;
-  const roleKey = player?.primaryRole?.id?.trim() || player?.rank?.trim() || null;
-  const equippedRaw = player?.equippedBadge
-    ? { ...player.equippedBadge, equipped: true }
-    : null;
-  const miniSnap = {
-    signedIn: true,
-    role: roleKey,
-    equippedBadgeId: player?.equippedBadgeId ?? equippedRaw?.id ?? null,
-    badges: equippedRaw ? [equippedRaw] : [],
-    badgeDetails: equippedRaw ? [equippedRaw] : [],
-    entitlement: {
-      maplePlus: Boolean(player?.maplePlusActive),
-      tier: player?.maplePlusActive ? "maple_plus" : "free",
-      expiresAt: null,
-      badge: player?.maplePlusActive ? "maple_plus" : "none",
-    },
-  };
-
-  const baseRank = resolveMapleRankIdentity(miniSnap);
-  const customIconUrl =
-    safeHttpsAssetUrl(player?.mapleIcon?.iconAssetUrl) ??
-    safeHttpsAssetUrl(player?.primaryRole?.iconAssetUrl);
-  const customIconColor = validCssHexColor(player?.mapleIcon?.colorHex);
-  const roleColor = validCssHexColor(player?.primaryRole?.iconColorHex);
-  const roleLabel = player?.primaryRole?.name?.trim() || null;
-  const iconLabel = player?.mapleIcon?.roleName?.trim() || null;
-
-  const rank: MapleRankIdentity = {
-    ...baseRank,
-    iconSrc: customIconUrl ?? baseRank.iconSrc,
-    label: iconLabel || roleLabel || baseRank.label,
-    leafHex: customIconColor ?? roleColor ?? baseRank.leafHex,
-    textColor: roleColor ?? customIconColor ?? baseRank.textColor,
-  };
-
-  const badge = resolveEquippedBadge(miniSnap);
-  const primaryRoleLabel =
-    roleLabel && (!badge || badge.label.toLowerCase() !== roleLabel.toLowerCase())
-      ? roleLabel
-      : null;
-
-  return {
-    displayName,
-    rank,
-    badge,
-    primaryRoleLabel,
-    primaryRoleColor: roleColor ?? (rank.key !== "regular" ? rank.textColor : null),
-  };
+export function isValidClientNonce(nonce: string): boolean {
+  return CLIENT_NONCE_RE.test(nonce);
 }
 
-export interface SocialSnapshotState {
-  friends: SocialFriendEntry[];
+export function createClientNonce(): string {
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+  const candidate = `ln-${Date.now().toString(36)}-${rand}`.slice(0, 64);
+  return CLIENT_NONCE_RE.test(candidate) ? candidate : `ln-${Date.now()}`;
+}
+
+export function totalUnreadMessages(conversations: readonly DmConversation[]): number {
+  return conversations.reduce((sum, conv) => sum + Math.max(0, conv.unreadCount || 0), 0);
+}
+
+export function totalSocialAttentionCount(
+  conversations: readonly DmConversation[],
+  incomingRequests: readonly SocialFriendRequest[],
+): number {
+  return totalUnreadMessages(conversations) + incomingRequests.filter((req) => req.status === "pending").length;
+}
+
+export interface SocialStateSnapshot {
+  friends: SocialFriend[];
+  incomingRequests: SocialFriendRequest[];
+  outgoingRequests: SocialFriendRequest[];
+  blocks: SocialBlockEntry[];
   conversations: DmConversation[];
-  activeConversationId: string | null;
   messagesByConversation: Record<string, DmMessage[]>;
 }
 
+export interface ApplySocialEventsResult {
+  next: SocialStateSnapshot;
+  needsFriendsReload: boolean;
+  needsRequestsReload: boolean;
+  missingConversationIds: string[];
+  newIncomingMessages: DmMessage[];
+  newIncomingRequests: Array<{ requestId: string; senderUuid: string }>;
+}
+
 export function applySocialEvents(
-  snap: SocialSnapshotState,
+  current: SocialStateSnapshot,
   events: readonly SocialEvent[],
-  selfUuid: string | null | undefined,
-): { next: SocialSnapshotState; needsStructuralRefresh: boolean } {
-  const me = normalizeUuidHex(selfUuid);
-  let friends = snap.friends;
-  let conversations = snap.conversations;
-  let messagesByConversation = snap.messagesByConversation;
-  let friendsChanged = false;
-  let convsChanged = false;
-  let msgsChanged = false;
-  let needsStructuralRefresh = false;
+  options: {
+    selfUuid: string | null;
+    activeConversationId: string | null;
+  },
+): ApplySocialEventsResult {
+  let friends = current.friends;
+  let conversations = current.conversations;
+  const messagesByConversation = { ...current.messagesByConversation };
+  let needsFriendsReload = false;
+  let needsRequestsReload = false;
+  const missingConversationSet = new Set<string>();
+  const newIncomingMessages: DmMessage[] = [];
+  const newIncomingRequests: Array<{ requestId: string; senderUuid: string }> = [];
 
-  for (const ev of events) {
-    if (ev.type === "dm_message" && ev.message) {
-      const msg = ev.message;
-      const cid = ev.conversationId || msg.conversationId;
-      if (!cid) continue;
+  for (const event of events) {
+    if (event.type === "presence_update") {
+      const nextPresence = event.presence;
+      friends = friends.map((friend) =>
+        friend.player.minecraftUuid === nextPresence.minecraftUuid
+          ? { ...friend, presence: nextPresence }
+          : friend,
+      );
+      conversations = conversations.map((conv) =>
+        conv.peerUuid === nextPresence.minecraftUuid
+          ? { ...conv, peerPresence: nextPresence }
+          : conv,
+      );
+      continue;
+    }
 
-      if (!msgsChanged) {
-        messagesByConversation = { ...messagesByConversation };
-        msgsChanged = true;
+    if (event.type === "friend_request") {
+      needsRequestsReload = true;
+      if (event.status === "accepted") {
+        needsFriendsReload = true;
       }
-      const prevMsgs = messagesByConversation[cid] ?? [];
-      messagesByConversation[cid] = mergeDmMessages(prevMsgs, [msg]);
+      if (
+        event.status === "pending" &&
+        options.selfUuid &&
+        event.recipientUuid === options.selfUuid &&
+        !current.incomingRequests.some((r) => r.id === event.requestId)
+      ) {
+        newIncomingRequests.push({ requestId: event.requestId, senderUuid: event.senderUuid });
+      }
+      continue;
+    }
 
-      const idx = conversations.findIndex((c) => c.id === cid);
-      if (idx >= 0) {
-        if (!convsChanged) {
-          conversations = [...conversations];
-          convsChanged = true;
-        }
-        const cur = conversations[idx]!;
-        const fromSelf = me !== "" && normalizeUuidHex(msg.senderUuid) === me;
-        const alreadyKnown = prevMsgs.some(
-          (m) =>
-            m.id === msg.id ||
-            (Boolean(msg.clientNonce) && m.clientNonce === msg.clientNonce),
-        );
-        const shouldIncrementUnread =
-          !fromSelf && !alreadyKnown && snap.activeConversationId !== cid;
-        const previewText = msg.body.replace(/\s+/g, " ").trim();
-        const preview =
-          previewText.length > 120 ? `${previewText.slice(0, 117)}...` : previewText;
+    if (event.type === "friendship_created") {
+      needsFriendsReload = true;
+      needsRequestsReload = true;
+      continue;
+    }
 
-        conversations[idx] = {
-          ...cur,
-          lastMessageId: msg.id,
-          lastMessagePreview: preview,
-          lastMessageAtIso: msg.createdAtIso,
-          updatedAtIso: msg.createdAtIso,
-          unreadCount: shouldIncrementUnread ? cur.unreadCount + 1 : cur.unreadCount,
+    if (event.type === "dm_message") {
+      const { conversationId, message } = event;
+      const existingMsgs = messagesByConversation[conversationId] ?? [];
+      const alreadyPresent = existingMsgs.some((m) => m.id === message.id);
+      if (!alreadyPresent) {
+        messagesByConversation[conversationId] = mergeDmMessages(existingMsgs, [message]);
+      }
+
+      const isSelfSender = Boolean(options.selfUuid && message.senderUuid === options.selfUuid);
+      const isFocusedConversation = options.activeConversationId === conversationId;
+      const convIndex = conversations.findIndex((c) => c.id === conversationId);
+      if (convIndex >= 0) {
+        const prev = conversations[convIndex]!;
+        const incrementUnread = !alreadyPresent && !isSelfSender && !isFocusedConversation;
+        const updated: DmConversation = {
+          ...prev,
+          lastMessageId: message.id,
+          lastMessagePreview: message.body.slice(0, 140),
+          lastMessageAtIso: message.createdAtIso,
+          updatedAtIso: message.createdAtIso,
+          unreadCount: isFocusedConversation ? 0 : prev.unreadCount + (incrementUnread ? 1 : 0),
         };
+        conversations = sortConversations([
+          ...conversations.slice(0, convIndex),
+          updated,
+          ...conversations.slice(convIndex + 1),
+        ]);
       } else {
-        needsStructuralRefresh = true;
-      }
-      continue;
-    }
-
-    if (ev.type === "presence_update" && ev.presence) {
-      const targetUuid = normalizeUuidHex(ev.presence.minecraftUuid);
-      if (!targetUuid) continue;
-      const updatedPresence = { ...ev.presence, minecraftUuid: targetUuid };
-
-      for (let i = 0; i < friends.length; i += 1) {
-        if (normalizeUuidHex(friends[i]!.player.minecraftUuid) === targetUuid) {
-          if (!friendsChanged) {
-            friends = [...friends];
-            friendsChanged = true;
-          }
-          friends[i] = { ...friends[i]!, presence: updatedPresence };
-        }
+        missingConversationSet.add(conversationId);
       }
 
-      for (let i = 0; i < conversations.length; i += 1) {
-        if (normalizeUuidHex(conversations[i]!.peerUuid) === targetUuid) {
-          if (!convsChanged) {
-            conversations = [...conversations];
-            convsChanged = true;
-          }
-          conversations[i] = { ...conversations[i]!, peerPresence: updatedPresence };
-        }
+      if (!alreadyPresent && !isSelfSender && !isFocusedConversation) {
+        newIncomingMessages.push(message);
       }
-      continue;
-    }
-
-    if (ev.type === "friend_request" || ev.type === "friendship_created") {
-      needsStructuralRefresh = true;
     }
   }
 
   return {
     next: {
+      ...current,
       friends,
-      conversations: convsChanged ? sortConversations(conversations) : conversations,
-      activeConversationId: snap.activeConversationId,
+      conversations,
       messagesByConversation,
     },
-    needsStructuralRefresh,
+    needsFriendsReload,
+    needsRequestsReload,
+    missingConversationIds: Array.from(missingConversationSet),
+    newIncomingMessages,
+    newIncomingRequests,
   };
+}
+
+export function formatRelativeTime(iso: string | null | undefined, nowMs = Date.now()): string {
+  if (!iso) return "";
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return "";
+  const diffSec = Math.max(0, Math.floor((nowMs - parsed) / 1000));
+  if (diffSec < 45) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(parsed).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+export function formatMessageTimestamp(iso: string): string {
+  const parsed = Date.parse(iso);
+  if (!Number.isFinite(parsed)) return "";
+  return new Date(parsed).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }

@@ -13,7 +13,8 @@
 
 use crate::discord;
 use crate::maple_auth::{self, ModIdentityPayload, ModVerifiedPlayerInfo};
-use serde::Deserialize;
+use crate::maple_social;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -53,6 +54,7 @@ pub struct BridgeHandle {
     /// Least-privilege read-only mod token (`mpl_md_*`). Never `mpl_la_*` or `mpl_lr_*`.
     mod_token: Arc<RwLock<Option<String>>>,
     mod_token_expires_at: Arc<RwLock<Option<u64>>>,
+    mod_bootstrap_cache: Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
     stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
@@ -74,8 +76,8 @@ impl BridgeHandle {
         }
     }
 
-    /// Updates the scoped read-only `mpl_md_*` token used by `/v1/verified-players`.
-    /// Passing `None` clears the token immediately (e.g. on sign-out).
+    /// Updates the scoped read-only `mpl_md_*` token used by `/v1/verified-players` and `/v1/bootstrap`.
+    /// Passing `None` clears the token and cached mod bootstrap immediately (e.g. on sign-out).
     pub fn update_mod_token(&self, next: Option<String>) {
         self.update_mod_token_with_expiry(next, None);
     }
@@ -92,6 +94,11 @@ impl BridgeHandle {
         }
         if let Ok(mut exp_guard) = self.mod_token_expires_at.write() {
             *exp_guard = if cleared { None } else { expires_at_epoch };
+        }
+        if cleared {
+            if let Ok(mut boot_guard) = self.mod_bootstrap_cache.write() {
+                *boot_guard = None;
+            }
         }
     }
 
@@ -172,6 +179,42 @@ fn write_response(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
+fn write_response_with_etag(
+    stream: &mut TcpStream,
+    status: &str,
+    etag: Option<&str>,
+    body: &str,
+) {
+    let clean_etag = etag
+        .map(str::trim)
+        .filter(|e| !e.is_empty() && !e.contains('\r') && !e.contains('\n'));
+    let etag_hdr = match clean_etag {
+        Some(tag) => format!("ETag: {tag}\r\n"),
+        None => String::new(),
+    };
+    let resp = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{etag_hdr}Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.flush();
+}
+
+fn write_not_modified(stream: &mut TcpStream, etag: Option<&str>) {
+    let clean_etag = etag
+        .map(str::trim)
+        .filter(|e| !e.is_empty() && !e.contains('\r') && !e.contains('\n'));
+    let etag_hdr = match clean_etag {
+        Some(tag) => format!("ETag: {tag}\r\n"),
+        None => String::new(),
+    };
+    let resp = format!(
+        "HTTP/1.1 304 Not Modified\r\n{etag_hdr}Connection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n"
+    );
+    let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.flush();
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VerifiedLookupBody {
@@ -182,6 +225,196 @@ struct VerifiedLookupBody {
 #[serde(rename_all = "camelCase")]
 struct ServerUpdateBody {
     server_address: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialTargetBody {
+    target: Option<String>,
+    target_uuid: Option<String>,
+    minecraft_uuid: Option<String>,
+    target_username: Option<String>,
+    username: Option<String>,
+    peer_uuid: Option<String>,
+    peer_username: Option<String>,
+    reason: Option<String>,
+}
+
+impl SocialTargetBody {
+    fn resolve_target(&self) -> Option<&str> {
+        self.target
+            .as_deref()
+            .or(self.target_uuid.as_deref())
+            .or(self.minecraft_uuid.as_deref())
+            .or(self.peer_uuid.as_deref())
+            .or(self.target_username.as_deref())
+            .or(self.username.as_deref())
+            .or(self.peer_username.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialRequestIdBody {
+    request_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialSendDmBody {
+    conversation_id: String,
+    body: String,
+    client_nonce: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialMarkReadBody {
+    conversation_id: String,
+    last_read_message_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialHeartbeatBody {
+    status: Option<String>,
+    server_address: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialPrivacyPatchBody {
+    friend_requests_policy: Option<String>,
+    presence_policy: Option<String>,
+    dm_policy: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SocialReportBody {
+    reported_target: Option<String>,
+    reported_uuid: Option<String>,
+    reported_username: Option<String>,
+    category: String,
+    reason: String,
+    conversation_id: Option<String>,
+    message_id: Option<String>,
+}
+
+fn parse_query_params(raw_target: &str) -> HashMap<String, String> {
+    reqwest::Url::parse(&format!("http://127.0.0.1{raw_target}"))
+        .map(|u| {
+            u.query_pairs()
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn http_status_phrase(status: u16) -> String {
+    match status {
+        400 => "400 Bad Request".to_string(),
+        401 => "401 Unauthorized".to_string(),
+        403 => "403 Forbidden".to_string(),
+        404 => "404 Not Found".to_string(),
+        409 => "409 Conflict".to_string(),
+        429 => "429 Too Many Requests".to_string(),
+        503 => "503 Service Unavailable".to_string(),
+        504 => "504 Gateway Timeout".to_string(),
+        500 => "500 Internal Server Error".to_string(),
+        other => format!("{other} Error"),
+    }
+}
+
+fn write_maple_api_error(stream: &mut TcpStream, err: &maple_auth::MapleApiError) {
+    let status = err.status.unwrap_or(match err.kind {
+        maple_auth::MapleApiErrorKind::Unauthorized => 401,
+        maple_auth::MapleApiErrorKind::Forbidden => 403,
+        maple_auth::MapleApiErrorKind::Conflict => 409,
+        maple_auth::MapleApiErrorKind::RateLimited => 429,
+        maple_auth::MapleApiErrorKind::Timeout => 504,
+        maple_auth::MapleApiErrorKind::NetworkUnavailable => 503,
+        maple_auth::MapleApiErrorKind::ValidationFailed => 400,
+        _ => 502,
+    });
+    let body = serde_json::json!({
+        "error": err.message,
+        "code": err.code,
+        "status": status,
+        "retryAfterSeconds": err.retry_after_seconds,
+    })
+    .to_string();
+    write_response(stream, &http_status_phrase(status), &body);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn relay_social_json<T: Serialize, F>(
+    stream: &mut TcpStream,
+    payload: &Arc<RwLock<ModIdentityPayload>>,
+    mod_token: &Arc<RwLock<Option<String>>>,
+    mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    mod_bootstrap_cache: &Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
+    on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    op: F,
+) where
+    F: Fn(&str) -> Result<T, maple_auth::MapleApiError>,
+{
+    let Some(live_tok) = resolve_mod_token(
+        payload,
+        mod_token,
+        mod_token_expires_at,
+        mod_bootstrap_cache,
+        on_mod_token_refresh,
+        None,
+    ) else {
+        write_response(
+            stream,
+            "401 Unauthorized",
+            r#"{"error":"Sign in with your Maple account first.","code":"UNAUTHORIZED","status":401}"#,
+        );
+        return;
+    };
+
+    let mut outcome = op(&live_tok);
+    if let Err(ref err) = outcome {
+        if err.kind == maple_auth::MapleApiErrorKind::Unauthorized {
+            let renewed = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                Some(&live_tok),
+            );
+            if let Some(ref fresh_tok) = renewed {
+                if fresh_tok != &live_tok {
+                    outcome = op(fresh_tok);
+                }
+            }
+        }
+    }
+
+    match outcome {
+        Ok(value) => {
+            let json = serde_json::to_string(&value).unwrap_or_else(|_| "{}".to_string());
+            write_response(stream, "200 OK", &json);
+        }
+        Err(ref err) if err.kind == maple_auth::MapleApiErrorKind::Unauthorized => {
+            clear_mod_token_and_fail_closed(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                Some(mod_bootstrap_cache),
+                true,
+            );
+            write_maple_api_error(stream, err);
+        }
+        Err(ref err) => {
+            write_maple_api_error(stream, err);
+        }
+    }
 }
 
 fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload {
@@ -198,6 +431,10 @@ fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload 
         badges: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
+        token_scope: None,
+        scopes: Vec::new(),
+        features: HashMap::new(),
+        synced_at_iso: None,
     }
 }
 
@@ -205,6 +442,7 @@ fn clear_mod_token_and_fail_closed(
     payload: &Arc<RwLock<ModIdentityPayload>>,
     mod_token: &Arc<RwLock<Option<String>>>,
     mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    mod_bootstrap_cache: Option<&Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>>,
     clear_session_payload: bool,
 ) {
     if let Ok(mut guard) = mod_token.write() {
@@ -212,6 +450,11 @@ fn clear_mod_token_and_fail_closed(
     }
     if let Ok(mut exp_guard) = mod_token_expires_at.write() {
         *exp_guard = None;
+    }
+    if let Some(cache_lock) = mod_bootstrap_cache {
+        if let Ok(mut cache_guard) = cache_lock.write() {
+            *cache_guard = None;
+        }
     }
     if clear_session_payload {
         if let Ok(mut p_guard) = payload.write() {
@@ -221,16 +464,59 @@ fn clear_mod_token_and_fail_closed(
     }
 }
 
+fn apply_bootstrap_to_identity_payload(
+    payload: &Arc<RwLock<ModIdentityPayload>>,
+    boot: &maple_auth::ModBootstrapPayload,
+) {
+    if let Ok(mut guard) = payload.write() {
+        if !guard.signed_in {
+            return;
+        }
+        guard.verified_player = boot.maple_verified;
+        guard.maple_plus = boot.maple_plus;
+        guard.maple_plus_expires_at = boot.maple_plus_expires_at.clone();
+        if let Some(ref b) = boot.badge {
+            guard.badge = b.clone();
+        }
+        if boot.role.is_some() {
+            guard.role = boot.role.clone();
+        }
+        guard.badges = boot.badges.clone();
+        guard.cosmetics = boot.equipped_cosmetics.clone();
+        guard.token_scope = boot.token_scope.clone();
+        if !boot.scopes.is_empty() {
+            guard.scopes = boot.scopes.clone();
+        }
+        guard.features = boot.features.clone();
+        guard.synced_at_iso = boot.synced_at_iso.clone();
+        if let Some(ref u) = boot.username {
+            if !u.trim().is_empty() {
+                guard.username = Some(u.clone());
+            }
+        }
+        if !boot.minecraft_uuid.trim().is_empty() {
+            guard.minecraft_uuid = Some(boot.minecraft_uuid.clone());
+        }
+    }
+}
+
 fn resolve_mod_token(
     payload: &Arc<RwLock<ModIdentityPayload>>,
     mod_token: &Arc<RwLock<Option<String>>>,
     mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    mod_bootstrap_cache: &Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
     rejected_token: Option<&str>,
 ) -> Option<String> {
     let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
     if !signed_in {
-        clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+        clear_mod_token_and_fail_closed(
+            payload,
+            mod_token,
+            mod_token_expires_at,
+            Some(mod_bootstrap_cache),
+            false,
+        );
         return None;
     }
 
@@ -251,7 +537,13 @@ fn resolve_mod_token(
 
     let Some(cb) = on_mod_token_refresh else {
         if rejected_token.is_some() {
-            clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+            clear_mod_token_and_fail_closed(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                Some(mod_bootstrap_cache),
+                false,
+            );
             return None;
         }
         return cur_tok;
@@ -277,12 +569,24 @@ fn resolve_mod_token(
             Some(token)
         }
         ModTokenRefreshDecision::Unauthorized => {
-            clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, true);
+            clear_mod_token_and_fail_closed(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                Some(mod_bootstrap_cache),
+                true,
+            );
             None
         }
         ModTokenRefreshDecision::Unavailable => {
             if rejected_token.is_some() {
-                clear_mod_token_and_fail_closed(payload, mod_token, mod_token_expires_at, false);
+                clear_mod_token_and_fail_closed(
+                    payload,
+                    mod_token,
+                    mod_token_expires_at,
+                    Some(mod_bootstrap_cache),
+                    false,
+                );
                 return None;
             }
             match (&cur_tok, cur_exp) {
@@ -301,6 +605,7 @@ fn handle_client(
     backend_base: &str,
     mod_token: &Arc<RwLock<Option<String>>>,
     mod_token_expires_at: &Arc<RwLock<Option<u64>>>,
+    mod_bootstrap_cache: &Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
 ) {
@@ -319,6 +624,7 @@ fn handle_client(
 
     let mut auth_header: Option<String> = None;
     let mut host_header: Option<String> = None;
+    let mut if_none_match_header: Option<String> = None;
     let mut duplicate_host = false;
     let mut forbidden_browser_header = false;
     let mut content_length: usize = 0;
@@ -341,6 +647,7 @@ fn handle_client(
             let lower = name.trim().to_ascii_lowercase();
             match lower.as_str() {
                 "authorization" => auth_header = Some(val.trim().to_string()),
+                "if-none-match" => if_none_match_header = Some(val.trim().to_string()),
                 "content-length" => {
                     content_length = val.trim().parse::<usize>().unwrap_or(0).min(MAX_REQUEST_BYTES);
                 }
@@ -397,6 +704,7 @@ fn handle_client(
                     payload,
                     mod_token,
                     mod_token_expires_at,
+                    mod_bootstrap_cache,
                     on_mod_token_refresh,
                     None,
                 );
@@ -407,6 +715,121 @@ fn handle_client(
                 .and_then(|p| serde_json::to_string(&*p).ok())
                 .unwrap_or_else(|| "{}".to_string());
             write_response(&mut stream, "200 OK", &json);
+        }
+        ("GET", "/v1/bootstrap") => {
+            let live_mod_token = resolve_mod_token(
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                None,
+            );
+            let still_signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
+            if !still_signed_in {
+                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                return;
+            }
+            let cached = mod_bootstrap_cache.read().ok().and_then(|g| g.clone());
+            if let Some(ref tok) = live_mod_token {
+                let mut outcome = maple_auth::fetch_mod_bootstrap_err(
+                    backend_base,
+                    tok.as_str(),
+                    cached.as_ref(),
+                );
+                if let Err(ref err) = outcome {
+                    if err.is_auth_failure() {
+                        let renewed = resolve_mod_token(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            mod_bootstrap_cache,
+                            on_mod_token_refresh,
+                            Some(tok.as_str()),
+                        );
+                        if let Some(ref fresh_tok) = renewed {
+                            if fresh_tok != tok {
+                                outcome = maple_auth::fetch_mod_bootstrap_err(
+                                    backend_base,
+                                    fresh_tok.as_str(),
+                                    cached.as_ref(),
+                                );
+                            }
+                        } else if !payload.read().map(|p| p.signed_in).unwrap_or(false) {
+                            write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                            return;
+                        }
+                    }
+                }
+                match outcome {
+                    Ok(maple_auth::ModBootstrapFetchOutcome::Updated { payload: boot, etag }) => {
+                        apply_bootstrap_to_identity_payload(payload, &boot);
+                        if let Ok(mut cache_guard) = mod_bootstrap_cache.write() {
+                            *cache_guard = Some(maple_auth::CachedModBootstrap {
+                                payload: boot.clone(),
+                                etag: etag.clone(),
+                            });
+                        }
+                        if if_none_match_header.is_some()
+                            && if_none_match_header.as_deref() == etag.as_deref()
+                        {
+                            write_not_modified(&mut stream, etag.as_deref());
+                            return;
+                        }
+                        let json = serde_json::to_string(&boot).unwrap_or_else(|_| "{}".to_string());
+                        write_response_with_etag(&mut stream, "200 OK", etag.as_deref(), &json);
+                        return;
+                    }
+                    Ok(maple_auth::ModBootstrapFetchOutcome::NotModified(preserved)) => {
+                        apply_bootstrap_to_identity_payload(payload, &preserved.payload);
+                        if if_none_match_header.is_some()
+                            && if_none_match_header.as_deref() == preserved.etag.as_deref()
+                        {
+                            write_not_modified(&mut stream, preserved.etag.as_deref());
+                            return;
+                        }
+                        let json = serde_json::to_string(&preserved.payload)
+                            .unwrap_or_else(|_| "{}".to_string());
+                        write_response_with_etag(
+                            &mut stream,
+                            "200 OK",
+                            preserved.etag.as_deref(),
+                            &json,
+                        );
+                        return;
+                    }
+                    Err(ref err) if err.is_auth_failure() => {
+                        clear_mod_token_and_fail_closed(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            Some(mod_bootstrap_cache),
+                            true,
+                        );
+                        write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                        return;
+                    }
+                    Err(_) => {}
+                }
+            }
+            // Fallback only if signed in and cached bootstrap exists (preserve ETag/cached data on transient errors).
+            if let Some(preserved) = mod_bootstrap_cache.read().ok().and_then(|g| g.clone()) {
+                if if_none_match_header.is_some()
+                    && if_none_match_header.as_deref() == preserved.etag.as_deref()
+                {
+                    write_not_modified(&mut stream, preserved.etag.as_deref());
+                    return;
+                }
+                let json = serde_json::to_string(&preserved.payload)
+                    .unwrap_or_else(|_| "{}".to_string());
+                write_response_with_etag(&mut stream, "200 OK", preserved.etag.as_deref(), &json);
+                return;
+            }
+            if live_mod_token.is_none() {
+                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                return;
+            }
+            write_response(&mut stream, "503 Service Unavailable", r#"{"error":"bootstrap_unavailable"}"#);
         }
         ("POST", "/v1/verified-players") => {
             let req: VerifiedLookupBody = match serde_json::from_slice(&body) {
@@ -430,6 +853,7 @@ fn handle_client(
                     payload,
                     mod_token,
                     mod_token_expires_at,
+                    mod_bootstrap_cache,
                     on_mod_token_refresh,
                     None,
                 );
@@ -445,6 +869,7 @@ fn handle_client(
                                 payload,
                                 mod_token,
                                 mod_token_expires_at,
+                                mod_bootstrap_cache,
                                 on_mod_token_refresh,
                                 Some(tok.as_str()),
                             );
@@ -551,6 +976,444 @@ fn handle_client(
             }
             write_response(&mut stream, "200 OK", r#"{"ok":true}"#);
         }
+        ("GET", "/v1/social/players/search") => {
+            let params = parse_query_params(raw_target);
+            let q = params.get("q").cloned().unwrap_or_default();
+            let limit = params.get("limit").and_then(|s| s.parse::<u8>().ok());
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::search_players_err(backend_base, tok, &q, limit)
+                        .map(|players| maple_social::SearchPlayersResponse { players })
+                },
+            );
+        }
+        ("GET", "/v1/social/relationship") => {
+            let params = parse_query_params(raw_target);
+            let target_uuid = params.get("targetUuid").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::get_relationship_err(backend_base, tok, &target_uuid)
+                        .map(|relationship| maple_social::RelationshipResponse { relationship })
+                },
+            );
+        }
+        ("GET", "/v1/social/friends") => {
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::list_friends_err(backend_base, tok),
+            );
+        }
+        ("GET", "/v1/social/friends/requests") => {
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::list_friend_requests_err(backend_base, tok),
+            );
+        }
+        ("POST", "/v1/social/friends/requests") => {
+            let req: SocialTargetBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let target = req.resolve_target().unwrap_or("").to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::send_friend_request_err(backend_base, tok, &target),
+            );
+        }
+        ("POST", "/v1/social/friends/requests/accept") => {
+            let req: SocialRequestIdBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::accept_friend_request_err(backend_base, tok, &req.request_id),
+            );
+        }
+        ("POST", "/v1/social/friends/requests/reject") => {
+            let req: SocialRequestIdBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::reject_friend_request_err(backend_base, tok, &req.request_id),
+            );
+        }
+        ("DELETE", "/v1/social/friends/requests") => {
+            let params = parse_query_params(raw_target);
+            let req_id = params.get("requestId").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::cancel_friend_request_err(backend_base, tok, &req_id),
+            );
+        }
+        ("DELETE", "/v1/social/friends") => {
+            let params = parse_query_params(raw_target);
+            let target_uuid = params.get("targetUuid").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::remove_friend_err(backend_base, tok, &target_uuid),
+            );
+        }
+        ("GET", "/v1/social/blocks") => {
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::list_blocks_err(backend_base, tok),
+            );
+        }
+        ("POST", "/v1/social/blocks") => {
+            let req: SocialTargetBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let target = req.resolve_target().unwrap_or("").to_string();
+            let reason = req.reason.clone();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::block_player_err(backend_base, tok, &target, reason.as_deref()),
+            );
+        }
+        ("DELETE", "/v1/social/blocks") => {
+            let params = parse_query_params(raw_target);
+            let target_uuid = params.get("targetUuid").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::unblock_player_err(backend_base, tok, &target_uuid),
+            );
+        }
+        ("GET", "/v1/social/conversations") => {
+            let params = parse_query_params(raw_target);
+            let limit = params.get("limit").and_then(|s| s.parse::<u8>().ok());
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::list_conversations_err(backend_base, tok, limit),
+            );
+        }
+        ("POST", "/v1/social/conversations") => {
+            let req: SocialTargetBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let target = req.resolve_target().unwrap_or("").to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::open_conversation_err(backend_base, tok, &target),
+            );
+        }
+        ("GET", "/v1/social/conversations/messages") => {
+            let params = parse_query_params(raw_target);
+            let conversation_id = params.get("conversationId").cloned().unwrap_or_default();
+            let before = params.get("before").cloned();
+            let after = params.get("after").cloned();
+            let limit = params.get("limit").and_then(|s| s.parse::<u8>().ok());
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::fetch_messages_err(
+                        backend_base,
+                        tok,
+                        &conversation_id,
+                        before.as_deref(),
+                        after.as_deref(),
+                        limit,
+                    )
+                },
+            );
+        }
+        ("POST", "/v1/social/conversations/messages") => {
+            let req: SocialSendDmBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::send_message_err(
+                        backend_base,
+                        tok,
+                        &req.conversation_id,
+                        &req.body,
+                        req.client_nonce.as_deref(),
+                    )
+                },
+            );
+        }
+        ("POST", "/v1/social/conversations/read") => {
+            let req: SocialMarkReadBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::mark_conversation_read_err(
+                        backend_base,
+                        tok,
+                        &req.conversation_id,
+                        req.last_read_message_id.as_deref(),
+                    )
+                },
+            );
+        }
+        ("GET", "/v1/social/events") => {
+            let params = parse_query_params(raw_target);
+            let after = params.get("after").cloned();
+            let limit = params.get("limit").and_then(|s| s.parse::<u8>().ok());
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::poll_events_err(backend_base, tok, after.as_deref(), limit),
+            );
+        }
+        ("POST", "/v1/social/presence/heartbeat") => {
+            let req: SocialHeartbeatBody = if body.is_empty() {
+                SocialHeartbeatBody {
+                    status: None,
+                    server_address: None,
+                }
+            } else {
+                match serde_json::from_slice(&body) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                        return;
+                    }
+                }
+            };
+            let status = req.status.as_deref().unwrap_or("online");
+            let server = req.server_address.as_deref();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::send_presence_heartbeat_err(
+                        backend_base,
+                        tok,
+                        status,
+                        Some("mod"),
+                        server,
+                    )
+                },
+            );
+        }
+        ("GET", "/v1/social/presence") => {
+            let params = parse_query_params(raw_target);
+            let uuids: Vec<String> = params
+                .get("uuids")
+                .map(|raw| raw.split(',').map(|s| s.trim().to_string()).collect())
+                .unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::batch_presence_err(backend_base, tok, &uuids),
+            );
+        }
+        ("GET", "/v1/social/privacy") => {
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::get_privacy_err(backend_base, tok).map(|settings| {
+                        maple_social::PrivacySettingsResponse {
+                            ok: true,
+                            settings,
+                        }
+                    })
+                },
+            );
+        }
+        ("PATCH", "/v1/social/privacy") => {
+            let req: SocialPrivacyPatchBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::update_privacy_err(
+                        backend_base,
+                        tok,
+                        req.friend_requests_policy.as_deref(),
+                        req.presence_policy.as_deref(),
+                        req.dm_policy.as_deref(),
+                    )
+                    .map(|settings| maple_social::PrivacySettingsResponse {
+                        ok: true,
+                        settings,
+                    })
+                },
+            );
+        }
+        ("POST", "/v1/social/reports") => {
+            let req: SocialReportBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let target = req
+                .reported_target
+                .as_deref()
+                .or(req.reported_uuid.as_deref())
+                .or(req.reported_username.as_deref())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::submit_report_err(
+                        backend_base,
+                        tok,
+                        &target,
+                        &req.category,
+                        &req.reason,
+                        req.conversation_id.as_deref(),
+                        req.message_id.as_deref(),
+                    )
+                    .map(|report| maple_social::SubmitReportResponse { ok: true, report })
+                },
+            );
+        }
         _ => write_response(&mut stream, "404 Not Found", r#"{"error":"not_found"}"#),
     }
 }
@@ -612,6 +1475,8 @@ pub fn start_with_callbacks(
     let token_slot_ref = token_slot.clone();
     let exp_slot = Arc::new(RwLock::new(mod_token_expires_at));
     let exp_slot_ref = exp_slot.clone();
+    let boot_cache = Arc::new(RwLock::new(None));
+    let boot_cache_ref = boot_cache.clone();
     let stop = Arc::new(AtomicBool::new(false));
     let stop_ref = stop.clone();
     let expected = token.clone();
@@ -638,6 +1503,7 @@ pub fn start_with_callbacks(
                     let backend_c = backend_base.clone();
                     let token_c = token_slot_ref.clone();
                     let exp_c = exp_slot_ref.clone();
+                    let boot_c = boot_cache_ref.clone();
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
                     std::thread::spawn(move || {
@@ -650,6 +1516,7 @@ pub fn start_with_callbacks(
                             &backend_c,
                             &token_c,
                             &exp_c,
+                            &boot_c,
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
                         );
@@ -674,6 +1541,7 @@ pub fn start_with_callbacks(
         payload,
         mod_token: token_slot,
         mod_token_expires_at: exp_slot,
+        mod_bootstrap_cache: boot_cache,
         stop,
         worker: Some(worker),
     })
@@ -716,9 +1584,18 @@ mod tests {
                 cosmetic_name: Some("Maple Cape".to_string()),
                 equipped: true,
                 texture_url: None,
+                model_format: Some("bbmodel".to_string()),
+                asset_version: Some("v1".to_string()),
+                model_url: None,
+                model_sha256: None,
+                texture_sha256: None,
                 granted_at_iso: None,
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
+            token_scope: Some("mod:read".to_string()),
+            scopes: vec!["mod:read".to_string()],
+            features: HashMap::new(),
+            synced_at_iso: Some("2026-12-11T00:00:00Z".to_string()),
         }
     }
 
@@ -1102,6 +1979,221 @@ mod tests {
         assert!(sess.badges.is_empty());
         assert!(sess.cosmetics.is_empty());
         assert!(sess.verified_uuids.is_empty());
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_serves_mod_bootstrap_with_etag_304_cache_preservation() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                assert!(req_line.starts_with("GET /client/mod/bootstrap"));
+                let mut auth = String::new();
+                let mut inm = String::new();
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("authorization") {
+                            auth = v.trim().to_string();
+                        } else if k.trim().eq_ignore_ascii_case("if-none-match") {
+                            inm = v.trim().to_string();
+                        }
+                    }
+                }
+                assert_eq!(auth, "Bearer mpl_md_boot");
+                if i == 0 {
+                    let body = serde_json::json!({
+                        "minecraftUuid": "0123456789abcdef0123456789abcdef",
+                        "username": "MaplePlayer",
+                        "mapleVerified": true,
+                        "tokenScope": "mod:read",
+                        "scopes": ["mod:read"],
+                        "maplePlus": true,
+                        "badges": [
+                            { "id": "developer", "name": "Developer", "category": "staff", "colorHex": "#3B82F6", "colorToken": "blue", "iconKey": "code", "priority": 40, "source": "system_role", "equipped": true }
+                        ],
+                        "equippedCosmetics": [
+                            { "id": "cape-2", "kind": "cloaks", "name": "Sky Cloak", "modelFormat": "bbmodel", "assetVersion": "v3", "modelUrl": "https://cdn.mapleclient.net/cape-2.bbmodel", "modelSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "equipped": true }
+                        ],
+                        "features": { "wardrobe": true },
+                        "syncedAtIso": "2026-12-11T05:00:00Z"
+                    }).to_string();
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nETag: \"mod-etag-1\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                } else {
+                    assert_eq!(inm, "\"mod-etag-1\"");
+                    let _ = stream.write_all(b"HTTP/1.1 304 Not Modified\r\nETag: \"mod-etag-1\"\r\nConnection: close\r\n\r\n");
+                }
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_boot".into()),
+            Some(now + 600),
+            None,
+            None,
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let r1 = client
+            .get(format!("{}/v1/bootstrap", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(r1.status().as_u16(), 200);
+        assert_eq!(
+            r1.headers().get("etag").and_then(|v| v.to_str().ok()),
+            Some("\"mod-etag-1\"")
+        );
+        let boot1: maple_auth::ModBootstrapPayload = r1.json().unwrap();
+        assert_eq!(boot1.equipped_cosmetics[0].id, "cape-2");
+        assert_eq!(boot1.features.get("wardrobe"), Some(&true));
+
+        // Second request with matching ETag returns 304 without discarding cached bootstrap.
+        let r2 = client
+            .get(format!("{}/v1/bootstrap", handle.url))
+            .bearer_auth(&handle.token)
+            .header("If-None-Match", "\"mod-etag-1\"")
+            .send()
+            .unwrap();
+        assert_eq!(r2.status().as_u16(), 304);
+        assert!(handle.mod_bootstrap_cache.read().unwrap().is_some());
+
+        // Clearing mod token must immediately clear cached bootstrap too.
+        handle.update_mod_token(None);
+        assert!(handle.mod_bootstrap_cache.read().unwrap().is_none());
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_relays_social_routes_with_mod_token_and_preserves_403_privacy_errors() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                let mut auth = String::new();
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("authorization") {
+                            auth = v.trim().to_string();
+                        } else if k.trim().eq_ignore_ascii_case("content-length") {
+                            len = v.trim().parse().unwrap_or(0);
+                        }
+                    }
+                }
+                if len > 0 {
+                    let mut buf = vec![0u8; len];
+                    let _ = reader.read_exact(&mut buf);
+                }
+                assert_eq!(auth, "Bearer mpl_md_social");
+                if i == 0 {
+                    assert!(req_line.starts_with("GET /client/social/friends"));
+                    let body = serde_json::json!({
+                        "friends": [{
+                            "friendshipId": "fr_1",
+                            "sinceIso": "2026-12-13T12:00:00.000Z",
+                            "player": {
+                                "minecraftUuid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                "username": "ModBuddy",
+                                "skinVariant": "classic",
+                                "mapleVerified": true,
+                                "primaryRole": { "id": "player", "slug": "player", "name": "Player", "iconColorHex": "#E25303", "iconColorName": "Maple", "displayOrder": 100, "isStaffRole": false },
+                                "mapleIcon": { "permanent": true, "unequippable": true, "colorHex": "#E25303", "colorName": "Maple", "source": "primary_role" },
+                                "maplePlusActive": false
+                            },
+                            "presence": {
+                                "minecraftUuid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                "status": "online",
+                                "clientSurface": "mod",
+                                "serverAddress": "play.mapleclient.net:25565",
+                                "hidden": false
+                            }
+                        }],
+                        "count": 1
+                    })
+                    .to_string();
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                } else {
+                    assert!(req_line.starts_with("POST /client/social/conversations/dm_1/messages"));
+                    let body = r#"{"error":"Direct messages are friends-only.","code":"FRIENDS_ONLY_DM","status":403}"#;
+                    let resp = format!(
+                        "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                }
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_social".into()),
+            Some(now + 600),
+            None,
+            None,
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let friends_res = client
+            .get(format!("{}/v1/social/friends", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(friends_res.status().as_u16(), 200);
+        let parsed: maple_social::FriendsListResponse = friends_res.json().unwrap();
+        assert_eq!(parsed.friends.len(), 1);
+        assert_eq!(parsed.friends[0].player.username, "ModBuddy");
+
+        // 403 FRIENDS_ONLY_DM must pass through cleanly without clearing the active mod session.
+        let dm_res = client
+            .post(format!("{}/v1/social/conversations/messages", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({
+                "conversationId": "dm_1",
+                "body": "Hello!",
+                "clientNonce": "n-1"
+            }))
+            .send()
+            .unwrap();
+        assert_eq!(dm_res.status().as_u16(), 403);
+        let err_val: serde_json::Value = dm_res.json().unwrap();
+        assert_eq!(err_val["code"], "FRIENDS_ONLY_DM");
+        assert!(handle.mod_token.read().unwrap().is_some());
 
         handle.stop();
         srv.join().unwrap();

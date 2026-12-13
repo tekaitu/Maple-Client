@@ -166,6 +166,13 @@ function installMock() {
     server_status: () => ({ online: true, version: "1.21.11", playersOnline: 120, playersMax: 500, motd: "Welcome", motdFormatted: null, favicon: null, latencyMs: 28 }),
     list_resource_packs: () => [],
     account_capes: () => [],
+    maple_social_list_friends: () => ({ friends: [], count: 0 }),
+    maple_social_list_requests: () => ({ incoming: [], outgoing: [] }),
+    maple_social_list_blocks: () => ({ blocks: [], count: 0 }),
+    maple_social_list_conversations: () => ({ conversations: [] }),
+    maple_social_get_privacy: () => ({ minecraftUuid: profile.id, friendRequestsPolicy: "everyone", presencePolicy: "friends", dmPolicy: "friends" }),
+    maple_social_poll_events: () => ({ ok: true, cursorIso: new Date().toISOString(), serverTimeIso: new Date().toISOString(), hasMore: false, events: [] }),
+    maple_social_presence_heartbeat: () => ({ ok: true, presence: { minecraftUuid: profile.id, status: "online", clientSurface: "launcher", hidden: false } }),
   };
   window.__emit = (event, payload) => (listeners[event] ?? []).forEach((id) => callbacks[id]?.({ event, id, payload }));
   window.__TAURI_INTERNALS__ = {
@@ -228,6 +235,7 @@ const pages = [
   ["browse", async (p) => { await nav(p, "Mods"); await p.getByRole("button", { name: "Browse mods" }).click(); await p.waitForTimeout(550); }],
   ["browse-list", async (p) => { await nav(p, "Mods"); await p.getByRole("button", { name: "Browse mods" }).click(); await p.waitForTimeout(550); await p.getByRole("radio", { name: "List results" }).click().catch(() => {}); await p.waitForTimeout(400); }],
   ["skins", (p) => nav(p, "Skins")],
+  ["friends", (p) => nav(p, "Friends")],
   ["library-settings", async (p) => { await nav(p, "Versions"); await p.getByRole("button", { name: "Settings for PvP" }).click(); await p.waitForTimeout(600); }],
   ["servers", (p) => nav(p, "Servers")],
   ["accounts", async (p) => { await p.getByRole("button", { name: "Account", exact: true }).click(); await p.waitForTimeout(500); await p.getByRole("button", { name: "Manage accounts" }).click(); await p.waitForTimeout(650); }],
@@ -237,7 +245,7 @@ const pages = [
   ["settings-appearance", async (p) => { await nav(p, "Settings"); await p.getByRole("tab", { name: /Appearance/ }).click().catch(async () => { await p.getByText("Appearance", { exact: true }).first().click(); }); await p.waitForTimeout(400); }],
   ["about", (p) => nav(p, "About")],
 ];
-const core = ["home", "versions", "browse", "mods", "skins", "servers", "accounts", "settings"];
+const core = ["home", "versions", "browse", "mods", "friends", "skins", "servers", "accounts", "settings"];
 await run("dark", 1920, 1080, pages.filter(([n]) => ["home", "versions", "library-settings", "browse", "mods"].includes(n)));
 await run("dark", 1600, 900, pages);
 await run("light", 1600, 900, pages.filter(([n]) => core.includes(n)));

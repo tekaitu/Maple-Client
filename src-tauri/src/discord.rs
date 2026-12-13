@@ -45,6 +45,7 @@ const ALLOWED_AVATAR_HOSTS: &[&str] = &[
 
 const ALLOWED_LOGO_HOSTS: &[&str] = &[
     "mapleclient.net",
+    "staging.mapleclient.net",
     "cdn.mapleclient.net",
 ];
 
@@ -787,6 +788,10 @@ mod tests {
     #[test]
     fn image_sanitization_enforces_maple_branding_and_blocks_unsafe_urls() {
         assert_eq!(sanitize_image_asset(LARGE_IMAGE_KEY), LARGE_IMAGE_KEY);
+        assert_eq!(
+            sanitize_image_asset("https://staging.mapleclient.net/apple-touch-icon.png"),
+            "https://staging.mapleclient.net/apple-touch-icon.png"
+        );
         assert_eq!(sanitize_image_asset(GENERIC_MULTIPLAYER_IMAGE_KEY), GENERIC_MULTIPLAYER_IMAGE_KEY);
         assert_eq!(sanitize_image_asset("cirrus_logo"), LARGE_IMAGE_KEY);
         assert_eq!(

@@ -214,10 +214,20 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   const revokeSession = useCallback(
     async (sessionId: string) => {
       if (typeof api.mapleRevokeSession !== "function") return;
+      const revokingCurrent = sessions.some((s) => s.id === sessionId && s.current);
       setBusy(true);
       setError(null);
       try {
         await api.mapleRevokeSession(sessionId);
+        if (revokingCurrent) {
+          if (typeof api.mapleAccountStatus === "function") {
+            const statusSnap = await api.mapleAccountStatus();
+            applySnapshot(statusSnap);
+          } else {
+            applySnapshot(DEFAULT_SNAPSHOT);
+          }
+          return;
+        }
         if (typeof api.mapleSessions === "function") {
           const updated = await api.mapleSessions().catch(() => null);
           if (updated) setSessions(updated);
@@ -231,7 +241,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
         setBusy(false);
       }
     },
-    [],
+    [applySnapshot, sessions],
   );
 
   const refreshCosmetics = useCallback(async () => {

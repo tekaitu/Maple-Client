@@ -20,6 +20,7 @@ export type PageId =
   | "modpacks"
   | "skins"
   | "servers"
+  | "friends"
   | "accounts"
   | "settings"
   | "about"
@@ -34,6 +35,7 @@ export const PAGE_TITLES: Record<PageId, string> = {
   modpacks: "Modpacks",
   skins: "Skins",
   servers: "Servers",
+  friends: "Friends",
   accounts: "Accounts",
   settings: "Settings",
   about: "About",
@@ -48,13 +50,14 @@ interface NavItem {
 }
 
 /**
- * The 5 primary destinations inside `<nav aria-label="Main">`.
+ * Primary destinations inside `<nav aria-label="Main">`.
  */
 export const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Play", icon: "home" },
   { id: "versions", label: "Versions", icon: "cube" },
   { id: "mods", label: "Mods", icon: "mods" },
   { id: "servers", label: "Servers", icon: "server" },
+  { id: "friends", label: "Friends", icon: "users" },
   { id: "skins", label: "Skins", icon: "shirt" },
 ];
 
@@ -67,6 +70,7 @@ interface SidebarProps {
   onNavigate: (page: PageId, section?: string) => void;
   appVersion?: string | null;
   maple?: MapleAccount;
+  socialBadgeCount?: number;
 }
 
 /**
@@ -82,6 +86,7 @@ export function Sidebar({
   onToggleCollapse,
   onNavigate,
   maple,
+  socialBadgeCount = 0,
 }: SidebarProps) {
   const subscribed = useSubscribed();
   const snap = maple?.snapshot;
@@ -137,6 +142,9 @@ export function Sidebar({
             >
               <FrontIcon name={item.icon} size={19} />
               <span>{item.label}</span>
+              {item.id === "friends" && socialBadgeCount > 0 && (
+                <span className="nav-item-badge mono">{socialBadgeCount > 99 ? "99+" : socialBadgeCount}</span>
+              )}
             </button>
           );
         })}

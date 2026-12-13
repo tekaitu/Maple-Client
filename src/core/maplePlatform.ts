@@ -330,3 +330,76 @@ export function groupCosmeticsByKind(
   }
   return Array.from(buckets.values());
 }
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
+
+export function normalizeSha256Hex(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || !SHA256_HEX_RE.test(trimmed)) return null;
+  return trimmed.toLowerCase();
+}
+
+export function isValidSha256Hex(raw: string | null | undefined): boolean {
+  return normalizeSha256Hex(raw) !== null;
+}
+
+function isTrustedMapleAssetHost(host: string, approvedCdnHosts?: readonly string[]): boolean {
+  const lower = host.trim().toLowerCase();
+  if (!lower) return false;
+  if (lower === "mapleclient.net" || lower.endsWith(".mapleclient.net")) {
+    return true;
+  }
+  if (approvedCdnHosts?.some((h) => h.trim().toLowerCase() === lower)) {
+    return true;
+  }
+  return false;
+}
+
+export function validateCosmeticAssetUrl(
+  raw: string | null | undefined,
+  approvedCdnHosts?: readonly string[],
+): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed || trimmed.length > 2048 || trimmed.includes("..")) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (!isTrustedMapleAssetHost(parsed.hostname, approvedCdnHosts)) return null;
+  return trimmed;
+}
+
+export function sanitizeCosmeticItem(
+  item: MapleCosmeticItem,
+  approvedCdnHosts?: readonly string[],
+): MapleCosmeticItem {
+  const modelFormat =
+    item.modelFormat?.trim().toLowerCase() === "bbmodel" ? "bbmodel" : null;
+  const rawModelSha = item.modelSha256?.trim() ?? "";
+  const modelSha256 = normalizeSha256Hex(rawModelSha);
+  const modelUrl =
+    rawModelSha && !modelSha256
+      ? null
+      : validateCosmeticAssetUrl(item.modelUrl, approvedCdnHosts);
+
+  const rawTextureSha = item.textureSha256?.trim() ?? "";
+  const textureSha256 = normalizeSha256Hex(rawTextureSha);
+  const textureUrl =
+    rawTextureSha && !textureSha256
+      ? null
+      : validateCosmeticAssetUrl(item.textureUrl, approvedCdnHosts);
+
+  return {
+    ...item,
+    modelFormat,
+    assetVersion: item.assetVersion?.trim() || null,
+    modelSha256,
+    modelUrl,
+    textureSha256,
+    textureUrl,
+  };
+}

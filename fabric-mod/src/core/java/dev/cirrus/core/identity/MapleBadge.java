@@ -87,6 +87,7 @@ public final class MapleBadge {
             case "server_partner":
                 return new MapleBadge("server_partner", "Server Partner", Category.PARTNER, Color.PARTNER, 70);
             case "maple_plus":
+            case "maple+":
                 return new MapleBadge("maple_plus", "Maple+", Category.SUBSCRIPTION, Color.ORANGE, 80);
             default:
                 return null;

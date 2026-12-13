@@ -15,6 +15,7 @@ import {
   SettingsIcon,
   ShirtIcon,
   UserIcon,
+  UsersIcon,
 } from "./Icons";
 import type { AppData } from "../hooks/useAppData";
 
@@ -100,6 +101,15 @@ export function CommandPalette({
         keywords: "servers multiplayer ping ip join",
         icon: <ServerIcon />,
         run: () => onNavigate("servers"),
+      },
+      {
+        id: "page-friends",
+        group: "Pages",
+        title: "Friends & Chat",
+        subtitle: "Friends list, online presence, and 1-to-1 messages",
+        keywords: "friends chat dm messages requests social online",
+        icon: <UsersIcon />,
+        run: () => onNavigate("friends"),
       },
       {
         id: "page-skins",

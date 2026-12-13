@@ -1,11 +1,17 @@
 package dev.cirrus.core.identity;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,23 +23,140 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MaplePlatformState {
     private MaplePlatformState() { }
 
+    public static String normalizeSha256Hex(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.length() != 64) return null;
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            boolean hex = (c >= '0' && c <= '9')
+                || (c >= 'a' && c <= 'f')
+                || (c >= 'A' && c <= 'F');
+            if (!hex) return null;
+        }
+        return trimmed.toLowerCase(Locale.ROOT);
+    }
+
+    public static String sha256Hex(byte[] bytes) {
+        if (bytes == null) return null;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(bytes);
+            StringBuilder sb = new StringBuilder(64);
+            for (byte b : digest) {
+                sb.append(String.format(Locale.ROOT, "%02x", b));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    public static boolean verifyAssetSha256(byte[] bytes, String expectedSha256) {
+        String expected = normalizeSha256Hex(expectedSha256);
+        String actual = sha256Hex(bytes);
+        if (expected == null || actual == null) return false;
+        return MessageDigest.isEqual(
+            actual.getBytes(StandardCharsets.US_ASCII),
+            expected.getBytes(StandardCharsets.US_ASCII)
+        );
+    }
+
+    public static String validateCosmeticAssetUrl(String raw) {
+        return validateCosmeticAssetUrl(raw, Collections.<String>emptySet());
+    }
+
+    public static String validateCosmeticAssetUrl(String raw, Set<String> approvedCdnHosts) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty() || trimmed.length() > 2048 || trimmed.contains("..")) return null;
+        for (int i = 0; i < trimmed.length(); i++) {
+            if (Character.isISOControl(trimmed.charAt(i))) return null;
+        }
+        final URI uri;
+        try {
+            uri = URI.create(trimmed);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        if (!"https".equalsIgnoreCase(uri.getScheme())) return null;
+        if (uri.getRawUserInfo() != null) return null;
+        String host = uri.getHost();
+        if (host == null || host.trim().isEmpty()) return null;
+        String lowerHost = host.trim().toLowerCase(Locale.ROOT);
+        boolean trusted = "mapleclient.net".equals(lowerHost)
+            || lowerHost.endsWith(".mapleclient.net");
+        if (!trusted && approvedCdnHosts != null) {
+            for (String allowed : approvedCdnHosts) {
+                if (allowed != null && lowerHost.equals(allowed.trim().toLowerCase(Locale.ROOT))) {
+                    trusted = true;
+                    break;
+                }
+            }
+        }
+        return trusted ? trimmed : null;
+    }
+
     public static final class Cosmetic {
         private final String id;
         private final String kind;
         private final String name;
         private final String textureUrl;
+        private final String modelFormat;
+        private final String assetVersion;
+        private final String modelUrl;
+        private final String modelSha256;
+        private final String textureSha256;
 
         public Cosmetic(String id, String kind, String name, String textureUrl) {
+            this(id, kind, name, textureUrl, null, null, null, null, null);
+        }
+
+        public Cosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256
+        ) {
             this.id = id;
             this.kind = kind;
             this.name = name;
-            this.textureUrl = textureUrl;
+            this.modelFormat = modelFormat != null && "bbmodel".equalsIgnoreCase(modelFormat.trim())
+                ? "bbmodel"
+                : null;
+            this.assetVersion = assetVersion != null && !assetVersion.trim().isEmpty()
+                ? assetVersion.trim()
+                : null;
+
+            String normModelSha = normalizeSha256Hex(modelSha256);
+            boolean hadRawModelSha = modelSha256 != null && !modelSha256.trim().isEmpty();
+            this.modelSha256 = normModelSha;
+            this.modelUrl = (hadRawModelSha && normModelSha == null)
+                ? null
+                : validateCosmeticAssetUrl(modelUrl);
+
+            String normTexSha = normalizeSha256Hex(textureSha256);
+            boolean hadRawTexSha = textureSha256 != null && !textureSha256.trim().isEmpty();
+            this.textureSha256 = normTexSha;
+            this.textureUrl = (hadRawTexSha && normTexSha == null)
+                ? null
+                : validateCosmeticAssetUrl(textureUrl);
         }
 
         public String id() { return id; }
         public String kind() { return kind; }
         public String name() { return name; }
         public String textureUrl() { return textureUrl; }
+        public String modelFormat() { return modelFormat; }
+        public String assetVersion() { return assetVersion; }
+        public String modelUrl() { return modelUrl; }
+        public String modelSha256() { return modelSha256; }
+        public String textureSha256() { return textureSha256; }
 
         public boolean matchesCategory(String categoryLabel) {
             if (categoryLabel == null || kind == null) return false;
@@ -110,6 +233,10 @@ public final class MaplePlatformState {
         private final String badge;
         private final List<MapleBadge> badges;
         private final List<Cosmetic> cosmetics;
+        private final Map<String, Boolean> features;
+        private final String tokenScope;
+        private final List<String> scopes;
+        private final String syncedAtIso;
 
         public Snapshot(
             boolean signedIn,
@@ -122,6 +249,29 @@ public final class MaplePlatformState {
             String badge,
             List<MapleBadge> badges,
             List<Cosmetic> cosmetics
+        ) {
+            this(
+                signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge, badges, cosmetics,
+                Collections.<String, Boolean>emptyMap(), null, Collections.<String>emptyList(), null
+            );
+        }
+
+        public Snapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            List<MapleBadge> badges,
+            List<Cosmetic> cosmetics,
+            Map<String, Boolean> features,
+            String tokenScope,
+            List<String> scopes,
+            String syncedAtIso
         ) {
             this.signedIn = signedIn;
             this.accountId = accountId;
@@ -137,6 +287,14 @@ public final class MaplePlatformState {
             this.cosmetics = signedIn && cosmetics != null
                 ? Collections.unmodifiableList(new ArrayList<Cosmetic>(cosmetics))
                 : Collections.<Cosmetic>emptyList();
+            this.features = signedIn && features != null
+                ? Collections.unmodifiableMap(new LinkedHashMap<String, Boolean>(features))
+                : Collections.<String, Boolean>emptyMap();
+            this.tokenScope = signedIn ? tokenScope : null;
+            this.scopes = signedIn && scopes != null
+                ? Collections.unmodifiableList(new ArrayList<String>(scopes))
+                : Collections.<String>emptyList();
+            this.syncedAtIso = signedIn ? syncedAtIso : null;
         }
 
         public boolean signedIn() { return signedIn; }
@@ -148,6 +306,13 @@ public final class MaplePlatformState {
         public String badge() { return badge; }
         public List<MapleBadge> badges() { return badges; }
         public List<Cosmetic> cosmetics() { return cosmetics; }
+        public Map<String, Boolean> features() { return features; }
+        public boolean hasFeature(String key) {
+            return signedIn && key != null && Boolean.TRUE.equals(features.get(key));
+        }
+        public String tokenScope() { return tokenScope; }
+        public List<String> scopes() { return scopes; }
+        public String syncedAtIso() { return syncedAtIso; }
 
         public boolean isMaplePlusActiveNow() {
             return isMaplePlusActiveAt(System.currentTimeMillis());

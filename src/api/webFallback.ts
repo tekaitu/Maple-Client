@@ -59,7 +59,38 @@ import type {
   InstallerOptions,
   InstallerProgress,
   InstallerOutcome,
+  SocialPlayerCard,
+  SocialRelationship,
+  FriendsListResponse,
+  FriendRequestsResponse,
+  SendFriendRequestResponse,
+  RespondFriendRequestResponse,
+  CancelFriendRequestResponse,
+  RemoveFriendResponse,
+  BlocksListResponse,
+  BlockPlayerResponse,
+  UnblockPlayerResponse,
+  PresenceHeartbeatResponse,
+  BatchPresenceResponse,
+  ConversationsListResponse,
+  OpenConversationResponse,
+  DmMessagesPage,
+  SendDmResponse,
+  MarkReadResponse,
+  SocialEventsPollResponse,
+  SocialPrivacySettings,
+  SocialReport,
+  SocialPresenceStatus,
+  SocialClientSurface,
+  FriendRequestsPolicy,
+  PresencePolicy,
+  DmPolicy,
+  SocialReportCategory,
 } from "./types";
+
+function socialDesktopRequired(): never {
+  throw new Error("Sign in with your Maple account in the desktop app to use Friends and Chat.");
+}
 import { defaultSkinForModel } from "../core/defaultSkins";
 import { rankModHitsByQuery } from "../core/mods";
 import { parseMrpackArchive } from "../core/mrpackWeb";
@@ -1786,6 +1817,67 @@ export const webFallback = {
   mapleRefreshCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+
+  mapleSocialSearchPlayers: async (_query: string, _limit?: number): Promise<SocialPlayerCard[]> =>
+    socialDesktopRequired(),
+  mapleSocialRelationship: async (_targetUuid: string): Promise<SocialRelationship> =>
+    socialDesktopRequired(),
+  mapleSocialListFriends: async (): Promise<FriendsListResponse> => socialDesktopRequired(),
+  mapleSocialListRequests: async (): Promise<FriendRequestsResponse> => socialDesktopRequired(),
+  mapleSocialSendRequest: async (_target: string): Promise<SendFriendRequestResponse> =>
+    socialDesktopRequired(),
+  mapleSocialAcceptRequest: async (_requestId: string): Promise<RespondFriendRequestResponse> =>
+    socialDesktopRequired(),
+  mapleSocialRejectRequest: async (_requestId: string): Promise<RespondFriendRequestResponse> =>
+    socialDesktopRequired(),
+  mapleSocialCancelRequest: async (_requestId: string): Promise<CancelFriendRequestResponse> =>
+    socialDesktopRequired(),
+  mapleSocialRemoveFriend: async (_targetUuid: string): Promise<RemoveFriendResponse> =>
+    socialDesktopRequired(),
+  mapleSocialListBlocks: async (): Promise<BlocksListResponse> => socialDesktopRequired(),
+  mapleSocialBlockPlayer: async (_target: string, _reason?: string | null): Promise<BlockPlayerResponse> =>
+    socialDesktopRequired(),
+  mapleSocialUnblockPlayer: async (_targetUuid: string): Promise<UnblockPlayerResponse> =>
+    socialDesktopRequired(),
+  mapleSocialPresenceHeartbeat: async (_options?: {
+    status?: SocialPresenceStatus;
+    clientSurface?: SocialClientSurface;
+    serverAddress?: string | null;
+  }): Promise<PresenceHeartbeatResponse> => socialDesktopRequired(),
+  mapleSocialBatchPresence: async (_uuids: string[]): Promise<BatchPresenceResponse> =>
+    socialDesktopRequired(),
+  mapleSocialListConversations: async (_limit?: number): Promise<ConversationsListResponse> =>
+    socialDesktopRequired(),
+  mapleSocialOpenConversation: async (_target: string): Promise<OpenConversationResponse> =>
+    socialDesktopRequired(),
+  mapleSocialFetchMessages: async (
+    _conversationId: string,
+    _options?: { before?: string | null; after?: string | null; limit?: number },
+  ): Promise<DmMessagesPage> => socialDesktopRequired(),
+  mapleSocialSendMessage: async (
+    _conversationId: string,
+    _body: string,
+    _clientNonce?: string | null,
+  ): Promise<SendDmResponse> => socialDesktopRequired(),
+  mapleSocialMarkRead: async (
+    _conversationId: string,
+    _lastReadMessageId?: string | null,
+  ): Promise<MarkReadResponse> => socialDesktopRequired(),
+  mapleSocialPollEvents: async (_afterIso?: string | null, _limit?: number): Promise<SocialEventsPollResponse> =>
+    socialDesktopRequired(),
+  mapleSocialGetPrivacy: async (): Promise<SocialPrivacySettings> => socialDesktopRequired(),
+  mapleSocialUpdatePrivacy: async (_patch: {
+    friendRequestsPolicy?: FriendRequestsPolicy;
+    presencePolicy?: PresencePolicy;
+    dmPolicy?: DmPolicy;
+  }): Promise<SocialPrivacySettings> => socialDesktopRequired(),
+  mapleSocialSubmitReport: async (_input: {
+    reportedTarget: string;
+    category: SocialReportCategory | string;
+    reason: string;
+    conversationId?: string | null;
+    messageId?: string | null;
+  }): Promise<SocialReport> => socialDesktopRequired(),
 
   validateDirectory: async (path: string): Promise<DirectoryValidation> => {
     const trimmed = path.trim();

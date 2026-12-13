@@ -10,8 +10,11 @@ import {
   isEntitlementActive,
   isEntitlementExpired,
   isMaplePlusActive,
+  isValidSha256Hex,
   normalizeMapleBadge,
   normalizeMapleBadges,
+  sanitizeCosmeticItem,
+  validateCosmeticAssetUrl,
 } from "../src/core/maplePlatform";
 import { resetAppearanceCache } from "../src/hooks/useAppearance";
 import { resetServerStatusCache } from "../src/hooks/useServerStatus";
@@ -178,6 +181,39 @@ describe("maplePlatform domain logic", () => {
     expect(grouped).toHaveLength(2);
     expect(grouped[0]!.items).toHaveLength(2);
     expect(grouped[1]!.label).toBe("Wings");
+  });
+
+  it("validates cosmetic bbmodel format, HTTPS trusted CDN URLs, and 64-hex SHA-256 integrity fail-closed", () => {
+    const goodSha = "A".repeat(64);
+    expect(isValidSha256Hex(goodSha)).toBe(true);
+    expect(isValidSha256Hex("short")).toBe(false);
+    expect(isValidSha256Hex("z".repeat(64))).toBe(false);
+
+    expect(validateCosmeticAssetUrl("https://cdn.mapleclient.net/models/cape.bbmodel")).toBe(
+      "https://cdn.mapleclient.net/models/cape.bbmodel",
+    );
+    expect(validateCosmeticAssetUrl("https://staging.mapleclient.net/api/v1/client/cosmetics/cape/model")).toBeTruthy();
+    expect(validateCosmeticAssetUrl("http://cdn.mapleclient.net/cape.bbmodel")).toBeNull();
+    expect(validateCosmeticAssetUrl("https://mapleclient.net.evil.com/cape.bbmodel")).toBeNull();
+    expect(validateCosmeticAssetUrl("https://user:pass@cdn.mapleclient.net/cape.bbmodel")).toBeNull();
+    expect(validateCosmeticAssetUrl("https://assets.example.net/cape.bbmodel", ["assets.example.net"])).toBeTruthy();
+
+    const sanitizedBad = sanitizeCosmeticItem({
+      id: "cape-1",
+      kind: "cloaks",
+      name: "Tampered Cape",
+      equipped: true,
+      modelFormat: "bbmodel",
+      assetVersion: "v2",
+      modelUrl: "https://cdn.mapleclient.net/cape.bbmodel",
+      modelSha256: "bad-checksum",
+      textureUrl: "https://evil.example/cape.png",
+      textureSha256: goodSha,
+    });
+    expect(sanitizedBad.modelSha256).toBeNull();
+    expect(sanitizedBad.modelUrl).toBeNull();
+    expect(sanitizedBad.textureUrl).toBeNull();
+    expect(sanitizedBad.textureSha256).toBe("a".repeat(64));
   });
 });
 

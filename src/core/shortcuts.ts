@@ -11,6 +11,7 @@ export const PAGE_SHORTCUTS: Array<{ key: string; page: PageId; label: string }>
   { key: "7", page: "servers", label: "Go to Servers" },
   { key: "8", page: "settings", label: "Go to Settings" },
   { key: "9", page: "about", label: "Go to About" },
+  { key: "0", page: "friends", label: "Go to Friends" },
 ];
 
 export function pageForShortcut(e: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "key">): PageId | null {

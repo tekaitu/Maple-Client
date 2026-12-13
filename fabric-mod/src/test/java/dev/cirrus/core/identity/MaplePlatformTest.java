@@ -179,4 +179,47 @@ class MaplePlatformTest {
         MaplePlatformState.clear();
         assertNull(MaplePlatformState.verifiedPlayer(remoteUuid));
     }
+
+    @Test
+    void cosmeticAssetIntegrityRejectsUntrustedUrlsAndChecksumMismatches() {
+        byte[] sampleBytes = "{\"format\":\"bbmodel\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String validSha = MaplePlatformState.sha256Hex(sampleBytes);
+        assertNotNull(validSha);
+        assertEquals(64, validSha.length());
+        assertTrue(MaplePlatformState.verifyAssetSha256(sampleBytes, validSha));
+        assertFalse(MaplePlatformState.verifyAssetSha256("tampered".getBytes(java.nio.charset.StandardCharsets.UTF_8), validSha));
+        assertFalse(MaplePlatformState.verifyAssetSha256(sampleBytes, "invalid-sha"));
+
+        MaplePlatformState.Cosmetic trusted = new MaplePlatformState.Cosmetic(
+            "cape-1",
+            "cloaks",
+            "Autumn Cape",
+            "https://cdn.mapleclient.net/textures/cape-1.png",
+            "bbmodel",
+            "v2",
+            "https://cdn.mapleclient.net/models/cape-1.bbmodel",
+            validSha.toUpperCase(),
+            validSha
+        );
+        assertEquals("bbmodel", trusted.modelFormat());
+        assertEquals("v2", trusted.assetVersion());
+        assertEquals("https://cdn.mapleclient.net/models/cape-1.bbmodel", trusted.modelUrl());
+        assertEquals(validSha, trusted.modelSha256());
+
+        MaplePlatformState.Cosmetic untrusted = new MaplePlatformState.Cosmetic(
+            "cape-bad",
+            "cloaks",
+            "Evil Cape",
+            "http://cdn.mapleclient.net/insecure.png",
+            "obj",
+            "v1",
+            "https://evil.example/cape.bbmodel",
+            "short-bad-sha",
+            null
+        );
+        assertNull(untrusted.textureUrl());
+        assertNull(untrusted.modelFormat());
+        assertNull(untrusted.modelUrl());
+        assertNull(untrusted.modelSha256());
+    }
 }

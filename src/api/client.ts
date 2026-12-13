@@ -61,6 +61,33 @@ import type {
   InstallerOptions,
   InstallerProgress,
   InstallerOutcome,
+  SocialPlayerCard,
+  SocialRelationship,
+  FriendsListResponse,
+  FriendRequestsResponse,
+  SendFriendRequestResponse,
+  RespondFriendRequestResponse,
+  CancelFriendRequestResponse,
+  RemoveFriendResponse,
+  BlocksListResponse,
+  BlockPlayerResponse,
+  UnblockPlayerResponse,
+  PresenceHeartbeatResponse,
+  BatchPresenceResponse,
+  ConversationsListResponse,
+  OpenConversationResponse,
+  DmMessagesPage,
+  SendDmResponse,
+  MarkReadResponse,
+  SocialEventsPollResponse,
+  SocialPrivacySettings,
+  SocialReport,
+  SocialPresenceStatus,
+  SocialClientSurface,
+  FriendRequestsPolicy,
+  PresencePolicy,
+  DmPolicy,
+  SocialReportCategory,
 } from "./types";
 
 export function errorMessage(e: unknown): string {
@@ -512,6 +539,165 @@ export const api = {
     ),
   mapleSyncSettings: () =>
     call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
+
+  mapleSocialSearchPlayers: (query: string, limit?: number) =>
+    call<SocialPlayerCard[]>(
+      "maple_social_search_players",
+      { query, limit: limit ?? null },
+      () => webFallback.mapleSocialSearchPlayers(query, limit),
+    ),
+  mapleSocialRelationship: (targetUuid: string) =>
+    call<SocialRelationship>(
+      "maple_social_relationship",
+      { targetUuid },
+      () => webFallback.mapleSocialRelationship(targetUuid),
+    ),
+  mapleSocialListFriends: () =>
+    call<FriendsListResponse>("maple_social_list_friends", undefined, webFallback.mapleSocialListFriends),
+  mapleSocialListRequests: () =>
+    call<FriendRequestsResponse>("maple_social_list_requests", undefined, webFallback.mapleSocialListRequests),
+  mapleSocialSendRequest: (target: string) =>
+    call<SendFriendRequestResponse>(
+      "maple_social_send_request",
+      { target },
+      () => webFallback.mapleSocialSendRequest(target),
+    ),
+  mapleSocialAcceptRequest: (requestId: string) =>
+    call<RespondFriendRequestResponse>(
+      "maple_social_accept_request",
+      { requestId },
+      () => webFallback.mapleSocialAcceptRequest(requestId),
+    ),
+  mapleSocialRejectRequest: (requestId: string) =>
+    call<RespondFriendRequestResponse>(
+      "maple_social_reject_request",
+      { requestId },
+      () => webFallback.mapleSocialRejectRequest(requestId),
+    ),
+  mapleSocialCancelRequest: (requestId: string) =>
+    call<CancelFriendRequestResponse>(
+      "maple_social_cancel_request",
+      { requestId },
+      () => webFallback.mapleSocialCancelRequest(requestId),
+    ),
+  mapleSocialRemoveFriend: (targetUuid: string) =>
+    call<RemoveFriendResponse>(
+      "maple_social_remove_friend",
+      { targetUuid },
+      () => webFallback.mapleSocialRemoveFriend(targetUuid),
+    ),
+  mapleSocialListBlocks: () =>
+    call<BlocksListResponse>("maple_social_list_blocks", undefined, webFallback.mapleSocialListBlocks),
+  mapleSocialBlockPlayer: (target: string, reason?: string | null) =>
+    call<BlockPlayerResponse>(
+      "maple_social_block_player",
+      { target, reason: reason ?? null },
+      () => webFallback.mapleSocialBlockPlayer(target, reason),
+    ),
+  mapleSocialUnblockPlayer: (targetUuid: string) =>
+    call<UnblockPlayerResponse>(
+      "maple_social_unblock_player",
+      { targetUuid },
+      () => webFallback.mapleSocialUnblockPlayer(targetUuid),
+    ),
+  mapleSocialPresenceHeartbeat: (options?: {
+    status?: SocialPresenceStatus;
+    clientSurface?: SocialClientSurface;
+    serverAddress?: string | null;
+  }) =>
+    call<PresenceHeartbeatResponse>(
+      "maple_social_presence_heartbeat",
+      {
+        status: options?.status ?? null,
+        clientSurface: options?.clientSurface ?? null,
+        serverAddress: options?.serverAddress ?? null,
+      },
+      () => webFallback.mapleSocialPresenceHeartbeat(options),
+    ),
+  mapleSocialBatchPresence: (uuids: string[]) =>
+    call<BatchPresenceResponse>(
+      "maple_social_batch_presence",
+      { uuids },
+      () => webFallback.mapleSocialBatchPresence(uuids),
+    ),
+  mapleSocialListConversations: (limit?: number) =>
+    call<ConversationsListResponse>(
+      "maple_social_list_conversations",
+      { limit: limit ?? null },
+      () => webFallback.mapleSocialListConversations(limit),
+    ),
+  mapleSocialOpenConversation: (target: string) =>
+    call<OpenConversationResponse>(
+      "maple_social_open_conversation",
+      { target },
+      () => webFallback.mapleSocialOpenConversation(target),
+    ),
+  mapleSocialFetchMessages: (
+    conversationId: string,
+    options?: { before?: string | null; after?: string | null; limit?: number },
+  ) =>
+    call<DmMessagesPage>(
+      "maple_social_fetch_messages",
+      {
+        conversationId,
+        before: options?.before ?? null,
+        after: options?.after ?? null,
+        limit: options?.limit ?? null,
+      },
+      () => webFallback.mapleSocialFetchMessages(conversationId, options),
+    ),
+  mapleSocialSendMessage: (conversationId: string, body: string, clientNonce?: string | null) =>
+    call<SendDmResponse>(
+      "maple_social_send_message",
+      { conversationId, body, clientNonce: clientNonce ?? null },
+      () => webFallback.mapleSocialSendMessage(conversationId, body, clientNonce),
+    ),
+  mapleSocialMarkRead: (conversationId: string, lastReadMessageId?: string | null) =>
+    call<MarkReadResponse>(
+      "maple_social_mark_read",
+      { conversationId, lastReadMessageId: lastReadMessageId ?? null },
+      () => webFallback.mapleSocialMarkRead(conversationId, lastReadMessageId),
+    ),
+  mapleSocialPollEvents: (afterIso?: string | null, limit?: number) =>
+    call<SocialEventsPollResponse>(
+      "maple_social_poll_events",
+      { afterIso: afterIso ?? null, limit: limit ?? null },
+      () => webFallback.mapleSocialPollEvents(afterIso, limit),
+    ),
+  mapleSocialGetPrivacy: () =>
+    call<SocialPrivacySettings>("maple_social_get_privacy", undefined, webFallback.mapleSocialGetPrivacy),
+  mapleSocialUpdatePrivacy: (patch: {
+    friendRequestsPolicy?: FriendRequestsPolicy;
+    presencePolicy?: PresencePolicy;
+    dmPolicy?: DmPolicy;
+  }) =>
+    call<SocialPrivacySettings>(
+      "maple_social_update_privacy",
+      {
+        friendRequestsPolicy: patch.friendRequestsPolicy ?? null,
+        presencePolicy: patch.presencePolicy ?? null,
+        dmPolicy: patch.dmPolicy ?? null,
+      },
+      () => webFallback.mapleSocialUpdatePrivacy(patch),
+    ),
+  mapleSocialSubmitReport: (input: {
+    reportedTarget: string;
+    category: SocialReportCategory | string;
+    reason: string;
+    conversationId?: string | null;
+    messageId?: string | null;
+  }) =>
+    call<SocialReport>(
+      "maple_social_submit_report",
+      {
+        reportedTarget: input.reportedTarget,
+        category: input.category,
+        reason: input.reason,
+        conversationId: input.conversationId ?? null,
+        messageId: input.messageId ?? null,
+      },
+      () => webFallback.mapleSocialSubmitReport(input),
+    ),
 
   validateDirectory: (path: string) =>
     call<DirectoryValidation>("validate_directory", { path }, () => webFallback.validateDirectory(path)),

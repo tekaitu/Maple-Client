@@ -21,6 +21,7 @@ import { AccountsPage } from "./pages/Accounts";
 import { ModsPage } from "./pages/Mods";
 import { SkinsPage } from "./pages/Skins";
 import { ServersPage } from "./pages/Servers";
+import { FriendsPage } from "./pages/Friends";
 import { VersionsPage } from "./pages/Versions";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { SettingsPage } from "./pages/Settings";
@@ -32,6 +33,7 @@ import { Toasts } from "./components/Toasts";
 import { requiredJava } from "./core/instances";
 import { writeRecent } from "./core/recent";
 import { usePlayAs } from "./hooks/usePlayAs";
+import { useSocial } from "./hooks/useSocial";
 
 const COMPACT_KEY = "maple.sidebarCompact";
 
@@ -253,6 +255,13 @@ export default function App() {
     serverAddress: launched?.serverAddress ?? null,
   });
 
+  const social = useSocial({
+    mapleSnapshot: data.maple.snapshot,
+    activeOnFriendsPage: page === "friends",
+    gameRunning: runPhase === "running",
+    serverAddress: launched?.serverAddress ?? null,
+  });
+
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
 
   return (
@@ -267,6 +276,7 @@ export default function App() {
           onNavigate={navigate}
           appVersion={appVersion}
           maple={data.maple}
+          socialBadgeCount={social.attentionCount}
         />
 
         <section className="workspace">
@@ -288,6 +298,9 @@ export default function App() {
                 {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
                 {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
                 {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                {page === "friends" && (
+                  <FriendsPage social={social} maple={data.maple} onNavigate={navigate} />
+                )}
                 {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
                 {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
                 {page === "diagnostics" && <DiagnosticsPage data={data} />}

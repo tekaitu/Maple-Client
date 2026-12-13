@@ -670,7 +670,35 @@ export interface MapleCosmeticItem {
   cosmeticName?: string | null;
   equipped: boolean;
   textureUrl: string | null;
+  modelFormat?: string | null;
+  assetVersion?: string | null;
+  modelUrl?: string | null;
+  modelSha256?: string | null;
+  textureSha256?: string | null;
   grantedAtIso?: string | null;
+}
+
+export interface ModBootstrapPayload {
+  minecraftUuid: string;
+  username: string | null;
+  mapleVerified: boolean;
+  tokenScope?: string | null;
+  scopes: string[];
+  maplePlus: boolean | { active: boolean; expiresAtIso?: string | null };
+  maplePlusExpiresAt?: string | null;
+  badge?: string | null;
+  role?: string | null;
+  badges: MapleBackendBadge[];
+  equippedCosmetics: MapleCosmeticItem[];
+  features: Record<string, boolean> | string[];
+  syncedAtIso: string | null;
+}
+
+export interface MapleErrorEnvelope {
+  error: string;
+  code?: string;
+  status?: number;
+  retryAfterSeconds?: number;
 }
 
 export interface MapleShardTransaction {
@@ -800,4 +828,314 @@ export interface InstallerOutcome {
   desktopShortcut: boolean;
   startMenuShortcut: boolean;
 }
+
+export type SocialPresenceStatus = "online" | "away" | "offline";
+export type SocialClientSurface = "launcher" | "mod" | "web";
+export type FriendRequestsPolicy = "everyone" | "nobody";
+export type PresencePolicy = "friends" | "nobody";
+export type DmPolicy = "friends" | "everyone" | "nobody";
+export type SocialReportCategory = "harassment" | "spam" | "scam" | "impersonation" | "other";
+
+export interface SocialPlayerBadge {
+  id: string;
+  name: string;
+  label?: string | null;
+  category: string;
+  colorHex: string;
+  colorToken: string;
+  iconKey: string;
+  iconAssetUrl?: string | null;
+  iconUrl?: string | null;
+  previewImageUrl?: string | null;
+  previewUrl?: string | null;
+  associationType?: string | null;
+  eventName?: string | null;
+  associatedPartnerId?: string | null;
+  partnerId?: string | null;
+  priority: number;
+  source?: string | null;
+  equipped: boolean;
+  expiresAtIso?: string | null;
+}
+
+export interface SocialPrimaryRole {
+  id: string;
+  slug: string;
+  name: string;
+  iconColorHex: string;
+  iconColorName: string;
+  iconAssetPath?: string | null;
+  iconAssetUrl?: string | null;
+  displayOrder: number;
+  isStaffRole: boolean;
+  staffPanelRole?: string | null;
+  description?: string | null;
+}
+
+export interface SocialMapleIcon {
+  permanent: boolean;
+  unequippable: boolean;
+  colorHex: string;
+  colorName: string;
+  iconAssetPath?: string | null;
+  iconAssetUrl?: string | null;
+  source: string;
+  roleId?: string | null;
+  roleName?: string | null;
+}
+
+export interface SocialPlayerCard {
+  minecraftUuid: string;
+  username: string;
+  skinUrl?: string | null;
+  skinVariant: string;
+  mapleVerified: boolean;
+  rank?: string | null;
+  primaryRole: SocialPrimaryRole;
+  mapleIcon: SocialMapleIcon;
+  maplePlusActive: boolean;
+  equippedBadgeId?: string | null;
+  equippedBadge?: SocialPlayerBadge | null;
+}
+
+export interface SocialPresence {
+  minecraftUuid: string;
+  status: SocialPresenceStatus | string;
+  clientSurface?: SocialClientSurface | string | null;
+  serverAddress?: string | null;
+  lastSeenAtIso?: string | null;
+  expiresAtIso?: string | null;
+  hidden: boolean;
+}
+
+export interface SocialPrivacySettings {
+  minecraftUuid: string;
+  friendRequestsPolicy: FriendRequestsPolicy | string;
+  presencePolicy: PresencePolicy | string;
+  dmPolicy: DmPolicy | string;
+  updatedAtIso?: string | null;
+}
+
+export interface SocialRelationship {
+  targetUuid: string;
+  status:
+    | "self"
+    | "none"
+    | "friends"
+    | "incoming_request"
+    | "outgoing_request"
+    | "blocked_by_viewer"
+    | "blocked_by_target"
+    | string;
+  requestId?: string | null;
+  canSendFriendRequest: boolean;
+  canSendDirectMessage: boolean;
+}
+
+export interface SocialFriend {
+  friendshipId: string;
+  sinceIso: string;
+  player: SocialPlayerCard;
+  presence: SocialPresence;
+}
+
+export interface SocialFriendRequest {
+  id: string;
+  direction: "incoming" | "outgoing" | string;
+  status: "pending" | "accepted" | "rejected" | "cancelled" | string;
+  senderUuid: string;
+  recipientUuid: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  respondedAtIso?: string | null;
+  player: SocialPlayerCard;
+}
+
+export interface SocialBlockEntry {
+  blockedUuid: string;
+  reason?: string | null;
+  createdAtIso: string;
+  player?: SocialPlayerCard | null;
+}
+
+export interface DmConversation {
+  id: string;
+  peerUuid: string;
+  peer: SocialPlayerCard;
+  peerPresence: SocialPresence;
+  lastMessageId?: string | null;
+  lastMessagePreview?: string | null;
+  lastMessageAtIso?: string | null;
+  unreadCount: number;
+  lastReadMessageId?: string | null;
+  lastReadAtIso?: string | null;
+  canSendDirectMessage: boolean;
+  dmDisabledReason?: string | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface DmMessage {
+  id: string;
+  conversationId: string;
+  senderUuid: string;
+  recipientUuid: string;
+  body: string;
+  clientNonce?: string | null;
+  createdAtIso: string;
+  editedAtIso?: string | null;
+  deletedAtIso?: string | null;
+}
+
+export interface DmMessagesPage {
+  ok: boolean;
+  conversationId: string;
+  messages: DmMessage[];
+  hasMore: boolean;
+  prevCursor?: string | null;
+  nextCursor?: string | null;
+}
+
+export type SocialEvent =
+  | {
+      type: "dm_message";
+      occurredAtIso: string;
+      conversationId: string;
+      message: DmMessage;
+    }
+  | {
+      type: "friend_request";
+      occurredAtIso: string;
+      requestId: string;
+      status: string;
+      senderUuid: string;
+      recipientUuid: string;
+    }
+  | {
+      type: "friendship_created";
+      occurredAtIso: string;
+      friendshipId: string;
+      friendUuid: string;
+    }
+  | {
+      type: "presence_update";
+      occurredAtIso: string;
+      presence: SocialPresence;
+    };
+
+export interface SocialEventsPollResponse {
+  ok: boolean;
+  afterIso?: string | null;
+  cursorIso: string;
+  serverTimeIso: string;
+  hasMore: boolean;
+  events: SocialEvent[];
+}
+
+export interface SocialReport {
+  id: string;
+  reporterUuid: string;
+  reporterUsername?: string | null;
+  reportedUuid: string;
+  reportedUsername?: string | null;
+  category: string;
+  reason: string;
+  conversationId?: string | null;
+  messageId?: string | null;
+  messageExcerpt?: string | null;
+  status: string;
+  reviewedByUserId?: string | null;
+  reviewNote?: string | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+  resolvedAtIso?: string | null;
+}
+
+export interface FriendsListResponse {
+  friends: SocialFriend[];
+  count: number;
+}
+
+export interface FriendRequestsResponse {
+  incoming: SocialFriendRequest[];
+  outgoing: SocialFriendRequest[];
+}
+
+export interface SendFriendRequestResponse {
+  ok: boolean;
+  action: "created" | "auto_accepted" | "already_pending" | string;
+  request: SocialFriendRequest;
+  friendship?: SocialFriend | null;
+}
+
+export interface RespondFriendRequestResponse {
+  ok: boolean;
+  action: "accepted" | "rejected" | string;
+  requestId: string;
+  friendship?: SocialFriend | null;
+}
+
+export interface CancelFriendRequestResponse {
+  ok: boolean;
+  cancelled: boolean;
+  requestId: string;
+}
+
+export interface RemoveFriendResponse {
+  ok: boolean;
+  removed: boolean;
+  targetUuid: string;
+}
+
+export interface BlocksListResponse {
+  blocks: SocialBlockEntry[];
+  count: number;
+}
+
+export interface BlockPlayerResponse {
+  ok: boolean;
+  blockedUuid: string;
+  createdAtIso: string;
+}
+
+export interface UnblockPlayerResponse {
+  ok: boolean;
+  unblocked: boolean;
+  targetUuid: string;
+}
+
+export interface PresenceHeartbeatResponse {
+  ok: boolean;
+  presence: SocialPresence;
+}
+
+export interface BatchPresenceResponse {
+  presences: Record<string, SocialPresence>;
+  items: SocialPresence[];
+}
+
+export interface ConversationsListResponse {
+  conversations: DmConversation[];
+}
+
+export interface OpenConversationResponse {
+  ok: boolean;
+  created: boolean;
+  conversation: DmConversation;
+}
+
+export interface SendDmResponse {
+  ok: boolean;
+  deduplicated: boolean;
+  message: DmMessage;
+}
+
+export interface MarkReadResponse {
+  ok: boolean;
+  conversationId: string;
+  lastReadMessageId?: string | null;
+  lastReadAtIso?: string | null;
+  unreadCount: number;
+}
+
 
