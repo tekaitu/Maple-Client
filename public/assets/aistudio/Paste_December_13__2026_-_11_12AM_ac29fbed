@@ -1,0 +1,566 @@
+Initialized native services in: /home/runner/.gradle/native
+Initialized jansi services in: /home/runner/.gradle/native
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=cab3dd7a-9461-4d69-b534-ec61344d4e81,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 1.048 secs.
+The client will now receive all logging from the daemon (pid: 2793). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-2793.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Starting Build
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Using cached Minecraft jars
+:Extracting server jar from bootstrap
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Refreshing outputs for mapped jar, as net.fabricmc.loom.configuration.providers.minecraft.MinecraftJar$Common@62007716 does not exist
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+:remapping 46 mods from modImplementation (java-api)
+Applying mod processor extension: MixinRemap
+
+Cannot remap modifiers because it does not exist in any of the targets [] or their parents.
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#196,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#197,Execution worker Thread 2,5,main]) started.
+:compileJava (Thread[#196,Execution worker,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#196,Execution worker,5,main]) started.
+:processResources (Thread[#196,Execution worker,5,main]) started.
+
+> Task :processResources
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Task ':processResources' is not up-to-date because:
+  No history is available.
+Resolve mutations for :classes (Thread[#196,Execution worker,5,main]) started.
+:classes (Thread[#196,Execution worker,5,main]) started.
+
+> Task :classes
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#196,Execution worker,5,main]) started.
+:compileClientJava (Thread[#196,Execution worker,5,main]) started.
+
+> Task :compileClientJava
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Task ':compileClientJava' is not up-to-date because:
+  No history is available.
+The input changes require a full rebuild for incremental task ':compileClientJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain '/usr/lib/jvm/temurin-21-jdk-amd64'.
+Compiling with JDK Java compiler API.
+Class dependency analysis for incremental compilation took 0.105 secs.
+Created classpath snapshot for incremental compilation in 0.407 secs.
+Resolve mutations for :processClientResources (Thread[#195,included builds,5,main]) started.
+:processClientResources (Thread[#195,included builds,5,main]) started.
+
+> Task :processClientResources
+Caching disabled for task ':processClientResources' because:
+  Build cache is disabled
+  Not worth caching
+Task ':processClientResources' is not up-to-date because:
+  No history is available.
+Resolve mutations for :jar (Thread[#196,Execution worker,5,main]) started.
+:jar (Thread[#195,included builds,5,main]) started.
+
+> Task :jar
+Caching disabled for task ':jar' because:
+  Build cache is disabled
+  Not worth caching
+Task ':jar' is not up-to-date because:
+  No history is available.
+file or directory '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/main', not found
+Resolve mutations for :sourcesJar (Thread[#196,Execution worker,5,main]) started.
+:sourcesJar (Thread[#196,Execution worker,5,main]) started.
+
+> Task :sourcesJar
+Caching disabled for task ':sourcesJar' because:
+  Build cache is disabled
+  Not worth caching
+Task ':sourcesJar' is not up-to-date because:
+  No history is available.
+file or directory '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/src/main/java', not found
+Resolve mutations for :clientClasses (Thread[#195,included builds,5,main]) started.
+:clientClasses (Thread[#198,Execution worker Thread 3,5,main]) started.
+
+> Task :clientClasses
+Skipping task ':clientClasses' as it has no actions.
+Resolve mutations for :compileTestJava (Thread[#198,Execution worker Thread 3,5,main]) started.
+:compileTestJava (Thread[#198,Execution worker Thread 3,5,main]) started.
+
+> Task :compileTestJava
+Caching disabled for task ':compileTestJava' because:
+  Build cache is disabled
+Task ':compileTestJava' is not up-to-date because:
+  No history is available.
+The input changes require a full rebuild for incremental task ':compileTestJava'.
+Compilation mode: in-process compilation
+Full recompilation is required because no incremental change information is available. This is usually caused by clean builds or changing compiler arguments.
+Compiling with toolchain '/usr/lib/jvm/temurin-21-jdk-amd64'.
+Compiling with JDK Java compiler API.
+Class dependency analysis for incremental compilation took 0.019 secs.
+Created classpath snapshot for incremental compilation in 0.051 secs.
+Resolve mutations for :processTestResources (Thread[#198,Execution worker Thread 3,5,main]) started.
+:processTestResources (Thread[#198,Execution worker Thread 3,5,main]) started.
+
+> Task :processTestResources NO-SOURCE
+Skipping task ':processTestResources' as it has no source files and no previous output files.
+Resolve mutations for :testClasses (Thread[#198,Execution worker Thread 3,5,main]) started.
+:testClasses (Thread[#198,Execution worker Thread 3,5,main]) started.
+
+> Task :testClasses
+Skipping task ':testClasses' as it has no actions.
+Resolve mutations for :test (Thread[#198,Execution worker Thread 3,5,main]) started.
+:test (Thread[#198,Execution worker Thread 3,5,main]) started.
+Gradle Test Executor 1 started executing tests.
+
+> Task :test
+Custom actions are attached to task ':test'.
+Caching disabled for task ':test' because:
+  Build cache is disabled
+Task ':test' is not up-to-date because:
+  No history is available.
+Starting process 'Gradle Test Executor 1'. Working directory: /home/runner/work/Maple-Client/Maple-Client/fabric-mod Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java -Dfabric.classPathGroups=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/client:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/client::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-common/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-common-1.0.39+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-client/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-client-1.0.39+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-common/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-common-2.4.7+6b42a6003e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-client/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-client-2.4.7+6b42a6003e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-common/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-common-1.8.48+eed0806f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-client/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-client-1.8.48+eed0806f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-common/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-common-23.5.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-client/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-client-23.5.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-common/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-common-4.1.1+3b89ecf63e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-client/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-client-4.1.1+3b89ecf63e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-common/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-common-2.0.3+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-client/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-client-2.0.3+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-common/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-common-11.6.0+67f17bb43e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-client/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-client-11.6.0+67f17bb43e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-common/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-common-4.2.36+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-client/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-client-4.2.36+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-common/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-common-2.6.15+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-client/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-client-2.6.15+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-common/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-common-6.1.12+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-client/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-client-6.1.12+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-common/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-common-5.1.6+6b6d71a53e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-client/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-client-5.1.6+6b6d71a53e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-common/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-common-21.1.40+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-client/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-client-21.1.40+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-common/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-common-4.2.12+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-client/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-client-4.2.12+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-common/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-common-8.2.4+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-client/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-client-8.2.4+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-common/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-common-6.2.6+1718722b3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-client/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-client-6.2.6+1718722b3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-common/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-common-3.1.43+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-client/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-client-3.1.43+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-common/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-common-1.0.10+78c8b4663e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-client/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-client-1.0.10+78c8b4663e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-common/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-common-1.3.162+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-client/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-client-1.3.162+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-common/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-common-1.3.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-client/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-client-1.3.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-common/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-common-6.0.25+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-client/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-client-6.0.25+4fc5413f3e.jar -Dorg.gradle.internal.worker.tmpdir=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/tmp/test/work @/home/runner/.gradle/.tmp/gradle-worker-classpath15841906663359210056txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -ea worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Test Executor 1'
+Successfully started process 'Gradle Test Executor 1'
+
+DashboardParserTest > repositoryPrefersAValidCacheAndIgnoresACorruptOne(Path) STANDARD_OUT
+    [09:54:18] [Test worker/WARN]: Ignoring unusable dashboard cache: dashboard is not valid JSON
+
+MaplePlatformTest > ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights() FAILED
+    org.opentest4j.AssertionFailedError: expected: <REGULAR> but was: <ADMIN>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights(MaplePlatformTest.java:268)
+
+MaplePlatformTest > rankOnlyEntriesAreExcludedFromEquippedPostNameBadge() FAILED
+    org.opentest4j.AssertionFailedError: expected: <ADMIN> but was: <REGULAR>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.rankOnlyEntriesAreExcludedFromEquippedPostNameBadge(MaplePlatformTest.java:303)
+
+Gradle Test Executor 1 finished executing tests.
+
+> Task :test FAILED
+
+239 tests completed, 2 failed
+Generating HTML test report...
+Finished generating test html results (0.058 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test
+Finished generating test XML results (0.007 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/test-results/test
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797155639678.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 24s
+7 actionable tasks: 7 executed
+Gradle test/build failed (attempt 1/3); retrying in 10s...
+Initialized native services in: /home/runner/.gradle/native
+Initialized jansi services in: /home/runner/.gradle/native
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=5eecf86b-2e7a-48f8-a39a-ef852f907b18,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.562 secs.
+The client will now receive all logging from the daemon (pid: 3099). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-3099.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Starting Build
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Using cached Minecraft jars
+:Extracting server jar from bootstrap
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#159,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#158,included builds,5,main]) started.
+:compileJava (Thread[#158,included builds,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#158,included builds,5,main]) started.
+:processResources (Thread[#158,included builds,5,main]) started.
+
+> Task :processResources UP-TO-DATE
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processResources' as it is up-to-date.
+Resolve mutations for :classes (Thread[#159,Execution worker,5,main]) started.
+:classes (Thread[#159,Execution worker,5,main]) started.
+
+> Task :classes UP-TO-DATE
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#161,Execution worker Thread 3,5,main]) started.
+:compileClientJava (Thread[#161,Execution worker Thread 3,5,main]) started.
+
+> Task :compileClientJava UP-TO-DATE
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Skipping task ':compileClientJava' as it is up-to-date.
+Resolve mutations for :processClientResources (Thread[#158,included builds,5,main]) started.
+:processClientResources (Thread[#160,Execution worker Thread 2,5,main]) started.
+
+> Task :processClientResources UP-TO-DATE
+Caching disabled for task ':processClientResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processClientResources' as it is up-to-date.
+Resolve mutations for :jar (Thread[#160,Execution worker Thread 2,5,main]) started.
+:jar (Thread[#160,Execution worker Thread 2,5,main]) started.
+
+> Task :jar UP-TO-DATE
+Caching disabled for task ':jar' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':jar' as it is up-to-date.
+Resolve mutations for :sourcesJar (Thread[#158,included builds,5,main]) started.
+:sourcesJar (Thread[#160,Execution worker Thread 2,5,main]) started.
+
+> Task :sourcesJar UP-TO-DATE
+Caching disabled for task ':sourcesJar' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':sourcesJar' as it is up-to-date.
+Resolve mutations for :clientClasses (Thread[#158,included builds,5,main]) started.
+:clientClasses (Thread[#158,included builds,5,main]) started.
+
+> Task :clientClasses UP-TO-DATE
+Skipping task ':clientClasses' as it has no actions.
+Resolve mutations for :compileTestJava (Thread[#160,Execution worker Thread 2,5,main]) started.
+:compileTestJava (Thread[#158,included builds,5,main]) started.
+
+> Task :compileTestJava UP-TO-DATE
+Caching disabled for task ':compileTestJava' because:
+  Build cache is disabled
+Skipping task ':compileTestJava' as it is up-to-date.
+Resolve mutations for :processTestResources (Thread[#160,Execution worker Thread 2,5,main]) started.
+:processTestResources (Thread[#160,Execution worker Thread 2,5,main]) started.
+
+> Task :processTestResources NO-SOURCE
+Skipping task ':processTestResources' as it has no source files and no previous output files.
+Resolve mutations for :testClasses (Thread[#158,included builds,5,main]) started.
+:testClasses (Thread[#159,Execution worker,5,main]) started.
+
+> Task :testClasses UP-TO-DATE
+Skipping task ':testClasses' as it has no actions.
+Resolve mutations for :test (Thread[#159,Execution worker,5,main]) started.
+:test (Thread[#159,Execution worker,5,main]) started.
+Gradle Test Executor 1 started executing tests.
+
+> Task :test
+Custom actions are attached to task ':test'.
+Caching disabled for task ':test' because:
+  Build cache is disabled
+Task ':test' is not up-to-date because:
+  Task has failed previously.
+Starting process 'Gradle Test Executor 1'. Working directory: /home/runner/work/Maple-Client/Maple-Client/fabric-mod Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java -Dfabric.classPathGroups=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/client:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/client::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-common/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-common-1.0.39+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-client/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-client-1.0.39+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-common/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-common-2.4.7+6b42a6003e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-client/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-client-2.4.7+6b42a6003e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-common/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-common-1.8.48+eed0806f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-client/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-client-1.8.48+eed0806f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-common/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-common-23.5.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-client/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-client-23.5.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-common/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-common-4.1.1+3b89ecf63e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-client/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-client-4.1.1+3b89ecf63e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-common/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-common-2.0.3+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-client/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-client-2.0.3+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-common/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-common-11.6.0+67f17bb43e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-client/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-client-11.6.0+67f17bb43e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-common/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-common-4.2.36+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-client/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-client-4.2.36+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-common/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-common-2.6.15+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-client/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-client-2.6.15+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-common/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-common-6.1.12+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-client/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-client-6.1.12+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-common/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-common-5.1.6+6b6d71a53e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-client/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-client-5.1.6+6b6d71a53e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-common/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-common-21.1.40+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-client/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-client-21.1.40+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-common/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-common-4.2.12+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-client/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-client-4.2.12+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-common/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-common-8.2.4+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-client/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-client-8.2.4+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-common/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-common-6.2.6+1718722b3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-client/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-client-6.2.6+1718722b3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-common/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-common-3.1.43+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-client/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-client-3.1.43+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-common/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-common-1.0.10+78c8b4663e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-client/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-client-1.0.10+78c8b4663e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-common/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-common-1.3.162+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-client/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-client-1.3.162+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-common/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-common-1.3.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-client/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-client-1.3.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-common/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-common-6.0.25+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-client/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-client-6.0.25+4fc5413f3e.jar -Dorg.gradle.internal.worker.tmpdir=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/tmp/test/work @/home/runner/.gradle/.tmp/gradle-worker-classpath17204915747793118670txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -ea worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Test Executor 1'
+Successfully started process 'Gradle Test Executor 1'
+
+MaplePlatformTest > ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights() FAILED
+    org.opentest4j.AssertionFailedError: expected: <REGULAR> but was: <ADMIN>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights(MaplePlatformTest.java:268)
+
+MaplePlatformTest > rankOnlyEntriesAreExcludedFromEquippedPostNameBadge() FAILED
+    org.opentest4j.AssertionFailedError: expected: <ADMIN> but was: <REGULAR>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.rankOnlyEntriesAreExcludedFromEquippedPostNameBadge(MaplePlatformTest.java:303)
+
+DashboardParserTest > repositoryPrefersAValidCacheAndIgnoresACorruptOne(Path) STANDARD_OUT
+    [09:54:37] [Test worker/WARN]: Ignoring unusable dashboard cache: dashboard is not valid JSON
+
+Gradle Test Executor 1 finished executing tests.
+
+> Task :test FAILED
+
+239 tests completed, 2 failed
+Generating HTML test report...
+Finished generating test html results (0.06 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test
+Finished generating test XML results (0.01 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/test-results/test
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797155672660.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 8s
+7 actionable tasks: 1 executed, 6 up-to-date
+Gradle test/build failed (attempt 2/3); retrying in 10s...
+Initialized native services in: /home/runner/.gradle/native
+Initialized jansi services in: /home/runner/.gradle/native
+The current JVM process isn't compatible with build requirement. At least one daemon option is different.
+Wanted: DaemonRequestContext{jvmCriteria=/usr/lib/jvm/temurin-21-jdk-amd64 (no Daemon JVM specified, using current Java home), daemonOpts=[-Xmx2G, -Dfile.encoding=UTF-8, -Duser.country, -Duser.language=en, -Duser.variant], applyInstrumentationAgent=true, nativeServicesMode=ENABLED, priority=NORMAL}
+Actual: DefaultDaemonContext[uid=e2377b32-1129-416a-81f3-cdc73dcea7f7,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=null,pid=0,idleTimeout=0,priority=NORMAL,applyInstrumentationAgent=false,nativeServicesMode=ENABLED,daemonOpts=-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Starting process 'Gradle build daemon'. Working directory: /home/runner/.gradle/daemon/9.8.2 Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED -Xmx2G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/gradle-daemon-main-9.8.2.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/agents/gradle-instrumentation-agent-9.8.2.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.2
+Successfully started process 'Gradle build daemon'
+An attempt to start the daemon took 0.538 secs.
+The client will now receive all logging from the daemon (pid: 3360). The daemon log file: /home/runner/.gradle/daemon/9.8.2/daemon-3360.out.log
+Daemon will be stopped at the end of the build 
+Using 4 worker leases.
+Operational build model parameters: {cachingModelBuilding=false, configurationCache=false, configurationCacheDisabledReason=null, configurationCacheParallelLoad=false, configurationCacheParallelStore=false, configureOnDemand=false, invalidateCoupledProjects=false, isolatedProjects=false, isolatedProjectsDiagnostics=false, isolatedProjectsDangerouslyIgnoreProblems=false, modelAsProjectDependency=false, modelBuilding=false, parallelModelBuilding=false, parallelProjectConfiguration=false, parallelProjectExecution=true, vintage=true}
+Received JVM installation metadata from '/usr/lib/jvm/temurin-21-jdk-amd64': {JAVA_HOME=/usr/lib/jvm/temurin-21-jdk-amd64, JAVA_VERSION=21.0.13.1, JAVA_VENDOR=Eclipse Adoptium, RUNTIME_NAME=OpenJDK Runtime Environment, RUNTIME_VERSION=21.0.13.1+2-LTS, VM_NAME=OpenJDK 64-Bit Server VM, VM_VERSION=21.0.13.1+2-LTS, VM_VENDOR=Eclipse Adoptium, OS_ARCH=amd64}
+Watching the file system is configured to be enabled if available
+Now considering [/home/runner/work/Maple-Client/Maple-Client/fabric-mod] as hierarchies to watch
+File system watching is active
+Starting Build
+Settings evaluated using settings file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/settings.gradle'.
+Projects loaded. Root project using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Included projects: [root project 'maple-client-fabric']
+
+> Configure project :
+Evaluating root project 'maple-client-fabric' using build file '/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build.gradle'.
+Resolved plugin [id: 'net.fabricmc.fabric-loom-remap', version: '1.17.21']
+Fabric Loom: 1.17.21
+(kotlin.metadata.jvm.KotlinClassMetadata) with version (2.4.10-release-377) was loaded from (/home/runner/.gradle/wrapper/dists/gradle-9.8.2-bin/8wepis63pzuhrlfaiy04bagwu/gradle-9.8.2/lib/kotlin-build-tools-impl-2.4.10.jar)
+(org.objectweb.asm.ClassVisitor) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.10.1/ada2141c0cc52ee8f5c48cd5fa4ce0e794f22236/asm-9.10.1.jar)
+(org.objectweb.asm.tree.analysis.Analyzer) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.10.1/8d49f14d51f632cb1d87c88d1ceaf50db0d8af1b/asm-analysis-9.10.1.jar)
+(org.objectweb.asm.commons.ClassRemapper) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.10.1/4229e4c55fd8e01c23f9fe9884075cc628aacc50/asm-commons-9.10.1.jar)
+(org.objectweb.asm.tree.ClassNode) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.10.1/e244332a17564c1d1572449399a842de35881be2/asm-tree-9.10.1.jar)
+(org.objectweb.asm.util.ASMifier) with version (9.10.1) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.10.1/7bb9d450e8d4cbf9f9e04096c44bbfe7fba80b15/asm-util-9.10.1.jar)
+(com.google.gson.Gson) with version (null) was loaded from (/home/runner/.gradle/caches/modules-2/files-2.1/com.google.code.gson/gson/2.14.0/efc0e34ede4e3204eaefb84a00e55e8c86634382/gson-2.14.0.jar)
+Using cached Minecraft jars
+:Extracting server jar from bootstrap
+Evaluating layer mapping: loom:mappings:layered+hash.2198
+Mod dependency options: {"__inlineRefmap__":false,"__mappings__":"loom.mappings.1_21_11.layered+hash.2198-v2"}
+Applying installer data from /home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar
+Found another installer JSON in (/home/runner/.gradle/caches/modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1/7c7f9831e9f27b303d5d08decb5f4258a9f03296/fabric-loader-0.20.1.jar), ignoring
+All projects evaluated.
+Task name matched 'test'
+Task name matched 'build'
+Selected primary task 'test' from project :
+Selected primary task 'build' from project :
+Tasks to be executed: [task ':compileJava', task ':processResources', task ':classes', task ':compileClientJava', task ':processClientResources', task ':jar', task ':sourcesJar', task ':clientClasses', task ':compileTestJava', task ':processTestResources', task ':testClasses', task ':test', task ':processIncludeJars', task ':remapJar', task ':remapSourcesJar', task ':assemble', task ':validateAccessWidener', task ':check', task ':build']
+Tasks that were excluded: []
+Resolve mutations for :compileJava (Thread[#158,Execution worker,5,main]) started.
+destroyer locations for task group 0 (Thread[#160,Execution worker Thread 3,5,main]) started.
+:compileJava (Thread[#158,Execution worker,5,main]) started.
+
+> Task :compileJava NO-SOURCE
+Skipping task ':compileJava' as it has no source files and no previous output files.
+Resolve mutations for :processResources (Thread[#158,Execution worker,5,main]) started.
+:processResources (Thread[#158,Execution worker,5,main]) started.
+
+> Task :processResources UP-TO-DATE
+Caching disabled for task ':processResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processResources' as it is up-to-date.
+Resolve mutations for :classes (Thread[#158,Execution worker,5,main]) started.
+:classes (Thread[#158,Execution worker,5,main]) started.
+
+> Task :classes UP-TO-DATE
+Skipping task ':classes' as it has no actions.
+Resolve mutations for :compileClientJava (Thread[#158,Execution worker,5,main]) started.
+:compileClientJava (Thread[#158,Execution worker,5,main]) started.
+
+> Task :compileClientJava UP-TO-DATE
+Caching disabled for task ':compileClientJava' because:
+  Build cache is disabled
+Skipping task ':compileClientJava' as it is up-to-date.
+Resolve mutations for :processClientResources (Thread[#158,Execution worker,5,main]) started.
+:processClientResources (Thread[#158,Execution worker,5,main]) started.
+
+> Task :processClientResources UP-TO-DATE
+Caching disabled for task ':processClientResources' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':processClientResources' as it is up-to-date.
+Resolve mutations for :jar (Thread[#158,Execution worker,5,main]) started.
+:jar (Thread[#158,Execution worker,5,main]) started.
+
+> Task :jar UP-TO-DATE
+Caching disabled for task ':jar' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':jar' as it is up-to-date.
+Resolve mutations for :sourcesJar (Thread[#158,Execution worker,5,main]) started.
+:sourcesJar (Thread[#158,Execution worker,5,main]) started.
+
+> Task :sourcesJar UP-TO-DATE
+Caching disabled for task ':sourcesJar' because:
+  Build cache is disabled
+  Not worth caching
+Skipping task ':sourcesJar' as it is up-to-date.
+Resolve mutations for :clientClasses (Thread[#158,Execution worker,5,main]) started.
+:clientClasses (Thread[#158,Execution worker,5,main]) started.
+
+> Task :clientClasses UP-TO-DATE
+Skipping task ':clientClasses' as it has no actions.
+Resolve mutations for :compileTestJava (Thread[#158,Execution worker,5,main]) started.
+:compileTestJava (Thread[#158,Execution worker,5,main]) started.
+
+> Task :compileTestJava UP-TO-DATE
+Caching disabled for task ':compileTestJava' because:
+  Build cache is disabled
+Skipping task ':compileTestJava' as it is up-to-date.
+Resolve mutations for :processTestResources (Thread[#159,Execution worker Thread 2,5,main]) started.
+:processTestResources (Thread[#159,Execution worker Thread 2,5,main]) started.
+
+> Task :processTestResources NO-SOURCE
+Skipping task ':processTestResources' as it has no source files and no previous output files.
+Resolve mutations for :testClasses (Thread[#158,Execution worker,5,main]) started.
+:testClasses (Thread[#159,Execution worker Thread 2,5,main]) started.
+
+> Task :testClasses UP-TO-DATE
+Skipping task ':testClasses' as it has no actions.
+Resolve mutations for :test (Thread[#158,Execution worker,5,main]) started.
+:test (Thread[#159,Execution worker Thread 2,5,main]) started.
+Gradle Test Executor 1 started executing tests.
+
+> Task :test
+Custom actions are attached to task ':test'.
+Caching disabled for task ':test' because:
+  Build cache is disabled
+Task ':test' is not up-to-date because:
+  Task has failed previously.
+Starting process 'Gradle Test Executor 1'. Working directory: /home/runner/work/Maple-Client/Maple-Client/fabric-mod Command: /usr/lib/jvm/temurin-21-jdk-amd64/bin/java -Dfabric.classPathGroups=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/main:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/classes/java/client:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/resources/client::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-common/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-common-1.0.39+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-block-view-api-v2-4abd26ae-client/1.0.39+4ebb5c083e/fabric-block-view-api-v2-4abd26ae-client-1.0.39+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-common/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-common-2.4.7+6b42a6003e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-command-api-v2-4abd26ae-client/2.4.7+6b42a6003e/fabric-command-api-v2-4abd26ae-client-2.4.7+6b42a6003e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-common/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-common-1.8.48+eed0806f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-attachment-api-v1-4abd26ae-client/1.8.48+eed0806f3e/fabric-data-attachment-api-v1-4abd26ae-client-1.8.48+eed0806f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-common/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-common-23.5.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-data-generation-api-v1-4abd26ae-client/23.5.0+88d7da613e/fabric-data-generation-api-v1-4abd26ae-client-23.5.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-common/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-common-4.1.1+3b89ecf63e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-events-interaction-v0-4abd26ae-client/4.1.1+3b89ecf63e/fabric-events-interaction-v0-4abd26ae-client-4.1.1+3b89ecf63e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-common/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-common-2.0.3+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-game-rule-api-v1-4abd26ae-client/2.0.3+4fc5413f3e/fabric-game-rule-api-v1-4abd26ae-client-2.0.3+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-common/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-common-11.6.0+67f17bb43e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-api-v1-4abd26ae-client/11.6.0+67f17bb43e/fabric-item-api-v1-4abd26ae-client-11.6.0+67f17bb43e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-common/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-common-4.2.36+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-item-group-api-v1-4abd26ae-client/4.2.36+4fc5413f3e/fabric-item-group-api-v1-4abd26ae-client-4.2.36+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-common/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-common-2.6.15+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-lifecycle-events-v1-4abd26ae-client/2.6.15+4ebb5c083e/fabric-lifecycle-events-v1-4abd26ae-client-2.6.15+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-common/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-common-6.1.12+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-message-api-v1-4abd26ae-client/6.1.12+4ebb5c083e/fabric-message-api-v1-4abd26ae-client-6.1.12+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-common/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-common-5.1.6+6b6d71a53e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-networking-api-v1-4abd26ae-client/5.1.6+6b6d71a53e/fabric-networking-api-v1-4abd26ae-client-5.1.6+6b6d71a53e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-common/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-common-21.1.40+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-object-builder-api-v1-4abd26ae-client/21.1.40+4fc5413f3e/fabric-object-builder-api-v1-4abd26ae-client-21.1.40+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-common/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-common-4.2.12+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-particles-v1-4abd26ae-client/4.2.12+4fc5413f3e/fabric-particles-v1-4abd26ae-client-4.2.12+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-common/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-common-8.2.4+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-recipe-api-v1-4abd26ae-client/8.2.4+4ebb5c083e/fabric-recipe-api-v1-4abd26ae-client-8.2.4+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-common/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-common-6.2.6+1718722b3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-registry-sync-v0-4abd26ae-client/6.2.6+1718722b3e/fabric-registry-sync-v0-4abd26ae-client-6.2.6+1718722b3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-common/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-common-3.1.43+4ebb5c083e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-rendering-fluids-v1-4abd26ae-client/3.1.43+4ebb5c083e/fabric-rendering-fluids-v1-4abd26ae-client-3.1.43+4ebb5c083e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-common/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-common-1.0.10+78c8b4663e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-resource-loader-v1-4abd26ae-client/1.0.10+78c8b4663e/fabric-resource-loader-v1-4abd26ae-client-1.0.10+78c8b4663e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-common/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-common-1.3.162+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-screen-handler-api-v1-4abd26ae-client/1.3.162+4fc5413f3e/fabric-screen-handler-api-v1-4abd26ae-client-1.3.162+4fc5413f3e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-common/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-common-1.3.0+88d7da613e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-tag-api-v1-4abd26ae-client/1.3.0+88d7da613e/fabric-tag-api-v1-4abd26ae-client-1.3.0+88d7da613e.jar::/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-common/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-common-6.0.25+4fc5413f3e.jar:/home/runner/work/Maple-Client/Maple-Client/fabric-mod/.gradle/loom-cache/remapped_mods/remapped/net/fabricmc/fabric-api/fabric-transfer-api-v1-4abd26ae-client/6.0.25+4fc5413f3e/fabric-transfer-api-v1-4abd26ae-client-6.0.25+4fc5413f3e.jar -Dorg.gradle.internal.worker.tmpdir=/home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/tmp/test/work @/home/runner/.gradle/.tmp/gradle-worker-classpath3335716922398907708txt -Xmx512m -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -ea worker.org.gradle.process.internal.worker.GradleWorkerMain 'Gradle Test Executor 1'
+Successfully started process 'Gradle Test Executor 1'
+
+MaplePlatformTest > ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights() FAILED
+    org.opentest4j.AssertionFailedError: expected: <REGULAR> but was: <ADMIN>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.ranksGovernPreNameLeafAndMaplePlusNeverGrantsStaffRights(MaplePlatformTest.java:268)
+
+MaplePlatformTest > rankOnlyEntriesAreExcludedFromEquippedPostNameBadge() FAILED
+    org.opentest4j.AssertionFailedError: expected: <ADMIN> but was: <REGULAR>
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+        at app//org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+        at app//org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+        at app//org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+        at app//dev.mapleclient.core.identity.MaplePlatformTest.rankOnlyEntriesAreExcludedFromEquippedPostNameBadge(MaplePlatformTest.java:303)
+
+DashboardParserTest > repositoryPrefersAValidCacheAndIgnoresACorruptOne(Path) STANDARD_OUT
+    [09:54:55] [Test worker/WARN]: Ignoring unusable dashboard cache: dashboard is not valid JSON
+
+Gradle Test Executor 1 finished executing tests.
+
+> Task :test FAILED
+
+239 tests completed, 2 failed
+Generating HTML test report...
+Finished generating test html results (0.054 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test
+Finished generating test XML results (0.008 secs) into: /home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/test-results/test
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797155691237.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':test'.
+> There were failing tests. See the report at: file:///home/runner/work/Maple-Client/Maple-Client/fabric-mod/build/reports/tests/test/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+BUILD FAILED in 8s
+7 actionable tasks: 1 executed, 6 up-to-date
+Error: Process completed with exit code 1.

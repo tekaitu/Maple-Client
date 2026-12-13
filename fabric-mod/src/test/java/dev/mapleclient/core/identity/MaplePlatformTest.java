@@ -285,7 +285,7 @@ class MaplePlatformTest {
         assertEquals("https://mapleclient.net/badge.png", partnerBadge.iconUrl());
         assertEquals("partner-42", partnerBadge.partnerId());
 
-        UUID playerUuid = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        UUID playerUuid = UUID.fromString("11111111-2222-4333-8444-555555555555");
         MaplePlatformState.Snapshot snap = new MaplePlatformState.Snapshot(
             true, "acct-rank", "RankedUser", playerUuid.toString(),
             true, true, "2099-01-01T00:00:00Z", "maple_plus",

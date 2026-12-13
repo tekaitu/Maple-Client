@@ -72,6 +72,9 @@ public enum MapleRank {
      * only granted from verified Tebex entitlement when {@code signedIn && maplePlusActive}.
      */
     public static MapleRank fromWire(String rawRole, boolean maplePlusActive, boolean signedIn) {
+        if (!signedIn) {
+            return REGULAR;
+        }
         if (rawRole != null) {
             String normalized = rawRole.trim().toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
             if (!normalized.isEmpty()) {
