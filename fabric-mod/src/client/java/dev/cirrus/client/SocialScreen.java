@@ -72,18 +72,13 @@ public final class SocialScreen extends CirrusScreen {
     }
 
     @Override
-    protected Tab activeTab() {
-        return Tab.FRIENDS;
-    }
-
-    @Override
     protected void init() {
-        buildHeader();
         int m = compact() ? 8 : 12;
+        margin = m;
         pw = Math.min(width - m * 2, 760);
         px = (width - pw) / 2;
-        py = contentY;
-        ph = Math.max(120, contentBottom - py);
+        py = TopNavBar.reserve(height) + m;
+        ph = Math.max(120, height - py - m);
         pad = compact() ? 8 : 12;
         x = px + pad;
         w = pw - pad * 2;
@@ -597,18 +592,18 @@ public final class SocialScreen extends CirrusScreen {
             int msgBottom = topY + chatH - 30;
             String selfUuid = MapleBridgeClient.currentSession().minecraftUuid();
             String selfNorm = selfUuid == null ? "" : selfUuid.replace("-", "").toLowerCase(Locale.ROOT);
-            int my = msgBottom - 4;
+            int msgY = msgBottom - 4;
             for (int i = activeMessages.size() - 1; i >= 0; i--) {
                 var msg = activeMessages.get(i);
                 List<String> lines = CirrusUi.wrapSmall(font, msg.body(), rightW - 24, 5);
                 int blockH = 12 + lines.size() * 10 + 6;
-                my -= blockH;
-                if (my < msgTop) break;
+                msgY -= blockH;
+                if (msgY < msgTop) break;
                 boolean mine = msg.senderUuid() != null
                     && msg.senderUuid().replace("-", "").toLowerCase(Locale.ROOT).equals(selfNorm);
-                Gfx.fillRound(g, rightX + 6, my, rightW - 12, blockH - 3, 5, mine ? Gfx.mix(t.cardHover, t.accentGlow, 0.25f) : t.cardFill);
-                CirrusUi.smallText(g, font, mine ? "You" : peerName, rightX + 12, my + 4, mine ? t.accentLight : t.muted, false);
-                int ly = my + 14;
+                Gfx.fillRound(g, rightX + 6, msgY, rightW - 12, blockH - 3, 5, mine ? Gfx.mix(t.cardHover, t.accentGlow, 0.25f) : t.cardFill);
+                CirrusUi.smallText(g, font, mine ? "You" : peerName, rightX + 12, msgY + 4, mine ? t.accentLight : t.muted, false);
+                int ly = msgY + 14;
                 for (String ln : lines) {
                     CirrusUi.smallText(g, font, ln, rightX + 12, ly, t.text, false);
                     ly += 10;
