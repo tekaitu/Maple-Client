@@ -2399,7 +2399,7 @@ pub enum CosmeticsCatalogFetchResult {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug, Clone)]
 #[serde(untagged)]
 enum WireMaplePlusField {
     Bool(bool),
