@@ -119,7 +119,7 @@ jobs:
           JAVA_TOOL_OPTIONS: ${{ (github.event_name != 'workflow_dispatch' || inputs.world_tests) && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
         run: |
           set +e
-          xvfb-run -a --server-args="-screen 0 1280x720x24" \
+          timeout 780 xvfb-run -a --server-args="-screen 0 1280x720x24" \
             java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
           GAME_EXIT=$?
           set -e
