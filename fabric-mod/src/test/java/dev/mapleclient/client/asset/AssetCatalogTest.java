@@ -28,7 +28,7 @@ class AssetCatalogTest {
             JsonObject asset = entry.getAsJsonObject();
             String relativePath = asset.get("path").getAsString();
             AssetManager.validateRelativePath(relativePath);
-            assertTrue(asset.get("url").getAsString().startsWith("https://raw.githubusercontent.com/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/"));
+            assertTrue(asset.get("url").getAsString().startsWith("https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/"));
             byte[] bytes;
             String fallbackPath = "/assets/maple_core/external/" + relativePath;
             try (InputStream fallback = getClass().getResourceAsStream(fallbackPath)) {

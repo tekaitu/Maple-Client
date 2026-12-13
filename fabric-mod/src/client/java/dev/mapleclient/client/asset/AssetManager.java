@@ -32,8 +32,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Instance-local, content-verified visual assets. Downloads never run on the render thread. */
 public final class AssetManager {
     private static final Logger LOG = LoggerFactory.getLogger("Maple Assets");
-    private static final String MANIFEST_URL = "https://raw.githubusercontent.com/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/manifest.json";
-    private static final String TRUSTED_PREFIX = "https://raw.githubusercontent.com/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/";
+    private static final String MANIFEST_URL = "https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/manifest.json";
+    private static final String TRUSTED_PREFIX = "https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/";
     private static final String FALLBACK_MANIFEST = "/assets/maple_core/asset-manifest.json";
     private static final int MAX_MANIFEST_BYTES = 256 * 1024;
     private static final int MAX_ASSET_BYTES = 16 * 1024 * 1024;
@@ -259,7 +259,7 @@ public final class AssetManager {
     private static boolean isTrustedUri(URI uri) {
         return "https".equalsIgnoreCase(uri.getScheme()) && "raw.githubusercontent.com".equalsIgnoreCase(uri.getHost())
             && uri.getUserInfo() == null && uri.getPort() == -1 && uri.getPath() != null
-            && uri.getPath().startsWith("/tekaitu/Cirrus-Client/codex/cirrus-fabric-foundation/assets/cirrus-client/v1/");
+            && uri.getPath().startsWith("/tekaitu/Maple-Client/main/assets/maple-client/v1/");
     }
     private static String category(String path) { int slash = path.indexOf('/'); return slash > 0 ? path.substring(0, slash) : "Assets"; }
     private static String sha256(byte[] data) {

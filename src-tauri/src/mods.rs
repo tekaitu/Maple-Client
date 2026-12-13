@@ -563,12 +563,12 @@ pub fn install_version(
     // The old copy goes only now, so a failed download never leaves the mod missing.
     for old in replace {
         let Ok((base, _)) = listed_name(old) else { continue };
-        if base == spec.name || crate::cirrus_mod::is_core_file_name(&base) {
+        if base == spec.name || crate::maple_core::is_core_file_name(&base) {
             continue;
         }
         for candidate in [mods_dir.join(&base), mods_dir.join(format!("{base}{DISABLED_SUFFIX}"))] {
             let meta = read_meta(&candidate);
-            if meta.id.as_deref().map(crate::cirrus_mod::is_core_mod_id).unwrap_or(false) {
+            if meta.id.as_deref().map(crate::maple_core::is_core_mod_id).unwrap_or(false) {
                 continue;
             }
             if fs::remove_file(&candidate).is_ok() {
@@ -976,8 +976,8 @@ pub fn list_installed(mods_dir: &Path) -> Vec<InstalledMod> {
                         return None;
                     }
                     let info = read_meta(&e.path());
-                    if crate::cirrus_mod::is_core_file_name(&name)
-                        || info.id.as_deref().map(crate::cirrus_mod::is_core_mod_id).unwrap_or(false)
+                    if crate::maple_core::is_core_file_name(&name)
+                        || info.id.as_deref().map(crate::maple_core::is_core_mod_id).unwrap_or(false)
                     {
                         return None;
                     }
@@ -1013,11 +1013,11 @@ fn listed_name(file_name: &str) -> Result<(String, bool), String> {
 }
 
 fn is_protected_core(path: &Path, file_name: &str) -> bool {
-    crate::cirrus_mod::is_core_file_name(file_name)
+    crate::maple_core::is_core_file_name(file_name)
         || read_meta(path)
             .id
             .as_deref()
-            .map(crate::cirrus_mod::is_core_mod_id)
+            .map(crate::maple_core::is_core_mod_id)
             .unwrap_or(false)
 }
 

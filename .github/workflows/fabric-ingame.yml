@@ -1,6 +1,6 @@
 name: Fabric in-game check
 
-# Runs the real Minecraft 1.21.11 client with the Cirrus mod on a virtual display and publishes the screenshots.
+# Runs the real Minecraft 1.21.11 client with the Maple Core mod on a virtual display and publishes the screenshots.
 on:
   push:
     branches: [fabric-ui-rendering]
@@ -132,8 +132,8 @@ jobs:
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
           echo "exit: $?"
           wc -l "$RUNNER_TEMP/game.log"
-          echo "---- game output (errors and Cirrus lines)"
-          grep -nE "ERROR|FATAL|Exception|Caused by|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
+          echo "---- game output (errors and Maple lines)"
+          grep -nE "ERROR|FATAL|Exception|Caused by|maple|Maple|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
           echo "---- mixin messages about the armour hooks"
           grep -nE "probe|armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -30
           echo "---- first exception with stack"

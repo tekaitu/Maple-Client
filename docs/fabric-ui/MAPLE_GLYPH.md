@@ -7,7 +7,7 @@ A small Maple leaf is drawn before a **verified Maple Client player's** name in 
 | Piece | Where | Notes |
 |---|---|---|
 | Verified-player seam | `core/identity/MapleIdentity`, `VerifiedPlayers` | Pure Java. **Default: nobody is verified.** |
-| Glyph | `assets/cirrus_fabric/font/maple_glyph.json` + `textures/font/maple_glyph.png` | One-character bitmap font (U+E000), orange leaf, 16x16 drawn 8 high. |
+| Glyph | `assets/maple_core/font/maple_glyph.json` + `textures/font/maple_glyph.png` | One-character bitmap font (U+E000), orange leaf, 16x16 drawn 8 high. |
 | Text decoration | `client/glyph/MapleGlyph` | Prefixes the glyph (white text colour so the leaf keeps its own colour) to a name component. |
 | Tab list hook | `client/mixin/PlayerTabOverlayMixin` | Injects at the return of `PlayerTabOverlay#getNameForDisplay(PlayerInfo)`. Changes only the returned text. |
 | Name tag hook | `client/mixin/EntityRendererMixin` | Injects at the return of `EntityRenderer#getNameTag(Entity)`, players only. Changes only the returned text. |
@@ -35,11 +35,11 @@ launcher (Agent 4):
 3. A call to `MapleIdentity.setProvider(...)` from the code that receives that data.
 
 Until then, in a real game nobody shows the glyph. The in-game check installs a test-only provider to prove the rendering path; that
-provider exists only in `CirrusScreenshotTest`.
+provider exists only in `MapleScreenshotTest`.
 
 ## Verifying
 
-`CirrusScreenshotTest#verifyMapleGlyph` (run by the "Fabric in-game check" workflow) has two parts.
+`MapleScreenshotTest#verifyMapleGlyph` (run by the "Fabric in-game check" workflow) has two parts.
 
 **Part A (runs by default, no world needed)**: on the real 1.21.11 client it checks that the mixin handlers are merged into
 `PlayerTabOverlay` and `EntityRenderer`, that nothing is decorated with no provider, and that with a test provider the glyph appears for a

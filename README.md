@@ -4,12 +4,12 @@ A Windows launcher for **Minecraft Java Edition 1.21.11** (Fabric), aimed at com
 
 > ## Status: interface and diagnostics build
 > **This is not a working Minecraft launcher yet.** What works today:
-> - **Home** shows the Cirrus Client branding, the Minecraft 1.21.11 target, Fabric status, the Java installation found on your PC, and a Play section.
+> - **Home** shows the Maple Client branding, the Minecraft 1.21.11 target, Fabric status, the Java installation found on your PC, and a Play section.
 > - **Settings** (memory, custom Java path with a test button, game folder, reduce motion) are validated, saved to a file in your app config folder and restored on the next start. A damaged settings file is backed up and replaced with defaults, and Settings has a reset button.
-> - **Java installer**: when no compatible Java is found, "Install Java 21" downloads Eclipse Temurin 21 from Adoptium, verifies its SHA-256 checksum, and installs it into Cirrus Client's own folder (no administrator rights; PATH, registry and Windows settings are untouched). See [docs/SECURITY.md](docs/SECURITY.md). **Not yet tested on a real PC.**
+> - **Java installer**: when no compatible Java is found, "Install Java 21" downloads Eclipse Temurin 21 from Adoptium, verifies its SHA-256 checksum, and installs it into Maple Client's own folder (no administrator rights; PATH, registry and Windows settings are untouched). See [docs/SECURITY.md](docs/SECURITY.md). **Not yet tested on a real PC.**
 > - **Microsoft sign-in** (official device-code flow, refresh token in Windows Credential Manager) is implemented but **not verified against the real services**: it needs your own Azure app ID in Settings and Mojang's approval. See [docs/AUTH.md](docs/AUTH.md).
 > - **Diagnostics** shows real OS, CPU and RAM information and every Java installation found (JAVA_HOME, PATH, common install folders, the Minecraft launcher's runtimes), with a copyable report.
-> - **Fabric companion (first slice)**: a separate Minecraft 1.21.11 Fabric mod adds a Cirrus entry to the title and pause screens, provides a working route to Minecraft Options, and includes a local HUD status toggle and position setting. It is not yet installed by the launcher; account sync, cosmetics, friends, store and a full HUD layout editor are not connected.
+> - **Fabric companion (`maple_core`)**: a separate Minecraft 1.21.11 Fabric mod (`dev.mapleclient`) provides Maple title and pause screens, Click GUI, HUD editor, wardrobe, social/bridge sync, and verified asset loading.
 >
 > **Not implemented yet:** the Play button is disabled on purpose. The launcher does not yet download or install Minecraft/Fabric or launch the game. The companion mod is built separately and is not yet installed by the launcher.
 >
@@ -51,7 +51,7 @@ The workflow also uploads a `generated-lockfiles` artifact. No lockfiles are com
 
 ## Playing, versions and mods
 
-- **Online and offline:** Playing online uses your Microsoft account (sign in once, it is remembered). Playing offline with a player name needs no sign-in and works for singleplayer and offline-mode servers. Cirrus Client is for people who own Minecraft: Java Edition; offline mode relies on that honesty, and signing in is what proves it. See `LICENSE`.
+- **Online and offline:** Playing online uses your Microsoft account (sign in once, it is remembered). Playing offline with a player name needs no sign-in and works for singleplayer and offline-mode servers. Maple Client is for people who own Minecraft: Java Edition; offline mode relies on that honesty, and signing in is what proves it. See `LICENSE`.
 - **Versions:** Minecraft 1.20.5 and newer (all Java 21), with Fabric or plain Vanilla. Each version/loader pair has its own folder under `instances/` for worlds, options and mods. Older versions need Java 8/17 installs, which are not built yet.
 - **Set up & play:** one click installs Java 21 (checksum verified), then Minecraft and Fabric, then starts the game.
 - **Mods:** the Mods tab searches Modrinth (no key needed) and CurseForge (needs `LIMITEDFPS_CF_API_KEY` as a GitHub secret at build time). Downloads come only from the providers' hosts and are checked against published hashes. Required dependencies are installed too.

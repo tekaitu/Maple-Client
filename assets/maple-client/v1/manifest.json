@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "assets": [
+    {"id":"maple-mark","path":"icons/maple-mark.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/icons/maple-mark.png","sha256":"d1e75c13d6cd82842d1afb2797e19f46d7a8134dcba2efb63c6bb7d36d3d4bb6","size":9270,"required":true},
+    {"id":"maple-icons","path":"icons/ui-symbols.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/icons/ui-symbols.png","sha256":"3a4cc3d1bb8717efebcd01571ebb3d2e9b713aa8dec5172fa728b7bc881d1b69","size":42352,"required":true},
+    {"id":"inter-regular","path":"fonts/inter-regular.ttf","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/fonts/inter-regular.ttf","sha256":"40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82","size":411640,"required":false},
+    {"id":"inter-semibold","path":"fonts/inter-semibold.ttf","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/fonts/inter-semibold.ttf","sha256":"78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3","size":419744,"required":false},
+    {"id":"main-menu-ambient","path":"backgrounds/main-menu-ambient.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/backgrounds/main-menu-ambient.png","sha256":"c2232a585f694c6ad2093d7d33d1a2ab8f776a8906285d9084347a4db3c1b52f","size":455005,"required":true},
+    {"id":"dashboard-ambient","path":"backgrounds/dashboard-ambient.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/backgrounds/dashboard-ambient.png","sha256":"78d895dfec56ee022607eebc71368e2c8811064e6841a1b90acf71b29c598bc5","size":136292,"required":true},
+    {"id":"glass-panel-frame","path":"textures/glass-panel-frame.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/textures/glass-panel-frame.png","sha256":"9b3f7f6ccacab01d959af8a97f4dd4b4c3ed53e6aafb93a30bd74fc74f606034","size":2432,"required":true},
+    {"id":"button-states","path":"textures/button-states.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/textures/button-states.png","sha256":"0bed506b0a60f9c03b79acaa3032bc534455cd5b3110671cc47f85964b0ed959","size":3565,"required":true},
+    {"id":"loading-ring","path":"animations/loading-ring.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/animations/loading-ring.png","sha256":"b7d14e72a72b49d3aefe488916fbe378e5ea7d4eb932d20d11fd2616f3631e2a","size":6729,"required":true},
+    {"id":"empty-library","path":"illustrations/empty-library.png","version":"1.0.0","url":"https://raw.githubusercontent.com/tekaitu/Maple-Client/main/assets/maple-client/v1/illustrations/empty-library.png","sha256":"b97bc52978780972f1b8c466d21948ea44075e8363058b266832683f6e72798f","size":21359,"required":true}
+  ]
+}

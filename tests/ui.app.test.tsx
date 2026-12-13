@@ -547,7 +547,7 @@ const installedResult = (extra: Partial<InstallResult> = {}): InstallResult => (
   message: null,
   javaPath: "C:\\Users\\player\\AppData\\Local\\com.limitedfps.app\\runtime\\temurin-21\\jdk-21.0.5_11-jre\\bin\\java.exe",
   version: "21.0.5",
-  source: "Cirrus Client runtime",
+  source: "Maple Client runtime",
   configured: true,
   settings: settingsState({
     javaPath:
@@ -1637,7 +1637,7 @@ describe("Launch log and crash details", () => {
     mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
-    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\cirrus-launch.log" });
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\maple-launch.log" });
     render(<App />);
     await loaded();
     await screen.findAllByText("Steve");

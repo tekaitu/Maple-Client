@@ -3,7 +3,7 @@ pub mod base64;
 pub mod auth;
 pub mod bridge;
 pub mod crashfix;
-pub mod cirrus_mod;
+pub mod maple_core;
 pub mod crashlog;
 pub mod discord;
 pub mod game;
@@ -1052,7 +1052,7 @@ fn prepare_instance_core(app: &AppHandle, root: &Path, cfg: &instance::InstanceC
     let mods_dir = instance::game_dir(root, cfg).join("mods");
     let cache = core_cache_dir(app).ok();
     let mc_version = cfg.minecraft.clone();
-    let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &mc_version);
+    let _ = maple_core::prepare_with_cache(&mods_dir, cache.as_deref(), &mc_version);
 }
 
 /// Save the instance's own settings. The previous file is kept next to the store
@@ -1390,7 +1390,7 @@ async fn start_install(
             if info.loader.is_some() {
                 let cache = core_cache_dir(&app).ok();
                 let mods_dir = game::instance_dir(&root, &info.profile_id).join("mods");
-                let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
+                let _ = maple_core::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
                 for view in instance::list(&root) {
                     if view.loader == "fabric" && view.minecraft == info.minecraft {
                         if let Some(cfg) = instance::find(&root, &view.id) {
@@ -1715,7 +1715,7 @@ async fn launch_game(
         let mc_version = version.clone();
         let cache_dir = core_cache_dir(&app).ok();
         match tauri::async_runtime::spawn_blocking(move || {
-            cirrus_mod::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
+            maple_core::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
         })
         .await
         {
@@ -2671,10 +2671,10 @@ fn instance_dirs_for_tools(
 }
 
 #[tauri::command]
-fn maple_core_status(app: AppHandle, version: String, profile: Option<String>) -> Result<cirrus_mod::CoreStatus, String> {
+fn maple_core_status(app: AppHandle, version: String, profile: Option<String>) -> Result<maple_core::CoreStatus, String> {
     let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
     let cache = core_cache_dir(&app).ok();
-    Ok(cirrus_mod::status(&mods_dir, cache.as_deref(), &version))
+    Ok(maple_core::status(&mods_dir, cache.as_deref(), &version))
 }
 
 #[tauri::command]
@@ -2682,10 +2682,10 @@ async fn repair_maple_core(
     app: AppHandle,
     version: String,
     profile: Option<String>,
-) -> Result<cirrus_mod::CoreStatus, String> {
+) -> Result<maple_core::CoreStatus, String> {
     let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
     let cache = core_cache_dir(&app).ok();
-    tauri::async_runtime::spawn_blocking(move || cirrus_mod::repair(&mods_dir, cache.as_deref(), &version))
+    tauri::async_runtime::spawn_blocking(move || maple_core::repair(&mods_dir, cache.as_deref(), &version))
         .await
         .map_err(|e| format!("Maple Core repair stopped unexpectedly: {e}"))?
 }

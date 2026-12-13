@@ -1,14 +1,14 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use cirrus_client_lib::{installer, AppInfo, InstallerState};
+use maple_client_lib::{installer, AppInfo, InstallerState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::State;
 
 #[tauri::command]
 fn get_app_info() -> AppInfo {
-    cirrus_client_lib::app_info()
+    maple_client_lib::app_info()
 }
 
 #[tauri::command]

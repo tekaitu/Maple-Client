@@ -1,16 +1,16 @@
-# Cirrus dashboard configuration (client side)
+# Maple dashboard configuration (client side)
 
 The main menu's partner strip, the bottom-right promotion banner, the STORE button and the featured servers in Multiplayer are
-driven by one JSON document. The Cirrus website dashboard does not exist yet; the client is ready for it.
+driven by one JSON document (`MapleDashboard` / `DashboardRepository`).
 
 ## Where the data comes from
 
-1. **Last good download**: `config/cirrus-client/dashboard-cache.json` (written atomically after a validated fetch).
-2. **Bundled fallback**: `assets/cirrus_fabric/dashboard/default-dashboard.json` inside the mod. Its partners are clearly labelled
+1. **Last good download**: `config/maple-client/dashboard-cache.json` (written atomically after a validated fetch; legacy `config/cirrus-client/` is migrated on startup).
+2. **Bundled fallback**: `assets/maple_core/dashboard/default-dashboard.json` inside the mod. Its partners are clearly labelled
    samples (`*.example` addresses that never resolve) and the store is disabled until the dashboard provides a URL.
 
-A refresh over the network only happens when a dashboard URL is set, either `dashboard.url` in the Cirrus config file (no settings screen for it yet) or
-`-Dcirrus.dashboard.url=https://...`. With no URL the client never contacts anything for this data. The URL must be `https`.
+A refresh over the network only happens when a dashboard URL is set, either `dashboard.url` in the Maple config file or
+`-Dmaple.dashboard.url=https://...` (legacy `-Dcirrus.dashboard.url` fallback is also supported). With no URL the client never contacts anything for this data. The URL must be `https`.
 
 ## Schema (version 1)
 

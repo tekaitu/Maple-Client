@@ -18,8 +18,8 @@ import java.util.Map;
 public final class MapleAssetTextures {
     private static final String NS = "maple_core";
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
-        Map.entry("cirrus-mark", "external/icons/cirrus-mark.png"),
-        Map.entry("cirrus-icons", "external/icons/ui-symbols.png"),
+        Map.entry("maple-mark", "external/icons/maple-mark.png"),
+        Map.entry("maple-icons", "external/icons/ui-symbols.png"),
         Map.entry("main-menu-ambient", "external/backgrounds/main-menu-ambient.png"),
         Map.entry("dashboard-ambient", "external/backgrounds/dashboard-ambient.png"),
         Map.entry("glass-panel-frame", "external/textures/glass-panel-frame.png"),
@@ -70,7 +70,7 @@ public final class MapleAssetTextures {
     /** One 64px cell of the icon sheet (1024x256: 16 icons, 4 colour rows), drawn at size x size GUI units. */
     public static void drawIcon(GuiGraphics g,int x,int y,int size,int kind,int color) {
         int row=colorRow(color),icon=Math.floorMod(kind,16);
-        Gfx.region(g,texture("cirrus-icons"),x,y,size,size,icon*64,row*64,64,64,ICONS_WIDTH,256,0xFFFFFFFF);
+        Gfx.region(g,texture("maple-icons"),x,y,size,size,icon*64,row*64,64,64,ICONS_WIDTH,256,0xFFFFFFFF);
     }
 
     public static void drawLoadingFrame(GuiGraphics g,int x,int y,int size,long frame) {

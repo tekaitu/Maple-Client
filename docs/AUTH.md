@@ -1,10 +1,10 @@
 # Microsoft sign-in
 
-Cirrus Client signs in with the official Microsoft flow for Minecraft Java Edition. It never asks for, sees or stores a password.
+Maple Client signs in with the official Microsoft flow for Minecraft Java Edition. It never asks for, sees or stores a password.
 
 ## What the player sees
 
-Click **Sign in with Microsoft**. A window opens on Microsoft's own sign-in page; the player signs in there and the window closes. No app ID, no code, no password typed into Cirrus Client. The window can only show Microsoft sign-in pages and cannot call the app's commands. "Use a code instead" is a fallback that shows a short code to type at microsoft.com/link in the player's own browser.
+Click **Sign in with Microsoft**. A window opens on Microsoft's own sign-in page; the player signs in there and the window closes. No app ID, no code, no password typed into Maple Client. The window can only show Microsoft sign-in pages and cannot call the app's commands. "Use a code instead" is a fallback that shows a short code to type at microsoft.com/link in the player's own browser.
 
 Technically this is the authorization-code flow with PKCE (no client secret) and the scope `XboxLive.signin offline_access`, the minimum needed for Minecraft.
 
@@ -34,11 +34,11 @@ The account menu can sign in more than one Microsoft account. **Manage accounts*
 
 ## You must register the Azure app (once)
 
-Cirrus Client ships its own public app ID (`eacfd73b-93b5-4f1c-81ec-889620103c1f`, built in; an app ID is not a secret) and never borrows another launcher's. It is free: no Azure subscription or payment is needed. (Checked against Microsoft's error-code reference and current launcher documentation, November 2026.)
+Maple Client ships its own public app ID (`eacfd73b-93b5-4f1c-81ec-889620103c1f`, built in; an app ID is not a secret) and never borrows another launcher's. It is free: no Azure subscription or payment is needed. (Checked against Microsoft's error-code reference and current launcher documentation, November 2026.)
 
 ### 1. Register the app (free)
 1. Open <https://entra.microsoft.com> and sign in with your own Microsoft account. If you see **AADSTS16000** here, your personal account has no directory yet. Create a free one at <https://entra.microsoft.com/#create/tenant> (or by starting a free Azure account, which does not charge you), then sign in again.
-2. **Identity > Applications > App registrations > New registration.** Name it "Cirrus Client".
+2. **Identity > Applications > App registrations > New registration.** Name it "Maple Client".
 3. **Supported account types: Personal Microsoft accounts only.** (Do not choose single tenant: players would hit AADSTS16000 or AADSTS50020.)
 4. Leave the redirect URI empty here and press **Register**.
 5. Open **Authentication**. Under **Add a platform > Mobile and desktop applications**, tick or add `https://login.microsoftonline.com/consumers/oauth2/nativeclient`.
@@ -51,9 +51,9 @@ Cirrus Client ships its own public app ID (`eacfd73b-93b5-4f1c-81ec-889620103c1f
 - **No user-facing setting:** regular players never see the app ID. It is not shown in Settings, the account menu, dialogs or diagnostics, and there is nothing for them to configure.
 
 ### 3. Get it approved for Minecraft (the part that decides everything)
-Microsoft sign-in succeeding does **not** mean Minecraft sign-in works. Mojang's services (`api.minecraftservices.com/authentication/login_with_xbox`) answer **HTTP 403 "Invalid app registration"** for any app ID that is not on their allow list. Request approval through the form linked from <https://aka.ms/AppRegInfo> (Mojang's review). The outcome and the time it takes are up to Mojang; Cirrus Client cannot speed it up and cannot work around it. Until approved, Cirrus shows the 403 message, **offline play keeps working**, and nobody should substitute another launcher's ID.
+Microsoft sign-in succeeding does **not** mean Minecraft sign-in works. Mojang's services (`api.minecraftservices.com/authentication/login_with_xbox`) answer **HTTP 403 "Invalid app registration"** for any app ID that is not on their allow list. Request approval through the form linked from <https://aka.ms/AppRegInfo> (Mojang's review). The outcome and the time it takes are up to Mojang; Maple Client cannot speed it up and cannot work around it. Until approved, Maple shows the 403 message, **offline play keeps working**, and nobody should substitute another launcher's ID.
 
-### Errors Cirrus explains
+### Errors Maple explains
 | Code | Meaning | Fix |
 | --- | --- | --- |
 | AADSTS16000 / 50020 | Account not allowed in that directory | Supported account types: Personal Microsoft accounts only |

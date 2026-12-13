@@ -958,7 +958,7 @@ mod tests {
     }
 
     #[test]
-    fn cirrus_has_its_own_application_id_built_in() {
+    fn maple_has_its_own_application_id_built_in() {
         assert!(is_valid_client_id(DEFAULT_CLIENT_ID));
         assert!(builtin_client_id().is_some());
     }

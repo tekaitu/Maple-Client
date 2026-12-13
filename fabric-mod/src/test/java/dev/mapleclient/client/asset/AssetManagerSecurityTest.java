@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AssetManagerSecurityTest {
     @Test void acceptsCategoryScopedImageAndFontPaths() {
-        assertDoesNotThrow(() -> AssetManager.validateRelativePath("icons/cirrus-mark.png"));
+        assertDoesNotThrow(() -> AssetManager.validateRelativePath("icons/maple-mark.png"));
         assertDoesNotThrow(() -> AssetManager.validateRelativePath("fonts/inter-regular.ttf"));
     }
 

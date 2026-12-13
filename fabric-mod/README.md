@@ -1,19 +1,16 @@
-# Cirrus Fabric companion
+# Maple Fabric companion (`maple_core`)
 
-Cirrus Fabric targets Minecraft Java 1.21.11 with Fabric and Java 21.
+Maple Fabric (`dev.mapleclient` / mod ID `maple_core`) targets Minecraft Java 1.21.11 with Fabric and Java 21. See [../docs/maple-core.md](../docs/maple-core.md) for the pure-Java Core split and architecture boundaries.
 
-## Available now
+## Available features
 
-- A Cirrus button on the Minecraft title and pause screens.
-- A Cirrus title screen with working Singleplayer, Multiplayer, Options and Quit actions.
-- First-launch theme selection and persistent dark/light palettes.
-- A Right Shift GUI keybind (also rebindable in Minecraft Controls) that opens Cirrus from gameplay and closes it from the Cirrus GUI.
-- A responsive, registry-backed Mods library with category filters, search, favorites, enable controls and feature settings.
-- A registry-driven HUD editor with per-element enable controls and drag positioning in-game.
-- Per-instance settings saved in `config/cirrus-client/settings.properties`; legacy HUD preferences are imported on first load.
-- The panel explicitly reports that account sync and cosmetics are not connected yet.
-
-It does not claim or grant ownership, change the player profile, or contact a backend. The overlay is a local status indicator, not a cosmetics renderer or full HUD layout editor. The existing launcher mod browser remains a separate desktop feature.
+- Maple title and pause screens with Singleplayer, Multiplayer (including partner server tiles), Options, Wardrobe, Social, and Quit actions.
+- First-launch theme selection (`Classic`, `Glass`, `Light`) and persistent appearance palettes.
+- A Right Shift GUI keybind (rebindable in Minecraft Controls) that opens the Maple Click GUI from gameplay and closes it when pressed again.
+- A responsive, registry-backed Mods library with category filters, search, favorites, enable controls, and feature settings.
+- A registry-driven HUD editor with per-element enable controls, snapping, and drag positioning in-game.
+- Per-instance settings saved in `config/maple-client/settings.properties`; legacy `config/cirrus-client/` settings and `CIRRUS1:` profile codes are migrated/imported automatically on first load.
+- Verified asset packs (`assets/maple_core/`) and companion launcher bridge integration (`MapleBridgeClient` / `MapleSocialClient`).
 
 ## Build
 
@@ -23,6 +20,4 @@ Install JDK 21 or newer and run:
 ./gradlew.bat build
 ```
 
-The distributable mod is `build/libs/maple-client-fabric-0.1.0.jar`. Use the shortest named JAR, not the `-sources` JAR.
-
-The launcher does not install this mod yet. Copy this JAR and Fabric API into the selected instance's `mods` directory to test manually. Review and accept Minecraft's EULA yourself if prompted; Cirrus never edits `eula.txt`.
+The distributable mod is `build/libs/maple-client-fabric-0.1.0.jar` (embedded by Maple Launcher as `maple-core.jar`, automatically replacing legacy `cirrus-client-fabric.jar`). Use the shortest named JAR, not the `-sources` JAR. Review and accept Minecraft's EULA yourself if prompted; Maple never edits `eula.txt`.

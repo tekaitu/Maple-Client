@@ -1,12 +1,12 @@
 # Maple in-game UI: design rules and HUD editor model
 
-## Visual system (`CirrusTheme`, `ui/Look`, `ui/CirrusUi`)
+## Visual system (`MapleTheme`, `ui/Look`, `ui/MapleUi`)
 
 * Minecraft stays visible. The Click GUI uses a light dim; the HUD editor a very light veil (about 11% black) in a world.
 * Surfaces are restrained translucent tints (`surface`, `surfaceHover`, `field`) with no outlines, selection frames or glow. Floating
   surfaces (menus, popovers, tooltips) use the near-opaque `popup` token plus one hairline so text stays readable over the game.
 * Orange `#E25303` is only an accent: primary buttons, the selected tab bar, active toggles/sliders, small headings.
-* One spacing/typography/icon set shared by every screen (`CirrusButton`, `MenuButton`, `ModTile`, `SettingsPanel`, `CirrusUi.popup`).
+* One spacing/typography/icon set shared by every screen (`MapleButton`, `MenuButton`, `ModTile`, `SettingsPanel`, `MapleUi.popup`).
 * Left unchanged on purpose: the join-multiplayer screen (explicit earlier black-button spec) and the loading screens.
 
 ## HUD widget states (Core: `HudElement`, `HudLayout`)

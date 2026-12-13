@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 /// File name of the launch log inside the game's `logs` folder.
-pub const LAUNCH_LOG: &str = "cirrus-launch.log";
+pub const LAUNCH_LOG: &str = "maple-launch.log";
 /// Most that is read from a crash report (the top of the report names the cause).
 const MAX_REPORT_BYTES: u64 = 120 * 1024;
 /// How much of the end of the log is kept for a crash.
