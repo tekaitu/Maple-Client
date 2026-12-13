@@ -1712,7 +1712,30 @@ mod tests {
                 let _ = reader.read_exact(&mut buf);
             }
             assert_eq!(auth, "Bearer mpl_md_scoped_2");
-            let body = r##"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"PartnerUser","mapleVerified":true,"maplePlusActive":false,"badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true}],"equippedCosmetics":[]}}}"##;
+            let body = serde_json::json!({
+                "verifiedUuids": ["aaaaaaaa000011112222333344445555"],
+                "players": {
+                    "aaaaaaaa000011112222333344445555": {
+                        "minecraftUuid": "aaaaaaaa000011112222333344445555",
+                        "username": "PartnerUser",
+                        "mapleVerified": true,
+                        "maplePlusActive": false,
+                        "badges": [{
+                            "id": "creator_partner",
+                            "name": "Creator Partner",
+                            "category": "partner",
+                            "colorHex": "#A855F7",
+                            "colorToken": "purple",
+                            "iconKey": "video",
+                            "priority": 60,
+                            "source": "admin_grant",
+                            "equipped": true
+                        }],
+                        "equippedCosmetics": []
+                    }
+                }
+            })
+            .to_string();
             let resp = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -1849,7 +1872,30 @@ mod tests {
                     let _ = stream.write_all(resp.as_bytes());
                 } else {
                     assert_eq!(auth, "Bearer mpl_md_renewed");
-                    let body = r##"{"verifiedUuids":["bbbbbbbb000011112222333344445555"],"players":{"bbbbbbbb000011112222333344445555":{"minecraftUuid":"bbbbbbbb000011112222333344445555","username":"RenewedBuddy","mapleVerified":true,"maplePlusActive":true,"badges":[{"id":"maple_team","name":"Maple Team","category":"staff","colorHex":"#22C55E","colorToken":"green","iconKey":"leaf","priority":50,"source":"system_role","equipped":true}],"equippedCosmetics":[]}}}"##;
+                    let body = serde_json::json!({
+                        "verifiedUuids": ["bbbbbbbb000011112222333344445555"],
+                        "players": {
+                            "bbbbbbbb000011112222333344445555": {
+                                "minecraftUuid": "bbbbbbbb000011112222333344445555",
+                                "username": "RenewedBuddy",
+                                "mapleVerified": true,
+                                "maplePlusActive": true,
+                                "badges": [{
+                                    "id": "maple_team",
+                                    "name": "Maple Team",
+                                    "category": "staff",
+                                    "colorHex": "#22C55E",
+                                    "colorToken": "green",
+                                    "iconKey": "leaf",
+                                    "priority": 50,
+                                    "source": "system_role",
+                                    "equipped": true
+                                }],
+                                "equippedCosmetics": []
+                            }
+                        }
+                    })
+                    .to_string();
                     let resp = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                         body.len()

@@ -3432,11 +3432,39 @@ mod tests {
                     );
                 } else if req_line.starts_with("POST /client/mod/players/lookup") {
                     assert_eq!(auth, "Bearer mpl_md_scoped");
-                    write_http_json(
-                        &mut stream,
-                        "200 OK",
-                        r##"{"verifiedUuids":["aaaaaaaa000011112222333344445555"],"players":{"aaaaaaaa000011112222333344445555":{"minecraftUuid":"aaaaaaaa000011112222333344445555","username":"Buddy","mapleVerified":true,"maplePlusActive":true,"maplePlusPlanId":"6m","badges":[{"id":"creator_partner","name":"Creator Partner","category":"partner","colorHex":"#A855F7","colorToken":"purple","iconKey":"video","priority":60,"source":"admin_grant","equipped":true,"expiresAtIso":null}],"equippedCosmetics":[{"id":"cape-2","kind":"cloaks","name":"Sky Cloak","equipped":true,"textureUrl":null}]}}}"##,
-                    );
+                    let body = serde_json::json!({
+                        "verifiedUuids": ["aaaaaaaa000011112222333344445555"],
+                        "players": {
+                            "aaaaaaaa000011112222333344445555": {
+                                "minecraftUuid": "aaaaaaaa000011112222333344445555",
+                                "username": "Buddy",
+                                "mapleVerified": true,
+                                "maplePlusActive": true,
+                                "maplePlusPlanId": "6m",
+                                "badges": [{
+                                    "id": "creator_partner",
+                                    "name": "Creator Partner",
+                                    "category": "partner",
+                                    "colorHex": "#A855F7",
+                                    "colorToken": "purple",
+                                    "iconKey": "video",
+                                    "priority": 60,
+                                    "source": "admin_grant",
+                                    "equipped": true,
+                                    "expiresAtIso": null
+                                }],
+                                "equippedCosmetics": [{
+                                    "id": "cape-2",
+                                    "kind": "cloaks",
+                                    "name": "Sky Cloak",
+                                    "equipped": true,
+                                    "textureUrl": null
+                                }]
+                            }
+                        }
+                    })
+                    .to_string();
+                    write_http_json(&mut stream, "200 OK", &body);
                 }
             }
         });

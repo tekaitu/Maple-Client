@@ -1315,74 +1315,71 @@ mod tests {
     use std::net::TcpListener;
 
     fn sample_player_json(uuid: &str, username: &str) -> String {
-        format!(
-            r##"{{
-                "minecraftUuid": "{uuid}",
-                "username": "{username}",
-                "skinUrl": "https://textures.minecraft.net/skin/{uuid}",
-                "skinVariant": "classic",
-                "mapleVerified": true,
-                "rank": "player",
-                "primaryRole": {{
-                    "id": "player",
-                    "slug": "player",
-                    "name": "Player",
-                    "iconColorHex": "#E25303",
-                    "iconColorName": "Maple",
-                    "iconAssetPath": "/assets/maple-icons/player.png",
-                    "iconAssetUrl": "https://mapleclient.net/assets/maple-icons/player.png",
-                    "displayOrder": 100,
-                    "isStaffRole": false,
-                    "staffPanelRole": null,
-                    "description": "Verified player"
-                }},
-                "mapleIcon": {{
-                    "permanent": true,
-                    "unequippable": true,
-                    "colorHex": "#E25303",
-                    "colorName": "Maple",
-                    "iconAssetPath": "/assets/maple-icons/player.png",
-                    "iconAssetUrl": "https://mapleclient.net/assets/maple-icons/player.png",
-                    "source": "primary_role",
-                    "roleId": "player",
-                    "roleName": "Player"
-                }},
-                "maplePlusActive": true,
-                "equippedBadgeId": "maple_plus",
-                "equippedBadge": {{
-                    "id": "maple_plus",
-                    "name": "Maple+",
-                    "category": "subscription",
-                    "colorHex": "#E25303",
-                    "colorToken": "orange",
-                    "iconKey": "sparkles",
-                    "priority": 80,
-                    "source": "tebex",
-                    "equipped": true,
-                    "expiresAtIso": null
-                }}
-            }}"##
-        )
+        serde_json::json!({
+            "minecraftUuid": uuid,
+            "username": username,
+            "skinUrl": format!("https://textures.minecraft.net/skin/{uuid}"),
+            "skinVariant": "classic",
+            "mapleVerified": true,
+            "rank": "player",
+            "primaryRole": {
+                "id": "player",
+                "slug": "player",
+                "name": "Player",
+                "iconColorHex": "#E25303",
+                "iconColorName": "Maple",
+                "iconAssetPath": "/assets/maple-icons/player.png",
+                "iconAssetUrl": "https://mapleclient.net/assets/maple-icons/player.png",
+                "displayOrder": 100,
+                "isStaffRole": false,
+                "staffPanelRole": null,
+                "description": "Verified player"
+            },
+            "mapleIcon": {
+                "permanent": true,
+                "unequippable": true,
+                "colorHex": "#E25303",
+                "colorName": "Maple",
+                "iconAssetPath": "/assets/maple-icons/player.png",
+                "iconAssetUrl": "https://mapleclient.net/assets/maple-icons/player.png",
+                "source": "primary_role",
+                "roleId": "player",
+                "roleName": "Player"
+            },
+            "maplePlusActive": true,
+            "equippedBadgeId": "maple_plus",
+            "equippedBadge": {
+                "id": "maple_plus",
+                "name": "Maple+",
+                "category": "subscription",
+                "colorHex": "#E25303",
+                "colorToken": "orange",
+                "iconKey": "sparkles",
+                "priority": 80,
+                "source": "tebex",
+                "equipped": true,
+                "expiresAtIso": null
+            }
+        })
+        .to_string()
     }
 
-    fn sample_presence_json(uuid: &str, status: &str, surface: Option<&str>, server: Option<&str>) -> String {
-        let surf_val = surface
-            .map(|s| format!(r#""{s}""#))
-            .unwrap_or_else(|| "null".to_string());
-        let srv_val = server
-            .map(|s| format!(r#""{s}""#))
-            .unwrap_or_else(|| "null".to_string());
-        format!(
-            r#"{{
-                "minecraftUuid": "{uuid}",
-                "status": "{status}",
-                "clientSurface": {surf_val},
-                "serverAddress": {srv_val},
-                "lastSeenAtIso": "2026-12-13T12:00:00.000Z",
-                "expiresAtIso": "2026-12-13T12:02:00.000Z",
-                "hidden": false
-            }}"#
-        )
+    fn sample_presence_json(
+        uuid: &str,
+        status: &str,
+        surface: Option<&str>,
+        server: Option<&str>,
+    ) -> String {
+        serde_json::json!({
+            "minecraftUuid": uuid,
+            "status": status,
+            "clientSurface": surface,
+            "serverAddress": server,
+            "lastSeenAtIso": "2026-12-13T12:00:00.000Z",
+            "expiresAtIso": "2026-12-13T12:02:00.000Z",
+            "hidden": false
+        })
+        .to_string()
     }
 
     fn spawn_single_response(expected_method: &str, expected_target_prefix: &str, status: &str, body: String) -> (String, std::thread::JoinHandle<String>) {

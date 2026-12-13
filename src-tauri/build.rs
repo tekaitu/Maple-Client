@@ -8,7 +8,8 @@ fn main() {
     println!("cargo:rerun-if-env-changed=CIRRUS_MOD_JAR");
     println!("cargo:rerun-if-changed=../fabric-mod/build/libs");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("maple-core.jar");
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    let out = out_dir.join("maple-core.jar");
     let source = std::env::var("MAPLE_CORE_JAR")
         .ok()
         .or_else(|| std::env::var("CIRRUS_MOD_JAR").ok())
@@ -26,11 +27,14 @@ fn main() {
     }
 
     println!("cargo:rerun-if-env-changed=MAPLE_INSTALLER_PAYLOAD");
-    let payload_out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR")).join("maple-client-payload.exe");
+    let payload_out = out_dir.join("maple-client-payload.exe");
     let payload_source = std::env::var("MAPLE_INSTALLER_PAYLOAD").ok().map(PathBuf::from);
     match payload_source {
         Some(path) if path.is_file() => {
-            println!("cargo:warning=Embedding Maple Client payload for standalone installer: {}", path.display());
+            println!(
+                "cargo:warning=Embedding Maple Client payload for standalone installer: {}",
+                path.display()
+            );
             std::fs::copy(&path, &payload_out).expect("copy installer payload executable");
         }
         _ => {
