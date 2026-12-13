@@ -491,9 +491,12 @@ public final class MapleSocialClient {
             if (signedIn && MapleBridgeClient.bridgeUrl() != null) {
                 long now = System.currentTimeMillis();
                 if (now >= rateLimitedUntilMs) {
+                    boolean didInitialHydration = false;
                     if (needsInitialHydration) {
                         needsInitialHydration = false;
                         hydrateAllInternal();
+                        didInitialHydration = true;
+                        now = System.currentTimeMillis();
                     }
                     if (needsFriendsRefresh) {
                         needsFriendsRefresh = false;
@@ -504,7 +507,7 @@ public final class MapleSocialClient {
                     if (now - lastHeartbeatSentMs >= HEARTBEAT_INTERVAL_MS) {
                         sendHeartbeatOnceInternal(selfStatus);
                     }
-                    if (now - lastEventsPollMs >= currentEventsIntervalMs()) {
+                    if (!didInitialHydration && now - lastEventsPollMs >= currentEventsIntervalMs()) {
                         pollEventsOnce();
                     }
                 }
@@ -513,9 +516,24 @@ public final class MapleSocialClient {
             CoreLog.warn("Maple social background poll failed", e);
         } finally {
             if (MapleBridgeClient.executor() == exec && !exec.isShutdown()) {
-                scheduleBackgroundTick(1_000L);
+                scheduleBackgroundTick(nextBackgroundDelayMs(System.currentTimeMillis()));
             }
         }
+    }
+
+    private static long nextBackgroundDelayMs(long now) {
+        if (!signedIn || MapleBridgeClient.bridgeUrl() == null) {
+            return 1_000L;
+        }
+        if (now < rateLimitedUntilMs) {
+            return Math.max(50L, Math.min(1_000L, rateLimitedUntilMs - now));
+        }
+        if (needsInitialHydration || needsFriendsRefresh) {
+            return 50L;
+        }
+        long untilHeartbeat = Math.max(50L, (lastHeartbeatSentMs + HEARTBEAT_INTERVAL_MS) - now);
+        long untilEvents = Math.max(50L, (lastEventsPollMs + currentEventsIntervalMs()) - now);
+        return Math.min(1_000L, Math.min(untilHeartbeat, untilEvents));
     }
 
     // ---- Synchronous Internal Operations (testable directly on executor/tests) ----------------------------------------
@@ -526,6 +544,7 @@ public final class MapleSocialClient {
         fetchConversationsInternal();
         fetchBlocksInternal();
         fetchPrivacyInternal();
+        lastEventsPollMs = System.currentTimeMillis();
     }
 
     static Result<Presence> sendHeartbeatOnceInternal(String requestedStatus) {

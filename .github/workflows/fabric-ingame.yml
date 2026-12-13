@@ -176,12 +176,12 @@ jobs:
           echo "#### jar: $J"
           unzip -Z1 "$J" | grep -i -E "refmap|mixins\.json|accesswidener|fabric.mod.json"
           echo "#### mixin config inside the jar"
-          unzip -p "$J" cirrus_fabric.mixins.json
+          unzip -p "$J" maple_core.mixins.json
           echo "#### refmap inside the jar"
           for r in $(unzip -Z1 "$J" | grep -i refmap); do unzip -p "$J" "$r" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=1))" | cut -c1-330; done
           echo "#### mixin classes in the jar: does any still mention development names?"
-          T=$(mktemp -d); unzip -q "$J" 'dev/cirrus/client/mixin/*' -d "$T"
-          for f in "$T"/dev/cirrus/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
+          T=$(mktemp -d); unzip -q "$J" 'dev/mapleclient/client/mixin/*' -d "$T"
+          for f in "$T"/dev/mapleclient/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
       - name: Publish screenshots to the ingame-shots branch
         if: always()
         working-directory: .

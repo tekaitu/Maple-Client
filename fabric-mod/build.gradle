@@ -18,7 +18,7 @@ repositories {
 
 loom {
     splitEnvironmentSourceSets()
-    accessWidenerPath = file("src/main/resources/cirrus_fabric.accesswidener")
+    accessWidenerPath = file("src/main/resources/maple_core.accesswidener")
 
     mods {
         "maple_core" {
@@ -28,7 +28,7 @@ loom {
     }
 }
 
-// Cirrus Core: pure Java (no Minecraft, loader or graphics library) in its own source folder. It is compiled with the client so it
+// Maple Core: pure Java (no Minecraft, loader or graphics library) in its own source folder. It is compiled with the client so it
 // ships in the mod jar, and CoreBoundaryTest separately proves it compiles alone at Java 8 level with an empty classpath.
 sourceSets {
     client {
