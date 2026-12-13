@@ -296,12 +296,12 @@ mod tests {
     use std::fs;
 
     fn defaults_for_tests() -> Settings {
-        let dir = if cfg!(windows) { "C:\\MapleClient\\game" } else { "/tmp/maple-client-game" };
+        let dir = if cfg!(windows) { "C:\\MapleClient\\game" } else { "/tmp/cirrus-client-game" };
         defaults(16384, Path::new(dir))
     }
 
     fn game_dir_ok() -> String {
-        if cfg!(windows) { "C:\\MapleClient\\game".into() } else { "/tmp/maple-client-game".into() }
+        if cfg!(windows) { "C:\\MapleClient\\game".into() } else { "/tmp/cirrus-client-game".into() }
     }
 
     #[test]

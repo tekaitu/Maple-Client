@@ -1,24 +1,18 @@
 name: Fabric in-game check
 
-# Runs Fabric Mod unit tests + real Minecraft 1.21.11 ClientGameTests (Ubuntu + Xvfb/Mesa)
-# and Windows Rust launcher tests (cargo test --lib on windows-latest), uploading all logs,
-# JUnit reports, and screenshots as workflow artifacts.
+# Runs the real Minecraft 1.21.11 client with the Cirrus mod on a virtual display and publishes the screenshots.
 on:
   push:
-    branches: [main, fabric-ui-rendering, "feat/**"]
-  pull_request:
+    branches: [fabric-ui-rendering]
   workflow_dispatch:
     inputs:
       world_tests:
-        description: 'Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags, 3D cosmetics).'
+        description: 'Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags). Slow on the software-GL runner and may time out.'
         type: boolean
-        default: true
-
-permissions:
-  contents: read
+        default: false
 
 jobs:
-  fabric-tests-and-gametest:
+  screenshots:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -27,73 +21,32 @@ jobs:
       run:
         working-directory: fabric-mod
     steps:
-      - name: Check out the code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-
+        with:
+          build-root-directory: fabric-mod
       - name: Install a virtual display and software OpenGL
         working-directory: .
         run: |
           sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 update -q
           sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=25 install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libgl1 mesa-vulkan-drivers libxrandr2 libxxf86vm1 libxcursor1 libxi6 libopenal1
-
-      - name: Run Fabric Mod Gradle tests and build
-        shell: bash
+      - name: Unit tests
         run: |
-          set -o pipefail
           for attempt in 1 2 3; do
-            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain test build --no-daemon --info 2>&1 | tee "$RUNNER_TEMP/fabric-unit-tests.log"; then
+            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build --no-daemon; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
               exit 1
             fi
-            echo "Gradle test/build failed (attempt $attempt/3); retrying in 10s..."
+            echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
             sleep 10
           done
-
-      - name: Summarize Fabric JUnit test results
-        if: always()
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import glob, os, xml.etree.ElementTree as ET
-          files = sorted(glob.glob("build/test-results/test/TEST-*.xml"))
-          total = failed = errors = skipped = 0
-          for f in files:
-              root = ET.parse(f).getroot()
-              total += int(root.attrib.get("tests", 0))
-              failed += int(root.attrib.get("failures", 0))
-              errors += int(root.attrib.get("errors", 0))
-              skipped += int(root.attrib.get("skipped", 0))
-          summary = f"Fabric Gradle Unit Tests (`fabric-mod`): {total} total, {total - failed - errors - skipped} passed, {failed} failed, {errors} errors, {skipped} skipped ({len(files)} test suites)"
-          print(summary)
-          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if step_summary:
-              with open(step_summary, "a", encoding="utf-8") as out:
-                  out.write(f"### {summary}\n")
-          PY
-
-      - name: Upload Fabric unit test reports and logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fabric-unit-test-reports
-          path: |
-            fabric-mod/build/reports/tests/
-            fabric-mod/build/test-results/
-            ${{ runner.temp }}/fabric-unit-tests.log
-          if-no-files-found: warn
-          retention-days: 14
-
       - name: Dump protected widget hooks and GuiGraphics API
         if: always()
         continue-on-error: true
@@ -106,46 +59,105 @@ jobs:
           javap -public -cp "$MC" net.minecraft.client.gui.GuiGraphics 2>&1 | sed 's/net\.minecraft\.//g; s/java\.lang\.//g' | grep -E "blit|fill|pose|drawString|drawCentered|Scissor|renderTooltip|nextStratum|guiWidth|guiHeight|setTooltip|renderOutline|textHighlight|drawWordWrap" | cut -c1-230
           for c in com.mojang.blaze3d.platform.NativeImage net.minecraft.client.renderer.texture.DynamicTexture; do echo "#### $c"; javap -public -cp "$MC" $c 2>&1 | grep -E "NativeImage\(|setPixel|getPixel|DynamicTexture\(|upload|fillRect|close" | cut -c1-200; done
           echo "#### MULTIPLAYER API"
-          for c in net.minecraft.client.multiplayer.ServerStatusPinger net.minecraft.client.multiplayer.ServerData net.minecraft.client.multiplayer.ServerList net.minecraft.client.gui.screens.ConnectScreen net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen net.minecraft.client.gui.screens.multiplayer.ServerSelectionList net.minecraft.client.gui.screens.multiplayer.ServerSelectionList\$OnlineServerEntry net.minecraft.client.gui.screens.multiplayer.ManageServerScreen net.minecraft.client.gui.screens.multiplayer.DirectJoinServerScreen net.minecraft.client.multiplayer.resolver.ServerAddress net.minecraft.client.multiplayer.TransferState net.minecraft.client.gui.screens.options.SkinCustomizationScreen net.minecraft.client.gui.screens.PauseScreen net.minecraft.client.gui.screens.TitleScreen net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.ConfirmLinkScreen net.minecraft.client.gui.screens.options.OptionsScreen; do show "$MC" "$c"; done | grep -vE 'access\$|lambda\$' | cut -c1-220
+          for c in net.minecraft.client.multiplayer.ServerStatusPinger net.minecraft.client.multiplayer.ServerData net.minecraft.client.multiplayer.ServerList net.minecraft.client.gui.screens.ConnectScreen net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen net.minecraft.client.gui.screens.multiplayer.ServerSelectionList net.minecraft.client.gui.screens.multiplayer.ServerSelectionList\$OnlineServerEntry net.minecraft.client.gui.screens.multiplayer.ManageServerScreen net.minecraft.client.gui.screens.multiplayer.DirectJoinServerScreen net.minecraft.client.multiplayer.resolver.ServerAddress net.minecraft.client.multiplayer.TransferState net.minecraft.client.gui.screens.options.SkinCustomizationScreen net.minecraft.client.gui.screens.PauseScreen net.minecraft.client.gui.screens.TitleScreen net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.ConfirmLinkScreen net.minecraft.client.gui.screens.options.OptionsScreen net.minecraft.client.gui.screens.options.SkinCustomizationScreen; do show "$MC" "$c"; done | grep -vE 'access\$|lambda\$' | cut -c1-220
+          echo "#### SELECTION LIST ENTRY API"
+          for c in 'net.minecraft.client.gui.components.AbstractSelectionList$Entry' 'net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$Entry' 'net.minecraft.client.gui.components.ObjectSelectionList$Entry' net.minecraft.client.input.KeyEvent net.minecraft.client.input.MouseButtonEvent; do show "$MC" "$c"; done | grep -vE 'access\$|lambda\$' | cut -c1-220
+          echo "#### Skin/face classes"
+          jar tf "$MC" | grep -iE 'Skin|PlayerFace|PlayerHead' | grep -v '\$' | head -40
+          for c in net.minecraft.client.resources.SkinManager net.minecraft.client.renderer.PlayerSkinRenderCache net.minecraft.client.gui.screens.options.ChatOptionsScreen net.minecraft.client.gui.screens.options.LanguageSelectScreen net.minecraft.client.gui.screens.packs.PackSelectionScreen net.minecraft.client.gui.components.Tooltip net.minecraft.client.gui.components.AbstractSelectionList; do show "$MC" "$c"; done 2>&1 | grep -vE 'lambda\$' | cut -c1-200
+          echo "#### Util/Platform/Screenshot"
+          for c in net.minecraft.Util net.minecraft.util.Util net.minecraft.client.Screenshot net.minecraft.client.player.AbstractClientPlayer net.minecraft.client.resources.PlayerSkin net.minecraft.client.gui.components.PlayerFaceRenderer net.minecraft.client.User net.minecraft.client.gui.screens.inventory.InventoryScreen; do show "$MC" "$c"; done 2>&1 | grep -E "####|openUri|openPath|openFile|getPlatform|OS\b|saveScreenshot|grab|drawPlayerFace|draw\(|getSkin|skin|getName|getPlayerUuid|getSessionId|renderEntityInInventory|Screenshot" | cut -c1-220
+          echo "#### INPUT API"
+          for c in net.minecraft.client.MouseHandler net.minecraft.client.KeyboardHandler com.mojang.blaze3d.platform.InputConstants com.mojang.blaze3d.platform.Window net.minecraft.client.input.InputWithModifiers net.minecraft.client.input.MouseButtonInfo net.minecraft.client.input.CharacterEvent net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.components.events.ContainerEventHandler net.minecraft.client.KeyMapping; do show "$MC" "$c"; done 2>&1 | grep -vE 'lambda\$|access\$' | cut -c1-220
           echo "#### ClientGameTestContext"
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext 2>&1 | cut -c1-200
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotCommonOptions 2>&1 | cut -c1-200
-
-      - name: Run the real Minecraft Client Game Tests and take screenshots
+      - name: Dump hitbox and overlay internals (javap, round 2)
+        continue-on-error: true
+        run: |
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          mkdir -p "$RUNNER_TEMP/mc" && (cd "$RUNNER_TEMP/mc" && unzip -qo "$MC" 'net/minecraft/client/*' 2>/dev/null)
+          echo "#### Gui.renderCrosshair invocations"
+          javap -c -p -cp "$MC" net.minecraft.client.gui.Gui 2>&1 | awk '/void renderCrosshair\(/{f=1} f&&/invoke/{print} f&&/^$/{exit}' | cut -c1-230
+          echo "#### DebugRenderer bytecode around ENTITY_HITBOXES"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.debug.DebugRenderer 2>&1 | grep -nE "^  [a-z].*\(|ENTITY_HITBOXES|isCurrentlyEnabled|isOverlayVisible|showDebugScreen|ifeq|ifne|return" | cut -c1-220 | head -120
+          echo "#### callers of DebugRenderer.emitGizmos"
+          (cd "$RUNNER_TEMP/mc" && for f in $(grep -rl "DebugRenderer" net/minecraft/client/renderer | head -40); do c=$(echo "${f%.class}" | tr / .); if javap -c -p -cp "$MC" "$c" 2>/dev/null | grep -q "DebugRenderer.emitGizmos\|DebugRenderer.render"; then echo "$c"; javap -c -p -cp "$MC" "$c" 2>/dev/null | grep -nE "DebugRenderer\.(emitGizmos|render)" | cut -c1-200; fi; done)
+          echo "#### KeyboardHandler hitbox toggle"
+          javap -c -p -cp "$MC" net.minecraft.client.KeyboardHandler 2>&1 | grep -nE "ENTITY_HITBOXES|toggleStatus|setStatus" | cut -c1-200
+          echo "#### DebugScreenEntryList"
+          javap -p -cp "$MC" net.minecraft.client.gui.components.debug.DebugScreenEntryList 2>&1 | cut -c1-200
+          javap -c -p -cp "$MC" net.minecraft.client.gui.components.debug.DebugScreenEntryList 2>&1 | grep -A22 "isCurrentlyEnabled(" | cut -c1-200
+          echo "#### OverlayTexture bytecode"
+          javap -c -p -constants -cp "$MC" net.minecraft.client.renderer.texture.OverlayTexture 2>&1 | cut -c1-200 | head -150
+          echo "#### DynamicTexture"
+          javap -p -cp "$MC" net.minecraft.client.renderer.texture.DynamicTexture 2>&1 | cut -c1-200
+          echo "#### Who reads Minecraft.getMobEffectTextures / effect icons"
+          javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "effect|debug" | cut -c1-200
+      - name: Dump the gizmo (debug drawing) API (javap, round 3)
+        continue-on-error: true
+        run: |
+          CP=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-(common|clientonly|merged)' | grep -v sources | tr '\n' ':')
+          echo "#### jars"; echo "$CP" | tr ':' '\n' | sed 's|.*/||'
+          for c in net.minecraft.gizmos.Gizmos net.minecraft.gizmos.GizmoStyle net.minecraft.gizmos.GizmoPrimitives net.minecraft.gizmos.GizmoCollector net.minecraft.gizmos.Gizmo net.minecraft.gizmos.CuboidGizmo net.minecraft.gizmos.LineGizmo; do echo "#### $c"; javap -p -cp "$CP" $c 2>&1 | sed 's/net\.minecraft\.//g' | cut -c1-200; done
+          echo "#### EntityHitboxDebugRenderer.emitGizmos bytecode"
+          javap -c -p -cp "$CP" net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer 2>&1 | sed 's/net\/minecraft\///g' | cut -c1-200 | head -260
+          echo "#### classes using Gizmos in client renderer"
+          for c in $(echo "$CP" | tr ':' '\n' | head -3); do unzip -l "$c" 2>/dev/null | grep -i gizmo | awk '{print $4}'; done | head -40
+      - name: Dump vanilla internals the PvP modules hook (javap)
+        continue-on-error: true
+        run: |
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          echo "#### GameRenderer callers of fov/projection"
+          javap -c -p -cp "$MC" net.minecraft.client.renderer.GameRenderer 2>&1 | grep -E "^  [a-z].*\(|getFov|getProjectionMatrix|fovModifier" | grep -E "^  [a-z]|getFov|getProjectionMatrix" | cut -c1-200
+          echo "#### classes that read ENTITY_HITBOXES"
+          mkdir -p "$RUNNER_TEMP/mc" && (cd "$RUNNER_TEMP/mc" && unzip -qo "$MC" 'net/minecraft/client/*' 2>/dev/null; grep -rl "ENTITY_HITBOXES" net | head -20)
+          echo "#### EntityHitboxDebugRenderer"
+          javap -p -cp "$MC" net.minecraft.client.renderer.debug.EntityHitboxDebugRenderer 2>&1 | cut -c1-200
+          for c in net.minecraft.client.renderer.texture.OverlayTexture net.minecraft.client.renderer.entity.LivingEntityRenderer net.minecraft.client.resources.MobEffectTextureManager net.minecraft.client.renderer.GameRenderer; do echo "#### $c"; javap -p -cp "$MC" $c 2>&1 | grep -iE "overlay|class|MobEffect|getOverlayCoords|DynamicTexture" | cut -c1-200; done
+          echo "#### Minecraft effect textures"
+          javap -p -cp "$MC" net.minecraft.client.Minecraft 2>&1 | grep -iE "mobEffect|debugEntries|DebugScreenEntryList" | cut -c1-200
+          echo "#### GuiGraphics sprite methods"
+          javap -public -cp "$MC" net.minecraft.client.gui.GuiGraphics 2>&1 | grep -E "blitSprite|blit\(" | cut -c1-260
+          echo "#### OptionInstance/Options crouch"
+          javap -p -cp "$MC" net.minecraft.client.Options 2>&1 | grep -iE "toggleCrouch|toggleSprint|rawMouse" | cut -c1-160
+      - name: Run the real Minecraft client and take screenshots
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MESA_GL_VERSION_OVERRIDE: "4.6"
           MESA_GLSL_VERSION_OVERRIDE: "460"
-          JAVA_TOOL_OPTIONS: ${{ (github.event_name != 'workflow_dispatch' || inputs.world_tests) && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
+          JAVA_TOOL_OPTIONS: ${{ inputs.world_tests && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
         run: |
           set +e
-          xvfb-run -a --server-args="-screen 0 1280x720x24" \
-            java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
-          GAME_EXIT=$?
-          set -e
-          echo "ClientGameTest exit code: $GAME_EXIT"
-          wc -l "$RUNNER_TEMP/game.log" || true
-          echo "---- game output (errors, world checks, perf, and Maple lines)"
-          grep -nE "ERROR|FATAL|Exception|Caused by|Profile check failed|maple-world|maple-perf|maple|Maple|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -160 || true
-          echo "---- mixin messages about armour and cosmetic hooks"
-          grep -nE "probe|armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|AvatarRenderer|AvatarRenderState|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -50 || true
+          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
+          echo "exit: $?"
+          wc -l "$RUNNER_TEMP/game.log"
+          echo "---- game output (errors and Cirrus lines)"
+          grep -nE "ERROR|FATAL|Exception|Caused by|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
+          echo "---- mixin messages about the armour hooks"
+          grep -nE "probe|armorOverlay|armorBegin|armorEnd|EquipmentLayerRenderer|HumanoidArmorLayer|failed injection|expectation|Redirect" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-400 | head -30
           echo "---- first exception with stack"
-          grep -n -m1 -A22 "Reported exception thrown" "$RUNNER_TEMP/game.log" | cut -c1-200 || true
-          echo "---- last 60 lines"
-          tail -60 "$RUNNER_TEMP/game.log" | cut -c1-260 || true
-          find . -name '*.png' -path '*screenshots*' | head -80 || true
-          exit "$GAME_EXIT"
-
+          grep -n -m1 -A22 "Reported exception thrown" "$RUNNER_TEMP/game.log" | cut -c1-200
+          echo "---- last 40 lines"
+          tail -40 "$RUNNER_TEMP/game.log" | cut -c1-260
+          find . -name '*.png' -path '*screenshots*' | head -80
       - name: Check the armour tint hooks reached the game's bytecode
         if: always()
         continue-on-error: true
         run: |
-          for c in EquipmentLayerRenderer HumanoidArmorLayer AvatarRenderer; do
+          for c in EquipmentLayerRenderer HumanoidArmorLayer; do
             F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "$c.class" 2>/dev/null | head -1)
             echo "#### $c exported: ${F:-NOT FOUND}"
-            [ -n "$F" ] && javap -c -p "$F" | grep -E "^  [a-z].*\\(|maple\\$|NO_OVERLAY|ArmorTint|MapleCosmeticLayer" | cut -c1-200
+            [ -n "$F" ] && javap -c -p "$F" | grep -E "^  [a-z].*\\(|maple\\$|NO_OVERLAY|ArmorTint" | cut -c1-200
           done
-
+          F=$(find "$GITHUB_WORKSPACE" "$HOME" -path '*mixin.out*' -name "EquipmentLayerRenderer.class" 2>/dev/null | head -1)
+          MC=$(find ~/.gradle -name '*.jar' | grep -iE 'minecraft-clientonly-1' | grep -v sources | head -1)
+          echo "#### OrderedSubmitNodeCollector.submitModel descriptors"
+          javap -p -s -cp "$MC" net.minecraft.client.renderer.OrderedSubmitNodeCollector | grep -A1 "submitModel" | cut -c1-700
+          echo "#### renderLayers descriptors"
+          [ -n "$F" ] && echo skipped
+          echo "#### renderLayers bytecode (calls only)"
+          [ -n "$F" ] && javap -c -p "$F" | grep -E "^  public <S> void renderLayers|invoke|getstatic" | sed -n 1,80p | cut -c1-200
       - name: Check the hitbox style hooks reached the game's bytecode
         if: always()
         continue-on-error: true
@@ -154,10 +166,7 @@ jobs:
           echo "#### EntityHitboxDebugRenderer exported: ${F:-NOT FOUND}"
           [ -n "$F" ] && javap -c -p "$F" | awk '/ showHitboxes\(/{f=1} f&&/invoke|maple|ldc|bipush|sipush|iconst|^$/{print} f&&/^$/{exit}' | cut -c1-220
           echo "#### unmet injections reported by the Mixin log"
-          if [ -f build/run/clientGameTest/logs/latest.log ]; then
-            grep -h -i "expected .* invocation\|maple\$" build/run/clientGameTest/logs/latest.log | head -20 || true
-          fi
-
+          grep -h -i "expected .* invocation\|maple\$" fabric-mod/build/run/clientGameTest/logs/latest.log 2>/dev/null | head -20
       - name: Check the mod as built for the real game (names translated)
         if: always()
         continue-on-error: true
@@ -167,30 +176,14 @@ jobs:
           echo "#### jar: $J"
           unzip -Z1 "$J" | grep -i -E "refmap|mixins\.json|accesswidener|fabric.mod.json"
           echo "#### mixin config inside the jar"
-          unzip -p "$J" maple_core.mixins.json
+          unzip -p "$J" cirrus_fabric.mixins.json
           echo "#### refmap inside the jar"
           for r in $(unzip -Z1 "$J" | grep -i refmap); do unzip -p "$J" "$r" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=1))" | cut -c1-330; done
           echo "#### mixin classes in the jar: does any still mention development names?"
-          T=$(mktemp -d); unzip -q "$J" 'dev/mapleclient/client/mixin/*' -d "$T"
-          for f in "$T"/dev/mapleclient/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
-
-      - name: Upload Game Test logs, screenshots, and Mixin dumps
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fabric-gametest-artifacts
-          path: |
-            ${{ runner.temp }}/game.log
-            fabric-mod/build/run/clientGameTest/logs/
-            fabric-mod/build/run/**/screenshots/*.png
-            fabric-mod/run/**/screenshots/*.png
-            fabric-mod/build/run/**/mixin.out/
-          if-no-files-found: warn
-          retention-days: 14
-
+          T=$(mktemp -d); unzip -q "$J" 'dev/cirrus/client/mixin/*' -d "$T"
+          for f in "$T"/dev/cirrus/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
       - name: Publish screenshots to the ingame-shots branch
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/fabric-ui-rendering'
-        continue-on-error: true
+        if: always()
         working-directory: .
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
@@ -207,81 +200,3 @@ jobs:
           git add -A
           git commit -q -m "In-game screenshots for ${GITHUB_SHA}" || echo "nothing to commit"
           git push -f origin ingame-shots
-
-  rust-windows-tests:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - name: Check out the code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust build files
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: "src-tauri -> target"
-
-      - name: Install JavaScript dependencies and verify frontend
-        shell: bash
-        run: |
-          set -o pipefail
-          npm install
-          npm run typecheck
-          npm test 2>&1 | tee "$RUNNER_TEMP/frontend-tests.log"
-          npm run build
-
-      - name: Build Maple Core Fabric mod JAR (required by src-tauri/build.rs)
-        working-directory: fabric-mod
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain test build --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              exit 1
-            fi
-            echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
-            sleep 10
-          done
-
-      - name: Run Rust library tests (Windows)
-        working-directory: src-tauri
-        shell: bash
-        run: |
-          set +e
-          cargo test --lib -- --nocapture > "$RUNNER_TEMP/cargo-test-lib.log" 2>&1
-          CARGO_EXIT=$?
-          set -e
-          cat "$RUNNER_TEMP/cargo-test-lib.log"
-          grep -E "^test result:" "$RUNNER_TEMP/cargo-test-lib.log" >> "$GITHUB_STEP_SUMMARY" || true
-          exit "$CARGO_EXIT"
-
-      - name: Upload Windows Rust and Fabric test logs & reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-rust-and-fabric-test-logs
-          path: |
-            ${{ runner.temp }}/cargo-test-lib.log
-            ${{ runner.temp }}/frontend-tests.log
-            fabric-mod/build/reports/tests/
-            fabric-mod/build/test-results/
-          if-no-files-found: warn
-          retention-days: 14

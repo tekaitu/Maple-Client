@@ -6,8 +6,7 @@ import {
   sanitizeServerIconUrl,
 } from "./serverRecognition";
 
-const KEY = "maple.discordPresence";
-const LEGACY_KEY = "cirrus.discordPresence";
+const KEY = "cirrus.discordPresence";
 
 export const MAPLE_LOGO_ASSET = "https://mapleclient.net/apple-touch-icon.png";
 export const MAPLE_APP_NAME = "Maple Client";
@@ -24,15 +23,7 @@ export function normalizeServerAddress(
 /** Discord Presence is on unless the person switched it off. */
 export function readDiscordEnabled(): boolean {
   try {
-    const val = window.localStorage.getItem(KEY);
-    if (val !== null) return val !== "off";
-    const legacy = window.localStorage.getItem(LEGACY_KEY);
-    if (legacy !== null) {
-      window.localStorage.setItem(KEY, legacy);
-      window.localStorage.removeItem(LEGACY_KEY);
-      return legacy !== "off";
-    }
-    return true;
+    return window.localStorage.getItem(KEY) !== "off";
   } catch {
     return true;
   }
@@ -41,7 +32,6 @@ export function readDiscordEnabled(): boolean {
 export function writeDiscordEnabled(on: boolean): void {
   try {
     window.localStorage.setItem(KEY, on ? "on" : "off");
-    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* it just resets to "on" next time */
   }
@@ -56,7 +46,6 @@ const PAGE_LINES: Record<PageId, string> = {
   modpacks: "Managing modpacks",
   skins: "Choosing a skin",
   servers: "Looking at servers",
-  social: "Chatting with friends",
   accounts: "Managing accounts",
   settings: "Tuning settings",
   about: "Reading about Maple Client",

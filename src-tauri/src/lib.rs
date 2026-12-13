@@ -3,7 +3,7 @@ pub mod base64;
 pub mod auth;
 pub mod bridge;
 pub mod crashfix;
-pub mod maple_core;
+pub mod cirrus_mod;
 pub mod crashlog;
 pub mod discord;
 pub mod game;
@@ -11,7 +11,6 @@ pub mod installer;
 pub mod instance;
 pub mod java;
 pub mod maple_auth;
-pub mod maple_social;
 pub mod migration;
 pub mod mod_upload;
 pub mod mods;
@@ -58,65 +57,6 @@ struct AuthState {
 #[derive(Default)]
 struct AppLifecycleState {
     quitting: AtomicBool,
-    offline_heartbeat_sent: AtomicBool,
-}
-
-fn send_best_effort_launcher_offline_heartbeat(app: &AppHandle, once_for_exit: bool) {
-    if once_for_exit {
-        let already_sent = app
-            .try_state::<AppLifecycleState>()
-            .map(|life| life.offline_heartbeat_sent.swap(true, Ordering::SeqCst))
-            .unwrap_or(false);
-        if already_sent {
-            return;
-        }
-    }
-    let token = app.try_state::<maple_auth::MapleAuthState>().and_then(|maple| {
-        maple
-            .session
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().map(|s| s.access_token.clone()))
-    });
-    let Some(access_token) = token.filter(|t| !t.trim().is_empty()) else {
-        return;
-    };
-    let base = maple_auth::api_base();
-    let (tx, rx) = std::sync::mpsc::channel::<()>();
-    std::thread::spawn(move || {
-        let _ = maple_social::social_heartbeat_err(
-            &base,
-            Some(access_token.as_str()),
-            Some("offline"),
-            Some("launcher"),
-            None,
-        );
-        let _ = tx.send(());
-    });
-    let _ = rx.recv_timeout(std::time::Duration::from_millis(850));
-}
-
-fn send_best_effort_mod_offline_heartbeat(app: &AppHandle) {
-    let token = app.try_state::<maple_auth::MapleAuthState>().and_then(|maple| {
-        maple
-            .session
-            .lock()
-            .ok()
-            .and_then(|g| g.as_ref().and_then(|s| s.mod_token.clone()))
-    });
-    let Some(mod_token) = token.filter(|t| !t.trim().is_empty()) else {
-        return;
-    };
-    let base = maple_auth::api_base();
-    std::thread::spawn(move || {
-        let _ = maple_social::social_heartbeat_err(
-            &base,
-            Some(mod_token.as_str()),
-            Some("offline"),
-            Some("mod"),
-            None,
-        );
-    });
 }
 
 /// Tracks the last Discord status requested by the UI plus active multiplayer server state
@@ -127,23 +67,6 @@ struct DiscordRuntimeState {
     last_ui_presence: Mutex<Option<discord::Presence>>,
     active_server: Mutex<Option<String>>,
 }
-
-struct LauncherAppearance {
-    theme: String,
-    accent: String,
-}
-
-impl Default for LauncherAppearance {
-    fn default() -> Self {
-        Self {
-            theme: "classic".to_string(),
-            accent: "#e25303".to_string(),
-        }
-    }
-}
-
-#[derive(Default)]
-struct LauncherAppearanceState(Mutex<LauncherAppearance>);
 
 /// The Minecraft download that is running, and the game process, if any.
 #[derive(Default)]
@@ -1128,7 +1051,7 @@ fn prepare_instance_core(app: &AppHandle, root: &Path, cfg: &instance::InstanceC
     let mods_dir = instance::game_dir(root, cfg).join("mods");
     let cache = core_cache_dir(app).ok();
     let mc_version = cfg.minecraft.clone();
-    let _ = maple_core::prepare_with_cache(&mods_dir, cache.as_deref(), &mc_version);
+    let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &mc_version);
 }
 
 /// Save the instance's own settings. The previous file is kept next to the store
@@ -1466,7 +1389,7 @@ async fn start_install(
             if info.loader.is_some() {
                 let cache = core_cache_dir(&app).ok();
                 let mods_dir = game::instance_dir(&root, &info.profile_id).join("mods");
-                let _ = maple_core::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
+                let _ = cirrus_mod::prepare_with_cache(&mods_dir, cache.as_deref(), &info.minecraft);
                 for view in instance::list(&root) {
                     if view.loader == "fabric" && view.minecraft == info.minecraft {
                         if let Some(cfg) = instance::find(&root, &view.id) {
@@ -1656,7 +1579,6 @@ async fn launch_game(
     state: State<'_, GameState>,
     auth: State<'_, AuthState>,
     maple: State<'_, maple_auth::MapleAuthState>,
-    appearance: State<'_, LauncherAppearanceState>,
     bridge_state: State<'_, bridge::BridgeState>,
     java_path: String,
     mode: String,
@@ -1792,7 +1714,7 @@ async fn launch_game(
         let mc_version = version.clone();
         let cache_dir = core_cache_dir(&app).ok();
         match tauri::async_runtime::spawn_blocking(move || {
-            maple_core::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
+            cirrus_mod::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
         })
         .await
         {
@@ -1869,23 +1791,7 @@ async fn launch_game(
             maple_auth::ModTokenRenewalOutcome::Ready {
                 token,
                 expires_at_epoch,
-            } => {
-                let cur_etag = state
-                    .session
-                    .lock()
-                    .ok()
-                    .and_then(|g| g.as_ref().and_then(|s| s.mod_bootstrap_etag.clone()));
-                if let Ok(maple_auth::ModBootstrapFetchResult::Updated { payload: boot, etag }) =
-                    maple_auth::fetch_mod_bootstrap_with_etag_err(
-                        &mod_api_base,
-                        Some(token.as_str()),
-                        cur_etag.as_deref(),
-                    )
-                {
-                    state.set_mod_bootstrap(boot, etag, maple_auth::now_unix_secs());
-                }
-                (Some(token), Some(expires_at_epoch))
-            }
+            } => (Some(token), Some(expires_at_epoch)),
             maple_auth::ModTokenRenewalOutcome::Unauthorized(_)
             | maple_auth::ModTokenRenewalOutcome::Unavailable(_) => (None, None),
         }
@@ -1893,9 +1799,6 @@ async fn launch_game(
     .await
     .unwrap_or((None, None));
     let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
-    let initial_boot_etag = maple_session_opt
-        .as_ref()
-        .and_then(|s| s.mod_bootstrap_etag.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
     let bridge_app = app.clone();
@@ -1937,27 +1840,13 @@ async fn launch_game(
             }
         }
     });
-    let boot_app = app.clone();
-    let mod_boot_cb: bridge::ModBootstrapUpdateCallback = Arc::new(move |boot, etag| {
-        let maple_state = boot_app.state::<maple_auth::MapleAuthState>();
-        maple_state.set_mod_bootstrap(
-            boot.clone(),
-            etag.map(str::to_string),
-            maple_auth::now_unix_secs(),
-        );
-    });
-    let asset_cache_dir = core_cache_dir(&app).ok().map(|d| d.join("cosmetic-assets"));
-    let bridge_env = match bridge::start_with_bootstrap_and_cache(
+    let bridge_env = match bridge::start_with_callbacks(
         mod_payload,
         maple_auth::api_base(),
         maple_mod_token,
         maple_mod_exp,
-        true,
-        initial_boot_etag,
-        asset_cache_dir,
         Some(server_cb),
         Some(mod_refresh_cb),
-        Some(mod_boot_cb),
     ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
@@ -1979,10 +1868,6 @@ async fn launch_game(
     if let Some((url, bridge_token)) = bridge_env {
         command.env("MAPLE_BRIDGE_URL", url);
         command.env("MAPLE_BRIDGE_TOKEN", bridge_token);
-    }
-    if let Ok(look) = appearance.0.lock() {
-        command.env("MAPLE_THEME", &look.theme);
-        command.env("MAPLE_ACCENT", &look.accent);
     }
     #[cfg(windows)]
     {
@@ -2043,7 +1928,6 @@ async fn launch_game(
                 if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
                     bs.stop_active();
                 }
-                send_best_effort_mod_offline_heartbeat(&handle);
                 update_active_server(&handle, None);
                 let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
                 instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
@@ -2064,7 +1948,7 @@ async fn launch_game(
 }
 
 #[tauri::command]
-fn stop_game(app: AppHandle, state: State<'_, GameState>, bridge_state: State<'_, bridge::BridgeState>) -> bool {
+fn stop_game(state: State<'_, GameState>, bridge_state: State<'_, bridge::BridgeState>) -> bool {
     state.stopped.store(true, Ordering::SeqCst);
     let killed = match state.child.lock() {
         Ok(mut slot) => match slot.as_mut() {
@@ -2074,7 +1958,6 @@ fn stop_game(app: AppHandle, state: State<'_, GameState>, bridge_state: State<'_
         Err(_) => false,
     };
     bridge_state.stop_active();
-    send_best_effort_mod_offline_heartbeat(&app);
     killed
 }
 
@@ -2144,7 +2027,6 @@ fn quit_app(app: AppHandle) {
     if let Some(life) = app.try_state::<AppLifecycleState>() {
         life.quitting.store(true, Ordering::SeqCst);
     }
-    send_best_effort_launcher_offline_heartbeat(&app, true);
     if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
         discord_state.clear();
     }
@@ -2745,10 +2627,10 @@ fn instance_dirs_for_tools(
 }
 
 #[tauri::command]
-fn maple_core_status(app: AppHandle, version: String, profile: Option<String>) -> Result<maple_core::CoreStatus, String> {
+fn maple_core_status(app: AppHandle, version: String, profile: Option<String>) -> Result<cirrus_mod::CoreStatus, String> {
     let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
     let cache = core_cache_dir(&app).ok();
-    Ok(maple_core::status(&mods_dir, cache.as_deref(), &version))
+    Ok(cirrus_mod::status(&mods_dir, cache.as_deref(), &version))
 }
 
 #[tauri::command]
@@ -2756,10 +2638,10 @@ async fn repair_maple_core(
     app: AppHandle,
     version: String,
     profile: Option<String>,
-) -> Result<maple_core::CoreStatus, String> {
+) -> Result<cirrus_mod::CoreStatus, String> {
     let (_inst, mods_dir, _fabric, _lv, _jm) = instance_dirs_for_tools(&app, &version, "fabric", profile.as_deref())?;
     let cache = core_cache_dir(&app).ok();
-    tauri::async_runtime::spawn_blocking(move || maple_core::repair(&mods_dir, cache.as_deref(), &version))
+    tauri::async_runtime::spawn_blocking(move || cirrus_mod::repair(&mods_dir, cache.as_deref(), &version))
         .await
         .map_err(|e| format!("Maple Core repair stopped unexpectedly: {e}"))?
 }
@@ -2846,13 +2728,6 @@ fn push_bridge_update(app: &AppHandle) {
         .map(|s| (s.mod_token.clone(), s.mod_token_expires_at_epoch))
         .unwrap_or((None, None));
     handle.update_mod_token_with_expiry(scoped_mod_token, scoped_mod_exp);
-    if maple_sess
-        .as_ref()
-        .and_then(|s| s.mod_bootstrap_etag.as_ref())
-        .is_none()
-    {
-        handle.clear_bootstrap_etag();
-    }
     handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
 }
 
@@ -3100,13 +2975,6 @@ async fn maple_sign_out(
     if let Some((access_token, refresh_token)) = tokens {
         let base = maple_auth::api_base();
         let _ = tauri::async_runtime::spawn_blocking(move || {
-            let _ = maple_social::social_heartbeat_err(
-                &base,
-                Some(&access_token),
-                Some("offline"),
-                Some("launcher"),
-                None,
-            );
             maple_auth::revoke_session(&base, Some(&access_token), refresh_token.as_deref(), false)
         })
         .await;
@@ -3230,13 +3098,10 @@ async fn maple_sessions(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let state = app_clone.state::<maple_auth::MapleAuthState>();
         let store = maple_auth::MapleKeyringStore;
-        let out = maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
             maple_auth::list_sessions_err(&base, sess)
-        });
-        if let Ok(ref list) = out {
-            state.record_sessions_metadata(list);
-        }
-        out.map_err(String::from)
+        })
+        .map_err(String::from)
     })
     .await
     .map_err(|e| format!("Could not load active Maple sessions: {e}"))?;
@@ -3254,9 +3119,10 @@ async fn maple_revoke_session(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let state = app_clone.state::<maple_auth::MapleAuthState>();
         let store = maple_auth::MapleKeyringStore;
-        maple_auth::revoke_session_by_id_with_state(&state, &base, &store, &session_id)
-            .map(|outcome| outcome.revoked_count)
-            .map_err(String::from)
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::revoke_session_by_id_err(&base, sess, &session_id)
+        })
+        .map_err(String::from)
     })
     .await
     .map_err(|e| format!("Could not revoke Maple session: {e}"))?;
@@ -3295,758 +3161,6 @@ async fn maple_refresh_cosmetics(
 }
 
 #[tauri::command]
-async fn maple_cosmetics_catalog(
-    app: AppHandle,
-    maple: State<'_, maple_auth::MapleAuthState>,
-) -> Result<maple_auth::CosmeticsCatalogPayload, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::fetch_cosmetics_catalog_err(&base, sess, None)
-        })
-        .map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Cosmetics catalog lookup stopped: {e}"))?;
-
-    match res {
-        Ok(maple_auth::CosmeticsCatalogFetchResult::Updated {
-            asset_delivery,
-            owned_cosmetics,
-            equipped_cosmetics,
-            catalog_cosmetics,
-            etag,
-        }) => {
-            if let Ok(mut guard) = maple.session.lock() {
-                if let Some(ref mut sess) = *guard {
-                    if let Some(ref ad) = asset_delivery {
-                        for h in &ad.approved_cdn_hosts {
-                            let clean = h.trim().to_string();
-                            if !clean.is_empty()
-                                && !sess
-                                    .approved_cdn_hosts
-                                    .iter()
-                                    .any(|e| e.eq_ignore_ascii_case(&clean))
-                            {
-                                sess.approved_cdn_hosts.push(clean.clone());
-                            }
-                            if !clean.is_empty()
-                                && !sess
-                                    .snapshot
-                                    .approved_cdn_hosts
-                                    .iter()
-                                    .any(|e| e.eq_ignore_ascii_case(&clean))
-                            {
-                                sess.snapshot.approved_cdn_hosts.push(clean);
-                            }
-                        }
-                    }
-                    if !catalog_cosmetics.is_empty() {
-                        sess.snapshot.catalog_cosmetics = catalog_cosmetics.clone();
-                    }
-                    if !owned_cosmetics.is_empty() {
-                        sess.snapshot.cosmetics = owned_cosmetics.clone();
-                    }
-                }
-            }
-            push_bridge_update(&app);
-            Ok(maple_auth::CosmeticsCatalogPayload {
-                asset_delivery,
-                owned_cosmetics,
-                equipped_cosmetics,
-                catalog_cosmetics,
-                etag,
-            })
-        }
-        Ok(maple_auth::CosmeticsCatalogFetchResult::NotModified) => {
-            let snap = maple.snapshot();
-            Ok(maple_auth::CosmeticsCatalogPayload {
-                asset_delivery: None,
-                owned_cosmetics: snap.cosmetics.clone(),
-                equipped_cosmetics: snap.cosmetics.into_iter().filter(|c| c.equipped).collect(),
-                catalog_cosmetics: snap.catalog_cosmetics,
-                etag: None,
-            })
-        }
-        Err(err) => {
-            push_bridge_update(&app);
-            Err(err)
-        }
-    }
-}
-
-#[tauri::command]
-async fn maple_launcher_settings(
-    app: AppHandle,
-    maple: State<'_, maple_auth::MapleAuthState>,
-) -> Result<maple_auth::MapleSyncedSettings, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::fetch_launcher_settings_err(&base, sess)
-        })
-        .map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Launcher settings lookup stopped: {e}"))?;
-    if let Ok(ref synced) = res {
-        if let Ok(mut guard) = maple.session.lock() {
-            if let Some(ref mut sess) = *guard {
-                sess.snapshot.synced_settings = Some(synced.clone());
-            }
-        }
-    }
-    res
-}
-
-#[tauri::command]
-async fn maple_equipped_badge(
-    app: AppHandle,
-) -> Result<Option<maple_auth::MapleBadgeInfo>, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::fetch_equipped_badge_err(&base, sess)
-        })
-        .map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Equipped badge lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_fetch_verified_cosmetic_asset(
-    app: AppHandle,
-    maple: State<'_, maple_auth::MapleAuthState>,
-    asset_url: String,
-    expected_sha256: Option<String>,
-    kind: Option<String>,
-) -> Result<String, String> {
-    let require_bbmodel = kind
-        .as_deref()
-        .map(|k| k.trim().eq_ignore_ascii_case("bbmodel") || k.trim().eq_ignore_ascii_case("model"))
-        .unwrap_or_else(|| {
-            let low = asset_url.to_ascii_lowercase();
-            low.contains(".bbmodel") || low.contains("/model")
-        });
-    let approved_hosts = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|g| {
-            g.as_ref().map(|s| {
-                if !s.approved_cdn_hosts.is_empty() {
-                    s.approved_cdn_hosts.clone()
-                } else {
-                    s.snapshot.approved_cdn_hosts.clone()
-                }
-            })
-        })
-        .unwrap_or_default();
-    let has_session = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|g| g.as_ref().map(|_| ()))
-        .is_some();
-    let cache_dir = core_cache_dir(&app).ok().map(|d| d.join("cosmetic-assets"));
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-
-    let (bytes, _, _) = tauri::async_runtime::spawn_blocking(move || {
-        if has_session {
-            let state = app_clone.state::<maple_auth::MapleAuthState>();
-            let store = maple_auth::MapleKeyringStore;
-            maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-                maple_auth::fetch_verified_cosmetic_asset_cached(
-                    cache_dir.as_deref(),
-                    &asset_url,
-                    &approved_hosts,
-                    expected_sha256.as_deref(),
-                    Some(sess.access_token.as_str()),
-                    require_bbmodel,
-                )
-            })
-            .map_err(String::from)
-        } else {
-            maple_auth::fetch_verified_cosmetic_asset_cached(
-                cache_dir.as_deref(),
-                &asset_url,
-                &approved_hosts,
-                expected_sha256.as_deref(),
-                None,
-                require_bbmodel,
-            )
-            .map_err(String::from)
-        }
-    })
-    .await
-    .map_err(|e| format!("Cosmetic asset download stopped: {e}"))??;
-
-    if require_bbmodel {
-        String::from_utf8(bytes).map_err(|_| "Cosmetic model JSON was not valid UTF-8.".to_string())
-    } else {
-        Ok(format!("data:image/png;base64,{}", crate::base64::encode(&bytes)))
-    }
-}
-
-#[tauri::command]
-async fn maple_social_search_players(
-    app: AppHandle,
-    query: String,
-    limit: Option<u32>,
-) -> Result<Vec<maple_social::SocialPlayerCard>, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_search_players_err(&base, Some(sess.access_token.as_str()), &query, limit)
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Player search stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_relationship(
-    app: AppHandle,
-    target_uuid: String,
-) -> Result<maple_social::SocialRelationship, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_get_relationship_err(&base, Some(sess.access_token.as_str()), &target_uuid)
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Relationship lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_friends(
-    app: AppHandle,
-) -> Result<Vec<maple_social::SocialFriendEntry>, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_list_friends_err(&base, Some(sess.access_token.as_str()))
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Friends lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_friend_requests(
-    app: AppHandle,
-) -> Result<maple_social::SocialFriendRequestsList, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_list_friend_requests_err(&base, Some(sess.access_token.as_str()))
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Friend requests lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_send_friend_request(
-    app: AppHandle,
-    target_uuid: Option<String>,
-    target_username: Option<String>,
-) -> Result<maple_social::SocialFriendRequestMutationResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_send_friend_request_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                target_uuid.as_deref(),
-                target_username.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Friend request stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_accept_friend_request(
-    app: AppHandle,
-    request_id: String,
-) -> Result<maple_social::SocialFriendRequestMutationResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_accept_friend_request_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &request_id,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Accept friend request stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_reject_friend_request(
-    app: AppHandle,
-    request_id: String,
-) -> Result<maple_social::SocialFriendRequestMutationResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_reject_friend_request_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &request_id,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Decline friend request stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_cancel_friend_request(
-    app: AppHandle,
-    request_id: String,
-) -> Result<maple_social::SocialCancelledRequestResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_cancel_friend_request_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &request_id,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Cancel friend request stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_remove_friend(
-    app: AppHandle,
-    target_uuid: String,
-) -> Result<maple_social::SocialRemovedFriendResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_remove_friend_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &target_uuid,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Remove friend stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_blocks(
-    app: AppHandle,
-) -> Result<Vec<maple_social::SocialBlockEntry>, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_list_blocks_err(&base, Some(sess.access_token.as_str()))
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Blocked list lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_block_player(
-    app: AppHandle,
-    target_uuid: Option<String>,
-    target_username: Option<String>,
-    reason: Option<String>,
-) -> Result<maple_social::SocialBlockedPlayerResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_block_player_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                target_uuid.as_deref(),
-                target_username.as_deref(),
-                reason.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Block player stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_unblock_player(
-    app: AppHandle,
-    target_uuid: String,
-) -> Result<maple_social::SocialUnblockedPlayerResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_unblock_player_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &target_uuid,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Unblock player stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_heartbeat(
-    app: AppHandle,
-    discord_runtime: State<'_, DiscordRuntimeState>,
-    status: Option<String>,
-    client_surface: Option<String>,
-    server_address: Option<String>,
-) -> Result<maple_social::SocialPresence, String> {
-    let active_srv = if status.as_deref().map(|s| s.eq_ignore_ascii_case("offline")).unwrap_or(false) {
-        None
-    } else if server_address.is_some() {
-        server_address
-    } else {
-        discord_runtime
-            .active_server
-            .lock()
-            .ok()
-            .and_then(|g| g.clone())
-    };
-    let surface = client_surface.or_else(|| Some("launcher".to_string()));
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_heartbeat_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                status.as_deref(),
-                surface.as_deref(),
-                active_srv.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Presence heartbeat stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_presence(
-    app: AppHandle,
-    uuids: Vec<String>,
-) -> Result<maple_social::SocialPresenceBatch, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_get_presence_err(&base, Some(sess.access_token.as_str()), &uuids)
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Presence lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_conversations(
-    app: AppHandle,
-    limit: Option<u32>,
-) -> Result<Vec<maple_social::DmConversation>, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_list_conversations_err(&base, Some(sess.access_token.as_str()), limit)
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Conversations lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_open_conversation(
-    app: AppHandle,
-    peer_uuid: Option<String>,
-    peer_username: Option<String>,
-) -> Result<maple_social::SocialOpenConversationResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_open_conversation_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                peer_uuid.as_deref(),
-                peer_username.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Open conversation stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_messages(
-    app: AppHandle,
-    conversation_id: String,
-    before: Option<String>,
-    after: Option<String>,
-    limit: Option<u32>,
-) -> Result<maple_social::SocialMessagesPage, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_list_messages_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &conversation_id,
-                before.as_deref(),
-                after.as_deref(),
-                limit,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Message history stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_send_message(
-    app: AppHandle,
-    conversation_id: String,
-    body: String,
-    client_nonce: Option<String>,
-) -> Result<maple_social::SocialSendMessageResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_send_message_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &conversation_id,
-                &body,
-                client_nonce.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Send direct message stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_mark_read(
-    app: AppHandle,
-    conversation_id: String,
-    last_read_message_id: Option<String>,
-) -> Result<maple_social::SocialReadResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_mark_read_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                &conversation_id,
-                last_read_message_id.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Read receipt update stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_events(
-    app: AppHandle,
-    after_iso: Option<String>,
-    limit: Option<u32>,
-) -> Result<maple_social::SocialEventsPage, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_poll_events_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                after_iso.as_deref(),
-                limit,
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Social events poll stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_get_privacy(
-    app: AppHandle,
-) -> Result<maple_social::SocialPrivacySettings, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_get_privacy_err(&base, Some(sess.access_token.as_str()))
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Privacy settings lookup stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_update_privacy(
-    app: AppHandle,
-    friend_requests_policy: Option<String>,
-    presence_policy: Option<String>,
-    dm_policy: Option<String>,
-) -> Result<maple_social::SocialPrivacySettings, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_update_privacy_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                friend_requests_policy.as_deref(),
-                presence_policy.as_deref(),
-                dm_policy.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Privacy update stopped: {e}"))?
-}
-
-#[tauri::command]
-async fn maple_social_submit_report(
-    app: AppHandle,
-    reported_uuid: Option<String>,
-    reported_username: Option<String>,
-    category: String,
-    reason: String,
-    conversation_id: Option<String>,
-    message_id: Option<String>,
-) -> Result<maple_social::SocialReportSubmitResult, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_social::social_submit_report_err(
-                &base,
-                Some(sess.access_token.as_str()),
-                reported_uuid.as_deref(),
-                reported_username.as_deref(),
-                &category,
-                &reason,
-                conversation_id.as_deref(),
-                message_id.as_deref(),
-            )
-        })
-        .map_err(maple_social::maple_api_error_to_ipc_string)
-    })
-    .await
-    .map_err(|e| format!("Submit report stopped: {e}"))?
-}
-
-#[tauri::command]
 async fn maple_equip_cosmetic(
     app: AppHandle,
     maple: State<'_, maple_auth::MapleAuthState>,
@@ -4076,85 +3190,6 @@ async fn maple_equip_cosmetic(
             Err(err)
         }
     }
-}
-
-#[tauri::command]
-async fn maple_equip_badge(
-    app: AppHandle,
-    maple: State<'_, maple_auth::MapleAuthState>,
-    badge_id: Option<String>,
-) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::equip_badge_err(&base, sess, badge_id.as_deref())
-        })
-        .map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Badge update stopped: {e}"))?;
-    match res {
-        Ok(snap) => {
-            maple.update_snapshot(snap.clone());
-            push_bridge_update(&app);
-            Ok(snap)
-        }
-        Err(err) => {
-            push_bridge_update(&app);
-            Err(err)
-        }
-    }
-}
-
-#[tauri::command]
-async fn maple_report_partner_participation(
-    app: AppHandle,
-    maple: State<'_, maple_auth::MapleAuthState>,
-    partner_id_or_address: String,
-) -> Result<maple_auth::MapleAccountSnapshot, String> {
-    let base = maple_auth::api_base();
-    let app_clone = app.clone();
-    let res = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_clone.state::<maple_auth::MapleAuthState>();
-        let store = maple_auth::MapleKeyringStore;
-        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
-            maple_auth::report_partner_participation_err(&base, sess, &partner_id_or_address)
-        })
-        .map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Partner participation report stopped: {e}"))?;
-    match res {
-        Ok(snap) => {
-            maple.update_snapshot(snap.clone());
-            push_bridge_update(&app);
-            Ok(snap)
-        }
-        Err(err) => {
-            push_bridge_update(&app);
-            Err(err)
-        }
-    }
-}
-
-#[tauri::command]
-async fn fetch_partner_servers(
-    maple: State<'_, maple_auth::MapleAuthState>,
-) -> Result<Vec<maple_auth::PartnerServerItem>, String> {
-    let base = maple_auth::api_base();
-    let token = maple
-        .session
-        .lock()
-        .ok()
-        .and_then(|g| g.as_ref().map(|s| s.access_token.clone()));
-    tauri::async_runtime::spawn_blocking(move || {
-        maple_auth::fetch_partner_servers_err(&base, token.as_deref()).map_err(String::from)
-    })
-    .await
-    .map_err(|e| format!("Partner server lookup stopped: {e}"))?
 }
 
 #[tauri::command]
@@ -4197,30 +3232,6 @@ async fn maple_sync_settings(
     }
 }
 
-#[tauri::command]
-fn set_launcher_appearance(
-    state: State<'_, LauncherAppearanceState>,
-    theme: String,
-    accent: String,
-) {
-    let norm_theme = match theme.trim().to_ascii_lowercase().as_str() {
-        "dark" => "dark",
-        "colorful" => "colorful",
-        "light" => "light",
-        _ => "classic",
-    };
-    let clean_accent = accent.trim();
-    let valid_hex = clean_accent.len() == 7
-        && clean_accent.starts_with('#')
-        && clean_accent[1..].chars().all(|c| c.is_ascii_hexdigit());
-    if let Ok(mut guard) = state.0.lock() {
-        guard.theme = norm_theme.to_string();
-        if valid_hex {
-            guard.accent = clean_accent.to_ascii_lowercase();
-        }
-    }
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -4234,7 +3245,6 @@ pub fn run() {
         .manage(AppLifecycleState::default())
         .manage(discord::DiscordState::default())
         .manage(DiscordRuntimeState::default())
-        .manage(LauncherAppearanceState::default())
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -4308,13 +3318,11 @@ pub fn run() {
                         if let Some(bs) = app.try_state::<bridge::BridgeState>() {
                             bs.stop_active();
                         }
-                        send_best_effort_mod_offline_heartbeat(app);
                     }
                     "tray_quit" => {
                         if let Some(life) = app.try_state::<AppLifecycleState>() {
                             life.quitting.store(true, Ordering::SeqCst);
                         }
-                        send_best_effort_launcher_offline_heartbeat(app, true);
                         if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
                             discord_state.clear();
                         }
@@ -4394,38 +3402,8 @@ pub fn run() {
             maple_sessions,
             maple_revoke_session,
             maple_refresh_cosmetics,
-            maple_cosmetics_catalog,
             maple_equip_cosmetic,
-            maple_equipped_badge,
-            maple_equip_badge,
-            maple_report_partner_participation,
-            fetch_partner_servers,
-            maple_launcher_settings,
             maple_sync_settings,
-            maple_fetch_verified_cosmetic_asset,
-            maple_social_search_players,
-            maple_social_relationship,
-            maple_social_friends,
-            maple_social_friend_requests,
-            maple_social_send_friend_request,
-            maple_social_accept_friend_request,
-            maple_social_reject_friend_request,
-            maple_social_cancel_friend_request,
-            maple_social_remove_friend,
-            maple_social_blocks,
-            maple_social_block_player,
-            maple_social_unblock_player,
-            maple_social_heartbeat,
-            maple_social_presence,
-            maple_social_conversations,
-            maple_social_open_conversation,
-            maple_social_messages,
-            maple_social_send_message,
-            maple_social_mark_read,
-            maple_social_events,
-            maple_social_get_privacy,
-            maple_social_update_privacy,
-            maple_social_submit_report,
             maple_core_status,
             repair_maple_core,
             check_core_update,
@@ -4440,7 +3418,6 @@ pub fn run() {
             load_settings,
             save_settings,
             reset_settings,
-            set_launcher_appearance,
             validate_directory,
             installer_inspect,
             installer_run,
@@ -4526,7 +3503,6 @@ pub fn run() {
                 }
             }
             tauri::RunEvent::Exit => {
-                send_best_effort_launcher_offline_heartbeat(app_handle, true);
                 if let Some(discord_state) = app_handle.try_state::<discord::DiscordState>() {
                     discord_state.clear();
                 }

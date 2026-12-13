@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 
-/** Reproducibly creates the original Maple UI art with only the JDK AWT renderer. */
+/** Reproducibly creates the original Cirrus UI art with only the JDK AWT renderer. */
 public final class AssetPackGenerator {
     private static final int NAVY = 0xff070c18;
     private static final int BLUE = 0xff2367e8;

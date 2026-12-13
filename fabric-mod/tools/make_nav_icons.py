@@ -2,7 +2,7 @@
 """Generates the pixel-art icons of the top navigation bar: Menu, Multiplayer, Mods, Options, Wardrobe, Social.
 
 Original Maple artwork: hard-edged 16x16 pixels in the Maple palette (orange, light orange, cream, dark brown outline), drawn here from simple
-shapes and the Maple leaf mark. Writes src/main/resources/assets/maple_core/textures/gui/nav_icons.png (96x16: six 16x16 cells, in the
+shapes and the Maple leaf mark. Writes src/main/resources/assets/cirrus_fabric/textures/gui/nav_icons.png (96x16: six 16x16 cells, in the
 order above). Run: python3 tools/make_nav_icons.py [out.png]
 """
 import math
@@ -13,8 +13,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-MARK = ROOT / "src/main/resources/assets/maple_core/textures/gui/maple-mark.png"
-OUT = ROOT / "src/main/resources/assets/maple_core/textures/gui/nav_icons.png"
+MARK = ROOT / "src/main/resources/assets/cirrus_fabric/textures/gui/maple-mark.png"
+OUT = ROOT / "src/main/resources/assets/cirrus_fabric/textures/gui/nav_icons.png"
 S = 16
 ORANGE, LIGHT, CREAM, DARK = (226, 83, 3), (255, 156, 84), (255, 232, 210), (92, 30, 0)
 

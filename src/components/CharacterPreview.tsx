@@ -14,15 +14,7 @@ const MODEL_LABEL: Record<SkinModel, string> = { classic: "Classic", slim: "Slim
 /** Settings > Appearance can keep the figure still; turning is the default. */
 function preferredView(): CharacterView {
   try {
-    const val = window.localStorage.getItem("maple.characterSpin");
-    if (val !== null) return val === "off" ? "front" : "spin";
-    const legacy = window.localStorage.getItem("cirrus.characterSpin");
-    if (legacy !== null) {
-      window.localStorage.setItem("maple.characterSpin", legacy);
-      window.localStorage.removeItem("cirrus.characterSpin");
-      return legacy === "off" ? "front" : "spin";
-    }
-    return "spin";
+    return window.localStorage.getItem("cirrus.characterSpin") === "off" ? "front" : "spin";
   } catch {
     return "spin";
   }

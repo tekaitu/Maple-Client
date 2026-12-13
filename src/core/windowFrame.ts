@@ -5,8 +5,7 @@ import { useSyncExternalStore } from "react";
  * Appearance can switch back to the normal Windows frame. The choice is remembered.
  */
 
-const KEY = "maple.nativeFrame";
-const LEGACY_KEY = "cirrus.nativeFrame";
+const KEY = "cirrus.nativeFrame";
 const listeners = new Set<() => void>();
 
 export function insideTauri(): boolean {
@@ -15,15 +14,7 @@ export function insideTauri(): boolean {
 
 export function getNativeFrame(): boolean {
   try {
-    const val = window.localStorage.getItem(KEY);
-    if (val !== null) return val === "1";
-    const legacy = window.localStorage.getItem(LEGACY_KEY);
-    if (legacy !== null) {
-      window.localStorage.setItem(KEY, legacy);
-      window.localStorage.removeItem(LEGACY_KEY);
-      return legacy === "1";
-    }
-    return false;
+    return window.localStorage.getItem(KEY) === "1";
   } catch {
     return false;
   }
@@ -43,7 +34,6 @@ async function withWindow(run: (w: import("@tauri-apps/api/window").Window) => P
 export function setNativeFrame(native: boolean) {
   try {
     window.localStorage.setItem(KEY, native ? "1" : "0");
-    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* remembered when possible */
   }

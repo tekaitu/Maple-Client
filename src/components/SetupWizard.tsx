@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, DirectoryValidation, GameProgress, GameStatus } from "../api/types";
-import { AccentPicker } from "./AccentPicker";
 import { LogoMark } from "./Logo";
 import { formatMemory } from "../core/format";
 import { gameProgressView, usernameError, type LoaderId } from "../core/game";
@@ -24,7 +23,7 @@ import { usePlayAs } from "../hooks/usePlayAs";
 
 const WIZARD_STEPS: { id: SetupStepId; title: string; subtitle: string }[] = [
   { id: 1, title: "Welcome", subtitle: "Overview & setup" },
-  { id: 2, title: "Theme", subtitle: "Theme & Accent Color" },
+  { id: 2, title: "Theme", subtitle: "Classic, Colorful or Light" },
   { id: 3, title: "Java Runtime", subtitle: "Detect or install JDK" },
   { id: 4, title: "Minecraft Folder", subtitle: "Storage & writability" },
   { id: 5, title: "Memory (RAM)", subtitle: "Allocate game heap" },
@@ -578,7 +577,6 @@ export function SetupWizard({
                     );
                   })}
                 </div>
-                <AccentPicker compact />
               </div>
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" onClick={() => updateState({ currentStep: 1 })}>

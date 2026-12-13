@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { WELCOME_THEMES, getAccentColor, getTheme, setTheme, type ThemeId } from "../core/theme";
+import { WELCOME_THEMES, getTheme, setTheme, type ThemeId } from "../core/theme";
 
 /**
- * First launch chooser: Default Maple, Dark, and Colorful. Picking one applies
- * it immediately and remembers it; Settings can also change themes and accents anytime.
+ * First launch only: two preview panels, Classic and Colorful. Picking one
+ * applies it immediately and remembers it, so the question is never asked
+ * again; Settings can change it at any time.
  */
 export function ThemeChooser({ onChosen }: { onChosen: (id: ThemeId) => void }) {
   const [current, setCurrent] = useState<ThemeId>(() => getTheme());
-  const accent = getAccentColor();
   const choose = (id: ThemeId) => {
     setTheme(id);
     setCurrent(id);
@@ -21,8 +21,8 @@ export function ThemeChooser({ onChosen }: { onChosen: (id: ThemeId) => void }) 
           <p className="eyebrow">Welcome to Maple</p>
           <h1 id="welcome-title">Choose your Maple experience</h1>
           <p className="muted">
-            Choose the look you want for your launcher. You can change this and your accent color anytime in Settings —
-            every theme shares your accounts, instances, mods, and settings.
+            Choose the look you want for your launcher. You can change this anytime in Settings — both themes run the
+            same launcher, so your accounts, instances, mods and settings are shared.
           </p>
         </header>
 
@@ -46,7 +46,7 @@ export function ThemeChooser({ onChosen }: { onChosen: (id: ThemeId) => void }) 
                 <span className="wp-body">
                   <span className="wp-hero" style={{ background: theme.swatch[1] }} />
                   <span className="wp-card" style={{ background: theme.swatch[2] }}>
-                    <i className="wp-badge" style={{ background: accent || theme.accent }} />
+                    <i className="wp-badge" style={{ background: theme.accent }} />
                   </span>
                   <span className="wp-form" style={{ background: theme.swatch[1] }} />
                   <span className="wp-line" />

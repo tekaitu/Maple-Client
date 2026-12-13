@@ -1,25 +1,25 @@
 /* ==========================================================================
    Maple Client Design Tokens
-   Supports Default Maple (classic), Obsidian Dark (dark), Botanical Colorful,
-   and Warm Parchment Light themes with dynamic user-customizable accent tokens.
+   Applies the new warm parchment light theme and deep botanical dark theme
+   while mapping all semantic launcher variables cleanly across all pages.
    ========================================================================== */
 :root {
   color-scheme: dark;
 
-  /* Default Maple Palette — Balanced Obsidian + Warm Maple Ember (#E25303) */
-  --bg: #101214;
-  --shell: #15181b;
-  --sidebar: #111417;
-  --surface: #1c2025;
-  --surface-solid: #1c2025;
-  --surface-soft: #171b1f;
-  --surface-strong: #252a31;
-  --bg-2: #121518;
-  --raised: #242930;
-  --raised-solid: #242930;
-  --raised-2: #2d333b;
-  --glass: rgba(21, 24, 27, 0.88);
-  --glass-strong: #15181b;
+  /* New Front Design Dark Palette (.theme-dark) */
+  --bg: #111312;
+  --shell: #181b19;
+  --sidebar: #141715;
+  --surface: #202421;
+  --surface-solid: #202421;
+  --surface-soft: #191d1a;
+  --surface-strong: #2a2f2b;
+  --bg-2: #141715;
+  --raised: #2a2f2b;
+  --raised-solid: #2a2f2b;
+  --raised-2: #323833;
+  --glass: rgba(24, 27, 25, 0.88);
+  --glass-strong: #181b19;
   --glass-border: rgba(255, 255, 255, 0.085);
   --glass-hi: rgba(255, 255, 255, 0.05);
   --blur: 16px;
@@ -30,33 +30,33 @@
   --border-strong: rgba(255, 255, 255, 0.16);
   --depth-edge: rgba(255, 255, 255, 0.085);
   --depth-edge-strong: rgba(255, 255, 255, 0.16);
-  --depth-edge-hover: rgb(var(--accent-rgb) / 0.36);
+  --depth-edge-hover: rgba(255, 100, 31, 0.35);
 
   /* Typography colors */
-  --ink: #f3f1ed;
-  --text: #f3f1ed;
-  --text-soft: #d2d0ca;
-  --muted: #989ea6;
-  --faint: #6f767f;
+  --ink: #f1eee8;
+  --text: #f1eee8;
+  --text-soft: #d2cfc8;
+  --muted: #999f99;
+  --faint: #727a73;
 
-  /* Brand accents (updated dynamically when user picks a custom accent color) */
-  --maple: #e25303;
-  --maple-dark: #b64002;
-  --green: #69a77e;
-  --brand: #e25303;
-  --accent: #e25303;
-  --accent-strong: #b64002;
-  --accent-bright: #ff6b1a;
-  --accent-soft-text: #ff9c66;
-  --accent-2: #ff9c66;
-  --accent-3: #ff6b1a;
-  --violet: #989ea6;
-  --accent-rgb: 226 83 3;
+  /* Brand accents */
+  --maple: #ff641f;
+  --maple-dark: #d74a0e;
+  --green: #71927c;
+  --brand: #ff641f;
+  --accent: #ff641f;
+  --accent-strong: #d74a0e;
+  --accent-bright: #ff7a3d;
+  --accent-soft-text: #ff9c6e;
+  --accent-2: #ff9c6e;
+  --accent-3: #ff7a3d;
+  --violet: #999f99;
+  --accent-rgb: 255 100 31;
   --accent-soft: rgb(var(--accent-rgb) / 0.14);
   --on-accent: #ffffff;
 
   /* Semantic status */
-  --good: #4ade80;
+  --good: #71927c;
   --warn: #f0a54a;
   --bad: #ef5350;
 
@@ -72,10 +72,10 @@
   --shadow-token: rgba(0, 0, 0, 0.35);
   --shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.45);
-  --focus: 0 0 0 3px rgb(var(--accent-rgb) / 0.24);
-  --tooltip: #1c2025;
-  --tooltip-text: #f3f1ed;
-  --scrim: rgba(11, 13, 16, 0.74);
+  --focus: 0 0 0 3px rgba(255, 100, 31, 0.22);
+  --tooltip: #202421;
+  --tooltip-text: #f1eee8;
+  --scrim: rgba(11, 13, 12, 0.72);
 
   /* Typography */
   --font: "Manrope", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
@@ -88,73 +88,23 @@
   --med: 240ms;
 
   /* Ambient scene layering */
-  --scene-veil: linear-gradient(180deg, rgba(16, 18, 20, 0.74) 0%, rgba(16, 18, 20, 0.46) 45%, rgba(16, 18, 20, 0.94) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(16, 18, 20, 0.88) 100%);
+  --scene-veil: linear-gradient(180deg, rgba(17, 19, 18, 0.72) 0%, rgba(17, 19, 18, 0.45) 45%, rgba(17, 19, 18, 0.94) 100%);
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(17, 19, 18, 0.86) 100%);
   --scene-filter: saturate(0.88) contrast(1.04) brightness(0.9);
-  --hero-scrim: linear-gradient(90deg, rgba(16, 18, 20, 0.88), rgba(16, 18, 20, 0.35));
-  --dock-bg: #111417;
+  --hero-scrim: linear-gradient(90deg, rgba(17, 19, 18, 0.88), rgba(17, 19, 18, 0.35));
+  --dock-bg: #141715;
   --dock-border: rgba(255, 255, 255, 0.085);
 
-  --sky-top: #101214;
-  --sky-mid: #15181b;
-  --sky-bottom: #1c2025;
-  --sky-glow: #e25303;
-  --sky-cloud: #f3f1ed;
+  --sky-top: #111312;
+  --sky-mid: #181b19;
+  --sky-bottom: #202421;
+  --sky-glow: #ff641f;
+  --sky-cloud: #f1eee8;
   --sky-cloud-far: 0.06;
   --sky-cloud-near: 0.12;
-  --sky-hills: #101214;
+  --sky-hills: #111312;
   --sky-stars: 0.5;
   --sky-sun: #f0a54a;
-}
-
-/* ==========================================================================
-   Dark Theme — Neutral Lunar/Feather Obsidian (#0B0D10 / #12151B)
-   ========================================================================== */
-:root[data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg: #0b0d10;
-  --shell: #101318;
-  --sidebar: #0d1014;
-  --surface: #171b22;
-  --surface-solid: #171b22;
-  --surface-soft: #12161c;
-  --surface-strong: #202631;
-  --bg-2: #0d1014;
-  --raised: #1e242e;
-  --raised-solid: #1e242e;
-  --raised-2: #272f3b;
-  --glass: rgba(16, 19, 24, 0.9);
-  --glass-strong: #101318;
-  --glass-border: rgba(226, 232, 240, 0.085);
-  --glass-hi: rgba(255, 255, 255, 0.045);
-
-  --line: rgba(226, 232, 240, 0.085);
-  --border: rgba(226, 232, 240, 0.085);
-  --border-strong: rgba(226, 232, 240, 0.16);
-  --depth-edge: rgba(226, 232, 240, 0.085);
-  --depth-edge-strong: rgba(226, 232, 240, 0.16);
-
-  --ink: #f4f6fa;
-  --text: #f4f6fa;
-  --text-soft: #cbd5e1;
-  --muted: #8b95a5;
-  --faint: #646e7d;
-
-  --dock-bg: #0d1014;
-  --dock-border: rgba(226, 232, 240, 0.085);
-  --tooltip: #171b22;
-  --tooltip-text: #f4f6fa;
-  --scrim: rgba(8, 10, 13, 0.78);
-
-  --scene-veil: linear-gradient(180deg, rgba(11, 13, 16, 0.78) 0%, rgba(11, 13, 16, 0.5) 45%, rgba(11, 13, 16, 0.96) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 36%, rgba(11, 13, 16, 0.9) 100%);
-  --hero-scrim: linear-gradient(90deg, rgba(11, 13, 16, 0.9), rgba(11, 13, 16, 0.35));
-
-  --sky-top: #0b0d10;
-  --sky-mid: #101318;
-  --sky-bottom: #171b22;
-  --sky-hills: #0b0d10;
 }
 
 /* ==========================================================================
@@ -184,7 +134,7 @@
   --border-strong: rgba(68, 55, 43, 0.22);
   --depth-edge: rgba(68, 55, 43, 0.11);
   --depth-edge-strong: rgba(68, 55, 43, 0.22);
-  --depth-edge-hover: rgb(var(--accent-rgb) / 0.34);
+  --depth-edge-hover: rgba(229, 84, 22, 0.32);
 
   --ink: #2d2822;
   --text: #2d2822;
@@ -192,18 +142,18 @@
   --muted: #8d8378;
   --faint: #aaa095;
 
-  --maple: #e25303;
-  --maple-dark: #b64002;
+  --maple: #e55416;
+  --maple-dark: #bd3d0c;
   --green: #476e58;
-  --brand: #e25303;
-  --accent: #e25303;
-  --accent-strong: #b64002;
+  --brand: #e55416;
+  --accent: #e55416;
+  --accent-strong: #bd3d0c;
   --accent-bright: #f06120;
-  --accent-soft-text: #b64002;
-  --accent-2: #b64002;
+  --accent-soft-text: #bd3d0c;
+  --accent-2: #bd3d0c;
   --accent-3: #f06120;
   --violet: #8d8378;
-  --accent-rgb: 226 83 3;
+  --accent-rgb: 229 84 22;
   --accent-soft: rgb(var(--accent-rgb) / 0.11);
   --on-accent: #ffffff;
 
@@ -214,7 +164,7 @@
   --shadow-token: rgba(74, 55, 36, 0.14);
   --shadow: 0 13px 27px rgba(74, 55, 36, 0.1);
   --shadow-lg: 0 30px 80px rgba(74, 55, 36, 0.16);
-  --focus: 0 0 0 3px rgb(var(--accent-rgb) / 0.18);
+  --focus: 0 0 0 3px rgba(229, 84, 22, 0.16);
   --tooltip: #2d2822;
   --tooltip-text: #fffdf9;
   --scrim: rgba(45, 40, 34, 0.36);
@@ -265,7 +215,7 @@
   --border-strong: rgba(190, 232, 206, 0.22);
   --depth-edge: rgba(190, 232, 206, 0.11);
   --depth-edge-strong: rgba(190, 232, 206, 0.22);
-  --depth-edge-hover: rgb(var(--accent-rgb) / 0.42);
+  --depth-edge-hover: rgba(255, 100, 31, 0.42);
 
   --ink: #f1f4f0;
   --text: #f1f4f0;
@@ -273,9 +223,20 @@
   --muted: #8ea396;
   --faint: #687d70;
 
+  --maple: #ff641f;
+  --maple-dark: #d74a0e;
   --green: #79b48d;
+  --brand: #ff641f;
+  --accent: #ff641f;
+  --accent-strong: #d74a0e;
+  --accent-bright: #ff7a3d;
+  --accent-soft-text: #ff9c6e;
+  --accent-2: #ff9c6e;
+  --accent-3: #ff7a3d;
   --violet: #8ea396;
+  --accent-rgb: 255 100 31;
   --accent-soft: rgb(var(--accent-rgb) / 0.16);
+  --on-accent: #ffffff;
 
   --good: #79b48d;
   --warn: #f0a54a;

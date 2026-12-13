@@ -1,0 +1,249 @@
+package dev.cirrus.core.identity;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Authoritative Maple platform session state and multiplayer verified-player profile cache
+ * delivered by the launcher bridge.
+ * Fail-closed: signed-out and expired entitlements grant zero privileges or cosmetics.
+ */
+public final class MaplePlatformState {
+    private MaplePlatformState() { }
+
+    public static final class Cosmetic {
+        private final String id;
+        private final String kind;
+        private final String name;
+        private final String textureUrl;
+
+        public Cosmetic(String id, String kind, String name, String textureUrl) {
+            this.id = id;
+            this.kind = kind;
+            this.name = name;
+            this.textureUrl = textureUrl;
+        }
+
+        public String id() { return id; }
+        public String kind() { return kind; }
+        public String name() { return name; }
+        public String textureUrl() { return textureUrl; }
+
+        public boolean matchesCategory(String categoryLabel) {
+            if (categoryLabel == null || kind == null) return false;
+            String k = kind.trim().toLowerCase(Locale.ROOT);
+            String c = categoryLabel.trim().toLowerCase(Locale.ROOT);
+            if ("capes".equals(c) || "cape".equals(c) || "cloaks".equals(c) || "cloak".equals(c)) {
+                return "cape".equals(k) || "capes".equals(k) || "cloak".equals(k) || "cloaks".equals(k);
+            }
+            if ("wings".equals(c) || "wing".equals(c)) return "wings".equals(k) || "wing".equals(k);
+            if ("hats".equals(c) || "hat".equals(c)) return "hat".equals(k) || "hats".equals(k);
+            if ("pets".equals(c) || "pet".equals(c)) return "pet".equals(k) || "pets".equals(k);
+            if ("emotes".equals(c) || "emote".equals(c)) return "emote".equals(k) || "emotes".equals(k);
+            return c.equals(k);
+        }
+    }
+
+    public static final class VerifiedPlayerProfile {
+        private final String minecraftUuid;
+        private final String username;
+        private final boolean mapleVerified;
+        private final boolean maplePlusActive;
+        private final String maplePlusPlanId;
+        private final List<MapleBadge> badges;
+        private final List<Cosmetic> equippedCosmetics;
+
+        public VerifiedPlayerProfile(
+            String minecraftUuid,
+            String username,
+            boolean mapleVerified,
+            boolean maplePlusActive,
+            String maplePlusPlanId,
+            List<MapleBadge> badges,
+            List<Cosmetic> equippedCosmetics
+        ) {
+            this.minecraftUuid = minecraftUuid;
+            this.username = username;
+            this.mapleVerified = mapleVerified;
+            this.maplePlusActive = mapleVerified && maplePlusActive;
+            this.maplePlusPlanId = maplePlusPlanId;
+            this.badges = mapleVerified && badges != null
+                ? Collections.unmodifiableList(new ArrayList<MapleBadge>(badges))
+                : Collections.<MapleBadge>emptyList();
+            this.equippedCosmetics = mapleVerified && equippedCosmetics != null
+                ? Collections.unmodifiableList(new ArrayList<Cosmetic>(equippedCosmetics))
+                : Collections.<Cosmetic>emptyList();
+        }
+
+        public String minecraftUuid() { return minecraftUuid; }
+        public String username() { return username; }
+        public boolean mapleVerified() { return mapleVerified; }
+        public boolean maplePlusActive() { return maplePlusActive; }
+        public String maplePlusPlanId() { return maplePlusPlanId; }
+        public List<MapleBadge> badges() { return badges; }
+        public List<Cosmetic> equippedCosmetics() { return equippedCosmetics; }
+
+        public MapleBadge primaryBadge() {
+            return badges.isEmpty() ? null : badges.get(0);
+        }
+    }
+
+    public static final class Snapshot {
+        public static final Snapshot OFFLINE = new Snapshot(
+            false, null, null, null, false, false, null, "none",
+            Collections.<MapleBadge>emptyList(), Collections.<Cosmetic>emptyList()
+        );
+
+        private final boolean signedIn;
+        private final String accountId;
+        private final String username;
+        private final String minecraftUuid;
+        private final boolean verifiedPlayer;
+        private final boolean maplePlus;
+        private final String maplePlusExpiresAt;
+        private final String badge;
+        private final List<MapleBadge> badges;
+        private final List<Cosmetic> cosmetics;
+
+        public Snapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            List<MapleBadge> badges,
+            List<Cosmetic> cosmetics
+        ) {
+            this.signedIn = signedIn;
+            this.accountId = accountId;
+            this.username = username;
+            this.minecraftUuid = minecraftUuid;
+            this.verifiedPlayer = signedIn && verifiedPlayer;
+            this.maplePlus = signedIn && maplePlus;
+            this.maplePlusExpiresAt = maplePlusExpiresAt;
+            this.badge = badge == null || badge.trim().isEmpty() ? "none" : badge;
+            this.badges = signedIn && badges != null
+                ? Collections.unmodifiableList(new ArrayList<MapleBadge>(badges))
+                : Collections.<MapleBadge>emptyList();
+            this.cosmetics = signedIn && cosmetics != null
+                ? Collections.unmodifiableList(new ArrayList<Cosmetic>(cosmetics))
+                : Collections.<Cosmetic>emptyList();
+        }
+
+        public boolean signedIn() { return signedIn; }
+        public String accountId() { return accountId; }
+        public String username() { return username; }
+        public String minecraftUuid() { return minecraftUuid; }
+        public boolean verifiedPlayer() { return verifiedPlayer; }
+        public String maplePlusExpiresAt() { return maplePlusExpiresAt; }
+        public String badge() { return badge; }
+        public List<MapleBadge> badges() { return badges; }
+        public List<Cosmetic> cosmetics() { return cosmetics; }
+
+        public boolean isMaplePlusActiveNow() {
+            return isMaplePlusActiveAt(System.currentTimeMillis());
+        }
+
+        public boolean isMaplePlusActiveAt(long nowEpochMillis) {
+            if (!signedIn || !maplePlus) return false;
+            if (maplePlusExpiresAt == null || maplePlusExpiresAt.trim().isEmpty()) return true;
+            try {
+                long expiresMs = Instant.parse(maplePlusExpiresAt.trim()).toEpochMilli();
+                return expiresMs > nowEpochMillis;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
+        public MapleBadge primaryBadge() {
+            return badges.isEmpty() ? null : badges.get(0);
+        }
+
+        public List<String> cosmeticsForCategory(String categoryLabel) {
+            List<String> out = new ArrayList<String>();
+            for (Cosmetic item : cosmetics) {
+                if (item != null && item.matchesCategory(categoryLabel) && item.name() != null) {
+                    out.add(item.name());
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+
+        public List<String> allEquippedCosmeticNames() {
+            List<String> out = new ArrayList<String>();
+            for (Cosmetic item : cosmetics) {
+                if (item != null && item.name() != null) {
+                    out.add(item.name());
+                }
+            }
+            return Collections.unmodifiableList(out);
+        }
+    }
+
+    private static volatile Snapshot current = Snapshot.OFFLINE;
+    private static final ConcurrentHashMap<String, VerifiedPlayerProfile> VERIFIED_PLAYERS =
+        new ConcurrentHashMap<String, VerifiedPlayerProfile>();
+
+    public static Snapshot current() { return current; }
+
+    public static void setSnapshot(Snapshot snapshot) {
+        current = snapshot == null ? Snapshot.OFFLINE : snapshot;
+    }
+
+    public static void putVerifiedPlayers(Map<String, VerifiedPlayerProfile> profiles) {
+        if (profiles == null || profiles.isEmpty()) return;
+        for (Map.Entry<String, VerifiedPlayerProfile> entry : profiles.entrySet()) {
+            String key = normalizeUuid(entry.getKey());
+            VerifiedPlayerProfile value = entry.getValue();
+            if (key != null && !key.isEmpty() && value != null && value.mapleVerified()) {
+                VERIFIED_PLAYERS.put(key, value);
+            }
+        }
+    }
+
+    public static VerifiedPlayerProfile verifiedPlayer(UUID playerId) {
+        if (playerId == null || playerId.version() == 3) return null;
+        return verifiedPlayer(playerId.toString());
+    }
+
+    public static VerifiedPlayerProfile verifiedPlayer(String rawUuid) {
+        String key = normalizeUuid(rawUuid);
+        if (key == null || key.isEmpty()) return null;
+        return VERIFIED_PLAYERS.get(key);
+    }
+
+    public static List<MapleBadge> badgesFor(UUID playerId) {
+        if (playerId == null || playerId.version() == 3) return Collections.<MapleBadge>emptyList();
+        Snapshot snap = current;
+        String key = normalizeUuid(playerId.toString());
+        if (snap.signedIn() && key != null && key.equals(normalizeUuid(snap.minecraftUuid()))) {
+            return snap.badges();
+        }
+        VerifiedPlayerProfile remote = VERIFIED_PLAYERS.get(key);
+        return remote != null ? remote.badges() : Collections.<MapleBadge>emptyList();
+    }
+
+    public static MapleBadge primaryBadgeFor(UUID playerId) {
+        List<MapleBadge> list = badgesFor(playerId);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    public static void clear() {
+        current = Snapshot.OFFLINE;
+        VERIFIED_PLAYERS.clear();
+    }
+
+    public static String normalizeUuid(String raw) {
+        if (raw == null) return null;
+        return raw.replace("-", "").trim().toLowerCase(Locale.ROOT);
+    }
+}

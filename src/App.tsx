@@ -21,14 +21,12 @@ import { AccountsPage } from "./pages/Accounts";
 import { ModsPage } from "./pages/Mods";
 import { SkinsPage } from "./pages/Skins";
 import { ServersPage } from "./pages/Servers";
-import { SocialPage } from "./pages/Social";
 import { VersionsPage } from "./pages/Versions";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { SettingsPage } from "./pages/Settings";
 import { pageForShortcut } from "./core/shortcuts";
 import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
-import { useMapleSocial } from "./hooks/useMapleSocial";
 import { notify } from "./core/notifications";
 import { Toasts } from "./components/Toasts";
 import { requiredJava } from "./core/instances";
@@ -255,13 +253,6 @@ export default function App() {
     serverAddress: launched?.serverAddress ?? null,
   });
 
-  const social = useMapleSocial({
-    signedIn: Boolean(data.maple.snapshot?.signedIn),
-    selfUuid: data.maple.snapshot?.minecraftUuid ?? null,
-    activeServer: runPhase === "running" ? (launched?.serverAddress ?? null) : null,
-    onSocialPage: page === "social" && !settingsOpen,
-  });
-
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
 
   return (
@@ -285,10 +276,6 @@ export default function App() {
             onAccountToggle={toggleAccount}
             accountOpen={accountOpen}
             player={identity}
-            maple={data.maple}
-            unreadSocialCount={social.unreadCount}
-            pendingRequestCount={social.incomingRequestCount}
-            onOpenSocial={() => navigate("social")}
           />
           <div className="workspace-col">
             <div className="content">
@@ -301,14 +288,6 @@ export default function App() {
                 {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
                 {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
                 {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-                {page === "social" && (
-                  <SocialPage
-                    maple={data.maple}
-                    social={social}
-                    activeServer={runPhase === "running" ? (launched?.serverAddress ?? null) : null}
-                    onNavigate={navigate}
-                  />
-                )}
                 {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
                 {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
                 {page === "diagnostics" && <DiagnosticsPage data={data} />}

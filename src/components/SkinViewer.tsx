@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SkinModel } from "../api/types";
-import type { ParsedBbModel } from "../core/bbmodel";
-import type { CapeSpriteSheetSpec } from "../core/capeFormat";
-import { SkinFigure, type PreviewCosmeticLayer, type SkinPose, type SkinView } from "./SkinModel";
+import { SkinFigure, type SkinPose, type SkinView } from "./SkinModel";
 
 type StillView = Exclude<SkinView, "spin">;
 
@@ -85,10 +83,6 @@ export function SkinViewer({
   model,
   legacy = false,
   cape = null,
-  capeAnimation = null,
-  cosmeticModel = null,
-  cosmeticTexture = null,
-  cosmetics = [],
   label,
   initialScale = 10,
   minScale = MIN_ZOOM,
@@ -99,10 +93,6 @@ export function SkinViewer({
   model: SkinModel;
   legacy?: boolean;
   cape?: string | null;
-  capeAnimation?: CapeSpriteSheetSpec | null;
-  cosmeticModel?: ParsedBbModel | null;
-  cosmeticTexture?: string | null;
-  cosmetics?: PreviewCosmeticLayer[];
   /** Read out by screen readers: who this is and what they are wearing. */
   label: string;
   initialScale?: number;
@@ -157,10 +147,6 @@ export function SkinViewer({
           legacy={legacy}
           draggable
           cape={cape}
-          capeAnimation={capeAnimation}
-          cosmeticModel={cosmeticModel}
-          cosmeticTexture={cosmeticTexture}
-          cosmetics={cosmetics}
           autoRotate={auto}
           resetToken={resetToken}
           label={label}

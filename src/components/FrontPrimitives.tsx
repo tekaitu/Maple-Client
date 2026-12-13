@@ -33,8 +33,7 @@ export type FrontIconName =
   | "plus"
   | "clock"
   | "server"
-  | "mods"
-  | "message";
+  | "mods";
 
 const paths: Record<FrontIconName, ReactNode> = {
   home: (
@@ -112,9 +111,6 @@ const paths: Record<FrontIconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
     </>
-  ),
-  message: (
-    <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-4.2 3.5A.5.5 0 0 1 4 19.1Z" />
   ),
 };
 

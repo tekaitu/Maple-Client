@@ -100,9 +100,9 @@ function installMock() {
   const signedIn = { state: "signedIn", configured: true, savedLogin: true, profile, accounts: [profile, alt], activeId: profile.id, message: null };
   const signedOut = { state: "signedOut", configured: true, savedLogin: true, profile: null, accounts: [profile, alt], activeId: profile.id, message: null };
   const log = [
-    "[Maple Client 0.4.0] Starting Minecraft 1.21.11 (Fabric)",
-    "[Maple Client] Java: C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.4.7-hotspot\\bin\\java.exe",
-    "[Maple Client] Memory: 4096 MB", "[Maple Client] Player: Brend4n (microsoft)", "----------------------------------------",
+    "[Cirrus Client 0.3.1] Starting Minecraft 1.21.11 (Fabric)",
+    "[Cirrus Client] Java: C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.4.7-hotspot\\bin\\java.exe",
+    "[Cirrus Client] Memory: 4096 MB", "[Cirrus Client] Player: Brend4n (microsoft)", "----------------------------------------",
     "[12:01:02] [main/INFO]: Loading Minecraft 1.21.11 with Fabric Loader 0.17.2",
     "[12:01:03] [main/INFO]: Loading 6 mods: fabric-api 0.119.2, iris 1.8.1, lithium 0.14.3, modmenu 13.0.0, sodium 0.6.0",
     "[12:01:05] [Render thread/INFO]: Setting user: Brend4n", "[12:01:06] [Render thread/INFO]: Backend library: LWJGL version 3.3.3",
@@ -153,7 +153,7 @@ function installMock() {
     list_mods: () => mods, search_mods: () => ({ hits, total: 6 }), curseforge_available: () => false,
     list_skins: () => skins, player_skin: () => steve,
     player_appearance: () => ({ id: profile.id, name: profile.name, model: "classic", skin: steve, cape: capeTexture }),
-    launch_game: () => { logOffset = 0; return { started: true, message: null, logPath: "C:\\game\\logs\\maple-launch.log" }; },
+    launch_game: () => { logOffset = 0; return { started: true, message: null, logPath: "C:\\game\\logs\\cirrus-launch.log" }; },
     read_game_log: (a) => { const text = log.slice(a.offset ?? 0); return { text, offset: log.length }; },
     open_game_folder: () => null, discord_available: () => true, discord_set_presence: () => "ok", discord_clear_presence: () => "ok",
     stop_game: () => true,

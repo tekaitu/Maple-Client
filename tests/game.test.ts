@@ -51,8 +51,8 @@ describe("the launch log text", () => {
     expect(big.endsWith("tail\n")).toBe(true);
   });
   it("is copied with a header line", () => {
-    const text = reportText("Maple Client · Minecraft 1.21.11", "line 1\nline 2");
-    expect(text.startsWith("Maple Client · Minecraft 1.21.11")).toBe(true);
+    const text = reportText("Cirrus Client · Minecraft 1.21.11", "line 1\nline 2");
+    expect(text.startsWith("Cirrus Client · Minecraft 1.21.11")).toBe(true);
     expect(text).toContain("line 2");
   });
 });

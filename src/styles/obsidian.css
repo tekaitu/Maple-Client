@@ -612,6 +612,26 @@ h3 {
   color: var(--text);
 }
 
+.side-shards-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent-soft-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.side-shards-pill svg {
+  width: 13px;
+  height: 13px;
+}
+
 :root #root .side-profile-btn {
   display: flex;
   align-items: center;
@@ -663,6 +683,7 @@ h3 {
 .side.is-compact .side-group-label,
 .side.is-compact .side-label,
 .side.is-compact .side-maple-label,
+.side.is-compact .side-shards-pill,
 .side.is-compact .hdr-account-text,
 .side.is-compact .side-profile-btn > svg {
   display: none;
@@ -692,6 +713,7 @@ h3 {
   .side .side-group-label,
   .side .side-label,
   .side .side-maple-label,
+  .side .side-shards-pill,
   .side .hdr-account-text,
   .side .side-profile-btn > svg {
     display: none;

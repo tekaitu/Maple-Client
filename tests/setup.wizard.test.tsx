@@ -95,7 +95,7 @@ describe("SetupWizard and persistent setup state", () => {
       verified: true,
       compatible: true,
       fabricApiPresent: true,
-      modId: "maple_core",
+      modId: "cirrus_fabric",
       version: "0.1.0",
       minecraftRange: "1.21.11",
       sha256: "abc",

@@ -8,20 +8,11 @@ export interface RecentPlay {
   at: number;
 }
 
-const KEY = "maple.lastPlayed";
-const LEGACY_KEY = "cirrus.lastPlayed";
+const KEY = "cirrus.lastPlayed";
 
 export function readRecent(): RecentPlay | null {
   try {
-    let raw = window.localStorage.getItem(KEY);
-    if (!raw) {
-      const legacy = window.localStorage.getItem(LEGACY_KEY);
-      if (legacy) {
-        raw = legacy;
-        window.localStorage.setItem(KEY, legacy);
-        window.localStorage.removeItem(LEGACY_KEY);
-      }
-    }
+    const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<RecentPlay>;
     if (typeof v.version === "string" && (v.loader === "fabric" || v.loader === "vanilla") && typeof v.at === "number") {
@@ -36,7 +27,6 @@ export function readRecent(): RecentPlay | null {
 export function writeRecent(r: RecentPlay) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(r));
-    window.localStorage.removeItem(LEGACY_KEY);
   } catch {
     /* the last-played line is a convenience only */
   }

@@ -7,7 +7,7 @@
 //! atomically via `.perf-staging`, verifies SHA-512/SHA-1 + `fabric.mod.json`, tracks
 //! managed optional mods in `performance-pack.json`, and strictly never touches Maple Core.
 
-use crate::maple_core;
+use crate::cirrus_mod;
 use crate::mod_upload;
 use crate::mods::{self, MODRINTH_API};
 use reqwest::Url;
@@ -161,7 +161,7 @@ pub fn inspect_status(
         .map(|m| {
             m.mods
                 .into_iter()
-                .filter(|item| !maple_core::is_core_file_name(&item.file_name) && !maple_core::is_core_mod_id(&item.mod_id))
+                .filter(|item| !cirrus_mod::is_core_file_name(&item.file_name) && !cirrus_mod::is_core_mod_id(&item.mod_id))
                 .filter(|item| existing_files.contains(&item.file_name.to_ascii_lowercase()))
                 .collect()
         })
@@ -312,7 +312,7 @@ fn verify_and_parse_mod_jar(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .ok_or("Mod metadata has no mod id.")?;
-    if maple_core::is_core_mod_id(&mod_id) {
+    if cirrus_mod::is_core_mod_id(&mod_id) {
         return Err("Refusing to manage Maple Core as an optional performance mod.".to_string());
     }
     let name = json
@@ -519,7 +519,7 @@ pub fn install_or_update(
             if !seen_projects.contains(dep_id) {
                 if let Ok(Some(dep_rel)) = fetch_best_modrinth_release(&c, dep_id, minecraft) {
                     if !existing_files.contains(&dep_rel.file_name.to_ascii_lowercase())
-                        && !maple_core::is_core_file_name(&dep_rel.file_name)
+                        && !cirrus_mod::is_core_file_name(&dep_rel.file_name)
                     {
                         if let Ok(dep_bytes) = download_bytes(&c, &dep_rel.url) {
                             if let Ok((dep_mod_id, dep_name)) = verify_and_parse_mod_jar(
@@ -599,8 +599,8 @@ pub fn install_or_update(
         let mut was_update = false;
         if let Some(prev) = replacing_managed {
             if prev.file_name != candidate.file_name
-                && !maple_core::is_core_file_name(&prev.file_name)
-                && !maple_core::is_core_mod_id(&prev.mod_id)
+                && !cirrus_mod::is_core_file_name(&prev.file_name)
+                && !cirrus_mod::is_core_mod_id(&prev.mod_id)
             {
                 let _ = fs::remove_file(mods_dir.join(&prev.file_name));
                 let _ = fs::remove_file(mods_dir.join(format!("{}{}", prev.file_name, mods::DISABLED_SUFFIX)));
@@ -693,14 +693,14 @@ pub fn remove_managed(
     let mut removed = Vec::new();
     if let Some(manifest) = load_manifest(instance_dir) {
         for item in manifest.mods {
-            if maple_core::is_core_file_name(&item.file_name) || maple_core::is_core_mod_id(&item.mod_id) {
+            if cirrus_mod::is_core_file_name(&item.file_name) || cirrus_mod::is_core_mod_id(&item.mod_id) {
                 continue;
             }
             for suffix in ["", mods::DISABLED_SUFFIX] {
                 let candidate = mods_dir.join(format!("{}{}", item.file_name, suffix));
                 if candidate.is_file() {
                     let meta = mods::read_meta(&candidate);
-                    if meta.id.as_deref().map(maple_core::is_core_mod_id).unwrap_or(false) {
+                    if meta.id.as_deref().map(cirrus_mod::is_core_mod_id).unwrap_or(false) {
                         continue;
                     }
                     if fs::remove_file(&candidate).is_ok() {
@@ -754,7 +754,7 @@ mod tests {
         let mods_dir = dir.path().join("mods");
         fs::create_dir_all(&mods_dir).unwrap();
 
-        fs::write(mods_dir.join(maple_core::CORE_FILE_NAME), b"core").unwrap();
+        fs::write(mods_dir.join(cirrus_mod::CORE_FILE_NAME), b"core").unwrap();
         fs::write(mods_dir.join("sodium-fabric.jar"), b"sodium").unwrap();
         fs::write(mods_dir.join("custom-user-mod.jar"), b"user").unwrap();
 
@@ -785,7 +785,7 @@ mod tests {
                         name: "Maple Core".to_string(),
                         version_id: "v1".to_string(),
                         version_number: "0.1".to_string(),
-                        file_name: maple_core::CORE_FILE_NAME.to_string(),
+                        file_name: cirrus_mod::CORE_FILE_NAME.to_string(),
                         sha512: None,
                     },
                 ],
@@ -797,7 +797,7 @@ mod tests {
         assert!(res.ok);
         assert_eq!(res.removed, vec!["Sodium".to_string()]);
         assert!(!mods_dir.join("sodium-fabric.jar").exists());
-        assert!(mods_dir.join(maple_core::CORE_FILE_NAME).is_file());
+        assert!(mods_dir.join(cirrus_mod::CORE_FILE_NAME).is_file());
         assert!(mods_dir.join("custom-user-mod.jar").is_file());
     }
 

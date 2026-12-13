@@ -153,7 +153,7 @@ describe("partnered servers, Maple+ icon, and Christmas frost", () => {
     );
     const leaf = container.querySelector(".sidebar-maple-btn .maple-plus-leaf") as HTMLImageElement | null;
     expect(leaf).toBeTruthy();
-    expect(leaf?.getAttribute("src")).toBe("/assets/ranks/maple_plus.png");
+    expect(leaf?.getAttribute("src")).toBe("/assets/aistudio/image_7_592b277a.png");
   });
 
   it("renders non-interactive Minecraft pixel-textured frost sides and corners", () => {

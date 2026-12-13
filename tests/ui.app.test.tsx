@@ -356,7 +356,7 @@ describe("Home", () => {
     fireEvent.click(toggle);
     expect(toggle.checked).toBe(false);
     await waitFor(() => expect(mocked.discordClearPresence).toHaveBeenCalled());
-    expect(window.localStorage.getItem("maple.discordPresence")).toBe("off");
+    expect(window.localStorage.getItem("cirrus.discordPresence")).toBe("off");
   });
 
   it("jumps between pages with Alt + a number", async () => {
@@ -547,7 +547,7 @@ const installedResult = (extra: Partial<InstallResult> = {}): InstallResult => (
   message: null,
   javaPath: "C:\\Users\\player\\AppData\\Local\\com.limitedfps.app\\runtime\\temurin-21\\jdk-21.0.5_11-jre\\bin\\java.exe",
   version: "21.0.5",
-  source: "Maple Client runtime",
+  source: "Cirrus Client runtime",
   configured: true,
   settings: settingsState({
     javaPath:
@@ -1452,19 +1452,17 @@ describe("Modpacks", () => {
 });
 
 describe("Themes", () => {
-  it("offers Classic, Dark, Colorful and Light, applies a choice at once and remembers it", async () => {
+  it("offers Classic, Colorful and Light, applies a choice at once and remembers it", async () => {
     initTheme();
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe("classic");
     await goToSettings("Appearance");
-    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(4);
-    fireEvent.click(await screen.findByRole("radio", { name: "Dark theme" }));
-    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(3);
     fireEvent.click(await screen.findByRole("radio", { name: "Colorful theme" }));
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
     expect(screen.getByRole("radio", { name: "Colorful theme" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Default Maple theme" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Classic theme" }));
     expect(document.documentElement.dataset.theme).toBe("classic");
   });
 
@@ -1639,7 +1637,7 @@ describe("Launch log and crash details", () => {
     mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
-    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\maple-launch.log" });
+    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: "C:\\game\\logs\\cirrus-launch.log" });
     render(<App />);
     await loaded();
     await screen.findAllByText("Steve");
@@ -2077,7 +2075,7 @@ describe("Skins page", () => {
     fireEvent.click(apply);
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
     expect(await screen.findByText("In use")).toBeTruthy();
-    expect(window.localStorage.getItem("maple.appliedSkin")).toBe("alex");
+    expect(window.localStorage.getItem("cirrus.appliedSkin")).toBe("alex");
   });
 
   it("shows an honest empty state when the account has no cape", async () => {
@@ -2496,7 +2494,7 @@ describe("Settings sections in 0.3.1", () => {
     const spin = (await screen.findByRole("checkbox", { name: /Turn the character preview automatically/ })) as HTMLInputElement;
     expect(spin.checked).toBe(true);
     fireEvent.click(spin);
-    expect(window.localStorage.getItem("maple.characterSpin")).toBe("off");
+    expect(window.localStorage.getItem("cirrus.characterSpin")).toBe("off");
   });
 });
 
@@ -2643,7 +2641,7 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(screen.getByRole("button", { name: "Install performance mods" })).toBeTruthy();
   });
 
-  it("displays authoritative Maple+, rank identity, cosmetics, Discord link, hides removed Shards UI, and ignores forged localStorage Maple+", async () => {
+  it("displays authoritative Maple+, Shards, cosmetics, Discord link, and ignores forged localStorage Maple+", async () => {
     window.localStorage.setItem("unlimited.subscribed", "1");
     mocked.mapleRestoreAccount.mockResolvedValue({
       signedIn: true,
@@ -2654,16 +2652,6 @@ describe("Maple Core settings and unified Maple account", () => {
       minecraftVerified: true,
       verifiedBadge: true,
       role: "member",
-      badges: [],
-      badgeDetails: [
-        {
-          id: "winter_cup",
-          label: "Winter Cup",
-          category: "event",
-          colorToken: "purple",
-          equipped: true,
-        },
-      ],
       discord: { linked: true, discordId: "999", username: "maplehero#0001", linkedAt: "2026-12-01" },
       entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2027-01-01", badge: "maple_plus" },
       shardsBalance: 450,
@@ -2672,6 +2660,9 @@ describe("Maple Core settings and unified Maple account", () => {
       syncedAt: "2026-12-03T00:00:00Z",
       message: null,
     });
+    mocked.mapleTransactions.mockResolvedValue([
+      { id: "tx-1", amount: 250, reason: "Daily streak", createdAt: "2026-12-02" },
+    ]);
 
     render(<App />);
     await settled();
@@ -2680,11 +2671,12 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(await screen.findByRole("heading", { name: "Maple Account & Ecosystem" })).toBeTruthy();
     expect(screen.getByText("MapleHero")).toBeTruthy();
     expect(screen.getByText("Verified player")).toBeTruthy();
+    expect(screen.getByText("450 Shards")).toBeTruthy();
     expect(screen.getByText(/Linked \(maplehero#0001\)/)).toBeTruthy();
     expect(screen.getByText(/Active · expires 2027-01-01/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Unequip" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Shards history" })).toBeNull();
-    expect(screen.queryByText(/450 Shards/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
+    expect(await screen.findByText(/\+250 Shards/)).toBeTruthy();
   });
 
   it("does not grant Maple+ from localStorage when backend snapshot is free", async () => {

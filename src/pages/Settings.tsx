@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SettingsState, UpdateCheck } from "../api/types";
-import { AccentPicker } from "../components/AccentPicker";
 import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
@@ -181,9 +180,7 @@ function SettingsForm({
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
-  const [characterSpin, setCharacterSpin] = useState(
-    () => (readLocal("maple.characterSpin") ?? readLocal("cirrus.characterSpin")) !== "off",
-  );
+  const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
   // Whether a Discord client is actually reachable, so the panel never claims a
   // connection that is not there.
   const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
@@ -583,7 +580,6 @@ function SettingsForm({
             ))}
           </div>
         </div>
-        <AccentPicker />
         {insideTauri() && <NativeFrameSwitch />}
         <label className="check switch">
           <input
@@ -599,12 +595,7 @@ function SettingsForm({
             checked={characterSpin}
             onChange={(e) => {
               setCharacterSpin(e.target.checked);
-              writeLocal("maple.characterSpin", e.target.checked ? "on" : "off");
-              try {
-                window.localStorage.removeItem("cirrus.characterSpin");
-              } catch {
-                /* best-effort cleanup */
-              }
+              writeLocal("cirrus.characterSpin", e.target.checked ? "on" : "off");
             }}
           />
           <span>
@@ -1161,7 +1152,7 @@ function SettingsForm({
       <Card
         title="Unified Maple account"
         icon={<ShieldIcon />}
-        description="Synchronizes Maple+, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
+        description="Synchronizes Maple+, Shards, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
         action={
           <Badge tone={data.maple?.snapshot?.signedIn ? "good" : "neutral"}>
             {data.maple?.snapshot?.signedIn ? "Connected" : "Not linked"}
@@ -1170,7 +1161,7 @@ function SettingsForm({
       >
         <p className="muted small">
           {data.maple?.snapshot?.signedIn
-            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"}.`
+            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"} · ${data.maple.snapshot.shardsBalance} Shards.`
             : "Link your Maple account on the Accounts page to sync entitlements, cosmetics, and verified player badges into Minecraft."}
         </p>
         <div className="row">

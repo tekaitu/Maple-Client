@@ -87,50 +87,6 @@ export function useAppData(): AppData {
   const account = useAuth(s.status !== "loading");
   const maple = useMapleAccount(s.status !== "loading");
 
-  const appliedSyncKeyRef = useRef<string | null>(null);
-  const syncedSettings = maple.snapshot?.signedIn ? maple.snapshot.syncedSettings : null;
-  useEffect(() => {
-    if (!syncedSettings || s.status !== "ready") return;
-    const stamp = syncedSettings.updatedAt ?? JSON.stringify(syncedSettings);
-    if (appliedSyncKeyRef.current === stamp) return;
-    appliedSyncKeyRef.current = stamp;
-
-    const current = s.data.settings;
-    let nextReduce = current.reduceMotion;
-    if (typeof syncedSettings.reduceMotion === "boolean") {
-      nextReduce = syncedSettings.reduceMotion;
-    }
-    let nextPerf = current.performancePackChoice ?? "unset";
-    const rawPerf = (syncedSettings.performancePackChoice ?? "").trim().toLowerCase();
-    if (rawPerf === "accepted" || rawPerf === "install" || rawPerf === "installed") {
-      nextPerf = "accepted";
-    } else if (rawPerf === "declined" || rawPerf === "skip" || rawPerf === "skipped") {
-      nextPerf = "declined";
-    } else if (rawPerf === "unset") {
-      nextPerf = "unset";
-    }
-
-    if (nextReduce === current.reduceMotion && nextPerf === (current.performancePackChoice ?? "unset")) {
-      return;
-    }
-
-    const updatedSettings = {
-      ...current,
-      reduceMotion: nextReduce,
-      performancePackChoice: nextPerf,
-    };
-    settings.set({ ...s.data, settings: updatedSettings });
-    if (typeof api.saveSettings === "function") {
-      void api.saveSettings(updatedSettings).then((outcome) => {
-        if (outcome?.ok && outcome.state) {
-          settings.set(outcome.state);
-        }
-      }).catch(() => {
-        /* local preference remains applied */
-      });
-    }
-  }, [syncedSettings, s, settings]);
-
   const game = useGame(
     selection.version,
     selection.loader,

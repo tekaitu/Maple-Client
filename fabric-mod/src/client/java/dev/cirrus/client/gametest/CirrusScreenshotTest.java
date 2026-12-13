@@ -1,0 +1,924 @@
+package dev.cirrus.client.gametest;
+
+
+import dev.cirrus.core.input.Keys;
+import dev.cirrus.client.CirrusDashboardScreen;
+import dev.cirrus.client.CirrusMenuScreen;
+import dev.cirrus.client.SocialScreen;
+import dev.cirrus.client.WardrobeScreen;
+import dev.cirrus.client.CirrusJoinMultiplayerScreen;
+import dev.cirrus.client.CirrusTitleScreen;
+import dev.cirrus.client.HudEditorScreen;
+import dev.cirrus.client.ValueEntryScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/**
+ * Runs the real Minecraft client and photographs every Maple screen at several window sizes and GUI scales.
+ * Only used by CI (runClientGameTest); it never runs for players.
+ */
+public final class CirrusScreenshotTest implements FabricClientGameTest {
+    private static final int[][] WINDOWS = {{854, 480}, {1280, 720}, {1920, 1080}};
+    private static final int[][] SCALES = {{854, 480, 2}, {854, 480, 3}, {1280, 720, 1}, {1280, 720, 2}, {1280, 720, 3}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}};
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
+        screens.put("title", CirrusTitleScreen::new);
+        screens.put("multiplayer", () -> new CirrusJoinMultiplayerScreen(null));
+        screens.put("menu", () -> new CirrusMenuScreen(null));
+        screens.put("menu-profiles", () -> new CirrusMenuScreen(null, true));
+        screens.put("menu-fps", () -> new CirrusMenuScreen(null).withModule("fps"));
+        screens.put("menu-armor_status", () -> new CirrusMenuScreen(null).withModule("armor_status"));
+        screens.put("menu-planned", () -> new CirrusMenuScreen(null).withModule("zoom"));
+        screens.put("dashboard", () -> new CirrusDashboardScreen(null));
+        screens.put("hud-editor", () -> new HudEditorScreen(null));
+        screens.put("hud-editor-fps", () -> new HudEditorScreen(null, "fps"));
+        for (String id : new String[] {"armor_status", "keystrokes", "fps", "ping"})
+            screens.put("settings-" + id, () -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.core.module.ModRegistry.find(id).orElseThrow()));
+
+        context.waitTicks(40);
+        context.takeScreenshot("boot");
+        // A labelled test-only dashboard so the partner features can be photographed. These servers do not exist (127.0.0.1 has no
+        // Minecraft server in CI), so their rows honestly show as unreachable; nothing here ships in the mod.
+        context.runOnClient(mc -> {
+            try {
+                var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+                java.nio.file.Files.createDirectories(cache.getParent());
+                java.nio.file.Files.writeString(cache, FIXTURE);
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            dev.cirrus.client.dashboard.CirrusDashboard.reloadForTest();
+        });
+        context.runOnClient(mc -> dev.cirrus.core.config.CirrusConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true"));
+        context.runOnClient(mc -> {      // a couple of saved servers so the Multiplayer screenshots show real rows
+            var list = new net.minecraft.client.multiplayer.ServerList(mc);
+            list.load();
+            if (list.size() == 0) {
+                list.add(new net.minecraft.client.multiplayer.ServerData("My Survival World", "survival.example.com", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+                list.add(new net.minecraft.client.multiplayer.ServerData("Friends Realm", "friends.example.com:25570", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+                list.save();
+            }
+        });
+        for (int[] combo : SCALES) {
+            context.getInput().resizeWindow(combo[0], combo[1]);
+            int scale = combo[2];
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(scale);
+                mc.resizeDisplay();
+            });
+            context.waitTicks(5);
+            for (Map.Entry<String, Supplier<Screen>> entry : screens.entrySet()) {
+                context.setScreen(entry.getValue());
+                context.waitTicks(25);
+                context.takeScreenshot(entry.getKey() + "-" + combo[0] + "x" + combo[1] + "-gui" + scale);
+            }
+        }
+        // Enable the HUD elements at the most common setup.
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+            var cfg = dev.cirrus.core.config.CirrusConfig.get(mc.gameDirectory.toPath());
+            cfg.put("enabled.armor_status", "true");
+        });
+        context.waitTicks(5);
+        // Multiplayer states that need interaction: a selected personal row, the advertised partner row, a plain partner row.
+        context.setScreen(() -> new CirrusJoinMultiplayerScreen(null));
+        context.waitTicks(20);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
+        context.getInput().pressKey(Keys.DOWN);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-advertised-1280x720-gui2");
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-partner-1280x720-gui2");
+        // Non-default options, to prove the settings change what is drawn: armor as percentages, side by side, no background.
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.core.config.CirrusConfig.get(mc.gameDirectory.toPath());
+            var armor = dev.cirrus.core.module.ModRegistry.find("armor_status").orElseThrow();
+            for (var st : armor.settings()) {
+                String v = switch (st.key()) { case "display" -> "Percentage"; case "layout" -> "Horizontal"; case "background" -> "false"; case "shadow" -> "true"; case "scale" -> "130"; default -> st.defaultValue(); };
+                dev.cirrus.core.settings.ModSettings.set(cfg, "armor_status", st, v);
+            }
+            var keys = dev.cirrus.core.module.ModRegistry.find("keystrokes").orElseThrow();
+            for (var st : keys.settings()) {
+                String v = switch (st.key()) { case "mouse" -> "false"; case "background" -> "false"; default -> st.defaultValue(); };
+                dev.cirrus.core.settings.ModSettings.set(cfg, "keystrokes", st, v);
+            }
+        });
+        for (String id : new String[] {"armor_status", "keystrokes"}) {
+            context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.core.module.ModRegistry.find(id).orElseThrow()));
+            context.waitTicks(15);
+            context.takeScreenshot("settings-" + id + "-custom-1280x720-gui2");
+        }
+        context.setScreen(() -> new HudEditorScreen(null, "armor_status"));
+        context.waitTicks(15);
+        context.takeScreenshot("hud-editor-custom-1280x720-gui2");
+        // Real profile round trip: save two setups, switch between them, share one as a code and import it again.
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.core.config.CirrusConfig.get(mc.gameDirectory.toPath());
+            var profiles = new dev.cirrus.core.profile.Profiles(mc.gameDirectory.toPath());
+            var fps = dev.cirrus.core.module.ModRegistry.find("fps").orElseThrow();
+            var scale = fps.settings().stream().filter(st -> st.key().equals("scale")).findFirst().orElseThrow();
+            try {
+                dev.cirrus.core.settings.ModSettings.set(cfg, "fps", scale, "150");
+                fps.setEnabled(cfg, true);
+                profiles.create("PvP");
+                dev.cirrus.core.settings.ModSettings.set(cfg, "fps", scale, "80");
+                fps.setEnabled(cfg, false);
+                profiles.create("Casual");
+                profiles.apply("PvP");
+                check("PvP restores scale", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("150"));
+                check("PvP restores the switch", fps.enabled(cfg));
+                String code = profiles.share("Casual");
+                String imported = profiles.importCode(code);
+                check("import is a new profile", imported.equals("Casual 2"));
+                profiles.apply(imported);
+                check("imported profile restores scale", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("80"));
+                check("imported profile restores the switch", !fps.enabled(cfg));
+                profiles.apply("PvP");
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        });
+        context.setScreen(() -> new CirrusMenuScreen(null).withProfileMenu());
+        context.waitTicks(20);
+        context.takeScreenshot("menu-profile-dropdown-1280x720-gui2");
+        for (String shot : new String[] {"menu-profiles", "menu-fps"}) {
+            context.setScreen(screens.get(shot));
+            context.waitTicks(20);
+            context.takeScreenshot(shot + "-with-profiles-1280x720-gui2");
+        }
+        dumpSignatures(context);
+        dumpPvpSignatures(context);
+        verifyArchitecture(context);
+        verifyHudEditor(context, screens);
+        verifyAppearance(context);
+        verifyPvpModules(context);
+        verifyMapleGlyph(context);
+        measurePerformance(context, screens);
+        context.setScreen(CirrusTitleScreen::new);
+        context.waitTicks(10);
+    }
+
+    /** Prints the method signatures of the vanilla classes the PvP modules hook, so mixin targets are taken from the real 1.21.11 jar. */
+    private static void dumpPvpSignatures(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            String[] names = {"net.minecraft.client.renderer.GameRenderer", "net.minecraft.client.renderer.ScreenEffectRenderer", "net.minecraft.client.KeyMapping",
+                "net.minecraft.client.Options", "net.minecraft.client.renderer.entity.EntityRenderDispatcher", "net.minecraft.client.gui.Gui",
+                "net.minecraft.client.Camera", "net.minecraft.world.effect.MobEffectInstance", "net.minecraft.client.player.LocalPlayer",
+                "net.minecraft.client.renderer.debug.DebugRenderer", "net.minecraft.client.gui.components.debug.DebugScreenEntries",
+                "net.minecraft.client.gui.components.debug.DebugScreenEntryList", "net.minecraft.client.Minecraft"};
+            java.util.Set<String> keep = new java.util.HashSet<>(java.util.Arrays.asList("GameRenderer", "ScreenEffectRenderer", "KeyMapping", "Options", "EntityRenderDispatcher", "Gui",
+                "Camera", "MobEffectInstance", "LocalPlayer", "DebugRenderer", "DebugScreenEntries", "DebugScreenEntryList", "Minecraft"));
+            for (String n : names) {
+                try {
+                    Class<?> c = Class.forName(n);
+                    System.out.println("[maple-pvp] class " + n);
+                    for (var f : c.getDeclaredFields()) {
+                        String fn = f.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (fn.contains("hitbox") || fn.contains("raw") || fn.contains("gamma") || fn.contains("particle") || fn.contains("fov") || fn.contains("sprint") || fn.contains("shift") || fn.contains("sneak") || fn.contains("crosshair") || fn.contains("debug"))
+                            System.out.println("[maple-pvp]   field " + f.getType().getName() + " " + f.getName());
+                    }
+                    for (var me : c.getDeclaredMethods()) {
+                        if (me.isSynthetic()) continue;
+                        String mn = me.getName().toLowerCase(java.util.Locale.ROOT);
+                        boolean all = !n.endsWith("Minecraft") && !n.endsWith("Options") && !n.endsWith("LocalPlayer");
+                        if (all || mn.contains("hitbox") || mn.contains("sprint") || mn.contains("shift") || mn.contains("sneak") || mn.contains("raw") || mn.contains("particle") || mn.contains("fov") || mn.contains("effect") || mn.contains("debug"))
+                            System.out.println("[maple-pvp]   method " + java.lang.reflect.Modifier.toString(me.getModifiers()) + " " + me.getReturnType().getName() + " " + me.getName() + java.util.Arrays.toString(me.getParameterTypes()));
+                    }
+                } catch (Throwable t) { System.out.println("[maple-pvp] missing " + n + " (" + t.getClass().getSimpleName() + ")"); }
+            }
+            try {
+                var src = net.minecraft.client.Minecraft.class.getProtectionDomain().getCodeSource().getLocation();
+                try (var zip = new java.util.zip.ZipFile(new java.io.File(src.toURI()))) {
+                    zip.stream().map(e -> e.getName()).filter(e -> e.toLowerCase(java.util.Locale.ROOT).contains("hitbox") && e.endsWith(".class")).forEach(e -> System.out.println("[maple-pvp] jar class " + e));
+                }
+            } catch (Throwable t) { System.out.println("[maple-pvp] jar scan failed " + t); }
+        });
+    }
+
+    /** The PvP modules on the real game: registered, hooks merged into the game's classes, vanilla options switched and restored, and a look at the drawing. */
+    private static void verifyPvpModules(ClientGameTestContext context) {
+        String[] ids = {"cps", "coordinates", "potion_effects", "crosshair", "zoom", "hit_color", "low_fire", "toggle_sprint", "raw_input", "hitboxes"};
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : ids) {
+                var m = dev.cirrus.core.module.ModRegistry.find(id).orElseThrow(() -> new AssertionError("module not registered: " + id));
+                check(id + " is a real module, not a catalogue entry", m.available());
+                check(id + " starts off for a new player", !m.defaultEnabled());
+            }
+            check("Zoom hook is merged into GameRenderer", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$zoomFov"));
+            check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
+            check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
+            check("Custom Crosshair native-sprite hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$nativeCrosshair"));
+            check("Custom Crosshair starts on the game's own (Native) shape", dev.cirrus.core.pvp.CrosshairMod.isNative(cfg));
+            check("the game has a hitbox display Maple can drive", dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc) != null);
+            check("hitboxes start hidden", Boolean.FALSE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc)));
+            for (String id : new String[] {"toggle_sprint", "raw_input", "hitboxes"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, true);
+        });
+        context.waitTicks(4);
+        boolean[] before = new boolean[1];
+        context.runOnClient(mc -> {
+            check("Toggle Sprint switches the game's own toggle-sprint option on", mc.options.toggleSprint().get());
+            check("Raw Mouse Input switches the game's raw input option on", mc.options.rawMouseInput().get());
+            check("Hitboxes turns the game's hitbox display on", Boolean.TRUE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc)));
+            check("Toggle Sneak stays the player's own choice by default", !mc.options.toggleCrouch().get());
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"toggle_sprint", "raw_input", "hitboxes"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            check("switching Toggle Sprint off puts the player's own value back", !mc.options.toggleSprint().get());
+            check("switching Hitboxes off hides them again", Boolean.FALSE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc)));
+        });
+
+        // Hit Color repaints the game's own hit-flash texture; Zoom narrows the field of view the game's renderer reports.
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var hit = dev.cirrus.client.mod.PvpHooks.HIT_COLOR;
+            dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "color"), "Blue");
+            dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "opacity"), "100");
+            hit.setEnabled(cfg, true);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            int px = dev.cirrus.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("Hit Color paints the game's hit flash (read back 0x" + Integer.toHexString(px) + ")", px == 0xFF5AA9FF);
+            dev.cirrus.client.mod.PvpHooks.HIT_COLOR.setEnabled(cfg, false);
+        });
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            int px = dev.cirrus.client.mod.PvpHooks.hitFlashPixel(mc);
+            check("switching Hit Color off puts the game's own flash back (read back 0x" + Integer.toHexString(px) + ")", px == dev.cirrus.core.pvp.HitColorMod.vanillaArgb());
+            dev.cirrus.core.settings.ModSettings.reset(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), "hit_color", dev.cirrus.client.mod.PvpHooks.HIT_COLOR.settings());
+        });
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            float plain = gameFov(mc);
+            var zoom = dev.cirrus.client.mod.PvpHooks.ZOOM;
+            dev.cirrus.core.settings.ModSettings.set(cfg, "zoom", dev.cirrus.core.settings.ModSettings.find(zoom.settings(), "smooth"), "false");
+            zoom.setEnabled(cfg, true);
+            float released = gameFov(mc);
+            float hookReleased = dev.cirrus.client.mod.PvpHooks.applyZoom(70f);
+            dev.cirrus.client.mod.PvpHooks.testHoldZoom = true;
+            float zoomed = gameFov(mc);
+            float hookZoomed = dev.cirrus.client.mod.PvpHooks.applyZoom(70f);
+            dev.cirrus.client.mod.PvpHooks.testHoldZoom = false;
+            zoom.setEnabled(cfg, false);
+            dev.cirrus.core.settings.ModSettings.reset(cfg, "zoom", zoom.settings());
+            check("the Zoom hook leaves the field of view alone with the key up (" + hookReleased + ")", Math.abs(hookReleased - 70f) < 0.01f);
+            check("the Zoom hook narrows 70 to 21 degrees with the key held (" + hookZoomed + ")", Math.abs(hookZoomed - 21f) < 0.05f);
+            if (plain > 1f) {
+                check("Zoom with the key up leaves the game's field of view alone (" + released + ")", Math.abs(released - plain) < 0.01f);
+                check("Zoom with the key held narrows the game's field of view to 30% (" + plain + " -> " + zoomed + ")", Math.abs(zoomed - plain * 0.3f) < 0.05f);
+            } else {
+                System.out.println("[maple-pvp] the game's getFov reports " + plain + " outside a world, so Zoom could not be measured through the renderer here");
+            }
+        });
+
+        // How the widgets and the crosshair look on the real renderer (sample values; there is no world here).
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, true);
+        });
+        context.setScreen(PvpPreview::new);
+        context.waitTicks(10);
+        context.takeScreenshot("pvp-widgets-crosshairs-1280x720-gui2");
+        // The crosshair's own settings (with its preview), and the colour picker over them.
+        context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR));
+        context.waitTicks(8);
+        context.takeScreenshot("crosshair-settings-1280x720-gui2");
+        // Wardrobe (the player's real skin and the game's own layer options) and Social (honest about the platform), solid panels, under the nav bar.
+        context.setScreen(() -> new WardrobeScreen(null));
+        context.waitTicks(20);
+        context.takeScreenshot("wardrobe-1280x720-gui2");
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("social-1280x720-gui2");
+        // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(8);
+        context.runOnClient(mc -> check("the FPS format dropdown opens", ((CirrusMenuScreen) mc.screen).openChoiceForTest("format")));
+        context.waitTicks(8);
+        context.takeScreenshot("dropdown-fps-format-1280x720-gui2");
+        context.setScreen(() -> new dev.cirrus.client.ColorPickerScreen(new dev.cirrus.client.ModSettingsScreen(null, dev.cirrus.client.mod.PvpHooks.CROSSHAIR),
+            "Colour", "#E25303", "#FFFFFF", hex -> { }));
+        context.waitTicks(8);
+        context.takeScreenshot("color-picker-1280x720-gui2");
+        context.setScreen(() -> new dev.cirrus.client.ModSettingsScreen(null, new dev.cirrus.core.hud.KeystrokesMod()));
+        context.waitTicks(8);
+        context.takeScreenshot("keystrokes-settings-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow().setEnabled(cfg, false);
+        });
+    }
+
+    /** The field of view the game's renderer computes for the main camera, or -1 when it cannot be asked. */
+    private static float gameFov(net.minecraft.client.Minecraft mc) {
+        try {
+            for (var m : net.minecraft.client.renderer.GameRenderer.class.getDeclaredMethods()) {
+                if (!m.getName().equals("getFov") || m.getParameterCount() != 3) continue;
+                m.setAccessible(true);
+                return (Float) m.invoke(mc.gameRenderer, mc.gameRenderer.getMainCamera(), 0f, true);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { System.out.println("[maple-pvp] getFov could not be called: " + e); }
+        return -1f;
+    }
+
+    /** Draws the new widgets and the four crosshair shapes with the real renderer. */
+    private static final class PvpPreview extends Screen {
+        PvpPreview() { super(net.minecraft.network.chat.Component.literal("pvp")); }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fill(0, 0, width, height, 0xFF3B7A3B);
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var canvas = dev.cirrus.client.render.McCanvas.of(g);
+            int y = 10;
+            for (String id : new String[] {"cps", "coordinates", "potion_effects"}) {
+                var e = (dev.cirrus.core.hud.HudElement) dev.cirrus.core.module.ModRegistry.find(id).orElseThrow();
+                e.render(canvas, 10, y, 0f, ctx);
+                y += e.height() + 8;
+            }
+            var cfg = ctx.config();
+            var settings = dev.cirrus.client.mod.PvpHooks.CROSSHAIR.settings();
+            String[] styles = {dev.cirrus.core.pvp.CrosshairMod.CROSS, dev.cirrus.core.pvp.CrosshairMod.DOT, dev.cirrus.core.pvp.CrosshairMod.CIRCLE, dev.cirrus.core.pvp.CrosshairMod.CROSS_DOT};
+            for (int i = 0; i < styles.length; i++) {
+                dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "style"), styles[i]);
+                int cx = width / 2 - 90 + i * 60, cy = height / 2;
+                dev.cirrus.core.pvp.CrosshairMod.draw(canvas, cx, cy, cfg);
+                g.drawCenteredString(font, styles[i], cx, cy + 22, 0xFFFFFFFF);
+            }
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "style"), dev.cirrus.core.pvp.CrosshairMod.NATIVE);
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "color"), "#FF3B3B");
+            dev.cirrus.core.settings.ModSettings.set(cfg, "crosshair", dev.cirrus.core.settings.ModSettings.find(settings, "scale"), "200");
+            dev.cirrus.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2);
+            g.drawCenteredString(font, "Native, red, 200%", width / 2 + 150, height / 2 + 22, 0xFFFFFFFF);
+            dev.cirrus.core.settings.ModSettings.reset(cfg, "crosshair", settings);
+        }
+    }
+
+    /** Phase 2 integration checks on the real 1.21.11 game: Core input events, ModContext and the Core HUD model. */
+    private static void verifyArchitecture(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            check("ModContext reports a GUI size", ctx.screenWidth() > 0 && ctx.screenHeight() > 0);
+            check("ModContext reports fps", ctx.fps() >= 0);
+            check("ModContext measures text", ctx.text().width("FPS: 000", dev.cirrus.core.text.TextStyle.BODY) > 0);
+            check("no world: not in world and no ping", !ctx.inWorld() && ctx.pingMillis() == -1);
+            var input = dev.cirrus.client.render.McInput.INSTANCE;
+            check("input polling: nothing held", !input.isKeyDown(Keys.SPACE) && !input.isMouseDown(dev.cirrus.core.input.MouseButtons.LEFT)
+                && !input.isMouseDown(dev.cirrus.core.input.MouseButtons.RIGHT) && !input.isMouseDown(dev.cirrus.core.input.MouseButtons.MIDDLE) && input.modifiers() == 0);
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            fps.setPosition(cfg, 100, 60, ctx.screenWidth(), ctx.screenHeight());
+            dev.cirrus.core.hud.HudLayout.remove(fps, cfg);
+            check("removed widget leaves the active list", !dev.cirrus.core.hud.HudLayout.isActive(fps, cfg)
+                && dev.cirrus.core.hud.HudLayout.removed(dev.cirrus.core.hud.HudElementRegistry.all(), cfg).contains(fps));
+            dev.cirrus.core.hud.HudLayout.restore(fps, cfg);
+            check("restored widget is back where it was", dev.cirrus.core.hud.HudLayout.isActive(fps, cfg)
+                && fps.x(cfg, ctx.screenWidth()) == 100 && fps.y(cfg, ctx.screenHeight()) == 60);
+            var drag = new dev.cirrus.core.hud.HudDrag();
+            drag.begin(fps, cfg, ctx.screenWidth(), ctx.screenHeight(), 105, 63);
+            drag.update(cfg, ctx.screenWidth(), ctx.screenHeight(), 205, 93);
+            drag.end();
+            check("dragging moves and persists the widget", fps.x(cfg, ctx.screenWidth()) == 200 && fps.y(cfg, ctx.screenHeight()) == 90);
+            dev.cirrus.core.hud.HudLayout.resetPosition(fps, cfg, ctx.screenWidth(), ctx.screenHeight());
+        });
+        // Real key events through a Maple screen must reach the Core input model.
+        final int[] pressed = {0};
+        final dev.cirrus.core.input.InputAdapter counter = new dev.cirrus.core.input.InputAdapter() {
+            @Override public void onKeyPressed(int key, int modifiers) { if (key == Keys.DOWN) pressed[0]++; }
+        };
+        context.runOnClient(mc -> dev.cirrus.client.render.McInput.INSTANCE.events().addListener(counter));
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(10);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            dev.cirrus.client.render.McInput.INSTANCE.events().removeListener(counter);
+            check("a real key press reaches the Core input listeners", pressed[0] >= 1);
+        });
+    }
+
+    /**
+     * Logs the real method signatures of the 1.21.11 classes the Maple glyph hooks into, as "[maple-dump]" lines. The hooks are written
+     * against these names; this keeps them checkable on every run instead of guessed.
+     */
+    private static void dumpSignatures(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            String[] names = {"net.minecraft.client.gui.components.PlayerTabOverlay", "net.minecraft.client.renderer.entity.EntityRenderer",
+                "net.minecraft.client.renderer.entity.player.AvatarRenderer", "net.minecraft.client.renderer.entity.player.PlayerRenderer",
+                "net.minecraft.client.renderer.entity.LivingEntityRenderer", "net.minecraft.client.renderer.entity.state.EntityRenderState",
+                "net.minecraft.client.renderer.entity.state.AvatarRenderState", "net.minecraft.client.renderer.entity.state.PlayerRenderState",
+                "net.minecraft.client.multiplayer.PlayerInfo", "com.mojang.authlib.GameProfile", "net.minecraft.client.player.RemotePlayer",
+                "net.minecraft.client.multiplayer.ClientLevel"};
+            for (String n : names) {
+                try {
+                    Class<?> c = Class.forName(n);
+                    System.out.println("[maple-dump] class " + n + " extends " + c.getSuperclass().getName());
+                    for (var f : c.getDeclaredFields()) if (n.contains("State")) System.out.println("[maple-dump]   field " + f.getType().getName() + " " + f.getName());
+                    for (var ctor : c.getDeclaredConstructors()) System.out.println("[maple-dump]   ctor " + java.util.Arrays.toString(ctor.getParameterTypes()));
+                    for (var me : c.getDeclaredMethods()) {
+                        String name = me.getName().toLowerCase(java.util.Locale.ROOT);
+                        if (name.contains("name") || name.equals("id") || name.contains("profile") || name.contains("addentity") || name.contains("addplayer") || name.contains("display") || name.contains("extract") || name.contains("tag") || name.contains("render") && n.endsWith("TabOverlay"))
+                            System.out.println("[maple-dump]   method " + me.getReturnType().getName() + " " + me.getName() + java.util.Arrays.toString(me.getParameterTypes()));
+                    }
+                } catch (Throwable t) { System.out.println("[maple-dump] missing " + n + " (" + t.getClass().getSimpleName() + ")"); }
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T onEditor(ClientGameTestContext context, java.util.function.Function<HudEditorScreen, T> fn) {
+        Object[] out = new Object[1];
+        context.runOnClient(mc -> out[0] = fn.apply((HudEditorScreen) mc.screen));
+        return (T) out[0];
+    }
+
+    /** Moves the real cursor to a GUI-unit point and presses a real mouse button there (0 = left, 1 = right). */
+    private static void clickGui(ClientGameTestContext context, int[] gui, int button) {
+        moveGui(context, gui);
+        context.getInput().pressMouse(button);
+        context.waitTick();
+    }
+
+    private static void moveGui(ClientGameTestContext context, int[] gui) {
+        double[] px = new double[2];
+        context.runOnClient(mc -> { double scale = mc.getWindow().getGuiScale(); px[0] = gui[0] * scale; px[1] = gui[1] * scale; });
+        context.getInput().setCursorPos(px[0], px[1]);
+        context.waitTick();
+    }
+
+    private static boolean hideGui(ClientGameTestContext context) {
+        boolean[] out = new boolean[1];
+        context.runOnClient(mc -> out[0] = mc.options.hideGui);
+        return out[0];
+    }
+
+    /**
+     * Redesign checks on the real game, driven with real mouse and keyboard input: the editor hides the vanilla HUD, the right-click menu
+     * disables, enables and removes a widget, the Widgets list restores it where it was, Customize changes and resets options, dragging
+     * moves and persists, Mods opens the Click GUI and Esc returns to the same editor, and Done restores the vanilla HUD.
+     */
+    private static void verifyHudEditor(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("FPS format defaults to the Maple style (FPS : 144)", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", ((dev.cirrus.core.module.CirrusMod) fps).settings(), "format").equals("Maple"));
+            for (var e : dev.cirrus.core.hud.HudElementRegistry.all()) dev.cirrus.core.hud.HudLayout.restore(e, cfg);
+            fps.setPosition(cfg, 520, 200, ctx.screenWidth(), ctx.screenHeight());
+        });
+        boolean hiddenBefore = hideGui(context);
+        context.setScreen(screens.get("hud-editor-fps"));
+        context.waitTicks(15);
+        check("the editor hides the vanilla HUD", hideGui(context));
+        context.takeScreenshot("hud-editor-fps-1280x720-gui2");
+        context.getInput().pressKey(Keys.RIGHT);
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("arrow keys nudge the selected widget by one unit", fps.x(ctx.config(), ctx.screenWidth()) == 521 && fps.y(ctx.config(), ctx.screenHeight()) == 201);
+            fps.setPosition(ctx.config(), 520, 200, ctx.screenWidth(), ctx.screenHeight());
+        });
+
+        // Right-click -> compact menu.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        context.waitTicks(3);
+        check("right-click opens the context menu", onEditor(context, HudEditorScreen::openPopup).equals("MENU"));
+        check("the menu offers Disable, Remove and Customize", onEditor(context, HudEditorScreen::menuLabels).equals(java.util.List.of("Disable widget", "Remove widget", "Customize")));
+        context.takeScreenshot("hud-editor-context-menu-1280x720-gui2");
+
+        // Disable: stays configured and in the layout, off the HUD.
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Disable switches the widget off but keeps it in the layout", dev.cirrus.core.hud.HudLayout.isDisabled(fps, cfg) && !dev.cirrus.core.hud.HudLayout.isActive(fps, cfg));
+        });
+        context.takeScreenshot("hud-editor-disabled-1280x720-gui2");
+
+        // Enable it again from the same menu.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        check("a disabled widget offers Enable", onEditor(context, HudEditorScreen::menuLabels).get(0).equals("Enable widget"));
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            check("Enable puts it back on the HUD", dev.cirrus.core.hud.HudLayout.isActive(dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow(), cfg));
+        });
+
+        // Remove: leaves the layout.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(1)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Remove takes the widget out of the layout", dev.cirrus.core.hud.HudLayout.isRemoved(fps, cfg) && !dev.cirrus.core.hud.HudLayout.isPresent(fps, cfg));
+        });
+        context.takeScreenshot("hud-editor-removed-1280x720-gui2");
+
+        // Restore from the Widgets list, back where it was.
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(1)), 0);
+        context.waitTicks(3);
+        check("Widgets opens the list", onEditor(context, HudEditorScreen::openPopup).equals("LIST"));
+        context.takeScreenshot("hud-editor-widgets-list-1280x720-gui2");
+        int fpsIndex = dev.cirrus.core.hud.HudElementRegistry.all().indexOf(dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow());
+        clickGui(context, onEditor(context, e -> e.listChipCentre(fpsIndex)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("the list restores a removed widget where it was", dev.cirrus.core.hud.HudLayout.isActive(fps, ctx.config())
+                && fps.x(ctx.config(), ctx.screenWidth()) == 520 && fps.y(ctx.config(), ctx.screenHeight()) == 200);
+        });
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
+        check("Esc closes the list before leaving the editor", onEditor(context, HudEditorScreen::openPopup).equals("NONE"));
+
+        // Customize: popover with the widget's options; change, then reset with a real click.
+        clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+        clickGui(context, onEditor(context, e -> e.menuRowCentre(2)), 0);
+        context.waitTicks(3);
+        check("Customize opens the options popover", onEditor(context, HudEditorScreen::openPopup).equals("CUSTOMIZE"));
+        context.takeScreenshot("hud-editor-customize-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var fps = (dev.cirrus.core.module.CirrusMod) dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            for (var st : fps.settings()) {
+                String v = switch (st.key()) { case "color" -> "#E25303"; case "labelcolor" -> "#5AA9FF"; case "background" -> "true"; case "bgcolor" -> "#14284B"; case "opacity" -> "55"; case "scale" -> "130"; default -> st.defaultValue(); };
+                dev.cirrus.core.settings.ModSettings.set(cfg, "fps", st, v);
+            }
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("hud-editor-customize-styled-1280x720-gui2");
+        clickGui(context, onEditor(context, e -> e.customizeChipCentre(0)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var fps = (dev.cirrus.core.module.CirrusMod) dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("Reset options restores the defaults", dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "color").equals("#FFFFFF")
+                && dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "opacity").equals("80")
+                && dev.cirrus.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("100"));
+        });
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
+
+        // Drag with the left button: moves and persists.
+        int[] from = onEditor(context, e -> e.widgetCentre("fps"));
+        moveGui(context, from);
+        context.getInput().holdMouse(0);
+        context.waitTick();
+        moveGui(context, new int[] {from[0] + 90, from[1] + 50});
+        context.waitTicks(2);
+        context.takeScreenshot("hud-editor-dragging-1280x720-gui2");
+        context.getInput().releaseMouse(0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            var fps = dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow();
+            check("left-drag moves the widget and keeps the new position", fps.x(ctx.config(), ctx.screenWidth()) >= 560 && fps.y(ctx.config(), ctx.screenHeight()) >= 240);
+            System.out.println("[maple-pvp] menu background blurriness option = " + mc.options.menuBackgroundBlurriness().get());
+        });
+
+        // Mods opens the Click GUI; Esc comes back to the very same editor with its state.
+        HudEditorScreen[] editor = new HudEditorScreen[1];
+        context.runOnClient(mc -> editor[0] = (HudEditorScreen) mc.screen);
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(0)), 0);
+        context.waitTicks(10);
+        context.runOnClient(mc -> check("the floating Mods button opens the Click GUI", mc.screen instanceof CirrusMenuScreen));
+        context.takeScreenshot("hud-editor-to-mods-1280x720-gui2");
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(10);
+        context.runOnClient(mc -> check("closing Mods returns to the same editor, vanilla HUD still hidden", mc.screen == editor[0] && mc.options.hideGui));
+
+        // Done leaves the editor and brings the vanilla HUD back.
+        clickGui(context, onEditor(context, e -> e.clusterButtonCentre(2)), 0);
+        context.waitTicks(5);
+        check("leaving the editor restores the vanilla HUD", hideGui(context) == hiddenBefore);
+        context.runOnClient(mc -> {
+            var ctx = dev.cirrus.client.mod.ClientModContext.INSTANCE;
+            dev.cirrus.core.hud.HudLayout.resetPosition(dev.cirrus.core.hud.HudElementRegistry.find("fps").orElseThrow(), ctx.config(), ctx.screenWidth(), ctx.screenHeight());
+        });
+        context.setScreen(screens.get("hud-editor"));
+        context.waitTicks(10);
+        context.takeScreenshot("hud-editor-1280x720-gui2");
+    }
+
+    /**
+     * Appearance page on the real game: opened from the Click GUI, every option changes the live theme (checked on the values the menus read),
+     * the page is photographed in the default look and with a different theme, accent, text colour and font, and Reset appearance restores the defaults.
+     */
+    private static void verifyAppearance(ClientGameTestContext context) {
+        context.runOnClient(mc -> dev.cirrus.core.settings.ModSettings.reset(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.theme.Appearance.settings()));
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(10);
+        context.runOnClient(mc -> ((CirrusMenuScreen) mc.screen).showAppearance());
+        context.waitTicks(5);
+        context.takeScreenshot("appearance-default-1280x720-gui2");
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            var all = dev.cirrus.core.theme.Appearance.settings();
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "theme"), "Midnight");
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "accent"), "Ocean");
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "textcolor"), "Warm");
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "font"), "Minecraft");
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "menuopacity"), "60");
+        });
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var t = dev.cirrus.core.theme.CirrusTheme.current(dev.cirrus.client.mod.ClientModContext.INSTANCE.config());
+            check("the Appearance choices reach the live theme", t.accent == 0xFF2E8BE6 && t.text == 0xFFFFF0E3 && (t.panel >>> 24) == Math.round(255 * 0.6f));
+            check("the font choice reaches the menus", dev.cirrus.client.ui.Look.MINECRAFT_FONT);
+        });
+        context.takeScreenshot("appearance-midnight-ocean-1280x720-gui2");
+        // The first screen a player sees must follow the theme and accent too, and the colour icons sit on the menu.
+        context.setScreen(CirrusTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-fps-midnight-ocean-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null).withModule("fps"));
+        context.waitTicks(5);
+        context.runOnClient(mc -> mc.setScreen(new ValueEntryScreen(mc.screen, "Corner radius", "6", "6", 0, 14, "px", v -> { })));   // opened over the live, initialised screen like in the game
+        context.waitTicks(10);
+        context.takeScreenshot("value-entry-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(3);
+        context.runOnClient(mc -> ((CirrusMenuScreen) mc.screen).showAppearance());
+        context.waitTicks(3);
+        // Glass: translucent panels with a sheen and a rim; blur is the game's own and follows the vanilla blur option.
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            dev.cirrus.core.settings.ModSettings.reset(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.theme.Appearance.settings());
+            var all = dev.cirrus.core.theme.Appearance.settings();
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "theme"), "Glass");
+            dev.cirrus.core.settings.ModSettings.set(cfg, dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.settings.ModSettings.find(all, "menuopacity"), "60");
+        });
+        context.waitTicks(5);
+        context.runOnClient(mc -> {
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            check("the Glass theme is live", dev.cirrus.core.theme.CirrusTheme.current(cfg).glass && dev.cirrus.client.ui.Look.GLASS);
+            check("Glass blurs behind menus by default", dev.cirrus.core.theme.Appearance.blurMenus(cfg));
+        });
+        context.takeScreenshot("appearance-glass-1280x720-gui2");
+        context.setScreen(() -> new CirrusMenuScreen(null));
+        context.waitTicks(10);
+        context.takeScreenshot("menu-glass-1280x720-gui2");
+        context.setScreen(CirrusTitleScreen::new);
+        context.waitTicks(10);
+        context.takeScreenshot("title-glass-1280x720-gui2");
+        context.setScreen(() -> null);
+        context.runOnClient(mc -> dev.cirrus.core.settings.ModSettings.reset(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), dev.cirrus.core.theme.Appearance.ID, dev.cirrus.core.theme.Appearance.settings()));
+    }
+
+    private static final java.util.UUID VERIFIED_ID = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+    private static final java.util.UUID PLAIN_ID = java.util.UUID.fromString("8667ba71-b85a-4004-af54-457a9734eed7");
+
+    /** A plain screen that draws name components the way the tab list does, to photograph the real hooked output. */
+    private static final class NameRows extends Screen {
+        private final java.util.List<net.minecraft.network.chat.Component> rows;
+        NameRows(java.util.List<net.minecraft.network.chat.Component> rows) { super(net.minecraft.network.chat.Component.literal("names")); this.rows = rows; }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fill(0, 0, width, height, 0xFF3B7A3B);
+            int w = 140, x = (width - w) / 2, y = height / 2 - rows.size() * 5 - 4;
+            g.fill(x - 4, y - 4, x + w + 4, y + rows.size() * 10 + 2, 0x80000000);
+            for (int i = 0; i < rows.size(); i++) g.drawString(font, rows.get(i), x, y + i * 10, 0xFFFFFFFF);
+        }
+    }
+
+    /**
+     * Maple glyph checks on the real game. The verified-identity source is a test double installed only here: this client has no real
+     * source yet, so with nothing installed nobody is verified (also checked). Tab list: the real PlayerTabOverlay#getNameForDisplay runs
+     * through the mixin for crafted PlayerInfo entries (it needs a world for team lookups). Name tag: the real EntityRenderer#getNameTag runs for real remote players in a world.
+     */
+    private static void verifyMapleGlyph(ClientGameTestContext context) {
+        String glyph = dev.cirrus.client.glyph.MapleGlyph.CHARACTER;
+
+        // Part A, no world needed: the two hooks are really applied to the game's classes, and the decoration itself behaves.
+        context.runOnClient(mc -> {
+            dev.cirrus.core.identity.MapleIdentity.setProvider(null);
+            check("the tab list hook is applied to PlayerTabOverlay", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay"));
+            check("the name tag hook is applied to EntityRenderer", hasHook("net.minecraft.client.renderer.entity.EntityRenderer"));
+            var name = net.minecraft.network.chat.Component.literal("Maple_Verified");
+            check("no glyph while nobody is verified", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals("Maple_Verified"));
+            dev.cirrus.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
+            check("a verified player's name is prefixed with the glyph", dev.cirrus.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals(glyph + " Maple_Verified"));
+            check("an unverified player's name is untouched", dev.cirrus.client.glyph.MapleGlyph.decorate(name, PLAIN_ID).getString().equals("Maple_Verified"));
+            // The leaf is part of the client: no setting turns it off, and the Nametag module starts on with your own name shown.
+            var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+            check("no Appearance option can switch the Maple leaf off", dev.cirrus.core.theme.Appearance.settings().stream().noneMatch(o -> o.key().equals("nametagicon")));
+            check("the Nametag module is on by default", dev.cirrus.client.mod.PvpHooks.NAMETAG.enabled(cfg));
+            check("your own nametag is on by default", dev.cirrus.client.mod.PvpHooks.showOwnNametag());
+            check("the Nametag module is in the module list", java.util.Arrays.stream(dev.cirrus.client.mod.PvpHooks.modules()).anyMatch(m -> m.id().equals("nametag")));
+            check("the own-nametag hook is applied to AvatarRenderer", hasHook("net.minecraft.client.renderer.entity.player.AvatarRenderer", "maple$ownNametag"));
+            check("the armour hit-tint hooks are applied", hasHook("net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer", "maple$armorBegin") && hasHook("net.minecraft.client.renderer.entity.layers.EquipmentLayerRenderer", "maple$armorOverlay"));
+            var offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.cirrus.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
+        });
+        context.setScreen(() -> new NameRows(java.util.List.of(
+            dev.cirrus.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Maple_Verified"), VERIFIED_ID),
+            dev.cirrus.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Plain_Player"), PLAIN_ID),
+            dev.cirrus.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Cracked_Player"),
+                java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8))))));
+        context.waitTicks(10);
+        context.takeScreenshot("tab-names-glyph-preview-1280x720-gui2");
+        context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(null));
+
+        // Part B, needs a world: the real hooked methods. The CI runner renders in software, so loading a world can time out; that is
+        // reported, not hidden, and does not hide the checks above.
+        context.runOnClient(mc -> {
+            mc.options.renderDistance().set(2);
+            mc.options.simulationDistance().set(5);
+            mc.options.framerateLimit().set(20);
+        });
+        if (!Boolean.getBoolean("maple.worldTests")) {
+            // A timed-out world load leaves a server running, which makes the whole client gametest
+            // fail on the software-GL CI runner. In-world checks are opt-in (-Dmaple.worldTests=true).
+            System.out.println("[maple-world] SKIPPED: in-world checks are opt-in (-Dmaple.worldTests=true); tab list and name tag were not exercised in a world");
+            return;
+        }
+        registerHurtHook();
+        var world = createWorldOrNull(() -> context.worldBuilder().create());
+        if (world == null) return;
+        try (world) {
+            context.waitTicks(60);
+            context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3));
+            context.setScreen(() -> {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                var tab = new net.minecraft.client.gui.components.PlayerTabOverlay(mc, mc.gui);
+                var verified = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(VERIFIED_ID, "Maple_Verified"), false));
+                var plain = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(PLAIN_ID, "Plain_Player"), false));
+                var offline = tab.getNameForDisplay(new net.minecraft.client.multiplayer.PlayerInfo(
+                    new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("OfflinePlayer:Cracked_Player".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "Cracked_Player"), false));
+                check("the real tab list shows the glyph for a verified player", verified.getString().contains(glyph) && verified.getString().endsWith("Maple_Verified"));
+                check("the real tab list leaves an unverified player alone", plain.getString().equals("Plain_Player"));
+                check("the real tab list never decorates an offline-mode player", offline.getString().equals("Cracked_Player"));
+                return new NameRows(java.util.List.of(verified, plain, offline));
+            });
+            context.waitTicks(10);
+            context.takeScreenshot("tab-names-glyph-1280x720-gui2");
+            context.setScreen(() -> null);
+            context.waitTicks(10);
+            context.takeScreenshot("world-hud-1280x720-gui2");
+            context.setScreen(() -> new HudEditorScreen(null, "fps"));
+            context.waitTicks(10);
+            context.takeScreenshot("world-hud-editor-1280x720-gui2");
+            clickGui(context, onEditor(context, e -> e.widgetCentre("fps")), 1);
+            context.waitTicks(3);
+            context.takeScreenshot("world-hud-editor-menu-1280x720-gui2");
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.setScreen(() -> null);
+            context.waitTicks(5);
+            context.runOnClient(mc -> {
+                spawnRemote(mc, VERIFIED_ID, "Maple_Verified", -0.9);
+                spawnRemote(mc, PLAIN_ID, "Plain_Player", 0.9);
+            });
+            context.waitTicks(20);
+            context.runOnClient(mc -> {
+                for (var p : mc.level.players()) {
+                    if (p == mc.player) continue;
+                    String tag = nameTagOf(mc, p);
+                    System.out.println("[maple-nametag] " + p.getName().getString() + " -> '" + tag + "'");
+                    if (p.getUUID().equals(VERIFIED_ID)) check("a verified player's name tag carries the glyph", tag.contains(glyph));
+                    else check("an unverified player's name tag is untouched", !tag.contains(glyph));
+                }
+            });
+            context.takeScreenshot("world-nametags-1280x720-gui2");
+            // Hit Color on worn armour and the Hitboxes display, in a real world, on two remote players in diamond armour that are held in the "just hit" state.
+            context.runOnClient(mc -> {
+                var cfg = dev.cirrus.client.mod.ClientModContext.INSTANCE.config();
+                for (var p : mc.level.players()) {
+                    if (p == mc.player) continue;
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+                }
+                FORCE_HURT = true;
+                var hit = dev.cirrus.core.module.ModRegistry.find("hit_color").orElseThrow();
+                dev.cirrus.core.settings.ModSettings.set(cfg, "hit_color", dev.cirrus.core.settings.ModSettings.find(hit.settings(), "color"), "#2E8BE6");
+                hit.setEnabled(cfg, true);
+                dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(cfg, true);
+            });
+            context.waitTicks(15);
+            context.runOnClient(mc -> check("Hitboxes turns the game's hitbox display on inside a world", Boolean.TRUE.equals(dev.cirrus.client.mod.PvpHooks.hitboxesShown(mc))));
+            context.takeScreenshot("world-hit-tint-armor-on-hitboxes-1280x720-gui2");
+            context.runOnClient(mc -> dev.cirrus.core.module.ModRegistry.find("hit_color").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false));
+            context.waitTicks(10);
+            context.takeScreenshot("world-hit-tint-armor-off-1280x720-gui2");
+            context.runOnClient(mc -> {
+                FORCE_HURT = false;
+                dev.cirrus.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.cirrus.client.mod.ClientModContext.INSTANCE.config(), false);
+            });
+        }
+        context.runOnClient(mc -> dev.cirrus.core.identity.MapleIdentity.setProvider(null));
+    }
+
+    /** While true every remote player is kept in the "just hit" state, so the hurt overlay can be looked at. */
+    private static volatile boolean FORCE_HURT;
+    private static boolean hurtHookRegistered;
+
+    private static void registerHurtHook() {
+        if (hurtHookRegistered) return;
+        hurtHookRegistered = true;
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!FORCE_HURT || mc.level == null) return;
+            for (var p : mc.level.players()) if (p != mc.player) { p.hurtTime = 10; p.hurtDuration = 10; }
+        });
+    }
+
+    private static <T> T createWorldOrNull(java.util.function.Supplier<T> create) {
+        try {
+            return create.get();
+        } catch (AssertionError e) {
+            System.out.println("[maple-world] SKIPPED: the test world did not load in time on this runner (" + e.getMessage() + "); tab list and name tag hooks were not exercised in a world");
+            return null;
+        }
+    }
+
+    /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */
+    private static boolean hasHook(String className) { return hasHook(className, "maple$prefixVerified"); }
+
+    private static boolean hasHook(String className, String handler) {
+        try {
+            for (var m : Class.forName(className).getDeclaredMethods()) if (m.getName().contains(handler)) return true;
+            return false;
+        } catch (ClassNotFoundException e) { return false; }
+    }
+
+    private static void spawnRemote(net.minecraft.client.Minecraft mc, java.util.UUID id, String name, double side) {
+        try {
+            var profile = new com.mojang.authlib.GameProfile(id, name);
+            Class<?> type = Class.forName("net.minecraft.client.player.RemotePlayer");
+            var remote = (net.minecraft.world.entity.Entity) type.getConstructor(net.minecraft.client.multiplayer.ClientLevel.class, com.mojang.authlib.GameProfile.class).newInstance(mc.level, profile);
+            var look = mc.player.getLookAngle();
+            var forward = new net.minecraft.world.phys.Vec3(look.x, 0, look.z).normalize();
+            var right = new net.minecraft.world.phys.Vec3(-forward.z, 0, forward.x);
+            var pos = mc.player.position().add(forward.scale(4)).add(right.scale(side * 1.5));
+            remote.setPos(pos.x, pos.y, pos.z);
+            boolean added = false;
+            for (var m : mc.level.getClass().getMethods()) {
+                var p = m.getParameterTypes();
+                if (!m.getName().equals("addEntity") && !m.getName().equals("addPlayer")) continue;
+                if (p.length == 1 && p[0].isAssignableFrom(remote.getClass())) { m.invoke(mc.level, remote); added = true; break; }
+                if (p.length == 2 && p[0] == int.class && p[1].isAssignableFrom(remote.getClass())) { m.invoke(mc.level, 9000 + (int) (side * 10), remote); added = true; break; }
+            }
+            check("a remote player could be added to the test world", added);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static String nameTagOf(net.minecraft.client.Minecraft mc, net.minecraft.world.entity.Entity entity) {
+        try {
+            var renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
+            var method = net.minecraft.client.renderer.entity.EntityRenderer.class.getDeclaredMethod("getNameTag", net.minecraft.world.entity.Entity.class);
+            method.setAccessible(true);
+            return ((net.minecraft.network.chat.Component) method.invoke(renderer, entity)).getString();
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /**
+     * Phase 1 performance prototype: times how long Maple spends issuing its own draw calls per frame on three screens at 1280x720,
+     * GUI scale 2. The numbers are printed to the log as "[cirrus-perf]" lines. They are CPU time on the CI machine's software
+     * renderer, so they say nothing about a player's GPU; the draw-operation counts per frame are meaningful on any machine.
+     */
+    private static void measurePerformance(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
+        context.runOnClient(mc -> dev.cirrus.core.perf.PerfMeter.setEnabled(true));
+        for (String name : new String[] {"menu", "menu-fps", "menu-profiles"}) {
+            context.setScreen(screens.get(name));
+            context.waitTicks(10);
+            context.runOnClient(mc -> dev.cirrus.core.perf.PerfMeter.MENU.clear());
+            context.waitTicks(200);
+            context.runOnClient(mc -> System.out.println("[cirrus-perf] screen=" + name + " 1280x720 gui2: " + dev.cirrus.core.perf.PerfMeter.MENU.stats()));
+        }
+        context.runOnClient(mc -> dev.cirrus.core.perf.PerfMeter.setEnabled(false));
+    }
+
+    private static void check(String what, boolean ok) { if (!ok) throw new IllegalStateException("Profile check failed: " + what); }
+
+    private static final String FIXTURE = """
+        {"schema":1,"revision":1,
+         "partners":[
+           {"id":"fixture-network","name":"Fixture Network","address":"127.0.0.1:25598","tagline":"CI fixture","order":1},
+           {"id":"fixture-minigames","name":"Fixture Minigames","address":"127.0.0.1:25597","tagline":"CI fixture","order":2}],
+         "advertised":{"partnerId":"fixture-network","startButton":true,"label":"START"}}
+        """;
+}

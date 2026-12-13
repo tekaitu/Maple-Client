@@ -30,8 +30,6 @@ export interface MapleAccount {
   revokeSession: (sessionId: string) => Promise<void>;
   refreshCosmetics: () => Promise<void>;
   equipCosmetic: (cosmeticId: string, equipped: boolean) => Promise<void>;
-  equipBadge: (badgeId: string | null) => Promise<void>;
-  reportPartnerParticipation: (partnerIdOrAddress: string) => Promise<void>;
   syncSettings: () => Promise<void>;
 }
 
@@ -219,24 +217,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
       setBusy(true);
       setError(null);
       try {
-        const target = sessions.find((s) => s.id === sessionId);
-        const wasCurrent = Boolean(target?.current);
         await api.mapleRevokeSession(sessionId);
-        if (wasCurrent) {
-          const nextStatus =
-            typeof api.mapleAccountStatus === "function"
-              ? await api.mapleAccountStatus().catch(() => null)
-              : null;
-          applySnapshot(nextStatus && !nextStatus.signedIn ? nextStatus : DEFAULT_SNAPSHOT);
-          return;
-        }
-        if (!target && typeof api.mapleAccountStatus === "function") {
-          const nextStatus = await api.mapleAccountStatus().catch(() => null);
-          if (nextStatus && !nextStatus.signedIn) {
-            applySnapshot(nextStatus);
-            return;
-          }
-        }
         if (typeof api.mapleSessions === "function") {
           const updated = await api.mapleSessions().catch(() => null);
           if (updated) setSessions(updated);
@@ -250,7 +231,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
         setBusy(false);
       }
     },
-    [applySnapshot, sessions],
+    [],
   );
 
   const refreshCosmetics = useCallback(async () => {
@@ -262,22 +243,6 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     async (cosmeticId: string, equipped: boolean) => {
       if (typeof api.mapleEquipCosmetic !== "function") return;
       await run(() => api.mapleEquipCosmetic(cosmeticId, equipped));
-    },
-    [run],
-  );
-
-  const equipBadge = useCallback(
-    async (badgeId: string | null) => {
-      if (typeof api.mapleEquipBadge !== "function") return;
-      await run(() => api.mapleEquipBadge(badgeId));
-    },
-    [run],
-  );
-
-  const reportPartnerParticipation = useCallback(
-    async (partnerIdOrAddress: string) => {
-      if (typeof api.mapleReportPartnerParticipation !== "function") return;
-      await run(() => api.mapleReportPartnerParticipation(partnerIdOrAddress));
     },
     [run],
   );
@@ -308,8 +273,6 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     revokeSession,
     refreshCosmetics,
     equipCosmetic,
-    equipBadge,
-    reportPartnerParticipation,
     syncSettings,
   };
 }

@@ -8,7 +8,7 @@
 //! HTTPS on GitHub's own hosts, and a version is only offered when it is newer,
 //! so a stale or hostile answer cannot trigger a downgrade.
 
-use crate::maple_core::{self, CoreCacheManifest};
+use crate::cirrus_mod::{self, CoreCacheManifest};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
@@ -258,8 +258,8 @@ fn fetch_limited_bytes(client: &reqwest::blocking::Client, url: &Url, max_bytes:
 /// Checks the configured Maple Core release manifest for a newer verified JAR for `minecraft`,
 /// downloads and verifies its SHA-256 + `fabric.mod.json`, and caches it atomically (preserving `.bak`).
 pub fn check_core_update(cache_dir: &Path, minecraft: &str) -> Result<CoreUpdateOutcome, String> {
-    let current_meta = maple_core::resolve_source_bytes(Some(cache_dir), minecraft)?
-        .and_then(|bytes| maple_core::inspect_core_bytes(&bytes).ok());
+    let current_meta = cirrus_mod::resolve_source_bytes(Some(cache_dir), minecraft)?
+        .and_then(|bytes| cirrus_mod::inspect_core_bytes(&bytes).ok());
     let current_version = current_meta.as_ref().map(|m| m.version.clone());
 
     let Some(manifest_url_str) = MAPLE_CORE_MANIFEST.filter(|u| !u.trim().is_empty()) else {
@@ -319,10 +319,10 @@ pub fn check_core_update(cache_dir: &Path, minecraft: &str) -> Result<CoreUpdate
         file_name: target
             .file_name
             .clone()
-            .unwrap_or_else(|| maple_core::CORE_FILE_NAME.to_string()),
+            .unwrap_or_else(|| cirrus_mod::CORE_FILE_NAME.to_string()),
         updated_at: "verified".to_string(),
     };
-    maple_core::write_cached_core(cache_dir, minecraft, &jar_bytes, &cache_manifest)?;
+    cirrus_mod::write_cached_core(cache_dir, minecraft, &jar_bytes, &cache_manifest)?;
 
     Ok(CoreUpdateOutcome {
         checked: true,

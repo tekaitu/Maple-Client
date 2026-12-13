@@ -53,49 +53,20 @@ import type {
   PerfPackStatus,
   PerfPackResult,
   MapleAccountSnapshot,
-  MapleBackendBadge,
   MapleClientSessionInfo,
   MapleShardTransaction,
-  MapleSyncedSettings,
-  CosmeticsCatalogPayload,
-  DmConversation,
-  DmPolicy,
-  FriendRequestsPolicy,
-  PartnerServer,
   PlaytimeStats,
-  PresencePolicy,
-  PresenceStatus,
-  SocialBlockEntry,
-  SocialBlockedPlayerResult,
-  SocialCancelledRequestResult,
-  SocialClientSurface,
-  SocialEventsPage,
-  SocialFriendEntry,
-  SocialFriendRequestMutationResult,
-  SocialFriendRequestsList,
-  SocialMessagesPage,
-  SocialOpenConversationResult,
-  SocialPlayerCard,
-  SocialPresence,
-  SocialPresenceBatch,
-  SocialPrivacySettings,
-  SocialReadResult,
-  SocialRelationship,
-  SocialRemovedFriendResult,
-  SocialReportCategory,
-  SocialReportSubmitResult,
-  SocialSendMessageResult,
-  SocialUnblockedPlayerResult,
   DirectoryValidation,
   InstallerInspection,
   InstallerOptions,
   InstallerProgress,
   InstallerOutcome,
 } from "./types";
-import { SocialApiError, parseSocialError } from "../core/social";
 
 export function errorMessage(e: unknown): string {
-  return parseSocialError(e).message;
+  if (typeof e === "string") return e;
+  if (e instanceof Error) return e.message;
+  return "Something went wrong.";
 }
 
 function insideTauri(): boolean {
@@ -112,11 +83,7 @@ async function call<T>(command: string, args?: Record<string, unknown>, fallback
   try {
     return await invoke<T>(command, args);
   } catch (e) {
-    const parsed = parseSocialError(e);
-    if (parsed.code || parsed.status || parsed.retryAfterSeconds) {
-      throw new SocialApiError(parsed);
-    }
-    throw new Error(parsed.message);
+    throw new Error(errorMessage(e));
   }
 }
 
@@ -537,219 +504,14 @@ export const api = {
     call<number>("maple_revoke_session", { sessionId }, () => webFallback.mapleRevokeSession(sessionId)),
   mapleRefreshCosmetics: () =>
     call<MapleAccountSnapshot>("maple_refresh_cosmetics", undefined, webFallback.mapleRefreshCosmetics),
-  mapleCosmeticsCatalog: () =>
-    call<CosmeticsCatalogPayload>("maple_cosmetics_catalog", undefined, webFallback.mapleCosmeticsCatalog),
   mapleEquipCosmetic: (cosmeticId: string, equipped: boolean) =>
     call<MapleAccountSnapshot>(
       "maple_equip_cosmetic",
       { cosmeticId, equipped },
-      () => webFallback.mapleEquipCosmetic(cosmeticId, equipped),
+      () => webFallback.mapleEquipCosmetic(),
     ),
-  mapleEquippedBadge: () =>
-    call<MapleBackendBadge | null>("maple_equipped_badge", undefined, webFallback.mapleEquippedBadge),
-  mapleEquipBadge: (badgeId: string | null) =>
-    call<MapleAccountSnapshot>(
-      "maple_equip_badge",
-      { badgeId },
-      () => webFallback.mapleEquipBadge(badgeId),
-    ),
-  mapleReportPartnerParticipation: (partnerIdOrAddress: string) =>
-    call<MapleAccountSnapshot>(
-      "maple_report_partner_participation",
-      { partnerIdOrAddress },
-      () => webFallback.mapleReportPartnerParticipation(partnerIdOrAddress),
-    ),
-  fetchPartnerServers: () =>
-    call<PartnerServer[]>("fetch_partner_servers", undefined, webFallback.fetchPartnerServers),
-  mapleLauncherSettings: () =>
-    call<MapleSyncedSettings>("maple_launcher_settings", undefined, webFallback.mapleLauncherSettings),
   mapleSyncSettings: () =>
     call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
-  mapleFetchVerifiedCosmeticAsset: (
-    assetUrl: string,
-    expectedSha256?: string | null,
-    kind?: "bbmodel" | "png" | null,
-  ) =>
-    call<string>(
-      "maple_fetch_verified_cosmetic_asset",
-      { assetUrl, expectedSha256: expectedSha256 ?? null, kind: kind ?? null },
-      () => webFallback.mapleFetchVerifiedCosmeticAsset(assetUrl, expectedSha256, kind),
-    ),
-
-  mapleSocialSearchPlayers: (query: string, limit?: number) =>
-    call<SocialPlayerCard[]>(
-      "maple_social_search_players",
-      { query, limit: limit ?? null },
-      () => webFallback.mapleSocialSearchPlayers(query, limit),
-    ),
-  mapleSocialRelationship: (targetUuid: string) =>
-    call<SocialRelationship>(
-      "maple_social_relationship",
-      { targetUuid },
-      () => webFallback.mapleSocialRelationship(targetUuid),
-    ),
-  mapleSocialFriends: () =>
-    call<SocialFriendEntry[]>("maple_social_friends", undefined, webFallback.mapleSocialFriends),
-  mapleSocialFriendRequests: () =>
-    call<SocialFriendRequestsList>(
-      "maple_social_friend_requests",
-      undefined,
-      webFallback.mapleSocialFriendRequests,
-    ),
-  mapleSocialSendFriendRequest: (input: { targetUuid?: string | null; targetUsername?: string | null }) =>
-    call<SocialFriendRequestMutationResult>(
-      "maple_social_send_friend_request",
-      { targetUuid: input.targetUuid ?? null, targetUsername: input.targetUsername ?? null },
-      () => webFallback.mapleSocialSendFriendRequest(input),
-    ),
-  mapleSocialAcceptFriendRequest: (requestId: string) =>
-    call<SocialFriendRequestMutationResult>(
-      "maple_social_accept_friend_request",
-      { requestId },
-      () => webFallback.mapleSocialAcceptFriendRequest(requestId),
-    ),
-  mapleSocialRejectFriendRequest: (requestId: string) =>
-    call<SocialFriendRequestMutationResult>(
-      "maple_social_reject_friend_request",
-      { requestId },
-      () => webFallback.mapleSocialRejectFriendRequest(requestId),
-    ),
-  mapleSocialCancelFriendRequest: (requestId: string) =>
-    call<SocialCancelledRequestResult>(
-      "maple_social_cancel_friend_request",
-      { requestId },
-      () => webFallback.mapleSocialCancelFriendRequest(requestId),
-    ),
-  mapleSocialRemoveFriend: (targetUuid: string) =>
-    call<SocialRemovedFriendResult>(
-      "maple_social_remove_friend",
-      { targetUuid },
-      () => webFallback.mapleSocialRemoveFriend(targetUuid),
-    ),
-  mapleSocialBlocks: () =>
-    call<SocialBlockEntry[]>("maple_social_blocks", undefined, webFallback.mapleSocialBlocks),
-  mapleSocialBlockPlayer: (input: {
-    targetUuid?: string | null;
-    targetUsername?: string | null;
-    reason?: string | null;
-  }) =>
-    call<SocialBlockedPlayerResult>(
-      "maple_social_block_player",
-      {
-        targetUuid: input.targetUuid ?? null,
-        targetUsername: input.targetUsername ?? null,
-        reason: input.reason ?? null,
-      },
-      () => webFallback.mapleSocialBlockPlayer(input),
-    ),
-  mapleSocialUnblockPlayer: (targetUuid: string) =>
-    call<SocialUnblockedPlayerResult>(
-      "maple_social_unblock_player",
-      { targetUuid },
-      () => webFallback.mapleSocialUnblockPlayer(targetUuid),
-    ),
-  mapleSocialHeartbeat: (input?: {
-    status?: PresenceStatus | null;
-    clientSurface?: SocialClientSurface | null;
-    serverAddress?: string | null;
-  }) =>
-    call<SocialPresence>(
-      "maple_social_heartbeat",
-      {
-        status: input?.status ?? null,
-        clientSurface: input?.clientSurface ?? null,
-        serverAddress: input?.serverAddress ?? null,
-      },
-      () => webFallback.mapleSocialHeartbeat(input),
-    ),
-  mapleSocialPresence: (uuids: string[]) =>
-    call<SocialPresenceBatch>("maple_social_presence", { uuids }, () =>
-      webFallback.mapleSocialPresence(uuids),
-    ),
-  mapleSocialConversations: (limit?: number) =>
-    call<DmConversation[]>(
-      "maple_social_conversations",
-      { limit: limit ?? null },
-      () => webFallback.mapleSocialConversations(limit),
-    ),
-  mapleSocialOpenConversation: (input: { peerUuid?: string | null; peerUsername?: string | null }) =>
-    call<SocialOpenConversationResult>(
-      "maple_social_open_conversation",
-      { peerUuid: input.peerUuid ?? null, peerUsername: input.peerUsername ?? null },
-      () => webFallback.mapleSocialOpenConversation(input),
-    ),
-  mapleSocialMessages: (
-    conversationId: string,
-    opts?: { before?: string | null; after?: string | null; limit?: number },
-  ) =>
-    call<SocialMessagesPage>(
-      "maple_social_messages",
-      {
-        conversationId,
-        before: opts?.before ?? null,
-        after: opts?.after ?? null,
-        limit: opts?.limit ?? null,
-      },
-      () => webFallback.mapleSocialMessages(conversationId, opts),
-    ),
-  mapleSocialSendMessage: (conversationId: string, body: string, clientNonce?: string | null) =>
-    call<SocialSendMessageResult>(
-      "maple_social_send_message",
-      { conversationId, body, clientNonce: clientNonce ?? null },
-      () => webFallback.mapleSocialSendMessage(conversationId, body, clientNonce),
-    ),
-  mapleSocialMarkRead: (conversationId: string, lastReadMessageId?: string | null) =>
-    call<SocialReadResult>(
-      "maple_social_mark_read",
-      { conversationId, lastReadMessageId: lastReadMessageId ?? null },
-      () => webFallback.mapleSocialMarkRead(conversationId, lastReadMessageId),
-    ),
-  mapleSocialEvents: (afterIso?: string | null, limit?: number) =>
-    call<SocialEventsPage>(
-      "maple_social_events",
-      { afterIso: afterIso ?? null, limit: limit ?? null },
-      () => webFallback.mapleSocialEvents(afterIso, limit),
-    ),
-  mapleSocialGetPrivacy: () =>
-    call<SocialPrivacySettings>(
-      "maple_social_get_privacy",
-      undefined,
-      webFallback.mapleSocialGetPrivacy,
-    ),
-  mapleSocialUpdatePrivacy: (input: {
-    friendRequestsPolicy?: FriendRequestsPolicy | null;
-    presencePolicy?: PresencePolicy | null;
-    dmPolicy?: DmPolicy | null;
-  }) =>
-    call<SocialPrivacySettings>(
-      "maple_social_update_privacy",
-      {
-        friendRequestsPolicy: input.friendRequestsPolicy ?? null,
-        presencePolicy: input.presencePolicy ?? null,
-        dmPolicy: input.dmPolicy ?? null,
-      },
-      () => webFallback.mapleSocialUpdatePrivacy(input),
-    ),
-  mapleSocialSubmitReport: (input: {
-    reportedUuid?: string | null;
-    reportedUsername?: string | null;
-    category: SocialReportCategory;
-    reason: string;
-    conversationId?: string | null;
-    messageId?: string | null;
-  }) =>
-    call<SocialReportSubmitResult>(
-      "maple_social_submit_report",
-      {
-        reportedUuid: input.reportedUuid ?? null,
-        reportedUsername: input.reportedUsername ?? null,
-        category: input.category,
-        reason: input.reason,
-        conversationId: input.conversationId ?? null,
-        messageId: input.messageId ?? null,
-      },
-      () => webFallback.mapleSocialSubmitReport(input),
-    ),
 
   validateDirectory: (path: string) =>
     call<DirectoryValidation>("validate_directory", { path }, () => webFallback.validateDirectory(path)),
