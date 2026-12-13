@@ -1,4 +1,5 @@
 // Shapes returned by the Rust commands in src-tauri/src/lib.rs.
+import type { CapeSpriteSheetSpec } from "../core/capeFormat";
 
 export interface AppInfo {
   name: string;
@@ -679,6 +680,15 @@ export interface MapleCosmeticItem {
   modelSha256?: string | null;
   textureSha256?: string | null;
   grantedAtIso?: string | null;
+  animation?: CapeSpriteSheetSpec | null;
+}
+
+export interface CosmeticsCatalogPayload {
+  assetDelivery: MapleAssetDeliveryDescriptor | null;
+  ownedCosmetics: MapleCosmeticItem[];
+  equippedCosmetics: MapleCosmeticItem[];
+  catalogCosmetics: MapleCosmeticItem[];
+  etag: string | null;
 }
 
 export interface PartnerServer {
@@ -767,6 +777,32 @@ export interface OptionalMapleAccount {
   pendingLegacyClaimsCount?: number;
 }
 
+export interface MaplePrimaryRole {
+  id: string;
+  slug?: string | null;
+  name: string;
+  iconColorHex?: string | null;
+  iconColorName?: string | null;
+  iconAssetPath?: string | null;
+  iconAssetUrl?: string | null;
+  displayOrder?: number | null;
+  isStaffRole?: boolean;
+  staffPanelRole?: string | null;
+  description?: string | null;
+}
+
+export interface MapleIconInfo {
+  permanent: boolean;
+  unequippable?: boolean;
+  colorHex?: string | null;
+  colorName?: string | null;
+  iconAssetPath?: string | null;
+  iconAssetUrl?: string | null;
+  source?: string | null;
+  roleId?: string | null;
+  roleName?: string | null;
+}
+
 export interface MapleAccountSnapshot {
   signedIn: boolean;
   websiteUrl: string;
@@ -778,6 +814,8 @@ export interface MapleAccountSnapshot {
   minecraftVerified: boolean;
   verifiedBadge: boolean;
   role: string | null;
+  primaryRole?: MaplePrimaryRole | null;
+  mapleIcon?: MapleIconInfo | null;
   badges?: Array<string | MapleBackendBadge>;
   badgeDetails?: MapleBackendBadge[];
   equippedBadgeId?: string | null;
@@ -844,5 +882,251 @@ export interface InstallerOutcome {
   upgraded: boolean;
   desktopShortcut: boolean;
   startMenuShortcut: boolean;
+}
+
+// ============================================================================
+// Maple Social (/api/v1/client/social/*) — Friends, Presence & 1-to-1 DMs
+// ============================================================================
+
+export type PresenceStatus = "online" | "away" | "offline";
+export type SocialClientSurface = "launcher" | "mod" | "web";
+export type FriendRequestsPolicy = "everyone" | "friends_of_friends" | "nobody";
+export type PresencePolicy = "everyone" | "friends" | "nobody";
+export type DmPolicy = "everyone" | "friends" | "nobody";
+export type SocialReportCategory =
+  | "harassment"
+  | "spam"
+  | "scam"
+  | "impersonation"
+  | "inappropriate_content"
+  | "other";
+
+export interface SocialErrorEnvelope {
+  error: string;
+  code?: string;
+  status?: number;
+  retryAfterSeconds?: number;
+}
+
+export interface SocialPlayerCard {
+  minecraftUuid: string;
+  username: string | null;
+  skinUrl: string | null;
+  skinVariant: string | null;
+  mapleVerified: boolean;
+  rank: string | null;
+  primaryRole?: MaplePrimaryRole | null;
+  mapleIcon?: MapleIconInfo | null;
+  maplePlusActive: boolean;
+  equippedBadgeId: string | null;
+  equippedBadge: MapleBackendBadge | null;
+}
+
+export interface SocialPresence {
+  minecraftUuid: string;
+  status: PresenceStatus | string;
+  clientSurface: SocialClientSurface | string | null;
+  serverAddress: string | null;
+  lastSeenAtIso: string | null;
+  expiresAtIso: string | null;
+  hidden?: boolean;
+}
+
+export interface SocialPresenceBatch {
+  presences: Record<string, SocialPresence>;
+  items: SocialPresence[];
+}
+
+export interface SocialPrivacySettings {
+  minecraftUuid: string;
+  friendRequestsPolicy: FriendRequestsPolicy | string;
+  presencePolicy: PresencePolicy | string;
+  dmPolicy: DmPolicy | string;
+  updatedAtIso?: string | null;
+}
+
+export type SocialRelationshipStatus =
+  | "self"
+  | "blocked_by_you"
+  | "blocked_by_them"
+  | "friends"
+  | "outgoing_request"
+  | "incoming_request"
+  | "none";
+
+export interface SocialRelationship {
+  targetUuid: string;
+  status: SocialRelationshipStatus | string;
+  requestId: string | null;
+  canSendFriendRequest: boolean;
+  canSendDirectMessage: boolean;
+}
+
+export interface SocialFriendEntry {
+  friendshipId: string;
+  sinceIso: string;
+  player: SocialPlayerCard;
+  presence: SocialPresence;
+}
+
+export interface SocialFriendRequest {
+  id: string;
+  direction: "incoming" | "outgoing" | string;
+  status: "pending" | "accepted" | "rejected" | "cancelled" | string;
+  senderUuid: string;
+  recipientUuid: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  respondedAtIso: string | null;
+  player: SocialPlayerCard | null;
+}
+
+export interface SocialFriendRequestsList {
+  incoming: SocialFriendRequest[];
+  outgoing: SocialFriendRequest[];
+}
+
+export interface SocialFriendRequestMutationResult {
+  ok: boolean;
+  action: string;
+  requestId: string | null;
+  request?: SocialFriendRequest | null;
+  friendship?: SocialFriendEntry | null;
+}
+
+export interface SocialCancelledRequestResult {
+  ok: boolean;
+  cancelled: boolean;
+  requestId: string;
+}
+
+export interface SocialRemovedFriendResult {
+  ok: boolean;
+  removed: boolean;
+  targetUuid: string;
+}
+
+export interface SocialBlockEntry {
+  blockedUuid: string;
+  reason: string | null;
+  createdAtIso: string;
+  player: SocialPlayerCard | null;
+}
+
+export interface SocialBlockedPlayerResult {
+  ok: boolean;
+  blockedUuid: string;
+  createdAtIso: string;
+}
+
+export interface SocialUnblockedPlayerResult {
+  ok: boolean;
+  unblocked: boolean;
+  targetUuid: string;
+}
+
+export interface DmConversation {
+  id: string;
+  peerUuid: string;
+  peer: SocialPlayerCard | null;
+  peerPresence: SocialPresence | null;
+  lastMessageId: string | null;
+  lastMessagePreview: string | null;
+  lastMessageAtIso: string | null;
+  unreadCount: number;
+  lastReadMessageId: string | null;
+  lastReadAtIso: string | null;
+  canSendDirectMessage: boolean;
+  dmDisabledReason: string | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface SocialOpenConversationResult {
+  ok: boolean;
+  created: boolean;
+  conversation: DmConversation;
+}
+
+export interface DmMessage {
+  id: string;
+  conversationId: string;
+  senderUuid: string;
+  recipientUuid: string;
+  body: string;
+  clientNonce: string | null;
+  createdAtIso: string;
+  editedAtIso: string | null;
+  deletedAtIso: string | null;
+}
+
+export interface SocialMessagesPage {
+  ok: boolean;
+  conversationId: string;
+  messages: DmMessage[];
+  hasMore: boolean;
+  prevCursor: string | null;
+  nextCursor: string | null;
+}
+
+export interface SocialSendMessageResult {
+  ok: boolean;
+  deduplicated: boolean;
+  message: DmMessage;
+}
+
+export interface SocialReadResult {
+  ok: boolean;
+  conversationId: string;
+  lastReadMessageId: string | null;
+  lastReadAtIso: string | null;
+  unreadCount: number;
+}
+
+export interface SocialEvent {
+  type: "dm_message" | "friend_request" | "friendship_created" | "presence_update" | string;
+  occurredAtIso: string;
+  conversationId?: string | null;
+  message?: DmMessage | null;
+  requestId?: string | null;
+  status?: string | null;
+  senderUuid?: string | null;
+  recipientUuid?: string | null;
+  friendshipId?: string | null;
+  friendUuid?: string | null;
+  presence?: SocialPresence | null;
+}
+
+export interface SocialEventsPage {
+  ok: boolean;
+  afterIso: string;
+  cursorIso: string;
+  serverTimeIso: string;
+  hasMore: boolean;
+  events: SocialEvent[];
+}
+
+export interface SocialReport {
+  id: string;
+  reporterUuid: string;
+  reporterUsername: string | null;
+  reportedUuid: string;
+  reportedUsername: string | null;
+  category: SocialReportCategory | string;
+  reason: string;
+  conversationId: string | null;
+  messageId: string | null;
+  messageExcerpt: string | null;
+  status: string;
+  reviewedByUserId: string | null;
+  reviewNote: string | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+  resolvedAtIso: string | null;
+}
+
+export interface SocialReportSubmitResult {
+  ok: boolean;
+  report: SocialReport;
 }
 

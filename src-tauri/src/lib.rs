@@ -58,6 +58,65 @@ struct AuthState {
 #[derive(Default)]
 struct AppLifecycleState {
     quitting: AtomicBool,
+    offline_heartbeat_sent: AtomicBool,
+}
+
+fn send_best_effort_launcher_offline_heartbeat(app: &AppHandle, once_for_exit: bool) {
+    if once_for_exit {
+        let already_sent = app
+            .try_state::<AppLifecycleState>()
+            .map(|life| life.offline_heartbeat_sent.swap(true, Ordering::SeqCst))
+            .unwrap_or(false);
+        if already_sent {
+            return;
+        }
+    }
+    let token = app.try_state::<maple_auth::MapleAuthState>().and_then(|maple| {
+        maple
+            .session
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|s| s.access_token.clone()))
+    });
+    let Some(access_token) = token.filter(|t| !t.trim().is_empty()) else {
+        return;
+    };
+    let base = maple_auth::api_base();
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let _ = maple_social::social_heartbeat_err(
+            &base,
+            Some(access_token.as_str()),
+            Some("offline"),
+            Some("launcher"),
+            None,
+        );
+        let _ = tx.send(());
+    });
+    let _ = rx.recv_timeout(std::time::Duration::from_millis(850));
+}
+
+fn send_best_effort_mod_offline_heartbeat(app: &AppHandle) {
+    let token = app.try_state::<maple_auth::MapleAuthState>().and_then(|maple| {
+        maple
+            .session
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().and_then(|s| s.mod_token.clone()))
+    });
+    let Some(mod_token) = token.filter(|t| !t.trim().is_empty()) else {
+        return;
+    };
+    let base = maple_auth::api_base();
+    std::thread::spawn(move || {
+        let _ = maple_social::social_heartbeat_err(
+            &base,
+            Some(mod_token.as_str()),
+            Some("offline"),
+            Some("mod"),
+            None,
+        );
+    });
 }
 
 /// Tracks the last Discord status requested by the UI plus active multiplayer server state
@@ -1984,6 +2043,7 @@ async fn launch_game(
                 if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
                     bs.stop_active();
                 }
+                send_best_effort_mod_offline_heartbeat(&handle);
                 update_active_server(&handle, None);
                 let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
                 instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
@@ -2004,7 +2064,7 @@ async fn launch_game(
 }
 
 #[tauri::command]
-fn stop_game(state: State<'_, GameState>, bridge_state: State<'_, bridge::BridgeState>) -> bool {
+fn stop_game(app: AppHandle, state: State<'_, GameState>, bridge_state: State<'_, bridge::BridgeState>) -> bool {
     state.stopped.store(true, Ordering::SeqCst);
     let killed = match state.child.lock() {
         Ok(mut slot) => match slot.as_mut() {
@@ -2014,6 +2074,7 @@ fn stop_game(state: State<'_, GameState>, bridge_state: State<'_, bridge::Bridge
         Err(_) => false,
     };
     bridge_state.stop_active();
+    send_best_effort_mod_offline_heartbeat(&app);
     killed
 }
 
@@ -2083,6 +2144,7 @@ fn quit_app(app: AppHandle) {
     if let Some(life) = app.try_state::<AppLifecycleState>() {
         life.quitting.store(true, Ordering::SeqCst);
     }
+    send_best_effort_launcher_offline_heartbeat(&app, true);
     if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
         discord_state.clear();
     }
@@ -3038,6 +3100,13 @@ async fn maple_sign_out(
     if let Some((access_token, refresh_token)) = tokens {
         let base = maple_auth::api_base();
         let _ = tauri::async_runtime::spawn_blocking(move || {
+            let _ = maple_social::social_heartbeat_err(
+                &base,
+                Some(&access_token),
+                Some("offline"),
+                Some("launcher"),
+                None,
+            );
             maple_auth::revoke_session(&base, Some(&access_token), refresh_token.as_deref(), false)
         })
         .await;
@@ -4239,11 +4308,13 @@ pub fn run() {
                         if let Some(bs) = app.try_state::<bridge::BridgeState>() {
                             bs.stop_active();
                         }
+                        send_best_effort_mod_offline_heartbeat(app);
                     }
                     "tray_quit" => {
                         if let Some(life) = app.try_state::<AppLifecycleState>() {
                             life.quitting.store(true, Ordering::SeqCst);
                         }
+                        send_best_effort_launcher_offline_heartbeat(app, true);
                         if let Some(discord_state) = app.try_state::<discord::DiscordState>() {
                             discord_state.clear();
                         }
@@ -4455,6 +4526,7 @@ pub fn run() {
                 }
             }
             tauri::RunEvent::Exit => {
+                send_best_effort_launcher_offline_heartbeat(app_handle, true);
                 if let Some(discord_state) = app_handle.try_state::<discord::DiscordState>() {
                     discord_state.clear();
                 }

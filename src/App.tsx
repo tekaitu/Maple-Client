@@ -287,6 +287,7 @@ export default function App() {
             player={identity}
             maple={data.maple}
             unreadSocialCount={social.unreadCount}
+            pendingRequestCount={social.incomingRequestCount}
             onOpenSocial={() => navigate("social")}
           />
           <div className="workspace-col">

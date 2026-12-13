@@ -79,12 +79,19 @@ const samCard: SocialPlayerCard = {
   skinUrl: null,
   skinVariant: "classic",
   mapleVerified: true,
-  rank: "player",
-  primaryRole: null,
+  rank: "developer",
+  primaryRole: { id: "developer", name: "Developer", iconColorHex: "#3B82F6" },
   mapleIcon: null,
   maplePlusActive: false,
-  equippedBadgeId: null,
-  equippedBadge: null,
+  equippedBadgeId: "creator_partner",
+  equippedBadge: {
+    id: "creator_partner",
+    label: "Creator Partner",
+    category: "partner",
+    colorHex: "#A855F7",
+    colorToken: "purple",
+    equipped: true,
+  },
 };
 
 const defaultMapleSnapshot = (extra: Partial<MapleAccountSnapshot> = {}): MapleAccountSnapshot => ({
@@ -113,10 +120,10 @@ const authStatus = (extra: Partial<AuthStatus> = {}): AuthStatus => ({
   state: "signedIn",
   configured: true,
   savedLogin: true,
-  profile: { uuid: SELF_UUID, name: "MapleOwner", accountId: "mc-1" },
+  profile: { id: SELF_UUID, name: "MapleOwner", ownsMinecraft: true },
   message: null,
-  accounts: [{ id: "mc-1", name: "MapleOwner", uuid: SELF_UUID, skinUrl: null }],
-  activeId: "mc-1",
+  accounts: [{ id: SELF_UUID, name: "MapleOwner" }],
+  activeId: SELF_UUID,
   ...extra,
 });
 
@@ -157,7 +164,7 @@ function seedCommonMocks(mapleSnap: MapleAccountSnapshot) {
   mocked.detectJava.mockResolvedValue({ installs: [java21Raw], candidatesChecked: 4 });
   mocked.getSystemInfo.mockResolvedValue(systemInfo);
   mocked.loadSettings.mockResolvedValue(settingsState());
-  mocked.saveSettings.mockResolvedValue(settingsState());
+  mocked.saveSettings.mockResolvedValue({ ok: true, errors: [], state: settingsState() });
   mocked.authStatus.mockResolvedValue(authStatus());
   mocked.listGameVersions.mockResolvedValue(["1.21.11"]);
   mocked.listVersionCatalog.mockResolvedValue([{ id: "1.21.11", kind: "release", released: null, supported: true }]);
@@ -167,7 +174,7 @@ function seedCommonMocks(mapleSnap: MapleAccountSnapshot) {
   mocked.listMods.mockResolvedValue([]);
   mocked.listProfiles.mockResolvedValue([]);
   mocked.listSkins.mockResolvedValue([]);
-  mocked.fetchPartnerServers.mockResolvedValue({ servers: [] });
+  mocked.fetchPartnerServers.mockResolvedValue([]);
   mocked.listResourcePacks.mockResolvedValue([]);
   mocked.accountCapes.mockResolvedValue([]);
   mocked.playerAppearance.mockResolvedValue({
@@ -179,13 +186,28 @@ function seedCommonMocks(mapleSnap: MapleAccountSnapshot) {
   });
   mocked.discordAvailable.mockResolvedValue(false);
   mocked.mapleCoreStatus.mockResolvedValue({
+    bundled: true,
     installed: true,
+    verified: true,
+    compatible: true,
+    fabricApiPresent: true,
+    modId: "maple-client",
     version: "1.0.0",
-    latest: "1.0.0",
-    path: "/mods/maple.jar",
-    outdated: false,
+    minecraftRange: ">=1.21.11",
+    sha256: null,
+    status: "ready",
+    message: "Ready",
   });
-  mocked.perfPackStatus.mockResolvedValue({ installed: [], available: [] });
+  mocked.perfPackStatus.mockResolvedValue({
+    minecraft: "1.21.11",
+    fabric: true,
+    loaderVersion: "0.17.0",
+    javaMajor: 21,
+    supported: true,
+    installedCount: 0,
+    managedMods: [],
+    message: "Ready",
+  });
   mocked.onGameProgress.mockResolvedValue(() => {});
   mocked.onGameExited.mockResolvedValue(() => {});
   mocked.onGameServerChanged.mockResolvedValue(() => {});
@@ -236,6 +258,7 @@ function seedSocialMocks() {
     direction: "incoming",
     player: lunaCard,
     createdAtIso: "2026-12-13T11:30:00.000Z",
+    updatedAtIso: "2026-12-13T11:30:00.000Z",
     respondedAtIso: null,
   };
   const initialMsg: DmMessage = {
@@ -266,9 +289,11 @@ function seedSocialMocks() {
     updatedAtIso: "2026-12-13T11:55:00.000Z",
   };
   const privacy: SocialPrivacySettings = {
+    minecraftUuid: SELF_UUID,
     friendRequestsPolicy: "everyone",
     presencePolicy: "friends",
     dmPolicy: "friends",
+    updatedAtIso: null,
   };
 
   mocked.mapleSocialFriends.mockResolvedValue([friend]);
@@ -276,7 +301,12 @@ function seedSocialMocks() {
   mocked.mapleSocialConversations.mockResolvedValue([conversation]);
   mocked.mapleSocialBlocks.mockResolvedValue([]);
   mocked.mapleSocialGetPrivacy.mockResolvedValue(privacy);
-  mocked.mapleSocialUpdatePrivacy.mockImplementation(async (patch) => ({ ...privacy, ...patch }));
+  mocked.mapleSocialUpdatePrivacy.mockImplementation(async (patch) => ({
+    ...privacy,
+    friendRequestsPolicy: patch.friendRequestsPolicy ?? privacy.friendRequestsPolicy,
+    presencePolicy: patch.presencePolicy ?? privacy.presencePolicy,
+    dmPolicy: patch.dmPolicy ?? privacy.dmPolicy,
+  }));
   mocked.mapleSocialHeartbeat.mockResolvedValue({
     minecraftUuid: SELF_UUID,
     status: "online",
@@ -286,33 +316,45 @@ function seedSocialMocks() {
     expiresAtIso: "2026-12-13T12:02:00.000Z",
   });
   mocked.mapleSocialOpenConversation.mockResolvedValue({
+    ok: true,
     conversation: { ...conversation, unreadCount: 0 },
     created: false,
   });
   mocked.mapleSocialMessages.mockResolvedValue({
+    ok: true,
     conversationId: "dm_1",
     messages: [initialMsg],
     hasMore: false,
-    nextBefore: null,
+    prevCursor: null,
+    nextCursor: null,
   });
   mocked.mapleSocialMarkRead.mockResolvedValue({
+    ok: true,
     conversationId: "dm_1",
     lastReadMessageId: "msg_1",
+    lastReadAtIso: "2026-12-13T12:00:00.000Z",
     unreadCount: 0,
   });
   mocked.mapleSocialSendMessage.mockImplementation(async (_cid, body, clientNonce) => ({
-    id: "msg_sent_1",
-    conversationId: "dm_1",
-    senderUuid: SELF_UUID,
-    recipientUuid: BOB_UUID,
-    body,
-    clientNonce: clientNonce ?? null,
-    createdAtIso: "2026-12-13T12:01:00.000Z",
-    editedAtIso: null,
-    deletedAtIso: null,
+    ok: true,
+    deduplicated: false,
+    message: {
+      id: "msg_sent_1",
+      conversationId: "dm_1",
+      senderUuid: SELF_UUID,
+      recipientUuid: BOB_UUID,
+      body,
+      clientNonce: clientNonce ?? null,
+      createdAtIso: "2026-12-13T12:01:00.000Z",
+      editedAtIso: null,
+      deletedAtIso: null,
+    },
   }));
   mocked.mapleSocialSearchPlayers.mockResolvedValue([samCard]);
   mocked.mapleSocialAcceptFriendRequest.mockResolvedValue({
+    ok: true,
+    action: "accept",
+    requestId: "req_1",
     request: { ...incomingReq, status: "accepted", respondedAtIso: "2026-12-13T12:02:00.000Z" },
     friendship: {
       friendshipId: "fr_2",
@@ -329,14 +371,62 @@ function seedSocialMocks() {
     },
   });
   mocked.mapleSocialSubmitReport.mockResolvedValue({
-    reportId: "rep_1",
-    status: "submitted",
+    ok: true,
+    report: {
+      id: "rep_1",
+      reporterUuid: SELF_UUID,
+      reporterUsername: "MapleOwner",
+      reportedUuid: BOB_UUID,
+      reportedUsername: "MapleBob",
+      category: "harassment",
+      reason: "Repeated spam invites.",
+      conversationId: "dm_1",
+      messageId: null,
+      messageExcerpt: null,
+      status: "open",
+      reviewedByUserId: null,
+      reviewNote: null,
+      createdAtIso: "2026-12-13T12:03:00.000Z",
+      updatedAtIso: "2026-12-13T12:03:00.000Z",
+      resolvedAtIso: null,
+    },
   });
   mocked.mapleSocialEvents.mockResolvedValue({
-    cursor: "cur-1",
+    ok: true,
+    afterIso: "2026-12-13T12:00:00.000Z",
+    cursorIso: "2026-12-13T12:00:00.000Z",
+    serverTimeIso: "2026-12-13T12:00:00.000Z",
     hasMore: false,
     events: [],
-    serverTimeIso: "2026-12-13T12:00:00.000Z",
+  });
+  mocked.mapleSocialPresence.mockResolvedValue({
+    presences: {
+      [SAM_UUID]: {
+        minecraftUuid: SAM_UUID,
+        status: "away",
+        clientSurface: "launcher",
+        serverAddress: null,
+        lastSeenAtIso: "2026-12-13T11:58:00.000Z",
+        expiresAtIso: "2026-12-13T12:02:00.000Z",
+      },
+    },
+    items: [
+      {
+        minecraftUuid: SAM_UUID,
+        status: "away",
+        clientSurface: "launcher",
+        serverAddress: null,
+        lastSeenAtIso: "2026-12-13T11:58:00.000Z",
+        expiresAtIso: "2026-12-13T12:02:00.000Z",
+      },
+    ],
+  });
+  mocked.mapleSocialRelationship.mockResolvedValue({
+    targetUuid: SAM_UUID,
+    status: "none",
+    requestId: null,
+    canSendFriendRequest: true,
+    canSendDirectMessage: false,
   });
   void selfCard;
 }
@@ -415,7 +505,7 @@ describe("Maple Social UI & Header Integration", () => {
     const searchInput = screen.getByRole("searchbox", { name: "Search Maple players" });
     fireEvent.change(searchInput, { target: { value: "Creeper" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    await waitFor(() => expect(mocked.mapleSocialSearchPlayers).toHaveBeenCalledWith("Creeper"));
+    await waitFor(() => expect(mocked.mapleSocialSearchPlayers).toHaveBeenCalledWith("Creeper", 15));
     expect(await screen.findByText("CreeperSam")).toBeTruthy();
 
     // Update privacy policy
@@ -445,4 +535,94 @@ describe("Maple Social UI & Header Integration", () => {
     );
     await act(async () => {});
   });
+
+  it("displays Player Profile with role, badge, live presence, non-friend conversations, and read receipts", async () => {
+    seedCommonMocks(
+      defaultMapleSnapshot({
+        signedIn: true,
+        accountId: "acc-1",
+        username: "MapleOwner",
+        minecraftUuid: SELF_UUID,
+        minecraftVerified: true,
+        verifiedBadge: true,
+      }),
+    );
+    seedSocialMocks();
+
+    // Seed an additional non-friend DM conversation
+    mocked.mapleSocialConversations.mockResolvedValue([
+      {
+        id: "dm_1",
+        peerUuid: BOB_UUID,
+        peer: bobCard,
+        peerPresence: {
+          minecraftUuid: BOB_UUID,
+          status: "online",
+          clientSurface: "mod",
+          serverAddress: "play.mapleclient.net",
+          lastSeenAtIso: "2026-12-13T12:00:00.000Z",
+          expiresAtIso: "2026-12-13T12:02:00.000Z",
+        },
+        lastMessageId: "msg_1",
+        lastMessagePreview: "Want to play BedWars?",
+        lastMessageAtIso: "2026-12-13T11:55:00.000Z",
+        unreadCount: 2,
+        lastReadMessageId: "msg_1",
+        lastReadAtIso: "2026-12-13T11:56:00.000Z",
+        canSendDirectMessage: true,
+        dmDisabledReason: null,
+        createdAtIso: "2026-12-10T00:00:00.000Z",
+        updatedAtIso: "2026-12-13T11:55:00.000Z",
+      },
+      {
+        id: "dm_2",
+        peerUuid: SAM_UUID,
+        peer: samCard,
+        peerPresence: null,
+        lastMessageId: "msg_9",
+        lastMessagePreview: "Testing direct chat",
+        lastMessageAtIso: "2026-12-13T11:50:00.000Z",
+        unreadCount: 1,
+        lastReadMessageId: null,
+        lastReadAtIso: null,
+        canSendDirectMessage: true,
+        dmDisabledReason: null,
+        createdAtIso: "2026-12-12T00:00:00.000Z",
+        updatedAtIso: "2026-12-13T11:50:00.000Z",
+      },
+    ]);
+
+    render(<App />);
+
+    // 3 unread messages + 1 incoming request = 4 alerts in header badge
+    await waitFor(() => expect(mocked.mapleSocialConversations).toHaveBeenCalled());
+    const headerFriends = await screen.findByRole("button", { name: "Friends (3 unread)" });
+    expect(headerFriends.querySelector(".header-friends-badge")?.textContent).toBe("4");
+
+    fireEvent.click(headerFriends);
+    expect(await screen.findByText(/Other conversations/)).toBeTruthy();
+    expect(await screen.findByText(/Caught up ·/)).toBeTruthy();
+
+    // Search and open Player Profile modal showing primaryRole, badge, and live Away status
+    fireEvent.click(screen.getByRole("tab", { name: "Find" }));
+    const searchInput = screen.getByRole("searchbox", { name: "Search Maple players" });
+    fireEvent.change(searchInput, { target: { value: "Creeper" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    await waitFor(() => expect(mocked.mapleSocialPresence).toHaveBeenCalledWith([SAM_UUID]));
+    expect(await screen.findByText("Developer")).toBeTruthy();
+    expect(screen.getByText("Creator Partner")).toBeTruthy();
+
+    const profileBtn = await screen.findByRole("button", { name: "View CreeperSam profile" });
+    fireEvent.click(profileBtn);
+
+    const profileDialog = await screen.findByRole("dialog", { name: "Player profile" });
+    expect(profileDialog).toBeTruthy();
+    await waitFor(() => expect(mocked.mapleSocialRelationship).toHaveBeenCalledWith(SAM_UUID));
+    expect(profileDialog.textContent).toContain("Away");
+    expect(profileDialog.textContent).toContain("Verified Maple");
+    expect(profileDialog.textContent).toContain("Not friends");
+    await act(async () => {});
+  });
 });
+

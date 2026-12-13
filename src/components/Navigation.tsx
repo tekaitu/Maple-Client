@@ -199,6 +199,7 @@ interface HeaderProps {
   player: { name: string; id: string | null; offline?: boolean } | null;
   maple?: MapleAccount;
   unreadSocialCount?: number;
+  pendingRequestCount?: number;
   onOpenSocial?: () => void;
 }
 
@@ -215,8 +216,24 @@ export function Header({
   player,
   maple,
   unreadSocialCount = 0,
+  pendingRequestCount = 0,
   onOpenSocial,
 }: HeaderProps) {
+  const totalSocialAlerts = unreadSocialCount + pendingRequestCount;
+  const friendsAriaLabel =
+    unreadSocialCount > 0
+      ? `Friends (${unreadSocialCount} unread)`
+      : pendingRequestCount > 0
+        ? `Friends (${pendingRequestCount} friend ${pendingRequestCount === 1 ? "request" : "requests"})`
+        : "Friends";
+  const friendsTitle =
+    unreadSocialCount > 0 && pendingRequestCount > 0
+      ? `Friends & Private Chat (${unreadSocialCount} unread, ${pendingRequestCount} ${pendingRequestCount === 1 ? "request" : "requests"})`
+      : unreadSocialCount > 0
+        ? `Friends & Private Chat (${unreadSocialCount} unread)`
+        : pendingRequestCount > 0
+          ? `Friends & Private Chat (${pendingRequestCount} friend ${pendingRequestCount === 1 ? "request" : "requests"})`
+          : "Friends & Private Chat";
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
@@ -283,16 +300,14 @@ export function Header({
             type="button"
             className={`icon-button header-friends-btn ${page === "social" ? "is-active" : ""}`.trim()}
             onClick={onOpenSocial}
-            aria-label={
-              unreadSocialCount > 0 ? `Friends (${unreadSocialCount} unread)` : "Friends"
-            }
+            aria-label={friendsAriaLabel}
             aria-current={page === "social" ? "page" : undefined}
-            title="Friends & Private Chat"
+            title={friendsTitle}
           >
             <FrontIcon name="users" size={18} />
-            {unreadSocialCount > 0 && (
+            {totalSocialAlerts > 0 && (
               <span className="header-friends-badge" aria-hidden="true">
-                {unreadSocialCount > 99 ? "99+" : unreadSocialCount}
+                {totalSocialAlerts > 99 ? "99+" : totalSocialAlerts}
               </span>
             )}
           </button>

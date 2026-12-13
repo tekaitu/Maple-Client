@@ -11,9 +11,12 @@ import type {
   SocialFriendEntry,
   SocialFriendRequestsList,
   SocialPlayerCard,
+  SocialPresence,
   SocialPrivacySettings,
+  SocialRelationship,
   SocialReportCategory,
 } from "../api/types";
+import { notify } from "../core/notifications";
 import {
   applySocialEvents,
   countUnreadMessages,
@@ -24,6 +27,14 @@ import {
   sortConversations,
   validateDmBody,
 } from "../core/social";
+
+export interface InspectedSocialProfile {
+  loading: boolean;
+  player: SocialPlayerCard;
+  presence: SocialPresence | null;
+  relationship: SocialRelationship | null;
+  error: string | null;
+}
 
 export interface MapleSocialState {
   friends: SocialFriendEntry[];
@@ -37,14 +48,22 @@ export interface MapleSocialState {
   prevCursorByConversation: Record<string, string | null>;
   privacy: SocialPrivacySettings | null;
   searchResults: SocialPlayerCard[];
+  presenceByUuid: Record<string, SocialPresence>;
+  inspectedProfile: InspectedSocialProfile | null;
   searching: boolean;
   loading: boolean;
+  loadingMessages: boolean;
   busy: boolean;
+  isOnline: boolean;
   error: string | null;
   rateLimitUntilMs: number;
   unreadCount: number;
+  incomingRequestCount: number;
+  manualStatus: PresenceStatus;
   clearError: () => void;
   setActiveConversationId: (id: string | null) => void;
+  inspectPlayerProfile: (player: SocialPlayerCard, fallbackPresence?: SocialPresence | null) => Promise<void>;
+  closePlayerProfile: () => void;
   refreshAll: () => Promise<void>;
   openConversation: (input: { peerUuid?: string | null; peerUsername?: string | null }) => Promise<DmConversation | null>;
   loadOlderMessages: (conversationId: string) => Promise<void>;
@@ -108,14 +127,23 @@ export function useMapleSocial(opts: {
   const [prevCursorByConversation, setPrevCursorByConversation] = useState<Record<string, string | null>>({});
   const [privacy, setPrivacy] = useState<SocialPrivacySettings | null>(null);
   const [searchResults, setSearchResults] = useState<SocialPlayerCard[]>([]);
+  const [presenceByUuid, setPresenceByUuid] = useState<Record<string, SocialPresence>>({});
+  const [inspectedProfile, setInspectedProfile] = useState<InspectedSocialProfile | null>(null);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" && typeof navigator.onLine === "boolean" ? navigator.onLine : true,
+  );
   const [error, setError] = useState<string | null>(null);
   const [rateLimitUntilMs, setRateLimitUntilMs] = useState(0);
   const [manualStatus, setManualStatus] = useState<PresenceStatus>("online");
 
   const cursorIsoRef = useRef<string | null>(null);
+  const initialHydratedRef = useRef(false);
+  const seenIncomingReqIdsRef = useRef<Set<string>>(new Set());
+  const seenNotifiedMsgIdsRef = useRef<Set<string>>(new Set());
   const stateRef = useRef({
     friends,
     incomingRequests,
@@ -132,6 +160,32 @@ export function useMapleSocial(opts: {
     activeConversationId,
     messagesByConversation,
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+
+  const mergePresences = useCallback((items: ReadonlyArray<SocialPresence | null | undefined>) => {
+    const patch: Record<string, SocialPresence> = {};
+    let hasAny = false;
+    for (const p of items) {
+      if (!p) continue;
+      const hex = normalizeUuidHex(p.minecraftUuid);
+      if (!hex) continue;
+      patch[hex] = { ...p, minecraftUuid: hex };
+      hasAny = true;
+    }
+    if (!hasAny) return;
+    setPresenceByUuid((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   const recordError = useCallback((err: unknown) => {
     const parsed = parseSocialError(err);
@@ -161,15 +215,35 @@ export function useMapleSocial(opts: {
     const fRes = results[0];
     if (fRes.status === "fulfilled" && Array.isArray(fRes.value)) {
       setFriends(fRes.value);
+      mergePresences(fRes.value.map((f) => f.presence));
     }
     const rRes = results[1];
     if (rRes.status === "fulfilled" && rRes.value) {
-      setIncomingRequests(rRes.value.incoming ?? []);
+      const incoming = rRes.value.incoming ?? [];
+      if (initialHydratedRef.current) {
+        for (const req of incoming) {
+          if (!seenIncomingReqIdsRef.current.has(req.id)) {
+            seenIncomingReqIdsRef.current.add(req.id);
+            const senderName = req.player?.username?.trim() || "A Maple player";
+            notify({
+              title: "New friend request",
+              body: `${senderName} wants to be friends on Maple.`,
+              tone: "info",
+            });
+          }
+        }
+      } else {
+        for (const req of incoming) {
+          seenIncomingReqIdsRef.current.add(req.id);
+        }
+      }
+      setIncomingRequests(incoming);
       setOutgoingRequests(rRes.value.outgoing ?? []);
     }
     const cRes = results[2];
     if (cRes.status === "fulfilled" && Array.isArray(cRes.value)) {
       setConversations(sortConversations(cRes.value));
+      mergePresences(cRes.value.map((c) => c.peerPresence));
     }
     const bRes = results[3];
     if (bRes.status === "fulfilled" && Array.isArray(bRes.value)) {
@@ -179,7 +253,26 @@ export function useMapleSocial(opts: {
     if (pRes.status === "fulfilled" && pRes.value) {
       setPrivacy(pRes.value);
     }
-  }, [signedIn]);
+
+    initialHydratedRef.current = true;
+
+    let rejectedCount = 0;
+    let firstReason: unknown = null;
+    for (const res of results) {
+      if (res.status === "rejected") {
+        rejectedCount += 1;
+        if (!firstReason) firstReason = res.reason;
+        const parsed = parseSocialError(res.reason);
+        if (parsed.code === "RATE_LIMITED" || parsed.status === 429) {
+          recordError(res.reason);
+          break;
+        }
+      }
+    }
+    if (rejectedCount >= 3 && firstReason) {
+      recordError(firstReason);
+    }
+  }, [signedIn, recordError, mergePresences]);
 
   const refreshAll = useCallback(async () => {
     if (!signedIn) return;
@@ -220,6 +313,9 @@ export function useMapleSocial(opts: {
         )?.catch(() => {});
       }
       wasSignedInRef.current = false;
+      initialHydratedRef.current = false;
+      seenIncomingReqIdsRef.current.clear();
+      seenNotifiedMsgIdsRef.current.clear();
       cursorIsoRef.current = null;
       setFriends([]);
       setIncomingRequests([]);
@@ -232,6 +328,8 @@ export function useMapleSocial(opts: {
       setPrevCursorByConversation({});
       setPrivacy(null);
       setSearchResults([]);
+      setPresenceByUuid({});
+      setInspectedProfile(null);
       setError(null);
       return;
     }
@@ -310,8 +408,50 @@ export function useMapleSocial(opts: {
             setFriends(reduced.next.friends);
             setConversations(reduced.next.conversations);
             setMessagesByConversation(reduced.next.messagesByConversation);
+
+            for (const ev of page.events) {
+              if (ev.type === "presence_update" && ev.presence) {
+                mergePresences([ev.presence]);
+              } else if (ev.type === "dm_message" && ev.message) {
+                const msg = ev.message;
+                const cid = ev.conversationId || msg.conversationId;
+                const fromSelf = normalizeUuidHex(msg.senderUuid) === normalizeUuidHex(selfUuid);
+                const viewingThread = onSocialPage && snap.activeConversationId === cid;
+                if (!fromSelf && !viewingThread && !seenNotifiedMsgIdsRef.current.has(msg.id)) {
+                  seenNotifiedMsgIdsRef.current.add(msg.id);
+                  const conv = reduced.next.conversations.find((c) => c.id === cid);
+                  const friend = reduced.next.friends.find(
+                    (f) => normalizeUuidHex(f.player.minecraftUuid) === normalizeUuidHex(msg.senderUuid),
+                  );
+                  const senderName =
+                    conv?.peer?.username?.trim() || friend?.player.username?.trim() || "Maple friend";
+                  const cleanPreview = msg.body.replace(/\s+/g, " ").trim();
+                  notify({
+                    title: `Message from ${senderName}`,
+                    body: cleanPreview.length > 90 ? `${cleanPreview.slice(0, 87)}…` : cleanPreview,
+                    tone: "info",
+                  });
+                }
+              }
+            }
+
             if (reduced.needsStructuralRefresh) {
               needsRefresh = true;
+            }
+            const openId = stateRef.current.activeConversationId;
+            if (onSocialPage && openId) {
+              const latestOpenPeerMsg = [...page.events]
+                .reverse()
+                .find(
+                  (ev) =>
+                    ev.type === "dm_message" &&
+                    ev.message &&
+                    (ev.conversationId || ev.message.conversationId) === openId &&
+                    normalizeUuidHex(ev.message.senderUuid) !== normalizeUuidHex(selfUuid),
+                );
+              if (latestOpenPeerMsg?.message) {
+                void safeInvoke(() => api.mapleSocialMarkRead(openId, latestOpenPeerMsg.message!.id))?.catch(() => {});
+              }
             }
           }
         }
@@ -369,12 +509,14 @@ export function useMapleSocial(opts: {
     async (input: { peerUuid?: string | null; peerUsername?: string | null }): Promise<DmConversation | null> => {
       if (!signedIn) return null;
       setBusy(true);
+      setLoadingMessages(true);
       setError(null);
       try {
         const openReq = safeInvoke(() => api.mapleSocialOpenConversation(input));
         if (!openReq) return null;
         const opened = await openReq;
         const conv = opened.conversation;
+        if (conv.peerPresence) mergePresences([conv.peerPresence]);
         setConversations((prev) => {
           const filtered = prev.filter((c) => c.id !== conv.id);
           return sortConversations([conv, ...filtered]);
@@ -400,10 +542,11 @@ export function useMapleSocial(opts: {
         recordError(e);
         return null;
       } finally {
+        setLoadingMessages(false);
         setBusy(false);
       }
     },
-    [signedIn, markRead, recordError],
+    [signedIn, markRead, recordError, mergePresences],
   );
 
   const loadOlderMessages = useCallback(
@@ -506,14 +649,82 @@ export function useMapleSocial(opts: {
       setError(null);
       try {
         const req = safeInvoke(() => api.mapleSocialSearchPlayers(q, 15));
-        if (req) setSearchResults(await req);
+        if (req) {
+          const results = await req;
+          setSearchResults(results);
+          const uuids = results
+            .map((p) => normalizeUuidHex(p.minecraftUuid))
+            .filter(Boolean);
+          if (uuids.length > 0) {
+            const presReq = safeInvoke(() => api.mapleSocialPresence(uuids));
+            if (presReq) {
+              void presReq
+                .then((batch) => {
+                  const list = batch.items?.length ? batch.items : Object.values(batch.presences ?? {});
+                  mergePresences(list);
+                })
+                .catch(() => {});
+            }
+          }
+        }
       } catch (e) {
         recordError(e);
       } finally {
         setSearching(false);
       }
     },
-    [recordError],
+    [recordError, mergePresences],
+  );
+
+  const closePlayerProfile = useCallback(() => {
+    setInspectedProfile(null);
+  }, []);
+
+  const inspectPlayerProfile = useCallback(
+    async (player: SocialPlayerCard, fallbackPresence?: SocialPresence | null) => {
+      const uuid = normalizeUuidHex(player.minecraftUuid);
+      const cachedPresence = fallbackPresence ?? (uuid ? presenceByUuid[uuid] ?? null : null);
+      setInspectedProfile({
+        loading: true,
+        player,
+        presence: cachedPresence,
+        relationship: null,
+        error: null,
+      });
+      if (!uuid) {
+        setInspectedProfile((prev) => (prev ? { ...prev, loading: false } : null));
+        return;
+      }
+      try {
+        const [relRes, presRes] = await Promise.allSettled([
+          safeInvoke(() => api.mapleSocialRelationship(uuid)) ?? Promise.resolve(null),
+          safeInvoke(() => api.mapleSocialPresence([uuid])) ?? Promise.resolve(null),
+        ]);
+        const rel = relRes.status === "fulfilled" ? relRes.value : null;
+        let nextPresence = cachedPresence;
+        if (presRes.status === "fulfilled" && presRes.value) {
+          const batch = presRes.value;
+          nextPresence =
+            batch.presences?.[uuid] ??
+            batch.items?.find((item) => normalizeUuidHex(item.minecraftUuid) === uuid) ??
+            cachedPresence;
+          if (nextPresence) mergePresences([nextPresence]);
+        }
+        setInspectedProfile((prev) =>
+          prev && normalizeUuidHex(prev.player.minecraftUuid) === uuid
+            ? { ...prev, loading: false, presence: nextPresence, relationship: rel }
+            : prev,
+        );
+      } catch (e) {
+        const parsed = parseSocialError(e);
+        setInspectedProfile((prev) =>
+          prev && normalizeUuidHex(prev.player.minecraftUuid) === uuid
+            ? { ...prev, loading: false, error: parsed.message }
+            : prev,
+        );
+      }
+    },
+    [presenceByUuid, mergePresences],
   );
 
   const runMutation = useCallback(
@@ -672,14 +883,22 @@ export function useMapleSocial(opts: {
     prevCursorByConversation,
     privacy,
     searchResults,
+    presenceByUuid,
+    inspectedProfile,
     searching,
     loading,
+    loadingMessages,
     busy,
+    isOnline,
     error,
     rateLimitUntilMs,
     unreadCount,
+    incomingRequestCount: incomingRequests.length,
+    manualStatus,
     clearError: () => setError(null),
     setActiveConversationId,
+    inspectPlayerProfile,
+    closePlayerProfile,
     refreshAll,
     openConversation,
     loadOlderMessages,

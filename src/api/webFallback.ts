@@ -1871,7 +1871,7 @@ export const webFallback = {
     const settings = await webFallback.loadSettings();
     return {
       reduceMotion: settings.settings.reduceMotion,
-      performancePackChoice: settings.settings.performancePackChoice,
+      performancePackChoice: settings.settings.performancePackChoice ?? null,
       updatedAt: new Date().toISOString(),
     };
   },
@@ -1910,7 +1910,7 @@ export const webFallback = {
       .filter((p) => {
         if (normalizeUuidHex(p.minecraftUuid) === normalizeUuidHex(state.selfUuid)) return false;
         if (blockedSet.has(normalizeUuidHex(p.minecraftUuid))) return false;
-        return !q || p.username.toLowerCase().includes(q);
+        return !q || (p.username ?? "").toLowerCase().includes(q);
       })
       .slice(0, Math.max(1, Math.min(25, limit)));
   },
@@ -1938,12 +1938,15 @@ export const webFallback = {
   },
   mapleSocialFriends: async (): Promise<SocialFriendEntry[]> => loadWebSocialState().friends,
   mapleSocialFriendRequests: async (): Promise<SocialFriendRequestsList> => loadWebSocialState().requests,
-  mapleSocialSendFriendRequest: async (input): Promise<SocialFriendRequestMutationResult> => {
+  mapleSocialSendFriendRequest: async (input: {
+    targetUuid?: string | null;
+    targetUsername?: string | null;
+  }): Promise<SocialFriendRequestMutationResult> => {
     const state = loadWebSocialState();
     const match = state.directory.find(
       (p) =>
         (input.targetUuid && normalizeUuidHex(p.minecraftUuid) === normalizeUuidHex(input.targetUuid)) ||
-        (input.targetUsername && p.username.toLowerCase() === input.targetUsername.trim().toLowerCase()),
+        (input.targetUsername && (p.username ?? "").toLowerCase() === input.targetUsername.trim().toLowerCase()),
     );
     if (!match) throw new Error("Player not found on Maple.");
     const target = normalizeUuidHex(match.minecraftUuid);
@@ -2009,7 +2012,18 @@ export const webFallback = {
     const friend: SocialFriendEntry = {
       friendshipId: `fr-${target.slice(0, 8)}`,
       sinceIso: now,
-      player: req!.player,
+      player:
+        req!.player ?? {
+          minecraftUuid: target,
+          username: null,
+          skinUrl: null,
+          skinVariant: "classic",
+          mapleVerified: true,
+          rank: "player",
+          maplePlusActive: false,
+          equippedBadgeId: null,
+          equippedBadge: null,
+        },
       presence: state.presences[target] ?? defaultOfflinePresence(target),
     };
     state.friends.push(friend);
@@ -2047,12 +2061,16 @@ export const webFallback = {
     return { ok: true, removed: true, targetUuid: target };
   },
   mapleSocialBlocks: async (): Promise<SocialBlockEntry[]> => loadWebSocialState().blocks,
-  mapleSocialBlockPlayer: async (input): Promise<SocialBlockedPlayerResult> => {
+  mapleSocialBlockPlayer: async (input: {
+    targetUuid?: string | null;
+    targetUsername?: string | null;
+    reason?: string | null;
+  }): Promise<SocialBlockedPlayerResult> => {
     const state = loadWebSocialState();
     const match = state.directory.find(
       (p) =>
         (input.targetUuid && normalizeUuidHex(p.minecraftUuid) === normalizeUuidHex(input.targetUuid)) ||
-        (input.targetUsername && p.username.toLowerCase() === input.targetUsername.trim().toLowerCase()),
+        (input.targetUsername && (p.username ?? "").toLowerCase() === input.targetUsername.trim().toLowerCase()),
     );
     const target = normalizeUuidHex(match?.minecraftUuid ?? input.targetUuid ?? "");
     if (!target) throw new Error("Player not found.");
@@ -2088,7 +2106,11 @@ export const webFallback = {
     saveWebSocialState(state);
     return { ok: true, unblocked: true, targetUuid: target };
   },
-  mapleSocialHeartbeat: async (input): Promise<SocialPresence> => {
+  mapleSocialHeartbeat: async (input?: {
+    status?: PresenceStatus | null;
+    clientSurface?: SocialClientSurface | null;
+    serverAddress?: string | null;
+  }): Promise<SocialPresence> => {
     const state = loadWebSocialState();
     const now = new Date();
     const status: PresenceStatus = input?.status ?? "online";
@@ -2121,12 +2143,15 @@ export const webFallback = {
     const state = loadWebSocialState();
     return state.conversations.slice(0, Math.max(1, limit));
   },
-  mapleSocialOpenConversation: async (input): Promise<SocialOpenConversationResult> => {
+  mapleSocialOpenConversation: async (input: {
+    peerUuid?: string | null;
+    peerUsername?: string | null;
+  }): Promise<SocialOpenConversationResult> => {
     const state = loadWebSocialState();
     const match = state.directory.find(
       (p) =>
         (input.peerUuid && normalizeUuidHex(p.minecraftUuid) === normalizeUuidHex(input.peerUuid)) ||
-        (input.peerUsername && p.username.toLowerCase() === input.peerUsername.trim().toLowerCase()),
+        (input.peerUsername && (p.username ?? "").toLowerCase() === input.peerUsername.trim().toLowerCase()),
     );
     if (!match) throw new Error("Player not found.");
     const target = normalizeUuidHex(match.minecraftUuid);
@@ -2156,7 +2181,10 @@ export const webFallback = {
     saveWebSocialState(state);
     return { ok: true, created: true, conversation: conv };
   },
-  mapleSocialMessages: async (conversationId: string, opts): Promise<SocialMessagesPage> => {
+  mapleSocialMessages: async (
+    conversationId: string,
+    opts?: { before?: string | null; after?: string | null; limit?: number },
+  ): Promise<SocialMessagesPage> => {
     const state = loadWebSocialState();
     const all = state.messages[conversationId] ?? [];
     const lim = Math.max(1, Math.min(100, opts?.limit ?? 40));
@@ -2254,7 +2282,11 @@ export const webFallback = {
     };
   },
   mapleSocialGetPrivacy: async (): Promise<SocialPrivacySettings> => loadWebSocialState().privacy,
-  mapleSocialUpdatePrivacy: async (input): Promise<SocialPrivacySettings> => {
+  mapleSocialUpdatePrivacy: async (input: {
+    friendRequestsPolicy?: FriendRequestsPolicy | null;
+    presencePolicy?: PresencePolicy | null;
+    dmPolicy?: DmPolicy | null;
+  }): Promise<SocialPrivacySettings> => {
     const state = loadWebSocialState();
     const now = new Date().toISOString();
     state.privacy = {
@@ -2267,7 +2299,14 @@ export const webFallback = {
     saveWebSocialState(state);
     return state.privacy;
   },
-  mapleSocialSubmitReport: async (input): Promise<SocialReportSubmitResult> => {
+  mapleSocialSubmitReport: async (input: {
+    reportedUuid?: string | null;
+    reportedUsername?: string | null;
+    category: SocialReportCategory;
+    reason: string;
+    conversationId?: string | null;
+    messageId?: string | null;
+  }): Promise<SocialReportSubmitResult> => {
     const state = loadWebSocialState();
     const now = new Date().toISOString();
     const report: SocialReport = {

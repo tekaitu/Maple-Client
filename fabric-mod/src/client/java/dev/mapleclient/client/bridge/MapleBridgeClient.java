@@ -230,17 +230,32 @@ public final class MapleBridgeClient {
             t.setDaemon(true);
             return t;
         });
+        MapleSocialClient.onEndpointStarted();
         executor.execute(MapleBridgeClient::pollSessionLoop);
     }
 
     static synchronized void stopForTesting() {
-        stopInternal(true);
+        stopInternal(true, false);
+    }
+
+    public static synchronized void shutdownOnExit() {
+        stopInternal(true, true);
     }
 
     private static synchronized void stopInternal(boolean clearProvider) {
+        stopInternal(clearProvider, false);
+    }
+
+    private static synchronized void stopInternal(boolean clearProvider, boolean sendOfflineHeartbeat) {
+        if (sendOfflineHeartbeat) {
+            MapleSocialClient.onEndpointStopped(true);
+        }
         if (executor != null) {
             executor.shutdownNow();
             executor = null;
+        }
+        if (!sendOfflineHeartbeat) {
+            MapleSocialClient.onEndpointStopped(false);
         }
         bridgeUrl = null;
         bridgeToken = null;
@@ -256,6 +271,15 @@ public final class MapleBridgeClient {
         if (clearProvider) {
             resetFailClosed();
         }
+    }
+
+    static String bridgeUrl() { return bridgeUrl; }
+    static String bridgeToken() { return bridgeToken; }
+    static HttpClient httpClient() { return http; }
+    static ScheduledExecutorService executor() { return executor; }
+
+    static void handleSocialUnauthorized() {
+        clearSessionState();
     }
 
     public static SessionSnapshot currentSession() {
@@ -382,6 +406,7 @@ public final class MapleBridgeClient {
             );
             MaplePlatformState.setSnapshot(coreSnap);
             SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
+            MapleSocialClient.onSessionUpdated(true, mcUuid);
             notifySessionListeners();
         } catch (Exception e) {
             recordFailure();
@@ -504,6 +529,7 @@ public final class MapleBridgeClient {
         current = SessionSnapshot.OFFLINE;
         MaplePlatformState.clear();
         SocialData.setCosmetics(null);
+        MapleSocialClient.onSessionUpdated(false, null);
         VERIFIED_CACHE.clear();
         ASSET_CACHE.clear();
         notifySessionListeners();
@@ -653,6 +679,7 @@ public final class MapleBridgeClient {
             if (clean.equals(lastReportedServer)) return;
             lastReportedServer = clean;
         }
+        MapleSocialClient.onServerChanged(clean);
         executor.execute(() -> {
             try {
                 JsonObject payload = new JsonObject();

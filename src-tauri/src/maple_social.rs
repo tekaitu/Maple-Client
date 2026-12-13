@@ -54,6 +54,39 @@ pub fn normalize_social_uuid(raw: &str) -> Result<String, MapleApiError> {
     Ok(compact)
 }
 
+pub fn normalize_social_server_address(raw: &str) -> Option<String> {
+    let clean = raw.trim().to_ascii_lowercase();
+    if clean.is_empty() || clean.len() > 120 {
+        return None;
+    }
+    let (host, port_opt) = match clean.split_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (clean.as_str(), None),
+    };
+    if host.is_empty()
+        || !host
+            .split('.')
+            .all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
+    {
+        return None;
+    }
+    if let Some(port_raw) = port_opt {
+        if port_raw.is_empty() || port_raw.len() > 5 || !port_raw.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let port: u16 = port_raw.parse().ok()?;
+        if port == 0 {
+            return None;
+        }
+        let formatted = format!("{host}:{port}");
+        if formatted.len() > 120 {
+            return None;
+        }
+        return Some(formatted);
+    }
+    Some(host.to_string())
+}
+
 fn clean_opt_string(raw: Option<String>) -> Option<String> {
     raw.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
 }
@@ -1096,9 +1129,7 @@ pub fn social_heartbeat_err(
     let clean_server = if clean_status == "offline" {
         None
     } else {
-        server_address
-            .map(|s| s.trim().to_ascii_lowercase())
-            .filter(|s| !s.is_empty() && s.len() <= 120)
+        server_address.and_then(normalize_social_server_address)
     };
     let mut body = serde_json::Map::new();
     body.insert("status".to_string(), serde_json::Value::String(clean_status));
@@ -1689,6 +1720,85 @@ mod tests {
         assert_eq!(events.cursor_iso, "2026-12-13T12:01:05Z");
         assert_eq!(events.events.len(), 1);
         assert_eq!(events.events[0].event_type, "presence_update");
+
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn validates_and_normalizes_server_addresses() {
+        assert_eq!(
+            normalize_social_server_address("  Play.MapleClient.NET:25565 "),
+            Some("play.mapleclient.net:25565".to_string())
+        );
+        assert_eq!(
+            normalize_social_server_address("mc.hypixel.net"),
+            Some("mc.hypixel.net".to_string())
+        );
+        assert_eq!(normalize_social_server_address(""), None);
+        assert_eq!(normalize_social_server_address("bad host!"), None);
+        assert_eq!(normalize_social_server_address("play.net:0"), None);
+        assert_eq!(normalize_social_server_address("play.net:65536"), None);
+        assert_eq!(normalize_social_server_address("[::1]:25565"), None);
+        assert_eq!(normalize_social_server_address("https://play.mapleclient.net"), None);
+        assert_eq!(normalize_social_server_address(".leadingdot.net"), None);
+        assert_eq!(normalize_social_server_address("trailingdot.net."), None);
+        assert_eq!(normalize_social_server_address(&"a".repeat(121)), None);
+    }
+
+    #[test]
+    fn heartbeat_normalizes_online_server_and_clears_server_when_offline() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let srv = std::thread::spawn(move || {
+            for i in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (req_line, auth, body) = read_http_req(&mut stream);
+                assert!(req_line.starts_with("POST /client/social/presence/heartbeat "));
+                assert_eq!(auth, "Bearer mpl_la_social");
+                let parsed: serde_json::Value = serde_json::from_str(&body).unwrap();
+                if i == 0 {
+                    assert_eq!(parsed["status"], "online");
+                    assert_eq!(parsed["clientSurface"], "mod");
+                    assert_eq!(parsed["serverAddress"], "play.mapleclient.net:25565");
+                    write_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"ok":true,"presence":{"minecraftUuid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","status":"online","clientSurface":"mod","serverAddress":"play.mapleclient.net:25565","hidden":false}}"#,
+                    );
+                } else {
+                    assert_eq!(parsed["status"], "offline");
+                    assert_eq!(parsed["clientSurface"], "launcher");
+                    assert!(parsed["serverAddress"].is_null());
+                    write_json(
+                        &mut stream,
+                        "200 OK",
+                        r#"{"ok":true,"presence":{"minecraftUuid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","status":"offline","clientSurface":"launcher","serverAddress":null,"hidden":false}}"#,
+                    );
+                }
+            }
+        });
+
+        let online = social_heartbeat_err(
+            &base,
+            Some("mpl_la_social"),
+            Some("online"),
+            Some("mod"),
+            Some("Play.MapleClient.NET:25565"),
+        )
+        .unwrap();
+        assert_eq!(online.server_address.as_deref(), Some("play.mapleclient.net:25565"));
+
+        let offline = social_heartbeat_err(
+            &base,
+            Some("mpl_la_social"),
+            Some("offline"),
+            Some("launcher"),
+            Some("play.mapleclient.net:25565"),
+        )
+        .unwrap();
+        assert_eq!(offline.status, "offline");
+        assert!(offline.server_address.is_none());
 
         srv.join().unwrap();
     }

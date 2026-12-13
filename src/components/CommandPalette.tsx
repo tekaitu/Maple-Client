@@ -15,6 +15,7 @@ import {
   SettingsIcon,
   ShirtIcon,
   UserIcon,
+  UsersIcon,
 } from "./Icons";
 import type { AppData } from "../hooks/useAppData";
 
@@ -100,6 +101,15 @@ export function CommandPalette({
         keywords: "servers multiplayer ping ip join",
         icon: <ServerIcon />,
         run: () => onNavigate("servers"),
+      },
+      {
+        id: "page-social",
+        group: "Pages",
+        title: "Friends & Chat",
+        subtitle: "Manage Maple friends, player profiles, and 1-to-1 DMs",
+        keywords: "friends social chat dm requests presence profile",
+        icon: <UsersIcon />,
+        run: () => onNavigate("social"),
       },
       {
         id: "page-skins",

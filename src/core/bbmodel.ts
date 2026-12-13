@@ -1,4 +1,5 @@
 import type { SkinLimbId } from "./skinGeometry";
+import type { BbAnimationClip, BbAnimationKeyframe, BbBoneAnimationTrack } from "./cosmeticsAnimation";
 
 export type BbFaceName = "north" | "south" | "east" | "west" | "up" | "down";
 
@@ -45,6 +46,7 @@ export interface ParsedBbModel {
   textureDataUrl: string | null;
   groups: BbGroup[];
   cubeCount: number;
+  animations?: BbAnimationClip[];
 }
 
 const MAX_ELEMENTS = 512;
@@ -324,6 +326,57 @@ export function parseBbModel(input: unknown, kindHint?: string | null): ParsedBb
     });
   }
 
+function parseBbAnimations(rawAnims: unknown): BbAnimationClip[] {
+  if (!Array.isArray(rawAnims)) return [];
+  const clips: BbAnimationClip[] = [];
+  for (const item of rawAnims.slice(0, 16)) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const name = typeof rec.name === "string" && rec.name.trim() ? rec.name.trim() : `anim-${clips.length}`;
+    const loop = rec.loop !== "once";
+    const lengthSec = clamp(Number(rec.length ?? 1), 0.05, 600);
+    const bones: Record<string, BbBoneAnimationTrack> = {};
+    const animators = rec.animators && typeof rec.animators === "object" ? (rec.animators as Record<string, unknown>) : {};
+    for (const val of Object.values(animators)) {
+      if (!val || typeof val !== "object" || Array.isArray(val)) continue;
+      const boneObj = val as Record<string, unknown>;
+      const boneName = typeof boneObj.name === "string" ? boneObj.name.trim() : "";
+      if (!boneName) continue;
+      const track: BbBoneAnimationTrack = { rotation: [], position: [], scale: [] };
+      const kfs = Array.isArray(boneObj.keyframes) ? boneObj.keyframes : [];
+      for (const kfRaw of kfs) {
+        if (!kfRaw || typeof kfRaw !== "object" || Array.isArray(kfRaw)) continue;
+        const kf = kfRaw as Record<string, unknown>;
+        const channel = typeof kf.channel === "string" ? kf.channel.trim().toLowerCase() : "";
+        const time = clamp(Number(kf.time ?? 0), 0, 600);
+        const dp = Array.isArray(kf.data_points) && kf.data_points[0] && typeof kf.data_points[0] === "object"
+          ? (kf.data_points[0] as Record<string, unknown>)
+          : null;
+        if (!dp) continue;
+        const entry: BbAnimationKeyframe = {
+          time,
+          value: [
+            clamp(Number(dp.x ?? 0), -720, 720),
+            clamp(Number(dp.y ?? 0), -720, 720),
+            clamp(Number(dp.z ?? 0), -720, 720),
+          ],
+        };
+        if (channel === "rotation") track.rotation.push(entry);
+        else if (channel === "position") track.position.push(entry);
+        else if (channel === "scale") track.scale.push(entry);
+      }
+      track.rotation.sort((a, b) => a.time - b.time);
+      track.position.sort((a, b) => a.time - b.time);
+      track.scale.sort((a, b) => a.time - b.time);
+      bones[boneName] = track;
+    }
+    clips.push({ name, loop, lengthSec, bones });
+  }
+  return clips;
+}
+
+  const animations = parseBbAnimations(obj.animations);
+
   return {
     name,
     resW,
@@ -331,5 +384,6 @@ export function parseBbModel(input: unknown, kindHint?: string | null): ParsedBb
     textureDataUrl: extractEmbeddedTexture(obj.textures),
     groups,
     cubeCount: allCubes.length,
+    ...(animations.length > 0 ? { animations } : {}),
   };
 }

@@ -251,6 +251,136 @@ class MapleBridgeClientTest {
         assertNull(MapleBridgeClient.getCachedAsset(modelUrl));
     }
 
+    @Test
+    void socialHydrationHeartbeatEventsDmSendAndFailClosedWork() throws Exception {
+        String bridgeSecret = "test-bridge-secret-social";
+        AtomicBoolean offlineHeartbeatSeen = new AtomicBoolean(false);
+        AtomicInteger eventsCallCount = new AtomicInteger(0);
+        AtomicBoolean return429OnSecondEvent = new AtomicBoolean(false);
+        java.util.List<String> heartbeats = Collections.synchronizedList(new java.util.ArrayList<>());
+
+        assertEquals("play.mapleclient.net:25565", MapleSocialClient.normalizeServerAddress("  Play.MapleClient.NET:25565 "));
+        assertNull(MapleSocialClient.normalizeServerAddress("https://play.mapleclient.net"));
+        assertNull(MapleSocialClient.normalizeServerAddress("bad:0"));
+        assertNull(MapleSocialClient.normalizeServerAddress("bad host!"));
+        assertEquals("hello", MapleSocialClient.sanitizeAndValidateDmBody("  hello\0".replace("\0", "") + " "));
+        assertNull(MapleSocialClient.sanitizeAndValidateDmBody("hi\0there"));
+        assertNull(MapleSocialClient.sanitizeAndValidateDmBody("   "));
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> sendJson(exchange, 200, "{"
+            + "\"signedIn\":true,"
+            + "\"accountId\":\"acct-social\","
+            + "\"username\":\"Alice\","
+            + "\"minecraftUuid\":\"" + SELF_ID + "\","
+            + "\"verifiedPlayer\":true,"
+            + "\"maplePlus\":false,"
+            + "\"badge\":\"none\","
+            + "\"badges\":[],"
+            + "\"cosmetics\":[],"
+            + "\"verifiedUuids\":[\"" + SELF_ID + "\"]"
+            + "}"));
+        server.createContext("/v1/server", exchange -> sendJson(exchange, 200, "{\"ok\":true}"));
+        server.createContext("/v1/social/friends/requests", exchange ->
+            sendJson(exchange, 200, "{\"incoming\":[],\"outgoing\":[]}"));
+        server.createContext("/v1/social/friends", exchange -> sendJson(exchange, 200, "{"
+            + "\"friends\":[{\"friendshipId\":\"fr_1\",\"sinceIso\":\"2026-12-13T10:00:00Z\","
+            + "\"player\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"username\":\"BuddyA\",\"mapleVerified\":true,\"rank\":\"partner\",\"maplePlusActive\":false},"
+            + "\"presence\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"status\":\"online\",\"clientSurface\":\"mod\",\"serverAddress\":\"mc.mapleclient.net\",\"hidden\":false}}],"
+            + "\"count\":1"
+            + "}"));
+        server.createContext("/v1/social/blocks", exchange ->
+            sendJson(exchange, 200, "{\"blocks\":[],\"count\":0}"));
+        server.createContext("/v1/social/privacy", exchange ->
+            sendJson(exchange, 200, "{\"settings\":{\"minecraftUuid\":\"0123456789abcdef0123456789abcdef\",\"friendRequestsPolicy\":\"everyone\",\"presencePolicy\":\"friends\",\"dmPolicy\":\"friends\"}}"));
+        server.createContext("/v1/social/conversations/dm_1/messages", exchange -> {
+            if ("POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                assertTrue(body.contains("\"clientNonce\""));
+                sendJson(exchange, 201, "{"
+                    + "\"ok\":true,\"deduplicated\":false,"
+                    + "\"message\":{\"id\":\"msg_2\",\"conversationId\":\"dm_1\",\"senderUuid\":\"0123456789abcdef0123456789abcdef\",\"recipientUuid\":\"aaaaaaaa000011112222333344445555\",\"body\":\"gg!\",\"clientNonce\":\"nonce-test-1\",\"createdAtIso\":\"2026-12-13T12:05:00Z\"}"
+                    + "}");
+            } else {
+                sendJson(exchange, 200, "{"
+                    + "\"ok\":true,\"conversationId\":\"dm_1\","
+                    + "\"messages\":[{\"id\":\"msg_1\",\"conversationId\":\"dm_1\",\"senderUuid\":\"aaaaaaaa000011112222333344445555\",\"recipientUuid\":\"0123456789abcdef0123456789abcdef\",\"body\":\"hey\",\"createdAtIso\":\"2026-12-13T12:00:00Z\"}],"
+                    + "\"hasMore\":false,\"prevCursor\":null,\"nextCursor\":null"
+                    + "}");
+            }
+        });
+        server.createContext("/v1/social/conversations/dm_1/read", exchange ->
+            sendJson(exchange, 200, "{\"ok\":true,\"conversationId\":\"dm_1\",\"unreadCount\":0}"));
+        server.createContext("/v1/social/conversations", exchange -> sendJson(exchange, 200, "{"
+            + "\"conversations\":[{\"id\":\"dm_1\",\"peerUuid\":\"aaaaaaaa000011112222333344445555\","
+            + "\"peer\":{\"minecraftUuid\":\"aaaaaaaa000011112222333344445555\",\"username\":\"BuddyA\",\"mapleVerified\":true},"
+            + "\"peerPresence\":{\"minecraftUuid\":\"aaaaaaaa000011112222333344445555\",\"status\":\"online\",\"clientSurface\":\"mod\",\"serverAddress\":\"mc.mapleclient.net\",\"hidden\":false},"
+            + "\"lastMessageId\":\"msg_1\",\"lastMessagePreview\":\"hey\",\"lastMessageAtIso\":\"2026-12-13T12:00:00Z\",\"unreadCount\":1,\"canSendDirectMessage\":true}]"
+            + "}"));
+        server.createContext("/v1/social/presence/heartbeat", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            heartbeats.add(body);
+            if (body.contains("\"status\":\"offline\"")) {
+                offlineHeartbeatSeen.set(true);
+            }
+            sendJson(exchange, 200, "{\"ok\":true,\"presence\":{\"minecraftUuid\":\"0123456789abcdef0123456789abcdef\",\"status\":\"online\",\"clientSurface\":\"mod\",\"hidden\":false}}");
+        });
+        server.createContext("/v1/social/events", exchange -> {
+            int n = eventsCallCount.incrementAndGet();
+            if (n == 1) {
+                sendJson(exchange, 200, "{"
+                    + "\"ok\":true,\"afterIso\":null,\"cursorIso\":\"2026-12-13T12:06:00Z\",\"serverTimeIso\":\"2026-12-13T12:06:00Z\",\"hasMore\":false,"
+                    + "\"events\":[{\"type\":\"presence_update\",\"occurredAtIso\":\"2026-12-13T12:05:30Z\","
+                    + "\"presence\":{\"minecraftUuid\":\"aaaaaaaa000011112222333344445555\",\"status\":\"away\",\"clientSurface\":\"launcher\",\"serverAddress\":null,\"hidden\":false}}]"
+                    + "}");
+            } else if (return429OnSecondEvent.get()) {
+                sendJson(exchange, 429, "{\"error\":\"Too many requests\",\"code\":\"RATE_LIMITED\",\"status\":429,\"retryAfterSeconds\":7}");
+            } else {
+                sendJson(exchange, 200, "{\"ok\":true,\"cursorIso\":\"2026-12-13T12:06:05Z\",\"serverTimeIso\":\"2026-12-13T12:06:05Z\",\"hasMore\":false,\"events\":[]}");
+            }
+        });
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), bridgeSecret);
+        awaitCondition(3000, () -> MapleSocialClient.isSignedIn() && !MapleSocialClient.friends().isEmpty());
+        assertEquals(1, SocialData.friends().size());
+        assertEquals("BuddyA", SocialData.friends().get(0).name());
+        assertEquals(dev.mapleclient.core.social.FriendEntry.Presence.IN_GAME, SocialData.friends().get(0).presence());
+        assertEquals("mc.mapleclient.net", SocialData.friends().get(0).detail());
+
+        // Active chat screen accelerates polling to 4s (3-5s contract) vs 20s background (15-30s contract)
+        assertEquals(MapleSocialClient.EVENTS_BACKGROUND_INTERVAL_MS, MapleSocialClient.currentEventsIntervalMs());
+        MapleSocialClient.setSocialScreenState(true, "dm_1");
+        assertEquals(MapleSocialClient.EVENTS_ACTIVE_CHAT_INTERVAL_MS, MapleSocialClient.currentEventsIntervalMs());
+
+        // Server change triggers immediate heartbeat carrying normalized serverAddress
+        MapleBridgeClient.reportServer("Play.TestServer.NET:25565");
+        awaitCondition(3000, () -> heartbeats.stream().anyMatch(h -> h.contains("play.testserver.net:25565")));
+
+        // Load messages + send DM with explicit clientNonce
+        var loaded = MapleSocialClient.loadMessagesAsync("dm_1", null, null, 50).get();
+        assertTrue(loaded.ok());
+        assertEquals(1, loaded.data().messages().size());
+        var sent = MapleSocialClient.sendMessageAsync("dm_1", "gg!", "nonce-test-1").get();
+        assertTrue(sent.ok());
+        assertEquals("msg_2", sent.data().id());
+
+        // Event polling applies presence_update and handles 429 rate-limit backoff
+        awaitCondition(5000, () -> eventsCallCount.get() >= 1
+            && "away".equals(MapleSocialClient.friends().get(0).presence().status()));
+        return429OnSecondEvent.set(true);
+        var rateLimited = MapleSocialClient.pollEventsOnce();
+        assertFalse(rateLimited.ok());
+        assertEquals(429, rateLimited.error().status());
+
+        // Shutdown sends best-effort offline heartbeat and clears all in-memory social state fail-closed
+        MapleBridgeClient.shutdownOnExit();
+        assertTrue(offlineHeartbeatSeen.get(), "shutdownOnExit must dispatch best-effort offline heartbeat");
+        assertFalse(MapleSocialClient.isSignedIn());
+        assertTrue(MapleSocialClient.friends().isEmpty());
+        assertTrue(SocialData.friends().isEmpty());
+    }
+
     private static String sha256Hex(byte[] bytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
         StringBuilder sb = new StringBuilder(digest.length * 2);

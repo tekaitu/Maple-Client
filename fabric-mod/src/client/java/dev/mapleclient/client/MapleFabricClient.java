@@ -27,6 +27,8 @@ public final class MapleFabricClient implements ClientModInitializer {
         final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Maple Client");
         dev.mapleclient.core.log.CoreLog.setSink((message, error) -> coreLog.warn(message, error));
         dev.mapleclient.client.bridge.MapleBridgeClient.startFromEnv();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
+            .register(client -> dev.mapleclient.client.bridge.MapleBridgeClient.shutdownOnExit());
         dev.mapleclient.client.cosmetics.MapleCosmeticManager.initialize(Minecraft.getInstance().gameDirectory.toPath());
         ModRegistry.bind(dev.mapleclient.client.mod.ClientModContext.INSTANCE);
         ModRegistry.register(new dev.mapleclient.core.hud.FpsMod());

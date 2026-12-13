@@ -5,6 +5,7 @@ import type {
   FriendRequestsPolicy,
   PresencePolicy,
   SocialPlayerCard,
+  SocialPresence,
   SocialReportCategory,
 } from "../api/types";
 import { Button } from "../components/Button";
@@ -14,7 +15,11 @@ import { MapleIdentityTag } from "../components/MapleIdentityTag";
 import type { PageId } from "../components/Navigation";
 import { SkinHead } from "../components/SkinHead";
 import { Banner } from "../components/ui";
-import { normalizeUuidHex, summarizePresence } from "../core/social";
+import {
+  normalizeUuidHex,
+  resolveSocialPlayerPresentation,
+  summarizePresence,
+} from "../core/social";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import type { MapleSocialState } from "../hooks/useMapleSocial";
 
@@ -43,14 +48,43 @@ function formatShortTime(iso: string | null | undefined): string {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function formatShortDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "";
+  return new Date(ms).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+}
+
 function presenceToneClass(status: string | undefined, hidden?: boolean): string {
-  if (hidden || status === "offline") return "is-offline";
+  if (hidden || status === "offline" || !status) return "is-offline";
   if (status === "away") return "is-away";
   return "is-online";
 }
 
+function presenceStateLabel(status: string | undefined, hidden?: boolean): "Online" | "Away" | "Offline" {
+  if (hidden || status === "offline" || !status) return "Offline";
+  if (status === "away") return "Away";
+  return "Online";
+}
+
 function insideDesktopRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+function fallbackCard(uuid: string, username?: string | null): SocialPlayerCard {
+  return {
+    minecraftUuid: uuid,
+    username: username?.trim() || uuid,
+    skinUrl: null,
+    skinVariant: null,
+    mapleVerified: true,
+    rank: null,
+    primaryRole: null,
+    mapleIcon: null,
+    maplePlusActive: false,
+    equippedBadgeId: null,
+    equippedBadge: null,
+  };
 }
 
 export function SocialPage({
@@ -86,7 +120,9 @@ export function SocialPage({
     return [...social.friends].sort((a, b) => {
       const diff = rank(a.presence.status, a.presence.hidden) - rank(b.presence.status, b.presence.hidden);
       if (diff !== 0) return diff;
-      return a.player.username.localeCompare(b.player.username);
+      return (a.player.username ?? a.player.minecraftUuid).localeCompare(
+        b.player.username ?? b.player.minecraftUuid,
+      );
     });
   }, [social.friends]);
 
@@ -101,7 +137,10 @@ export function SocialPage({
   );
 
   useEffect(() => {
-    threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const node = threadEndRef.current;
+    if (node && typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
   }, [activeMessages.length, activeConversation?.id]);
 
   // Auto-select first conversation on initial entry if none is selected.
@@ -114,12 +153,28 @@ export function SocialPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn, social.conversations.length]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (reportTarget) {
+        setReportTarget(null);
+      } else if (social.inspectedProfile) {
+        social.closePlayerProfile();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [reportTarget, social]);
+
   const incomingCount = social.incomingRequests.length;
   const outgoingCount = social.outgoingRequests.length;
   const totalRequests = incomingCount + outgoingCount;
 
   const relationshipLookup = useMemo(() => {
     const friendUuids = new Set(social.friends.map((f) => normalizeUuidHex(f.player.minecraftUuid)));
+    const friendByUuid = new Map(
+      social.friends.map((f) => [normalizeUuidHex(f.player.minecraftUuid), f]),
+    );
     const incomingMap = new Map(
       social.incomingRequests.map((r) => [normalizeUuidHex(r.senderUuid), r.id]),
     );
@@ -127,8 +182,16 @@ export function SocialPage({
       social.outgoingRequests.map((r) => [normalizeUuidHex(r.recipientUuid), r.id]),
     );
     const blockedUuids = new Set(social.blocks.map((b) => normalizeUuidHex(b.blockedUuid)));
-    return { friendUuids, incomingMap, outgoingMap, blockedUuids };
+    return { friendUuids, friendByUuid, incomingMap, outgoingMap, blockedUuids };
   }, [social.friends, social.incomingRequests, social.outgoingRequests, social.blocks]);
+
+  const otherConversations = useMemo(
+    () =>
+      social.conversations.filter(
+        (c) => !relationshipLookup.friendUuids.has(normalizeUuidHex(c.peerUuid)),
+      ),
+    [social.conversations, relationshipLookup.friendUuids],
+  );
 
   const convUnreadByPeer = useMemo(() => {
     const map = new Map<string, number>();
@@ -137,6 +200,11 @@ export function SocialPage({
     }
     return map;
   }, [social.conversations]);
+
+  const presenceFor = (uuid: string, direct?: SocialPresence | null): SocialPresence | null => {
+    const hex = normalizeUuidHex(uuid);
+    return (hex ? social.presenceByUuid[hex] : undefined) ?? direct ?? null;
+  };
 
   if (!signedIn) {
     return (
@@ -180,7 +248,7 @@ export function SocialPage({
 
   const handleSend = async (e?: FormEvent) => {
     if (e) e.preventDefault();
-    if (!activeConversation || !composer.trim()) return;
+    if (!activeConversation || !composer.trim() || !social.isOnline) return;
     const text = composer;
     const ok = await social.sendMessage(activeConversation.id, text);
     if (ok) {
@@ -199,7 +267,7 @@ export function SocialPage({
   const handleQuickAdd = async (e: FormEvent) => {
     e.preventDefault();
     const target = quickUsername.trim();
-    if (!target) return;
+    if (!target || !social.isOnline) return;
     const ok = await social.sendFriendRequest({ targetUsername: target });
     if (ok) {
       setQuickUsername("");
@@ -230,30 +298,69 @@ export function SocialPage({
     }
   };
 
-  const renderPlayerName = (player: SocialPlayerCard) => (
-    <MapleIdentityTag
-      username={player.username}
-      snapshot={{
-        signedIn: true,
-        role: player.rank,
-        primaryRole: player.primaryRole,
-        mapleIcon: player.mapleIcon,
-        equippedBadgeId: player.equippedBadgeId,
-        badges: player.equippedBadge ? [player.equippedBadge] : [],
-        badgeDetails: player.equippedBadge ? [player.equippedBadge] : [],
-        entitlement: {
-          maplePlus: player.maplePlusActive,
-          tier: player.maplePlusActive ? "maple_plus" : "free",
-          expiresAt: null,
-          badge: player.maplePlusActive ? "maple_plus" : "none",
-        },
-      }}
-    />
-  );
+  const renderPlayerName = (
+    player: SocialPlayerCard | null | undefined,
+    fallbackName = "Maple Player",
+    showRoleLabel = true,
+  ) => {
+    const info = resolveSocialPlayerPresentation(player, fallbackName);
+    return (
+      <span className="social-player-identity">
+        <MapleIdentityTag name={info.displayName} rank={info.rank} badge={info.badge} />
+        {showRoleLabel && info.primaryRoleLabel && (
+          <span
+            className="social-role-label"
+            style={
+              info.primaryRoleColor
+                ? {
+                    color: info.primaryRoleColor,
+                    borderColor: `${info.primaryRoleColor}44`,
+                    backgroundColor: `${info.primaryRoleColor}14`,
+                  }
+                : undefined
+            }
+          >
+            {info.primaryRoleLabel}
+          </span>
+        )}
+      </span>
+    );
+  };
+
+  const activePeerName =
+    activeConversation?.peer?.username?.trim() || activeConversation?.peerUuid || "Player";
+  const activePeerPresence = activeConversation
+    ? presenceFor(activeConversation.peerUuid, activeConversation.peerPresence)
+    : null;
+
+  const inspected = social.inspectedProfile;
+  const inspectedUuid = inspected ? normalizeUuidHex(inspected.player.minecraftUuid) : "";
+  const inspectedPresence = inspected
+    ? presenceFor(inspectedUuid, inspected.presence)
+    : null;
+  const inspectedFriend = inspectedUuid ? relationshipLookup.friendByUuid.get(inspectedUuid) : undefined;
+  const inspectedIncomingId = inspectedUuid ? relationshipLookup.incomingMap.get(inspectedUuid) : undefined;
+  const inspectedOutgoingId = inspectedUuid ? relationshipLookup.outgoingMap.get(inspectedUuid) : undefined;
+  const inspectedBlocked = inspectedUuid ? relationshipLookup.blockedUuids.has(inspectedUuid) : false;
+
+  const relStatus = inspected?.relationship?.status;
+  const profileIsFriend = relStatus === "friends" || Boolean(inspectedFriend);
+  const profileIsSelf = relStatus === "self" || (Boolean(selfUuid) && inspectedUuid === selfUuid);
+  const profileBlockedByYou = relStatus === "blocked_by_you" || inspectedBlocked;
+  const profileBlockedByThem = relStatus === "blocked_by_them";
+  const profileIncomingId =
+    relStatus === "incoming_request"
+      ? inspected?.relationship?.requestId ?? inspectedIncomingId ?? null
+      : inspectedIncomingId ?? null;
+  const profileOutgoingId =
+    relStatus === "outgoing_request"
+      ? inspected?.relationship?.requestId ?? inspectedOutgoingId ?? null
+      : inspectedOutgoingId ?? null;
+  const profileName = inspected?.player.username?.trim() || inspectedUuid || "Maple Player";
 
   return (
     <div className="page social-page">
-      <header className="page-head social-head">
+      <header className="page-head page-head-row social-head">
         <div>
           <span className="section-kicker">MAPLE SOCIAL</span>
           <h1>Friends &amp; Chat</h1>
@@ -268,12 +375,16 @@ export function SocialPage({
           <div className="seg" role="group" aria-label="My online presence">
             <button
               type="button"
+              className={social.manualStatus === "online" ? "seg-on" : ""}
+              aria-pressed={social.manualStatus === "online"}
               onClick={() => void social.setManualPresence("online")}
             >
               Online
             </button>
             <button
               type="button"
+              className={social.manualStatus === "away" ? "seg-on" : ""}
+              aria-pressed={social.manualStatus === "away"}
               onClick={() => void social.setManualPresence("away")}
             >
               Away
@@ -292,20 +403,36 @@ export function SocialPage({
         </div>
       </header>
 
+      {!social.isOnline && (
+        <Banner tone="warn" title="You are offline">
+          Connection unavailable. Friends, live presence, and direct messages will resume automatically when your network reconnects.
+        </Banner>
+      )}
+
       {social.error && (
         <Banner tone="bad" title="Social action could not be completed">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <div className="social-banner-row">
             <span>{social.error}</span>
-            <Button type="button" size="sm" variant="ghost" onClick={social.clearError}>
-              Dismiss
-            </Button>
+            <div className="row">
+              <Button type="button" size="sm" variant="secondary" onClick={() => void social.refreshAll()}>
+                Retry
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={social.clearError}>
+                Dismiss
+              </Button>
+            </div>
           </div>
         </Banner>
       )}
 
       {feedback && (
         <Banner tone={feedback.tone} title="Social update">
-          {feedback.text}
+          <div className="social-banner-row">
+            <span>{feedback.text}</span>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setFeedback(null)}>
+              Dismiss
+            </Button>
+          </div>
         </Banner>
       )}
 
@@ -344,12 +471,21 @@ export function SocialPage({
                   value={quickUsername}
                   onChange={(e) => setQuickUsername(e.target.value)}
                 />
-                <Button type="submit" size="sm" variant="secondary" disabled={social.busy || !quickUsername.trim()}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={social.busy || !social.isOnline || !quickUsername.trim()}
+                >
                   Add
                 </Button>
               </form>
 
-              {sortedFriends.length === 0 ? (
+              {social.loading && sortedFriends.length === 0 ? (
+                <div className="social-pane-empty">
+                  <p className="muted small">Loading friends…</p>
+                </div>
+              ) : sortedFriends.length === 0 ? (
                 <div className="social-pane-empty">
                   <p className="muted small">
                     No Maple friends yet. Switch to <strong>Find</strong> or enter an IGN above to send a friend request.
@@ -361,6 +497,9 @@ export function SocialPage({
                     const uuid = normalizeUuidHex(entry.player.minecraftUuid);
                     const isSelected = activeConversation?.peerUuid === uuid;
                     const unread = convUnreadByPeer.get(uuid) ?? 0;
+                    const presence = presenceFor(uuid, entry.presence);
+                    const tone = presenceToneClass(presence?.status, presence?.hidden);
+                    const playerLabel = entry.player.username ?? uuid;
                     return (
                       <li
                         key={entry.friendshipId}
@@ -374,17 +513,17 @@ export function SocialPage({
                           <span className="social-avatar-wrap">
                             <SkinHead uuid={uuid} name={entry.player.username} size={36} />
                             <span
-                              className={`social-presence-dot ${presenceToneClass(entry.presence.status, entry.presence.hidden)}`}
+                              className={`social-presence-dot ${tone}`}
                               aria-hidden="true"
                             />
                           </span>
                           <span className="social-friend-copy">
                             <span className="social-friend-name">{renderPlayerName(entry.player)}</span>
-                            <small className="social-friend-presence">
+                            <small className={`social-friend-presence ${tone}`}>
                               {summarizePresence(
-                                entry.presence.status,
-                                entry.presence.serverAddress,
-                                entry.presence.hidden,
+                                presence?.status,
+                                presence?.serverAddress,
+                                presence?.hidden,
                               )}
                             </small>
                           </span>
@@ -399,7 +538,16 @@ export function SocialPage({
                             type="button"
                             size="sm"
                             variant="ghost"
-                            aria-label={`Remove ${entry.player.username}`}
+                            aria-label={`View ${playerLabel} profile`}
+                            onClick={() => void social.inspectPlayerProfile(entry.player, presence)}
+                          >
+                            Profile
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Remove ${playerLabel}`}
                             onClick={() => void social.removeFriend(uuid)}
                           >
                             Remove
@@ -409,6 +557,60 @@ export function SocialPage({
                     );
                   })}
                 </ul>
+              )}
+
+              {otherConversations.length > 0 && (
+                <>
+                  <h3 className="social-subhead">Other conversations ({otherConversations.length})</h3>
+                  <ul className="social-friend-list">
+                    {otherConversations.map((conv) => {
+                      const uuid = normalizeUuidHex(conv.peerUuid);
+                      const isSelected = activeConversation?.id === conv.id;
+                      const peerCard = conv.peer ?? fallbackCard(uuid, conv.peerUuid);
+                      const presence = presenceFor(uuid, conv.peerPresence);
+                      const tone = presenceToneClass(presence?.status, presence?.hidden);
+                      return (
+                        <li
+                          key={conv.id}
+                          className={`social-friend-row ${isSelected ? "is-active" : ""}`.trim()}
+                        >
+                          <button
+                            type="button"
+                            className="social-friend-main"
+                            onClick={() => void social.openConversation({ peerUuid: uuid })}
+                          >
+                            <span className="social-avatar-wrap">
+                              <SkinHead uuid={uuid} name={peerCard.username} size={34} />
+                              <span className={`social-presence-dot ${tone}`} aria-hidden="true" />
+                            </span>
+                            <span className="social-friend-copy">
+                              <span className="social-friend-name">{renderPlayerName(peerCard, uuid)}</span>
+                              <small className="social-friend-presence">
+                                {conv.lastMessagePreview || "Direct message"}
+                              </small>
+                            </span>
+                            {conv.unreadCount > 0 && (
+                              <span className="social-unread-badge" aria-label={`${conv.unreadCount} unread messages`}>
+                                {conv.unreadCount > 99 ? "99+" : conv.unreadCount}
+                              </span>
+                            )}
+                          </button>
+                          <div className="social-row-actions">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`View ${peerCard.username ?? uuid} profile`}
+                              onClick={() => void social.inspectPlayerProfile(peerCard, presence)}
+                            >
+                              Profile
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
             </div>
           )}
@@ -420,37 +622,48 @@ export function SocialPage({
                 <p className="muted small">No incoming friend requests.</p>
               ) : (
                 <ul className="social-friend-list">
-                  {social.incomingRequests.map((req) => (
-                    <li key={req.id} className="social-friend-row">
-                      <div className="social-friend-main social-friend-static">
-                        <SkinHead uuid={req.player.minecraftUuid} name={req.player.username} size={34} />
-                        <div className="social-friend-copy">
-                          <span className="social-friend-name">{renderPlayerName(req.player)}</span>
-                          <small className="social-friend-presence">Wants to be friends</small>
+                  {social.incomingRequests.map((req) => {
+                    const card = req.player ?? fallbackCard(req.senderUuid, req.senderUuid);
+                    return (
+                      <li key={req.id} className="social-friend-row">
+                        <button
+                          type="button"
+                          className="social-friend-main"
+                          onClick={() => void social.inspectPlayerProfile(card)}
+                        >
+                          <SkinHead
+                            uuid={req.player?.minecraftUuid ?? req.senderUuid}
+                            name={req.player?.username ?? req.senderUuid}
+                            size={34}
+                          />
+                          <span className="social-friend-copy">
+                            <span className="social-friend-name">{renderPlayerName(req.player, req.senderUuid)}</span>
+                            <small className="social-friend-presence">Wants to be friends</small>
+                          </span>
+                        </button>
+                        <div className="social-row-actions">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            disabled={social.busy}
+                            onClick={() => void social.acceptFriendRequest(req.id)}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={social.busy}
+                            onClick={() => void social.rejectFriendRequest(req.id)}
+                          >
+                            Decline
+                          </Button>
                         </div>
-                      </div>
-                      <div className="social-row-actions">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="primary"
-                          disabled={social.busy}
-                          onClick={() => void social.acceptFriendRequest(req.id)}
-                        >
-                          Accept
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={social.busy}
-                          onClick={() => void social.rejectFriendRequest(req.id)}
-                        >
-                          Decline
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
@@ -459,28 +672,39 @@ export function SocialPage({
                 <p className="muted small">No outgoing friend requests.</p>
               ) : (
                 <ul className="social-friend-list">
-                  {social.outgoingRequests.map((req) => (
-                    <li key={req.id} className="social-friend-row">
-                      <div className="social-friend-main social-friend-static">
-                        <SkinHead uuid={req.player.minecraftUuid} name={req.player.username} size={34} />
-                        <div className="social-friend-copy">
-                          <span className="social-friend-name">{renderPlayerName(req.player)}</span>
-                          <small className="social-friend-presence">Pending response</small>
-                        </div>
-                      </div>
-                      <div className="social-row-actions">
-                        <Button
+                  {social.outgoingRequests.map((req) => {
+                    const card = req.player ?? fallbackCard(req.recipientUuid, req.recipientUuid);
+                    return (
+                      <li key={req.id} className="social-friend-row">
+                        <button
                           type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={social.busy}
-                          onClick={() => void social.cancelFriendRequest(req.id)}
+                          className="social-friend-main"
+                          onClick={() => void social.inspectPlayerProfile(card)}
                         >
-                          Cancel
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
+                          <SkinHead
+                            uuid={req.player?.minecraftUuid ?? req.recipientUuid}
+                            name={req.player?.username ?? req.recipientUuid}
+                            size={34}
+                          />
+                          <span className="social-friend-copy">
+                            <span className="social-friend-name">{renderPlayerName(req.player, req.recipientUuid)}</span>
+                            <small className="social-friend-presence">Pending response</small>
+                          </span>
+                        </button>
+                        <div className="social-row-actions">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={social.busy}
+                            onClick={() => void social.cancelFriendRequest(req.id)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -490,13 +714,13 @@ export function SocialPage({
             <div className="social-list-wrap">
               <form className="social-quick-add" onSubmit={handleSearch} role="search">
                 <input
-                  type="text"
+                  type="search"
                   placeholder="Search Maple players…"
                   aria-label="Search Maple players"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
-                <Button type="submit" size="sm" variant="primary" loading={social.searching}>
+                <Button type="submit" size="sm" variant="primary" loading={social.searching} disabled={!social.isOnline}>
                   Search
                 </Button>
               </form>
@@ -517,26 +741,49 @@ export function SocialPage({
                     const incomingReqId = relationshipLookup.incomingMap.get(uuid);
                     const outgoingReqId = relationshipLookup.outgoingMap.get(uuid);
                     const isBlocked = relationshipLookup.blockedUuids.has(uuid);
+                    const presence = presenceFor(uuid);
+                    const tone = presenceToneClass(presence?.status, presence?.hidden);
+                    const relLabel = isFriend
+                      ? "Friend"
+                      : isBlocked
+                        ? "Blocked"
+                        : outgoingReqId
+                          ? "Request sent"
+                          : incomingReqId
+                            ? "Incoming request"
+                            : "Maple player";
+                    const presLabel = presence
+                      ? summarizePresence(presence.status, presence.serverAddress, presence.hidden)
+                      : "Offline";
+
                     return (
                       <li key={uuid} className="social-friend-row">
-                        <div className="social-friend-main social-friend-static">
-                          <SkinHead uuid={uuid} name={p.username} size={34} />
-                          <div className="social-friend-copy">
+                        <button
+                          type="button"
+                          className="social-friend-main"
+                          onClick={() => void social.inspectPlayerProfile(p, presence)}
+                        >
+                          <span className="social-avatar-wrap">
+                            <SkinHead uuid={uuid} name={p.username} size={34} />
+                            <span className={`social-presence-dot ${tone}`} aria-hidden="true" />
+                          </span>
+                          <span className="social-friend-copy">
                             <span className="social-friend-name">{renderPlayerName(p)}</span>
-                            <small className="social-friend-presence">
-                              {isFriend
-                                ? "Friend"
-                                : isBlocked
-                                  ? "Blocked"
-                                  : outgoingReqId
-                                    ? "Request sent"
-                                    : incomingReqId
-                                      ? "Incoming request"
-                                      : "Maple player"}
+                            <small className={`social-friend-presence ${tone}`}>
+                              {presLabel} · {relLabel}
                             </small>
-                          </div>
-                        </div>
+                          </span>
+                        </button>
                         <div className="social-row-actions">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`View ${p.username ?? uuid} profile`}
+                            onClick={() => void social.inspectPlayerProfile(p, presence)}
+                          >
+                            Profile
+                          </Button>
                           {isFriend ? (
                             <Button
                               type="button"
@@ -592,30 +839,37 @@ export function SocialPage({
                 <p className="muted small">You have not blocked any players.</p>
               ) : (
                 <ul className="social-friend-list">
-                  {social.blocks.map((b) => (
-                    <li key={b.blockedUuid} className="social-friend-row">
-                      <div className="social-friend-main social-friend-static">
-                        <SkinHead uuid={b.blockedUuid} name={b.player?.username ?? b.blockedUuid} size={34} />
-                        <div className="social-friend-copy">
-                          <span className="social-friend-name">
-                            {b.player ? renderPlayerName(b.player) : b.blockedUuid}
-                          </span>
-                          <small className="social-friend-presence">Blocked player</small>
-                        </div>
-                      </div>
-                      <div className="social-row-actions">
-                        <Button
+                  {social.blocks.map((b) => {
+                    const card = b.player ?? fallbackCard(b.blockedUuid, b.blockedUuid);
+                    return (
+                      <li key={b.blockedUuid} className="social-friend-row">
+                        <button
                           type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={social.busy}
-                          onClick={() => void social.unblockPlayer(b.blockedUuid)}
+                          className="social-friend-main"
+                          onClick={() => void social.inspectPlayerProfile(card)}
                         >
-                          Unblock
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
+                          <SkinHead uuid={b.blockedUuid} name={b.player?.username ?? b.blockedUuid} size={34} />
+                          <span className="social-friend-copy">
+                            <span className="social-friend-name">
+                              {b.player ? renderPlayerName(b.player) : b.blockedUuid}
+                            </span>
+                            <small className="social-friend-presence">Blocked player</small>
+                          </span>
+                        </button>
+                        <div className="social-row-actions">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={social.busy}
+                            onClick={() => void social.unblockPlayer(b.blockedUuid)}
+                          >
+                            Unblock
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -700,24 +954,31 @@ export function SocialPage({
                   <span className="social-avatar-wrap">
                     <SkinHead
                       uuid={activeConversation.peerUuid}
-                      name={activeConversation.peer.username}
+                      name={activePeerName}
                       size={38}
                     />
                     <span
                       className={`social-presence-dot ${presenceToneClass(
-                        activeConversation.peerPresence.status,
-                        activeConversation.peerPresence.hidden,
+                        activePeerPresence?.status,
+                        activePeerPresence?.hidden,
                       )}`}
                       aria-hidden="true"
                     />
                   </span>
                   <div>
-                    <div className="social-chat-peer-name">{renderPlayerName(activeConversation.peer)}</div>
-                    <small className="social-friend-presence">
+                    <div className="social-chat-peer-name">
+                      {renderPlayerName(activeConversation.peer, activePeerName)}
+                    </div>
+                    <small
+                      className={`social-friend-presence ${presenceToneClass(
+                        activePeerPresence?.status,
+                        activePeerPresence?.hidden,
+                      )}`}
+                    >
                       {summarizePresence(
-                        activeConversation.peerPresence.status,
-                        activeConversation.peerPresence.serverAddress,
-                        activeConversation.peerPresence.hidden,
+                        activePeerPresence?.status,
+                        activePeerPresence?.serverAddress,
+                        activePeerPresence?.hidden,
                       )}
                     </small>
                   </div>
@@ -728,9 +989,22 @@ export function SocialPage({
                     size="sm"
                     variant="ghost"
                     onClick={() =>
+                      void social.inspectPlayerProfile(
+                        activeConversation.peer ?? fallbackCard(activeConversation.peerUuid, activePeerName),
+                        activePeerPresence,
+                      )
+                    }
+                  >
+                    Profile
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
                       setReportTarget({
                         uuid: activeConversation.peerUuid,
-                        username: activeConversation.peer.username,
+                        username: activePeerName,
                         conversationId: activeConversation.id,
                       })
                     }
@@ -749,7 +1023,7 @@ export function SocialPage({
                 </div>
               </header>
 
-              <div className="social-message-list" role="log" aria-label={`Messages with ${activeConversation.peer.username}`}>
+              <div className="social-message-list" role="log" aria-label={`Messages with ${activePeerName}`}>
                 {social.hasMoreByConversation[activeConversation.id] && (
                   <div className="social-load-older">
                     <Button
@@ -764,9 +1038,11 @@ export function SocialPage({
                   </div>
                 )}
 
-                {activeMessages.length === 0 ? (
+                {social.loadingMessages && activeMessages.length === 0 ? (
+                  <p className="muted small social-thread-empty">Loading conversation…</p>
+                ) : activeMessages.length === 0 ? (
                   <p className="muted small social-thread-empty">
-                    No messages yet. Say hello to {activeConversation.peer.username}!
+                    No messages yet. Say hello to {activePeerName}!
                   </p>
                 ) : (
                   activeMessages.map((msg) => {
@@ -777,7 +1053,7 @@ export function SocialPage({
                         className={`social-msg ${isSelf ? "is-self" : "is-peer"}`.trim()}
                       >
                         <div className="social-msg-meta">
-                          <strong>{isSelf ? "You" : activeConversation.peer.username}</strong>
+                          <strong>{isSelf ? "You" : activePeerName}</strong>
                           <span>{formatShortTime(msg.createdAtIso)}</span>
                           {!isSelf && (
                             <button
@@ -787,7 +1063,7 @@ export function SocialPage({
                               onClick={() =>
                                 setReportTarget({
                                   uuid: activeConversation.peerUuid,
-                                  username: activeConversation.peer.username,
+                                  username: activePeerName,
                                   conversationId: activeConversation.id,
                                   message: msg,
                                 })
@@ -802,6 +1078,13 @@ export function SocialPage({
                     );
                   })
                 )}
+
+                {activeConversation.lastReadAtIso && activeMessages.length > 0 && (
+                  <div className="social-read-receipt">
+                    Caught up · {formatShortTime(activeConversation.lastReadAtIso)}
+                  </div>
+                )}
+
                 <div ref={threadEndRef} />
               </div>
 
@@ -815,8 +1098,13 @@ export function SocialPage({
                     <textarea
                       rows={2}
                       maxLength={1000}
-                      placeholder={`Message ${activeConversation.peer.username}… (Enter to send)`}
-                      aria-label={`Message ${activeConversation.peer.username}`}
+                      disabled={!social.isOnline}
+                      placeholder={
+                        social.isOnline
+                          ? `Message ${activePeerName}… (Enter to send)`
+                          : "Reconnect to send direct messages…"
+                      }
+                      aria-label={`Message ${activePeerName}`}
                       value={composer}
                       onChange={(e) => setComposer(e.target.value)}
                       onKeyDown={handleComposerKeyDown}
@@ -827,7 +1115,7 @@ export function SocialPage({
                         type="submit"
                         size="sm"
                         variant="primary"
-                        disabled={!composer.trim() || Date.now() < social.rateLimitUntilMs}
+                        disabled={!composer.trim() || !social.isOnline || Date.now() < social.rateLimitUntilMs}
                       >
                         Send
                       </Button>
@@ -839,6 +1127,221 @@ export function SocialPage({
           )}
         </section>
       </div>
+
+      {inspected && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) social.closePlayerProfile();
+          }}
+        >
+          <div className="modal-card social-profile-dialog" role="dialog" aria-modal="true" aria-label="Player profile">
+            <div className="social-profile-head">
+              <span className="social-avatar-wrap">
+                <SkinHead uuid={inspectedUuid} name={profileName} size={56} />
+                <span
+                  className={`social-presence-dot ${presenceToneClass(
+                    inspectedPresence?.status,
+                    inspectedPresence?.hidden,
+                  )}`}
+                  aria-hidden="true"
+                />
+              </span>
+              <div className="social-profile-identity">
+                {renderPlayerName(inspected.player, profileName, true)}
+                <div className="social-profile-sub">
+                  <span
+                    className={`social-presence-pill ${presenceToneClass(
+                      inspectedPresence?.status,
+                      inspectedPresence?.hidden,
+                    )}`}
+                  >
+                    <span className="social-presence-pill-dot" aria-hidden="true" />
+                    {presenceStateLabel(inspectedPresence?.status, inspectedPresence?.hidden)}
+                  </span>
+                  {inspected.player.mapleVerified && (
+                    <span className="social-meta-chip">Verified Maple</span>
+                  )}
+                  {inspected.player.maplePlusActive && (
+                    <span className="social-meta-chip is-plus">Maple+</span>
+                  )}
+                </div>
+              </div>
+              <Button type="button" size="sm" variant="ghost" onClick={social.closePlayerProfile}>
+                Close
+              </Button>
+            </div>
+
+            <div className="social-profile-details">
+              <div className="social-profile-row">
+                <span>Activity</span>
+                <strong>
+                  {summarizePresence(
+                    inspectedPresence?.status,
+                    inspectedPresence?.serverAddress,
+                    inspectedPresence?.hidden,
+                  )}
+                </strong>
+              </div>
+              <div className="social-profile-row">
+                <span>Relationship</span>
+                <strong>
+                  {inspected.loading
+                    ? "Checking…"
+                    : profileIsSelf
+                      ? "You"
+                      : profileIsFriend
+                        ? inspectedFriend?.sinceIso
+                          ? `Friends since ${formatShortDate(inspectedFriend.sinceIso)}`
+                          : "Friends"
+                        : profileBlockedByYou
+                          ? "Blocked by you"
+                          : profileBlockedByThem
+                            ? "Unavailable"
+                            : profileIncomingId
+                              ? "Incoming friend request"
+                              : profileOutgoingId
+                                ? "Friend request sent"
+                                : "Not friends"}
+                </strong>
+              </div>
+            </div>
+
+            {!profileIsSelf && (
+              <div className="social-profile-actions">
+                {!profileBlockedByYou && !profileBlockedByThem && (profileIsFriend || inspected.relationship?.canSendDirectMessage) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      social.closePlayerProfile();
+                      void social.openConversation({ peerUuid: inspectedUuid });
+                    }}
+                  >
+                    Message
+                  </Button>
+                )}
+
+                {profileIsFriend ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={social.busy}
+                    onClick={() => {
+                      void social.removeFriend(inspectedUuid).then((ok) => {
+                        if (ok) social.closePlayerProfile();
+                      });
+                    }}
+                  >
+                    Remove friend
+                  </Button>
+                ) : profileIncomingId ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      disabled={social.busy}
+                      onClick={() =>
+                        void social.acceptFriendRequest(profileIncomingId).then((ok) => {
+                          if (ok) void social.inspectPlayerProfile(inspected.player, inspectedPresence);
+                        })
+                      }
+                    >
+                      Accept request
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={social.busy}
+                      onClick={() =>
+                        void social.rejectFriendRequest(profileIncomingId).then((ok) => {
+                          if (ok) void social.inspectPlayerProfile(inspected.player, inspectedPresence);
+                        })
+                      }
+                    >
+                      Decline
+                    </Button>
+                  </>
+                ) : profileOutgoingId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={social.busy}
+                    onClick={() =>
+                      void social.cancelFriendRequest(profileOutgoingId).then((ok) => {
+                        if (ok) void social.inspectPlayerProfile(inspected.player, inspectedPresence);
+                      })
+                    }
+                  >
+                    Cancel request
+                  </Button>
+                ) : profileBlockedByYou ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={social.busy}
+                    onClick={() =>
+                      void social.unblockPlayer(inspectedUuid).then((ok) => {
+                        if (ok) void social.inspectPlayerProfile(inspected.player, inspectedPresence);
+                      })
+                    }
+                  >
+                    Unblock
+                  </Button>
+                ) : !profileBlockedByThem && (inspected.relationship?.canSendFriendRequest ?? true) ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    disabled={social.busy}
+                    onClick={() =>
+                      void social.sendFriendRequest({ targetUuid: inspectedUuid }).then((ok) => {
+                        if (ok) void social.inspectPlayerProfile(inspected.player, inspectedPresence);
+                      })
+                    }
+                  >
+                    Add friend
+                  </Button>
+                ) : null}
+
+                {!profileBlockedByYou && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    disabled={social.busy}
+                    onClick={() =>
+                      void social.blockPlayer({ targetUuid: inspectedUuid }).then((ok) => {
+                        if (ok) social.closePlayerProfile();
+                      })
+                    }
+                  >
+                    Block
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    social.closePlayerProfile();
+                    setReportTarget({ uuid: inspectedUuid, username: profileName });
+                  }}
+                >
+                  Report
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {reportTarget && (
         <div
