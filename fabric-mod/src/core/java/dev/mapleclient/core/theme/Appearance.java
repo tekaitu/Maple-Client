@@ -130,18 +130,25 @@ public final class Appearance {
      */
     public static void syncFromLauncher(MapleConfig config, String launcherTheme, String launcherAccent) {
         if (config == null) return;
-        String normTheme = launcherTheme == null ? "" : launcherTheme.trim().toLowerCase();
-        String mappedTheme;
-        if ("dark".equals(normTheme)) mappedTheme = "Dark";
-        else if ("colorful".equals(normTheme)) mappedTheme = "Colorful";
-        else if ("light".equals(normTheme)) mappedTheme = "Light";
-        else mappedTheme = "Maple";
+        String normTheme = launcherTheme == null ? "" : launcherTheme.trim().toLowerCase(java.util.Locale.ROOT);
+        String mappedTheme = "";
+        if (!normTheme.isEmpty()) {
+            if ("dark".equals(normTheme)) mappedTheme = "Dark";
+            else if ("colorful".equals(normTheme)) mappedTheme = "Colorful";
+            else if ("light".equals(normTheme)) mappedTheme = "Light";
+            else if ("graphite".equals(normTheme)) mappedTheme = "Graphite";
+            else if ("midnight".equals(normTheme)) mappedTheme = "Midnight";
+            else if ("glass".equals(normTheme)) mappedTheme = "Glass";
+            else if ("classic".equals(normTheme) || "maple".equals(normTheme)) mappedTheme = "Maple";
+            else mappedTheme = "Maple";
+        }
         String rawAccent = launcherAccent == null ? "" : launcherAccent.trim();
         String mappedAccent = rawAccent.isEmpty() ? "" : ColorValue.hex(ColorValue.parse(rawAccent));
+        if (mappedTheme.isEmpty() && mappedAccent.isEmpty()) return;
         String key = mappedTheme + "|" + mappedAccent;
         String lastKey = config.getString("appearance.lastLauncherKey", "");
         if (key.equals(lastKey)) return;
-        if (!normTheme.isEmpty()) {
+        if (!mappedTheme.isEmpty()) {
             config.put("mod.appearance.theme", mappedTheme);
         }
         if (!mappedAccent.isEmpty()) {

@@ -1,5 +1,6 @@
 package dev.mapleclient.client.asset;
 
+import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.MapleWelcomeScreen;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.core.theme.MapleTheme;
@@ -8,6 +9,7 @@ import dev.mapleclient.client.ui.Gfx;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
 /** Responsive first-launch progress view; all network work is handled by AssetManager's worker. */
@@ -26,7 +28,10 @@ public final class MapleInitializationScreen extends MapleScreen {
             continued = true;
             MapleAssetTextures.load(assets);
             Minecraft client = Minecraft.getInstance();
-            client.setScreen(config().getBoolean("onboarding.complete", false) ? parent : new MapleWelcomeScreen(parent));
+            Screen nextParent = (parent == null || parent.getClass() == TitleScreen.class)
+                ? new MapleTitleScreen()
+                : parent;
+            client.setScreen(config().getBoolean("onboarding.complete", false) ? nextParent : new MapleWelcomeScreen(nextParent));
         }
     }
 

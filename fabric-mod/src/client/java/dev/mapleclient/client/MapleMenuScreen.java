@@ -78,6 +78,9 @@ public final class MapleMenuScreen extends MapleScreen {
     /** Opens straight onto one module's settings (used by the in-game screenshot test). */
     public MapleMenuScreen withModule(String id) { pendingModule = id; return this; }
 
+    /** Opens straight onto the Appearance & Themes page. */
+    public MapleMenuScreen withAppearance() { appearancePage = true; profilesPage = false; return this; }
+
     /** Opens a choice dropdown in the module settings that are showing (used by the in-game screenshot test). */
     public boolean openChoiceForTest(String key) { return pane != null && pane.openChoiceForTest(key); }
 
@@ -99,6 +102,7 @@ public final class MapleMenuScreen extends MapleScreen {
         dev.mapleclient.client.ui.TopNavBar.attach(this, dev.mapleclient.client.ui.TopNavBar.Tab.MODS, parent, this::addRenderableWidget);
         applyLayout();
         if (!pendingModule.isEmpty()) { var id = pendingModule; pendingModule = ""; ModRegistry.find(id).ifPresent(this::select); }
+        else if (appearancePage) showAppearance();
         else if (pane != null) select(pane.mod());
         syncWidgets();
     }

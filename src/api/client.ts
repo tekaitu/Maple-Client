@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getLauncherThemeAccent, getTheme, type ThemeId } from "../core/theme";
 import { webFallback } from "./webFallback";
 import type {
   OwnedCape,
@@ -232,8 +233,15 @@ export const api = {
     instanceId?: string,
     /** Opens this server on start; the Servers page's Join uses it. */
     server?: string,
-  ) =>
-    call<LaunchResult>(
+    theme?: string,
+    accent?: string,
+  ) => {
+    const activeTheme = theme ?? getTheme();
+    const resolvedThemeId = (activeTheme === "colorful" || activeTheme === "light" || activeTheme === "classic")
+      ? (activeTheme as ThemeId)
+      : undefined;
+    const activeAccent = accent ?? getLauncherThemeAccent(resolvedThemeId);
+    return call<LaunchResult>(
       "launch_game",
       {
         javaPath,
@@ -244,9 +252,24 @@ export const api = {
         profile: profile ?? null,
         instanceId: instanceId ?? null,
         server: server ?? null,
+        theme: activeTheme,
+        accent: activeAccent,
       },
-      () => webFallback.launchGame(javaPath, mode, username, version, loader, profile, instanceId, server),
-    ),
+      () =>
+        webFallback.launchGame(
+          javaPath,
+          mode,
+          username,
+          version,
+          loader,
+          profile,
+          instanceId,
+          server,
+          activeTheme,
+          activeAccent,
+        ),
+    );
+  },
   /** The game's own Server List Ping, run by the launcher. */
   serverStatus: (address: string) =>
     call<ServerStatus>("server_status", { address }, () => webFallback.serverStatus(address)),

@@ -1609,6 +1609,8 @@ async fn launch_game(
     instance_id: Option<String>,
     // A server to open straight away, used by the Servers page's Join.
     server: Option<String>,
+    theme: Option<String>,
+    accent: Option<String>,
 ) -> Result<LaunchResult, String> {
     let refuse = |m: &str| Ok(LaunchResult { started: false, message: Some(m.to_string()), log_path: None });
     check_version(&version)?;
@@ -1888,6 +1890,14 @@ async fn launch_game(
     if let Some((url, bridge_token)) = bridge_env {
         command.env("MAPLE_BRIDGE_URL", url);
         command.env("MAPLE_BRIDGE_TOKEN", bridge_token);
+    }
+    let (maple_theme_env, maple_accent_env) =
+        normalize_launcher_theme_env(theme.as_deref(), accent.as_deref());
+    if let Some(theme_val) = maple_theme_env {
+        command.env("MAPLE_THEME", theme_val);
+    }
+    if let Some(accent_val) = maple_accent_env {
+        command.env("MAPLE_ACCENT", accent_val);
     }
     #[cfg(windows)]
     {
@@ -4082,4 +4092,35 @@ mod tests {
     fn version_comes_from_cargo() {
         assert!(!app_info().version.is_empty());
     }
+
+    #[test]
+    fn launcher_theme_env_normalizes_and_validates_hex_accent() {
+        assert_eq!(
+            normalize_launcher_theme_env(Some("  colorful "), Some(" #ff641f ")),
+            (Some("colorful".to_string()), Some("#ff641f".to_string()))
+        );
+        assert_eq!(
+            normalize_launcher_theme_env(Some("   "), Some("not-a-hex")),
+            (None, None)
+        );
+        assert_eq!(
+            normalize_launcher_theme_env(Some("light"), Some("#12345")),
+            (Some("light".to_string()), None)
+        );
+    }
+}
+
+fn normalize_launcher_theme_env(
+    theme: Option<&str>,
+    accent: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let clean_theme = theme
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 32 && !s.contains('\0'))
+        .map(str::to_string);
+    let clean_accent = accent
+        .map(str::trim)
+        .filter(|s| s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit()))
+        .map(str::to_string);
+    (clean_theme, clean_accent)
 }

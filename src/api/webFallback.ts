@@ -871,6 +871,8 @@ export const webFallback = {
     _profile?: string,
     instanceId?: string,
     server?: string,
+    _theme?: string,
+    _accent?: string,
   ): Promise<LaunchResult> => {
     const who = mode === "offline" ? username || "Player" : "Microsoft Player";
     const lines = [

@@ -1,11 +1,22 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_THEME, THEMES, WELCOME_THEMES, getTheme, hasThemeChoice, initTheme, setTheme } from "../src/core/theme";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { api } from "../src/api/client";
+import { DEFAULT_THEME, THEMES, WELCOME_THEMES, getLauncherThemeAccent, getTheme, hasThemeChoice, initTheme, setTheme } from "../src/core/theme";
 import { getNativeFrame, insideTauri, setNativeFrame } from "../src/core/windowFrame";
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+}));
 
 beforeEach(() => {
   window.localStorage.clear();
   delete document.documentElement.dataset.theme;
+  vi.mocked(invoke).mockReset();
+});
+
+afterEach(() => {
+  delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
 });
 
 describe("appearance", () => {
@@ -42,6 +53,35 @@ describe("appearance", () => {
     }
     window.localStorage.setItem("unlimited.theme", "dark");
     expect(getTheme()).toBe("classic");
+  });
+
+  it("resolves theme accent hex for classic, colorful, and light", () => {
+    expect(getLauncherThemeAccent("classic")).toBe("#ff641f");
+    expect(getLauncherThemeAccent("colorful")).toBe("#ff641f");
+    expect(getLauncherThemeAccent("light")).toBe("#e55416");
+    setTheme("light");
+    expect(getLauncherThemeAccent()).toBe("#e55416");
+  });
+
+  it("forwards active launcher theme and accent in launch_game IPC args", async () => {
+    (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+    vi.mocked(invoke).mockResolvedValue({ pid: 4242, logFile: "/tmp/game.log" });
+    setTheme("colorful");
+
+    await api.launchGame("/usr/bin/java", "offline", "MapleTester", "1.21.11", "fabric", "main", "inst-1");
+
+    expect(invoke).toHaveBeenCalledWith("launch_game", {
+      javaPath: "/usr/bin/java",
+      mode: "offline",
+      username: "MapleTester",
+      version: "1.21.11",
+      loader: "fabric",
+      profile: "main",
+      instanceId: "inst-1",
+      server: null,
+      theme: "colorful",
+      accent: "#ff641f",
+    });
   });
 });
 

@@ -4,6 +4,7 @@ import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.client.ui.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
 /** First-run choices are persisted per game directory; skipping completes onboarding with defaults. */
@@ -41,6 +42,10 @@ public final class MapleWelcomeScreen extends MapleScreen {
         }
     }
 
-    private void finish() { config().put("onboarding.complete", "true"); minecraft.setScreen(parent); }
+    private void finish() {
+        config().put("onboarding.complete", "true");
+        Screen target = (parent == null || parent.getClass() == TitleScreen.class) ? new MapleTitleScreen() : parent;
+        minecraft.setScreen(target);
+    }
     @Override public void onClose() { finish(); }
 }

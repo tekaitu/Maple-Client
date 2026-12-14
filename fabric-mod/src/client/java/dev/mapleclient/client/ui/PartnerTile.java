@@ -45,22 +45,26 @@ public final class PartnerTile extends Button {
 
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
-        MapleTheme t = MapleTheme.DARK;   // the menu surfaces are dark in every theme
+        MapleTheme t = Look.CURRENT;
         hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 16f);
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(6f, h * 0.24f);
-        Gfx.fillRound(g, x, y, w, h, radius, Gfx.mix(dev.mapleclient.client.ui.Look.SCENE, 0x99000000, hover));
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, 0xFFFFFFFF, hover));
-        if (isFocused()) Gfx.strokeRound(g, x - 1, y - 1, w + 2, h + 2, radius + 1, 1f, 0xFFFFFFFF);
+        int baseFill = t.light ? Gfx.withAlpha(t.panel, 0xE6) : Gfx.withAlpha(t.panel | 0xFF000000, t.glass ? 0x8A : 0xB8);
+        int hoverFill = t.light ? t.popup : Gfx.mix(baseFill, t.accentGlow, 0.35f);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        Gfx.fillRound(g, x, y, w, h, radius, Gfx.mix(baseFill, hoverFill, hover));
+        if (Look.GLASS) MapleUi.glassSheen(g, x, y, w, h, radius, 0x14 + Math.round(hover * 8));
+        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, Gfx.withAlpha(accentInk, 0xCC), hover));
+        if (isFocused()) Gfx.strokeRound(g, x - 1, y - 1, w + 2, h + 2, radius + 1, 1f, accentInk);
 
         String mono = monogram(partner.name());
-        MapleUi.centeredFit(g, mc.font, mono, x + w / 2, y + h / 2, w - 4, 0xFFFFFFFF);
+        MapleUi.centeredFit(g, mc.font, mono, x + w / 2, y + h / 2, w - 4, t.text);
 
         ServerStatus.State state = ServerStatus.state(partner.name(), partner.address());
-        int dot = state == ServerStatus.State.ONLINE ? t.good : state == ServerStatus.State.CHECKING ? 0xFFE0A93B : 0xFF566176;
+        int dot = state == ServerStatus.State.ONLINE ? t.good : state == ServerStatus.State.CHECKING ? t.warning : 0xFF566176;
         int d = Math.max(5, Math.round(h * 0.28f));
         int dx = x + w - d + 1, dy = y + h - d + 1;
-        Gfx.fillRound(g, dx - 1, dy - 1, d + 2, d + 2, (d + 2) / 2f, dev.mapleclient.client.ui.Look.SURFACE);
+        Gfx.fillRound(g, dx - 1, dy - 1, d + 2, d + 2, (d + 2) / 2f, 0xFF000000 | (t.panel & 0xFFFFFF));
         Gfx.fillRound(g, dx, dy, d, d, d / 2f, dot);
     }
 

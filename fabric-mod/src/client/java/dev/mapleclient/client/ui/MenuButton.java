@@ -50,34 +50,40 @@ public final class MenuButton extends Button {
         int fill, edge, text, icon;
         switch (kind) {
             case PRIMARY -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xEE), t.accentLight, hover * 0.5f), t.accentDark, press);
-                edge = Gfx.withAlpha(0xFFFFFFFF, 0x42);
+                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xF5), t.accentLight, hover * 0.45f), t.accentDark, press);
+                edge = Gfx.withAlpha(0xFFFFFFFF, hover > 0.05f ? 0x66 : 0x42);
                 text = dev.mapleclient.core.render.Colors.onColor(t.accent); icon = text;
             }
             case QUIT -> {
-                int qBase = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : 0xFF1C1C1C;
-                fill = Gfx.scaleAlpha(qBase, hover * (t.light ? 0.9f : 1f));
-                edge = Gfx.scaleAlpha(t.border, hover);
-                text = t.light ? Gfx.mix(0xFFEAE5DC, t.text, hover) : Gfx.mix(0xFFCCCCCC, 0xFFFFFFFF, hover);
+                int qBase = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : (0xFF000000 | (t.panel & 0xFFFFFF));
+                fill = Gfx.scaleAlpha(qBase, hover * (t.light ? 0.92f : 0.90f));
+                edge = Gfx.scaleAlpha(hover > 0.05f ? Gfx.mix(t.border, t.danger, 0.5f) : t.border, hover);
+                text = t.light ? Gfx.mix(0xFFEAE5DC, t.text, hover) : Gfx.mix(0xFFD0D4DC, 0xFFFFFFFF, hover);
                 icon = text;
             }
             default -> {
                 int shade = 0xFF000000 | (t.panel & 0xFFFFFF);
-                int alphaIdle = t.light ? 0xDE : 0x82;
-                int alphaHover = t.light ? 0xF2 : 0xAC;
-                int alphaPress = t.light ? 0xFF : 0xC8;
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(shade, alphaIdle), Gfx.withAlpha(shade, alphaHover), hover), Gfx.withAlpha(shade, alphaPress), press);
-                edge = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90), hover);
-                text = t.text; icon = t.text;
+                int alphaIdle = t.light ? 0xE6 : (t.glass ? 0x8A : 0xB8);
+                int alphaHover = t.light ? 0xF5 : (t.glass ? 0xAE : 0xD8);
+                int alphaPress = t.light ? 0xFF : 0xEA;
+                int baseFill = Gfx.mix(Gfx.mix(Gfx.withAlpha(shade, alphaIdle), Gfx.withAlpha(shade, alphaHover), hover), Gfx.withAlpha(shade, alphaPress), press);
+                fill = hover > 0.01f ? Gfx.mix(baseFill, t.accentGlow, hover * 0.25f) : baseFill;
+                edge = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0xC8), hover);
+                text = t.text; icon = hover > 0.1f ? (t.light ? t.accent : t.accentLight) : t.text;
             }
         }
         if (!active) { fill = Gfx.scaleAlpha(fill, 0.55f); edge = Gfx.scaleAlpha(edge, 0.55f); text = Gfx.scaleAlpha(text, 0.6f); icon = Gfx.scaleAlpha(icon, 0.6f); }
 
         if (kind != Kind.QUIT || hover > 0.01f) {
             Gfx.fillRound(g, x, y, w, h, radius, fill);
+            if (kind == Kind.LIST && hover > 0.08f && h >= 18) {
+                Gfx.fillRound(g, x + 2, y + 4, 2, h - 8, 1, Gfx.scaleAlpha(t.light ? t.accent : t.accentLight, hover));
+            }
             if (Look.GLASS && active) {
-                MapleUi.glassSheen(g, x, y, w, h, radius, 0x14 + Math.round(hover * 8));
+                MapleUi.glassSheen(g, x, y, w, h, radius, 0x16 + Math.round(hover * 8));
                 if ((edge >>> 24) == 0) edge = Gfx.withAlpha(0xFFFFFFFF, 0x38);
+            } else if (active && w > 16 && (kind == Kind.LIST || kind == Kind.PRIMARY)) {
+                Gfx.hairline(g, x + Math.max(4, Math.round(radius)), y + 1, w - Math.max(8, Math.round(radius) * 2), t.light ? 0x70FFFFFF : 0x1CFFFFFF);
             }
             if ((edge >>> 24) != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, edge);
         }

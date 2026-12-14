@@ -122,6 +122,25 @@ class AppearanceTest {
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
         assertEquals(0x181B19, dark.panel & 0xFFFFFF);
+        Appearance.syncFromLauncher(c, "classic", "#FF641F");
+        MapleTheme classic = Appearance.theme(c);
+        assertEquals(MapleTheme.DARK.panel & 0xFFFFFF, classic.panel & 0xFFFFFF);
+        assertEquals(0xFFFF641F, classic.accent);
+        Appearance.syncFromLauncher(c, "glass", "#2E8BE6");
+        assertTrue(Appearance.theme(c).glass);
+        Appearance.syncFromLauncher(c, "midnight", "#2E8BE6");
+        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+    }
+
+    @Test void emptyLauncherSyncLeavesInGameAppearanceUntouched() {
+        MapleConfig c = config();
+        set(c, "theme", "Midnight");
+        set(c, "accent", "#12AB9F");
+        Appearance.syncFromLauncher(c, null, null);
+        Appearance.syncFromLauncher(c, "  ", "");
+        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+        assertEquals(0xFF12AB9F, Appearance.theme(c).accent);
+        assertEquals("", c.getString("appearance.lastLauncherKey", ""));
     }
 
     @Test void textColourAndFontAndBlurAreReadable() {

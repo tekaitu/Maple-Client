@@ -792,6 +792,8 @@ export const webApi = {
     _profile?: string,
     instanceId?: string,
     server?: string,
+    _theme?: string,
+    _accent?: string,
   ): Promise<LaunchResult> => {
     if (gameRunning) {
       return { started: false, message: "Minecraft is already running.", logPath: null };

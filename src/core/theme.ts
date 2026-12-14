@@ -107,6 +107,11 @@ export function setTheme(id: ThemeId) {
   apply(id);
 }
 
+/** Returns the hex accent colour associated with the active (or specified) launcher theme. */
+export function getLauncherThemeAccent(theme: ThemeId = getTheme()): string {
+  return THEMES.find((t) => t.id === theme)?.accent ?? BRAND_ORANGE;
+}
+
 /** Call once before the first render so the window never flashes the wrong colours. */
 export function initTheme() {
   apply(getTheme());

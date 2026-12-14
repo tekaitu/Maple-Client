@@ -175,8 +175,21 @@ pub fn is_compatible_mc(meta: &CoreMetadata, minecraft: &str) -> bool {
 }
 
 /// Resolves the authoritative Core bytes for `minecraft`: checks signed/verified cache on disk
-/// first when compatible, falling back to the compile-time bundled JAR.
+/// first only when its manifest SHA-256 matches and it is strictly newer than the compile-time
+/// bundled JAR (or when no JAR is bundled), falling back to the compile-time bundled JAR.
 pub fn resolve_source_bytes(cache_dir: Option<&Path>, minecraft: &str) -> Result<Option<Vec<u8>>, String> {
+    resolve_source_bytes_with_embedded(cache_dir, minecraft, EMBEDDED)
+}
+
+pub fn resolve_source_bytes_with_embedded(
+    cache_dir: Option<&Path>,
+    minecraft: &str,
+    embedded: &[u8],
+) -> Result<Option<Vec<u8>>, String> {
+    let embedded_meta = (!embedded.is_empty())
+        .then(|| inspect_core_bytes(embedded).ok())
+        .flatten();
+
     if let Some(dir) = cache_dir {
         let mc_dir = dir.join(minecraft);
         let jar_path = mc_dir.join(CORE_FILE_NAME);
@@ -188,18 +201,22 @@ pub fn resolve_source_bytes(cache_dir: Option<&Path>, minecraft: &str) -> Result
                         .ok()
                         .and_then(|s| serde_json::from_str::<CoreCacheManifest>(&s).ok())
                         .map(|m| m.sha256.eq_ignore_ascii_case(&meta.sha256))
-                        .unwrap_or(true);
-                    if hash_ok && is_compatible_mc(&meta, minecraft) {
+                        .unwrap_or(false);
+                    let newer_than_embedded = match embedded_meta.as_ref() {
+                        Some(emb) => crate::updater::is_newer(&meta.version, &emb.version),
+                        None => true,
+                    };
+                    if hash_ok && is_compatible_mc(&meta, minecraft) && newer_than_embedded {
                         return Ok(Some(bytes));
                     }
                 }
             }
         }
     }
-    if EMBEDDED.is_empty() {
+    if embedded.is_empty() {
         return Ok(None);
     }
-    Ok(Some(EMBEDDED.to_vec()))
+    Ok(Some(embedded.to_vec()))
 }
 
 fn cleanup_legacy_and_disabled(mods_dir: &Path) {
@@ -555,5 +572,74 @@ mod tests {
         assert!(is_core_file_name("maple-core.jar"));
         assert!(is_core_file_name("cirrus-client-fabric.jar.disabled"));
         assert!(!is_core_file_name("sodium.jar"));
+    }
+
+    fn write_manifest(cache_dir: &Path, mc: &str, jar: &[u8], version: &str) {
+        let manifest = CoreCacheManifest {
+            version: version.to_string(),
+            minecraft: mc.to_string(),
+            min_fabric_loader: None,
+            sha256: sha256_hex(jar),
+            file_name: CORE_FILE_NAME.to_string(),
+            updated_at: "2026-12-14T00:00:00Z".to_string(),
+        };
+        write_cached_core(cache_dir, mc, jar, &manifest).unwrap();
+    }
+
+    #[test]
+    fn equal_or_older_cached_core_does_not_shadow_embedded_build() {
+        let cache = tempfile::tempdir().unwrap();
+        let cached_equal = fake_core_jar("maple_core", "0.1.0", "~1.21.11");
+        // Distinct embedded bytes at the same 0.1.0 version (e.g. local rebuild without version bump).
+        let embedded = fake_core_jar("maple_core", "0.1.0", ">=1.21.11");
+        write_manifest(cache.path(), "1.21.11", &cached_equal, "0.1.0");
+
+        let resolved = resolve_source_bytes_with_embedded(Some(cache.path()), "1.21.11", &embedded)
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved, embedded);
+    }
+
+    #[test]
+    fn strictly_newer_verified_cached_core_overrides_embedded_build() {
+        let cache = tempfile::tempdir().unwrap();
+        let embedded = fake_core_jar("maple_core", "0.1.0", "~1.21.11");
+        let cached_newer = fake_core_jar("maple_core", "0.2.0", "~1.21.11");
+        write_manifest(cache.path(), "1.21.11", &cached_newer, "0.2.0");
+
+        let resolved = resolve_source_bytes_with_embedded(Some(cache.path()), "1.21.11", &embedded)
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved, cached_newer);
+    }
+
+    #[test]
+    fn cached_core_without_valid_manifest_never_shadows_embedded_build() {
+        let cache = tempfile::tempdir().unwrap();
+        let embedded = fake_core_jar("maple_core", "0.1.0", "~1.21.11");
+        let cached_newer = fake_core_jar("maple_core", "9.9.9", "~1.21.11");
+        let mc_dir = cache.path().join("1.21.11");
+        fs::create_dir_all(&mc_dir).unwrap();
+        fs::write(mc_dir.join(CORE_FILE_NAME), &cached_newer).unwrap();
+
+        let resolved = resolve_source_bytes_with_embedded(Some(cache.path()), "1.21.11", &embedded)
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved, embedded);
+    }
+
+    #[test]
+    fn empty_embedded_falls_back_to_verified_cache_or_none() {
+        let cache = tempfile::tempdir().unwrap();
+        assert_eq!(
+            resolve_source_bytes_with_embedded(Some(cache.path()), "1.21.11", &[]).unwrap(),
+            None
+        );
+        let cached = fake_core_jar("maple_core", "0.1.0", "~1.21.11");
+        write_manifest(cache.path(), "1.21.11", &cached, "0.1.0");
+        assert_eq!(
+            resolve_source_bytes_with_embedded(Some(cache.path()), "1.21.11", &[]).unwrap(),
+            Some(cached)
+        );
     }
 }
