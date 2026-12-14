@@ -234,9 +234,9 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
 
   return (
     <Card
-      title="Maple Account & Ecosystem"
+      title="Maple Account & Ecosystem (Optional)"
       icon={<SparkIcon />}
-      description="Unified account synced with mapleclient.net for Maple+, Shards, cosmetics, Discord link, and verified badge."
+      description="Optional website session synced with mapleclient.net for support tickets, Shards, and Discord linking. Minecraft Friends, presence, cosmetics, and Maple+ already work directly with your signed-in Microsoft UUID."
       action={
         <Badge tone={snap?.signedIn ? (plusActive ? "good" : "info") : "neutral"}>
           {snap?.signedIn ? (plusActive ? "Maple+" : "Connected") : "Not connected"}
@@ -252,8 +252,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
       {!snap?.signedIn ? (
         <div className="maple-account-signin">
           <p className="muted small">
-            Connect with your signed-in Microsoft / Minecraft account in one click, or authorize in your browser on
-            mapleclient.net. Ownership, Maple+, Shards, badges, and cosmetics are verified by the Maple backend.
+            Signing in with Microsoft automatically connects your Minecraft UUID to Maple Friends, cosmetics, and Maple+.
+            Sign in below only if you want optional website tools such as Shards or Discord linking.
           </p>
           <div className="row">
             <Button

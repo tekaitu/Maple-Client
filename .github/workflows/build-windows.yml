@@ -116,7 +116,7 @@ jobs:
         working-directory: src-tauri
         env:
           MAPLE_INSTALLER_PAYLOAD: ${{ github.workspace }}/dist-exe/Maple Client.exe
-        run: cargo build --release --bin maple-installer
+        run: cargo build --release --bin maple-installer --features custom-protocol
 
       - name: Verify and package the standalone installer executable
         shell: pwsh
@@ -129,6 +129,27 @@ jobs:
           "SHA256: " + (Get-FileHash $setup -Algorithm SHA256).Hash
           New-Item -ItemType Directory -Force -Path dist-exe | Out-Null
           Copy-Item $setup "dist-exe/Maple Client Setup.exe"
+
+      - name: Verify standalone installer bundle, registry registration, and clean uninstall
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist-exe/Maple Client Setup.exe").Path
+          $testDir = Join-Path $env:RUNNER_TEMP "MapleClientInstallSmoke"
+          if (Test-Path $testDir) { Remove-Item -Recurse -Force $testDir }
+
+          $p1 = Start-Process -FilePath $setup -ArgumentList "--verify-bundle" -Wait -PassThru -NoNewWindow
+          if ($p1.ExitCode -ne 0) { throw "Installer bundle verification failed with exit code $($p1.ExitCode)" }
+
+          $p2 = Start-Process -FilePath $setup -ArgumentList "--silent-install", "--install-dir", $testDir, "--no-shortcuts" -Wait -PassThru -NoNewWindow
+          if ($p2.ExitCode -ne 0) { throw "Silent install verification failed with exit code $($p2.ExitCode)" }
+          if (-not (Test-Path (Join-Path $testDir "Maple Client.exe"))) { throw "Installed Maple Client.exe missing" }
+          if (-not (Test-Path (Join-Path $testDir "Maple Client Uninstall.exe"))) { throw "Installed uninstaller missing" }
+          if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MapleClient")) { throw "Add/Remove Programs registry key missing" }
+
+          $p3 = Start-Process -FilePath $setup -ArgumentList "--uninstall", "--silent", "--no-browser", "--install-dir", $testDir -Wait -PassThru -NoNewWindow
+          if ($p3.ExitCode -ne 0) { throw "Clean uninstall verification failed with exit code $($p3.ExitCode)" }
+          if (Test-Path (Join-Path $testDir "Maple Client.exe")) { throw "Maple Client.exe was not removed on uninstall" }
+          if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MapleClient") { throw "Uninstall registry key was not removed" }
 
       - name: Upload the standalone Windows installer
         uses: actions/upload-artifact@v4

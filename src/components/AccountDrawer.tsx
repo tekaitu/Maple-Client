@@ -1,9 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import type { Account } from "../hooks/useAuth";
 import { AccountPanel } from "./AccountPanel";
 import { CloseIcon } from "./Icons";
 import { OfflineAccount } from "./OfflineAccount";
+import {
+  announceFloatingLayer,
+  nextFloatingLayerId,
+  subscribeFloatingLayer,
+} from "../core/floating";
 
 /**
  * The account panel, on the side of the window. The header chip opens it, and
@@ -23,14 +28,30 @@ export function AccountDrawer({
   /** Goes to the full Accounts page. */
   onManage: () => void;
 }) {
+  const layerId = useMemo(() => nextFloatingLayerId("acct"), []);
+
   useEffect(() => {
     if (!open) return;
+    announceFloatingLayer(layerId);
+    const unsub = subscribeFloatingLayer((opened) => {
+      // Only dismiss if another drawer/bell opens (do not close when a context menu or select inside drawer opens)
+      if (opened !== layerId && (opened.startsWith("bell:") || opened.startsWith("vp:"))) {
+        onClose();
+      }
+    });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      unsub();
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open, layerId, onClose]);
 
   if (!open) return null;
 

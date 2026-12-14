@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { InstanceView } from "../api/types";
 import { Button } from "./Button";
 import { FolderIcon, ModsIcon, PlayArrowIcon, SettingsIcon } from "./Icons";
@@ -30,6 +31,7 @@ export function InstanceCard({
   onMods,
   onSettings,
   onFolder,
+  onContextMenu,
   launchDisabled = false,
   launchTitle,
 }: {
@@ -40,6 +42,7 @@ export function InstanceCard({
   onMods?: () => void;
   onSettings?: () => void;
   onFolder?: () => void;
+  onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
   launchDisabled?: boolean;
   launchTitle?: string;
 }) {
@@ -47,7 +50,11 @@ export function InstanceCard({
   // A picture chosen for this instance wins over the Minecraft family art.
   const photo = readInstanceIcon(instance.id);
   return (
-    <article className={`ic ${selected ? "ic-selected" : ""}`} aria-label={instance.name}>
+    <article
+      className={`ic ${selected ? "ic-selected" : ""}`}
+      aria-label={instance.name}
+      onContextMenu={onContextMenu}
+    >
       <button
         type="button"
         className="ic-main"

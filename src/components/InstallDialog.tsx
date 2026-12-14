@@ -149,7 +149,7 @@ export function InstallDialog({
                   <strong>Fabric</strong>
                   <small>
                     {fabricSupported
-                      ? "Includes Maple Core, mods, performance mods & packs."
+                      ? "Includes Maple in-game features, mods, performance mods & packs."
                       : "Fabric requires Minecraft 1.14 or newer. Classic versions use Vanilla."}
                   </small>
                 </span>

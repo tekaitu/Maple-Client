@@ -1195,7 +1195,7 @@ public final class MapleSocialClient {
         String token = MapleBridgeClient.bridgeToken();
         HttpClient client = MapleBridgeClient.httpClient();
         if (url == null || token == null || client == null) {
-            return Result.failure(new ApiError(401, "UNAUTHORIZED", "Sign in with Maple to use Friends & Chat.", null));
+            return Result.failure(new ApiError(401, "UNAUTHORIZED", "Sign in with Microsoft in the Maple Launcher to use Friends & Chat.", null));
         }
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url + pathAndQuery))
@@ -1224,7 +1224,7 @@ public final class MapleSocialClient {
             if (status == 401) {
                 String msg = parsedObj != null && strField(parsedObj, "error") != null
                     ? strField(parsedObj, "error")
-                    : "Your Maple session expired. Sign in again in the Launcher.";
+                    : "Your Maple session expired. Refresh your Microsoft sign-in in the Maple Launcher.";
                 clearState(true);
                 MapleBridgeClient.handleSocialUnauthorized();
                 return Result.failure(new ApiError(401, "UNAUTHORIZED", msg, null));

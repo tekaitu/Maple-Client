@@ -145,10 +145,22 @@ export default function App() {
         setPaletteOpen((v) => !v);
         return;
       }
-      if (e.key === "Escape" && !e.defaultPrevented && !paletteOpen && settingsOpen) {
-        e.preventDefault();
-        setSettingsOpen(false);
-        return;
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        if (paletteOpen) {
+          e.preventDefault();
+          setPaletteOpen(false);
+          return;
+        }
+        if (accountOpen) {
+          e.preventDefault();
+          setAccountOpen(false);
+          return;
+        }
+        if (settingsOpen) {
+          e.preventDefault();
+          setSettingsOpen(false);
+          return;
+        }
       }
       if (paletteOpen) return;
       const target = pageForShortcut(e);
@@ -158,7 +170,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen, paletteOpen]);
+  }, [settingsOpen, paletteOpen, accountOpen]);
 
   const prevAccount = useRef(accountPhase);
   useEffect(() => {
@@ -299,7 +311,12 @@ export default function App() {
                 {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
                 {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
                 {page === "friends" && (
-                  <FriendsPage social={social} maple={data.maple} onNavigate={navigate} />
+                  <FriendsPage
+                    social={social}
+                    maple={data.maple}
+                    account={data.account}
+                    onNavigate={navigate}
+                  />
                 )}
                 {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
                 {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}

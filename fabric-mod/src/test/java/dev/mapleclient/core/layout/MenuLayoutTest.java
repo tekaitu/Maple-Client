@@ -59,6 +59,14 @@ class MenuLayoutTest {
         assertTrue(l.sidebar.bottom() <= 160);
     }
 
+    @Test void profileChipAccommodatesEnlargedRoleLeafAndName() {
+        MenuLayout l = new MenuLayout(800, 450, 4, 80, 80);
+        assertNotNull(l.profile);
+        assertTrue(l.profile.w() >= 100);
+        assertInside(l.profile, 800, 450, "800x450");
+        assertFalse(l.profile.intersects(l.icons[0]));
+    }
+
     private static void assertInside(MenuLayout.Rect r, int w, int h, String at) {
         assertTrue(r.x() >= 0 && r.y() >= 0 && r.right() <= w && r.bottom() <= h, at + " rect out of bounds: " + r);
     }

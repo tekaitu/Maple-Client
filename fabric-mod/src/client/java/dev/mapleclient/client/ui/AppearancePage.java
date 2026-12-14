@@ -77,13 +77,13 @@ public final class AppearancePage {
         MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), r.y() + 11, t.text, true);
 
         String ign = Minecraft.getInstance().getUser() != null ? Minecraft.getInstance().getUser().getName() : "Player";
-        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - 22));
-        int idW = Math.min(maxW, 18 + MapleUi.smallWidth(font, fittedIgn) + 8);
+        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - 24));
+        int idW = Math.min(maxW, 19 + MapleUi.smallWidth(font, fittedIgn) + 8);
         int iy = r.y() + 30;
         Gfx.fillRound(g, wx, iy, idW, 16, 5, t.popup);
         Gfx.strokeRound(g, wx, iy, idW, 16, 5, 0.5f, Gfx.withAlpha(t.accent, 0x60));
-        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 5, iy + 3, 10);
-        MapleUi.smallText(g, font, fittedIgn, wx + 18, iy + 4, t.text, false);
+        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 4, iy + 2, 12);
+        MapleUi.smallText(g, font, fittedIgn, wx + 19, iy + 4, t.text, false);
     }
 
     public String tooltip(double mx, double my) {

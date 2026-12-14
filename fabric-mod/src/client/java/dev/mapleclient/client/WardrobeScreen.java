@@ -153,8 +153,8 @@ public final class WardrobeScreen extends MapleScreen {
         int titleX = px + pad;
         MapleUi.headingText(g, font, "YOU", titleX, py + pad, t.accentLight);
         int idX = titleX + MapleUi.headingWidth(font, "YOU") + 8;
-        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, idX, py + pad - 1, 10);
-        int nameX = idX + 13;
+        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, idX, py + pad - 2, 12);
+        int nameX = idX + 15;
         int maxNameW = Math.max(24, leftW - (nameX - px) - pad - (equippedBadge != null ? 44 : 0));
         String fittedPlayer = MapleUi.fitSmall(font, playerLabel, maxNameW);
         MapleUi.smallText(g, font, fittedPlayer, nameX, py + pad, t.text, false);
@@ -233,7 +233,7 @@ public final class WardrobeScreen extends MapleScreen {
                     String emptyTitle = mapleState.signedIn() ? "No " + cat.toLowerCase(java.util.Locale.ROOT) + " equipped" : "Nothing here yet";
                     String emptyHint = mapleState.signedIn()
                         ? "Equip Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " in the launcher or on mapleclient.net to sync them here."
-                        : "Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " will appear here once your Maple account is linked. Nothing is shown as owned until then.";
+                        : "Sign in with Microsoft in Maple Launcher to sync your Maple " + cat.toLowerCase(java.util.Locale.ROOT) + ". Nothing is shown as owned until then.";
                     MapleUi.centered(g, font, emptyTitle, rx + noteW / 2, cy, t.text);
                     int ly = cy + 14;
                     for (String line : MapleUi.wrapSmall(font, emptyHint, noteW - 40, 3)) {

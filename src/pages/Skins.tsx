@@ -914,11 +914,23 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             ) : (
               <div className="studio-selected">
                 <p className="muted small">
-                  Connect your Maple Account to synchronize owned Maple capes, wings, and badges into Minecraft.
+                  Sign in with your Microsoft account to sync owned Maple capes, wings, and badges automatically into Minecraft.
                 </p>
-                <Button type="button" variant="secondary" size="sm" onClick={() => onNavigate("accounts")}>
-                  Open Accounts
-                </Button>
+                {data.account.state.phase === "signedIn" ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={data.maple.busy}
+                    onClick={() => void data.maple.restoreAccount()}
+                  >
+                    Sync cosmetics
+                  </Button>
+                ) : (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => onNavigate("accounts")}>
+                    Open Accounts
+                  </Button>
+                )}
               </div>
             )}
           </section>

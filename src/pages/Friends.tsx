@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type {
   DmConversation,
   DmMessage,
@@ -11,10 +11,13 @@ import type {
   SocialReportCategory,
 } from "../api/types";
 import { Button } from "../components/Button";
+import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
+import { Select } from "../components/Select";
 import {
   ChatIcon,
   CheckIcon,
   CloseIcon,
+  CopyIcon,
   LeafIcon,
   RefreshArrowIcon,
   SearchIcon,
@@ -26,6 +29,7 @@ import {
 import type { PageId } from "../components/Navigation";
 import { SkinHead } from "../components/SkinHead";
 import { Banner } from "../components/ui";
+import { resolveMapleIdentityPresentation } from "../core/mapleIdentity";
 import {
   MAX_DM_BODY_CHARS,
   MAX_REPORT_REASON_CHARS,
@@ -38,6 +42,7 @@ import {
   validateDmBody,
   validateReportReason,
 } from "../core/social";
+import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import type { SocialController } from "../hooks/useSocial";
 
@@ -51,44 +56,42 @@ interface ReportDraft {
   messageExcerpt: string | null;
 }
 
-const SAFE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
-function safeHex(raw: string | null | undefined, fallback: string): string {
-  const trimmed = raw?.trim();
-  return trimmed && SAFE_COLOR_RE.test(trimmed) ? trimmed : fallback;
-}
-
-function MapleRoleBadgeLine({ player }: { player: SocialPlayerCard }) {
-  const iconColor = safeHex(player.mapleIcon?.colorHex, "var(--maple)");
-  const roleColor = safeHex(player.primaryRole?.iconColorHex, "var(--text-soft)");
-  const badge = player.equippedBadge;
-  const badgeColor = safeHex(badge?.colorHex, "var(--accent-soft-text)");
-  const badgeLabel = badge?.label?.trim() || badge?.name?.trim() || null;
+function MaplePlayerName({
+  player,
+  heading = "strong",
+}: {
+  player: SocialPlayerCard;
+  heading?: "strong" | "h2" | "h3";
+}) {
+  const pres = resolveMapleIdentityPresentation(player);
+  const nameEl =
+    heading === "h2" ? (
+      <h2 className="fr-player-username">{player.username}</h2>
+    ) : heading === "h3" ? (
+      <h3 className="fr-player-username">{player.username}</h3>
+    ) : (
+      <strong className="fr-player-username">{player.username}</strong>
+    );
 
   return (
-    <div className="fr-identity-meta">
-      <span
-        className="fr-maple-icon"
-        title={player.mapleIcon?.roleName ? `Maple Icon (${player.mapleIcon.roleName})` : "Maple Icon"}
-        style={{ color: iconColor }}
-      >
-        {player.mapleIcon?.iconAssetUrl ? (
-          <img src={player.mapleIcon.iconAssetUrl} alt="" width={13} height={13} />
+    <span className="fr-player-name">
+      <span className="fr-maple-icon" title={pres.iconTitle} style={{ color: pres.iconColorHex }}>
+        {pres.iconAssetUrl ? (
+          <img src={pres.iconAssetUrl} alt="" width={18} height={18} />
         ) : (
           <LeafIcon />
         )}
       </span>
-      <span className="fr-role-name" style={{ color: roleColor }}>
-        {player.primaryRole?.name || "Member"}
-      </span>
-      {badgeLabel && (
-        <span className="fr-equipped-badge" style={{ color: badgeColor }}>
-          {(badge?.iconAssetUrl || badge?.iconUrl) && (
-            <img src={badge.iconAssetUrl || badge.iconUrl || ""} alt="" width={12} height={12} />
+      {nameEl}
+      {pres.equippedBadge && (
+        <span className="fr-equipped-badge" style={{ color: pres.equippedBadge.colorHex }}>
+          {pres.equippedBadge.iconAssetUrl && (
+            <img src={pres.equippedBadge.iconAssetUrl} alt="" width={13} height={13} />
           )}
-          <span>· {badgeLabel}</span>
+          <span>{pres.equippedBadge.label}</span>
         </span>
       )}
-    </div>
+    </span>
   );
 }
 
@@ -122,10 +125,12 @@ function FriendsEmpty({
 export function FriendsPage({
   social,
   maple,
+  account,
   onNavigate,
 }: {
   social: SocialController;
   maple: MapleAccount;
+  account?: Account;
   onNavigate: (page: PageId) => void;
 }) {
   const [tab, setTab] = useState<FriendsTab>("chat");
@@ -155,6 +160,13 @@ export function FriendsPage({
   const [submittingReport, setSubmittingReport] = useState(false);
 
   const [confirmRemove, setConfirmRemove] = useState<SocialFriend | null>(null);
+  const [uuidCopied, setUuidCopied] = useState(false);
+  const [rowMenu, setRowMenu] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    items: ContextMenuItem[];
+  } | null>(null);
 
   const [privacyDraft, setPrivacyDraft] = useState<{
     friendRequestsPolicy: FriendRequestsPolicy;
@@ -239,9 +251,96 @@ export function FriendsPage({
   const activePresence = activeConversation ? formatPresenceDisplay(activeConversation.peerPresence) : null;
 
   const snap = maple.snapshot;
+  const msSignedIn = account ? account.state.phase === "signedIn" : Boolean(snap?.signedIn);
+
   if (!social.eligible) {
     const signedIn = Boolean(snap?.signedIn);
     const verified = Boolean(snap?.minecraftVerified);
+
+    let gateTitle = "Sign in with Microsoft";
+    let gateBody =
+      "Your Minecraft account automatically powers Maple Friends, online status, and 1-to-1 private messages — no separate account required.";
+    let gateActions: ReactNode;
+
+    if (!msSignedIn) {
+      gateTitle = "Sign in with Microsoft";
+      gateBody =
+        "Sign in with the Microsoft account that owns Minecraft to add friends, share live status, and send 1-to-1 private messages.";
+      gateActions = (
+        <div className="fr-gate-actions">
+          {account && (
+            <Button variant="primary" size="lg" icon={<UserIcon />} onClick={() => account.signIn()}>
+              Sign in with Microsoft
+            </Button>
+          )}
+          <Button variant={account ? "secondary" : "primary"} size="lg" onClick={() => onNavigate("accounts")}>
+            Open Accounts
+          </Button>
+        </div>
+      );
+    } else if (maple.busy && !signedIn) {
+      gateTitle = "Connecting Maple Friends…";
+      gateBody = "Verifying your Minecraft identity so your friends list and conversations load automatically.";
+      gateActions = (
+        <Button variant="secondary" size="md" loading loadingLabel="Connecting…">
+          Connecting…
+        </Button>
+      );
+    } else if (!signedIn) {
+      gateTitle = "Could not reach Maple Friends";
+      gateBody =
+        maple.error ||
+        "Your Minecraft account is signed in, but Maple could not refresh your social session right now.";
+      gateActions = (
+        <div className="fr-gate-actions">
+          <Button
+            variant="primary"
+            size="lg"
+            icon={<RefreshArrowIcon />}
+            loading={maple.busy}
+            onClick={() => void maple.restoreAccount()}
+          >
+            Retry connection
+          </Button>
+          <Button variant="secondary" size="lg" onClick={() => onNavigate("accounts")}>
+            Open Accounts
+          </Button>
+        </div>
+      );
+    } else if (!verified) {
+      gateTitle = "Minecraft ownership verification needed";
+      gateBody = "Retry verifying your signed-in Microsoft account to enable Friends and direct messages.";
+      gateActions = (
+        <div className="fr-gate-actions">
+          <Button
+            variant="primary"
+            size="lg"
+            icon={<RefreshArrowIcon />}
+            loading={maple.busy}
+            onClick={() => void maple.verifyMinecraft()}
+          >
+            Verify Microsoft account
+          </Button>
+          <Button variant="secondary" size="lg" onClick={() => onNavigate("accounts")}>
+            Open Accounts
+          </Button>
+        </div>
+      );
+    } else {
+      gateTitle = "Social profile unavailable";
+      gateBody = maple.error || "Unable to load your social session right now.";
+      gateActions = (
+        <Button
+          variant="primary"
+          size="lg"
+          icon={<RefreshArrowIcon />}
+          onClick={() => void maple.restoreAccount()}
+        >
+          Retry
+        </Button>
+      );
+    }
+
     return (
       <div className="page fr-page">
         <div className="page-head">
@@ -254,26 +353,7 @@ export function FriendsPage({
         </div>
 
         <div className="fr-gate-card">
-          <FriendsEmpty
-            icon={<UsersIcon />}
-            title={
-              !signedIn
-                ? "Sign in to your Maple account"
-                : !verified
-                  ? "Verify Minecraft ownership to use Friends"
-                  : "Social profile unavailable"
-            }
-            body={
-              !signedIn
-                ? "Sign in with your Maple account in Accounts to see who is online, accept friend requests, and message friends directly."
-                : "Your Maple account must finish Minecraft ownership verification before you can add friends or send direct messages."
-            }
-            action={
-              <Button variant="primary" size="lg" icon={<UserIcon />} onClick={() => onNavigate("accounts")}>
-                Open Accounts
-              </Button>
-            }
-          />
+          <FriendsEmpty icon={<UsersIcon />} title={gateTitle} body={gateBody} action={gateActions} />
         </div>
       </div>
     );
@@ -390,6 +470,85 @@ export function FriendsPage({
     }
   };
 
+  const openPlayerContextMenu = (
+    event: MouseEvent<HTMLElement>,
+    opts: {
+      player: SocialPlayerCard;
+      sinceIso?: string;
+      presenceDetail?: string;
+      bucket?: "online" | "away" | "offline";
+      friend?: SocialFriend;
+      conversationId?: string | null;
+    },
+  ) => {
+    event.preventDefault();
+    const { player } = opts;
+    const friend =
+      opts.friend ?? social.friends.find((f) => f.player.minecraftUuid === player.minecraftUuid);
+    const items: ContextMenuItem[] = [
+      {
+        label: "Open chat",
+        icon: <ChatIcon />,
+        onSelect: () => void handleOpenChat(player.minecraftUuid),
+      },
+      {
+        label: "View profile",
+        icon: <UserIcon />,
+        onSelect: () => {
+          setUuidCopied(false);
+          setInspectedPlayer({
+            player,
+            sinceIso: opts.sinceIso ?? friend?.sinceIso,
+            presenceDetail: opts.presenceDetail,
+            bucket: opts.bucket,
+          });
+        },
+      },
+      {
+        label: "Copy username",
+        icon: <CopyIcon />,
+        onSelect: () => void Promise.resolve(navigator.clipboard?.writeText(player.username)).catch(() => {}),
+      },
+      ...(friend
+        ? [
+            {
+              label: "Remove friend",
+              icon: <CloseIcon />,
+              tone: "danger" as const,
+              dividerBefore: true,
+              onSelect: () => setConfirmRemove(friend),
+            },
+          ]
+        : []),
+      {
+        label: "Block player",
+        icon: <ShieldIcon />,
+        tone: "danger",
+        dividerBefore: !friend,
+        onSelect: () => void social.blockPlayer(player.minecraftUuid),
+      },
+      {
+        label: "Report player",
+        icon: <WarningIcon />,
+        tone: "danger",
+        onSelect: () =>
+          openReportModal({
+            targetUuid: player.minecraftUuid,
+            targetName: player.username,
+            conversationId: opts.conversationId ?? null,
+            messageId: null,
+            messageExcerpt: null,
+          }),
+      },
+    ];
+    setRowMenu({
+      x: event.clientX,
+      y: event.clientY,
+      title: player.username,
+      items,
+    });
+  };
+
   const renderFriendGroup = (
     title: string,
     list: SocialFriend[],
@@ -416,6 +575,16 @@ export function FriendsPage({
               <div
                 key={friend.friendshipId}
                 className={`fr-friend-row ${isSelected ? "is-selected" : ""}`.trim()}
+                onContextMenu={(event) =>
+                  openPlayerContextMenu(event, {
+                    player: friend.player,
+                    sinceIso: friend.sinceIso,
+                    presenceDetail: p.detail,
+                    bucket: p.bucket,
+                    friend,
+                    conversationId: convForFriend?.id ?? null,
+                  })
+                }
               >
                 <button
                   type="button"
@@ -434,12 +603,11 @@ export function FriendsPage({
                   </div>
                   <div className="fr-friend-copy">
                     <div className="fr-friend-top">
-                      <strong>{friend.player.username}</strong>
+                      <MaplePlayerName player={friend.player} />
                       {convForFriend && convForFriend.unreadCount > 0 && (
                         <span className="fr-unread-count mono">{convForFriend.unreadCount}</span>
                       )}
                     </div>
-                    <MapleRoleBadgeLine player={friend.player} />
                     <span className="fr-presence-text">{p.detail}</span>
                   </div>
                 </button>
@@ -449,14 +617,15 @@ export function FriendsPage({
                     className="fr-row-action"
                     aria-label={`Inspect ${friend.player.username}`}
                     title="View profile"
-                    onClick={() =>
+                    onClick={() => {
+                      setUuidCopied(false);
                       setInspectedPlayer({
                         player: friend.player,
                         sinceIso: friend.sinceIso,
                         presenceDetail: p.detail,
                         bucket: p.bucket,
-                      })
-                    }
+                      });
+                    }}
                   >
                     <UserIcon />
                   </button>
@@ -597,6 +766,14 @@ export function FriendsPage({
                         type="button"
                         className={`fr-conv-row ${active ? "is-active" : ""}`.trim()}
                         onClick={() => void social.selectConversation(conv.id)}
+                        onContextMenu={(event) =>
+                          openPlayerContextMenu(event, {
+                            player: conv.peer,
+                            presenceDetail: p.detail,
+                            bucket: p.bucket,
+                            conversationId: conv.id,
+                          })
+                        }
                       >
                         <div className="fr-avatar-wrap">
                           <SkinHead
@@ -609,7 +786,7 @@ export function FriendsPage({
                         </div>
                         <div className="fr-conv-copy">
                           <div className="fr-conv-top">
-                            <strong>{conv.peer.username}</strong>
+                            <MaplePlayerName player={conv.peer} />
                             <small>{formatRelativeTime(conv.lastMessageAtIso || conv.updatedAtIso)}</small>
                           </div>
                           <div className="fr-conv-bottom">
@@ -683,26 +860,26 @@ export function FriendsPage({
                     </div>
                     <div>
                       <div className="fr-thread-name-row">
-                        <h2>{activeConversation.peer.username}</h2>
+                        <MaplePlayerName player={activeConversation.peer} heading="h2" />
                         <span className="fr-thread-status">
                           <PresenceDot bucket={activePresence?.bucket ?? "offline"} />
                           {activePresence?.detail ?? "Offline"}
                         </span>
                       </div>
-                      <MapleRoleBadgeLine player={activeConversation.peer} />
                     </div>
                   </div>
                   <div className="fr-thread-actions">
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() =>
+                      onClick={() => {
+                        setUuidCopied(false);
                         setInspectedPlayer({
                           player: activeConversation.peer,
                           presenceDetail: activePresence?.detail,
                           bucket: activePresence?.bucket,
-                        })
-                      }
+                        });
+                      }}
                     >
                       Profile
                     </Button>
@@ -900,7 +1077,7 @@ export function FriendsPage({
             <FriendsEmpty
               icon={<SearchIcon />}
               title="Find Maple players"
-              body="Search by Minecraft username to inspect their Maple profile, primary role, badge, and send a friend request."
+              body="Search by Minecraft username to view players and send a friend request."
             />
           ) : (
             <div className="fr-player-cards">
@@ -921,9 +1098,7 @@ export function FriendsPage({
                         size={42}
                       />
                       <div>
-                        <h3>{player.username}</h3>
-                        <MapleRoleBadgeLine player={player} />
-                        <small className="mono muted">{player.minecraftUuid}</small>
+                        <MaplePlayerName player={player} heading="h3" />
                       </div>
                     </div>
                     <div className="fr-player-card-actions">
@@ -1015,8 +1190,7 @@ export function FriendsPage({
                         size={38}
                       />
                       <div>
-                        <strong>{req.player.username}</strong>
-                        <MapleRoleBadgeLine player={req.player} />
+                        <MaplePlayerName player={req.player} />
                         <small className="muted">{formatRelativeTime(req.createdAtIso)}</small>
                       </div>
                     </div>
@@ -1063,8 +1237,7 @@ export function FriendsPage({
                         size={38}
                       />
                       <div>
-                        <strong>{req.player.username}</strong>
-                        <MapleRoleBadgeLine player={req.player} />
+                        <MaplePlayerName player={req.player} />
                         <small className="muted">Sent {formatRelativeTime(req.createdAtIso)}</small>
                       </div>
                     </div>
@@ -1105,13 +1278,16 @@ export function FriendsPage({
                   <div className="fr-player-card-id">
                     <SkinHead
                       uuid={entry.blockedUuid}
-                      name={entry.player?.username ?? entry.blockedUuid}
+                      name={entry.player?.username ?? "Blocked player"}
                       skinUrl={entry.player?.skinUrl ?? undefined}
                       size={38}
                     />
                     <div>
-                      <h3>{entry.player?.username ?? entry.blockedUuid}</h3>
-                      {entry.player && <MapleRoleBadgeLine player={entry.player} />}
+                      {entry.player ? (
+                        <MaplePlayerName player={entry.player} heading="h3" />
+                      ) : (
+                        <h3>Blocked player</h3>
+                      )}
                       <small className="muted">
                         Blocked {formatRelativeTime(entry.createdAtIso)}
                         {entry.reason ? ` · ${entry.reason}` : ""}
@@ -1145,51 +1321,66 @@ export function FriendsPage({
           </p>
 
           <div className="fr-privacy-grid">
-            <label className="fr-privacy-field">
-              <span className="fr-privacy-label">Who can send you friend requests</span>
-              <select
+            <div className="fr-privacy-field">
+              <label className="fr-privacy-label" htmlFor="fr-privacy-requests">
+                Who can send you friend requests
+              </label>
+              <Select
+                id="fr-privacy-requests"
+                ariaLabel="Who can send you friend requests"
                 value={privacyDraft.friendRequestsPolicy}
-                onChange={(e) => {
-                  const val = e.target.value as FriendRequestsPolicy;
+                options={[
+                  { value: "everyone", label: "Everyone" },
+                  { value: "nobody", label: "Nobody" },
+                ]}
+                onChange={(next) => {
+                  const val = next as FriendRequestsPolicy;
                   setPrivacyDraft((p) => ({ ...p, friendRequestsPolicy: val }));
                   void social.updatePrivacy({ friendRequestsPolicy: val });
                 }}
-              >
-                <option value="everyone">Everyone</option>
-                <option value="nobody">Nobody</option>
-              </select>
-            </label>
+              />
+            </div>
 
-            <label className="fr-privacy-field">
-              <span className="fr-privacy-label">Who can see your online & server presence</span>
-              <select
+            <div className="fr-privacy-field">
+              <label className="fr-privacy-label" htmlFor="fr-privacy-presence">
+                Who can see your online & server presence
+              </label>
+              <Select
+                id="fr-privacy-presence"
+                ariaLabel="Who can see your online and server presence"
                 value={privacyDraft.presencePolicy}
-                onChange={(e) => {
-                  const val = e.target.value as PresencePolicy;
+                options={[
+                  { value: "friends", label: "Friends only" },
+                  { value: "nobody", label: "Hidden (appear offline)" },
+                ]}
+                onChange={(next) => {
+                  const val = next as PresencePolicy;
                   setPrivacyDraft((p) => ({ ...p, presencePolicy: val }));
                   void social.updatePrivacy({ presencePolicy: val });
                 }}
-              >
-                <option value="friends">Friends only</option>
-                <option value="nobody">Hidden (appear offline)</option>
-              </select>
-            </label>
+              />
+            </div>
 
-            <label className="fr-privacy-field">
-              <span className="fr-privacy-label">Who can send you 1-to-1 private messages</span>
-              <select
+            <div className="fr-privacy-field">
+              <label className="fr-privacy-label" htmlFor="fr-privacy-dm">
+                Who can send you 1-to-1 private messages
+              </label>
+              <Select
+                id="fr-privacy-dm"
+                ariaLabel="Who can send you 1-to-1 private messages"
                 value={privacyDraft.dmPolicy}
-                onChange={(e) => {
-                  const val = e.target.value as DmPolicy;
+                options={[
+                  { value: "friends", label: "Friends only" },
+                  { value: "everyone", label: "Everyone" },
+                  { value: "nobody", label: "Nobody" },
+                ]}
+                onChange={(next) => {
+                  const val = next as DmPolicy;
                   setPrivacyDraft((p) => ({ ...p, dmPolicy: val }));
                   void social.updatePrivacy({ dmPolicy: val });
                 }}
-              >
-                <option value="friends">Friends only</option>
-                <option value="everyone">Everyone</option>
-                <option value="nobody">Nobody</option>
-              </select>
-            </label>
+              />
+            </div>
           </div>
         </div>
       )}
@@ -1204,7 +1395,7 @@ export function FriendsPage({
         >
           <div className="fr-modal" role="dialog" aria-modal="true" aria-label={`Profile: ${inspectedPlayer.player.username}`}>
             <header className="fr-modal-head">
-              <h2>{inspectedPlayer.player.username}</h2>
+              <MaplePlayerName player={inspectedPlayer.player} heading="h2" />
               <button
                 type="button"
                 className="icon-btn"
@@ -1222,14 +1413,31 @@ export function FriendsPage({
                 size={64}
               />
               <div className="fr-profile-details">
-                <MapleRoleBadgeLine player={inspectedPlayer.player} />
                 {inspectedPlayer.presenceDetail && (
                   <p className="fr-thread-status">
                     <PresenceDot bucket={inspectedPlayer.bucket ?? "offline"} />
                     {inspectedPlayer.presenceDetail}
                   </p>
                 )}
-                <p className="mono muted">{inspectedPlayer.player.minecraftUuid}</p>
+                <div className="fr-profile-uuid-row">
+                  <span className="mono muted">{inspectedPlayer.player.minecraftUuid}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<CopyIcon />}
+                    aria-label="Copy Minecraft UUID"
+                    onClick={() => {
+                      void Promise.resolve(navigator.clipboard?.writeText(inspectedPlayer.player.minecraftUuid))
+                        .then(() => {
+                          setUuidCopied(true);
+                          window.setTimeout(() => setUuidCopied(false), 1800);
+                        })
+                        .catch(() => {});
+                    }}
+                  >
+                    {uuidCopied ? "Copied" : "Copy UUID"}
+                  </Button>
+                </div>
                 {inspectedPlayer.sinceIso && (
                   <p className="muted small">Friends since {formatRelativeTime(inspectedPlayer.sinceIso)}</p>
                 )}
@@ -1367,19 +1575,24 @@ export function FriendsPage({
               <blockquote className="fr-report-excerpt">{reportDraft.messageExcerpt}</blockquote>
             )}
 
-            <label className="fr-privacy-field">
-              <span className="fr-privacy-label">Category</span>
-              <select
+            <div className="fr-privacy-field">
+              <label className="fr-privacy-label" htmlFor="fr-report-category">
+                Category
+              </label>
+              <Select
+                id="fr-report-category"
+                ariaLabel="Report category"
                 value={reportCategory}
-                onChange={(e) => setReportCategory(e.target.value as SocialReportCategory)}
-              >
-                <option value="harassment">Harassment</option>
-                <option value="spam">Spam</option>
-                <option value="scam">Scam or phishing</option>
-                <option value="impersonation">Impersonation</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
+                options={[
+                  { value: "harassment", label: "Harassment" },
+                  { value: "spam", label: "Spam" },
+                  { value: "scam", label: "Scam or phishing" },
+                  { value: "impersonation", label: "Impersonation" },
+                  { value: "other", label: "Other" },
+                ]}
+                onChange={(next) => setReportCategory(next as SocialReportCategory)}
+              />
+            </div>
 
             <label className="fr-privacy-field">
               <span className="fr-privacy-label">
@@ -1411,6 +1624,16 @@ export function FriendsPage({
             </footer>
           </form>
         </div>
+      )}
+
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          title={rowMenu.title}
+          items={rowMenu.items}
+          onClose={() => setRowMenu(null)}
+        />
       )}
     </div>
   );

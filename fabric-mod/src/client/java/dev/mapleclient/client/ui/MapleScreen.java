@@ -108,14 +108,21 @@ public abstract class MapleScreen extends Screen {
         if (twoRowHeader && !playerName.isEmpty()) {
             int closeSize = 22, chipH = 22;
             int nameW = MapleUi.bodyWidth(font, playerName);
-            int leafSlot = dev.mapleclient.core.theme.Brand.markWidth(10) + 4;
+            int leaf = 12;
+            int leafSlot = leaf + 4;
             int chipW = nameW + 34 + leafSlot;
             int cx = width - margin - closeSize - 6 - chipW, cy = y + (headerMark - chipH) / 2;
             MapleUi.card(g, cx, cy, chipW, chipH, 8, t.surface, t.border);
             Gfx.fillRound(g, cx + 4, cy + 4, 14, 14, 4, 0xFF2A2A2A);
             MapleUi.centeredSmall(g, font, playerName.substring(0, 1).toUpperCase(java.util.Locale.ROOT), cx + 11, cy + 7, 0xFFFFFFFF);
-            MapleUi.mark(g, cx + 24, cy + (chipH - 10) / 2, 10, t);
-            MapleUi.text(g, font, playerName, cx + 24 + leafSlot, cy + 6, t.text, false);
+            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
+                g,
+                dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(),
+                cx + 23,
+                cy + (chipH - leaf) / 2,
+                leaf
+            );
+            MapleUi.text(g, font, playerName, cx + 23 + leafSlot, cy + 6, t.text, false);
         }
     }
 

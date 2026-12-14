@@ -148,9 +148,9 @@ public final class MapleMenuScreen extends MapleScreen {
         syncWidgets();
     }
 
-    private void closePane() { pane = null; syncWidgets(); }
+    private void closePane() { SettingsPanel.closeOpenDropdown(); pane = null; syncWidgets(); }
 
-    private void openProfiles() { pane = null; selected = null; appearancePage = false; profilesPage = true; profiles.refresh(); profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); }
+    private void openProfiles() { SettingsPanel.closeOpenDropdown(); pane = null; selected = null; appearancePage = false; profilesPage = true; profiles.refresh(); profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h()); syncWidgets(); }
 
     private boolean listVisible() { return !profilesPage && !appearancePage && pane == null; }
 
@@ -231,6 +231,7 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     private void setView(Side s) {
+        SettingsPanel.closeOpenDropdown();
         pane = null; selected = null;
         profilesPage = s.profiles();
         appearancePage = s.appearance();
@@ -462,8 +463,12 @@ public final class MapleMenuScreen extends MapleScreen {
 
     private ClickGuiLayout.Rect profilePopup(int items) {
         var b = layout.profileButton;
-        int w = Math.max(150, b.w()), x = Math.max(layout.window.x() + 4, Math.min(b.right() - w, layout.window.right() - w - 4));
-        return new ClickGuiLayout.Rect(x, b.bottom() + 2, w, items * P_ROW + 8);
+        int w = Math.max(150, b.w()), h = items * P_ROW + 8;
+        int x = Math.max(layout.window.x() + 4, Math.min(b.right() - w, layout.window.right() - w - 4));
+        int y = b.bottom() + 2;
+        if (y + h > height - 4 && b.y() - h - 2 >= 4) y = b.y() - h - 2;
+        y = Math.max(4, Math.min(y, Math.max(4, height - h - 4)));
+        return new ClickGuiLayout.Rect(x, y, w, h);
     }
 
     private void drawProfileMenu(GuiGraphics g, int mx, int my, MapleTheme t) {

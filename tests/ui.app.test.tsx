@@ -1572,7 +1572,7 @@ describe("Library", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Game version" }));
     fireEvent.click(await screen.findByRole("option", { name: "1.20.6" }));
     // Creating waits until Fabric has named the loader build it will install.
-    await within(dialog).findByText(/Fabric Loader 0\.17\.0 \+ Maple Core \(built-in\) will be ready/);
+    await within(dialog).findByText(/Fabric Loader 0\.17\.0 \+ Maple Client features will be ready/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create instance" }));
     await waitFor(() => expect(mocked.saveInstance).toHaveBeenCalledTimes(1));
     expect(mocked.saveInstance.mock.calls[0][0]).toMatchObject({
@@ -2630,10 +2630,10 @@ describe("Maple Core settings and unified Maple account", () => {
 
     render(<App />);
     await goToSettings("Minecraft");
-    expect(await screen.findByRole("heading", { name: "Maple Core (Built-In)" })).toBeTruthy();
-    expect(screen.getByText("maple_core")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "In-Game Client Features" })).toBeTruthy();
+    expect(screen.queryByText("maple_core")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Verify / Repair Maple Core" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verify Client Files" }));
     await waitFor(() => expect(mocked.repairMapleCore).toHaveBeenCalledWith("1.21.11", undefined));
 
     fireEvent.click(screen.getByRole("tab", { name: "Performance" }));
@@ -2668,7 +2668,7 @@ describe("Maple Core settings and unified Maple account", () => {
     await settled();
     await goToAccounts();
 
-    expect(await screen.findByRole("heading", { name: "Maple Account & Ecosystem" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Maple Account & Ecosystem (Optional)" })).toBeTruthy();
     expect(screen.getByText("MapleHero")).toBeTruthy();
     expect(screen.getByText("Verified player")).toBeTruthy();
     expect(screen.getByText("450 Shards")).toBeTruthy();

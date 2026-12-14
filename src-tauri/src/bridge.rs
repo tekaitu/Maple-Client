@@ -372,7 +372,7 @@ fn relay_social_json<T: Serialize, F>(
         write_response(
             stream,
             "401 Unauthorized",
-            r#"{"error":"Sign in with your Maple account first.","code":"UNAUTHORIZED","status":401}"#,
+            r#"{"error":"Sign in with Microsoft in Maple Launcher first.","code":"UNAUTHORIZED","status":401}"#,
         );
         return;
     };

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon, ChevronDownIcon } from "./Icons";
+import {
+  announceFloatingLayer,
+  computeFloatingPosition,
+  nextFloatingLayerId,
+  subscribeFloatingLayer,
+} from "../core/floating";
 
 export interface SelectOption {
   value: string;
@@ -12,7 +18,7 @@ export interface SelectOption {
 interface MenuBox {
   left: number;
   top: number;
-  bottom: number | null;
+  maxHeight: number;
   width: number;
 }
 
@@ -51,6 +57,7 @@ export function Select({
   /** Lets a `<label htmlFor>` name the control. */
   id?: string;
 }) {
+  const layerId = useMemo(() => nextFloatingLayerId("select"), []);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<MenuBox | null>(null);
   const [active, setActive] = useState(0);
@@ -67,22 +74,41 @@ export function Select({
     setBox(null);
   }, []);
 
-  const openMenu = () => {
-    if (disabled || !button.current) return;
+  const computeMenuBox = useCallback((): MenuBox | null => {
+    if (!button.current) return null;
     const rect = button.current.getBoundingClientRect();
     const width = Math.max(rect.width, 196);
-    const height = Math.min(options.length * 38 + 12, 320);
-    const below = window.innerHeight - rect.bottom;
-    const placeAbove = below < height + 12 && rect.top > below;
-    setBox({
-      left: align === "end" ? rect.right - width : rect.left,
-      top: rect.bottom + 6,
-      bottom: placeAbove ? window.innerHeight - rect.top + 6 : null,
-      width,
+    const estHeight = Math.min(Math.max(options.length, 1) * 38 + 12, 320);
+    const pos = computeFloatingPosition({
+      anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width },
+      menuWidth: width,
+      estimatedHeight: estHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      align,
+      gap: 6,
+      margin: 8,
+      maxMenuHeight: 320,
     });
+    return { left: pos.left, top: pos.top, maxHeight: pos.maxHeight, width: Math.min(width, window.innerWidth - 16) };
+  }, [options.length, align]);
+
+  const openMenu = () => {
+    if (disabled || !button.current) return;
+    const nextBox = computeMenuBox();
+    if (!nextBox) return;
+    announceFloatingLayer(layerId);
+    setBox(nextBox);
     setActive(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };
+
+  useEffect(() => {
+    if (!open) return;
+    return subscribeFloatingLayer((opened) => {
+      if (opened !== layerId) close();
+    });
+  }, [open, layerId, close]);
 
   // The list is placed against the window, so it stays on its control while the
   // page scrolls, ignores scrolling inside the menu itself, and closes on resize.
@@ -96,24 +122,19 @@ export function Select({
       if (rafId) return;
       rafId = window.requestAnimationFrame(() => {
         rafId = 0;
-        const rect = button.current?.getBoundingClientRect();
-        if (!rect) return;
-        const width = Math.max(rect.width, 196);
-        const rawLeft = align === "end" ? rect.right - width : rect.left;
-        const nextLeft = Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8));
-        const nextTop = rect.bottom + 6;
+        const next = computeMenuBox();
+        if (!next) return;
         setBox((prev) => {
-          if (!prev) return prev;
-          const nextBottom = prev.bottom === null ? null : window.innerHeight - rect.top + 6;
           if (
-            Math.abs(prev.left - nextLeft) < 0.5 &&
-            Math.abs(prev.top - nextTop) < 0.5 &&
-            prev.bottom === nextBottom &&
-            Math.abs(prev.width - width) < 0.5
+            prev &&
+            Math.abs(prev.left - next.left) < 0.5 &&
+            Math.abs(prev.top - next.top) < 0.5 &&
+            Math.abs(prev.maxHeight - next.maxHeight) < 0.5 &&
+            Math.abs(prev.width - next.width) < 0.5
           ) {
             return prev;
           }
-          return { ...prev, left: nextLeft, top: nextTop, bottom: nextBottom, width };
+          return next;
         });
       });
     };
@@ -125,7 +146,7 @@ export function Select({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", follow, { capture: true });
     };
-  }, [open, align, close]);
+  }, [open, computeMenuBox, close]);
 
   // Keep the moving highlight inside the list. Scrolling the list itself, rather
   // than asking the page to reveal the row, keeps the page where it was.
@@ -212,9 +233,9 @@ export function Select({
               aria-label={ariaLabel}
               tabIndex={-1}
               style={{
-                left: Math.max(8, Math.min(box.left, window.innerWidth - box.width - 8)),
-                top: box.bottom === null ? box.top : undefined,
-                bottom: box.bottom === null ? undefined : box.bottom,
+                left: box.left,
+                top: box.top,
+                maxHeight: box.maxHeight,
                 width: box.width,
               }}
               onKeyDown={onKeyDown}

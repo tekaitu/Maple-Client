@@ -566,7 +566,7 @@ export function CreateInstanceDialog({
                       {loaderLoading
                         ? "Choosing a loader build…"
                         : loaderVersion
-                          ? `Fabric Loader ${loaderVersion} + Maple Core (built-in) will be ready.`
+                          ? `Fabric Loader ${loaderVersion} + Maple Client features will be ready.`
                           : "Fabric has no loader build listed for this version yet."}
                     </small>
                   )}

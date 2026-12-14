@@ -50,6 +50,7 @@ export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (pa
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          preferUp
           title="Maple Client on Discord"
           onClose={() => setMenu(null)}
           items={[

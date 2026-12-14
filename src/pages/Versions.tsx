@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { api, errorMessage } from "../api/client";
 import type { InstanceView, OptifineEdition, VersionEntry } from "../api/types";
+import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { CreateInstanceDialog } from "../components/CreateInstance";
 import { InstallDialog } from "../components/InstallDialog";
 import { InstanceCard } from "../components/InstanceCard";
@@ -84,6 +85,12 @@ export function VersionsPage({
   const [optifineEditions, setOptifineEditions] = useState<OptifineEdition[]>([]);
   const [optifineEditionsLoading, setOptifineEditionsLoading] = useState(false);
   const [selectedOptifineFile, setSelectedOptifineFile] = useState("");
+  const [instanceMenu, setInstanceMenu] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    items: ContextMenuItem[];
+  } | null>(null);
   const optifineFile = useRef<HTMLInputElement>(null);
 
   const version = selection.version;
@@ -320,6 +327,52 @@ export function VersionsPage({
     }
   };
 
+  const openInstanceMenu = (event: MouseEvent<HTMLElement>, instance: InstanceView) => {
+    event.preventDefault();
+    const items: ContextMenuItem[] = [
+      {
+        label: running ? "Minecraft running" : "Play instance",
+        icon: <PlayArrowIcon />,
+        disabled: running || downloading,
+        onSelect: () => launch(instance),
+      },
+      {
+        label: "Select instance",
+        icon: <LibraryIcon />,
+        onSelect: () => selection.selectInstance(instance),
+      },
+      ...(instance.loader === "fabric"
+        ? [
+            {
+              label: "Manage mods",
+              icon: <ModsIcon />,
+              onSelect: () => {
+                selection.selectInstance(instance);
+                onNavigate("mods");
+              },
+            },
+          ]
+        : []),
+      {
+        label: "Open folder",
+        icon: <FolderIcon />,
+        dividerBefore: true,
+        onSelect: () => void api.openInstanceFolder(instance.id).catch((e) => setActionError(errorMessage(e))),
+      },
+      {
+        label: "Instance settings",
+        icon: <SettingsIcon />,
+        onSelect: () => setEditing(instance.id),
+      },
+    ];
+    setInstanceMenu({
+      x: event.clientX,
+      y: event.clientY,
+      title: instance.name,
+      items,
+    });
+  };
+
   const editingInstance = editing ? (instances.find((i) => i.id === editing) ?? null) : null;
 
   return (
@@ -544,6 +597,7 @@ export function VersionsPage({
                     }}
                     onSettings={() => setEditing(instance.id)}
                     onFolder={() => void api.openInstanceFolder(instance.id).catch((e) => setActionError(errorMessage(e)))}
+                    onContextMenu={(e) => openInstanceMenu(e, instance)}
                     launchDisabled={running || downloading}
                     launchTitle={
                       running ? "Minecraft is already running." : downloading ? "A download is running." : "Start this instance"
@@ -713,6 +767,7 @@ export function VersionsPage({
                         className={`vx-pack ${on ? "is-on" : ""}`}
                         aria-pressed={on}
                         onClick={() => selection.selectInstance(instance)}
+                        onContextMenu={(e) => openInstanceMenu(e, instance)}
                       >
                         <span className="vx-pack-icon" aria-hidden="true">
                           <InstanceIconBadge icon={instance.icon} instanceId={instance.id} size={20} />
@@ -793,6 +848,16 @@ export function VersionsPage({
       <p className="muted small vx-foot">
         {FAMILIES.length} families · Releases are checked against Mojang&apos;s hashes as they download.
       </p>
+
+      {instanceMenu && (
+        <ContextMenu
+          x={instanceMenu.x}
+          y={instanceMenu.y}
+          title={instanceMenu.title}
+          items={instanceMenu.items}
+          onClose={() => setInstanceMenu(null)}
+        />
+      )}
     </div>
   );
 }

@@ -369,11 +369,15 @@ public final class SettingsPanel {
         int widest = 0;
         for (String c : dd.choices()) widest = Math.max(widest, MapleUi.bodyWidth(font, previewText(dd, c)));
         int n = Math.min(dd.choices().size(), DD_MAX);
-        int w = Math.max(pill[2], widest + 30), h = n * DD_ROW + 8;
+        int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
         int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        int w = Math.min(Math.max(pill[2], widest + 30), Math.max(80, screenW - 8));
+        int h = Math.min(n * DD_ROW + 8, Math.max(40, screenH - 8));
         int px = pill[0] + pill[2] - w, py = pill[1] + pill[3] + 2;
-        if (py + h > screenH - 4) py = pill[1] - h - 2;
-        return new int[] { Math.max(4, px), Math.max(4, py), w, h };
+        if (py + h > screenH - 4 && pill[1] - h - 2 >= 4) py = pill[1] - h - 2;
+        px = Math.max(4, Math.min(px, Math.max(4, screenW - w - 4)));
+        py = Math.max(4, Math.min(py, Math.max(4, screenH - h - 4)));
+        return new int[] { px, py, w, h };
     }
 
     private boolean clickDropdown(double mx, double my, int button) {

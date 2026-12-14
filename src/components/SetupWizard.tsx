@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, DirectoryValidation, GameProgress, GameStatus } from "../api/types";
 import { LogoMark } from "./Logo";
+import { Select } from "./Select";
 import { formatMemory } from "../core/format";
 import { gameProgressView, usernameError, type LoaderId } from "../core/game";
 import { progressView } from "../core/installer";
@@ -27,7 +28,7 @@ const WIZARD_STEPS: { id: SetupStepId; title: string; subtitle: string }[] = [
   { id: 3, title: "Java Runtime", subtitle: "Detect or install JDK" },
   { id: 4, title: "Minecraft Folder", subtitle: "Storage & writability" },
   { id: 5, title: "Memory (RAM)", subtitle: "Allocate game heap" },
-  { id: 6, title: "Prepare Files", subtitle: "Minecraft & Maple Core" },
+  { id: 6, title: "Prepare Files", subtitle: "Minecraft & Maple Client" },
   { id: 7, title: "Ready", subtitle: "Summary & account" },
 ];
 
@@ -357,7 +358,7 @@ export function SetupWizard({
       }
 
       if (targetLoader === "fabric") {
-        setPrepProgress({ stage: "metadata", message: "Verifying Maple Core Fabric mod...", done: 1, total: 1 });
+        setPrepProgress({ stage: "metadata", message: "Preparing in-game Maple Client features...", done: 1, total: 1 });
         const cs = await api.mapleCoreStatus(targetVersion).catch(() => null);
         if (cs && cs.status !== "ready") {
           const repaired = await api.repairMapleCore(targetVersion).catch(() => null);
@@ -510,8 +511,8 @@ export function SetupWizard({
                     </li>
                     <li className="maple-check-row">
                       <div className="maple-check-main">
-                        <strong>Maple Core + Fabric Ready</strong>
-                        <small>Verifies clean Minecraft &amp; Fabric game files before allowing completion.</small>
+                        <strong>Maple Client &amp; Fabric Ready</strong>
+                        <small>Prepares clean Minecraft &amp; Fabric game files before allowing completion.</small>
                       </div>
                       <span className="maple-status-tag maple-status-tag--neutral">v{appVersion}</span>
                     </li>
@@ -957,8 +958,8 @@ export function SetupWizard({
                   <span className="maple-setup-kicker">Step 6 of 7</span>
                   <h2>Prepare Game Files</h2>
                   <p>
-                    Verify all prerequisites and download the Minecraft {targetVersion} ({targetLoader}) runtime and
-                    Maple Core files before finishing setup.
+                    Check prerequisites and download the Minecraft {targetVersion} ({targetLoader}) runtime and Maple
+                    Client files before finishing setup.
                   </p>
                 </div>
 
@@ -968,40 +969,37 @@ export function SetupWizard({
                       <label className="field-label" htmlFor="setup-mc-version">
                         Minecraft Version
                       </label>
-                      <select
+                      <Select
                         id="setup-mc-version"
+                        ariaLabel="Minecraft Version"
                         value={targetVersion}
                         disabled={preparing}
-                        onChange={(e) => {
-                          const nextVer = e.target.value;
+                        options={versions.map((v) => ({ value: v, label: v }))}
+                        onChange={(nextVer) => {
                           updateState({
                             selectedVersion: nextVer,
                             selectedLoader: supportsFabric(nextVer) ? targetLoader : "vanilla",
                           });
                         }}
-                      >
-                        {versions.map((v) => (
-                          <option key={v} value={v}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <div className="field">
                       <label className="field-label" htmlFor="setup-mc-loader">
                         Loader
                       </label>
-                      <select
+                      <Select
                         id="setup-mc-loader"
+                        ariaLabel="Loader"
                         value={targetLoader}
                         disabled={preparing || !supportsFabric(targetVersion)}
-                        onChange={(e) =>
-                          updateState({ selectedLoader: e.target.value === "vanilla" ? "vanilla" : "fabric" })
+                        options={[
+                          ...(supportsFabric(targetVersion) ? [{ value: "fabric", label: "Fabric" }] : []),
+                          { value: "vanilla", label: "Vanilla" },
+                        ]}
+                        onChange={(nextLoader) =>
+                          updateState({ selectedLoader: nextLoader === "vanilla" ? "vanilla" : "fabric" })
                         }
-                      >
-                        {supportsFabric(targetVersion) && <option value="fabric">Fabric + Maple Core</option>}
-                        <option value="vanilla">Vanilla</option>
-                      </select>
+                      />
                     </div>
                   </div>
 
@@ -1060,8 +1058,8 @@ export function SetupWizard({
                     {targetLoader === "fabric" && (
                       <li className="maple-check-row">
                         <div className="maple-check-main">
-                          <strong>Maple Core In-Game Mod</strong>
-                          <small>{coreStatus?.message ?? "Verified automatically during preparation."}</small>
+                          <strong>In-Game Client Features</strong>
+                          <small>{coreStatus?.message ?? "Ready automatically when Fabric launches."}</small>
                         </div>
                         <span
                           className={`maple-status-tag ${

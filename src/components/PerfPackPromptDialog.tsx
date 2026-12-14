@@ -107,7 +107,7 @@ export function PerfPackPromptDialog({
               If you select Yes, Maple will detect your Minecraft version (<strong>{version}</strong>), Fabric Loader
               environment, and Java runtime (<strong>Java {resolvedJava}</strong>), then automatically download and
               verify compatible optimization mods from Modrinth (such as Sodium, Lithium, and FerriteCore) without
-              modifying Maple Core or your existing mods.
+              affecting Maple Client features or your existing mods.
             </p>
             {loader !== "fabric" && (
               <p className="muted small">
@@ -152,7 +152,8 @@ export function PerfPackPromptDialog({
               </Banner>
             ) : null}
             <p className="muted small">
-              Maple Core remains intact. You can launch Minecraft now or retry setup later from Settings › Performance.
+              Built-in Maple features remain intact. You can launch Minecraft now or retry setup later from Settings ›
+              Performance.
             </p>
             <div className="row perf-pack-actions">
               <Button variant="primary" size="md" onClick={onContinueLaunch}>

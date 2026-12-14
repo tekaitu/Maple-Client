@@ -84,7 +84,83 @@ async fn installer_launch(executable_path: String) -> Result<(), String> {
     .map_err(|e| format!("Could not launch Maple Client: {e}"))?
 }
 
+fn parse_cli_dir_flag(args: &[String]) -> Option<std::path::PathBuf> {
+    let mut iter = args.iter().skip(1);
+    while let Some(arg) = iter.next() {
+        if arg == "--install-dir" {
+            if let Some(dir) = iter.next() {
+                if !dir.trim().is_empty() {
+                    return Some(std::path::PathBuf::from(dir.trim()));
+                }
+            }
+        } else if let Some(val) = arg.strip_prefix("--install-dir=") {
+            if !val.trim().is_empty() {
+                return Some(std::path::PathBuf::from(val.trim()));
+            }
+        }
+    }
+    None
+}
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+
+    if args.iter().any(|a| a == "--verify-bundle") {
+        let custom_proto = installer::has_custom_protocol_enabled();
+        let has_payload = installer::has_embedded_payload();
+        if !custom_proto || !has_payload {
+            eprintln!(
+                "Maple Client Setup bundle verification failed (custom-protocol={custom_proto}, embedded-payload={has_payload})."
+            );
+            std::process::exit(1);
+        }
+        println!("Maple Client Setup verified: custom-protocol enabled and payload embedded.");
+        return;
+    }
+
+    if args.iter().any(|a| a == "--uninstall") {
+        let no_browser = args.iter().any(|a| a == "--no-browser");
+        let dir = parse_cli_dir_flag(&args);
+        let outcome = installer::run_uninstall(&installer::UninstallOptions {
+            install_dir: dir,
+            open_feedback_browser: !no_browser,
+            register_shortcuts_dirs: None,
+        });
+        if outcome.success {
+            println!("{}", outcome.message.unwrap_or_else(|| "Uninstalled.".to_string()));
+            std::process::exit(0);
+        } else {
+            eprintln!("{}", outcome.message.unwrap_or_else(|| "Uninstall failed.".to_string()));
+            std::process::exit(1);
+        }
+    }
+
+    if args.iter().any(|a| a == "--silent-install") {
+        let target_dir = parse_cli_dir_flag(&args)
+            .unwrap_or_else(installer::default_install_dir)
+            .display()
+            .to_string();
+        let create_shortcuts = !args.iter().any(|a| a == "--no-shortcuts");
+        let cancel = Arc::new(AtomicBool::new(false));
+        let outcome = installer::run_install_with_payload(
+            None,
+            &installer::InstallerOptions {
+                install_dir: target_dir,
+                create_desktop_shortcut: create_shortcuts,
+                create_start_menu_shortcut: create_shortcuts,
+            },
+            &cancel,
+            None,
+        );
+        if outcome.status == "installed" {
+            println!("Installed Maple Client to {}", outcome.install_dir.unwrap_or_default());
+            std::process::exit(0);
+        } else {
+            eprintln!("{}", outcome.message.unwrap_or_else(|| "Installation failed.".to_string()));
+            std::process::exit(1);
+        }
+    }
+
     let mut context = tauri::generate_context!();
     // Prevent Tauri from auto-creating the main launcher window in setup mode.
     context.config_mut().app.windows.clear();

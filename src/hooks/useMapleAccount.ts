@@ -18,6 +18,7 @@ export interface MapleAccount {
   error: string | null;
   clearError: () => void;
   refresh: () => Promise<void>;
+  restoreAccount: () => Promise<void>;
   signInWithMinecraft: () => Promise<void>;
   pkceSignIn: () => Promise<void>;
   cancelPkce: () => Promise<void>;
@@ -62,6 +63,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refreshFlight = useRef(createSingleFlight());
+  const restoreFlight = useRef(createSingleFlight());
   const txFlight = useRef(createSingleFlight());
   const sessionsFlight = useRef(createSingleFlight());
 
@@ -74,33 +76,34 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     }
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return;
+  const restoreAccount = useCallback(async () => {
     if (typeof api.mapleRestoreAccount !== "function") {
       applySnapshot(DEFAULT_SNAPSHOT);
       return;
     }
-    let alive = true;
-    void api
-      .mapleRestoreAccount()
-      .then((snap) => {
-        if (alive) {
-          applySnapshot(snap);
-          if (!snap.signedIn && snap.message) {
-            setError(snap.message);
-          }
+    await restoreFlight.current.run(async () => {
+      setBusy(true);
+      try {
+        const snap = await api.mapleRestoreAccount();
+        applySnapshot(snap);
+        if (!snap.signedIn && snap.message) {
+          setError(snap.message);
+        } else {
+          setError(null);
         }
-      })
-      .catch((e) => {
-        if (alive) {
-          applySnapshot(DEFAULT_SNAPSHOT);
-          setError(errorMessage(e));
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [enabled, applySnapshot]);
+      } catch (e) {
+        applySnapshot(DEFAULT_SNAPSHOT);
+        setError(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    });
+  }, [applySnapshot]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    void restoreAccount();
+  }, [enabled, restoreAccount]);
 
   const run = useCallback(
     async (work: () => Promise<MapleAccountSnapshot>) => {
@@ -121,7 +124,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   const refresh = useCallback(async () => {
     if (typeof api.mapleSyncAccount !== "function") return;
     await refreshFlight.current.run(() =>
-      run(() => (snapshot?.signedIn ? api.mapleSyncAccount() : api.mapleAccountStatus())),
+      run(() => (snapshot?.signedIn ? api.mapleSyncAccount() : api.mapleRestoreAccount())),
     );
   }, [run, snapshot?.signedIn]);
 
@@ -271,6 +274,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     error,
     clearError: () => setError(null),
     refresh,
+    restoreAccount,
     signInWithMinecraft,
     pkceSignIn,
     cancelPkce,

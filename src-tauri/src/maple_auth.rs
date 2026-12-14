@@ -186,12 +186,55 @@ pub trait MapleSecretStore: Send + Sync {
     fn clear(&self) -> Result<(), String>;
 }
 
-#[derive(Default)]
-pub struct MapleKeyringStore;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MapleKeyringStore {
+    account_key: String,
+}
+
+impl Default for MapleKeyringStore {
+    fn default() -> Self {
+        Self {
+            account_key: KEYRING_MAPLE_USER.to_string(),
+        }
+    }
+}
+
+pub fn normalize_minecraft_uuid_key(raw: &str) -> Option<String> {
+    let hex: String = raw
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if hex.len() == 32 {
+        Some(hex)
+    } else {
+        let trimmed = raw.trim().replace('-', "").to_ascii_lowercase();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        }
+    }
+}
 
 impl MapleKeyringStore {
+    pub fn for_account(uuid: Option<&str>) -> Self {
+        let clean = uuid.and_then(normalize_minecraft_uuid_key);
+        Self {
+            account_key: match clean {
+                Some(id) => format!("{KEYRING_MAPLE_USER}:{id}"),
+                None => KEYRING_MAPLE_USER.to_string(),
+            },
+        }
+    }
+
+    pub fn account_key(&self) -> &str {
+        &self.account_key
+    }
+
     fn entry(&self) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(KEYRING_SERVICE, KEYRING_MAPLE_USER)
+        keyring::Entry::new(KEYRING_SERVICE, &self.account_key)
             .map_err(|e| format!("Credential Manager is not available: {e}"))
     }
 }
@@ -2265,10 +2308,10 @@ pub fn renew_mod_token_for_bridge(
     let now = now_unix_secs();
     let current = state.session.lock().ok().and_then(|g| g.clone());
     let Some(sess) = current else {
-        return ModTokenRenewalOutcome::Unauthorized("Sign in with your Maple account first.".to_string());
+        return ModTokenRenewalOutcome::Unauthorized("Sign in with Microsoft first to use Maple features.".to_string());
     };
     if !sess.snapshot.signed_in {
-        return ModTokenRenewalOutcome::Unauthorized("Sign in with your Maple account first.".to_string());
+        return ModTokenRenewalOutcome::Unauthorized("Sign in with Microsoft first to use Maple features.".to_string());
     }
 
     let same_as_rejected = rejected_token
@@ -2372,7 +2415,7 @@ where
             MapleApiError::new(
                 MapleApiErrorKind::Unauthorized,
                 Some(401),
-                "Sign in with your Maple account first.",
+                "Sign in with Microsoft first to use Maple features.",
             )
         })?;
 
@@ -2416,7 +2459,7 @@ fn refresh_if_needed_single_flight(
             MapleApiError::new(
                 MapleApiErrorKind::Unauthorized,
                 Some(401),
-                "Sign in with your Maple account first.",
+                "Sign in with Microsoft first to use Maple features.",
             )
         })?;
 
@@ -4218,5 +4261,21 @@ mod tests {
         assert_eq!(settings.reduce_motion, Some(true));
         assert_eq!(settings.performance_pack_choice.as_deref(), Some("competitive"));
         server.join().unwrap();
+    }
+
+    #[test]
+    fn keyring_store_scopes_credentials_by_normalized_minecraft_uuid() {
+        let hyphenated = MapleKeyringStore::for_account(Some("550E8400-E29B-41D4-A716-446655440000"));
+        let compact = MapleKeyringStore::for_account(Some("550e8400e29b41d4a716446655440000"));
+        let other = MapleKeyringStore::for_account(Some("123e4567-e89b-12d3-a456-426614174000"));
+        let fallback = MapleKeyringStore::for_account(None);
+
+        assert_eq!(hyphenated.account_key(), compact.account_key());
+        assert_eq!(
+            hyphenated.account_key(),
+            "maple-refresh-token:550e8400e29b41d4a716446655440000"
+        );
+        assert_ne!(hyphenated.account_key(), other.account_key());
+        assert_eq!(fallback.account_key(), "maple-refresh-token");
     }
 }

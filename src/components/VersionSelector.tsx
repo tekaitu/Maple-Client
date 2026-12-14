@@ -13,6 +13,11 @@ import {
   versionStatus,
   type VersionOption,
 } from "../core/versionCatalog";
+import {
+  announceFloatingLayer,
+  nextFloatingLayerId,
+  subscribeFloatingLayer,
+} from "../core/floating";
 
 /**
  * Choosing what to play, the way a launcher should: a compact card that always
@@ -42,6 +47,7 @@ export function VersionSelector({
   const [kind, setKind] = useState<"all" | "release" | "snapshot">("all");
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const layerId = useMemo(() => nextFloatingLayerId("vp"), []);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -70,17 +76,24 @@ export function VersionSelector({
     };
   }, [reloadKey]);
 
-  // The panel closes on a click anywhere else, like a real menu.
+  // The panel closes on a click anywhere else or when another floating menu opens.
   useEffect(() => {
     if (!open) return;
+    announceFloatingLayer(layerId);
+    const unsub = subscribeFloatingLayer((opened) => {
+      if (opened !== layerId) setOpen(false);
+    });
     const onDown = (event: PointerEvent) => {
       const target = event.target as Node;
       // The panel is rendered in a portal, so it is not inside `root`.
       if (!root.current?.contains(target) && !panel.current?.contains(target)) setOpen(false);
     };
     document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [open]);
+    return () => {
+      unsub();
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [open, layerId]);
 
   useEffect(() => {
     if (open) search.current?.focus();

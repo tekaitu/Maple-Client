@@ -11,6 +11,12 @@ import {
 import { createPortal } from "react-dom";
 import markUrl from "../assets/brand/maple-mark.png";
 import { defaultSkinForModel } from "../core/defaultSkins";
+import {
+  announceFloatingLayer,
+  computeFloatingPosition,
+  nextFloatingLayerId,
+  subscribeFloatingLayer,
+} from "../core/floating";
 
 export type FrontIconName =
   | "home"
@@ -173,7 +179,7 @@ export interface CustomSelectOption {
 interface CustomMenuBox {
   left: number;
   top: number;
-  bottom: number | null;
+  maxHeight: number;
   width: number;
 }
 
@@ -194,6 +200,7 @@ export function CustomSelect({
   searchable?: boolean;
   searchPlaceholder?: string;
 }) {
+  const layerId = useMemo(() => nextFloatingLayerId("custom-select"), []);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<CustomMenuBox | null>(null);
   const [active, setActive] = useState(0);
@@ -228,13 +235,22 @@ export function CustomSelect({
     const rect = el.getBoundingClientRect();
     const width = Math.max(rect.width || 0, 248);
     const estHeight = Math.min(Math.max(options.length, 1) * 38 + (showSearch ? 52 : 14), 308);
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const placeAbove = spaceBelow < estHeight + 12 && rect.top > spaceBelow;
+    const pos = computeFloatingPosition({
+      anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width },
+      menuWidth: width,
+      estimatedHeight: estHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      align: "start",
+      gap: 7,
+      margin: 8,
+      maxMenuHeight: 308,
+    });
     return {
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      top: rect.bottom + 7,
-      bottom: placeAbove ? window.innerHeight - rect.top + 7 : null,
-      width,
+      left: pos.left,
+      top: pos.top,
+      maxHeight: pos.maxHeight,
+      width: Math.min(width, window.innerWidth - 16),
     };
   }, [options.length, showSearch]);
 
@@ -247,11 +263,19 @@ export function CustomSelect({
   const openMenu = () => {
     const nextBox = computeBox();
     if (!nextBox) return;
+    announceFloatingLayer(layerId);
     setFilterText("");
     setBox(nextBox);
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     setOpen(true);
   };
+
+  useEffect(() => {
+    if (!open) return;
+    return subscribeFloatingLayer((opened) => {
+      if (opened !== layerId) close();
+    });
+  }, [open, layerId, close]);
 
   const pick = (next: string) => {
     close();
@@ -276,7 +300,7 @@ export function CustomSelect({
             prev &&
             Math.abs(prev.left - next.left) < 0.5 &&
             Math.abs(prev.top - next.top) < 0.5 &&
-            prev.bottom === next.bottom &&
+            Math.abs(prev.maxHeight - next.maxHeight) < 0.5 &&
             Math.abs(prev.width - next.width) < 0.5
           ) {
             return prev;
@@ -384,8 +408,8 @@ export function CustomSelect({
               tabIndex={-1}
               style={{
                 left: box.left,
-                top: box.bottom === null ? box.top : undefined,
-                bottom: box.bottom === null ? undefined : box.bottom,
+                top: box.top,
+                maxHeight: box.maxHeight,
                 width: box.width,
               }}
               onKeyDown={onKeyDown}

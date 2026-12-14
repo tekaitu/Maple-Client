@@ -62,7 +62,7 @@ public final class TopNavBar {
 
         // The wide chip (face, leaf, name) is only shown when there is room for it next to the tabs.
         String name = mc.getUser().getName();
-        int chipW = 4 + 12 + 5 + 10 + 4 + MapleUi.bodyWidth(font, name) + 8;
+        int chipW = 4 + 12 + 5 + 12 + 4 + MapleUi.bodyWidth(font, name) + 8;
         boolean chip = sw >= 380;
         String[] labels = {"Menu", "Multiplayer", "Mods", "Options", "Wardrobe", "Social"};
         int n = labels.length;
@@ -191,7 +191,7 @@ public final class TopNavBar {
             PlayerFaceRenderer.draw(g, skin.get(), cx + 4, cy + (ch - face) / 2, face);
             int tx = cx + 4 + face + 5;
             // The Maple role leaf goes right before the username, matching the title screen account chip.
-            int leaf = 10;
+            int leaf = 12;
             MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, cy + (ch - leaf) / 2, leaf);
             tx += leaf + 4;
             MapleUi.text(g, mc.font, name, tx, cy + (ch - MapleUi.LINE) / 2, t.text, false);

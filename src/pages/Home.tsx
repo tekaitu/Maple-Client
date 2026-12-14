@@ -119,7 +119,7 @@ export function HomePage({
       : javaMissing
         ? `Java ${javaNeeded} setup needed`
         : game.status?.installed
-          ? "Maple Core & game files ready"
+          ? "Maple Client & game files ready"
           : "Updating Maple libraries";
 
   const taskPercent = gameProgressView

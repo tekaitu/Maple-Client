@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clearNotifications, markAllRead, useNotifications } from "../core/notifications";
 import { formatAgo } from "../core/recent";
 import { FrontIcon } from "./FrontPrimitives";
+import {
+  announceFloatingLayer,
+  nextFloatingLayerId,
+  subscribeFloatingLayer,
+} from "../core/floating";
 
 /** The bell in the top bar: a dot when there is something new, a list of what happened when opened. */
 export function NotificationBell() {
+  const layerId = useMemo(() => nextFloatingLayerId("bell"), []);
   const items = useNotifications();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
@@ -16,6 +22,10 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!open) return;
+    announceFloatingLayer(layerId);
+    const unsub = subscribeFloatingLayer((opened) => {
+      if (opened !== layerId) setOpen(false);
+    });
     const measure = () => {
       const rect = buttonRef.current?.getBoundingClientRect();
       if (!rect) return;
@@ -33,19 +43,24 @@ export function NotificationBell() {
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+      }
     };
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
+      unsub();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
-  }, [open]);
+  }, [open, layerId]);
 
   const toggle = () => {
     setOpen((o) => {

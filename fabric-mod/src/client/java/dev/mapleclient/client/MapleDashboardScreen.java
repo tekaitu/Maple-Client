@@ -40,16 +40,31 @@ public final class MapleDashboardScreen extends MapleScreen {
         row(g, x, y, w, "Mods", on + " of " + ModRegistry.all().size() + " enabled", t); y += 14;
         var maple = dev.mapleclient.core.identity.MaplePlatformState.current();
         if (maple.signedIn()) {
-            String acctText = (maple.username() != null ? maple.username() : "Connected")
-                + (maple.isMaplePlusActiveNow() ? "  ·  Maple+" : "")
-                + (maple.verifiedPlayer() ? "  ·  Verified" : "");
-            row(g, x, y, w, "Maple", acctText, t); y += 14;
-            var primary = maple.primaryBadge();
-            if (primary != null && ph >= 140) {
-                rowColored(g, x, y, w, "Badge", primary.label(), primary.color().argb(), t); y += 14;
+            String playerName = maple.username() != null ? maple.username() : "Connected";
+            MapleUi.smallText(g, font, "Maple", x, y, t.muted, false);
+            int idX = x + 56;
+            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
+                g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), idX, y - 2, 12);
+            int nameX = idX + 15;
+            var equipped = maple.equippedBadge();
+            int badgeReserve = equipped != null && equipped.label() != null && !equipped.label().isEmpty() ? 52 : 0;
+            String suffix = maple.isMaplePlusActiveNow() ? "  ·  Maple+" : "";
+            int availTextW = Math.max(24, w - (nameX - x) - badgeReserve);
+            String fittedText = MapleUi.fitSmall(font, playerName + suffix, availTextW);
+            MapleUi.smallText(g, font, fittedText, nameX, y, t.text, false);
+            if (equipped != null && equipped.label() != null && !equipped.label().isEmpty()) {
+                int bx = nameX + MapleUi.smallWidth(font, fittedText) + 5;
+                int bw = Math.min(48, Math.max(18, x + w - bx));
+                if (bw >= 18) {
+                    int bColor = equipped.color().argb();
+                    Gfx.fillRound(g, bx, y - 2, bw, 11, 3, Gfx.withAlpha(bColor, 0x2E));
+                    Gfx.strokeRound(g, bx, y - 2, bw, 11, 3, 0.5f, Gfx.withAlpha(bColor, 0x88));
+                    MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equipped.label(), bw - 6), bx + bw / 2, y, bColor);
+                }
             }
+            y += 14;
         } else {
-            row(g, x, y, w, "Maple", "Not linked", t); y += 14;
+            row(g, x, y, w, "Maple", "Sign in with Microsoft in Launcher", t); y += 14;
         }
         if (ph >= 150) row(g, x, y, w, "Instance", Minecraft.getInstance().gameDirectory.toPath().toString(), t);
     }

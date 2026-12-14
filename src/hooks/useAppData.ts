@@ -85,7 +85,25 @@ export function useAppData(): AppData {
   });
 
   const account = useAuth(s.status !== "loading");
-  const maple = useMapleAccount(s.status !== "loading");
+  const maple = useMapleAccount(s.status !== "loading" && account.state.phase !== "checking");
+
+  const activeMsUuid =
+    account.state.phase === "signedIn" && account.state.profile.ownsMinecraft !== false
+      ? account.state.profile.id
+      : null;
+  const lastSyncedMsUuidRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (s.status === "loading" || account.state.phase === "checking") return;
+    if (lastSyncedMsUuidRef.current === undefined) {
+      // Initial mount sync is handled by useMapleAccount(enabled) right above.
+      lastSyncedMsUuidRef.current = activeMsUuid;
+      return;
+    }
+    if (lastSyncedMsUuidRef.current !== activeMsUuid) {
+      lastSyncedMsUuidRef.current = activeMsUuid;
+      void maple.restoreAccount();
+    }
+  }, [s.status, account.state.phase, activeMsUuid, maple.restoreAccount]);
 
   const game = useGame(
     selection.version,

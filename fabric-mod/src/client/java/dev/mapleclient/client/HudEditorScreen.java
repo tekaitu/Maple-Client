@@ -125,6 +125,7 @@ public final class HudEditorScreen extends MapleScreen {
     // ---- popups ---------------------------------------------------------------------------------------------------------
 
     private void closePop() {
+        SettingsPanel.closeOpenDropdown();
         pop = Pop.NONE;
         style = null;
         styleId = "";

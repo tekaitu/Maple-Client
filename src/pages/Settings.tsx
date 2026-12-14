@@ -351,7 +351,7 @@ function SettingsForm({
       const next = await api.repairMapleCore(mcVer, instId);
       setCoreStatus(next);
     } catch (e) {
-      setNotice({ tone: "bad", text: `Could not repair Maple Core: ${errorMessage(e)}` });
+      setNotice({ tone: "bad", text: `Could not repair client files: ${errorMessage(e)}` });
     } finally {
       setCoreBusy(false);
     }
@@ -367,7 +367,7 @@ function SettingsForm({
         setCoreStatus(await api.mapleCoreStatus(mcVer, instId));
       }
     } catch (e) {
-      setNotice({ tone: "bad", text: `Could not check Maple Core updates: ${errorMessage(e)}` });
+      setNotice({ tone: "bad", text: `Could not check for client feature updates: ${errorMessage(e)}` });
     } finally {
       setCoreBusy(false);
     }
@@ -692,8 +692,8 @@ function SettingsForm({
           </button>
         </div>
         <p className="muted small">
-          Only verified optional performance mods tracked by Maple are touched. Built-in Maple Core and your other mods
-          are never removed.
+          Only verified optional performance mods tracked by Maple are touched. Built-in Maple features and your other
+          mods are never removed.
         </p>
       </Card>
       <Card id="sec-java" title="Java" tone="amber" icon={<JavaIcon />} description="What is installed, what this Minecraft version needs, and which runtime starts it.">
@@ -875,48 +875,37 @@ function SettingsForm({
       </Card>
       <Card
         id="sec-maple-core"
-        title="Maple Core (Built-In)"
+        title="In-Game Client Features"
         tone="blue"
         icon={<ShieldIcon />}
-        description="Mandatory internal mod providing Maple's in-game HUD, menu, and account integration."
+        description="Built-in Maple HUD, friends panel, wardrobe, and controls for Fabric instances."
         action={
           <Badge tone={coreStatus?.status === "ready" ? "good" : coreStatus?.status === "incompatible" ? "bad" : "warn"}>
             {mcLoader !== "fabric"
               ? "Fabric only"
               : coreStatus?.status === "ready"
-                ? "Verified"
+                ? "Ready"
                 : coreStatus?.status === "incompatible"
                   ? "Incompatible"
                   : coreStatus?.status === "notBundled"
-                    ? "Dev build"
+                    ? "Preview mode"
                     : "Needs repair"}
           </Badge>
         }
       >
         <p className="muted small">
-          Maple Core is built into Maple Client, verified automatically before launching Fabric, and protected from
-          accidental disabling or removal in the third-party Mods manager.
+          In-game Maple Client features are included automatically with Fabric instances and checked before launch.
         </p>
         {coreStatus && (
           <dl className="config-list">
             <div>
-              <dt>Component ID</dt>
-              <dd><code>{coreStatus.modId ?? "maple_core"}</code></dd>
-            </div>
-            <div>
-              <dt>Version</dt>
+              <dt>Release</dt>
               <dd className="mono">{coreStatus.version ?? "Bundled"}{coreStatus.minecraftRange ? ` (${coreStatus.minecraftRange})` : ""}</dd>
             </div>
             <div>
               <dt>Fabric API</dt>
-              <dd>{coreStatus.fabricApiPresent ? "Installed & active" : "Will restore automatically before launch"}</dd>
+              <dd>{coreStatus.fabricApiPresent ? "Installed & active" : "Restored automatically before launch"}</dd>
             </div>
-            {insideTauri() && coreStatus.sha256 && (
-              <div>
-                <dt>Integrity SHA-256</dt>
-                <dd><code>{coreStatus.sha256.slice(0, 16)}…</code></dd>
-              </div>
-            )}
           </dl>
         )}
         {coreUpdate && <p className="muted small">{coreUpdate.message}</p>}
@@ -928,7 +917,7 @@ function SettingsForm({
             onClick={() => void handleRepairCore()}
           >
             <RefreshArrowIcon />
-            {coreBusy ? "Verifying…" : "Verify / Repair Maple Core"}
+            {coreBusy ? "Checking…" : "Verify Client Files"}
           </button>
           <button
             type="button"
@@ -937,7 +926,7 @@ function SettingsForm({
             onClick={() => void handleCheckCoreUpdate()}
           >
             <DownloadIcon />
-            Check Core update
+            Check feature updates
           </button>
         </div>
       </Card>
@@ -1150,23 +1139,23 @@ function SettingsForm({
         </p>
       </Card>
       <Card
-        title="Unified Maple account"
+        title="Maple Website & Web Store (Optional)"
         icon={<ShieldIcon />}
-        description="Synchronizes Maple+, Shards, cosmetics, verified badges, Discord link, and preferences with mapleclient.net."
+        description="Your Microsoft account handles Friends, presence, badges, and cosmetics automatically. Connecting a Maple Website account is only needed for website support or Discord linking."
         action={
           <Badge tone={data.maple?.snapshot?.signedIn ? "good" : "neutral"}>
-            {data.maple?.snapshot?.signedIn ? "Connected" : "Not linked"}
+            {data.maple?.snapshot?.signedIn ? "Connected" : "Automatic with Microsoft"}
           </Badge>
         }
       >
         <p className="muted small">
           {data.maple?.snapshot?.signedIn
-            ? `Signed in as ${data.maple.snapshot.username ?? "Maple Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Free tier"} · ${data.maple.snapshot.shardsBalance} Shards.`
-            : "Link your Maple account on the Accounts page to sync entitlements, cosmetics, and verified player badges into Minecraft."}
+            ? `Active for ${data.maple.snapshot.username ?? "Minecraft Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Standard"} · ${data.maple.snapshot.shardsBalance} Shards.`
+            : "Sign in with your Microsoft account to sync Friends, badges, and cosmetics automatically — or visit Accounts for optional website tools."}
         </p>
         <div className="row">
           <button type="button" className="btn" onClick={() => onNavigate("accounts")}>
-            Open Maple account
+            Open Accounts
           </button>
         </div>
       </Card>

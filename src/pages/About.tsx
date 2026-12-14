@@ -9,7 +9,7 @@ import { MAPLE_ABOUT } from "../core/brand";
 import type { AppData } from "../hooks/useAppData";
 
 const CREDITS: Array<{ name: string; what: string }> = [
-  { name: "Maple Core (Built-In)", what: "Mandatory in-game UI, HUD, and account integration component" },
+  { name: "Maple In-Game Suite", what: "Built-in HUD, friends panel, wardrobe, and client features" },
   { name: "Fabric", what: "The mod loader Maple installs for you" },
   { name: "Modrinth", what: "Where the Mods page finds mods, packs, and shaders" },
   { name: "Eclipse Temurin (Adoptium)", what: "The Java runtime Maple can install" },

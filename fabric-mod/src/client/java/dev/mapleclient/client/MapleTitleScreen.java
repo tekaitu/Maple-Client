@@ -151,14 +151,14 @@ public final class MapleTitleScreen extends TitleScreen {
         PlayerFaceRenderer.draw(g, skin.get(), p.x() + pad - 1, p.y() + (p.h() - face) / 2, face);
         int tx = p.x() + pad - 1 + face + pad;
         // The Maple role leaf goes right before the username and is always present on the local account chip.
-        int leaf = 10;
+        int leaf = 12;
         MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, p.y() + (p.h() - leaf) / 2, leaf);
         tx += leafSlot();
         MapleUi.text(g, font, MapleUi.fitBody(font, playerName, p.right() - pad - tx), tx, p.y() + (p.h() - MapleUi.LINE) / 2, t.text, false);
     }
 
-    /** Width reserved for the leaf in front of the username: the leaf (10 px) and a gap. */
-    private static int leafSlot() { return 14; }
+    /** Width reserved for the leaf in front of the username: the leaf (12 px) and a gap. */
+    private static int leafSlot() { return 16; }
 
     private void drawBanner(GuiGraphics g, MapleTheme t) {
         MenuLayout.Rect r = layout.banner;

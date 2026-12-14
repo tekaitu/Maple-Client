@@ -89,7 +89,7 @@ import type {
 } from "./types";
 
 function socialDesktopRequired(): never {
-  throw new Error("Sign in with your Maple account in the desktop app to use Friends and Chat.");
+  throw new Error("Sign in with Microsoft in the desktop app to use Friends and Chat.");
 }
 import { defaultSkinForModel } from "../core/defaultSkins";
 import { rankModHitsByQuery } from "../core/mods";
@@ -1316,7 +1316,7 @@ export const webFallback = {
     profile?: string,
   ): Promise<string> => {
     if (fileName.toLowerCase().startsWith("maple-core")) {
-      throw new Error("Maple Core is a built-in component and is always enabled.");
+      throw new Error("Built-in Maple Client features are always enabled.");
     }
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
@@ -1328,7 +1328,7 @@ export const webFallback = {
 
   removeMod: async (version: string, fileName: string, profile?: string): Promise<void> => {
     if (fileName.toLowerCase().startsWith("maple-core")) {
-      throw new Error("Maple Core is a built-in component and cannot be removed.");
+      throw new Error("Built-in Maple Client features cannot be removed.");
     }
     const key = modScopeKey(version, profile);
     const map = loadModsMap();
@@ -1600,7 +1600,7 @@ export const webFallback = {
     minecraftRange: `~${version}`,
     sha256: null,
     status: "ready",
-    message: "Maple Core is verified and active as a built-in component.",
+    message: "In-game Maple Client features are ready.",
   }),
 
   repairMapleCore: async (version: string): Promise<CoreStatus> => ({
@@ -1614,7 +1614,7 @@ export const webFallback = {
     minecraftRange: `~${version}`,
     sha256: null,
     status: "ready",
-    message: "Maple Core verified and restored.",
+    message: "In-game Maple Client features verified and restored.",
   }),
 
   checkCoreUpdate: async (): Promise<CoreUpdateOutcome> => ({
@@ -1622,7 +1622,7 @@ export const webFallback = {
     updated: false,
     currentVersion: APP_VERSION,
     latestVersion: null,
-    message: "Remote Core manifest is not configured in browser preview mode.",
+    message: "Feature update checks run in the Maple Client desktop app.",
   }),
 
   perfPackStatus: async (
@@ -1765,7 +1765,7 @@ export const webFallback = {
       skipped: [],
       removed: removedNames,
       failed: [],
-      message: "Optional performance mods removed. Maple Core remains active.",
+      message: "Optional performance mods removed. Built-in Maple features remain active.",
       status,
     };
   },
@@ -1792,24 +1792,24 @@ export const webFallback = {
   mapleRestoreAccount: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
 
   mapleSignInWithMinecraft: async (): Promise<MapleAccountSnapshot> => {
-    throw new Error("Maple Account sign-in requires the Maple Client desktop app.");
+    throw new Error("Maple session sync requires the Maple Client desktop app.");
   },
 
   maplePkceSignIn: async (): Promise<MapleAccountSnapshot> => {
-    throw new Error("Maple browser PKCE sign-in requires the Maple Client desktop app.");
+    throw new Error("Maple website sign-in requires the Maple Client desktop app.");
   },
 
   maplePkceCancel: async (): Promise<boolean> => false,
 
   mapleSignIn: async (_code: string): Promise<MapleAccountSnapshot> => {
-    throw new Error("Maple Account sign-in requires the Maple Client desktop app.");
+    throw new Error("Maple website sign-in requires the Maple Client desktop app.");
   },
 
   mapleSignOut: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncAccount: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleVerifyMinecraft: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleStartDiscordLink: async (): Promise<string> => {
-    throw new Error("Discord account linking requires signing in to your Maple Account first.");
+    throw new Error("Sign in with Microsoft in Maple Client first before linking Discord.");
   },
   mapleTransactions: async (): Promise<MapleShardTransaction[]> => [],
   mapleSessions: async (): Promise<MapleClientSessionInfo[]> => [],

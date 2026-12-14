@@ -18,6 +18,8 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
 
 pub const INSTALLER_PROGRESS_EVENT: &str = "installer-progress";
+pub const UNINSTALL_FEEDBACK_URL: &str = "https://mapleclient.net/feedback/uninstall";
+pub const UNINSTALL_REGISTRY_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MapleClient";
 
 /// Payload embedded by `build.rs` when `MAPLE_INSTALLER_PAYLOAD` is set during CI release builds.
 const EMBEDDED_PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/maple-client-payload.exe"));
@@ -86,6 +88,46 @@ pub struct InstallerOutcome {
     pub start_menu_shortcut: bool,
 }
 
+#[derive(Debug, Clone)]
+pub struct UninstallOptions {
+    pub install_dir: Option<PathBuf>,
+    pub open_feedback_browser: bool,
+    pub register_shortcuts_dirs: Option<ShortcutDirs>,
+}
+
+impl Default for UninstallOptions {
+    fn default() -> Self {
+        Self {
+            install_dir: None,
+            open_feedback_browser: true,
+            register_shortcuts_dirs: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ShortcutDirs {
+    pub desktop_dir: Option<PathBuf>,
+    pub start_menu_programs_dir: Option<PathBuf>,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UninstallOutcome {
+    pub success: bool,
+    pub install_dir: String,
+    pub removed_executable: bool,
+    pub removed_manifest: bool,
+    pub removed_uninstaller: bool,
+    pub removed_desktop_shortcut: bool,
+    pub removed_start_menu_shortcut: bool,
+    pub removed_registry_entry: bool,
+    pub removed_empty_dir: bool,
+    pub opened_feedback: bool,
+    pub feedback_url: String,
+    pub message: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 struct InstallManifest {
@@ -93,6 +135,8 @@ struct InstallManifest {
     version: String,
     installed_at_unix: u64,
     executable: String,
+    #[serde(default)]
+    uninstaller: Option<String>,
     sha256: String,
     bytes: u64,
 }
@@ -103,6 +147,22 @@ pub fn executable_file_name() -> &'static str {
     } else {
         "maple-client"
     }
+}
+
+pub fn uninstaller_file_name() -> &'static str {
+    if cfg!(windows) {
+        "Maple Client Uninstall.exe"
+    } else {
+        "maple-uninstall"
+    }
+}
+
+pub fn has_custom_protocol_enabled() -> bool {
+    cfg!(feature = "custom-protocol")
+}
+
+pub fn has_embedded_payload() -> bool {
+    !EMBEDDED_PAYLOAD.is_empty()
 }
 
 pub fn default_install_dir() -> PathBuf {
@@ -134,6 +194,37 @@ pub fn default_install_dir() -> PathBuf {
             }
         }
         PathBuf::from("/tmp/MapleClient")
+    }
+}
+
+fn default_shortcut_dirs() -> ShortcutDirs {
+    #[cfg(windows)]
+    {
+        let desktop_dir = std::env::var("USERPROFILE")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(|p| PathBuf::from(p).join("Desktop"));
+        let start_menu_programs_dir = std::env::var("APPDATA")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .map(|p| {
+                PathBuf::from(p)
+                    .join("Microsoft")
+                    .join("Windows")
+                    .join("Start Menu")
+                    .join("Programs")
+            });
+        ShortcutDirs {
+            desktop_dir,
+            start_menu_programs_dir,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        ShortcutDirs {
+            desktop_dir: None,
+            start_menu_programs_dir: None,
+        }
     }
 }
 
@@ -373,13 +464,20 @@ fn resolve_payload_info() -> (&'static str, u64) {
         return ("embedded", EMBEDDED_PAYLOAD.len() as u64);
     }
     if let Ok(exe) = std::env::current_exe() {
-        if let Ok(meta) = fs::metadata(&exe) {
-            if meta.len() > 0 {
-                return ("currentBinary", meta.len());
+        if let Some(parent) = exe.parent() {
+            for candidate_name in ["Maple Client.exe", "maple-client.exe", "maple-client"] {
+                let candidate = parent.join(candidate_name);
+                if candidate.is_file() && candidate != exe {
+                    if let Ok(meta) = fs::metadata(&candidate) {
+                        if meta.len() > 0 {
+                            return ("siblingBinary", meta.len());
+                        }
+                    }
+                }
             }
         }
     }
-    ("releaseDownload", DEFAULT_ESTIMATED_PAYLOAD_BYTES)
+    ("missing", DEFAULT_ESTIMATED_PAYLOAD_BYTES)
 }
 
 pub fn inspect_install(target_dir: Option<&str>) -> InstallerInspection {
@@ -445,7 +543,8 @@ fn load_payload_bytes() -> Result<(Vec<u8>, &'static str), String> {
         return Ok((EMBEDDED_PAYLOAD.to_vec(), "embedded"));
     }
 
-    // Check next to current executable for sibling Maple Client executable (dev/local test fallback).
+    // Check next to current executable for a sibling Maple Client executable (dev/local builds).
+    // Never fall back to cloning the installer binary itself as Maple Client.exe.
     if let Ok(current) = std::env::current_exe() {
         if let Some(parent) = current.parent() {
             for candidate_name in ["Maple Client.exe", "maple-client.exe", "maple-client"] {
@@ -457,13 +556,6 @@ fn load_payload_bytes() -> Result<(Vec<u8>, &'static str), String> {
                         }
                     }
                 }
-            }
-        }
-        // When running unit tests or standalone dev preview without sibling exe, clone current exe only if non-empty.
-        let mut buf = Vec::new();
-        if let Ok(mut file) = fs::File::open(&current) {
-            if file.read_to_end(&mut buf).is_ok() && !buf.is_empty() {
-                return Ok((buf, "currentBinary"));
             }
         }
     }
@@ -516,23 +608,18 @@ fn create_shortcuts(
 ) -> (bool, bool) {
     let mut created_desktop = false;
     let mut created_start = false;
+    let dirs = default_shortcut_dirs();
 
     #[cfg(windows)]
     {
         if desktop {
-            if let Ok(profile) = std::env::var("USERPROFILE") {
-                let desktop_dir = PathBuf::from(&profile).join("Desktop");
+            if let Some(desktop_dir) = dirs.desktop_dir {
                 let link = desktop_dir.join("Maple Client.lnk");
                 created_desktop = create_windows_shortcut(&link, exe_path, install_dir).is_ok();
             }
         }
         if start_menu {
-            if let Ok(appdata) = std::env::var("APPDATA") {
-                let programs = PathBuf::from(appdata)
-                    .join("Microsoft")
-                    .join("Windows")
-                    .join("Start Menu")
-                    .join("Programs");
+            if let Some(programs) = dirs.start_menu_programs_dir {
                 let link = programs.join("Maple Client.lnk");
                 created_start = create_windows_shortcut(&link, exe_path, install_dir).is_ok();
             }
@@ -540,12 +627,160 @@ fn create_shortcuts(
     }
     #[cfg(not(windows))]
     {
-        let _ = (exe_path, install_dir, desktop, start_menu);
+        let _ = (exe_path, install_dir, desktop, start_menu, dirs);
         created_desktop = false;
         created_start = false;
     }
 
     (created_desktop, created_start)
+}
+
+#[cfg(windows)]
+fn register_windows_uninstall(
+    install_dir: &Path,
+    exe_path: &Path,
+    uninstaller_path: &Path,
+    version: &str,
+) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let reg_add_sz = |name: &str, value: &str| -> Result<(), String> {
+        let status = std::process::Command::new("reg")
+            .args([
+                "add",
+                UNINSTALL_REGISTRY_KEY,
+                "/v",
+                name,
+                "/t",
+                "REG_SZ",
+                "/d",
+                value,
+                "/f",
+            ])
+            .creation_flags(0x0800_0000)
+            .status()
+            .map_err(|e| format!("reg.exe failed: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("reg add {name} exited unsuccessfully"))
+        }
+    };
+    let reg_add_dword = |name: &str, value: &str| -> Result<(), String> {
+        let status = std::process::Command::new("reg")
+            .args([
+                "add",
+                UNINSTALL_REGISTRY_KEY,
+                "/v",
+                name,
+                "/t",
+                "REG_DWORD",
+                "/d",
+                value,
+                "/f",
+            ])
+            .creation_flags(0x0800_0000)
+            .status()
+            .map_err(|e| format!("reg.exe failed: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("reg add {name} exited unsuccessfully"))
+        }
+    };
+
+    let uninstall_cmd = format!(
+        "\"{}\" --uninstall --install-dir \"{}\"",
+        uninstaller_path.display(),
+        install_dir.display()
+    );
+    let quiet_cmd = format!(
+        "\"{}\" --uninstall --silent --no-browser --install-dir \"{}\"",
+        uninstaller_path.display(),
+        install_dir.display()
+    );
+    let install_loc = install_dir.display().to_string();
+    let icon_loc = exe_path.display().to_string();
+
+    reg_add_sz("DisplayName", "Maple Client")?;
+    reg_add_sz("DisplayVersion", version)?;
+    reg_add_sz("Publisher", "Maple Client")?;
+    reg_add_sz("InstallLocation", &install_loc)?;
+    reg_add_sz("DisplayIcon", &icon_loc)?;
+    reg_add_sz("UninstallString", &uninstall_cmd)?;
+    reg_add_sz("QuietUninstallString", &quiet_cmd)?;
+    reg_add_sz("URLInfoAbout", "https://mapleclient.net")?;
+    reg_add_dword("NoModify", "1")?;
+    reg_add_dword("NoRepair", "1")?;
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn register_windows_uninstall(
+    _install_dir: &Path,
+    _exe_path: &Path,
+    _uninstaller_path: &Path,
+    _version: &str,
+) -> Result<(), String> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn query_windows_install_location() -> Option<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("reg")
+        .args(["query", UNINSTALL_REGISTRY_KEY, "/v", "InstallLocation"])
+        .creation_flags(0x0800_0000)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in text.lines() {
+        if let Some(idx) = line.find("REG_SZ") {
+            let val = line[idx + "REG_SZ".len()..].trim();
+            if !val.is_empty() {
+                return Some(PathBuf::from(val));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn query_windows_install_location() -> Option<PathBuf> {
+    None
+}
+
+#[cfg(windows)]
+fn remove_windows_uninstall_registry() -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("reg")
+        .args(["delete", UNINSTALL_REGISTRY_KEY, "/f"])
+        .creation_flags(0x0800_0000)
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(not(windows))]
+fn remove_windows_uninstall_registry() -> bool {
+    false
+}
+
+#[cfg(windows)]
+fn schedule_self_delete(uninstaller_path: &Path, install_dir: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("cmd")
+        .args([
+            "/C",
+            "ping 127.0.0.1 -n 3 > nul & del /F /Q \"%MAPLE_UNINSTALLER_BIN%\" > nul 2>&1 & rmdir \"%MAPLE_INSTALL_DIR%\" > nul 2>&1",
+        ])
+        .env("MAPLE_UNINSTALLER_BIN", uninstaller_path)
+        .env("MAPLE_INSTALL_DIR", install_dir)
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .is_ok()
 }
 
 fn find_created_ancestor_root(target: &Path) -> Option<PathBuf> {
@@ -760,6 +995,14 @@ pub fn run_install_with_payload(
         }
     }
 
+    let uninstaller_name = uninstaller_file_name();
+    let uninstaller_path = install_dir.join(uninstaller_name);
+    if let Ok(current_exe) = std::env::current_exe() {
+        if current_exe.is_file() && current_exe != uninstaller_path {
+            let _ = fs::copy(&current_exe, &uninstaller_path);
+        }
+    }
+
     let now_unix = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -769,12 +1012,20 @@ pub fn run_install_with_payload(
         version: env!("CARGO_PKG_VERSION").to_string(),
         installed_at_unix: now_unix,
         executable: exe_name.to_string(),
+        uninstaller: Some(uninstaller_name.to_string()),
         sha256: digest.clone(),
         bytes: final_meta.len(),
     };
     if let Ok(json) = serde_json::to_string_pretty(&manifest) {
         let _ = fs::write(install_dir.join("maple-install.json"), json);
     }
+
+    let _ = register_windows_uninstall(
+        &install_dir,
+        &final_exe,
+        &uninstaller_path,
+        env!("CARGO_PKG_VERSION"),
+    );
 
     emit_progress(
         app,
@@ -810,6 +1061,98 @@ pub fn run_install_with_payload(
         upgraded: existing_install,
         desktop_shortcut,
         start_menu_shortcut,
+    }
+}
+
+/// Cleanly uninstalls Maple Client launcher files, shortcuts, and registry entry without
+/// touching user saves/profiles in AppData, then opens the neutral uninstall feedback URL.
+pub fn run_uninstall(options: &UninstallOptions) -> UninstallOutcome {
+    let install_dir = options
+        .install_dir
+        .clone()
+        .or_else(query_windows_install_location)
+        .or_else(|| {
+            std::env::current_exe().ok().and_then(|exe| {
+                let is_installed_uninstaller = exe
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|n| n.eq_ignore_ascii_case(uninstaller_file_name()))
+                    .unwrap_or(false);
+                if is_installed_uninstaller {
+                    exe.parent().map(Path::to_path_buf)
+                } else {
+                    None
+                }
+            })
+        })
+        .unwrap_or_else(default_install_dir);
+
+    let exe_path = install_dir.join(executable_file_name());
+    let manifest_path = install_dir.join("maple-install.json");
+    let uninstaller_path = install_dir.join(uninstaller_file_name());
+
+    let removed_executable = exe_path.is_file() && fs::remove_file(&exe_path).is_ok();
+    let removed_manifest = manifest_path.is_file() && fs::remove_file(&manifest_path).is_ok();
+
+    let dirs = options
+        .register_shortcuts_dirs
+        .clone()
+        .unwrap_or_else(default_shortcut_dirs);
+    let removed_desktop_shortcut = dirs
+        .desktop_dir
+        .map(|d| d.join("Maple Client.lnk"))
+        .map(|link| link.is_file() && fs::remove_file(&link).is_ok())
+        .unwrap_or(false);
+    let removed_start_menu_shortcut = dirs
+        .start_menu_programs_dir
+        .map(|d| d.join("Maple Client.lnk"))
+        .map(|link| link.is_file() && fs::remove_file(&link).is_ok())
+        .unwrap_or(false);
+
+    let removed_registry_entry = remove_windows_uninstall_registry();
+
+    let mut removed_uninstaller = false;
+    if uninstaller_path.is_file() {
+        let running_as_uninstaller = std::env::current_exe()
+            .ok()
+            .map(|cur| cur == uninstaller_path)
+            .unwrap_or(false);
+        if running_as_uninstaller {
+            #[cfg(windows)]
+            {
+                removed_uninstaller = schedule_self_delete(&uninstaller_path, &install_dir);
+            }
+            #[cfg(not(windows))]
+            {
+                removed_uninstaller = fs::remove_file(&uninstaller_path).is_ok();
+            }
+        } else {
+            removed_uninstaller = fs::remove_file(&uninstaller_path).is_ok();
+        }
+    }
+
+    // Remove install folder only if empty so user-created files or custom saves inside never vanish unexpectedly.
+    let removed_empty_dir = install_dir.is_dir() && fs::remove_dir(&install_dir).is_ok();
+
+    let opened_feedback = if options.open_feedback_browser {
+        crate::open_in_browser(UNINSTALL_FEEDBACK_URL).is_ok()
+    } else {
+        false
+    };
+
+    UninstallOutcome {
+        success: true,
+        install_dir: install_dir.display().to_string(),
+        removed_executable,
+        removed_manifest,
+        removed_uninstaller,
+        removed_desktop_shortcut,
+        removed_start_menu_shortcut,
+        removed_registry_entry,
+        removed_empty_dir,
+        opened_feedback,
+        feedback_url: UNINSTALL_FEEDBACK_URL.to_string(),
+        message: Some("Maple Client launcher was uninstalled cleanly. Your saved Minecraft worlds and settings were kept.".to_string()),
     }
 }
 
@@ -889,6 +1232,7 @@ mod tests {
         let exe_path = PathBuf::from(first.executable_path.expect("exe path"));
         assert!(exe_path.is_file());
         assert!(target.join("maple-install.json").is_file());
+        assert!(target.join(uninstaller_file_name()).is_file());
 
         // Simulate user-created file inside the folder and upgrade again.
         let user_note = target.join("custom-note.txt");
@@ -898,6 +1242,53 @@ mod tests {
         assert_eq!(second.status, "installed", "{:?}", second.message);
         assert!(second.upgraded);
         assert_eq!(fs::read_to_string(&user_note).expect("note"), "keep me");
+    }
+
+    #[test]
+    fn uninstall_removes_binaries_manifest_shortcuts_and_preserves_user_data() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let target = tmp.path().join("MapleClient");
+        let desktop = tmp.path().join("Desktop");
+        let start_menu = tmp.path().join("StartMenu");
+        fs::create_dir_all(&desktop).unwrap();
+        fs::create_dir_all(&start_menu).unwrap();
+
+        let options = InstallerOptions {
+            install_dir: target.display().to_string(),
+            create_desktop_shortcut: false,
+            create_start_menu_shortcut: false,
+        };
+        let cancel = Arc::new(AtomicBool::new(false));
+        let installed = run_install_with_payload(None, &options, &cancel, Some(vec![0x55u8; 4096]));
+        assert_eq!(installed.status, "installed");
+
+        fs::write(desktop.join("Maple Client.lnk"), b"shortcut").unwrap();
+        fs::write(start_menu.join("Maple Client.lnk"), b"shortcut").unwrap();
+        let saved_worlds = tmp.path().join("AppDataSaves");
+        fs::create_dir_all(&saved_worlds).unwrap();
+        fs::write(saved_worlds.join("world.dat"), b"keep").unwrap();
+
+        let outcome = run_uninstall(&UninstallOptions {
+            install_dir: Some(target.clone()),
+            open_feedback_browser: false,
+            register_shortcuts_dirs: Some(ShortcutDirs {
+                desktop_dir: Some(desktop.clone()),
+                start_menu_programs_dir: Some(start_menu.clone()),
+            }),
+        });
+        assert!(outcome.success);
+        assert!(outcome.removed_executable);
+        assert!(outcome.removed_manifest);
+        assert!(outcome.removed_uninstaller);
+        assert!(outcome.removed_desktop_shortcut);
+        assert!(outcome.removed_start_menu_shortcut);
+        assert!(outcome.removed_empty_dir);
+        assert!(!outcome.opened_feedback);
+        assert_eq!(outcome.feedback_url, UNINSTALL_FEEDBACK_URL);
+        assert!(!target.exists());
+        assert!(!desktop.join("Maple Client.lnk").exists());
+        assert!(!start_menu.join("Maple Client.lnk").exists());
+        assert!(saved_worlds.join("world.dat").is_file());
     }
 
     #[test]

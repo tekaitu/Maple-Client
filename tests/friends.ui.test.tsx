@@ -319,7 +319,7 @@ afterEach(() => {
 });
 
 describe("Friends & Chat page", () => {
-  it("shows a sign-in gate when Maple account is signed out", async () => {
+  it("shows a Microsoft-first sign-in gate when signed out", async () => {
     mocked.mapleRestoreAccount.mockResolvedValue({
       ...SIGNED_IN_MAPLE,
       signedIn: false,
@@ -328,11 +328,11 @@ describe("Friends & Chat page", () => {
     });
     render(<App />);
     goToFriends();
-    expect(await screen.findByText("Sign in to your Maple account")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Sign in with Microsoft" })).toBeTruthy();
     expect(mocked.mapleSocialListFriends).not.toHaveBeenCalled();
   });
 
-  it("renders Online, Away, and Offline friends with role, badge, server status, and sidebar badge", async () => {
+  it("renders Online, Away, and Offline friends with role leaf, equipped badge, server status, no role text, and sidebar badge", async () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const friendsNavBtn = within(nav).getByRole("button", { name: "Friends" });
@@ -342,7 +342,9 @@ describe("Friends & Chat page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Friends" })).toBeTruthy();
     expect(await screen.findByText("Playing on play.hypixel.net")).toBeTruthy();
     expect(screen.getByText("Away in Launcher")).toBeTruthy();
-    expect(screen.getAllByText("Creator Partner").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Creator Partner")).toBeNull();
+    expect(screen.queryByText("Member")).toBeNull();
+    expect(document.querySelectorAll(".fr-maple-icon").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Maple\+/).length).toBeGreaterThan(0);
   });
 
@@ -455,8 +457,11 @@ describe("Friends & Chat page", () => {
     await waitFor(() => expect(mocked.mapleSocialAcceptRequest).toHaveBeenCalledWith("req-in-1"));
 
     fireEvent.click(screen.getByRole("tab", { name: "Privacy" }));
-    const selects = screen.getAllByRole("combobox");
-    fireEvent.change(selects[0]!, { target: { value: "nobody" } });
+    expect(document.querySelectorAll("select").length).toBe(0);
+    const friendReqTrigger = screen.getByRole("button", { name: /Friend requests/i });
+    fireEvent.click(friendReqTrigger);
+    const listbox = await screen.findByRole("listbox");
+    fireEvent.click(within(listbox).getByRole("option", { name: "Nobody" }));
     await waitFor(() =>
       expect(mocked.mapleSocialUpdatePrivacy).toHaveBeenCalledWith({ friendRequestsPolicy: "nobody" }),
     );

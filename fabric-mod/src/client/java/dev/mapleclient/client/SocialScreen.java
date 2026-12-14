@@ -400,10 +400,10 @@ public final class SocialScreen extends MapleScreen {
         Gfx.fillRound(g, x, y, w, cardH, 8, t.surface);
         Gfx.strokeRound(g, x, y, w, cardH, 8, 0.5f, t.border);
         Gfx.fillRound(g, x + 10, y + 12, 8, 8, 4, t.muted);
-        MapleUi.text(g, font, "Sign in with Maple to connect with friends", x + 26, y + 10, t.text, false);
+        MapleUi.text(g, font, "Sign in with Microsoft in Maple Launcher", x + 26, y + 10, t.text, false);
         int ty = y + 26;
         for (String line : MapleUi.wrapSmall(font,
-            "Friends, live presence, and 1-to-1 private direct messages are disabled until you sign in through the Maple Launcher.",
+            "Sign in with your Microsoft / Minecraft account in the Maple Launcher to use Friends, live presence, and 1-to-1 private DMs.",
             w - 22, 3)) {
             if (ty + 11 > y + cardH) break;
             MapleUi.smallText(g, font, line, x + 10, ty, t.muted, false);
@@ -476,12 +476,28 @@ public final class SocialScreen extends MapleScreen {
                 int removeX = x + w - 4 - removeW - 2;
 
                 int unread = conv != null ? conv.unreadCount() : 0;
-                int nameMaxW = Math.max(36, chatX - (x + 20) - (unread > 0 ? 22 : 4));
-                int nameColor = (p != null && p.rank() != null && p.rank().isStaff()) ? p.rank().argb() : t.text;
-                MapleUi.text(g, font, MapleUi.fitBody(font, name, nameMaxW), x + 18, ry + 5, nameColor, false);
+                int nameX = x + 33;
+                dev.mapleclient.core.identity.MapleRank rank = p != null ? p.rank() : dev.mapleclient.core.identity.MapleRank.REGULAR;
+                dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, x + 17, ry + 3, 12);
+                dev.mapleclient.core.identity.MapleBadge badge = p != null ? p.equippedBadge() : null;
+                boolean hasBadge = badge != null && !badge.isRankOnly() && badge.label() != null && !badge.label().isEmpty();
+                int badgeReserve = hasBadge ? 42 : 0;
+                int nameMaxW = Math.max(30, chatX - nameX - (unread > 0 ? 22 : 4) - badgeReserve);
+                String fittedName = MapleUi.fitBody(font, name, nameMaxW);
+                MapleUi.text(g, font, fittedName, nameX, ry + 5, t.text, false);
+                if (hasBadge) {
+                    int bx = nameX + MapleUi.bodyWidth(font, fittedName) + 4;
+                    int bw = Math.min(38, Math.max(16, chatX - (unread > 0 ? 22 : 4) - bx));
+                    if (bw >= 16) {
+                        int bCol = badge.color().argb();
+                        Gfx.fillRound(g, bx, ry + 4, bw, 11, 3, Gfx.withAlpha(bCol, 0x2E));
+                        Gfx.strokeRound(g, bx, ry + 4, bw, 11, 3, 0.5f, Gfx.withAlpha(bCol, 0x88));
+                        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, badge.label(), bw - 6), bx + bw / 2, ry + 6, bCol);
+                    }
+                }
 
                 String sub = formatPresenceDetail(pres);
-                MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, nameMaxW), x + 18, ry + 18, t.muted, false);
+                MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(36, chatX - (x + 18) - 4)), x + 18, ry + 18, t.muted, false);
 
                 if (unread > 0) {
                     String badgeTxt = unread > 9 ? "9+" : String.valueOf(unread);
@@ -685,11 +701,16 @@ public final class SocialScreen extends MapleScreen {
         int headerX = splitView ? rightX + 10 : rightX + 56;
         int dotColor = conv != null ? presenceColor(conv.peerPresence(), t) : t.muted;
         Gfx.fillRound(g, headerX, rightY + 10, 6, 6, 3, dotColor);
-        MapleUi.text(g, font, MapleUi.fitBody(font, peerName, Math.max(40, rightW - 165)), headerX + 10, rightY + 7, t.text, false);
+        dev.mapleclient.core.identity.MapleRank peerRank = (conv != null && conv.peer() != null && conv.peer().rank() != null)
+            ? conv.peer().rank() : dev.mapleclient.core.identity.MapleRank.REGULAR;
+        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, peerRank, headerX + 10, rightY + 6, 12);
+        int peerNameX = headerX + 25;
+        String fittedPeer = MapleUi.fitBody(font, peerName, Math.max(40, rightW - 180));
+        MapleUi.text(g, font, fittedPeer, peerNameX, rightY + 7, t.text, false);
         if (conv != null && conv.peerPresence() != null) {
             String sub = formatPresenceDetail(conv.peerPresence());
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(40, rightW - 170)),
-                headerX + 10 + Math.min(90, MapleUi.bodyWidth(font, peerName) + 8), rightY + 9, t.muted, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(40, rightW - 185)),
+                peerNameX + MapleUi.bodyWidth(font, fittedPeer) + 8, rightY + 9, t.muted, false);
         }
         canvas.fill(rightX + 6, rightY + 25, rightX + rightW - 6, rightY + 26, t.border);
 
