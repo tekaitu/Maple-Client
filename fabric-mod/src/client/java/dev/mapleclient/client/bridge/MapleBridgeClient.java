@@ -9,6 +9,7 @@ import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.identity.MapleRank;
 import dev.mapleclient.core.log.CoreLog;
+import dev.mapleclient.core.social.CanonicalServerTracker;
 import dev.mapleclient.core.social.SocialData;
 
 import java.net.URI;
@@ -204,6 +205,7 @@ public final class MapleBridgeClient {
         PENDING_UUIDS.clear();
         BATCH_FLUSH_SCHEDULED.set(false);
         synchronized (SERVER_REPORT_LOCK) {
+            SERVER_TRACKER.reset();
             lastReportedServer = null;
         }
         http = HttpClient.newBuilder()
@@ -266,6 +268,7 @@ public final class MapleBridgeClient {
         PENDING_UUIDS.clear();
         BATCH_FLUSH_SCHEDULED.set(false);
         synchronized (SERVER_REPORT_LOCK) {
+            SERVER_TRACKER.reset();
             lastReportedServer = null;
         }
         if (clearProvider) {
@@ -709,13 +712,16 @@ public final class MapleBridgeClient {
         }
     }
 
+    private static final CanonicalServerTracker SERVER_TRACKER = new CanonicalServerTracker();
     private static volatile String lastReportedServer = null;
     private static final Object SERVER_REPORT_LOCK = new Object();
 
     public static void reportServer(String rawServerAddress) {
         if (bridgeUrl == null || bridgeToken == null || http == null || executor == null) return;
-        String clean = rawServerAddress == null ? "" : rawServerAddress.trim();
+        final String clean;
         synchronized (SERVER_REPORT_LOCK) {
+            String resolved = SERVER_TRACKER.resolveTransition(rawServerAddress);
+            clean = resolved == null ? "" : resolved;
             if (clean.equals(lastReportedServer)) return;
             lastReportedServer = clean;
         }

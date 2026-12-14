@@ -3,7 +3,6 @@ import { Button } from "./Button";
 import { useEffect, useState } from "react";
 import type { Account } from "../hooks/useAuth";
 import { SkinHead } from "./SkinHead";
-import { formatUuid } from "../core/auth";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { RefreshArrowIcon } from "./Icons";
 import { Banner, Card, Skeleton } from "./ui";
@@ -126,24 +125,8 @@ export function AccountPanel({
               <dd>{state.profile.name}</dd>
             </div>
             <div>
-              <dt>Ownership</dt>
-              <dd>
-                {state.profile.ownsMinecraft
-                  ? "Minecraft: Java Edition owned"
-                  : "Ownership not reported by this build"}
-              </dd>
-            </div>
-            <div>
-              <dt>Skin model</dt>
-              <dd>{appearance.appearance ? (appearance.appearance.model === "slim" ? "Slim" : "Classic") : "Not loaded"}</dd>
-            </div>
-            <div>
               <dt>Cape</dt>
               <dd>{appearance.appearance?.cape ? "Equipped on your account" : "None equipped"}</dd>
-            </div>
-            <div>
-              <dt>Minecraft UUID</dt>
-              <dd className="account-uuid">{formatUuid(state.profile.id)}</dd>
             </div>
           </dl>}
           {!compact && account.accounts.length > 1 && (

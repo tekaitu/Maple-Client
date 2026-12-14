@@ -106,45 +106,57 @@ public final class ModPane {
             boolean hover = backBtn.contains(mx, my);
             Gfx.fillRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, hover ? t.cardHover : t.cardFill);
             Gfx.strokeRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
-            Glyphs.draw(g, Icons.BACK, backBtn.x() + 5, backBtn.y() + 2, 12, hover ? 0xFFFFFFFF : t.muted);
-            MapleUi.smallText(g, font, "Back", backBtn.x() + 20, backBtn.y() + 4, hover ? 0xFFFFFFFF : t.muted, false);
+            Glyphs.draw(g, Icons.BACK, backBtn.x() + 5, backBtn.y() + 2, 12, hover ? t.text : t.muted);
+            MapleUi.smallText(g, font, "Back", backBtn.x() + 20, backBtn.y() + 4, hover ? t.text : t.muted, false);
             cy += 22;
         }
+        int accentInk = t.light ? t.accent : t.accentLight;
         // header
         Gfx.fillRound(g, x + pad - 2, cy - 2, (twoCol ? dividerX - x - pad - 4 : w - pad * 2 + 4), 28, 7, t.headerFill);
         ModTile.draw(g, mod, on, x + pad, cy, 24);
-        MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 34), x + pad + 30, cy + 2, 0xFFFFFFFF, false);
+        MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 34), x + pad + 30, cy + 2, t.text, false);
         int dotCol = mod.available() ? (on ? t.good : t.muted) : t.muted;
         Gfx.fillRound(g, x + pad + 30, cy + 16, 4, 4, 2, dotCol);
-        String sub = mod.category().label + (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel());
-        int subColor = mod.available() && on ? t.accentLight : t.muted;
+        String sub = mod.category().label + (mod.isCoreProtected() ? " · Core Required" : (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel()));
+        int subColor = mod.available() && on ? accentInk : t.muted;
         MapleUi.smallText(g, font, sub, x + pad + 37, cy + 14, subColor, false);
         cy += 30;
         for (String line : descLines) { MapleUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
-        for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, 0xFF8C8C8C, false); cy += 10; }
+        for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, t.muted, false); cy += 10; }
         if (!mod.available()) {
-            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "On hold: built, waiting for the Maple platform." : "Not available yet.", x + pad, y + h - pad - 8, 0xFF8C8C8C, false);
+            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "On hold: built, waiting for the Maple platform." : "Not available yet.", x + pad, y + h - pad - 8, t.muted, false);
             return;
         }
         if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());
         if (enabledRow != null) {
-            boolean rowHover = enabledRow.contains(mx, my);
+            boolean coreProtected = mod.isCoreProtected();
+            boolean rowHover = !coreProtected && enabledRow.contains(mx, my);
             MapleUi.elevatedCard(g, enabledRow.x(), enabledRow.y(), enabledRow.w(), enabledRow.h(), 6,
                 rowHover ? t.cardHover : t.cardFill,
                 on ? Gfx.withAlpha(t.accent, 0x70) : t.border,
                 on ? t.accent : 0);
-            MapleUi.text(g, font, "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - MapleUi.LINE) / 2, 0xFFFFFFFF, false);
-            MapleUi.toggle(g, enabledRow.right() - 30, enabledRow.y() + (ROW - 12) / 2, on, progress, t);
+            MapleUi.text(g, font, coreProtected ? "Core status" : "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - MapleUi.LINE) / 2, t.text, false);
+            if (coreProtected) {
+                String badge = "Required";
+                int bw = MapleUi.smallWidth(font, badge) + 12;
+                int bx = enabledRow.right() - bw - 6;
+                int by = enabledRow.y() + (ROW - 13) / 2;
+                Gfx.fillRound(g, bx, by, bw, 13, 6, Gfx.withAlpha(t.accent, t.light ? 0x24 : 0x38));
+                Gfx.strokeRound(g, bx, by, bw, 13, 6, 0.5f, Gfx.withAlpha(t.accent, 0x80));
+                MapleUi.centeredSmall(g, font, badge, bx + bw / 2, by + 2, accentInk);
+            } else {
+                MapleUi.toggle(g, enabledRow.right() - 30, enabledRow.y() + (ROW - 12) / 2, on, progress, t);
+            }
         }
         if (keyRow != null) {
             Gfx.fillRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, t.cardFill);
-            Gfx.strokeRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, 0.5f, listening ? t.accentLight : t.border);
-            MapleUi.text(g, font, "Toggle key", keyRow.x() + 8, keyRow.y() + (ROW - MapleUi.LINE) / 2, 0xFFFFFFFF, false);
+            Gfx.strokeRound(g, keyRow.x(), keyRow.y(), keyRow.w(), keyRow.h(), 6, 0.5f, listening ? accentInk : t.border);
+            MapleUi.text(g, font, "Toggle key", keyRow.x() + 8, keyRow.y() + (ROW - MapleUi.LINE) / 2, t.text, false);
             boolean hover = keyBtn.contains(mx, my);
-            Gfx.fillRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, listening ? t.accentDark : (hover ? t.cardHover : Look.FIELD));
-            Gfx.strokeRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, 0.5f, listening ? t.accentLight : t.border);
+            Gfx.fillRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, listening ? t.accent : (hover ? t.cardHover : Look.FIELD));
+            Gfx.strokeRound(g, keyBtn.x(), keyBtn.y(), keyBtn.w(), keyBtn.h(), 5, 0.5f, listening ? accentInk : t.border);
             String label = listening ? "Press a key" : ModKeys.label(mod.id());
-            MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, label, keyBtn.w() - 8), keyBtn.x() + keyBtn.w() / 2, keyBtn.y() + (keyBtn.h() - MapleUi.LINE) / 2, 0xFFFFFFFF);
+            MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, label, keyBtn.w() - 8), keyBtn.x() + keyBtn.w() / 2, keyBtn.y() + (keyBtn.h() - MapleUi.LINE) / 2, listening ? t.onAccent : t.text);
         }
         if (settingsRect != null) {
             if (twoCol) McCanvas.of(g).fill(dividerX, y + pad, dividerX + 1, y + h - pad, t.border);
@@ -159,7 +171,7 @@ public final class ModPane {
         int fill = highlight ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, highlight ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border);
-        int fg = highlight ? dev.mapleclient.core.render.Colors.onColor(t.accent) : 0xFFFFFFFF;
+        int fg = highlight ? dev.mapleclient.core.render.Colors.onColor(t.accent) : t.text;
         MapleUi.centered(g, font, MapleUi.fitBody(font, label, r.w() - 8), r.x() + r.w() / 2, r.y() + (r.h() - MapleUi.LINE) / 2, fg);
     }
 
@@ -167,7 +179,9 @@ public final class ModPane {
     public String tooltip(double mx, double my) {
         if (!mod.available()) return null;
         if (keyBtn != null && keyBtn.contains(mx, my)) return "Click, then press the key that switches this module on or off in game. Backspace clears it.";
-        if (enabledRow != null && enabledRow.contains(mx, my)) return "Turn this module on or off.";
+        if (enabledRow != null && enabledRow.contains(mx, my)) {
+            return mod.isCoreProtected() ? "Core Maple identity module — required and always active." : "Turn this module on or off.";
+        }
         if (editBtn != null && editBtn.contains(mx, my)) return "Open the HUD editor with this element selected.";
         if (resetBtn != null && resetBtn.contains(mx, my)) return "Put every setting of this module back to its default.";
         Setting s = settings.hovered(mx, my);
@@ -183,7 +197,10 @@ public final class ModPane {
         MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
         if (backBtn != null && backBtn.contains(mx, my)) { back.run(); return true; }
         if (!mod.available()) return true;
-        if (enabledRow != null && enabledRow.contains(mx, my)) { mod.setEnabled(cfg, !mod.enabled(cfg)); return true; }
+        if (enabledRow != null && enabledRow.contains(mx, my)) {
+            if (!mod.isCoreProtected()) mod.setEnabled(cfg, !mod.enabled(cfg));
+            return true;
+        }
         if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
         if (resetBtn != null && resetBtn.contains(mx, my)) { settings.reset(); return true; }
         if (editBtn != null && editBtn.contains(mx, my)) { editPosition.run(); return true; }

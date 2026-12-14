@@ -31,7 +31,7 @@ import java.util.*;
  * Everything is generated from {@link ModRegistry}, so a new module shows up in its category automatically.
  */
 public final class MapleMenuScreen extends MapleScreen {
-    private static final int GRAY = 0xFF8C8C8C, WHITE = 0xFFFFFFFF, GAP = 4;
+    private static final int GAP = 4;
 
     private record Cell(String header, MapleMod mod, int col, int y) { }
     private record Side(ModCategory category, boolean favorites, boolean profiles, boolean appearance, String label, int glyph, int count) { }
@@ -163,7 +163,7 @@ public final class MapleMenuScreen extends MapleScreen {
             MapleConfig cfg = config();
             String q = query.toLowerCase(Locale.ROOT).trim();
             List<MapleMod> out = new ArrayList<>();
-            for (MapleMod m : ModRegistry.all()) {
+            for (MapleMod m : ModRegistry.userVisible()) {
                 if (m.category() == ModCategory.SOCIAL) continue;   // Friends has its own tab
                 if (searching()) {
                     if ((m.name() + " " + m.description() + " " + m.category().label).toLowerCase(Locale.ROOT).contains(q)) out.add(m);
@@ -198,21 +198,26 @@ public final class MapleMenuScreen extends MapleScreen {
         }
     }
 
-    private static int workingIn(ModCategory c) { int n = 0; for (MapleMod m : ModRegistry.all()) if (m.category() == c && m.available()) n++; return n; }
+    private static int workingIn(ModCategory c) { int n = 0; for (MapleMod m : ModRegistry.userVisible()) if (m.category() == c && m.available()) n++; return n; }
 
     private List<Side> sides() {
         MapleConfig cfg = config();
         List<Side> out = new ArrayList<>();
+        int totalVisible = 0;
         int fav = 0;
-        for (MapleMod m : ModRegistry.all()) if (m.favorite(cfg)) fav++;
-        out.add(new Side(null, false, false, false, "All", Icons.GRID, ModRegistry.all().size()));
+        for (MapleMod m : ModRegistry.userVisible()) {
+            if (m.category() == ModCategory.SOCIAL) continue;
+            totalVisible++;
+            if (m.favorite(cfg)) fav++;
+        }
+        out.add(new Side(null, false, false, false, "All", Icons.GRID, totalVisible));
         out.add(new Side(null, true, false, false, "Favorites", Icons.STAR, fav));
         out.add(new Side(null, false, true, false, "Profiles", Icons.BOX, -1));
         out.add(new Side(null, false, false, true, "Appearance", Icons.SETTINGS, -1));
         for (ModCategory c : ModCategory.values()) {
             if (c == ModCategory.SOCIAL) continue;
             int n = 0;
-            for (MapleMod m : ModRegistry.all()) if (m.category() == c) n++;
+            for (MapleMod m : ModRegistry.userVisible()) if (m.category() == c) n++;
             if (n > 0) out.add(new Side(c, false, false, false, c.label, c.glyph, n));
         }
         return out;
@@ -256,6 +261,10 @@ public final class MapleMenuScreen extends MapleScreen {
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         float dt = clock.tick();
+        if (search != null) {
+            search.setTextColor(t.text);
+            search.setTextColorUneditable(t.muted);
+        }
         rebuild();
         syncWidgets();
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
@@ -267,7 +276,7 @@ public final class MapleMenuScreen extends MapleScreen {
         Gfx.fillRound(g, w.x() + 1, w.y() + 1, w.w() - 2, layout.topBar.bottom() - w.y() - 1, 11, t.headerFill);
         // Subtle recessed sidebar backing
         var sb = layout.sidebar;
-        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom() + 1, sb.right(), w.bottom() - 1, Gfx.withAlpha(t.headerFill, 0x60));
+        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom() + 1, sb.right(), w.bottom() - 1, Gfx.withAlpha(t.headerFill, t.light ? 0x90 : 0x60));
         drawTopBar(g, mx, my, t);
         McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom(), w.right() - 1, layout.topBar.bottom() + 1, t.border);
         drawSidebar(g, mx, my, t);
@@ -286,7 +295,8 @@ public final class MapleMenuScreen extends MapleScreen {
             drawGrid(g, mx, my, dt, t);
         }
         boolean gripHover = layout.grip.contains(mx, my) || resizing;
-        Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? t.accentLight : 0xFF5A5A5A);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? accentInk : Gfx.scaleAlpha(t.muted, 0.7f));
         if (gripHover && tooltip == null) tooltip = "Drag to resize the window. Double-click to reset.";
     }
 
@@ -302,20 +312,21 @@ public final class MapleMenuScreen extends MapleScreen {
         boolean hover = r.contains(mx, my);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? t.cardHover : t.cardFill);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x90) : t.border);
-        Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, hover ? WHITE : 0xFFE6E6E6);
+        Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, hover ? t.text : Gfx.mix(t.muted, t.text, 0.6f));
         if (hover) tooltip = tip;
     }
 
     private void drawHeader(GuiGraphics g, int mx, int my, MapleTheme t) {
         var s = layout.search;
         boolean focus = search != null && search.isFocused();
-        MapleUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, focus ? dev.mapleclient.client.ui.Look.FIELD_HOVER : dev.mapleclient.client.ui.Look.FIELD, focus ? Gfx.withAlpha(t.accentLight, 0xCC) : t.border);
-        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? t.accentLight : t.muted);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        MapleUi.card(g, s.x(), s.y(), s.w(), s.h(), s.h() / 2f, focus ? dev.mapleclient.client.ui.Look.FIELD_HOVER : dev.mapleclient.client.ui.Look.FIELD, focus ? Gfx.withAlpha(accentInk, 0xCC) : t.border);
+        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? accentInk : t.muted);
         if (searching()) {
             var cr = clearRect();
             boolean hover = cr.contains(mx, my);
             if (hover) Gfx.fillRound(g, cr.x(), cr.y(), cr.w(), cr.h(), cr.h() / 2f, t.cardHover);
-            Glyphs.draw(g, Icons.CLOSE, cr.x() + 2, cr.y() + 2, 8, hover ? WHITE : t.muted);
+            Glyphs.draw(g, Icons.CLOSE, cr.x() + 2, cr.y() + 2, 8, hover ? t.text : t.muted);
         }
         String active = profiles.activeName();
         String pl = layout.profileLabel ? "Profile: " + (active.isEmpty() ? "None" : MapleUi.fitSmall(font, active, 54)) : null;
@@ -326,7 +337,7 @@ public final class MapleMenuScreen extends MapleScreen {
             pose.pushMatrix();
             pose.translate(pb.right() - 11, pb.y() + pb.h() / 2f);
             pose.rotate((float) (Math.PI / 2));
-            Glyphs.draw(g, Icons.CHEVRON, -4, -4, 8, profileMenu ? t.accentLight : 0xFFB0B0B0);
+            Glyphs.draw(g, Icons.CHEVRON, -4, -4, 8, profileMenu ? accentInk : t.muted);
             pose.popMatrix();
         }
         headerButton(g, layout.shareButton, Icons.EXTERNAL, null, mx, my, t, "Share: copy a code with all your module settings. A friend pastes it under Profiles > Import.", false);
@@ -337,13 +348,14 @@ public final class MapleMenuScreen extends MapleScreen {
 
     private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, MapleTheme t, String tip, boolean activeState) {
         boolean hover = r.contains(mx, my);
+        int accentInk = t.light ? t.accent : t.accentLight;
         int fill = activeState ? Gfx.mix(t.cardHover, t.accentGlow, 0.5f) : (hover ? t.cardHover : t.cardFill);
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, activeState || hover ? Gfx.withAlpha(t.accent, activeState ? 0xA0 : 0x70) : t.border);
-        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, activeState ? t.accentLight : WHITE);
+        if (label == null) Glyphs.draw(g, glyph, r.x() + (r.w() - 14) / 2, r.y() + (r.h() - 14) / 2, 14, activeState ? accentInk : t.text);
         else {
-            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 14) / 2, 14, activeState ? t.accentLight : WHITE);
-            MapleUi.smallText(g, font, label, r.x() + 24, r.y() + (r.h() - MapleUi.LINE) / 2, WHITE, false);
+            Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 14) / 2, 14, activeState ? accentInk : t.text);
+            MapleUi.smallText(g, font, label, r.x() + 24, r.y() + (r.h() - MapleUi.LINE) / 2, activeState ? accentInk : t.text, false);
         }
         if (hover) tooltip = tip;
     }
@@ -353,6 +365,7 @@ public final class MapleMenuScreen extends MapleScreen {
         McCanvas.of(g).pushClip(sb.x(), sb.y(), (sb.right()) - (sb.x()), (sb.bottom() - 1) - (sb.y()));
         List<Side> sides = sides();
         int ih = sideItemH();
+        int accentInk = t.light ? t.accent : t.accentLight;
         for (int i = 0; i < sides.size(); i++) {
             Side s = sides.get(i);
             int y = sideY(i, sides.size());
@@ -360,19 +373,19 @@ public final class MapleMenuScreen extends MapleScreen {
             int x = sb.x() + 6, w = sb.w() - 12;
             boolean on = sideSelected(s), hover = mx >= x && mx < x + w && my >= y && my < y + ih && sb.contains(mx, my);
             if (on) {
-                MapleUi.elevatedCard(g, x, y, w, ih, 6, t.cardHover, Gfx.withAlpha(t.accent, 0x70), t.accentLight);
+                MapleUi.elevatedCard(g, x, y, w, ih, 6, t.cardHover, Gfx.withAlpha(t.accent, 0x70), accentInk);
             } else if (hover) {
                 Gfx.fillRound(g, x, y, w, ih, 6, t.cardFill);
                 Gfx.strokeRound(g, x, y, w, ih, 6, 0.5f, t.border);
             }
-            int fg = on || hover ? WHITE : t.muted;
+            int fg = on || hover ? t.text : t.muted;
             if (layout.rail) {
-                Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? t.accentLight : fg);
+                Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? accentInk : fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
-                Glyphs.draw(g, s.glyph(), x + 7, y + (ih - 14) / 2, 14, on ? t.accentLight : fg);
+                Glyphs.draw(g, s.glyph(), x + 7, y + (ih - 14) / 2, 14, on ? accentInk : fg);
                 MapleUi.smallText(g, font, s.label(), x + 26, y + (ih - MapleUi.LINE) / 2, fg, false);
-                if (s.count() >= 0) MapleUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - MapleUi.LINE) / 2, on ? t.accentLight : GRAY);
+                if (s.count() >= 0) MapleUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - MapleUi.LINE) / 2, on ? accentInk : t.muted);
             }
         }
         McCanvas.of(g).popClip();
@@ -398,24 +411,29 @@ public final class MapleMenuScreen extends MapleScreen {
         if (maxScroll() > 0) MapleUi.scrollbar(g, l.right() - 3, l.y(), l.h(), scroll / maxScroll(), (float) l.h() / Math.max(1, contentH), t);
         if (cells.isEmpty()) {
             String msg = searching() ? "No modules match your search." : favoritesOnly ? "No favorites yet. Hover a module and click its star." : "No modules here yet.";
-            MapleUi.centeredSmall(g, font, msg, l.x() + l.w() / 2, l.y() + l.h() / 2 - 4, GRAY);
+            MapleUi.centeredSmall(g, font, msg, l.x() + l.w() / 2, l.y() + l.h() / 2 - 4, t.muted);
         }
     }
 
-    private int toggleX(MapleMod m, int x, int w) { return m.available() ? x + w - 6 - 24 : x + w - 6 - (MapleUi.smallWidth(font, m.statusLabel()) + 12); }
+    private int toggleX(MapleMod m, int x, int w) {
+        if (m.isCoreProtected()) return x + w - 6 - (MapleUi.smallWidth(font, "Core") + 12);
+        return m.available() ? x + w - 6 - 24 : x + w - 6 - (MapleUi.smallWidth(font, m.statusLabel()) + 12);
+    }
 
     private void drawRow(GuiGraphics g, MapleMod m, int x, int y, int w, int mx, int my, float dt, MapleTheme t) {
         MapleConfig cfg = config();
         int h = rowH();
         boolean avail = m.available(), on = m.enabled(cfg), sel = selected == m;
+        boolean coreProtected = m.isCoreProtected();
         boolean hover = mx >= x && mx < x + w && my >= y && my < y + h && layout.list.contains(mx, my);
+        int accentInk = t.light ? t.accent : t.accentLight;
         float prog = Anim.approach(switches.getOrDefault(m.id(), on ? 1f : 0f), on ? 1f : 0f, dt, 14f);
         switches.put(m.id(), prog);
         int bg = sel || hover ? (on ? Gfx.mix(t.cardHover, t.accentGlow, 0.40f) : t.cardHover) : (on ? Gfx.mix(t.cardFill, t.accentGlow, 0.24f) : t.cardFill);
-        int borderCol = sel ? t.accentLight : (on ? Gfx.withAlpha(t.accent, hover ? 0xB8 : 0x66) : (hover ? Gfx.withAlpha(t.accent, 0x48) : t.border));
+        int borderCol = sel ? accentInk : (on ? Gfx.withAlpha(t.accent, hover ? 0xB8 : 0x66) : (hover ? Gfx.withAlpha(t.accent, 0x48) : t.border));
         MapleUi.elevatedCard(g, x, y, w, h, 8, bg, borderCol, on && avail ? t.accent : 0);
         if ((hover || on) && avail && w > 24) {
-            McCanvas.of(g).fill(x + 8, y + 1, x + w - 8, y + 2, on ? Gfx.withAlpha(t.accentLight, 0x26) : 0x16FFFFFF);
+            McCanvas.of(g).fill(x + 8, y + 1, x + w - 8, y + 2, on ? Gfx.withAlpha(accentInk, 0x26) : (t.light ? 0x60FFFFFF : 0x16FFFFFF));
         }
         int tile = h >= 34 ? 22 : 18;
         ModTile.draw(g, m, on, x + 7, y + (h - tile) / 2, tile);
@@ -424,21 +442,28 @@ public final class MapleMenuScreen extends MapleScreen {
         int textW = starX - 6 - tx;
         boolean twoLine = layout.columns == 1;
         int nameY = twoLine ? (h >= 34 ? y + 6 : y + 4) : y + (h - MapleUi.LINE) / 2;
-        MapleUi.text(g, font, MapleUi.fitBody(font, m.name(), textW), tx, nameY, avail ? WHITE : t.muted, false);
-        if (twoLine) MapleUi.smallText(g, font, MapleUi.fitSmall(font, m.description(), textW), tx, h >= 34 ? y + 18 : y + 15, avail ? t.muted : 0xFF6E6E6E, false);
+        MapleUi.text(g, font, MapleUi.fitBody(font, m.name(), textW), tx, nameY, avail ? t.text : t.muted, false);
+        if (twoLine) MapleUi.smallText(g, font, MapleUi.fitSmall(font, m.description(), textW), tx, h >= 34 ? y + 18 : y + 15, avail ? t.muted : Gfx.scaleAlpha(t.muted, 0.75f), false);
         boolean fav = m.favorite(cfg);
         boolean starHover = hover && mx >= starX - 2 && mx < starX + 14;
-        if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? t.accentLight : (starHover ? WHITE : 0xFF5A5A5A));
-        if (avail) MapleUi.toggle(g, toggleX, y + (h - 12) / 2, on, prog, t);
-        else {
+        if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? accentInk : (starHover ? t.text : Gfx.scaleAlpha(t.muted, 0.7f)));
+        if (coreProtected) {
+            int tw = MapleUi.smallWidth(font, "Core") + 12;
+            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, Gfx.withAlpha(t.accent, t.light ? 0x22 : 0x35));
+            Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, Gfx.withAlpha(t.accent, 0x88));
+            MapleUi.smallText(g, font, "Core", toggleX + 6, y + (h - MapleUi.LINE) / 2, accentInk, false);
+        } else if (avail) {
+            MapleUi.toggle(g, toggleX, y + (h - 12) / 2, on, prog, t);
+        } else {
             int tw = MapleUi.smallWidth(font, m.statusLabel()) + 12;
-            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, Gfx.withAlpha(0xFF000000, 0x35));
+            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, t.light ? Gfx.withAlpha(t.border, 0x60) : Gfx.withAlpha(0xFF000000, 0x35));
             Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, t.border);
-            MapleUi.smallText(g, font, m.statusLabel(), toggleX + 6, y + (h - MapleUi.LINE) / 2, GRAY, false);
+            MapleUi.smallText(g, font, m.statusLabel(), toggleX + 6, y + (h - MapleUi.LINE) / 2, t.muted, false);
         }
         if (hover) {
             if (starHover) tooltip = fav ? "Remove from favorites" : "Add to favorites";
             else if (!avail && mx >= toggleX) tooltip = m.statusLabel() + ": not available yet.";
+            else if (coreProtected && mx >= toggleX - 2) tooltip = "Core Maple identity module (always active). Click to inspect.";
             else if (avail && mx >= toggleX - 2) tooltip = on ? "Turn off" : "Turn on";
             else if (!twoLine) tooltip = null;
             else tooltip = m.description() + (m.note().isEmpty() ? "" : " " + m.note());
@@ -480,11 +505,11 @@ public final class MapleMenuScreen extends MapleScreen {
             int y = r.y() + 4 + i * P_ROW;
             boolean hover = mx >= r.x() + 4 && mx < r.right() - 4 && my >= y && my < y + P_ROW;
             if (it.kind() != P_LOAD && i > 0 && items.get(i - 1).kind() == P_LOAD) McCanvas.of(g).fill(r.x() + 8, y - 1, r.right() - 8, y, t.border);
-            if (hover) Gfx.fillRound(g, r.x() + 4, y, r.w() - 8, P_ROW, 5, dev.mapleclient.client.ui.Look.SURFACE_HOVER);
+            if (hover) Gfx.fillRound(g, r.x() + 4, y, r.w() - 8, P_ROW, 5, t.cardHover);
             if (it.kind() == P_LOAD) {
-                if (it.active()) Glyphs.draw(g, Icons.CHECK, r.x() + 9, y + (P_ROW - 10) / 2, 10, WHITE);
+                if (it.active()) Glyphs.draw(g, Icons.CHECK, r.x() + 9, y + (P_ROW - 10) / 2, 10, t.light ? t.accent : t.accentLight);
             } else Glyphs.draw(g, it.glyph(), r.x() + 9, y + (P_ROW - 10) / 2, 10, t.muted);
-            MapleUi.text(g, font, MapleUi.fitBody(font, it.label(), r.w() - 36), r.x() + 24, y + (P_ROW - MapleUi.LINE) / 2, it.kind() == P_LOAD ? WHITE : t.muted, false);
+            MapleUi.text(g, font, MapleUi.fitBody(font, it.label(), r.w() - 36), r.x() + 24, y + (P_ROW - MapleUi.LINE) / 2, it.kind() == P_LOAD ? t.text : t.muted, false);
         }
     }
 
@@ -513,8 +538,8 @@ public final class MapleMenuScreen extends MapleScreen {
             int tx = layout.window.x() + (layout.window.w() - tw) / 2, ty = layout.window.bottom() - th - 14;
             float a = Math.min(1f, left / 400f);
             Gfx.fillRound(g, tx, ty, tw, th, 10, Gfx.scaleAlpha(t.popup, a));
-            Gfx.strokeRound(g, tx, ty, tw, th, 10, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.accentLight, 0x80), a));
-            MapleUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - MapleUi.LINE) / 2, Gfx.withAlpha(WHITE, Math.round(255 * a)));
+            Gfx.strokeRound(g, tx, ty, tw, th, 10, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x80), a));
+            MapleUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - MapleUi.LINE) / 2, Gfx.withAlpha(t.text, Math.round(255 * a)));
         }
         if (tooltip == null || tooltip.isEmpty()) return;
         List<String> lines = MapleUi.wrapSmall(font, tooltip, 170, 4);
@@ -526,7 +551,7 @@ public final class MapleMenuScreen extends MapleScreen {
         if (bx + bw > width - 2) bx = Math.max(2, mx - bw - 6);
         if (by + bh > height - 2) by = Math.max(2, my - bh - 6);
         MapleUi.popup(g, bx, by, bw, bh, 5, t);
-        for (int i = 0; i < lines.size(); i++) MapleUi.smallText(g, font, lines.get(i), bx + 6, by + 4 + i * 10, WHITE, false);
+        for (int i = 0; i < lines.size(); i++) MapleUi.smallText(g, font, lines.get(i), bx + 6, by + 4 + i * 10, t.text, false);
     }
 
     // ---- input -------------------------------------------------------------------------------------------------------
@@ -568,7 +593,7 @@ public final class MapleMenuScreen extends MapleScreen {
                 MapleConfig cfg = config();
                 int toggleX = toggleX(m, x, w), starX = toggleX - 8 - 12;
                 if (mx >= starX - 2 && mx < starX + 14) { m.setFavorite(cfg, !m.favorite(cfg)); dirty = true; }
-                else if (m.available() && mx >= toggleX - 2) m.setEnabled(cfg, !m.enabled(cfg));
+                else if (m.available() && !m.isCoreProtected() && mx >= toggleX - 2) m.setEnabled(cfg, !m.enabled(cfg));
                 else select(m);
                 return true;
             }
@@ -626,7 +651,7 @@ public final class MapleMenuScreen extends MapleScreen {
             if (appearancePage && appearance.keyPressed(key)) return true;
             if (pane != null && pane.focused() && pane.keyPressed(key)) return true;
             if (listVisible() && (key == Keys.UP || key == Keys.DOWN)) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
-            if (listVisible() && selected != null && key == Keys.ENTER && selected.available()) {
+            if (listVisible() && selected != null && key == Keys.ENTER && selected.available() && !selected.isCoreProtected()) {
                 selected.setEnabled(config(), !selected.enabled(config()));
                 return true;
             }

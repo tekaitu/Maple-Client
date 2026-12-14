@@ -2,6 +2,18 @@ import { useSyncExternalStore } from "react";
 
 export type NoticeTone = "info" | "good" | "warn" | "bad";
 
+export type NotificationTarget =
+  | {
+      page: "friends";
+      tab?: "friends" | "recent" | "requests" | "find";
+      conversationId?: string;
+      peerUuid?: string;
+    }
+  | {
+      page: "accounts" | "diagnostics" | "versions" | "home" | "settings";
+      section?: string;
+    };
+
 export interface AppNotification {
   id: string;
   title: string;
@@ -9,10 +21,13 @@ export interface AppNotification {
   tone: NoticeTone;
   at: number;
   read: boolean;
+  target?: NotificationTarget;
+  dedupeKey?: string;
 }
 
 const KEY = "cirrus.notifications";
 const MAX = 30;
+const DEDUPE_WINDOW_MS = 10_000;
 
 function load(): AppNotification[] {
   try {
@@ -44,6 +59,7 @@ export interface AppToast {
   body?: string;
   tone: NoticeTone;
   at: number;
+  dedupeKey?: string;
 }
 
 const MAX_TOASTS = 3;
@@ -55,13 +71,41 @@ function commitToasts(next: AppToast[]) {
   toastListeners.forEach((l) => l());
 }
 
-/** Adds a notification to the bell and a matching toast. Only call this for something that really happened. */
-export function notify(n: { title: string; body?: string; tone?: NoticeTone }): void {
+/** Adds a notification to the bell and a matching toast, deduplicating repeated alerts. */
+export function notify(n: {
+  title: string;
+  body?: string;
+  tone?: NoticeTone;
+  target?: NotificationTarget;
+  dedupeKey?: string;
+}): void {
   const at = Date.now();
   const id = `${at}-${Math.random().toString(36).slice(2, 7)}`;
   const tone = n.tone ?? "info";
-  commit([{ id, title: n.title, body: n.body, tone, at, read: false }, ...items]);
-  commitToasts([{ id, title: n.title, body: n.body, tone, at }, ...toasts]);
+  const dedupeKey = n.dedupeKey?.trim() || undefined;
+
+  const existingDuplicate = items.find((i) => {
+    if (dedupeKey && i.dedupeKey === dedupeKey && !i.read) return true;
+    return !i.read && i.title === n.title && (i.body ?? "") === (n.body ?? "") && at - i.at < DEDUPE_WINDOW_MS;
+  });
+
+  if (existingDuplicate) {
+    const updated: AppNotification = {
+      ...existingDuplicate,
+      title: n.title,
+      body: n.body,
+      tone,
+      at,
+      target: n.target ?? existingDuplicate.target,
+      dedupeKey: dedupeKey ?? existingDuplicate.dedupeKey,
+    };
+    commit([updated, ...items.filter((i) => i.id !== existingDuplicate.id)]);
+    return;
+  }
+
+  commit([{ id, title: n.title, body: n.body, tone, at, read: false, target: n.target, dedupeKey }, ...items]);
+  const filteredToasts = dedupeKey ? toasts.filter((t) => t.dedupeKey !== dedupeKey) : toasts;
+  commitToasts([{ id, title: n.title, body: n.body, tone, at, dedupeKey }, ...filteredToasts]);
 }
 
 export function dismissToast(id: string): void {
@@ -85,6 +129,12 @@ export function useToasts(): AppToast[] {
 
 export function getToasts(): AppToast[] {
   return toasts;
+}
+
+export function markNotificationRead(id: string): void {
+  if (items.some((i) => i.id === id && !i.read)) {
+    commit(items.map((i) => (i.id === id ? { ...i, read: true } : i)));
+  }
 }
 
 export function markAllRead(): void {

@@ -79,11 +79,14 @@ public final class ProfilesPage {
 
     public void render(GuiGraphics g, int mx, int my, MapleTheme t) {
         Font font = Minecraft.getInstance().font;
-        Glyphs.draw(g, Icons.BOX, x, y + 1, 13, t.accentLight);
-        MapleUi.text(g, font, "Profiles", x + 18, y, 0xFFFFFFFF, false);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        nameBox.setTextColor(t.text);
+        nameBox.setTextColorUneditable(t.muted);
+        Glyphs.draw(g, Icons.BOX, x, y + 1, 13, accentInk);
+        MapleUi.text(g, font, "Profiles", x + 18, y, t.text, false);
         var lines = MapleUi.wrapSmall(font, "Save your module settings, switch between setups and share them as a code. Key bindings are not included.", w, 2);
         for (int i = 0; i < lines.size(); i++) MapleUi.smallText(g, font, lines.get(i), x, y + 13 + i * 10, t.muted, false);
-        MapleUi.card(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7, dev.mapleclient.client.ui.Look.FIELD, nameBox.isFocused() ? Gfx.withAlpha(t.accentLight, 0xCC) : t.border);
+        MapleUi.card(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7, dev.mapleclient.client.ui.Look.FIELD, nameBox.isFocused() ? Gfx.withAlpha(accentInk, 0xCC) : t.border);
         button(g, font, createBtn, "Create", Icons.ADD, false, mx, my, t, true, false);
         button(g, font, shareBtn, "Share current settings", Icons.EXTERNAL, false, mx, my, t, false, false);
         button(g, font, importBtn, "Import from clipboard", Icons.LIST, false, mx, my, t, false, false);
@@ -96,12 +99,12 @@ public final class ProfilesPage {
             boolean hover = r.contains(mx, my) && listRect.contains(mx, my);
             int rowBg = isActive ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : (hover ? t.cardHover : t.cardFill);
             int rowBorder = isActive ? Gfx.withAlpha(t.accent, 0x80) : t.border;
-            MapleUi.elevatedCard(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? t.accentLight : 0);
+            MapleUi.elevatedCard(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? accentInk : 0);
             int tx = r.x() + 10;
             int reserved = compactButtons ? 4 * 24 + 8 : 50 + 44 * 3 + 4 * 4 + 8;
             int tagW = isActive ? MapleUi.smallWidth(font, "Active") + 12 : 0;
             String fittedName = MapleUi.fitBody(font, name, r.w() - reserved - tagW - 20);
-            MapleUi.text(g, font, fittedName, tx, r.y() + (r.h() - MapleUi.LINE) / 2, 0xFFFFFFFF, false);
+            MapleUi.text(g, font, fittedName, tx, r.y() + (r.h() - MapleUi.LINE) / 2, t.text, false);
             if (isActive) {
                 int nx = tx + MapleUi.bodyWidth(font, fittedName) + 8;
                 Gfx.fillRound(g, nx, r.y() + (r.h() - 12) / 2, tagW, 12, 6, t.accent);
@@ -115,8 +118,8 @@ public final class ProfilesPage {
         }
         McCanvas.of(g).popClip();
         if (maxScroll() > 0) MapleUi.scrollbar(g, x + w - 3, listRect.y(), listRect.h(), scroll / (float) maxScroll(), listRect.h() / (float) (names.size() * ROW_H), t);
-        if (names.isEmpty()) MapleUi.centeredSmall(g, font, "No profiles yet. Type a name and press Create to save your current settings.", x + w / 2, listRect.y() + 12, 0xFF8C8C8C);
-        if (!status.isEmpty()) MapleUi.smallText(g, font, MapleUi.fitSmall(font, status, w), x, y + h - 10, t.accentLight, false);
+        if (names.isEmpty()) MapleUi.centeredSmall(g, font, "No profiles yet. Type a name and press Create to save your current settings.", x + w / 2, listRect.y() + 12, t.muted);
+        if (!status.isEmpty()) MapleUi.smallText(g, font, MapleUi.fitSmall(font, status, w), x, y + h - 10, accentInk, false);
     }
 
     private void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int glyph, boolean iconOnly, int mx, int my, MapleTheme t, boolean primary, boolean danger) {
@@ -124,7 +127,7 @@ public final class ProfilesPage {
         int fill = danger ? (hover ? 0xFFEF4444 : 0xCCDC2626) : (primary ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill));
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, danger ? 0xFFFCA5A5 : (primary ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border));
-        int fg = primary ? dev.mapleclient.core.render.Colors.onColor(t.accent) : 0xFFFFFFFF;
+        int fg = (primary || danger) ? (danger ? 0xFFFFFFFF : dev.mapleclient.core.render.Colors.onColor(t.accent)) : t.text;
         if (iconOnly || r.w() < 30) { Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, fg); return; }
         boolean small = r.w() < 60;
         int tw = small ? MapleUi.smallWidth(font, label) : MapleUi.bodyWidth(font, label);

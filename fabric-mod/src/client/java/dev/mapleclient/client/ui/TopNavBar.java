@@ -6,6 +6,7 @@ import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.WardrobeScreen;
 import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -60,9 +61,10 @@ public final class TopNavBar {
         boolean inWorld = mc.level != null;
         Skin skin = new Skin(mc);
 
-        // The wide chip (face, leaf, name) is only shown when there is room for it next to the tabs.
+        // The wide chip (face, optional verified leaf, name) is only shown when there is room for it next to the tabs.
         String name = mc.getUser().getName();
-        int chipW = 4 + 12 + 5 + 12 + 4 + MapleUi.bodyWidth(font, name) + 8;
+        boolean verifiedLeaf = MaplePlatformState.current().signedIn() && MaplePlatformState.current().verifiedPlayer();
+        int chipW = 4 + 12 + 5 + (verifiedLeaf ? 16 : 0) + MapleUi.bodyWidth(font, name) + 8;
         boolean chip = sw >= 380;
         String[] labels = {"Menu", "Multiplayer", "Mods", "Options", "Wardrobe", "Social"};
         int n = labels.length;
@@ -150,7 +152,9 @@ public final class TopNavBar {
                 Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(t.border, hover));
             }
 
-            int tint = !active ? 0x66FFFFFF : Gfx.mix(0xFFC4C4C4, selected ? t.accentLight : 0xFFFFFFFF, Math.max(hover * 0.7f, selectedBlend));
+            int idleTint = t.light ? t.muted : 0xFFC4C4C4;
+            int activeTint = selected ? (t.light ? t.accent : t.accentLight) : t.text;
+            int tint = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(idleTint, activeTint, Math.max(hover * 0.7f, selectedBlend));
             int is = iconSize();
             String label = getMessage().getString();
             int textW = label.isEmpty() ? 0 : MapleUi.bodyWidth(mc.font, label);
@@ -158,8 +162,12 @@ public final class TopNavBar {
             int cx = x + (w - contentW) / 2;
             Gfx.region(g, ICONS, cx, y + (h - is) / 2 - 1, is, is, cell * 16, 0, 16, 16, 96, 16, tint);
             if (textW > 0) {
-                int color = !active ? 0xFF7A7A7A : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
+                int color = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
                 MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, color, false);
+            }
+            if (cell == Tab.SOCIAL.ordinal()
+                && (MapleSocialClient.totalUnreadMessages() > 0 || !MapleSocialClient.requests().incoming().isEmpty())) {
+                Gfx.fillRound(g, x + w - 7, y + 3, 5, 5, 2.5f, 0xFFEF4444);
             }
         }
     }
@@ -184,16 +192,21 @@ public final class TopNavBar {
             g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.headerFill, Math.max(0xB8, Gfx.alpha(t.headerFill))));
             g.fill(0, HEIGHT - 1, w, HEIGHT, t.border);
             if (!chip) return;
-            int cx = w - chipW - 6, cy = 3, ch = HEIGHT - 6;
-            Gfx.fillRound(g, cx, cy, chipW, ch, 5, t.cardFill);
-            Gfx.strokeRound(g, cx, cy, chipW, ch, 5, 0.5f, t.border);
+            MaplePlatformState.Snapshot snap = MaplePlatformState.current();
+            boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
             int face = 12;
+            int leaf = 12;
+            int liveChipW = 4 + face + 5 + (verifiedLeaf ? (leaf + 4) : 0) + MapleUi.bodyWidth(mc.font, name) + 8;
+            int cx = w - liveChipW - 6, cy = 3, ch = HEIGHT - 6;
+            Gfx.fillRound(g, cx, cy, liveChipW, ch, 5, t.cardFill);
+            Gfx.strokeRound(g, cx, cy, liveChipW, ch, 5, 0.5f, t.border);
             PlayerFaceRenderer.draw(g, skin.get(), cx + 4, cy + (ch - face) / 2, face);
             int tx = cx + 4 + face + 5;
-            // The Maple role leaf goes right before the username, matching the title screen account chip.
-            int leaf = 12;
-            MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, cy + (ch - leaf) / 2, leaf);
-            tx += leaf + 4;
+            if (verifiedLeaf) {
+                // Only verified signed-in Maple players receive the pre-name Maple role leaf.
+                MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, cy + (ch - leaf) / 2, leaf);
+                tx += leaf + 4;
+            }
             MapleUi.text(g, mc.font, name, tx, cy + (ch - MapleUi.LINE) / 2, t.text, false);
         }
 

@@ -10,8 +10,10 @@ import {
   skinAvatarUrl,
 } from "../src/core/discord";
 import {
+  initialCanonicalServerState,
   matchDirectoryServer,
   normalizeServerTarget,
+  resolveCanonicalServerTransition,
   type DirectoryServerEntry,
 } from "../src/core/serverRecognition";
 
@@ -305,5 +307,50 @@ describe("Discord Rich Presence", () => {
       serverAddress: "friends.private-mc.org",
       inGame: true,
     });
+  });
+
+  it("preserves canonical network identity across internal proxy sub-node hops and clears on disconnect/menu", () => {
+    const hypixelIdentity = {
+      address: "play.hypixel.net",
+      host: "play.hypixel.net",
+      port: null,
+      resolvedAddress: "mc.hypixel.net",
+      recognized: true,
+      serverName: "Hypixel",
+      canonicalHost: "mc.hypixel.net",
+      iconUrl: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
+      faviconDataUrl: null,
+      hasUsableIcon: true,
+      motd: null,
+      version: null,
+      playersOnline: null,
+      playersMax: null,
+      online: true,
+      source: "directory",
+      discordLargeImage: "https://servermappings.lunarclientcdn.com/assets/hypixel/logo.png",
+    };
+
+    const s1 = resolveCanonicalServerTransition(initialCanonicalServerState(), "play.hypixel.net", true, hypixelIdentity);
+    expect(s1.canonicalAddress).toBe("play.hypixel.net");
+    expect(s1.canonicalIdentity?.serverName).toBe("Hypixel");
+
+    // Proxy / internal backend hop (private IP or sub-node) preserves Hypixel without downgrading.
+    const s2 = resolveCanonicalServerTransition(s1, "10.0.14.22:25566", true, null);
+    expect(s2.canonicalAddress).toBe("play.hypixel.net");
+    expect(s2.canonicalIdentity?.serverName).toBe("Hypixel");
+
+    const s3 = resolveCanonicalServerTransition(s2, "mini120a.hypixel.net", true, null);
+    expect(s3.canonicalAddress).toBe("play.hypixel.net");
+    expect(s3.canonicalIdentity?.serverName).toBe("Hypixel");
+
+    // Joining a genuinely different standalone public server switches cleanly.
+    const s4 = resolveCanonicalServerTransition(s3, "friends.private-mc.org", true, null);
+    expect(s4.canonicalAddress).toBe("friends.private-mc.org");
+    expect(s4.canonicalIdentity).toBeNull();
+
+    // Returning to main menu / closing game resets cleanly.
+    const s5 = resolveCanonicalServerTransition(s4, null, true, null);
+    expect(s5.canonicalAddress).toBeNull();
+    expect(s5.inServer).toBe(false);
   });
 });

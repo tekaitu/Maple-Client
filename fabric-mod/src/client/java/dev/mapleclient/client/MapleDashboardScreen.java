@@ -23,29 +23,39 @@ public final class MapleDashboardScreen extends MapleScreen {
         px = contentX; py = contentY; pw = contentW; ph = contentBottom - contentY;
         int pad = compact() ? 8 : 14, bh = 22, gap = 6;
         int by = py + ph - pad - bh;
-        int bw = (pw - pad * 2 - gap * 2) / 3;
+        int bw = (pw - pad * 2 - gap * 3) / 4;
         addRenderableWidget(MapleButton.primary(px + pad, by, bw, bh, Component.literal("Open mods"), b -> minecraft.setScreen(new MapleMenuScreen(parent))));
-        addRenderableWidget(MapleButton.of(px + pad + bw + gap, by, bw, bh, Component.literal("Edit HUD"), b -> minecraft.setScreen(new HudEditorScreen(this))));
-        addRenderableWidget(MapleButton.of(px + pad + (bw + gap) * 2, by, bw, bh, Component.literal("Minecraft settings"), b -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+        MapleButton friendsBtn = MapleButton.of(px + pad + bw + gap, by, bw, bh, Component.literal("Friends"), b -> minecraft.setScreen(new SocialScreen(parent)));
+        boolean hasAlert = dev.mapleclient.client.bridge.MapleSocialClient.totalUnreadMessages() > 0
+            || !dev.mapleclient.client.bridge.MapleSocialClient.requests().incoming().isEmpty();
+        friendsBtn.withAlertDot(hasAlert);
+        addRenderableWidget(friendsBtn);
+        addRenderableWidget(MapleButton.of(px + pad + (bw + gap) * 2, by, bw, bh, Component.literal("Edit HUD"), b -> minecraft.setScreen(new HudEditorScreen(this))));
+        addRenderableWidget(MapleButton.of(px + pad + (bw + gap) * 3, by, bw, bh, Component.literal("Settings"), b -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         MapleUi.panel(g, px, py, pw, ph, 14, t);
         int pad = compact() ? 8 : 14, x = px + pad, w = pw - pad * 2, y = py + pad;
-        MapleUi.headingText(g, font, "YOUR SESSION", x, y, t.cyan);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        MapleUi.headingText(g, font, "YOUR SESSION", x, y, accentInk);
         McCanvas.of(g).fill(x, y + 14, x + w, y + 15, t.border);
         y += 22;
-        long on = ModRegistry.all().stream().filter(m -> m.enabled(config())).count();
+        var visibleMods = ModRegistry.userVisible();
+        long on = visibleMods.stream().filter(m -> m.enabled(config())).count();
         row(g, x, y, w, "Minecraft", "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t); y += 14;
-        row(g, x, y, w, "Mods", on + " of " + ModRegistry.all().size() + " enabled", t); y += 14;
+        row(g, x, y, w, "Mods", on + " of " + visibleMods.size() + " enabled", t); y += 14;
         var maple = dev.mapleclient.core.identity.MaplePlatformState.current();
         if (maple.signedIn()) {
             String playerName = maple.username() != null ? maple.username() : "Connected";
             MapleUi.smallText(g, font, "Maple", x, y, t.muted, false);
             int idX = x + 56;
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
-                g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), idX, y - 2, 12);
-            int nameX = idX + 15;
+            boolean verifiedLeaf = maple.verifiedPlayer();
+            if (verifiedLeaf) {
+                dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
+                    g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), idX, y - 2, 12);
+            }
+            int nameX = idX + (verifiedLeaf ? 15 : 0);
             var equipped = maple.equippedBadge();
             int badgeReserve = equipped != null && equipped.label() != null && !equipped.label().isEmpty() ? 52 : 0;
             String suffix = maple.isMaplePlusActiveNow() ? "  ·  Maple+" : "";
@@ -62,6 +72,15 @@ public final class MapleDashboardScreen extends MapleScreen {
                     MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equipped.label(), bw - 6), bx + bw / 2, y, bColor);
                 }
             }
+            y += 14;
+            int onlineFriends = 0;
+            for (var f : dev.mapleclient.client.bridge.MapleSocialClient.friends()) {
+                var p = f.presence();
+                if (p != null && !p.hidden() && !"offline".equalsIgnoreCase(p.status())) onlineFriends++;
+            }
+            int unread = dev.mapleclient.client.bridge.MapleSocialClient.totalUnreadMessages();
+            String socialSummary = onlineFriends + " online" + (unread > 0 ? "  ·  " + unread + " unread DM" + (unread == 1 ? "" : "s") : "");
+            rowColored(g, x, y, w, "Social", socialSummary, unread > 0 ? accentInk : t.text, t);
             y += 14;
         } else {
             row(g, x, y, w, "Maple", "Sign in with Microsoft in Launcher", t); y += 14;

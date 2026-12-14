@@ -80,4 +80,30 @@ class ModRegistryTest {
         assertTrue(p.enabled(c));
         assertEquals(0, p.enables, "no context bound: the hook is skipped, the setting still persists");
     }
+
+    @Test void coreProtectedModulesCannotBeDisabledAndInternalModulesAreHiddenFromUserLists() throws Exception {
+        MapleConfig c = config();
+        MapleMod protectedMod = new MapleMod() {
+            public String id() { return "protected"; }
+            public String name() { return "Protected"; }
+            public String description() { return ""; }
+            public ModCategory category() { return ModCategory.PLAYER; }
+            @Override public boolean defaultEnabled() { return true; }
+            @Override public boolean isCoreProtected() { return true; }
+        };
+        MapleMod internalMod = new MapleMod() {
+            public String id() { return "internal"; }
+            public String name() { return "Internal"; }
+            public String description() { return ""; }
+            public ModCategory category() { return ModCategory.UTILITY; }
+            @Override public boolean isInternalOnly() { return true; }
+        };
+        ModRegistry.register(protectedMod);
+        ModRegistry.register(internalMod);
+        protectedMod.setEnabled(c, false);
+        assertTrue(protectedMod.enabled(c), "core-protected module cannot be turned off");
+        assertEquals(2, ModRegistry.all().size());
+        assertEquals(1, ModRegistry.userVisible().size());
+        assertEquals("protected", ModRegistry.userVisible().get(0).id());
+    }
 }

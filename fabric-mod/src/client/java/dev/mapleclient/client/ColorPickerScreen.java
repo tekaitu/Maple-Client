@@ -101,9 +101,13 @@ public final class ColorPickerScreen extends Screen {
         pose.scale(scale, scale);
         pose.translate(-(px + PW / 2f), -(py + PH / 2f));
         MapleTheme t = MapleTheme.current(ClientModContext.INSTANCE.config());
+        dev.mapleclient.client.ui.Look.refresh(ClientModContext.INSTANCE.config());
+        int accentInk = t.light ? t.accent : t.accentLight;
+        hex.setTextColor(t.text);
+        hex.setTextColorUneditable(t.muted);
         MapleUi.popup(g, px, py, PW, PH, 14, t);
         Gfx.fillRound(g, px + 1, py + 1, PW - 2, 26, 13, t.headerFill);
-        MapleUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, t.accentLight);
+        MapleUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, accentInk);
 
         // Saturation (left to right) and brightness (top to bottom) at the current hue.
         int colW = SV_W / COLS;
@@ -129,13 +133,13 @@ public final class ColorPickerScreen extends Screen {
         // Hex field, and the old colour beside the new one.
         int fy = svY + SV_H + 12;
         Gfx.fillRound(g, svX, fy, 74, 20, 5, dev.mapleclient.client.ui.Look.FIELD);
-        Gfx.strokeRound(g, svX, fy, 74, 20, 5, 0.5f, hex.isFocused() ? t.accentLight : t.border);
+        Gfx.strokeRound(g, svX, fy, 74, 20, 5, 0.5f, hex.isFocused() ? accentInk : t.border);
         int sw = svX + 84;
         Gfx.fillRound(g, sw, fy, 28, 20, 5, 0xFF000000 | original);
         Gfx.fillRound(g, sw + 30, fy, 28, 20, 5, 0xFF000000 | rgb());
         Gfx.strokeRound(g, sw, fy, 58, 20, 5, 0.5f, t.border);
         MapleUi.smallText(g, font, "Old", sw + 4, fy + 24, t.muted, false);
-        MapleUi.smallText(g, font, "New", sw + 34, fy + 24, t.accentLight, false);
+        MapleUi.smallText(g, font, "New", sw + 34, fy + 24, accentInk, false);
         super.render(g, mx, my, delta);
         pose.popMatrix();
     }

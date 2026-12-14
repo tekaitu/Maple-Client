@@ -39,15 +39,16 @@ public final class AppearancePage {
         int pad = 8;
         Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 9, t.headerFill);
         McCanvas.of(g).fill(x + 1, y + 31, x + w - 1, y + 32, t.border);
-        Glyphs.draw(g, dev.mapleclient.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, t.accentLight);
-        MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, 0xFFFFFFFF, false);
+        int accentInk = t.light ? t.accent : t.accentLight;
+        Glyphs.draw(g, dev.mapleclient.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, accentInk);
+        MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, t.text, false);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
         if (previewRect != null) drawPreview(g, font, t);
         settings.render(g, mx, my, t, true);
         boolean hover = resetBtn.contains(mx, my);
         Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? t.cardHover : t.cardFill);
         Gfx.strokeRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
-        MapleUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - MapleUi.LINE) / 2, 0xFFFFFFFF);
+        MapleUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - MapleUi.LINE) / 2, t.text);
     }
 
     /** A miniature of what the settings change: a panel with a row, a switch, a button, an identity tag and a HUD widget. */
@@ -71,19 +72,23 @@ public final class AppearancePage {
         // Compact FPS widget + live Maple Rank Leaf identity tag preview
         String word = "FPS", num = " : 144";
         int ww = Math.min(maxW, MapleUi.bodyWidth(font, word + num) + 14);
-        Gfx.fillRound(g, wx, r.y() + 7, ww, 18, 5, Gfx.withAlpha(0xFF000000, 0xB8));
+        Gfx.fillRound(g, wx, r.y() + 7, ww, 18, 5, t.light ? t.popup : Gfx.withAlpha(0xFF000000, 0xB8));
         Gfx.strokeRound(g, wx, r.y() + 7, ww, 18, 5, 0.5f, t.border);
-        MapleUi.text(g, font, word, wx + 7, r.y() + 11, t.accentLight, true);
-        MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), r.y() + 11, t.text, true);
+        MapleUi.text(g, font, word, wx + 7, r.y() + 11, t.light ? t.accent : t.accentLight, !t.light);
+        MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), r.y() + 11, t.text, !t.light);
 
         String ign = Minecraft.getInstance().getUser() != null ? Minecraft.getInstance().getUser().getName() : "Player";
-        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - 24));
-        int idW = Math.min(maxW, 19 + MapleUi.smallWidth(font, fittedIgn) + 8);
+        var snap = dev.mapleclient.core.identity.MaplePlatformState.current();
+        boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
+        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - (verifiedLeaf ? 24 : 10)));
+        int idW = Math.min(maxW, (verifiedLeaf ? 19 : 7) + MapleUi.smallWidth(font, fittedIgn) + 8);
         int iy = r.y() + 30;
         Gfx.fillRound(g, wx, iy, idW, 16, 5, t.popup);
         Gfx.strokeRound(g, wx, iy, idW, 16, 5, 0.5f, Gfx.withAlpha(t.accent, 0x60));
-        dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 4, iy + 2, 12);
-        MapleUi.smallText(g, font, fittedIgn, wx + 19, iy + 4, t.text, false);
+        if (verifiedLeaf) {
+            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 4, iy + 2, 12);
+        }
+        MapleUi.smallText(g, font, fittedIgn, wx + (verifiedLeaf ? 19 : 7), iy + 4, t.text, false);
     }
 
     public String tooltip(double mx, double my) {

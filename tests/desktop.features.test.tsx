@@ -351,10 +351,7 @@ describe("Desktop app functionality", () => {
     expect(headings).toEqual(["Sodium Extra", "Sodium", "Reese's Sodium Options"]);
   });
 
-  it("sets offline player names inline and copies Minecraft UUID on Accounts", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-
+  it("sets offline player names inline and omits UUID clutter on Accounts", async () => {
     mocked.authStatus.mockResolvedValue(
       authStatus({
         state: "signedIn",
@@ -371,8 +368,9 @@ describe("Desktop app functionality", () => {
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     fireEvent.click(await screen.findByRole("button", { name: "Manage accounts" }));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Copy Minecraft UUID" }));
-    expect(writeText).toHaveBeenCalledWith("01234567-89ab-cdef-0123-456789abcdef");
+    expect(await screen.findByLabelText("Offline player name")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Copy Minecraft UUID/i })).toBeNull();
+    expect(screen.queryByText("Minecraft UUID")).toBeNull();
 
     const offlineInput = screen.getByLabelText("Offline player name");
     fireEvent.change(offlineInput, { target: { value: "MapleTester" } });

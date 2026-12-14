@@ -18,27 +18,42 @@ public final class MapleTheme {
     public final int accentLight;
     /** Elevated Maple tokens for headers, module/setting cards, and active accent glow. */
     public final int headerFill, cardFill, cardHover, accentGlow;
+    /** Semantic control and feedback tokens that adapt to light and dark surfaces. */
+    public final int controlTrack, danger, warning, onAccent;
     /** True for the Glass theme: surfaces get a soft top sheen and a brighter rim, and menus blur the game behind them. */
     public final boolean glass;
+    /** True for light themes (warm parchment): inks stay dark and shadows/tracks invert cleanly. */
+    public final boolean light;
 
     public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
                 int surfaceHover, int field, int fieldHover, int popup) {
-        this(overlay, panel, surface, border, accent, accentLight, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup, false);
+        this(overlay, panel, surface, border, accent, accentLight, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup, false, false);
     }
 
     public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
                 int surfaceHover, int field, int fieldHover, int popup, boolean glass) {
+        this(overlay, panel, surface, border, accent, accentLight, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup, glass, false);
+    }
+
+    public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
+                int surfaceHover, int field, int fieldHover, int popup, boolean glass, boolean light) {
         this.glass = glass;
+        this.light = light;
         this.overlay = overlay; this.panel = panel; this.surface = surface; this.border = border;
         this.accent = accent; this.accentLight = accentLight; this.cyan = accentLight; this.accentDark = accentDark;
         this.text = text; this.muted = muted; this.good = good;
         this.surfaceHover = surfaceHover; this.field = field; this.fieldHover = fieldHover; this.popup = popup;
         int panelAlpha = (panel >>> 24) & 0xFF;
         int hdrAlpha = Math.min(255, panelAlpha + (glass ? 22 : 14));
-        this.headerFill = Colors.withAlpha(Colors.mix(panel | 0xFF000000, 0xFF0A0B0E, 0.28f), hdrAlpha);
+        int hdrTint = light ? 0xFFEAE5DC : 0xFF0A0B0E;
+        this.headerFill = Colors.withAlpha(Colors.mix(panel | 0xFF000000, hdrTint, light ? 0.36f : 0.28f), hdrAlpha);
         this.cardFill = surface;
         this.cardHover = surfaceHover;
-        this.accentGlow = Colors.withAlpha(accent, 0x38);
+        this.accentGlow = Colors.withAlpha(accent, light ? 0x26 : 0x38);
+        this.controlTrack = light ? 0x382D2822 : 0x26FFFFFF;
+        this.danger = light ? 0xFFC83C32 : 0xFFEF5350;
+        this.warning = light ? 0xFFB87000 : 0xFFF2B64D;
+        this.onAccent = Colors.onColor(accent);
     }
 
     public static MapleTheme current(MapleConfig config) { return Appearance.theme(config); }

@@ -5,6 +5,7 @@ import { NotificationBell } from "./NotificationBell";
 import { SkinHead } from "./SkinHead";
 import { setTheme } from "../core/theme";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
+import type { NotificationTarget } from "../core/notifications";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { useSubscribed } from "../hooks/useSubscription";
@@ -143,7 +144,10 @@ export function Sidebar({
               <FrontIcon name={item.icon} size={19} />
               <span>{item.label}</span>
               {item.id === "friends" && socialBadgeCount > 0 && (
-                <span className="nav-item-badge mono">{socialBadgeCount > 99 ? "99+" : socialBadgeCount}</span>
+                <span className="nav-item-badge mono" aria-label={`${socialBadgeCount} social alerts`}>
+                  <span className="nav-item-dot" aria-hidden="true" />
+                  {socialBadgeCount > 99 ? "99+" : socialBadgeCount}
+                </span>
               )}
             </button>
           );
@@ -206,6 +210,7 @@ interface HeaderProps {
   page: PageId;
   onOpenAccount: () => void;
   onAccountToggle: () => void;
+  onNotificationTarget?: (target: NotificationTarget) => void;
   accountOpen: boolean;
   player: { name: string; id: string | null; offline?: boolean } | null;
 }
@@ -215,7 +220,14 @@ interface HeaderProps {
  * Online/Offline play-mode switch, Dark/Light theme toggle, notification bell,
  * player account button, and optional Tauri window controls.
  */
-export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, player }: HeaderProps) {
+export function Header({
+  page,
+  onOpenAccount,
+  onAccountToggle,
+  onNotificationTarget,
+  accountOpen,
+  player,
+}: HeaderProps) {
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
@@ -274,7 +286,7 @@ export function Header({ page, onOpenAccount, onAccountToggle, accountOpen, play
           <FrontIcon name={dark ? "sun" : "moon"} size={18} />
         </button>
 
-        <NotificationBell />
+        <NotificationBell onSelectTarget={onNotificationTarget} />
 
         <button
           type="button"

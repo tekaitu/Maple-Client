@@ -87,7 +87,7 @@ class AppearanceTest {
         assertEquals(Math.round(255 * 0.6f), Appearance.theme(c).overlay >>> 24);
     }
 
-    @Test void themesChangeTheSurfacesAndStayDark() {
+    @Test void themesChangeTheSurfacesAndMaintainReadableContrast() {
         MapleConfig c = config();
         int maple = Appearance.theme(c).panel;
         for (String name : Appearance.THEMES) {
@@ -95,10 +95,33 @@ class AppearanceTest {
             MapleTheme t = Appearance.theme(c);
             int rgb = t.panel & 0xFFFFFF;
             int luma = (((rgb >> 16) & 0xFF) * 3 + ((rgb >> 8) & 0xFF) * 6 + (rgb & 0xFF)) / 10;
-            assertTrue(luma < 70, name + " must stay dark for white text");
+            if (t.light) {
+                assertTrue(luma > 200, name + " light theme must stay bright");
+                assertTrue(dev.mapleclient.core.render.Colors.luminance(t.text) < 0.25f, name + " light theme must use dark ink");
+            } else {
+                assertTrue(luma < 70, name + " must stay dark for light text");
+                assertTrue(dev.mapleclient.core.render.Colors.luminance(t.text) > 0.7f, name + " dark theme must use light ink");
+            }
         }
         set(c, "theme", "Midnight");
         assertNotEquals(maple & 0xFFFFFF, Appearance.theme(c).panel & 0xFFFFFF);
+    }
+
+    @Test void launcherSyncMapsDarkColorfulAndLightThemes() {
+        MapleConfig c = config();
+        Appearance.syncFromLauncher(c, "light", "#E55416");
+        MapleTheme light = Appearance.theme(c);
+        assertTrue(light.light);
+        assertEquals(0xFFE55416, light.accent);
+        Appearance.syncFromLauncher(c, "colorful", "#FF641F");
+        MapleTheme colorful = Appearance.theme(c);
+        assertFalse(colorful.light);
+        assertEquals(0xFFFF641F, colorful.accent);
+        assertEquals(0x141E19, colorful.panel & 0xFFFFFF);
+        Appearance.syncFromLauncher(c, "dark", "#FF641F");
+        MapleTheme dark = Appearance.theme(c);
+        assertFalse(dark.light);
+        assertEquals(0x181B19, dark.panel & 0xFFFFFF);
     }
 
     @Test void textColourAndFontAndBlurAreReadable() {

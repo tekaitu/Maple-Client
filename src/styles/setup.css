@@ -619,20 +619,104 @@ button.maple-step-item:not(:disabled):hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* Action buttons & inputs inside Setup Wizard / Installer */
+:is(.maple-setup-shell, .maple-installer-window) button:is(.primary, .secondary, .ghost, .danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: 600 13px/1.2 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.primary {
+  background: var(--maple);
+  color: var(--on-accent);
+  border-color: color-mix(in srgb, var(--maple) 78%, #ffffff 14%);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.primary:hover:not(:disabled) {
+  background: var(--accent-bright, var(--maple));
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.secondary {
+  background: var(--surface-strong);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface-strong));
+  border-color: color-mix(in srgb, var(--ink) 26%, var(--border-strong));
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.ghost {
+  background: transparent;
+  color: var(--text-soft);
+  border-color: transparent;
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.ghost:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.danger {
+  background: color-mix(in srgb, var(--bad) 16%, var(--surface));
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button.danger:hover:not(:disabled) {
+  background: var(--bad);
+  color: #ffffff;
+  border-color: var(--bad);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button:is(.primary, .secondary, .ghost, .danger):active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+:is(.maple-setup-shell, .maple-installer-window) button:is(.primary, .secondary, .ghost, .danger):disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+:is(.maple-setup-shell, .maple-installer-window) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  min-height: 36px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+}
+
 /* Footer actions */
 .maple-setup-footer {
   padding: 14px 28px;
   border-top: 1px solid var(--line);
   background: var(--sidebar);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex: none;
+  position: relative;
+  z-index: 2;
 }
 
 .maple-setup-footer-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }

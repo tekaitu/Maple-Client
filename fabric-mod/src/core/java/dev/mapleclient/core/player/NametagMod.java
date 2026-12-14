@@ -24,6 +24,7 @@ public final class NametagMod implements MapleMod {
     @Override public ModCategory category() { return ModCategory.PLAYER; }
     @Override public int icon() { return Icons.SINGLEPLAYER; }
     @Override public boolean defaultEnabled() { return true; }
+    @Override public boolean isCoreProtected() { return true; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** Whether your own nametag is drawn in third person. */

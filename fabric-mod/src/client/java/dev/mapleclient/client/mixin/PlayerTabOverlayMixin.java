@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerTabOverlayMixin {
     @Inject(method = "getNameForDisplay", at = @At("RETURN"), cancellable = true, require = 0)
     private void maple$prefixVerified(PlayerInfo info, CallbackInfoReturnable<Component> cir) {
+        if (info == null || info.getProfile() == null) return;
         cir.setReturnValue(MapleGlyph.decorate(cir.getReturnValue(), info.getProfile().id()));
     }
 }

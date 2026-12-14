@@ -101,8 +101,9 @@ public final class ModSettingsScreen extends MapleScreen {
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         MapleUi.panel(g, px, py, pw, ph, 16, t);
+        int accentInk = t.light ? t.accent : t.accentLight;
         Gfx.fillRound(g, px + 1, py + 1, pw - 2, 46, 15, t.headerFill);
-        MapleUi.headingText(g, font, mod.name().toUpperCase(java.util.Locale.ROOT), px + 18, py + 15, t.accentLight);
+        MapleUi.headingText(g, font, mod.name().toUpperCase(java.util.Locale.ROOT), px + 18, py + 15, accentInk);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, mod.description(), pw - 36), px + 18, py + 31, t.muted, false);
         McCanvas.of(g).fill(px + 18, py + 46, px + pw - 18, py + 47, t.border);
 
@@ -113,7 +114,7 @@ public final class ModSettingsScreen extends MapleScreen {
             if (y + rowHeight(r) < listTop || y > viewBottom()) continue;
             if (r.setting() == null) {
                 Gfx.fillRound(g, listX - 2, y + 4, 2, 8, 1, t.accent);
-                MapleUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), listX + 4, y + 5, t.accentLight, false);
+                MapleUi.smallText(g, font, r.header().toUpperCase(java.util.Locale.ROOT), listX + 4, y + 5, accentInk, false);
             } else {
                 drawRow(g, r.setting(), y, i == selected, mx, my, t);
             }
@@ -131,8 +132,9 @@ public final class ModSettingsScreen extends MapleScreen {
         boolean active = active(s);
         boolean hover = mx >= listX - 4 && mx < listRight + 4 && my >= y && my < y + ROW_H && my >= listTop && my < viewBottom();
         int w = listRight - listX + 8;
+        int accentInk = t.light ? t.accent : t.accentLight;
         Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, sel || hover ? t.cardHover : t.cardFill);
-        if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.accentLight);
+        if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, accentInk);
         else if (hover) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.border);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
         MapleUi.text(g, font, MapleUi.fitBody(font, s.label(), listRight - listX - 110), listX + 4, y + (ROW_H - MapleUi.LINE) / 2, textColor, false);
@@ -157,22 +159,24 @@ public final class ModSettingsScreen extends MapleScreen {
             case SLIDER -> {
                 int track = 70, label = 34, x = listRight - label - track - 8;
                 double f = s.fraction(v);
-                Gfx.fillRound(g, x, cy - 2, track, 4, 2, active ? Gfx.scaleAlpha(t.border, 0.9f) : Gfx.scaleAlpha(t.border, 0.4f));
+                Gfx.fillRound(g, x, cy - 2, track, 4, 2, active ? t.controlTrack : Gfx.scaleAlpha(t.controlTrack, 0.5f));
                 Gfx.fillRound(g, x, cy - 2, Math.max(3, (float) (track * f)), 4, 2, active ? t.accent : Gfx.scaleAlpha(t.accent, 0.4f));
                 if (active) Gfx.fillRound(g, x + (float) (track * f) - 5, cy - 6, 10, 12, 5, Gfx.withAlpha(t.accent, 75));
-                Gfx.fillRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.4f));
+                Gfx.fillRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.5f));
+                if (t.light) Gfx.strokeRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, 0.5f, Gfx.withAlpha(t.text, 0x55));
                 MapleUi.smallText(g, font, s.display(v), listRight - MapleUi.smallWidth(font, s.display(v)) - 2, cy - 4, textColor, false);
             }
         }
     }
 
     private void drawPreview(GuiGraphics g, MapleTheme t) {
-        Gfx.fillRound(g, previewX, previewY, PREVIEW_W, previewH, 8, dev.mapleclient.client.ui.Look.FIELD);
+        Gfx.fillRound(g, previewX, previewY, PREVIEW_W, previewH, 8, t.panel);
         McCanvas.of(g).pushClip(previewX + 1, previewY + 1, (previewX + PREVIEW_W - 1) - (previewX + 1), (previewY + previewH - 1) - (previewY + 1));
         if (mod instanceof dev.mapleclient.core.pvp.CrosshairMod) { McCanvas.of(g).popClip(); drawCrosshairPreview(g, t); return; }
         // A checker backdrop so a transparent or low-opacity background is visible as such.
+        int alt = t.light ? 0xFFE6DFD2 : 0xFF141414;
         for (int cy = 0; cy < previewH; cy += 10) for (int cx = 0; cx < PREVIEW_W; cx += 10) {
-            if (((cx / 10) + (cy / 10)) % 2 == 0) McCanvas.of(g).fill(previewX + cx, previewY + cy, previewX + cx + 10, previewY + cy + 10, 0xFF141414);
+            if (((cx / 10) + (cy / 10)) % 2 == 0) McCanvas.of(g).fill(previewX + cx, previewY + cy, previewX + cx + 10, previewY + cy + 10, alt);
         }
         HudElement e = (HudElement) mod;
         // Shrink the preview (never the real element) when a large scale would not fit the card.

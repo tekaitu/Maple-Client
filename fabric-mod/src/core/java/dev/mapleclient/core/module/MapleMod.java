@@ -23,6 +23,10 @@ public interface MapleMod {
     /** AVAILABLE modules work in game; PLANNED ones are catalogue entries that can never be switched on. */
     default ModStatus status() { return ModStatus.AVAILABLE; }
     default boolean available() { return status() == ModStatus.AVAILABLE; }
+    /** True when the module provides core Maple identity/branding and cannot be disabled by users. */
+    default boolean isCoreProtected() { return false; }
+    /** True when the module is an internal/technical utility that should not appear in user-facing Mod Manager lists. */
+    default boolean isInternalOnly() { return false; }
     /** "Planned" or "On hold": what the menu shows instead of a switch while the module is not available. */
     default String statusLabel() { return status().label; }
 
@@ -30,11 +34,12 @@ public interface MapleMod {
     default String note() { return ""; }
     default boolean defaultEnabled() { return false; }
     default boolean favorite(MapleConfig config) { return config.getBoolean("favorite." + id(), false); }
-    default boolean enabled(MapleConfig config) { return available() && config.getBoolean("enabled." + id(), defaultEnabled()); }
+    default boolean enabled(MapleConfig config) { return available() && (isCoreProtected() || config.getBoolean("enabled." + id(), defaultEnabled())); }
 
     /** Switches the module and runs its lifecycle hook (when the registry has a bound {@link ModContext}). */
     default void setEnabled(MapleConfig config, boolean enabled) {
         if (!available()) return;
+        if (isCoreProtected() && !enabled) return;
         boolean wasEnabled = enabled(config);
         if (wasEnabled == enabled) return;
         config.put("enabled." + id(), Boolean.toString(enabled));

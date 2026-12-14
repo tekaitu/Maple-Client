@@ -46,12 +46,12 @@ public final class MapleUi {
     /** Elevated Maple window panel: subtle drop halo, body fill, top highlight line, optional glass sheen, and crisp hairline border. */
     public static void panel(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
         if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, 0x26000000);
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x18000000 : 0x26000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.panel);
         if (t.glass) glassSheen(g, x, y, w, h, radius, 0x16);
         else if (w > radius * 2 + 4) {
             int inset = Math.max(4, radius);
-            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, 0x14FFFFFF);
+            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, t.light ? 0x80FFFFFF : 0x14FFFFFF);
         }
         Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
     }
@@ -82,19 +82,19 @@ public final class MapleUi {
     /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body + top edge highlight. */
     public static void popup(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
         if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, 0x30000000);
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x22000000 : 0x30000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.popup);
         if (t.glass) glassSheen(g, x, y, w, h, radius, 0x10);
         else if (w > radius * 2 + 4) {
             int inset = Math.max(4, radius);
-            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, 0x18FFFFFF);
+            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, t.light ? 0x99FFFFFF : 0x18FFFFFF);
         }
         Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
     }
 
     /** Light-weight surface for always-on HUD elements: no shadow stack, so it stays cheap every frame. */
     public static void hudPanel(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        Gfx.fillRound(g, x, y, w, h, radius, Gfx.mix(t.panel, 0xFF000000, 0.15f));
+        Gfx.fillRound(g, x, y, w, h, radius, t.light ? t.panel : Gfx.mix(t.panel, 0xFF000000, 0.15f));
     }
 
     /** A flatter inset surface used inside panels (cards, fields, chips). */
@@ -120,12 +120,14 @@ public final class MapleUi {
     /** Toggle switch with crisp outer track border, animated ember fill, and lifted knob. */
     public static void toggle(GuiGraphics g, int x, int y, boolean on, float progress, MapleTheme t) {
         int w = 24, h = 12;
-        int track = Gfx.mix(0x36FFFFFF, t.accent, progress);
+        int track = Gfx.mix(t.controlTrack, t.accent, progress);
         Gfx.fillRound(g, x, y, w, h, h / 2f, track);
-        Gfx.strokeRound(g, x, y, w, h, h / 2f, 0.5f, Gfx.mix(t.border, Gfx.withAlpha(t.accentLight, 0x90), progress));
+        int edgeOn = Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90);
+        Gfx.strokeRound(g, x, y, w, h, h / 2f, 0.5f, Gfx.mix(t.border, edgeOn, progress));
         float kx = x + 2 + (w - h) * progress;
-        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, 0x42000000);
-        Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(0xFFD5D8DD, 0xFFFFFFFF, progress));
+        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, t.light ? 0x26000000 : 0x42000000);
+        int knobOff = t.light ? 0xFFFFFFFF : 0xFFD5D8DD;
+        Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(knobOff, 0xFFFFFFFF, progress));
     }
 
     public static void scrollbar(GuiGraphics g, int x, int y, int h, float offset, float visible, MapleTheme t) {
@@ -151,7 +153,6 @@ public final class MapleUi {
     public static Component body(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_FONT_DESC)); }
     public static Component small(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_DESC)); }
     public static Component heading(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_DISPLAY_DESC)); }
-    private static int tc(int color) { return color == 0xFFFFFFFF ? Look.TEXT : color; }
     public static FormattedCharSequence formatSearch(String value) { return Language.getInstance().getVisualOrder(body(value)); }
 
     public static int bodyWidth(Font f, String v) { return f.width(body(v)); }
@@ -171,18 +172,18 @@ public final class MapleUi {
     public static String fitBody(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.BODY); }
     public static String fitSmall(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.SMALL); }
 
-    public static void text(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.BODY, x, y, tc(color), shadow); }
-    public static void smallText(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.SMALL, x, y, tc(color), shadow); }
+    public static void text(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.BODY, x, y, color, shadow); }
+    public static void smallText(GuiGraphics g, Font f, String value, int x, int y, int color, boolean shadow) { McCanvas.of(g).text(value, TextStyle.SMALL, x, y, color, shadow); }
     public static void headingText(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.HEADING, x, y, color, false); }
-    public static void centered(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.BODY, x - bodyWidth(f, value) / 2, y, tc(color), false); }
-    public static void centeredSmall(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.SMALL, x - smallWidth(f, value) / 2, y, tc(color), false); }
+    public static void centered(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.BODY, x - bodyWidth(f, value) / 2, y, color, false); }
+    public static void centeredSmall(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.SMALL, x - smallWidth(f, value) / 2, y, color, false); }
     public static void centeredHeading(GuiGraphics g, Font f, String value, int x, int y, int color) { McCanvas.of(g).text(value, TextStyle.HEADING, x - headingWidth(f, value) / 2, y, color, false); }
     public static void centeredFit(GuiGraphics g, Font f, String value, int cx, int cy, int maxW, int color) {
         if (headingWidth(f, value) <= maxW) centeredHeading(g, f, value, cx, cy - LINE / 2, color);
         else if (bodyWidth(f, value) <= maxW) centered(g, f, value, cx, cy - LINE / 2, color);
         else centeredSmall(g, f, value, cx, cy - LINE / 2, color);
     }
-    public static void rightSmall(GuiGraphics g, Font f, String value, int right, int y, int color) { McCanvas.of(g).text(value, TextStyle.SMALL, right - smallWidth(f, value), y, tc(color), false); }
+    public static void rightSmall(GuiGraphics g, Font f, String value, int right, int y, int color) { McCanvas.of(g).text(value, TextStyle.SMALL, right - smallWidth(f, value), y, color, false); }
 
     // ---- icons and brand ------------------------------------------------------------------------------------------
 
@@ -198,20 +199,19 @@ public final class MapleUi {
 
     /** Just the leaf mark, for narrow rails. */
     public static void mark(GuiGraphics g, int x, int y, int size, MapleTheme t) {
-        MapleAssetTextures.drawMark(g, x, y, Brand.markWidth(size), size, markColor(t));
+        MapleAssetTextures.drawMark(g, x, y, Brand.markWidth(size), size, t.light ? t.accent : t.text);
     }
-
-    private static int markColor(MapleTheme t) { return 0xFFFFFFFF; }
 
     public static void brand(GuiGraphics g, int x, int y, int markSize, MapleTheme t) {
         int markWidth = Brand.markWidth(markSize);
         Font font = Minecraft.getInstance().font;
-        MapleAssetTextures.drawMark(g, x, y, markWidth, markSize, t.accentLight);
+        int accentTint = t.light ? t.accent : t.accentLight;
+        MapleAssetTextures.drawMark(g, x, y, markWidth, markSize, accentTint);
         int textX = x + markWidth + 8;
         int textY = y + (markSize - LINE) / 2;
         headingText(g, font, Brand.SHORT, textX, textY, t.text);
         int shortW = headingWidth(font, Brand.SHORT + " ");
-        headingText(g, font, "Client", textX + shortW, textY, t.accentLight);
+        headingText(g, font, "Client", textX + shortW, textY, accentTint);
     }
 
     // ---- compatibility wrappers (older call sites) ----------------------------------------------------------------

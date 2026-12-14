@@ -656,3 +656,96 @@ export class ServerMetadataResolver {
 }
 
 export const defaultServerResolver = new ServerMetadataResolver();
+
+export interface CanonicalServerState {
+  reportedRaw: string | null;
+  canonicalAddress: string | null;
+  canonicalIdentity: ServerIdentity | null;
+  inServer: boolean;
+}
+
+export function initialCanonicalServerState(): CanonicalServerState {
+  return {
+    reportedRaw: null,
+    canonicalAddress: null,
+    canonicalIdentity: null,
+    inServer: false,
+  };
+}
+
+export function isProxySubNodeTarget(
+  target: NormalizedServerTarget,
+  canonicalHost: string | null | undefined,
+): boolean {
+  if (target.isIp || isPrivateOrLocalHost(target.host)) return true;
+  if (target.host.endsWith(".internal") || target.host.endsWith(".lan") || target.host.endsWith(".home")) {
+    return true;
+  }
+  if (canonicalHost) {
+    const cleanCanon = canonicalHost.replace(/:\d+$/, "").toLowerCase();
+    const labels = cleanCanon.split(".");
+    const apex = labels.length >= 2 ? labels.slice(-2).join(".") : cleanCanon;
+    if (hostMatchesDomain(target.host, apex)) return true;
+  }
+  return false;
+}
+
+/**
+ * Resolves a server address transition while preserving canonical multiplayer network identity
+ * across internal BungeeCord / Velocity backend proxy transfers (e.g. `mc.hypixel.net` -> `10.0.x.x`,
+ * resolved proxy IP, or internal sub-node without disconnecting). Clears on disconnect/menu return
+ * or switches when joining a genuinely different standalone server.
+ */
+export function resolveCanonicalServerTransition(
+  prev: CanonicalServerState,
+  nextRaw: string | null | undefined,
+  gameRunning: boolean,
+  resolvedIdentity: ServerIdentity | null = null,
+): CanonicalServerState {
+  if (!gameRunning || !nextRaw || !nextRaw.trim()) {
+    return initialCanonicalServerState();
+  }
+
+  const target = normalizeServerTarget(nextRaw);
+  if (!target) {
+    return prev.inServer ? prev : initialCanonicalServerState();
+  }
+
+  if (prev.inServer && prev.canonicalIdentity?.recognized) {
+    const prevCanon = prev.canonicalIdentity.canonicalHost ?? prev.canonicalAddress;
+    if (resolvedIdentity?.recognized) {
+      const incomingCanon = resolvedIdentity.canonicalHost ?? target.displayIp;
+      if (prevCanon && incomingCanon && prevCanon.toLowerCase() === incomingCanon.toLowerCase()) {
+        return {
+          reportedRaw: target.displayIp,
+          canonicalAddress: prev.canonicalAddress ?? target.displayIp,
+          canonicalIdentity: resolvedIdentity,
+          inServer: true,
+        };
+      }
+      return {
+        reportedRaw: target.displayIp,
+        canonicalAddress: target.displayIp,
+        canonicalIdentity: resolvedIdentity,
+        inServer: true,
+      };
+    }
+
+    if (isProxySubNodeTarget(target, prevCanon)) {
+      return {
+        reportedRaw: target.displayIp,
+        canonicalAddress: prev.canonicalAddress,
+        canonicalIdentity: prev.canonicalIdentity,
+        inServer: true,
+      };
+    }
+  }
+
+  return {
+    reportedRaw: target.displayIp,
+    canonicalAddress: target.displayIp,
+    canonicalIdentity: resolvedIdentity ?? (prev.canonicalAddress === target.displayIp ? prev.canonicalIdentity : null),
+    inServer: true,
+  };
+}
+

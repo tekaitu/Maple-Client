@@ -998,6 +998,65 @@ pub fn cached_or_quick_directory(raw: &str, cache_dir: Option<&Path>) -> Option<
     None
 }
 
+fn is_proxy_subnode(target: &NormalizedServerTarget, prev_canonical: &str) -> bool {
+    if target.is_ip || is_private_or_local(&target.host) {
+        return true;
+    }
+    if target.host.ends_with(".internal") || target.host.ends_with(".lan") || target.host.ends_with(".home") {
+        return true;
+    }
+    let clean_prev = prev_canonical
+        .split(':')
+        .next()
+        .unwrap_or(prev_canonical)
+        .to_ascii_lowercase();
+    let parts: Vec<&str> = clean_prev.split('.').collect();
+    let apex = if parts.len() >= 2 {
+        format!("{}.{}", parts[parts.len() - 2], parts[parts.len() - 1])
+    } else {
+        clean_prev
+    };
+    host_matches_domain(&target.host, &apex)
+}
+
+/// Resolves a server transition while keeping a previously recognized canonical network host
+/// intact across internal proxy/backend node transfers until disconnect/menu or a switch to
+/// another standalone server.
+pub fn resolve_canonical_transition(
+    prev_canonical: Option<&str>,
+    prev_recognized: bool,
+    next_raw: Option<&str>,
+    cache_dir: Option<&Path>,
+) -> (Option<String>, bool) {
+    let Some(raw) = next_raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return (None, false);
+    };
+    let Some(target) = normalize_server_target(raw) else {
+        return (prev_canonical.map(str::to_string), prev_recognized);
+    };
+    if let Some(identity) = cached_or_quick_directory(&target.display_ip, cache_dir) {
+        if identity.recognized {
+            if prev_recognized {
+                if let Some(prev) = prev_canonical.map(str::trim).filter(|s| !s.is_empty()) {
+                    let prev_apex_match = is_proxy_subnode(&target, prev);
+                    if prev_apex_match {
+                        return (Some(prev.to_string()), true);
+                    }
+                }
+            }
+            return (Some(target.display_ip), true);
+        }
+    }
+    if prev_recognized {
+        if let Some(prev) = prev_canonical.map(str::trim).filter(|s| !s.is_empty()) {
+            if is_proxy_subnode(&target, prev) {
+                return (Some(prev.to_string()), true);
+            }
+        }
+    }
+    (Some(target.display_ip), false)
+}
+
 /// Resolves full server metadata asynchronously if not cached; calls `on_resolved` on completion.
 pub fn resolve_cached_or_spawn<F>(
     raw: &str,

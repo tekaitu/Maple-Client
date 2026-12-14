@@ -2317,13 +2317,87 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
   background: var(--sidebar);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+:root #root .settings-save-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+:root #root .settings-save-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+:root #root .settings-save-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+:root #root .settings-save-pill.is-saved {
+  border-color: rgba(46, 158, 91, 0.42);
+  background: rgba(46, 158, 91, 0.14);
+  color: #2e9e5b;
+}
+
+:root #root .settings-save-pill.is-invalid {
+  border-color: rgba(217, 67, 67, 0.45);
+  background: rgba(217, 67, 67, 0.14);
+  color: #e05a5a;
+}
+
+:root .settings-reset-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(12, 11, 10, 0.62);
+}
+
+:root .settings-reset-modal {
+  width: min(460px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+:root .settings-reset-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+:root .settings-reset-body p {
+  margin: 0;
 }
 
 /* Segmented controls synced across Mods, Skins, Settings, About */
@@ -4249,6 +4323,12 @@ button {
   text-underline-offset: 3px;
 }
 
+:root .bell-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 :root .bell-list {
   margin: 0;
   padding: 6px;
@@ -4261,6 +4341,19 @@ button {
 }
 
 :root .bell-item {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+}
+
+:root .bell-item + .bell-item {
+  border-top: 0;
+}
+
+:root .bell-item-btn {
+  width: 100%;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -4268,15 +4361,33 @@ button {
   border: 0;
   border-radius: 11px;
   background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
   transition: background-color 0.14s ease;
 }
 
-:root .bell-item + .bell-item {
-  border-top: 0;
+:root .bell-item-btn:hover {
+  background: var(--surface-soft);
 }
 
-:root .bell-item:hover {
-  background: var(--surface-soft);
+:root .bell-item.is-read .bell-title {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+:root .bell-item-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root .bell-item-unread {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #e25303;
 }
 
 :root .bell-tone {

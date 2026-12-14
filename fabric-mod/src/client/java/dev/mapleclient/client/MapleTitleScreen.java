@@ -69,7 +69,9 @@ public final class MapleTitleScreen extends TitleScreen {
         versionLine = dev.mapleclient.core.theme.Brand.SHORT + " " + coreVer + "  ·  Minecraft " + modVersion("minecraft");
         if (openedAt == 0) openedAt = System.currentTimeMillis();
 
-        int nameWidth = MapleUi.bodyWidth(font, playerName) + leafSlot();
+        var snap = MaplePlatformState.current();
+        boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
+        int nameWidth = MapleUi.bodyWidth(font, playerName) + (verifiedLeaf ? leafSlot() : 0);
         layout = new MenuLayout(width, height, dashboard.partners().size(), MapleUi.headingWidth(font, dev.mapleclient.core.theme.Brand.NAME.toUpperCase(java.util.Locale.ROOT)), nameWidth);
         MenuLayout.Rect[] b = layout.buttons;
         DashboardConfig.Store store = dashboard.store();
@@ -123,21 +125,25 @@ public final class MapleTitleScreen extends TitleScreen {
         drawLogo(g, t);
         drawStrip(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
-        MapleUi.centeredSmall(g, font, versionLine, width / 2, layout.versionY, Gfx.scaleAlpha(t.muted, 0.8f));
+        MapleUi.centeredSmall(g, font, versionLine, width / 2, layout.versionY, t.light ? 0xFFEAE5DC : Gfx.scaleAlpha(t.muted, 0.8f));
         drawProfile(g, t);
         drawBanner(g, t);
     }
 
     private void drawLogo(GuiGraphics g, MapleTheme t) {
         MenuLayout.Rect m = layout.logoMark;
-        MapleAssetTextures.drawMark(g, m.x(), m.y(), m.w(), m.h(), 0xFFFFFFFF);
-        if (layout.logoText) MapleUi.headingText(g, font, dev.mapleclient.core.theme.Brand.NAME.toUpperCase(java.util.Locale.ROOT), layout.logoTextX, layout.logoTextY, t.text);
+        MapleAssetTextures.drawMark(g, m.x(), m.y(), m.w(), m.h(), t.light ? t.accent : 0xFFFFFFFF);
+        if (layout.logoText) MapleUi.headingText(g, font, dev.mapleclient.core.theme.Brand.NAME.toUpperCase(java.util.Locale.ROOT), layout.logoTextX, layout.logoTextY, 0xFFFFFFFF);
+    }
+
+    private static int cardShade(MapleTheme t) {
+        return t.light ? Gfx.withAlpha(t.panel, 0xEA) : Look.SCENE;
     }
 
     private void drawStrip(GuiGraphics g, MapleTheme t) {
         MenuLayout.Rect s = layout.sidebar;
         if (s == null) return;
-        Gfx.fillRound(g, s.x(), s.y(), s.w(), s.h(), 7, Look.SCENE);
+        Gfx.fillRound(g, s.x(), s.y(), s.w(), s.h(), 7, cardShade(t));
         Gfx.strokeRound(g, s.x(), s.y(), s.w(), s.h(), 7, 0.5f, t.border);
     }
 
@@ -145,15 +151,17 @@ public final class MapleTitleScreen extends TitleScreen {
         MenuLayout.Rect p = layout.profile;
         if (p == null) return;
         float radius = Math.min(p.h() * 0.24f, 8f);
-        Gfx.fillRound(g, p.x(), p.y(), p.w(), p.h(), radius, Look.SCENE);
+        Gfx.fillRound(g, p.x(), p.y(), p.w(), p.h(), radius, cardShade(t));
         Gfx.strokeRound(g, p.x(), p.y(), p.w(), p.h(), radius, 0.5f, t.border);
         int face = Math.max(10, p.h() - 8), pad = Math.max(4, Math.round(layout.scale * 6));
         PlayerFaceRenderer.draw(g, skin.get(), p.x() + pad - 1, p.y() + (p.h() - face) / 2, face);
         int tx = p.x() + pad - 1 + face + pad;
-        // The Maple role leaf goes right before the username and is always present on the local account chip.
-        int leaf = 12;
-        MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, p.y() + (p.h() - leaf) / 2, leaf);
-        tx += leafSlot();
+        var snap = MaplePlatformState.current();
+        if (snap.signedIn() && snap.verifiedPlayer()) {
+            int leaf = 12;
+            MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, p.y() + (p.h() - leaf) / 2, leaf);
+            tx += leafSlot();
+        }
         MapleUi.text(g, font, MapleUi.fitBody(font, playerName, p.right() - pad - tx), tx, p.y() + (p.h() - MapleUi.LINE) / 2, t.text, false);
     }
 
@@ -167,26 +175,26 @@ public final class MapleTitleScreen extends TitleScreen {
         int index = (int) ((System.currentTimeMillis() / 9000L) % banners.size());
         DashboardConfig.Banner b = banners.get(index);
         float radius = Math.min(8f, r.h() * 0.1f);
-        // Flat black card with a thin outline; the dashboard's colours are deliberately not used for fills.
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), radius, Look.SCENE);
+        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), radius, cardShade(t));
         Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), radius, 0.5f, t.border);
         int pad = Math.max(6, Math.round(layout.scale * 8)), tw = r.w() - pad * 2;
         int y = r.y() + pad;
-        MapleUi.headingText(g, font, MapleUi.fit(font, b.title(), tw, MapleUi::heading), r.x() + pad, y, 0xFFFFFFFF);
+        MapleUi.headingText(g, font, MapleUi.fit(font, b.title(), tw, MapleUi::heading), r.x() + pad, y, t.text);
         y += MapleUi.LINE + 4;
         for (var line : font.split(MapleUi.small(b.subtitle()), tw)) {
             if (y + 8 > r.bottom() - pad - (b.cta().isEmpty() ? 0 : 12)) break;
-            g.drawString(font, line, r.x() + pad, y + 1, 0xFFFFFFFF, false);
+            MapleUi.smallText(g, font, line.toString(), r.x() + pad, y + 1, t.muted, false);
             y += 10;
         }
         if (!b.cta().isEmpty()) {
             int cw = MapleUi.bodyWidth(font, b.cta()) + 14, ch = 13, cy = r.bottom() - pad - ch + 3;
-            Gfx.fillRound(g, r.x() + pad, cy, cw, ch, ch / 2f, Look.SCENE);
-            Gfx.strokeRound(g, r.x() + pad, cy, cw, ch, ch / 2f, 0.5f, 0xFFFFFFFF);
-            MapleUi.text(g, font, b.cta(), r.x() + pad + 7, cy + 2, 0xFFFFFFFF, false);
+            Gfx.fillRound(g, r.x() + pad, cy, cw, ch, ch / 2f, t.accent);
+            MapleUi.text(g, font, b.cta(), r.x() + pad + 7, cy + 2, t.onAccent, false);
         }
         if (banners.size() > 1) {
-            for (int i = 0; i < banners.size(); i++) Gfx.fillRound(g, r.right() - pad - (banners.size() - i) * 6, r.bottom() - 8, 3, 3, 1.5f, i == index ? 0xFFFFFFFF : 0x66FFFFFF);
+            int dotActive = t.light ? t.accent : 0xFFFFFFFF;
+            int dotIdle = t.light ? Gfx.withAlpha(t.muted, 0x66) : 0x66FFFFFF;
+            for (int i = 0; i < banners.size(); i++) Gfx.fillRound(g, r.right() - pad - (banners.size() - i) * 6, r.bottom() - 8, 3, 3, 1.5f, i == index ? dotActive : dotIdle);
         }
     }
 

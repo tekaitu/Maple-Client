@@ -61,31 +61,35 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        dev.mapleclient.client.ui.Look.refresh(dev.mapleclient.core.config.MapleConfig.get(minecraft.gameDirectory.toPath()));
         syncPartners();
         for (PartnerEntry e : partnerEntries) e.startVisible = false;
         super.render(g, mouseX, mouseY, delta);
-        drawBlackButtons(g);
+        drawMapleButtons(g);
     }
 
     /**
-     * The only visual change to the vanilla screen besides the partner rows: its buttons are drawn black with white text and a
-     * white icon. Layout, sizes, behaviour, enabled states and tooltips are all still Minecraft's own.
+     * Draws vanilla Multiplayer buttons with Maple's unified rounded card style and theme tokens
+     * while preserving vanilla layout, enabled states, and tooltips.
      */
-    private void drawBlackButtons(GuiGraphics g) {
+    private void drawMapleButtons(GuiGraphics g) {
         var font = Minecraft.getInstance().font;
+        var t = dev.mapleclient.client.ui.Look.CURRENT;
+        int accentInk = t.light ? t.accent : t.accentLight;
         for (var child : this.children()) {
             if (!(child instanceof Button b) || !b.visible) continue;
             int x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight();
             boolean lit = b.active && b.isHoveredOrFocused();
-            McCanvas.of(g).fill(x, y, x + w, y + h, 0xFF000000);
-            int edge = !b.active ? 0xFF2A2F38 : lit ? 0xFFFFFFFF : 0xFF4A515E;
-            g.renderOutline(x, y, w, h, edge);
-            int color = b.active ? 0xFFFFFFFF : 0xFF6B7280;
+            int fill = !b.active ? Gfx.scaleAlpha(t.panel, 0.72f) : (lit ? t.cardHover : Gfx.withAlpha(t.panel, 0xF0));
+            int edge = !b.active ? t.border : lit ? Gfx.withAlpha(accentInk, 0xB8) : t.border;
+            Gfx.fillRound(g, x, y, w, h, 5, fill);
+            Gfx.strokeRound(g, x, y, w, h, 5, 0.5f, edge);
+            int color = b.active ? t.text : t.muted;
             Component label = b.getMessage();
             int icon = iconFor(label);
             int textW = font.width(label), iconW = icon >= 0 && textW + 22 <= w ? 10 : 0;
             int total = textW + (iconW > 0 ? iconW + 4 : 0), left = x + (w - total) / 2, ty = y + (h - 8) / 2;
-            if (iconW > 0) { Glyphs.draw(g, icon, left, y + (h - 10) / 2, 10, color); left += iconW + 4; }
+            if (iconW > 0) { Glyphs.draw(g, icon, left, y + (h - 10) / 2, 10, lit ? accentInk : color); left += iconW + 4; }
             g.drawString(font, label, left, ty, color, false);
         }
     }
@@ -183,13 +187,15 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
 
         @Override public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float delta) {
             int x = getContentX(), y = getContentY(), w = getContentWidth(), h = getContentHeight();
+            var t = dev.mapleclient.client.ui.Look.CURRENT;
+            int accentInk = t.light ? t.accent : t.accentLight;
             if (advertised) {
-                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 3, 0x2442C8F5);
-                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 3, 1f, ACCENT);
+                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 4, t.accentGlow);
+                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 4, 1f, accentInk);
             }
             super.renderContent(g, mouseX, mouseY, hovered, delta);
             int nameX = x + 32 + 3, ty = y + 1;
-            MapleAssetTextures.drawMark(g, nameX, ty, markW, MARK_H, 0xFFFFFFFF);
+            MapleAssetTextures.drawMark(g, nameX, ty, markW, MARK_H, accentInk);
             Glyphs.draw(g, Icons.STAR, nameX + markW + 2, ty - 1, 10, STAR);
             if (mouseX >= nameX && mouseX < nameX + markW + 2 + 10 && mouseY >= ty - 1 && mouseY < ty + 9) {
                 g.setTooltipForNextFrame(Component.literal("Official Maple partner server"), mouseX, mouseY);
@@ -199,6 +205,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
 
         private void drawStart(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w, int h) {
             var font = Minecraft.getInstance().font;
+            var t = dev.mapleclient.client.ui.Look.CURRENT;
             int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
             boolean outside = x + w + 6 + START_W + 4 <= screenW;
             startW = outside ? START_W : 40;
@@ -207,10 +214,10 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
             startY = outside ? y + (h - startH) / 2 : y + h - startH - 1;
             startVisible = true;
             boolean over = mouseX >= startX && mouseX < startX + startW && mouseY >= startY && mouseY < startY + startH;
-            McCanvas.of(g).fill(startX, startY, startX + startW, startY + startH, 0xFF000000);
-            g.renderOutline(startX, startY, startW, startH, over ? 0xFFFFFFFF : ACCENT);
+            Gfx.fillRound(g, startX, startY, startW, startH, 5, over ? t.accentLight : t.accent);
+            Gfx.strokeRound(g, startX, startY, startW, startH, 5, 0.5f, over ? t.onAccent : t.accentDark);
             String label = MapleUi.fitBody(font, startLabel, startW - 6);
-            MapleUi.centered(g, font, label, startX + startW / 2, startY + (startH - MapleUi.LINE) / 2, 0xFFFFFFFF);
+            MapleUi.centered(g, font, label, startX + startW / 2, startY + (startH - MapleUi.LINE) / 2, t.onAccent);
             if (over) g.setTooltipForNextFrame(Component.literal("Connect to " + partnerName), mouseX, mouseY);
         }
 

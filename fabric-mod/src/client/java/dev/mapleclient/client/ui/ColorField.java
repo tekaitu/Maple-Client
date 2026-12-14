@@ -14,7 +14,7 @@ public final class ColorField {
         Gfx.strokeRound(g, x, cy - 9, w, 18, 5, 0.5f, hover && active ? t.accentLight : t.border);
         int argb = HudColors.argb(hex);
         Gfx.fillRound(g, x + 4, cy - 5, 14, 10, 3, active ? argb : Gfx.scaleAlpha(argb, 0.4f));
-        Gfx.strokeRound(g, x + 4, cy - 5, 14, 10, 3, 0.5f, Gfx.withAlpha(0xFFFFFFFF, active ? 90 : 40));
+        Gfx.strokeRound(g, x + 4, cy - 5, 14, 10, 3, 0.5f, Gfx.withAlpha(t.light ? 0xFF2D2822 : 0xFFFFFFFF, active ? 90 : 40));
         MapleUi.smallText(g, font, hex, x + 24, cy - 4, active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f), false);
     }
 }

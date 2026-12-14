@@ -42,11 +42,12 @@ import {
   validateDmBody,
   validateReportReason,
 } from "../core/social";
+import type { NotificationTarget } from "../core/notifications";
 import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import type { SocialController } from "../hooks/useSocial";
 
-type FriendsTab = "chat" | "search" | "requests" | "blocked" | "privacy";
+type FriendsTab = "chat" | "recent" | "search" | "requests" | "blocked" | "privacy";
 
 interface ReportDraft {
   targetUuid: string;
@@ -126,14 +127,19 @@ export function FriendsPage({
   social,
   maple,
   account,
+  pendingTarget,
+  onConsumeTarget,
   onNavigate,
 }: {
   social: SocialController;
   maple: MapleAccount;
   account?: Account;
+  pendingTarget?: Extract<NotificationTarget, { page: "friends" }> | null;
+  onConsumeTarget?: () => void;
   onNavigate: (page: PageId) => void;
 }) {
   const [tab, setTab] = useState<FriendsTab>("chat");
+  const [rosterFilter, setRosterFilter] = useState<"all" | "online" | "offline">("all");
   const [friendFilter, setFriendFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SocialPlayerCard[]>([]);
@@ -160,7 +166,7 @@ export function FriendsPage({
   const [submittingReport, setSubmittingReport] = useState(false);
 
   const [confirmRemove, setConfirmRemove] = useState<SocialFriend | null>(null);
-  const [uuidCopied, setUuidCopied] = useState(false);
+  const [privacySaved, setPrivacySaved] = useState(false);
   const [rowMenu, setRowMenu] = useState<{
     x: number;
     y: number;
@@ -216,6 +222,25 @@ export function FriendsPage({
     setComposerBody("");
     setPendingNonce(null);
   }, [social.activeConversationId]);
+
+  useEffect(() => {
+    if (!pendingTarget || !social.eligible) return;
+    if (pendingTarget.tab === "requests") {
+      setTab("requests");
+    } else if (pendingTarget.tab === "find") {
+      setTab("search");
+    } else if (pendingTarget.tab === "recent") {
+      setTab("recent");
+    } else {
+      setTab("chat");
+    }
+    if (pendingTarget.conversationId) {
+      void social.selectConversation(pendingTarget.conversationId);
+    } else if (pendingTarget.peerUuid) {
+      void social.openConversationWith(pendingTarget.peerUuid);
+    }
+    onConsumeTarget?.();
+  }, [pendingTarget, social, onConsumeTarget]);
 
   useEffect(() => {
     if (!inspectedPlayer && !confirmRemove && !reportDraft) return;
@@ -495,7 +520,6 @@ export function FriendsPage({
         label: "View profile",
         icon: <UserIcon />,
         onSelect: () => {
-          setUuidCopied(false);
           setInspectedPlayer({
             player,
             sinceIso: opts.sinceIso ?? friend?.sinceIso,
@@ -618,7 +642,6 @@ export function FriendsPage({
                     aria-label={`Inspect ${friend.player.username}`}
                     title="View profile"
                     onClick={() => {
-                      setUuidCopied(false);
                       setInspectedPlayer({
                         player: friend.player,
                         sinceIso: friend.sinceIso,
@@ -687,9 +710,24 @@ export function FriendsPage({
           className={`fr-tab ${tab === "chat" ? "is-active" : ""}`.trim()}
           onClick={() => setTab("chat")}
         >
+          <UsersIcon />
+          <span>Friends</span>
+          {onlineCount > 0 && <span className="fr-tab-count fr-tab-count-muted mono">{onlineCount}</span>}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "recent"}
+          className={`fr-tab ${tab === "recent" ? "is-active" : ""}`.trim()}
+          onClick={() => setTab("recent")}
+        >
           <ChatIcon />
-          <span>Friends & Chat</span>
-          {social.unreadCount > 0 && <span className="fr-tab-count mono">{social.unreadCount}</span>}
+          <span>Recent chats</span>
+          {social.unreadCount > 0 && (
+            <span className="fr-tab-count mono" aria-label={`${social.unreadCount} unread messages`}>
+              {social.unreadCount}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -736,26 +774,22 @@ export function FriendsPage({
         </button>
       </div>
 
-      {tab === "chat" && (
+      {(tab === "chat" || tab === "recent") && (
         <div className="fr-workspace">
-          <aside className="fr-roster" aria-label="Friends and conversations">
-            <div className="fr-roster-search">
-              <SearchIcon />
-              <input
-                type="search"
-                aria-label="Filter friends"
-                placeholder="Filter friends or server…"
-                value={friendFilter}
-                onChange={(e) => setFriendFilter(e.target.value)}
-              />
-            </div>
-
-            {social.conversations.length > 0 && (
-              <section className="fr-group" aria-label="Recent conversations">
-                <header className="fr-group-head">
-                  <span>Recent chats</span>
-                  <small className="mono">{social.conversations.length}</small>
-                </header>
+          {tab === "recent" ? (
+            <aside className="fr-roster" aria-label="Recent conversations">
+              <div className="fr-roster-head">
+                <h2>Recent chats</h2>
+                <small className="mono muted">{social.conversations.length}</small>
+              </div>
+              {social.conversations.length === 0 ? (
+                <div className="fr-roster-empty">
+                  <p className="muted">No recent conversations yet.</p>
+                  <Button variant="secondary" size="sm" onClick={() => setTab("chat")}>
+                    Browse friends
+                  </Button>
+                </div>
+              ) : (
                 <div className="fr-conv-list">
                   {social.conversations.map((conv) => {
                     const p = formatPresenceDisplay(conv.peerPresence);
@@ -802,29 +836,68 @@ export function FriendsPage({
                     );
                   })}
                 </div>
-              </section>
-            )}
-
-            {social.friends.length === 0 ? (
-              <div className="fr-roster-empty">
-                <p className="muted">No friends added yet.</p>
-                <Button variant="secondary" size="sm" onClick={() => setTab("search")}>
-                  Find players
-                </Button>
+              )}
+            </aside>
+          ) : (
+            <aside className="fr-roster" aria-label="Online players and friends">
+              <div className="fr-roster-search">
+                <SearchIcon />
+                <input
+                  type="search"
+                  aria-label="Filter friends"
+                  placeholder="Filter friends or server…"
+                  value={friendFilter}
+                  onChange={(e) => setFriendFilter(e.target.value)}
+                />
               </div>
-            ) : (
-              <>
-                {renderFriendGroup("Online", grouped.online, "online")}
-                {renderFriendGroup("Away", grouped.away, "away")}
-                {renderFriendGroup("Offline", grouped.offline, "offline")}
-                {grouped.online.length === 0 &&
-                  grouped.away.length === 0 &&
-                  grouped.offline.length === 0 && (
-                    <p className="muted fr-filter-empty">No friends match &ldquo;{friendFilter}&rdquo;.</p>
+
+              <div className="fr-roster-filter" role="group" aria-label="Filter friends by status">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "online", label: "Online" },
+                    { id: "offline", label: "Offline" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`fr-filter-btn ${rosterFilter === item.id ? "is-active" : ""}`.trim()}
+                    onClick={() => setRosterFilter(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {social.friends.length === 0 ? (
+                <div className="fr-roster-empty">
+                  <p className="muted">No friends added yet.</p>
+                  <Button variant="secondary" size="sm" onClick={() => setTab("search")}>
+                    Find players
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  {rosterFilter !== "offline" && renderFriendGroup("Online Players", grouped.online, "online")}
+                  {rosterFilter !== "offline" && renderFriendGroup("Away", grouped.away, "away")}
+                  {rosterFilter !== "online" && renderFriendGroup("Offline Friends", grouped.offline, "offline")}
+                  {((rosterFilter === "online" && grouped.online.length === 0 && grouped.away.length === 0) ||
+                    (rosterFilter === "offline" && grouped.offline.length === 0) ||
+                    (rosterFilter === "all" &&
+                      grouped.online.length === 0 &&
+                      grouped.away.length === 0 &&
+                      grouped.offline.length === 0)) && (
+                    <p className="muted fr-filter-empty">
+                      {friendFilter.trim()
+                        ? `No friends match “${friendFilter}”.`
+                        : "No friends in this status view."}
+                    </p>
                   )}
-              </>
-            )}
-          </aside>
+                </>
+              )}
+            </aside>
+          )}
 
           <section className="fr-chat-pane" aria-label="Direct messages">
             {!activeConversation ? (
@@ -873,7 +946,6 @@ export function FriendsPage({
                       variant="secondary"
                       size="sm"
                       onClick={() => {
-                        setUuidCopied(false);
                         setInspectedPlayer({
                           player: activeConversation.peer,
                           presenceDetail: activePresence?.detail,
@@ -1337,7 +1409,12 @@ export function FriendsPage({
                 onChange={(next) => {
                   const val = next as FriendRequestsPolicy;
                   setPrivacyDraft((p) => ({ ...p, friendRequestsPolicy: val }));
-                  void social.updatePrivacy({ friendRequestsPolicy: val });
+                  void social.updatePrivacy({ friendRequestsPolicy: val }).then((ok) => {
+                    if (ok) {
+                      setPrivacySaved(true);
+                      window.setTimeout(() => setPrivacySaved(false), 1800);
+                    }
+                  });
                 }}
               />
             </div>
@@ -1358,7 +1435,12 @@ export function FriendsPage({
                 onChange={(next) => {
                   const val = next as PresencePolicy;
                   setPrivacyDraft((p) => ({ ...p, presencePolicy: val }));
-                  void social.updatePrivacy({ presencePolicy: val });
+                  void social.updatePrivacy({ presencePolicy: val }).then((ok) => {
+                    if (ok) {
+                      setPrivacySaved(true);
+                      window.setTimeout(() => setPrivacySaved(false), 1800);
+                    }
+                  });
                 }}
               />
             </div>
@@ -1379,11 +1461,21 @@ export function FriendsPage({
                 onChange={(next) => {
                   const val = next as DmPolicy;
                   setPrivacyDraft((p) => ({ ...p, dmPolicy: val }));
-                  void social.updatePrivacy({ dmPolicy: val });
+                  void social.updatePrivacy({ dmPolicy: val }).then((ok) => {
+                    if (ok) {
+                      setPrivacySaved(true);
+                      window.setTimeout(() => setPrivacySaved(false), 1800);
+                    }
+                  });
                 }}
               />
             </div>
           </div>
+          {privacySaved && (
+            <p className="muted small" role="status">
+              Saved
+            </p>
+          )}
         </div>
       )}
 
@@ -1421,25 +1513,6 @@ export function FriendsPage({
                     {inspectedPlayer.presenceDetail}
                   </p>
                 )}
-                <div className="fr-profile-uuid-row">
-                  <span className="mono muted">{inspectedPlayer.player.minecraftUuid}</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={<CopyIcon />}
-                    aria-label="Copy Minecraft UUID"
-                    onClick={() => {
-                      void Promise.resolve(navigator.clipboard?.writeText(inspectedPlayer.player.minecraftUuid))
-                        .then(() => {
-                          setUuidCopied(true);
-                          window.setTimeout(() => setUuidCopied(false), 1800);
-                        })
-                        .catch(() => {});
-                    }}
-                  >
-                    {uuidCopied ? "Copied" : "Copy UUID"}
-                  </Button>
-                </div>
                 {inspectedPlayer.sinceIso && (
                   <p className="muted small">Friends since {formatRelativeTime(inspectedPlayer.sinceIso)}</p>
                 )}

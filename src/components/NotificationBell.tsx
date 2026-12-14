@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { clearNotifications, markAllRead, useNotifications } from "../core/notifications";
+import {
+  clearNotifications,
+  markAllRead,
+  markNotificationRead,
+  useNotifications,
+  type AppNotification,
+  type NotificationTarget,
+} from "../core/notifications";
 import { formatAgo } from "../core/recent";
 import { FrontIcon } from "./FrontPrimitives";
 import {
@@ -9,8 +16,12 @@ import {
   subscribeFloatingLayer,
 } from "../core/floating";
 
-/** The bell in the top bar: a dot when there is something new, a list of what happened when opened. */
-export function NotificationBell() {
+/** The bell in the top bar: an unread indicator and actionable notifications with direct navigation. */
+export function NotificationBell({
+  onSelectTarget,
+}: {
+  onSelectTarget?: (target: NotificationTarget) => void;
+}) {
   const layerId = useMemo(() => nextFloatingLayerId("bell"), []);
   const items = useNotifications();
   const [open, setOpen] = useState(false);
@@ -62,11 +73,12 @@ export function NotificationBell() {
     };
   }, [open, layerId]);
 
-  const toggle = () => {
-    setOpen((o) => {
-      if (o) markAllRead();
-      return !o;
-    });
+  const handleActivate = (n: AppNotification) => {
+    markNotificationRead(n.id);
+    setOpen(false);
+    if (n.target && onSelectTarget) {
+      onSelectTarget(n.target);
+    }
   };
 
   return (
@@ -79,7 +91,7 @@ export function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
         data-tip="Notifications"
-        onClick={toggle}
+        onClick={() => setOpen((o) => !o)}
       >
         <FrontIcon name="bell" size={18} />
         {unread > 0 && <span className="bell-dot" aria-hidden="true" />}
@@ -103,25 +115,42 @@ export function NotificationBell() {
             }
           >
             <div className="bell-head">
-              <strong>Notifications</strong>
-              {items.length > 0 && (
-                <button type="button" className="link-inline" onClick={clearNotifications}>
-                  Clear all
-                </button>
-              )}
+              <strong>
+                Notifications
+                {unread > 0 ? ` (${unread})` : ""}
+              </strong>
+              <div className="bell-head-actions">
+                {unread > 0 && (
+                  <button type="button" className="link-inline" onClick={markAllRead}>
+                    Mark read
+                  </button>
+                )}
+                {items.length > 0 && (
+                  <button type="button" className="link-inline" onClick={clearNotifications}>
+                    Clear all
+                  </button>
+                )}
+              </div>
             </div>
             {items.length === 0 ? (
               <p className="bell-empty">You&apos;re all caught up.</p>
             ) : (
               <ul className="bell-list">
                 {items.map((n) => (
-                  <li key={n.id} className={`bell-item bell-${n.tone}`}>
-                    <span className="bell-tone" aria-hidden="true" />
-                    <div>
-                      <p className="bell-title">{n.title}</p>
-                      {n.body && <p className="bell-body">{n.body}</p>}
-                      <p className="bell-time">{formatAgo(n.at)}</p>
-                    </div>
+                  <li key={n.id} className={`bell-item bell-${n.tone} ${n.read ? "is-read" : "is-unread"}`.trim()}>
+                    <button
+                      type="button"
+                      className="bell-item-btn"
+                      onClick={() => handleActivate(n)}
+                    >
+                      <span className="bell-tone" aria-hidden="true" />
+                      <div className="bell-item-copy">
+                        <p className="bell-title">{n.title}</p>
+                        {n.body && <p className="bell-body">{n.body}</p>}
+                        <p className="bell-time">{formatAgo(n.at)}</p>
+                      </div>
+                      {!n.read && <span className="bell-item-unread" aria-label="Unread" />}
+                    </button>
                   </li>
                 ))}
               </ul>

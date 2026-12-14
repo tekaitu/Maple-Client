@@ -28,10 +28,15 @@ import { SettingsPage } from "./pages/Settings";
 import { pageForShortcut } from "./core/shortcuts";
 import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
-import { notify } from "./core/notifications";
+import { notify, type NotificationTarget } from "./core/notifications";
 import { Toasts } from "./components/Toasts";
-import { requiredJava } from "./core/instances";
 import { writeRecent } from "./core/recent";
+import {
+  defaultServerResolver,
+  initialCanonicalServerState,
+  resolveCanonicalServerTransition,
+  type CanonicalServerState,
+} from "./core/serverRecognition";
 import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
 
@@ -53,6 +58,7 @@ export default function App() {
   const [page, setPage] = useState<PageId>("home");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
+  const [socialTarget, setSocialTarget] = useState<Extract<NotificationTarget, { page: "friends" }> | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCompact);
 
@@ -112,6 +118,15 @@ export default function App() {
     }
     setSettingsOpen(false);
     setPage(next);
+  };
+
+  const handleNotificationTarget = (target: NotificationTarget) => {
+    if (target.page === "friends") {
+      setSocialTarget(target);
+      navigate("friends");
+      return;
+    }
+    navigate(target.page, target.section);
   };
 
   const openAccount = () => setAccountOpen(true);
@@ -177,31 +192,17 @@ export default function App() {
     const was = prevAccount.current;
     prevAccount.current = accountPhase;
     const state = data.account.state;
-    if (state.phase === "signedIn" && (was === "starting" || was === "waiting")) {
-      notify({ title: "Signed in to Minecraft", body: state.profile.name, tone: "good" });
-    } else if (state.phase === "signedOut" && was !== "signedOut" && state.message?.trim()) {
-      notify({ title: "Microsoft sign-in expired", body: state.message, tone: "warn" });
+    if (state.phase === "signedOut" && was !== "signedOut" && state.message?.trim()) {
+      notify({
+        title: "Microsoft sign-in expired",
+        body: state.message,
+        tone: "warn",
+        dedupeKey: "ms-auth-expired",
+        target: { page: "accounts" },
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountPhase]);
-
-  const javaMissing =
-    data.java.status === "ready" && !data.java.data.selected && data.installer.state.phase !== "running";
-  const saidJavaMissing = useRef(false);
-  useEffect(() => {
-    if (!javaMissing) {
-      saidJavaMissing.current = false;
-      return;
-    }
-    if (saidJavaMissing.current) return;
-    saidJavaMissing.current = true;
-    notify({
-      title: `Java ${requiredJava(data.selection.version)} is needed`,
-      body: "Set up & play can install it for you, or pick a Java in Settings.",
-      tone: "warn",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [javaMissing]);
 
   const runPhase = data.game.run.phase;
 
@@ -211,7 +212,6 @@ export default function App() {
     if (prevRun.current === runPhase) return;
     prevRun.current = runPhase;
     if (runPhase === "running") {
-      notify({ title: "Minecraft started", body: `Minecraft ${data.selection.version}`, tone: "good" });
       writeRecent({
         version: data.selection.version,
         loader: data.selection.loader,
@@ -219,11 +219,24 @@ export default function App() {
         at: Date.now(),
       });
     } else if (runPhase === "ended") {
-      if (runState.phase === "ended" && runState.crash)
-        notify({ title: "Minecraft crashed", body: "Open the crash report from Home or Versions.", tone: "bad" });
-      else if (runState.phase === "ended") notify({ title: "Minecraft closed", tone: "info" });
-    } else if (runPhase === "error" && runState.phase === "error")
-      notify({ title: "Minecraft could not start", body: runState.message, tone: "bad" });
+      if (runState.phase === "ended" && runState.crash) {
+        notify({
+          title: "Minecraft crashed",
+          body: "Open the crash report from Home or Versions.",
+          tone: "bad",
+          dedupeKey: "mc-crashed",
+          target: { page: "versions" },
+        });
+      }
+    } else if (runPhase === "error" && runState.phase === "error") {
+      notify({
+        title: "Minecraft could not start",
+        body: runState.message,
+        tone: "bad",
+        dedupeKey: "mc-launch-error",
+        target: { page: "versions" },
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runPhase]);
 
@@ -231,11 +244,15 @@ export default function App() {
   const prevInst = useRef(instPhase);
   useEffect(() => {
     if (prevInst.current === instPhase) return;
-    const was = prevInst.current;
     prevInst.current = instPhase;
-    if (was === "running" && instPhase === "idle")
-      notify({ title: "Game files are ready", body: `Minecraft ${data.selection.version}`, tone: "good" });
-    else if (instPhase === "error") notify({ title: "Game files could not be downloaded", tone: "bad" });
+    if (instPhase === "error") {
+      notify({
+        title: "Game files could not be downloaded",
+        tone: "bad",
+        dedupeKey: "mc-install-error",
+        target: { page: "versions" },
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instPhase]);
 
@@ -255,6 +272,37 @@ export default function App() {
   const activePlayerUuid =
     launched?.mode === "offline" || offlineMode ? null : microsoftName?.id ?? null;
 
+  const rawServerAddress = runPhase === "running" ? launched?.serverAddress ?? null : null;
+  const [canonicalServer, setCanonicalServer] = useState<CanonicalServerState>(initialCanonicalServerState);
+
+  useEffect(() => {
+    const running = runPhase === "running";
+    if (!running || !rawServerAddress) {
+      setCanonicalServer(initialCanonicalServerState());
+      return;
+    }
+
+    const cached = defaultServerResolver.getCached(rawServerAddress);
+    setCanonicalServer((prev) => resolveCanonicalServerTransition(prev, rawServerAddress, true, cached));
+
+    let cancelled = false;
+    if (typeof api.resolveServerIdentity === "function") {
+      void Promise.resolve(api.resolveServerIdentity(rawServerAddress))
+        .then((identity) => {
+          if (cancelled || !identity) return;
+          setCanonicalServer((prev) => resolveCanonicalServerTransition(prev, rawServerAddress, true, identity));
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [runPhase, rawServerAddress]);
+
+  const effectiveServerAddress =
+    runPhase === "running" ? canonicalServer.canonicalAddress ?? rawServerAddress : null;
+
   useDiscordPresence({
     enabled: discordOn,
     page,
@@ -264,14 +312,15 @@ export default function App() {
     instanceName: activeInstanceName,
     playerName: activePlayerName,
     playerUuid: activePlayerUuid,
-    serverAddress: launched?.serverAddress ?? null,
+    serverAddress: effectiveServerAddress,
+    serverIdentity: canonicalServer.canonicalIdentity,
   });
 
   const social = useSocial({
     mapleSnapshot: data.maple.snapshot,
     activeOnFriendsPage: page === "friends",
     gameRunning: runPhase === "running",
-    serverAddress: launched?.serverAddress ?? null,
+    serverAddress: effectiveServerAddress,
   });
 
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
@@ -296,6 +345,7 @@ export default function App() {
             page={page}
             onOpenAccount={openAccount}
             onAccountToggle={toggleAccount}
+            onNotificationTarget={handleNotificationTarget}
             accountOpen={accountOpen}
             player={identity}
           />
@@ -315,6 +365,8 @@ export default function App() {
                     social={social}
                     maple={data.maple}
                     account={data.account}
+                    pendingTarget={socialTarget}
+                    onConsumeTarget={() => setSocialTarget(null)}
                     onNavigate={navigate}
                   />
                 )}

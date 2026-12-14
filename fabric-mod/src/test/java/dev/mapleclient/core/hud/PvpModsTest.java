@@ -316,8 +316,10 @@ class PvpModsTest {
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "false");
         assertFalse(m.showOwn(c));
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "true");
+        assertTrue(m.isCoreProtected(), "core Maple nametag identity cannot be disabled");
         m.setEnabled(c, false);
-        assertFalse(m.showOwn(c), "off means off");
+        assertTrue(m.enabled(c), "core-protected Nametag module remains active");
+        assertTrue(m.showOwn(c), "and third-person own-nametag option still applies");
     }
 
     @Test void formatChoicesPreviewHowTheyWillLook() {

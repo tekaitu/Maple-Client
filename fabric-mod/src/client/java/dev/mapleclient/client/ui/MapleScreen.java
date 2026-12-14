@@ -69,7 +69,14 @@ public abstract class MapleScreen extends Screen {
         for (int i = 0; i < labels.length; i++) {
             int w = iconsOnly ? rowH + 6 : widths[i];
             final Tab target = tabs[i];
-            addRenderableWidget(MapleButton.tab(x, tabsY, w, rowH, iconsOnly ? Component.empty() : Component.literal(labels[i]), icons[i], tabs[i] == active, b -> { if (target != active) openTab(target); }));
+            MapleButton tabBtn = MapleButton.tab(x, tabsY, w, rowH, iconsOnly ? Component.empty() : Component.literal(labels[i]), icons[i], tabs[i] == active, b -> { if (target != active) openTab(target); });
+            if (target == Tab.FRIENDS) {
+                tabBtn.withAlertDot(
+                    dev.mapleclient.client.bridge.MapleSocialClient.totalUnreadMessages() > 0
+                        || !dev.mapleclient.client.bridge.MapleSocialClient.requests().incoming().isEmpty()
+                );
+            }
+            addRenderableWidget(tabBtn);
             x += w + 4;
         }
         headerBottom = tabsY + rowH;
@@ -106,23 +113,27 @@ public abstract class MapleScreen extends Screen {
             MapleUi.mark(g, margin, y + (24 - headerMark) / 2, headerMark, t);
         }
         if (twoRowHeader && !playerName.isEmpty()) {
+            var snap = dev.mapleclient.core.identity.MaplePlatformState.current();
+            boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
             int closeSize = 22, chipH = 22;
             int nameW = MapleUi.bodyWidth(font, playerName);
             int leaf = 12;
-            int leafSlot = leaf + 4;
-            int chipW = nameW + 34 + leafSlot;
+            int leafSlot = verifiedLeaf ? (leaf + 4) : 0;
+            int chipW = nameW + 32 + leafSlot;
             int cx = width - margin - closeSize - 6 - chipW, cy = y + (headerMark - chipH) / 2;
             MapleUi.card(g, cx, cy, chipW, chipH, 8, t.surface, t.border);
-            Gfx.fillRound(g, cx + 4, cy + 4, 14, 14, 4, 0xFF2A2A2A);
-            MapleUi.centeredSmall(g, font, playerName.substring(0, 1).toUpperCase(java.util.Locale.ROOT), cx + 11, cy + 7, 0xFFFFFFFF);
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
-                g,
-                dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(),
-                cx + 23,
-                cy + (chipH - leaf) / 2,
-                leaf
-            );
-            MapleUi.text(g, font, playerName, cx + 23 + leafSlot, cy + 6, t.text, false);
+            Gfx.fillRound(g, cx + 4, cy + 4, 14, 14, 4, t.accent);
+            MapleUi.centeredSmall(g, font, playerName.substring(0, 1).toUpperCase(java.util.Locale.ROOT), cx + 11, cy + 7, t.onAccent);
+            if (verifiedLeaf) {
+                dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
+                    g,
+                    dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(),
+                    cx + 22,
+                    cy + (chipH - leaf) / 2,
+                    leaf
+                );
+            }
+            MapleUi.text(g, font, playerName, cx + 22 + leafSlot, cy + 6, t.text, false);
         }
     }
 

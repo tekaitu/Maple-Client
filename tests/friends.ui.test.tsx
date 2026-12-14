@@ -512,4 +512,43 @@ describe("Friends & Chat page", () => {
     );
     await act(async () => {});
   });
+
+  it("separates Online Players, Offline Friends, and Recent chats, and opens targets from NotificationBell", async () => {
+    render(<App />);
+    goToFriends();
+
+    expect(await screen.findByRole("region", { name: "Online Players" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Offline Friends" })).toBeTruthy();
+    // Recent chats are in their own tab rather than mixed into the Friends roster.
+    expect(screen.queryByRole("region", { name: "Recent conversations" })).toBeNull();
+
+    // Inspecting a profile omits raw UUID clutter.
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Aurora" }));
+    const profileDialog = await screen.findByRole("dialog", { name: "Profile: Aurora" });
+    expect(within(profileDialog).queryByText(FRIEND_A_UUID)).toBeNull();
+    expect(within(profileDialog).queryByRole("button", { name: /Copy UUID/i })).toBeNull();
+    fireEvent.click(within(profileDialog).getByRole("button", { name: "Close profile dialog" }));
+
+    // Recent chats tab hosts conversation history separately.
+    fireEvent.click(screen.getByRole("tab", { name: /Recent chats/ }));
+    expect(await screen.findByLabelText("Recent conversations")).toBeTruthy();
+
+    // Triggering a social notification from NotificationBell navigates directly to the target tab.
+    await act(async () => {
+      const { notify } = await import("../src/core/notifications");
+      notify({
+        title: "New friend request",
+        body: "MapleFox sent you a friend request.",
+        tone: "info",
+        dedupeKey: "friend-req:req-in-1",
+        target: { page: "friends", tab: "requests" },
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
+    const bellDialog = await screen.findByRole("dialog", { name: "Notifications" });
+    fireEvent.click(within(bellDialog).getByRole("button", { name: /New friend request/ }));
+
+    expect(await screen.findByLabelText("Incoming friend requests")).toBeTruthy();
+  });
 });

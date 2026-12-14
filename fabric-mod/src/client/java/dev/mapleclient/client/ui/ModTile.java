@@ -21,9 +21,9 @@ public final class ModTile {
             Gfx.fillRound(g, x - 1, y - 1, size + 2, size + 2, r + 1, t.accentGlow);
         }
         Gfx.fillRound(g, x, y, size, size, r, on ? accent : (planned ? Look.SURFACE : Look.SURFACE_HOVER));
-        Gfx.strokeRound(g, x, y, size, size, r, 0.5f, on ? Gfx.withAlpha(0xFFFFFFFF, 0x45) : Look.BORDER);
+        Gfx.strokeRound(g, x, y, size, size, r, 0.5f, on ? Gfx.withAlpha(t.onAccent, 0x45) : Look.BORDER);
         int glyph = Math.round(size * 0.58f / 2f) * 2;
-        int ink = on ? Colors.onColor(accent) : (planned ? 0xFF6E6E6E : 0xFFE2E4E9);
+        int ink = on ? Colors.onColor(accent) : (planned ? Gfx.scaleAlpha(t.muted, 0.7f) : t.text);
         Glyphs.draw(g, mod.icon(), x + (size - glyph) / 2, y + (size - glyph) / 2, glyph, ink);
     }
 }

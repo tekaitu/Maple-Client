@@ -387,8 +387,8 @@ describe("Maple website platform launcher integration", () => {
     await goToAccounts();
 
     expect(await screen.findByText("MapleDev")).toBeTruthy();
-    expect(screen.getByText("maple-acct-99")).toBeTruthy();
-    expect(screen.getByText(/01234567-89ab-cdef-0123-456789abcdef/)).toBeTruthy();
+    expect(screen.queryByText("maple-acct-99")).toBeNull();
+    expect(screen.queryByText(/01234567-89ab-cdef-0123-456789abcdef/)).toBeNull();
     expect(screen.getByText(/\(\+35 pending\)/)).toBeTruthy();
 
     // Verify exact Role/Partner badge color classes and fail-closed exclusion of unknown roles.
@@ -446,7 +446,8 @@ describe("Maple website platform launcher integration", () => {
     expect((connectMcBtn as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(connectMcBtn);
     await waitFor(() => expect(mocked.mapleSignInWithMinecraft).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText("maple-acct-mc")).toBeTruthy();
+    expect((await screen.findAllByText("MaplePlayer")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("maple-acct-mc")).toBeNull();
   });
 
   it("Scenario B: treats expired Maple+ timestamps fail-closed across UI", async () => {

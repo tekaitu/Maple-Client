@@ -17,6 +17,7 @@ public final class MapleButton extends Button {
     private final int iconKind;
     private float hover, press, selectedBlend;
     private boolean selected;
+    private boolean alertDot;
     private final Anim.Clock clock = new Anim.Clock();
 
     private MapleButton(int x, int y, int w, int h, Component text, OnPress action, int iconKind, Style style) {
@@ -36,6 +37,8 @@ public final class MapleButton extends Button {
     }
     public static MapleButton icon(int x, int y, int size, int iconKind, OnPress action) { return new MapleButton(x, y, size, size, Component.empty(), action, iconKind, Style.ICON); }
 
+    public MapleButton withAlertDot(boolean showDot) { this.alertDot = showDot; return this; }
+
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
         MapleTheme t = MapleTheme.current(MapleConfig.get(mc.gameDirectory.toPath()));
@@ -47,7 +50,8 @@ public final class MapleButton extends Button {
         float radius = Math.min(7f, h / 2f);
         selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
         boolean primary = style == Style.PRIMARY;
-        int fill = Gfx.mix(Gfx.mix(t.cardFill, t.cardHover, hover), 0x3DFFFFFF, press);
+        int pressTint = t.light ? 0x24000000 : 0x3DFFFFFF;
+        int fill = Gfx.mix(Gfx.mix(t.cardFill, t.cardHover, hover), pressTint, press);
         if (primary) fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xEE), t.accentLight, hover * 0.45f), t.accentDark, press);
         else if (style == Style.TAB) fill = Gfx.mix(fill, t.cardHover, selectedBlend);
         if (!active) fill = Gfx.scaleAlpha(t.cardFill, 0.6f);
@@ -56,10 +60,11 @@ public final class MapleButton extends Button {
             Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 2, radius + 1, Gfx.scaleAlpha(t.accentGlow, hover));
         }
         Gfx.fillRound(g, x, y, w, h, radius, fill);
+        int edgeHover = Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0xA5);
         if (primary && active) {
             Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.withAlpha(0xFFFFFFFF, 0x42));
         } else if (!t.glass && active && (style == Style.SECONDARY || style == Style.NAV || style == Style.ICON || style == Style.TAB)) {
-            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, Gfx.withAlpha(t.accentLight, 0xA5), Math.max(hover, selectedBlend * 0.65f)));
+            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, edgeHover, Math.max(hover, selectedBlend * 0.65f)));
         }
         if (t.glass && active && style != Style.TAB) {
             MapleUi.glassSheen(g, x, y, w, h, radius, primary ? 0x30 : 0x12 + Math.round(hover * 8));
@@ -71,8 +76,8 @@ public final class MapleButton extends Button {
 
         Font font = mc.font;
         int onAccent = dev.mapleclient.core.render.Colors.onColor(t.accent);
-        int textColor = active ? (primary ? onAccent : 0xFFFFFFFF) : 0xFF7A7A7A;
-        int iconColor = (style == Style.TAB && selected && active) ? t.accentLight : textColor;
+        int textColor = active ? (primary ? onAccent : t.text) : Gfx.scaleAlpha(t.muted, 0.55f);
+        int iconColor = (style == Style.TAB && selected && active) ? (t.light ? t.accent : t.accentLight) : textColor;
         int ty = y + (h - MapleUi.LINE) / 2;
         String label = getMessage().getString();
         int pad = w < 90 ? 6 : 8;
@@ -88,6 +93,9 @@ public final class MapleButton extends Button {
             String fitted = MapleUi.fitBody(font, label, w - pad * 2);
             int tw = MapleUi.bodyWidth(font, fitted);
             MapleUi.text(g, font, fitted, x + (w - tw) / 2, ty, textColor, false);
+        }
+        if (alertDot) {
+            Gfx.fillRound(g, x + w - 8, y + 3, 5, 5, 2.5f, 0xFFEF4444);
         }
     }
 }

@@ -67,6 +67,7 @@ struct DiscordRuntimeState {
     enabled: AtomicBool,
     last_ui_presence: Mutex<Option<discord::Presence>>,
     active_server: Mutex<Option<String>>,
+    active_server_recognized: Mutex<bool>,
 }
 
 /// The Minecraft download that is running, and the game process, if any.
@@ -2542,30 +2543,44 @@ fn sync_discord_background(app: &AppHandle) {
 }
 
 fn update_active_server(app: &AppHandle, next_server: Option<String>) {
-    let next_server = next_server
-        .as_deref()
-        .and_then(discord::normalize_server_address)
-        .map(|(_, ip)| ip);
-    let changed = if let Some(rt) = app.try_state::<DiscordRuntimeState>() {
+    let cache_dir = core_cache_dir(app).ok();
+    let (next_server, changed) = if let Some(rt) = app.try_state::<DiscordRuntimeState>() {
+        let prev_server = rt.active_server.lock().ok().and_then(|g| g.clone());
+        let prev_recognized = rt.active_server_recognized.lock().ok().map(|g| *g).unwrap_or(false);
+        let (resolved_server, resolved_recognized) = server_recognition::resolve_canonical_transition(
+            prev_server.as_deref(),
+            prev_recognized,
+            next_server.as_deref(),
+            cache_dir.as_deref(),
+        );
         let mut did_change = false;
         if let Ok(mut guard) = rt.active_server.lock() {
-            if *guard != next_server {
-                *guard = next_server.clone();
+            if *guard != resolved_server {
+                *guard = resolved_server.clone();
                 did_change = true;
             }
+        }
+        if let Ok(mut rec_guard) = rt.active_server_recognized.lock() {
+            *rec_guard = resolved_recognized;
         }
         if did_change {
             if let Ok(mut last) = rt.last_ui_presence.lock() {
                 if let Some(p) = last.as_mut() {
                     if p.in_game {
-                        p.server_address = next_server.clone();
+                        p.server_address = resolved_server.clone();
                     }
                 }
             }
         }
-        did_change
+        (resolved_server, did_change)
     } else {
-        false
+        (
+            next_server
+                .as_deref()
+                .and_then(discord::normalize_server_address)
+                .map(|(_, ip)| ip),
+            false,
+        )
     };
     if changed {
         let _ = app.emit(GAME_SERVER_EVENT, next_server.clone());

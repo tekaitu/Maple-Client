@@ -62,20 +62,39 @@ public final class MapleGlyph {
         return Component.literal(" [" + label.trim() + "]").withStyle(badgeStyle);
     }
 
+    private static boolean hasMapleGlyphPrefix(Component name) {
+        String raw = name.getString();
+        if (raw == null || raw.isEmpty()) return false;
+        char first = raw.charAt(0);
+        for (MapleRank rank : MapleRank.values()) {
+            if (rank.glyphChar() == first) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isLocalPlayer(UUID playerId) {
-        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-        return mc != null && mc.getGameProfile() != null && playerId.equals(mc.getGameProfile().id());
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            return mc != null && mc.getGameProfile() != null && playerId.equals(mc.getGameProfile().id());
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /**
      * Decorates {@code name} as {@code [Maple Role Icon] PlayerName [0 or 1 Equipped Badge]} when
-     * {@code playerId} is a verified Maple player or the local player.
+     * {@code playerId} is a verified Maple player (never for offline/unverified players, including local).
+     * Idempotent so applying across both EntityRenderer and AvatarRenderer never duplicates glyphs.
+     * Preserves original team formatting/prefixes/suffixes inside {@code name}.
      */
     public static Component decorate(Component name, UUID playerId) {
         if (name == null || playerId == null) return name;
-        boolean local = isLocalPlayer(playerId);
-        if (!MapleIdentity.isVerified(playerId) && !local) return name;
+        if (playerId.version() == 3 || !MapleIdentity.isVerified(playerId)) return name;
+        if (hasMapleGlyphPrefix(name)) return name;
 
+        boolean local = isLocalPlayer(playerId);
         MapleRank rank = local ? MaplePlatformState.rankForLocal() : MaplePlatformState.rankFor(playerId);
         MapleBadge equippedBadge = MaplePlatformState.equippedBadgeFor(playerId);
 

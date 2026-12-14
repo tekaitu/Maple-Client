@@ -50,20 +50,25 @@ public final class MenuButton extends Button {
         int fill, edge, text, icon;
         switch (kind) {
             case PRIMARY -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xE6), t.accentLight, hover * 0.5f), t.accentDark, press);
-                edge = 0;
+                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xEE), t.accentLight, hover * 0.5f), t.accentDark, press);
+                edge = Gfx.withAlpha(0xFFFFFFFF, 0x42);
                 text = dev.mapleclient.core.render.Colors.onColor(t.accent); icon = text;
             }
             case QUIT -> {
-                fill = Gfx.scaleAlpha(0xFF1C1C1C, hover);
+                int qBase = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : 0xFF1C1C1C;
+                fill = Gfx.scaleAlpha(qBase, hover * (t.light ? 0.9f : 1f));
                 edge = Gfx.scaleAlpha(t.border, hover);
-                text = Gfx.mix(t.muted, 0xFFFFFFFF, hover); icon = text;
+                text = t.light ? Gfx.mix(0xFFEAE5DC, t.text, hover) : Gfx.mix(0xFFCCCCCC, 0xFFFFFFFF, hover);
+                icon = text;
             }
             default -> {
-                int shade = 0xFF000000 | (t.panel & 0xFFFFFF);   // the theme's panel colour: near black for Maple, navy for Midnight
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(shade, 0x78), Gfx.withAlpha(shade, 0xA0), hover), Gfx.withAlpha(shade, 0xBE), press);
-                edge = 0;
-                text = 0xFFFFFFFF; icon = 0xFFFFFFFF;
+                int shade = 0xFF000000 | (t.panel & 0xFFFFFF);
+                int alphaIdle = t.light ? 0xDE : 0x82;
+                int alphaHover = t.light ? 0xF2 : 0xAC;
+                int alphaPress = t.light ? 0xFF : 0xC8;
+                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(shade, alphaIdle), Gfx.withAlpha(shade, alphaHover), hover), Gfx.withAlpha(shade, alphaPress), press);
+                edge = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90), hover);
+                text = t.text; icon = t.text;
             }
         }
         if (!active) { fill = Gfx.scaleAlpha(fill, 0.55f); edge = Gfx.scaleAlpha(edge, 0.55f); text = Gfx.scaleAlpha(text, 0.6f); icon = Gfx.scaleAlpha(icon, 0.6f); }

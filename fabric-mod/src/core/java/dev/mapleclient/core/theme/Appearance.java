@@ -24,9 +24,10 @@ public final class Appearance {
     private Appearance() { }
 
     public static final String ID = "appearance";
-    private static final int GLASS = 4; // index of "Glass" in THEMES
+    private static final int LIGHT = 3; // index of "Light" in THEMES
+    private static final int GLASS = 6; // index of "Glass" in THEMES
 
-    public static final String[] THEMES = {"Maple", "Dark", "Graphite", "Midnight", "Glass"};
+    public static final String[] THEMES = {"Maple", "Dark", "Colorful", "Light", "Graphite", "Midnight", "Glass"};
     /** The old named accents; only understood so a saved choice keeps its colour. The accent is a free colour now. */
     private static final String[] OLD_ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
     public static final String[] TEXTS = {"White", "Warm", "Cool", "Soft"};
@@ -34,18 +35,19 @@ public final class Appearance {
     public static final String BLUR_OFF = "Off", BLUR_HUD = "HUD editor", BLUR_ALL = "All menus";
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
-    // panel / popup RGB and the white-ish tint used for rows, per theme (same order as THEMES)
-    private static final int[] PANEL = {0x14161A, 0x0E1015, 0x1E1E1E, 0x0D1530, 0x0F141B};
-    private static final int[] POPUP = {0x181A1F, 0x151820, 0x242424, 0x121B3A, 0x20252E};
-    private static final int[] TINT = {0xFFFFFF, 0xE6ECFF, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
-    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 62}; // Glass is airier at the same opacity setting
+    // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
+    private static final int[] PANEL = {0x14161A, 0x181B19, 0x141E19, 0xF7F4ED, 0x1E1E1E, 0x0D1530, 0x0F141B};
+    private static final int[] POPUP = {0x181A1F, 0x202421, 0x1B2822, 0xFFFDF9, 0x242424, 0x121B3A, 0x20252E};
+    private static final int[] TINT = {0xFFFFFF, 0xF3F5F4, 0xCBEAD7, 0x44372B, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
+    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 62}; // Glass is airier at the same opacity setting
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
     private static final int[] TEXT_COLOR = {0xFFFFFFFF, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
+    private static final int[] LIGHT_TEXT_COLOR = {0xFF2D2822, 0xFF3B2E22, 0xFF1F2937, 0xFF4A433C};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-        Setting.choice("theme", "Theme", "The colours of every menu surface. All themes are dark so text stays readable.", "Maple", THEMES).group("Look"),
+        Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Maple, Dark, Colorful, Light, Graphite, Midnight, Glass).", "Maple", THEMES).group("Look"),
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
-        Setting.choice("textcolor", "Text colour", "The colour of the text in menus.", "White", TEXTS).group("Look"),
+        Setting.choice("textcolor", "Text colour", "The colour tone of text in menus.", "White", TEXTS).group("Look"),
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Menus are solid by default; lower lets more of the game show through.", 100, 15, 100, 5, "%").group("Transparency"),
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
@@ -90,17 +92,23 @@ public final class Appearance {
         int panel = Colors.withAlpha(0xFF000000 | PANEL[theme], panelAlpha);
         int tint = TINT[theme];
         boolean glass = theme == GLASS;
-        int surface = Colors.withAlpha(tint, glass ? 0x16 : 0x1A), surfaceHover = Colors.withAlpha(tint, glass ? 0x30 : 0x2B);
-        int field = base.field, fieldHover = Colors.withAlpha(tint, 0x26);
-        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : 0xF2);
-        int border = Colors.withAlpha(tint, glass ? 0x3C : 0x1F); // glass has a visible rim
+        boolean light = theme == LIGHT;
+        int surface = light ? Colors.withAlpha(tint, 0x16) : Colors.withAlpha(tint, glass ? 0x16 : 0x1A);
+        int surfaceHover = light ? Colors.withAlpha(tint, 0x26) : Colors.withAlpha(tint, glass ? 0x30 : 0x2B);
+        int field = light ? 0xFFEAE3D7 : base.field;
+        int fieldHover = light ? 0xFFE1D8C9 : Colors.withAlpha(tint, 0x26);
+        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : (light ? 0xFA : 0xF2));
+        int border = Colors.withAlpha(tint, glass ? 0x3C : (light ? 0x33 : 0x1F)); // glass has a visible rim, light uses subtle espresso hairline
         boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
         int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
         int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
-        int textColor = TEXT_COLOR[text];
-        int muted = text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f);
+        int textColor = light ? LIGHT_TEXT_COLOR[text] : TEXT_COLOR[text];
+        int muted = light
+            ? (text == 0 ? 0xFF6E655B : Colors.mix(textColor, 0xFF8A8177, 0.45f))
+            : (text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
+        int good = light ? 0xFF2F855A : (theme == 2 ? 0xFF79B48D : base.good);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));
-        return new MapleTheme(overlay, panel, surface, border, accentBase, accentLight, accentDark, textColor, muted, base.good, surfaceHover, field, fieldHover, popup, glass);
+        return new MapleTheme(overlay, panel, surface, border, accentBase, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);
     }
 
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
@@ -125,8 +133,8 @@ public final class Appearance {
         String normTheme = launcherTheme == null ? "" : launcherTheme.trim().toLowerCase();
         String mappedTheme;
         if ("dark".equals(normTheme)) mappedTheme = "Dark";
-        else if ("colorful".equals(normTheme)) mappedTheme = "Midnight";
-        else if ("light".equals(normTheme)) mappedTheme = "Glass";
+        else if ("colorful".equals(normTheme)) mappedTheme = "Colorful";
+        else if ("light".equals(normTheme)) mappedTheme = "Light";
         else mappedTheme = "Maple";
         String rawAccent = launcherAccent == null ? "" : launcherAccent.trim();
         String mappedAccent = rawAccent.isEmpty() ? "" : ColorValue.hex(ColorValue.parse(rawAccent));

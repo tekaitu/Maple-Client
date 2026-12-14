@@ -42,10 +42,15 @@ public abstract class AvatarRendererMixin {
         require = 0
     )
     private void maple$extractCosmeticState(Avatar avatar, AvatarRenderState state, float partialTick, CallbackInfo ci) {
-        if (state instanceof MapleAvatarRenderStateAccess access && avatar != null) {
+        if (avatar != null) {
             UUID uuid = avatar.getUUID();
-            access.maple$setPlayerUuid(uuid);
-            access.maple$setCosmetics(MapleCosmeticManager.cosmeticsForPlayer(uuid));
+            if (state instanceof MapleAvatarRenderStateAccess access) {
+                access.maple$setPlayerUuid(uuid);
+                access.maple$setCosmetics(MapleCosmeticManager.cosmeticsForPlayer(uuid));
+            }
+            if (state != null && state.nameTag != null && avatar instanceof net.minecraft.world.entity.player.Player) {
+                state.nameTag = dev.mapleclient.client.glyph.MapleGlyph.decorate(state.nameTag, uuid);
+            }
         }
     }
 

@@ -4,7 +4,6 @@ import { CharacterPreview } from "../components/CharacterPreview";
 import {
   CheckIcon,
   ClockIcon,
-  CopyIcon,
   PlayArrowIcon,
   PlusIcon,
   RefreshArrowIcon,
@@ -19,7 +18,6 @@ import { api } from "../api/client";
 import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
 import { useState, type FormEvent } from "react";
-import { formatUuid } from "../core/auth";
 import { usernameError } from "../core/game";
 import { formatPlaytime, summarizePlaytime } from "../core/instances";
 import { usePlayerAppearance } from "../hooks/useAppearance";
@@ -45,7 +43,6 @@ function ProfileCard({
 }) {
   const appearance = usePlayerAppearance(player.id);
   const character = appearance.appearance;
-  const [uuidCopied, setUuidCopied] = useState(false);
   return (
     <Card
       title="Minecraft profile"
@@ -69,28 +66,12 @@ function ProfileCard({
               <dd>{player.name}</dd>
             </div>
             <div>
-              <dt>Minecraft UUID</dt>
-              <dd className="account-uuid mono">{formatUuid(player.id)}</dd>
-            </div>
-            <div>
-              <dt>Ownership</dt>
-              <dd>
-                {player.ownsMinecraft
-                  ? "Minecraft: Java Edition owned"
-                  : "Ownership not reported by this build"}
-              </dd>
-            </div>
-            <div>
-              <dt>Skin model</dt>
-              <dd>{character ? (character.model === "slim" ? "Slim" : "Classic") : appearance.loading ? "Loading…" : "Not loaded"}</dd>
-            </div>
-            <div>
               <dt>Cape</dt>
               <dd>{character?.cape ? "Equipped on your account" : "None equipped"}</dd>
             </div>
             <div>
               <dt>Skin</dt>
-              <dd>{character ? "Loaded from your account" : "Unavailable"}</dd>
+              <dd>{character ? "Loaded from your account" : appearance.loading ? "Loading…" : "Unavailable"}</dd>
             </div>
           </dl>
           <div className="row account-profile-actions">
@@ -101,22 +82,6 @@ function ProfileCard({
               icon={<UserIcon />}
             >
               Change skin
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              icon={<CopyIcon />}
-              aria-label="Copy Minecraft UUID"
-              onClick={() => {
-                void Promise.resolve(navigator.clipboard?.writeText(formatUuid(player.id)))
-                  .then(() => {
-                    setUuidCopied(true);
-                    window.setTimeout(() => setUuidCopied(false), 1800);
-                  })
-                  .catch(() => {});
-              }}
-            >
-              {uuidCopied ? "UUID copied" : "Copy Minecraft UUID"}
             </Button>
           </div>
         </div>
@@ -324,12 +289,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                 </span>
               </dd>
             </div>
-            {snap.accountId && (
-              <div>
-                <dt>Maple Account ID</dt>
-                <dd className="mono">{snap.accountId}</dd>
-              </div>
-            )}
             <div>
               <dt>Maple+</dt>
               <dd>
@@ -351,11 +310,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             </div>
             <div>
               <dt>Minecraft Verification</dt>
-              <dd>
-                {snap.minecraftVerified
-                  ? `Verified${snap.minecraftUuid ? ` (${formatUuid(snap.minecraftUuid)})` : " Java Edition profile"}`
-                  : "Not verified yet"}
-              </dd>
+              <dd>{snap.minecraftVerified ? "Verified Java Edition profile" : "Not verified yet"}</dd>
             </div>
             <div>
               <dt>Discord Account</dt>

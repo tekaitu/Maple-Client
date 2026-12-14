@@ -519,6 +519,8 @@ export function useSocial({
               title: `Message from ${sender}`,
               body: msg.body.slice(0, 90),
               tone: "info",
+              dedupeKey: `dm:${msg.conversationId}`,
+              target: { page: "friends", tab: "recent", conversationId: msg.conversationId },
             });
           }
 
@@ -530,6 +532,8 @@ export function useSocial({
               title: "New friend request",
               body: `${sender} sent you a friend request.`,
               tone: "info",
+              dedupeKey: `friend-req:${req.requestId}`,
+              target: { page: "friends", tab: "requests" },
             });
           }
 
@@ -612,6 +616,8 @@ export function useSocial({
             title: "Friend added",
             body: `${res.friendship.player.username} is now your friend.`,
             tone: "good",
+            dedupeKey: `friend-added:${res.friendship.player.minecraftUuid}`,
+            target: { page: "friends", tab: "friends", peerUuid: res.friendship.player.minecraftUuid },
           });
         }
         await loadFriendsAndRequests();
@@ -628,6 +634,8 @@ export function useSocial({
             title: "Friend request accepted",
             body: `You are now friends with ${res.friendship.player.username}.`,
             tone: "good",
+            dedupeKey: `friend-accepted:${res.friendship.player.minecraftUuid}`,
+            target: { page: "friends", tab: "friends", peerUuid: res.friendship.player.minecraftUuid },
           });
         }
         await loadFriendsAndRequests();
@@ -689,7 +697,6 @@ export function useSocial({
       runAction("privacy", async () => {
         const updated = await api.mapleSocialUpdatePrivacy(patch);
         setPrivacy(updated);
-        notify({ title: "Privacy preferences saved", tone: "good" });
       }),
     [runAction],
   );

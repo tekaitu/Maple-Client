@@ -21,6 +21,7 @@ public final class ModRegistry {
     private static final Map<String, MapleMod> MODS = new LinkedHashMap<String, MapleMod>();
     private static final Set<String> INITIALIZED = new HashSet<String>();
     private static volatile List<MapleMod> snapshot = Collections.emptyList();
+    private static volatile List<MapleMod> visibleSnapshot = Collections.emptyList();
     private static volatile ModContext context;
 
     private ModRegistry() { }
@@ -40,10 +41,23 @@ public final class ModRegistry {
     public static synchronized void register(MapleMod mod) {
         if (MODS.containsKey(mod.id())) throw new IllegalArgumentException("Duplicate Maple mod id: " + mod.id());
         MODS.put(mod.id(), mod);
-        snapshot = Collections.unmodifiableList(new ArrayList<MapleMod>(MODS.values()));
+        rebuildSnapshots();
+    }
+
+    private static void rebuildSnapshots() {
+        List<MapleMod> allList = new ArrayList<MapleMod>(MODS.values());
+        List<MapleMod> visibleList = new ArrayList<MapleMod>(allList.size());
+        for (MapleMod m : allList) {
+            if (!m.isInternalOnly()) visibleList.add(m);
+        }
+        snapshot = Collections.unmodifiableList(allList);
+        visibleSnapshot = Collections.unmodifiableList(visibleList);
     }
 
     public static List<MapleMod> all() { return snapshot; }
+
+    /** User-facing modules shown in the Mod Manager (excludes internal technical modules). */
+    public static List<MapleMod> userVisible() { return visibleSnapshot; }
 
     public static synchronized Optional<MapleMod> find(String id) { return Optional.ofNullable(MODS.get(id)); }
 
@@ -62,6 +76,7 @@ public final class ModRegistry {
         MODS.clear();
         INITIALIZED.clear();
         snapshot = Collections.emptyList();
+        visibleSnapshot = Collections.emptyList();
         context = null;
     }
 }

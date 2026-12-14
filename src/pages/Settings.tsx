@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
@@ -32,7 +33,6 @@ import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { requiredJava, supportsFabric } from "../core/instances";
 import { Select } from "../components/Select";
 import { Badge, Banner, Card, Skeleton, type Tone } from "../components/ui";
-import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
 import { formatMemory } from "../core/format";
 import { analyzeJava, fitsJavaForVersion, type JavaAnalysis } from "../core/java";
@@ -175,6 +175,7 @@ function SettingsForm({
   const [draft, setDraft] = useState<Settings>(saved);
   const [errors, setErrors] = useState<SettingsErrors>({});
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "invalid">("idle");
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
@@ -190,6 +191,33 @@ function SettingsForm({
   const [perfStatus, setPerfStatus] = useState<PerfPackStatus | null>(null);
   const [perfBusy, setPerfBusy] = useState(false);
   const [perfNotice, setPerfNotice] = useState<{ tone: Tone; text: string } | null>(null);
+
+  const draftRef = useRef<Settings>(saved);
+  draftRef.current = draft;
+  const savedRef = useRef<Settings>(saved);
+  savedRef.current = saved;
+  const lastAppliedRef = useRef<Settings>(saved);
+  const saveSeqRef = useRef(0);
+  const savedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setConfirmReset(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [confirmReset]);
 
   useEffect(() => {
     let alive = true;
@@ -233,61 +261,102 @@ function SettingsForm({
     };
   }, [mcVer, mcLoader, instId]);
 
-  // After a successful save or reset the backend hands back a new settings object.
+  // Sync only when external settings arrive (initial load, reload, or reset), not on our own auto-saves.
   useEffect(() => {
+    if (state.settings === lastAppliedRef.current) return;
+    lastAppliedRef.current = state.settings;
+    savedRef.current = state.settings;
     setDraft(state.settings);
     setErrors({});
   }, [state.settings]);
 
-  const dirty = !settingsEqual(normalizeDraft(draft), saved);
   const detected =
     data.java.status === "ready" ? data.java.data.analyses.filter((a) => a.status === "compatible") : [];
 
-  function edit(patch: Partial<Settings>) {
-    setDraft((d) => ({ ...d, ...patch }));
-    setNotice(null);
-    setJavaTest({ status: "idle" });
+  function flashSaved() {
+    setSaveStatus("saved");
+    if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = window.setTimeout(() => {
+      setSaveStatus((cur) => (cur === "saved" ? "idle" : cur));
+    }, 2200);
   }
 
-  async function save() {
-    const cleaned = normalizeDraft(draft);
-    const local = validateDraft(cleaned, limits);
-    if (hasErrors(local)) {
-      setErrors(local);
-      setNotice({ tone: "bad", text: "Fix the highlighted fields, then save again." });
-      return;
-    }
+  async function persistSettings(cleaned: Settings, seq: number) {
     setSaving(true);
-    setErrors({});
+    setSaveStatus("saving");
     try {
       const outcome = await api.saveSettings(cleaned);
+      if (seq !== saveSeqRef.current) return;
       if (outcome.ok && outcome.state) {
+        lastAppliedRef.current = outcome.state.settings;
+        savedRef.current = outcome.state.settings;
         data.applySettings(outcome.state);
-        setNotice({ tone: "good", text: "Settings saved." });
+        setErrors({});
+        setNotice(null);
+        flashSaved();
       } else {
         const next: SettingsErrors = {};
         for (const e of outcome.errors) next[e.field] = e.message;
         setErrors(next);
-        setNotice({ tone: "bad", text: "Some settings were not saved. Fix the highlighted fields." });
+        setSaveStatus("invalid");
       }
     } catch (e) {
+      if (seq !== saveSeqRef.current) return;
+      setSaveStatus("invalid");
       setNotice({ tone: "bad", text: `Could not save settings: ${errorMessage(e)}` });
     } finally {
-      setSaving(false);
+      if (seq === saveSeqRef.current) setSaving(false);
     }
+  }
+
+  function edit(patch: Partial<Settings>) {
+    const nextDraft: Settings = { ...draftRef.current, ...patch };
+    draftRef.current = nextDraft;
+    setDraft(nextDraft);
+    setNotice(null);
+    setJavaTest({ status: "idle" });
+
+    const cleaned = normalizeDraft(nextDraft);
+    const local = validateDraft(cleaned, limits);
+    const seq = ++saveSeqRef.current;
+
+    if (hasErrors(local)) {
+      setErrors(local);
+      setSaving(false);
+      setSaveStatus("invalid");
+      return;
+    }
+
+    setErrors({});
+    if (settingsEqual(cleaned, savedRef.current)) {
+      setSaveStatus("idle");
+      return;
+    }
+
+    void persistSettings(cleaned, seq);
   }
 
   async function reset() {
     setConfirmReset(false);
+    const seq = ++saveSeqRef.current;
     setSaving(true);
+    setSaveStatus("saving");
     try {
       const fresh = await api.resetSettings();
+      if (seq !== saveSeqRef.current) return;
+      lastAppliedRef.current = fresh.settings;
+      savedRef.current = fresh.settings;
+      draftRef.current = fresh.settings;
+      setDraft(fresh.settings);
+      setErrors({});
       data.applySettings(fresh);
-      setNotice({ tone: "good", text: "Settings were reset to their defaults." });
+      setNotice({ tone: "good", text: "All settings were reset to their defaults." });
+      flashSaved();
     } catch (e) {
+      setSaveStatus("invalid");
       setNotice({ tone: "bad", text: `Could not reset settings: ${errorMessage(e)}` });
     } finally {
-      setSaving(false);
+      if (seq === saveSeqRef.current) setSaving(false);
     }
   }
 
@@ -376,10 +445,7 @@ function SettingsForm({
   return (
     <form
       className="page settings-page settings-glass-page"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
+      onSubmit={(e) => e.preventDefault()}
       noValidate
     >
       <header className="settings-winbar">
@@ -1306,48 +1372,74 @@ function SettingsForm({
         <Banner tone={notice.tone} title={notice.text} />
       )}
 
-      {confirmReset && (
-        <Banner
-          tone="warn"
-          title="Reset all settings to their defaults?"
-          actions={
-            <>
-              <button type="button" className="btn btn-danger" onClick={() => void reset()}>
-                Yes, reset
-              </button>
-              <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
-                Cancel
-              </button>
-            </>
-          }
-        />
-      )}
+      {confirmReset &&
+        createPortal(
+          <div
+            className="modal-backdrop settings-reset-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmReset(false);
+            }}
+          >
+            <div
+              className="fr-modal settings-reset-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reset-all-settings-title"
+            >
+              <header className="fr-modal-head">
+                <h2 id="reset-all-settings-title">Reset all settings?</h2>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="Close reset confirmation"
+                  onClick={() => setConfirmReset(false)}
+                >
+                  <CloseIcon />
+                </button>
+              </header>
+              <div className="settings-reset-body">
+                <p>
+                  This restores Maple Client launcher settings (memory allocation, game directory, Java path, JVM options,
+                  window dimensions, motion preferences, and performance pack choice) back to their default values.
+                </p>
+                <p className="muted small">
+                  Your Microsoft &amp; Maple accounts, saved worlds, instances, mods, screenshots, and credentials will not be
+                  deleted.
+                </p>
+              </div>
+              <footer className="fr-modal-actions">
+                <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
+                  Cancel
+                </button>
+                <button type="button" className="btn btn-danger" disabled={saving} onClick={() => void reset()}>
+                  Reset All
+                </button>
+              </footer>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       <div className="actions action-bar settings-glass-actions">
-        {dirty && (
-          <>
-            <Button type="submit" variant="primary" size="md" loading={saving} loadingLabel="Saving…" icon={<CheckIcon />}>
-              Save settings
-            </Button>
-            <button
-              type="button"
-              className="btn"
-              disabled={saving}
-              onClick={() => {
-                setDraft(saved);
-                setErrors({});
-                setNotice(null);
-              }}
-            >
-              <RefreshArrowIcon />
-              Discard changes
-            </button>
-          </>
-        )}
-        <button type="button" className="btn btn-quiet" disabled={saving} onClick={() => setConfirmReset(true)}>
-          Reset to defaults
+        <span className="settings-save-status" role="status" aria-live="polite">
+          {saveStatus === "saving" && <span className="settings-save-pill is-saving">Saving…</span>}
+          {saveStatus === "saved" && (
+            <span className="settings-save-pill is-saved">
+              <CheckIcon />
+              <span>Saved</span>
+            </span>
+          )}
+          {saveStatus === "invalid" && (
+            <span className="settings-save-pill is-invalid">Fix highlighted fields to save</span>
+          )}
+          {saveStatus === "idle" && (
+            <span className="muted small">Changes apply and save automatically</span>
+          )}
+        </span>
+        <button type="button" className="btn btn-quiet settings-reset-trigger" disabled={saving} onClick={() => setConfirmReset(true)}>
+          Reset All
         </button>
-        {dirty && <span className="unsaved small">Unsaved changes</span>}
       </div>
 
     </form>

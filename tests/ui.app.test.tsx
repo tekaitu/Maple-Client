@@ -859,13 +859,20 @@ describe("Settings layout", () => {
     expect(screen.getByRole("checkbox", { name: /Reduce motion/ })).toBeTruthy();
   });
 
-  it("keeps unsaved edits when moving between sections", async () => {
+  it("persists changes immediately when moving between sections", async () => {
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ memoryMb: 2048 }),
+    });
     render(<App />);
     await goToSettings("Memory and RAM");
     fireEvent.click(await screen.findByRole("button", { name: "Use 2 GB" }));
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ memoryMb: 2048 })),
+    );
     fireEvent.click(screen.getByRole("tab", { name: "Game directory" }));
     expect(await screen.findByRole("textbox", { name: "Game directory" })).toBeTruthy();
-    expect(screen.getByText("Unsaved changes")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Memory and RAM" }));
     expect((screen.getByLabelText("Memory in MB") as HTMLInputElement).value).toBe("2048");
   });
@@ -905,15 +912,24 @@ describe("Settings layout", () => {
     expect(mocked.openGithub).not.toHaveBeenCalled();
   });
 
-  it("memory presets fill in the memory and mark unsaved changes", async () => {
+  it("memory presets fill in the memory and save immediately without a Save bar", async () => {
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ memoryMb: 2048 }),
+    });
     render(<App />);
     await goToSettings("Memory and RAM");
     await screen.findByLabelText("Memory slider");
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Use 2 GB" }));
     expect((screen.getByLabelText("Memory in MB") as HTMLInputElement).value).toBe("2048");
     expect(screen.getByRole("button", { name: "Use 2 GB" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Unsaved changes")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement).disabled).toBe(false);
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ memoryMb: 2048 })),
+    );
+    expect(await screen.findByText("Saved")).toBeTruthy();
   });
 });
 
@@ -992,7 +1008,7 @@ describe("Settings", () => {
     expect(memory.value).toBe("6144");
   });
 
-  it("saves changed values and confirms", async () => {
+  it("saves changed values immediately and confirms", async () => {
     mocked.saveSettings.mockResolvedValue({
       ok: true,
       errors: [],
@@ -1005,23 +1021,17 @@ describe("Settings", () => {
     expect(screen.queryByRole("button", { name: "Discard changes" })).toBeNull();
 
     fireEvent.change(memory, { target: { value: "6144" } });
-    const save = screen.getByRole("button", { name: "Save settings" }) as HTMLButtonElement;
-    expect(save.disabled).toBe(false);
-    expect(screen.getByRole("button", { name: "Discard changes" })).toBeTruthy();
-    fireEvent.click(save);
 
     await waitFor(() =>
       expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ memoryMb: 6144 })),
     );
-    expect(await screen.findByText("Settings saved.")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull());
+    expect(await screen.findByText("Saved")).toBeTruthy();
   });
 
   it("blocks invalid memory before calling the backend", async () => {
     render(<App />);
     await goToSettings("Memory and RAM");
     fireEvent.change(await screen.findByLabelText("Memory in MB"), { target: { value: "512" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Memory must be at least 1024 MB.")).toBeTruthy();
     expect(mocked.saveSettings).not.toHaveBeenCalled();
   });
@@ -1037,7 +1047,6 @@ describe("Settings", () => {
     fireEvent.change(await screen.findByLabelText("Java executable"), {
       target: { value: "Z:\\missing\\java.exe" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("No file found at Z:\\missing\\java.exe")).toBeTruthy();
   });
 
@@ -1046,28 +1055,37 @@ describe("Settings", () => {
     render(<App />);
     await goToSettings("Memory and RAM");
     fireEvent.change(await screen.findByLabelText("Memory in MB"), { target: { value: "2048" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText(/disk is read-only/)).toBeTruthy();
   });
 
-  it("discards unsaved edits", async () => {
+  it("does not save invalid intermediate edits and saves as soon as fixed", async () => {
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ memoryMb: 2048 }),
+    });
     render(<App />);
     await goToSettings("Memory and RAM");
     const memory = (await screen.findByLabelText("Memory in MB")) as HTMLInputElement;
+    fireEvent.change(memory, { target: { value: "512" } });
+    expect(await screen.findByText("Memory must be at least 1024 MB.")).toBeTruthy();
+    expect(mocked.saveSettings).not.toHaveBeenCalled();
     fireEvent.change(memory, { target: { value: "2048" } });
-    expect(memory.value).toBe("2048");
-    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(memory.value).toBe("4096");
+    await waitFor(() =>
+      expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ memoryMb: 2048 })),
+    );
   });
 
-  it("resets to defaults only after confirmation", async () => {
+  it("resets to defaults only after Reset All modal confirmation", async () => {
     mocked.resetSettings.mockResolvedValue(settingsState({ memoryMb: 4096 }));
     render(<App />);
     goTo("Settings");
-    fireEvent.click(await screen.findByRole("button", { name: "Reset to defaults" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset All" }));
     expect(mocked.resetSettings).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Yes, reset" }));
-    expect(await screen.findByText("Settings were reset to their defaults.")).toBeTruthy();
+    const modal = await screen.findByRole("dialog", { name: "Reset all settings?" });
+    expect(within(modal).getByText(/will not be deleted/i)).toBeTruthy();
+    fireEvent.click(within(modal).getByRole("button", { name: "Reset All" }));
+    expect(await screen.findByText("All settings were reset to their defaults.")).toBeTruthy();
     expect(mocked.resetSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -1966,16 +1984,17 @@ describe("Accounts page", () => {
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
   });
 
-  it("shows the username, UUID, ownership and skin, and links to the Character page", async () => {
+  it("shows the username and skin without technical UUID clutter, and links to the Character page", async () => {
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
     render(<App />);
     await settled();
     await goToAccounts();
     expect((await screen.findAllByText("Steve")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("01234567-89ab-cdef-0123-456789abcdef").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Minecraft: Java Edition owned").length).toBeGreaterThan(0);
-    expect(screen.getByText("MINECRAFT: JAVA EDITION")).toBeTruthy();
+    expect(screen.queryByText("01234567-89ab-cdef-0123-456789abcdef")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Copy Minecraft UUID/i })).toBeNull();
+    expect(screen.queryByText("Ownership")).toBeNull();
+    expect(screen.queryByText("Skin model")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Change skin" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Skins" })).toBeTruthy();
   });
@@ -2459,7 +2478,7 @@ describe("Settings sections in 0.3.1", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeTruthy();
   });
 
-  it("saves the game window size and extra JVM options with the other settings", async () => {
+  it("saves the game window size and extra JVM options immediately on change", async () => {
     mocked.saveSettings.mockResolvedValue({
       ok: true,
       errors: [],
@@ -2471,7 +2490,6 @@ describe("Settings sections in 0.3.1", () => {
     fireEvent.change(screen.getByLabelText("Window height"), { target: { value: "1080" } });
     fireEvent.click(screen.getByRole("tab", { name: "Performance" }));
     fireEvent.change(await screen.findByLabelText("Extra JVM options"), { target: { value: "-XX:+UseG1GC" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() =>
       expect(mocked.saveSettings).toHaveBeenCalledWith(
         expect.objectContaining({ windowWidth: 1920, windowHeight: 1080, jvmArgs: "-XX:+UseG1GC" }),
@@ -2483,7 +2501,6 @@ describe("Settings sections in 0.3.1", () => {
     render(<App />);
     await goToSettings("Launch settings");
     fireEvent.change(await screen.findByLabelText("Window width"), { target: { value: "320" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText(/Window width must be between/)).toBeTruthy();
     expect(mocked.saveSettings).not.toHaveBeenCalled();
   });
@@ -2499,20 +2516,16 @@ describe("Settings sections in 0.3.1", () => {
 });
 
 describe("Download notifications", () => {
-  it("confirms a finished download with a toast and in the bell", async () => {
+  it("suppresses routine 'Game files are ready' alerts and notifies on critical download errors", async () => {
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
-    mocked.installGame.mockImplementation(async () => {
-      mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
-      return { status: "installed", message: null, loader: "0.17.0" };
-    });
-    mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: null });
+    mocked.installGame.mockRejectedValueOnce(new Error("Network error"));
     render(<App />);
     await loaded();
     await screen.findAllByText("Steve");
     fireEvent.click(await screen.findByRole("button", { name: "Set up & play" }));
-    expect(await screen.findByText("Game files are ready")).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Dismiss notification: Game files are ready" })).toBeTruthy();
+    expect((await screen.findAllByText("Game files could not be downloaded")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Game files are ready")).toBeNull();
   });
 });
 
