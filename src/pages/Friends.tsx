@@ -1331,6 +1331,7 @@ export function FriendsPage({
                 value={privacyDraft.friendRequestsPolicy}
                 options={[
                   { value: "everyone", label: "Everyone" },
+                  { value: "friends_of_friends", label: "Friends of friends" },
                   { value: "nobody", label: "Nobody" },
                 ]}
                 onChange={(next) => {
@@ -1350,6 +1351,7 @@ export function FriendsPage({
                 ariaLabel="Who can see your online and server presence"
                 value={privacyDraft.presencePolicy}
                 options={[
+                  { value: "everyone", label: "Everyone" },
                   { value: "friends", label: "Friends only" },
                   { value: "nobody", label: "Hidden (appear offline)" },
                 ]}
@@ -1588,6 +1590,7 @@ export function FriendsPage({
                   { value: "spam", label: "Spam" },
                   { value: "scam", label: "Scam or phishing" },
                   { value: "impersonation", label: "Impersonation" },
+                  { value: "inappropriate_content", label: "Inappropriate content" },
                   { value: "other", label: "Other" },
                 ]}
                 onChange={(next) => setReportCategory(next as SocialReportCategory)}

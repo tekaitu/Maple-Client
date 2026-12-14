@@ -381,6 +381,58 @@ class MapleBridgeClientTest {
         assertTrue(SocialData.friends().isEmpty());
     }
 
+    @Test
+    void partnerRoleAndOpaquePrimaryRoleSlugDoNotLeakIntoEquippedBadgeOrGetOverriddenByMaplePlus() throws Exception {
+        String bridgeSecret = "test-bridge-secret-role";
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> sendJson(exchange, 200, "{"
+            + "\"signedIn\":true,"
+            + "\"accountId\":\"acct-partner\","
+            + "\"username\":\"PartnerSelf\","
+            + "\"minecraftUuid\":\"" + SELF_ID + "\","
+            + "\"verifiedPlayer\":true,"
+            + "\"maplePlus\":true,"
+            + "\"role\":\"partner\","
+            + "\"badges\":[],"
+            + "\"cosmetics\":[],"
+            + "\"verifiedUuids\":[\"" + SELF_ID + "\"]"
+            + "}"));
+        server.createContext("/v1/verified-players", exchange -> sendJson(exchange, 200, "{"
+            + "\"verifiedUuids\":[\"" + BUDDY_A + "\"],"
+            + "\"players\":{"
+            + "\"aaaaaaaa000011112222333344445555\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"username\":\"BuddyMod\",\"mapleVerified\":true,\"maplePlusActive\":true,\"primaryRole\":{\"id\":\"opaque_role_42\",\"slug\":\"moderation\"},\"badges\":[],\"equippedCosmetics\":[]}"
+            + "}}"));
+        server.createContext("/v1/social/friends", exchange -> sendJson(exchange, 200, "{"
+            + "\"friends\":[{\"friendshipId\":\"fr_opaque\",\"sinceIso\":\"2026-12-13T10:00:00Z\","
+            + "\"player\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"username\":\"BuddyMod\",\"mapleVerified\":true,\"primaryRole\":{\"id\":\"opaque_role_42\",\"slug\":\"moderation\"},\"maplePlusActive\":true},"
+            + "\"presence\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"status\":\"online\",\"clientSurface\":\"mod\",\"hidden\":false}}],"
+            + "\"count\":1}"));
+        server.createContext("/v1/social/friends/requests", exchange ->
+            sendJson(exchange, 200, "{\"incoming\":[],\"outgoing\":[]}"));
+        server.createContext("/v1/social/blocks", exchange ->
+            sendJson(exchange, 200, "{\"blocks\":[],\"count\":0}"));
+        server.createContext("/v1/social/conversations", exchange ->
+            sendJson(exchange, 200, "{\"conversations\":[]}"));
+        server.createContext("/v1/social/privacy", exchange ->
+            sendJson(exchange, 200, "{\"settings\":{\"minecraftUuid\":\"0123456789abcdef0123456789abcdef\",\"friendRequestsPolicy\":\"everyone\",\"presencePolicy\":\"friends\",\"dmPolicy\":\"friends\"}}"));
+        server.createContext("/v1/social/presence/heartbeat", exchange ->
+            sendJson(exchange, 200, "{\"ok\":true}"));
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), bridgeSecret);
+        awaitCondition(3000, () -> MapleBridgeClient.currentSession().signedIn());
+
+        // +Maple must NOT override Partner primary role, and partner role must NOT leak into equippedBadge.
+        assertEquals(dev.mapleclient.core.identity.MapleRank.PARTNER, MaplePlatformState.rankForLocal());
+        assertNull(MaplePlatformState.equippedBadgeFor(SELF_ID));
+
+        MapleIdentity.isVerified(BUDDY_A);
+        awaitCondition(3000, () -> MapleIdentity.isVerified(BUDDY_A) && !MapleSocialClient.friends().isEmpty());
+        assertEquals(dev.mapleclient.core.identity.MapleRank.MODERATION, MaplePlatformState.rankFor(BUDDY_A));
+        assertNull(MaplePlatformState.equippedBadgeFor(BUDDY_A));
+        assertEquals(dev.mapleclient.core.identity.MapleRank.MODERATION, MapleSocialClient.friends().get(0).player().rank());
+    }
+
     private static String sha256Hex(byte[] bytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
         StringBuilder sb = new StringBuilder(digest.length * 2);

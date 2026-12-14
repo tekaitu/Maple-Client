@@ -153,6 +153,36 @@ describe("Maple player identity presentation rules", () => {
     expect(staffOnly.iconColorHex).toBe("#ef4444");
     expect(staffOnly.equippedBadge).toBeNull();
     expect(sanitizeHexColor("not-a-color", "#e25303")).toBe("#e25303");
+
+    const partnerWithPlus = resolveMapleIdentityPresentation({
+      minecraftUuid: "cccccccccccccccccccccccccccccccc",
+      username: "PartnerUser",
+      skinUrl: null,
+      skinVariant: "classic",
+      mapleVerified: true,
+      rank: null,
+      primaryRole: {
+        id: "role_partner_id",
+        slug: "partner",
+        name: "Partner",
+        iconColorHex: "#7A00B6",
+        iconColorName: "purple",
+        displayOrder: 70,
+        isStaffRole: false,
+      },
+      mapleIcon: {
+        permanent: true,
+        unequippable: true,
+        colorHex: "#7A00B6",
+        colorName: "purple",
+        source: "primary_role",
+      },
+      maplePlusActive: true,
+      equippedBadgeId: null,
+      equippedBadge: null,
+    });
+    expect(partnerWithPlus.iconColorHex).toBe("#7A00B6");
+    expect(partnerWithPlus.equippedBadge).toBeNull();
   });
 });
 

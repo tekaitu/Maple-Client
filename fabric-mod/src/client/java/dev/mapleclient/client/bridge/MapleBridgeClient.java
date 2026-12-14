@@ -338,11 +338,12 @@ public final class MapleBridgeClient {
             List<String> approvedCdnHosts = parseStringList(root.get("approvedCdnHosts"));
             String syncedAtIso = strField(root, "syncedAtIso");
 
-            String rawRank = strField(root, "rank");
-            if (rawRank == null || rawRank.isBlank()) rawRank = role;
+            String rawRank = parseRoleString(root);
+            if (role == null || role.isBlank()) role = rawRank;
             List<MapleBadge> badges = parseBadgesFromObject(root, role);
+            List<MapleBadge> explicitBadges = parseBadgesFromObject(root, null);
             MapleRank rank = MaplePlatformState.deriveRank(rawRank, badges, maplePlus, signedIn);
-            MapleBadge equippedBadge = parseSingleBadgeField(root, badges);
+            MapleBadge equippedBadge = parseSingleBadgeField(root, explicitBadges, role);
 
             List<EquippedCosmetic> cosmetics = new ArrayList<>();
             List<MaplePlatformState.Cosmetic> coreCosmetics = new ArrayList<>();
@@ -439,7 +440,34 @@ public final class MapleBridgeClient {
         );
     }
 
-    private static MapleBadge parseSingleBadgeField(JsonObject root, List<MapleBadge> fallbackBadges) {
+    private static String parseRoleString(JsonObject obj) {
+        if (obj == null) return null;
+        String rank = strField(obj, "rank");
+        if (rank != null && !rank.isBlank()) return rank;
+        String role = strField(obj, "role");
+        if (role != null && !role.isBlank()) return role;
+        if (obj.has("primaryRole") && obj.get("primaryRole").isJsonObject()) {
+            JsonObject pr = obj.getAsJsonObject("primaryRole");
+            String slug = strField(pr, "slug");
+            String id = strField(pr, "id");
+            if (slug != null && !slug.isBlank()
+                && MapleRank.fromWire(slug, false, true) != MapleRank.REGULAR) {
+                return slug;
+            }
+            if (id != null && !id.isBlank()
+                && MapleRank.fromWire(id, false, true) != MapleRank.REGULAR) {
+                return id;
+            }
+            return (slug != null && !slug.isBlank()) ? slug : id;
+        }
+        return null;
+    }
+
+    private static MapleBadge parseSingleBadgeField(
+        JsonObject root,
+        List<MapleBadge> fallbackBadges,
+        String roleStr
+    ) {
         if (root.has("equippedBadge")) {
             JsonElement el = root.get("equippedBadge");
             if (el == null || el.isJsonNull()) {
@@ -467,6 +495,16 @@ public final class MapleBridgeClient {
                 }
                 return null;
             }
+        }
+        MapleBadge roleBadge = MapleBadge.fromId(roleStr);
+        if (fallbackBadges != null && roleBadge != null) {
+            List<MapleBadge> filtered = new ArrayList<>();
+            for (MapleBadge candidate : fallbackBadges) {
+                if (candidate != null && !candidate.id().equalsIgnoreCase(roleBadge.id())) {
+                    filtered.add(candidate);
+                }
+            }
+            return MaplePlatformState.deriveFirstPostNameBadge(filtered);
         }
         return MaplePlatformState.deriveFirstPostNameBadge(fallbackBadges);
     }
@@ -623,9 +661,11 @@ public final class MapleBridgeClient {
                         String pName = strField(pObj, "username");
                         boolean pPlus = boolField(pObj, "maplePlusActive");
                         String pPlan = strField(pObj, "maplePlusPlanId");
-                        List<MapleBadge> pBadges = parseBadgesFromObject(pObj, null);
-                        MapleRank pRank = MaplePlatformState.deriveRank(strField(pObj, "rank"), pBadges, pPlus, true);
-                        MapleBadge pEquippedBadge = parseSingleBadgeField(pObj, pBadges);
+                        String rawRemoteRank = parseRoleString(pObj);
+                        List<MapleBadge> pBadges = parseBadgesFromObject(pObj, rawRemoteRank);
+                        List<MapleBadge> pExplicitBadges = parseBadgesFromObject(pObj, null);
+                        MapleRank pRank = MaplePlatformState.deriveRank(rawRemoteRank, pBadges, pPlus, true);
+                        MapleBadge pEquippedBadge = parseSingleBadgeField(pObj, pExplicitBadges, rawRemoteRank);
                         List<MaplePlatformState.Cosmetic> pCosmetics = new ArrayList<>();
                         if (pObj.has("equippedCosmetics") && pObj.get("equippedCosmetics").isJsonArray()) {
                             parseCosmetics(pObj.getAsJsonArray("equippedCosmetics"), null, pCosmetics);

@@ -132,6 +132,12 @@ describe("maplePlatform domain logic", () => {
       variantClass: "badge-color-orange",
       tone: "info",
     });
+    expect(normalizeMapleBadge("head")).toMatchObject({ id: "head", label: "Head", colorHex: "#E3DF74" });
+    expect(normalizeMapleBadge("development")).toMatchObject({ id: "development", label: "Development", colorHex: "#617AEB", tone: "role-blue" });
+    expect(normalizeMapleBadge("moderation")).toMatchObject({ id: "moderation", label: "Moderation", colorHex: "#73E6CF" });
+    expect(normalizeMapleBadge("production")).toMatchObject({ id: "production", label: "Production", colorHex: "#5EF072", tone: "role-green" });
+    expect(normalizeMapleBadge("partner")).toMatchObject({ id: "partner", label: "Partner", colorHex: "#7A00B6", tone: "partner" });
+    expect(normalizeMapleBadge("booster")).toMatchObject({ id: "booster", label: "Booster", colorHex: "#FF74DC" });
     expect(normalizeMapleBadge("fake_admin")).toBeNull();
 
     const list = normalizeMapleBadges("admin", ["developer", "maple_team", "creator_partner", "unknown_flag"], true);
@@ -148,6 +154,7 @@ describe("maplePlatform domain logic", () => {
       [
         { id: "creator_partner", name: "Creator Partner", category: "partner", colorHex: "#A855F7", colorToken: "purple", priority: 60, equipped: true },
         { id: "founder", label: "Founder", category: "earned", colorHex: "#F59E0B", colorToken: "amber", priority: 5, equipped: true, expiresAtIso: "2099-01-01T00:00:00Z" },
+        { id: "spring_event", label: "Spring Event", category: "event", colorHex: "#22C55E", colorToken: "green", priority: 12, equipped: true },
         { id: "hidden_badge", label: "Hidden", category: "earned", colorHex: "#22C55E", colorToken: "green", priority: 1, equipped: false },
         { id: "expired_badge", label: "Expired", category: "purchasable", colorHex: "#3B82F6", colorToken: "blue", priority: 2, equipped: true, expiresAtIso: "2020-01-01T00:00:00Z" },
         { id: "spoofed_role", label: "Fake Staff", category: "role", colorHex: "#EF4444", colorToken: "red", priority: 1, equipped: true },
@@ -155,9 +162,9 @@ describe("maplePlatform domain logic", () => {
       now,
     );
 
-    expect(badges.map((b) => b.id)).toEqual(["founder", "creator_partner"]);
+    expect(badges.map((b) => b.id)).toEqual(["founder", "spring_event", "creator_partner"]);
     expect(badges[0]).toMatchObject({ id: "founder", variantClass: "badge-color-amber" });
-    expect(badges[1]).toMatchObject({ id: "creator_partner", variantClass: "badge-color-purple" });
+    expect(badges[2]).toMatchObject({ id: "creator_partner", variantClass: "badge-color-purple" });
   });
 
   it("enforces Maple+ expiration fail-closed", () => {

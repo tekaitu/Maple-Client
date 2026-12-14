@@ -2803,7 +2803,7 @@ async fn ensure_mod_token_and_push(app: &AppHandle) {
         let base = maple_auth::api_base();
         let _ = tauri::async_runtime::spawn_blocking(move || {
             let state = app_clone.state::<maple_auth::MapleAuthState>();
-            let store = maple_auth::MapleKeyringStore;
+            let store = maple_store_for_app(&app_clone);
             maple_auth::ensure_mod_token(&state, &base, &store)
         })
         .await;
@@ -3040,7 +3040,12 @@ async fn maple_pkce_sign_in(
         )?;
         if let Some(ref uuid) = sess.snapshot.minecraft_uuid {
             if let Some(ref rt) = sess.refresh_token {
-                let _ = maple_auth::MapleKeyringStore::for_account(Some(uuid)).save(rt);
+                if maple_auth::MapleKeyringStore::for_account(Some(uuid))
+                    .save(rt)
+                    .is_ok()
+                {
+                    let _ = store.clear();
+                }
             }
         }
         Ok::<_, String>(sess)
@@ -3099,7 +3104,12 @@ async fn maple_sign_in(
         )?;
         if let Some(ref uuid) = sess.snapshot.minecraft_uuid {
             if let Some(ref rt) = sess.refresh_token {
-                let _ = maple_auth::MapleKeyringStore::for_account(Some(uuid)).save(rt);
+                if maple_auth::MapleKeyringStore::for_account(Some(uuid))
+                    .save(rt)
+                    .is_ok()
+                {
+                    let _ = store.clear();
+                }
             }
         }
         Ok::<_, String>(sess)

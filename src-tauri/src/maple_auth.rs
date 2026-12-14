@@ -1044,6 +1044,10 @@ pub struct ModIdentityPayload {
     #[serde(default)]
     pub role: Option<String>,
     #[serde(default)]
+    pub equipped_badge_id: Option<String>,
+    #[serde(default)]
+    pub equipped_badge: Option<MapleBadgeInfo>,
+    #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub verified_uuids: Vec<String>,
@@ -1067,6 +1071,12 @@ pub struct ModVerifiedPlayerInfo {
     pub maple_plus_active: bool,
     #[serde(default)]
     pub maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub equipped_badge_id: Option<String>,
+    #[serde(default)]
+    pub equipped_badge: Option<MapleBadgeInfo>,
     #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
     #[serde(default)]
@@ -1195,7 +1205,7 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             equipped: true,
             expires_at_iso: None,
         }),
-        "admin" | "administrator" => Some(MapleBadgeInfo {
+        "admin" | "administrator" | "administration" => Some(MapleBadgeInfo {
             id: "admin".to_string(),
             label: "Admin".to_string(),
             category: "staff".to_string(),
@@ -1204,6 +1214,19 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_token: "red".to_string(),
             icon_key: "shield".to_string(),
             priority: 30,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "head" => Some(MapleBadgeInfo {
+            id: "head".to_string(),
+            label: "Head".to_string(),
+            category: "role".to_string(),
+            color: "yellow".to_string(),
+            color_hex: "#E3DF74".to_string(),
+            color_token: "yellow".to_string(),
+            icon_key: "crown".to_string(),
+            priority: 35,
             source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
@@ -1217,6 +1240,45 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             color_token: "blue".to_string(),
             icon_key: "code".to_string(),
             priority: 40,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "development" | "developement" => Some(MapleBadgeInfo {
+            id: "development".to_string(),
+            label: "Development".to_string(),
+            category: "role".to_string(),
+            color: "blue".to_string(),
+            color_hex: "#617AEB".to_string(),
+            color_token: "blue".to_string(),
+            icon_key: "code".to_string(),
+            priority: 42,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "moderation" | "mod" => Some(MapleBadgeInfo {
+            id: "moderation".to_string(),
+            label: "Moderation".to_string(),
+            category: "role".to_string(),
+            color: "cyan".to_string(),
+            color_hex: "#73E6CF".to_string(),
+            color_token: "cyan".to_string(),
+            icon_key: "shield".to_string(),
+            priority: 45,
+            source: Some("system_role".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "production" => Some(MapleBadgeInfo {
+            id: "production".to_string(),
+            label: "Production".to_string(),
+            category: "role".to_string(),
+            color: "green".to_string(),
+            color_hex: "#5EF072".to_string(),
+            color_token: "green".to_string(),
+            icon_key: "leaf".to_string(),
+            priority: 48,
             source: Some("system_role".to_string()),
             equipped: true,
             expires_at_iso: None,
@@ -1247,6 +1309,19 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             equipped: true,
             expires_at_iso: None,
         }),
+        "partner" => Some(MapleBadgeInfo {
+            id: "partner".to_string(),
+            label: "Partner".to_string(),
+            category: "partner".to_string(),
+            color: "purple".to_string(),
+            color_hex: "#7A00B6".to_string(),
+            color_token: "purple".to_string(),
+            icon_key: "leaf".to_string(),
+            priority: 65,
+            source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
         "server_partner" => Some(MapleBadgeInfo {
             id: "server_partner".to_string(),
             label: "Server Partner".to_string(),
@@ -1257,6 +1332,19 @@ fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
             icon_key: "server".to_string(),
             priority: 70,
             source: Some("admin_grant".to_string()),
+            equipped: true,
+            expires_at_iso: None,
+        }),
+        "booster" => Some(MapleBadgeInfo {
+            id: "booster".to_string(),
+            label: "Booster".to_string(),
+            category: "earned".to_string(),
+            color: "pink".to_string(),
+            color_hex: "#FF74DC".to_string(),
+            color_token: "pink".to_string(),
+            icon_key: "sparkles".to_string(),
+            priority: 75,
+            source: Some("discord_boost".to_string()),
             equipped: true,
             expires_at_iso: None,
         }),
@@ -1332,7 +1420,15 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
             let clean_cat = category.unwrap_or_default().trim().to_ascii_lowercase();
             let allowed_cat = matches!(
                 clean_cat.as_str(),
-                "staff" | "partner" | "subscription" | "purchasable" | "earned"
+                "partner"
+                    | "subscription"
+                    | "purchasable"
+                    | "earned"
+                    | "badge"
+                    | "event"
+                    | "special"
+                    | "creator"
+                    | "community"
             );
             if clean_id.is_empty() || !allowed_cat {
                 return None;
@@ -1428,10 +1524,33 @@ pub fn build_mod_payload_at(
         } else {
             Vec::new()
         };
-        let normalized_role = badges
-            .iter()
-            .find(|b| b.category == "staff" || b.category == "role")
-            .map(|b| b.id.clone());
+        let normalized_role = snap
+            .role
+            .as_deref()
+            .and_then(canonical_badge_entry)
+            .map(|b| b.id)
+            .or_else(|| {
+                badges
+                    .iter()
+                    .find(|b| b.category == "staff" || b.category == "role")
+                    .map(|b| b.id.clone())
+            });
+        let equipped_badge = if snap.signed_in {
+            badges
+                .iter()
+                .find(|b| {
+                    b.equipped
+                        && Some(b.id.as_str()) != normalized_role.as_deref()
+                        && !matches!(
+                            b.category.as_str(),
+                            "role" | "staff" | "subscription"
+                        )
+                })
+                .cloned()
+        } else {
+            None
+        };
+        let equipped_badge_id = equipped_badge.as_ref().map(|b| b.id.clone());
         return ModIdentityPayload {
             signed_in: snap.signed_in,
             account_id: snap.account_id.clone(),
@@ -1452,6 +1571,8 @@ pub fn build_mod_payload_at(
                 "none".to_string()
             },
             role: normalized_role,
+            equipped_badge_id,
+            equipped_badge,
             badges,
             cosmetics: if snap.signed_in {
                 snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect()
@@ -1476,6 +1597,8 @@ pub fn build_mod_payload_at(
         maple_plus_expires_at: None,
         badge: "none".to_string(),
         role: None,
+        equipped_badge_id: None,
+        equipped_badge: None,
         badges: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
@@ -1864,6 +1987,15 @@ struct WireModBootstrapResponse {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct WirePrimaryRoleRef {
+    #[serde(default)]
+    slug: Option<String>,
+    #[serde(default)]
+    id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct WireVerifiedPlayerInfo {
     minecraft_uuid: String,
     #[serde(default)]
@@ -1874,6 +2006,16 @@ struct WireVerifiedPlayerInfo {
     maple_plus_active: bool,
     #[serde(default)]
     maple_plus_plan_id: Option<String>,
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    rank: Option<String>,
+    #[serde(default)]
+    primary_role: Option<WirePrimaryRoleRef>,
+    #[serde(default)]
+    equipped_badge_id: Option<String>,
+    #[serde(default)]
+    equipped_badge: Option<WireBadge>,
     #[serde(default)]
     badges: Vec<WireBadge>,
     #[serde(default)]
@@ -2481,23 +2623,11 @@ fn refresh_if_needed_single_flight(
             )
         })?;
 
-    let prev_mod_token = current.mod_token.clone();
-    let prev_mod_exp = current.mod_token_expires_at_epoch;
-    let mod_was_active = prev_mod_token
-        .as_deref()
-        .map(|t| !t.trim().is_empty())
-        .unwrap_or(false)
-        && prev_mod_exp
-            .map(|exp| exp > now_unix_secs())
-            .unwrap_or(false);
-
     match refresh_session_with_token_err(base, &refresh_token, store) {
-        Ok(mut refreshed) => {
-            // Normal launcher token rotation must NOT invalidate an active Mod token (`mod:read`).
-            if refreshed.mod_token.is_none() && mod_was_active {
-                refreshed.mod_token = prev_mod_token;
-                refreshed.mod_token_expires_at_epoch = prev_mod_exp;
-            }
+        Ok(refreshed) => {
+            // Rotating the parent `mpl_la_*` session invalidates derived `mpl_md_*` Mod tokens
+            // server-side; never carry over a stale pre-rotation mod token unless the refresh
+            // payload explicitly returned a fresh one.
             state.set_session(refreshed.clone());
             Ok(refreshed)
         }
@@ -3093,11 +3223,55 @@ pub fn lookup_verified_players_err(
     let mut players = HashMap::new();
     for (k, v) in parsed.players {
         let norm_key = k.replace('-', "").trim().to_ascii_lowercase();
+        let resolved_role = v
+            .rank
+            .as_deref()
+            .or(v.role.as_deref())
+            .or_else(|| {
+                v.primary_role
+                    .as_ref()
+                    .and_then(|pr| pr.slug.as_deref().or(pr.id.as_deref()))
+            })
+            .and_then(canonical_badge_entry)
+            .map(|b| b.id);
         let badges: Vec<MapleBadgeInfo> = v
             .badges
             .into_iter()
             .filter_map(|b| normalize_wire_badge(b, now_secs))
             .collect();
+        let explicit_equipped_badge = v
+            .equipped_badge
+            .and_then(|b| normalize_wire_badge(b, now_secs))
+            .filter(|b| {
+                !matches!(
+                    b.category.as_str(),
+                    "role" | "staff" | "subscription"
+                )
+            })
+            .or_else(|| {
+                if let Some(ref wanted_id) = v.equipped_badge_id {
+                    let clean = wanted_id.trim();
+                    if clean.is_empty() {
+                        return None;
+                    }
+                    return badges
+                        .iter()
+                        .find(|b| {
+                            b.equipped
+                                && b.id.eq_ignore_ascii_case(clean)
+                                && !matches!(
+                                    b.category.as_str(),
+                                    "role" | "staff" | "subscription"
+                                )
+                        })
+                        .cloned();
+                }
+                None
+            });
+        let equipped_badge_id = explicit_equipped_badge
+            .as_ref()
+            .map(|b| b.id.clone())
+            .or_else(|| v.equipped_badge_id.filter(|s| !s.trim().is_empty()));
         let equipped_cosmetics = normalize_cosmetic_items(v.equipped_cosmetics)
             .into_iter()
             .map(|mut c| {
@@ -3113,6 +3287,9 @@ pub fn lookup_verified_players_err(
                 maple_verified: v.maple_verified,
                 maple_plus_active: v.maple_plus_active,
                 maple_plus_plan_id: v.maple_plus_plan_id,
+                role: resolved_role,
+                equipped_badge_id,
+                equipped_badge: explicit_equipped_badge,
                 badges,
                 equipped_cosmetics,
             },
@@ -3930,7 +4107,7 @@ mod tests {
     }
 
     #[test]
-    fn normal_launcher_refresh_preserves_active_mod_token() {
+    fn parent_launcher_refresh_clears_stale_derived_mod_token_unless_reissued() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let base = format!("http://127.0.0.1:{port}");
@@ -3960,7 +4137,7 @@ mod tests {
         state.set_session(MapleSession {
             access_token: "mpl_la_expired".to_string(),
             refresh_token: Some("mpl_lr_old".to_string()),
-            mod_token: Some("mpl_md_still_valid".to_string()),
+            mod_token: Some("mpl_md_invalidated_by_rotation".to_string()),
             mod_token_expires_at_epoch: Some(now + 600),
             expires_at_epoch: Some(now.saturating_sub(10)),
             refresh_expires_at_epoch: None,
@@ -3970,8 +4147,8 @@ mod tests {
         let _ = execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
         let updated = state.session.lock().unwrap().clone().unwrap();
         assert_eq!(updated.access_token, "mpl_la_rotated");
-        assert_eq!(updated.mod_token.as_deref(), Some("mpl_md_still_valid"));
-        assert_eq!(updated.mod_token_expires_at_epoch, Some(now + 600));
+        assert!(updated.mod_token.is_none());
+        assert!(updated.mod_token_expires_at_epoch.is_none());
         server.join().unwrap();
     }
 
@@ -4277,5 +4454,38 @@ mod tests {
         );
         assert_ne!(hyphenated.account_key(), other.account_key());
         assert_eq!(fallback.account_key(), "maple-refresh-token");
+    }
+
+    #[test]
+    fn expanded_roles_and_equipped_badge_separation_in_mod_payload() {
+        let badges = normalize_badges(
+            Some("partner"),
+            &[
+                "head".to_string(),
+                "development".to_string(),
+                "moderation".to_string(),
+                "production".to_string(),
+                "booster".to_string(),
+            ],
+        );
+        assert_eq!(badges.len(), 6);
+        let mut snap = sample_snapshot();
+        snap.role = Some("partner".to_string());
+        snap.badges = vec!["partner".to_string()];
+        snap.badge_details = normalize_badges(Some("partner"), &[]);
+
+        let session = MapleSession {
+            access_token: "mpl_la_secret".to_string(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            refresh_expires_at_epoch: None,
+            snapshot: snap,
+        };
+        let payload = build_mod_payload_at(Some(&session), None, 1_700_000_000);
+        assert_eq!(payload.role.as_deref(), Some("partner"));
+        assert!(payload.equipped_badge.is_none());
+        assert!(payload.equipped_badge_id.is_none());
     }
 }

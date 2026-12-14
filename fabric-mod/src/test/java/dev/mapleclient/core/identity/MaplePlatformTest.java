@@ -259,6 +259,12 @@ class MaplePlatformTest {
         assertEquals(MapleRank.HEAD, MapleRank.fromWire("head", false, true));
         assertTrue(MapleRank.HEAD.isStaff());
 
+        // +Maple gold never overrides non-player primary roles.
+        assertEquals(MapleRank.PARTNER, MapleRank.fromWire("partner", true, true));
+        assertEquals(MapleRank.CREATOR, MapleRank.fromWire("creator", true, true));
+        assertEquals(MapleRank.BOOSTER, MapleRank.fromWire("booster", true, true));
+        assertEquals(MapleRank.ADMIN, MapleRank.fromWire("admin", true, true));
+
         // +Maple is strictly Tebex-only and must never grant staff privileges or be claimed via rawRole.
         MapleRank plus = MapleRank.fromWire("maple_plus", true, true);
         assertEquals(MapleRank.MAPLE_PLUS, plus);

@@ -5,8 +5,27 @@ import type {
   MapleEntitlement,
 } from "../api/types";
 
-export type MapleRoleColor = "red" | "blue" | "green" | "purple" | "partner" | "orange";
-export type MapleBadgeCategory = "role" | "partner" | "subscription" | "purchasable" | "earned";
+export type MapleRoleColor =
+  | "red"
+  | "blue"
+  | "green"
+  | "purple"
+  | "partner"
+  | "orange"
+  | "yellow"
+  | "cyan"
+  | "pink";
+export type MapleBadgeCategory =
+  | "role"
+  | "partner"
+  | "subscription"
+  | "purchasable"
+  | "earned"
+  | "badge"
+  | "event"
+  | "special"
+  | "creator"
+  | "community";
 export type MapleBadgeTone = "role-red" | "role-blue" | "role-green" | "partner" | "info";
 
 export interface MaplePlatformBadge {
@@ -62,6 +81,26 @@ const ROLE_ALLOWLIST: Record<string, MaplePlatformBadge> = {
     tone: "role-red",
     priority: 30,
   },
+  administration: {
+    id: "admin",
+    label: "Admin",
+    category: "role",
+    color: "red",
+    colorHex: "#EF4444",
+    colorToken: "red",
+    tone: "role-red",
+    priority: 30,
+  },
+  head: {
+    id: "head",
+    label: "Head",
+    category: "role",
+    color: "yellow",
+    colorHex: "#E3DF74",
+    colorToken: "yellow",
+    tone: "info",
+    priority: 35,
+  },
   developer: {
     id: "developer",
     label: "Developer",
@@ -81,6 +120,66 @@ const ROLE_ALLOWLIST: Record<string, MaplePlatformBadge> = {
     colorToken: "blue",
     tone: "role-blue",
     priority: 40,
+  },
+  development: {
+    id: "development",
+    label: "Development",
+    category: "role",
+    color: "blue",
+    colorHex: "#617AEB",
+    colorToken: "blue",
+    tone: "role-blue",
+    priority: 42,
+  },
+  developement: {
+    id: "development",
+    label: "Development",
+    category: "role",
+    color: "blue",
+    colorHex: "#617AEB",
+    colorToken: "blue",
+    tone: "role-blue",
+    priority: 42,
+  },
+  moderation: {
+    id: "moderation",
+    label: "Moderation",
+    category: "role",
+    color: "cyan",
+    colorHex: "#73E6CF",
+    colorToken: "cyan",
+    tone: "info",
+    priority: 45,
+  },
+  moderator: {
+    id: "moderation",
+    label: "Moderation",
+    category: "role",
+    color: "cyan",
+    colorHex: "#73E6CF",
+    colorToken: "cyan",
+    tone: "info",
+    priority: 45,
+  },
+  mod: {
+    id: "moderation",
+    label: "Moderation",
+    category: "role",
+    color: "cyan",
+    colorHex: "#73E6CF",
+    colorToken: "cyan",
+    tone: "info",
+    priority: 45,
+  },
+  production: {
+    id: "production",
+    label: "Production",
+    category: "role",
+    color: "green",
+    colorHex: "#5EF072",
+    colorToken: "green",
+    tone: "role-green",
+    priority: 48,
   },
   maple_team: {
     id: "maple_team",
@@ -134,6 +233,17 @@ const ROLE_ALLOWLIST: Record<string, MaplePlatformBadge> = {
     variantClass: "badge-color-purple",
     priority: 60,
   },
+  partner: {
+    id: "partner",
+    label: "Partner",
+    category: "partner",
+    color: "partner",
+    colorHex: "#7A00B6",
+    colorToken: "purple",
+    tone: "partner",
+    variantClass: "badge-color-purple",
+    priority: 65,
+  },
   server_partner: {
     id: "server_partner",
     label: "Server Partner",
@@ -144,6 +254,16 @@ const ROLE_ALLOWLIST: Record<string, MaplePlatformBadge> = {
     tone: "partner",
     variantClass: "badge-color-amber",
     priority: 70,
+  },
+  booster: {
+    id: "booster",
+    label: "Booster",
+    category: "earned",
+    color: "pink",
+    colorHex: "#FF74DC",
+    colorToken: "pink",
+    tone: "info",
+    priority: 75,
   },
   maple_plus: {
     id: "maple_plus",
@@ -170,6 +290,17 @@ function toneFromToken(token: string): { tone: MapleBadgeTone; color: MapleRoleC
       return { tone: "partner", color: "purple", variantClass: "badge-color-purple" };
     case "amber":
       return { tone: "partner", color: "partner", variantClass: "badge-color-amber" };
+    case "yellow":
+    case "gold":
+      return { tone: "info", color: "yellow" };
+    case "cyan":
+    case "aqua":
+    case "teal":
+      return { tone: "info", color: "cyan" };
+    case "pink":
+    case "rose":
+    case "magenta":
+      return { tone: "info", color: "pink" };
     default:
       return { tone: "info", color: "orange", variantClass: "badge-color-orange" };
   }
@@ -211,7 +342,17 @@ export function normalizeMapleBadge(
   }
 
   const rawCategory = raw.category?.trim().toLowerCase();
-  if (rawCategory !== "purchasable" && rawCategory !== "earned" && rawCategory !== "subscription") {
+  if (
+    rawCategory !== "purchasable" &&
+    rawCategory !== "earned" &&
+    rawCategory !== "subscription" &&
+    rawCategory !== "badge" &&
+    rawCategory !== "event" &&
+    rawCategory !== "special" &&
+    rawCategory !== "creator" &&
+    rawCategory !== "community" &&
+    rawCategory !== "partner"
+  ) {
     return null;
   }
   const token = raw.colorToken?.trim() || raw.color?.trim() || "orange";

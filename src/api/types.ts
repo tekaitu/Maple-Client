@@ -831,10 +831,16 @@ export interface InstallerOutcome {
 
 export type SocialPresenceStatus = "online" | "away" | "offline";
 export type SocialClientSurface = "launcher" | "mod" | "web";
-export type FriendRequestsPolicy = "everyone" | "nobody";
-export type PresencePolicy = "friends" | "nobody";
+export type FriendRequestsPolicy = "everyone" | "friends_of_friends" | "nobody";
+export type PresencePolicy = "everyone" | "friends" | "nobody";
 export type DmPolicy = "friends" | "everyone" | "nobody";
-export type SocialReportCategory = "harassment" | "spam" | "scam" | "impersonation" | "other";
+export type SocialReportCategory =
+  | "harassment"
+  | "spam"
+  | "scam"
+  | "impersonation"
+  | "inappropriate_content"
+  | "other";
 
 export interface SocialPlayerBadge {
   id: string;

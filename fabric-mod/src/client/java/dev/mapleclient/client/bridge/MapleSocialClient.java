@@ -1316,10 +1316,24 @@ public final class MapleSocialClient {
         boolean plus = boolField(obj, "maplePlusActive");
         String roleId = null;
         if (obj.has("primaryRole") && obj.get("primaryRole").isJsonObject()) {
-            roleId = strField(obj.getAsJsonObject("primaryRole"), "id");
+            JsonObject pr = obj.getAsJsonObject("primaryRole");
+            String slug = strField(pr, "slug");
+            String id = strField(pr, "id");
+            if (slug != null && !slug.isBlank()
+                && MapleRank.fromWire(slug, false, true) != MapleRank.REGULAR) {
+                roleId = slug;
+            } else if (id != null && !id.isBlank()
+                && MapleRank.fromWire(id, false, true) != MapleRank.REGULAR) {
+                roleId = id;
+            } else {
+                roleId = (slug != null && !slug.isBlank()) ? slug : id;
+            }
         }
         if (roleId == null || roleId.isBlank()) {
             roleId = strField(obj, "rank");
+        }
+        if (roleId == null || roleId.isBlank()) {
+            roleId = strField(obj, "role");
         }
         MapleRank rank = MapleRank.fromWire(roleId, plus, true);
         MapleBadge badge = null;
