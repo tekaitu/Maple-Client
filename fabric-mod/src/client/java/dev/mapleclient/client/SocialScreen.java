@@ -1,5 +1,6 @@
 package dev.mapleclient.client;
 
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.bridge.MapleSocialClient.BlockItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
@@ -12,29 +13,50 @@ import dev.mapleclient.client.bridge.MapleSocialClient.Presence;
 import dev.mapleclient.client.bridge.MapleSocialClient.PrivacySettings;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.Look;
+import dev.mapleclient.client.ui.MapleAvatar;
+import dev.mapleclient.client.ui.MapleBadgePill;
 import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MapleContextMenu;
+import dev.mapleclient.client.ui.MapleNotificationIndicator;
+import dev.mapleclient.client.ui.MapleNotificationTray;
+import dev.mapleclient.client.ui.MaplePanel;
+import dev.mapleclient.client.ui.MaplePlayerRow;
 import dev.mapleclient.client.ui.MapleScreen;
+import dev.mapleclient.client.ui.MapleTab;
+import dev.mapleclient.client.ui.MapleTextField;
+import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.TopNavBar;
+import dev.mapleclient.core.identity.MapleBadge;
+import dev.mapleclient.core.identity.MaplePlatformState;
+import dev.mapleclient.core.identity.MapleRank;
+import dev.mapleclient.core.input.Keys;
+import dev.mapleclient.core.layout.MenuLayout;
+import dev.mapleclient.core.layout.SocialLayout;
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.social.FriendEntry;
 import dev.mapleclient.core.social.SocialData;
 import dev.mapleclient.core.theme.MapleTheme;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
- * Interactive Friends, Presence, 1-to-1 Private DMs, Privacy &amp; Reporting screen.
- * Driven exclusively by {@link MapleSocialClient} over the authenticated Maple Launcher bridge
- * ({@code /v1/social/*}). Never invents offline mock data and fails closed on sign-out.
+ * Feather-inspired two-panel Social &amp; Conversations interface backed exclusively by {@link MapleSocialClient}
+ * ({@code /v1/social/*}). Renders a dedicated Friends &amp; Identity panel alongside a floating 1-to-1 DM
+ * Conversations window, anchored Notification Tray, and right-click context actions.
  */
 public final class SocialScreen extends MapleScreen {
     private enum SubTab { FRIENDS, CHATS, REQUESTS, FIND, BLOCKED, PRIVACY }
@@ -46,8 +68,10 @@ public final class SocialScreen extends MapleScreen {
     private static final class HitAction {
         final int x, y, w, h;
         final Runnable action;
-        HitAction(int x, int y, int w, int h, Runnable action) {
-            this.x = x; this.y = y; this.w = w; this.h = h; this.action = action;
+        final Runnable rightAction;
+        HitAction(int x, int y, int w, int h, Runnable action, Runnable rightAction) {
+            this.x = x; this.y = y; this.w = w; this.h = h;
+            this.action = action; this.rightAction = rightAction;
         }
         boolean hit(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -57,6 +81,7 @@ public final class SocialScreen extends MapleScreen {
     private SubTab activeSubTab = SubTab.FRIENDS;
     private String selectedConversationId = null;
     private String searchQueryDraft = "";
+    private String filterDraft = "";
     private String chatDraft = "";
     private String reportReasonDraft = "";
     private int reportCategoryIndex = 0;
@@ -67,36 +92,51 @@ public final class SocialScreen extends MapleScreen {
     private String statusBanner = null;
     private boolean statusIsError = false;
 
-    private EditBox searchBox;
+    private EditBox filterBox;
     private EditBox chatBox;
     private EditBox reportReasonBox;
 
-    private int px, py, pw, ph;
-    private int leftX, leftY, leftW, leftH;
-    private int rightX, rightY, rightW, rightH;
-    private int chatFeedY, chatFeedH;
-    private boolean splitView;
+    private SocialLayout layout;
+    private MenuLayout.Rect bellRect;
+    private MenuLayout.Rect refreshRect;
+    private int feedTopY, feedHeight;
     private float listScroll = 0f;
     private float chatScrollBottomOffset = 0f;
+
+    private Supplier<PlayerSkin> localSkin;
+    private final MapleContextMenu contextMenu = new MapleContextMenu();
+    private final MapleNotificationTray notificationTray = new MapleNotificationTray(this::openConversationById);
 
     private long observedVersion = -1L;
     private long lastRenderedVersion = -1L;
     private boolean pendingRebuild = false;
     private final List<HitAction> hitActions = new ArrayList<>();
-
+    private String hoveredTooltip = null;
     private final Runnable changeListener = () -> pendingRebuild = true;
 
     public SocialScreen(Screen parent) {
         super(Component.literal("Maple Social"), parent);
     }
 
+    public SocialScreen withConversation(String conversationId) {
+        this.selectedConversationId = conversationId;
+        this.reportMode = false;
+        this.chatScrollBottomOffset = 0f;
+        return this;
+    }
+
+    /** Opens the notification drawer cleanly (also usable by GameTests). */
+    public void openNotificationsForTest() {
+        if (bellRect != null) {
+            notificationTray.open(bellRect.right(), bellRect.bottom() + 4, width, height);
+        }
+    }
+
     @Override
     protected void init() {
-        int m = compact() ? 8 : 12;
-        pw = Math.min(width - m * 2, 740);
-        px = (width - pw) / 2;
-        py = TopNavBar.reserve(height) + m;
-        ph = height - py - m;
+        if (localSkin == null) {
+            localSkin = minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false);
+        }
         TopNavBar.attach(this, TopNavBar.Tab.SOCIAL, parent, this::addRenderableWidget);
 
         MapleSocialClient.addChangeListener(changeListener);
@@ -104,121 +144,78 @@ public final class SocialScreen extends MapleScreen {
         lastRenderedVersion = observedVersion;
         pendingRebuild = false;
 
-        int pad = compact() ? 8 : 14;
-        int x = px + pad;
-        int w = pw - pad * 2;
-        int y = py + pad;
+        MessagesPage currentPage = selectedConversationId != null ? MapleSocialClient.messagesFor(selectedConversationId) : null;
+        boolean hasLoadOlder = !reportMode && currentPage != null && currentPage.hasMore() && currentPage.prevCursor() != null;
+        layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
 
         if (!MapleSocialClient.isSignedIn()) {
             MapleSocialClient.setSocialScreenState(true, null);
             return;
         }
 
-        // Top controls: Online/Away toggle + Refresh
-        boolean isAway = "away".equalsIgnoreCase(MapleSocialClient.selfStatus());
-        int rightCtrlX = x + w;
-        addRenderableWidget(MapleButton.of(
-            rightCtrlX - 56, y - 2, 56, 18,
-            Component.literal("Refresh"),
-            b -> triggerRefresh()
-        ));
-        addRenderableWidget(MapleButton.of(
-            rightCtrlX - 56 - 76 - 4, y - 2, 76, 18,
-            Component.literal(isAway ? "Away" : "Online"),
-            b -> MapleSocialClient.setSelfStatusAsync(isAway ? "online" : "away")
-        ));
-
-        // Sub-tabs row
-        y += 22;
-        int reqCount = MapleSocialClient.requests().incoming().size();
-        int unreadTotal = MapleSocialClient.totalUnreadMessages();
-        int friendCount = MapleSocialClient.friends().size();
-        int blockCount = MapleSocialClient.blocks().size();
-        String[] tabLabels = {
-            "Friends (" + friendCount + ")",
-            unreadTotal > 0 ? "Chats (" + unreadTotal + ")" : "Chats",
-            reqCount > 0 ? "Requests (" + reqCount + ")" : "Requests",
-            "Find",
-            blockCount > 0 ? "Blocked (" + blockCount + ")" : "Blocked",
-            "Privacy"
-        };
-        SubTab[] tabVals = SubTab.values();
-        int gap = 4;
-        int tx = x;
-        for (int i = 0; i < tabLabels.length; i++) {
-            int tw = Math.min(108, Math.max(40, MapleUi.bodyWidth(font, tabLabels[i]) + 16));
-            if (tx + tw > x + w) break;
-            SubTab target = tabVals[i];
-            MapleButton subBtn = MapleButton.tab(
-                tx, y, tw, 18,
-                Component.literal(tabLabels[i]), -1, activeSubTab == target,
-                b -> {
-                    activeSubTab = target;
-                    listScroll = 0f;
-                    if (target == SubTab.FIND && !splitView) {
-                        selectedConversationId = null;
-                    }
-                    rebuildWidgetsSafe();
-                }
-            );
-            if (target == SubTab.CHATS && unreadTotal > 0) subBtn.withAlertDot(true);
-            if (target == SubTab.REQUESTS && reqCount > 0) subBtn.withAlertDot(true);
-            addRenderableWidget(subBtn);
-            tx += tw + gap;
-        }
-
-        int bodyY = y + 24;
-        int bodyH = Math.max(60, py + ph - pad - bodyY);
-        splitView = w >= 430;
-
-        if (splitView) {
-            leftW = Math.max(175, Math.min(270, (int) (w * 0.41f)));
-            leftX = x; leftY = bodyY; leftH = bodyH;
-            rightX = leftX + leftW + 10;
-            rightW = w - leftW - 10;
-            rightY = bodyY; rightH = bodyH;
-        } else {
-            leftX = x; leftY = bodyY; leftW = w; leftH = bodyH;
-            rightX = x; rightY = bodyY; rightW = w; rightH = bodyH;
-        }
-
-        // Default to open most recent conversation if none picked yet in split view
-        if (selectedConversationId == null && splitView && !MapleSocialClient.conversations().isEmpty()) {
+        // Auto-select most recent conversation when in wide split mode and none selected yet
+        if (selectedConversationId == null && layout.split && !MapleSocialClient.conversations().isEmpty()) {
             selectedConversationId = MapleSocialClient.conversations().get(0).id();
             MapleSocialClient.loadMessagesAsync(selectedConversationId, null, null, 50);
+            currentPage = MapleSocialClient.messagesFor(selectedConversationId);
+            hasLoadOlder = !reportMode && currentPage != null && currentPage.hasMore() && currentPage.prevCursor() != null;
+            layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
         }
 
-        boolean showLeft = splitView || selectedConversationId == null;
-        boolean showRight = splitView || selectedConversationId != null;
+        boolean showLeft = layout.split || selectedConversationId == null;
+        boolean showRight = layout.split || selectedConversationId != null;
         MapleSocialClient.setSocialScreenState(true, showRight ? selectedConversationId : null);
 
-        searchBox = null;
+        filterBox = null;
         chatBox = null;
         reportReasonBox = null;
 
-        if (showLeft && activeSubTab == SubTab.FIND) {
-            int btnW = 54;
-            int boxW = Math.max(60, leftW - btnW - 10);
-            searchBox = new EditBox(font, leftX + 6, leftY + 9, boxW, 12, Component.literal("Search Maple players"));
-            searchBox.setBordered(false);
-            searchBox.setTextShadow(false);
-            searchBox.setMaxLength(36);
-            searchBox.setHint(MapleUi.small("Username or UUID (2+ chars)"));
-            searchBox.setValue(searchQueryDraft);
-            searchBox.setResponder(val -> searchQueryDraft = val);
-            addRenderableWidget(searchBox);
-            addRenderableWidget(MapleButton.primary(
-                leftX + leftW - btnW - 4, leftY + 4, btnW, 20,
-                Component.literal(searching ? "..." : "Find"),
-                b -> triggerSearch()
-            ));
+        if (showLeft) {
+            int btnSize = 18;
+            refreshRect = new MenuLayout.Rect(layout.selfCard.right() - btnSize - 2, layout.selfCard.y() + 6, btnSize, btnSize);
+            bellRect = new MenuLayout.Rect(refreshRect.x() - btnSize - 4, layout.selfCard.y() + 6, btnSize, btnSize);
+
+            int barW = activeSubTab == SubTab.FIND ? Math.max(48, layout.searchBar.w() - 54) : layout.searchBar.w() - 24;
+            filterBox = MapleTextField.create(
+                font,
+                layout.searchBar.x() + 20,
+                layout.searchBar.y() + 6,
+                Math.max(36, barW),
+                11,
+                activeSubTab == SubTab.FIND ? "Search Maple players" : "Filter list",
+                activeSubTab == SubTab.FIND ? "Find Maple player (2+ chars)" : "Filter friends or chats...",
+                36
+            );
+            filterBox.setValue(activeSubTab == SubTab.FIND ? searchQueryDraft : filterDraft);
+            filterBox.setResponder(val -> {
+                if (activeSubTab == SubTab.FIND) searchQueryDraft = val;
+                else { filterDraft = val; listScroll = 0f; }
+            });
+            addRenderableWidget(filterBox);
+
+            if (activeSubTab == SubTab.FIND) {
+                addRenderableWidget(MapleButton.primary(
+                    layout.searchBar.right() - 46,
+                    layout.searchBar.y() + 1,
+                    46,
+                    layout.searchBar.h() - 2,
+                    Component.literal(searching ? "..." : "Find"),
+                    b -> triggerSearch()
+                ));
+            }
+        } else {
+            refreshRect = null;
+            bellRect = null;
         }
 
         if (showRight && selectedConversationId != null) {
             ConversationItem conv = findConversation(selectedConversationId);
-            if (!splitView) {
+            if (!layout.split) {
                 addRenderableWidget(MapleButton.of(
-                    rightX + 4, rightY + 4, 46, 18,
+                    layout.chatHeader.x(),
+                    layout.chatHeader.y() + 4,
+                    44,
+                    20,
                     Component.literal("Back"),
                     b -> {
                         selectedConversationId = null;
@@ -228,49 +225,70 @@ public final class SocialScreen extends MapleScreen {
                 ));
             }
             if (conv != null) {
-                int actionRight = rightX + rightW - 4;
-                MapleButton reportBtn = MapleButton.of(
-                    actionRight - 50, rightY + 4, 50, 18,
+                int rightCtrl = layout.chatHeader.right();
+                addRenderableWidget(MapleButton.of(
+                    rightCtrl - 48,
+                    layout.chatHeader.y() + 4,
+                    48,
+                    20,
                     Component.literal(reportMode ? "Close" : "Report"),
                     b -> {
                         reportMode = !reportMode;
                         rebuildWidgetsSafe();
                     }
-                );
-                addRenderableWidget(reportBtn);
+                ));
                 addRenderableWidget(MapleButton.of(
-                    actionRight - 50 - 48 - 4, rightY + 4, 48, 18,
+                    rightCtrl - 48 - 46 - 4,
+                    layout.chatHeader.y() + 4,
+                    46,
+                    20,
                     Component.literal("Block"),
                     b -> triggerBlock(conv.peerUuid(), conv.peer() != null ? conv.peer().username() : null)
                 ));
             }
 
             if (reportMode && conv != null) {
-                int formY = rightY + 34;
+                int formX = layout.chatHeader.x();
+                int formW = layout.chatHeader.w();
+                int formY = layout.chatHeader.bottom() + 12;
                 addRenderableWidget(MapleButton.of(
-                    rightX + 8, formY + 18, Math.min(180, rightW - 16), 20,
+                    formX,
+                    formY + 20,
+                    Math.min(190, formW),
+                    20,
                     Component.literal("Category: " + REPORT_CATEGORIES[reportCategoryIndex]),
                     b -> {
                         reportCategoryIndex = (reportCategoryIndex + 1) % REPORT_CATEGORIES.length;
                         rebuildWidgetsSafe();
                     }
                 ));
-                reportReasonBox = new EditBox(font, rightX + 12, formY + 58, Math.max(80, rightW - 24), 12, Component.literal("Report reason"));
-                reportReasonBox.setBordered(false);
-                reportReasonBox.setTextShadow(false);
-                reportReasonBox.setMaxLength(1000);
-                reportReasonBox.setHint(MapleUi.small("Describe the issue (4-1000 chars)"));
+                reportReasonBox = MapleTextField.create(
+                    font,
+                    formX + 6,
+                    formY + 62,
+                    Math.max(80, formW - 12),
+                    11,
+                    "Report reason",
+                    "Describe the issue (4-1000 chars)",
+                    1000
+                );
                 reportReasonBox.setValue(reportReasonDraft);
                 reportReasonBox.setResponder(v -> reportReasonDraft = v);
                 addRenderableWidget(reportReasonBox);
 
                 addRenderableWidget(MapleButton.primary(
-                    rightX + 8, formY + 86, 92, 20,
+                    formX,
+                    formY + 90,
+                    92,
+                    20,
                     Component.literal("Submit Report"),
                     b -> triggerSubmitReport(conv)
                 ));
                 addRenderableWidget(MapleButton.of(
-                    rightX + 106, formY + 86, 68, 20,
+                    formX + 98,
+                    formY + 90,
+                    68,
+                    20,
                     Component.literal("Cancel"),
                     b -> {
                         reportMode = false;
@@ -278,35 +296,40 @@ public final class SocialScreen extends MapleScreen {
                     }
                 ));
             } else {
-                MessagesPage page = MapleSocialClient.messagesFor(selectedConversationId);
-                int topOffset = 28;
-                if (page != null && page.hasMore() && page.prevCursor() != null) {
+                feedTopY = layout.chatFeed.y();
+                feedHeight = layout.chatFeed.h();
+                if (hasLoadOlder && currentPage != null) {
                     addRenderableWidget(MapleButton.of(
-                        rightX + 8, rightY + 28, rightW - 16, 16,
+                        layout.chatFeed.x(),
+                        layout.recentStrip.bottom() + 4,
+                        layout.chatFeed.w(),
+                        15,
                         Component.literal("Load older messages"),
-                        b -> MapleSocialClient.loadMessagesAsync(selectedConversationId, page.prevCursor(), null, 50)
+                        b -> MapleSocialClient.loadMessagesAsync(selectedConversationId, currentPage.prevCursor(), null, 50)
                     ));
-                    topOffset = 48;
                 }
-                chatFeedY = rightY + topOffset;
-                int composerH = 26;
-                chatFeedH = Math.max(36, rightH - topOffset - composerH - 10);
 
                 boolean canSend = conv == null || conv.canSendDirectMessage();
-                int sendW = 54;
-                int inputW = Math.max(60, rightW - sendW - 16);
-                chatBox = new EditBox(font, rightX + 10, rightY + rightH - composerH + 5, inputW, 12, Component.literal("Write a private message"));
-                chatBox.setBordered(false);
-                chatBox.setTextShadow(false);
-                chatBox.setMaxLength(MapleSocialClient.MAX_DM_BODY_LENGTH);
-                chatBox.setHint(MapleUi.small(canSend ? "Message (1-1000 chars)..." : "Messaging unavailable"));
+                chatBox = MapleTextField.create(
+                    font,
+                    layout.chatComposer.x() + 8,
+                    layout.chatComposer.y() + 6,
+                    Math.max(40, layout.chatComposer.w() - 16),
+                    11,
+                    "Write a private message",
+                    canSend ? "Message " + peerName(conv) + "..." : "Messaging unavailable",
+                    MapleSocialClient.MAX_DM_BODY_LENGTH
+                );
                 chatBox.setEditable(canSend);
                 chatBox.setValue(chatDraft);
                 chatBox.setResponder(v -> chatDraft = v);
                 addRenderableWidget(chatBox);
 
                 MapleButton sendBtn = MapleButton.primary(
-                    rightX + rightW - sendW - 6, rightY + rightH - composerH + 1, sendW, 20,
+                    layout.sendBtn.x(),
+                    layout.sendBtn.y(),
+                    layout.sendBtn.w(),
+                    layout.sendBtn.h(),
                     Component.literal("Send"),
                     b -> triggerSendDm()
                 );
@@ -318,11 +341,11 @@ public final class SocialScreen extends MapleScreen {
 
     private void rebuildWidgetsSafe() {
         boolean chatFocused = chatBox != null && chatBox.isFocused();
-        boolean searchFocused = searchBox != null && searchBox.isFocused();
+        boolean filterFocused = filterBox != null && filterBox.isFocused();
         boolean reportFocused = reportReasonBox != null && reportReasonBox.isFocused();
         rebuildWidgets();
         if (chatFocused && chatBox != null) setFocused(chatBox);
-        else if (searchFocused && searchBox != null) setFocused(searchBox);
+        else if (filterFocused && filterBox != null) setFocused(filterBox);
         else if (reportFocused && reportReasonBox != null) setFocused(reportReasonBox);
     }
 
@@ -334,10 +357,9 @@ public final class SocialScreen extends MapleScreen {
             pendingRebuild = false;
             observedVersion = curVer;
             boolean typingInChat = chatBox != null && chatBox.isFocused();
-            boolean typingInSearch = searchBox != null && searchBox.isFocused();
+            boolean typingInFilter = filterBox != null && filterBox.isFocused();
             boolean typingInReport = reportReasonBox != null && reportReasonBox.isFocused();
-            // Do not clobber focused input controls if counts did not require widget restructuring.
-            if (!typingInChat && !typingInSearch && !typingInReport && curVer != lastRenderedVersion) {
+            if (!typingInChat && !typingInFilter && !typingInReport && curVer != lastRenderedVersion) {
                 lastRenderedVersion = curVer;
                 rebuildWidgetsSafe();
             }
@@ -361,147 +383,282 @@ public final class SocialScreen extends MapleScreen {
     @Override
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         hitActions.clear();
-        if (searchBox != null) { searchBox.setTextColor(t.text); searchBox.setTextColorUneditable(t.muted); }
+        hoveredTooltip = null;
+        if (filterBox != null) { filterBox.setTextColor(t.text); filterBox.setTextColorUneditable(t.muted); }
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
         if (reportReasonBox != null) { reportReasonBox.setTextColor(t.text); reportReasonBox.setTextColorUneditable(t.muted); }
 
-        MapleUi.panel(g, px, py, pw, ph, 14, t);
-        int pad = compact() ? 8 : 14;
-        int x = px + pad;
-        int w = pw - pad * 2;
-        int y = py + pad;
         McCanvas canvas = McCanvas.of(g);
-        int accentInk = t.light ? t.accent : t.accentLight;
 
-        MapleUi.headingText(g, font, "SOCIAL", x, y, accentInk);
         if (!MapleSocialClient.isSignedIn()) {
-            canvas.fill(x, y + 14, x + w, y + 15, t.border);
-            y += 22;
-            drawSignedOutSurface(g, canvas, x, y, w, py + ph - pad - y, t);
+            drawSignedOutView(g, t);
             return;
         }
 
-        // Inline banner (error or status)
-        String banner = statusBanner != null ? statusBanner : MapleSocialClient.lastErrorBanner();
-        boolean errBanner = statusBanner != null ? statusIsError : MapleSocialClient.lastErrorBanner() != null;
-        if (banner != null && !banner.isBlank()) {
-            int bw = Math.min(w - 140, Math.max(120, MapleUi.smallWidth(font, banner) + 16));
-            int bx = x + MapleUi.headingWidth(font, "SOCIAL") + 10;
-            if (bx + bw < x + w - 140) {
-                int bannerColor = errBanner ? t.danger : t.good;
-                Gfx.fillRound(g, bx, y - 1, bw, 15, 4, Gfx.withAlpha(bannerColor, t.light ? 0x22 : 0x36));
-                MapleUi.smallText(g, font, MapleUi.fitSmall(font, banner, bw - 10), bx + 5, y + 3, bannerColor, false);
-            }
-        }
-
-        boolean showLeft = splitView || selectedConversationId == null;
-        boolean showRight = splitView || selectedConversationId != null;
+        boolean showLeft = layout.split || selectedConversationId == null;
+        boolean showRight = layout.split || selectedConversationId != null;
 
         if (showLeft) {
-            drawLeftPane(g, canvas, mx, my, t);
+            drawFriendsPanel(g, canvas, mx, my, t);
         }
         if (showRight) {
-            drawRightPane(g, canvas, mx, my, t);
+            drawConversationsPanel(g, canvas, mx, my, t);
         }
     }
 
-    private void drawSignedOutSurface(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, MapleTheme t) {
-        int cardH = Math.min(h, 68);
-        Gfx.fillRound(g, x, y, w, cardH, 8, t.surface);
-        Gfx.strokeRound(g, x, y, w, cardH, 8, 0.5f, t.border);
-        Gfx.fillRound(g, x + 10, y + 12, 8, 8, 4, t.muted);
-        MapleUi.text(g, font, "Sign in with Microsoft in Maple Launcher", x + 26, y + 10, t.text, false);
-        int ty = y + 26;
+    @Override
+    protected void drawOverlay(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
+        if (notificationTray.isOpen()) {
+            notificationTray.render(g, font, mx, my, t);
+        }
+        if (contextMenu.isOpen()) {
+            contextMenu.render(g, font, mx, my, t);
+        }
+        if (hoveredTooltip != null && !contextMenu.isOpen() && !notificationTray.isOpen()) {
+            MapleTooltip.draw(g, font, hoveredTooltip, mx, my, width, height, t);
+        }
+    }
+
+    private void drawSignedOutView(GuiGraphics g, MapleTheme t) {
+        MenuLayout.Rect r = layout.stage;
+        MaplePanel.floating(g, r.x(), r.y(), r.w(), r.h(), 12, t);
+        int cx = r.x() + r.w() / 2;
+        int cy = r.y() + Math.min(48, r.h() / 5);
+        int iconSize = Math.min(48, Math.max(32, r.h() / 6));
+        MapleAssetTextures.drawEmptySocial(g, cx - iconSize / 2, cy, iconSize, iconSize);
+        int ty = cy + iconSize + 10;
+        MapleUi.headingText(g, font, "MAPLE FRIENDS & CHAT", cx - MapleUi.headingWidth(font, "MAPLE FRIENDS & CHAT") / 2, ty, t.light ? t.accent : t.accentLight);
+        ty += 16;
+        MapleUi.centered(g, font, "Sign in with Microsoft in Maple Launcher", cx, ty, t.text);
+        ty += 14;
         for (String line : MapleUi.wrapSmall(font,
-            "Sign in with your Microsoft / Minecraft account in the Maple Launcher to use Friends, live presence, and 1-to-1 private DMs.",
-            w - 22, 3)) {
-            if (ty + 11 > y + cardH) break;
-            MapleUi.smallText(g, font, line, x + 10, ty, t.muted, false);
+            "Connect your account in the Maple Launcher to see online friends, share live status, and send 1-to-1 private DMs.",
+            Math.min(360, r.w() - 32), 3)) {
+            MapleUi.centeredSmall(g, font, line, cx, ty, t.muted);
             ty += 11;
         }
+
         List<FriendEntry> external = SocialData.friends();
-        if (!external.isEmpty()) {
-            int ey = y + cardH + 10;
+        if (!external.isEmpty() && ty + 36 < r.bottom() - 12) {
+            int ey = ty + 10;
+            int cardW = Math.min(360, r.w() - 32);
+            int cardX = cx - cardW / 2;
             for (FriendEntry f : external) {
-                if (ey + 26 > y + h) break;
-                Gfx.fillRound(g, x, ey, w, 24, 6, t.surface);
-                int dot = switch (f.presence()) { case ONLINE, IN_GAME -> t.good; case AWAY -> 0xFFE0B000; case OFFLINE -> t.muted; };
-                Gfx.fillRound(g, x + 9, ey + 9, 6, 6, 3, dot);
-                MapleUi.text(g, font, f.name(), x + 24, ey + 8, t.text, false);
-                if (!f.detail().isEmpty()) MapleUi.rightSmall(g, font, f.detail(), x + w - 8, ey + 9, t.muted);
-                ey += 28;
+                if (ey + 30 > r.bottom() - 10) break;
+                int dot = switch (f.presence()) { case ONLINE, IN_GAME -> t.statusOnline; case AWAY -> t.statusAway; case OFFLINE -> t.statusOffline; };
+                MaplePlayerRow.draw(g, font, cardX, ey, cardW, 28, null, f.name(), dot, false, MapleRank.REGULAR, null, f.detail(), 0, false, false, 6, t);
+                ey += 32;
             }
         }
     }
 
-    private void drawLeftPane(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
-        Gfx.fillRound(g, leftX, leftY, leftW, leftH, 8, t.surface);
-        Gfx.strokeRound(g, leftX, leftY, leftW, leftH, 8, 0.5f, t.border);
+    private void drawFriendsPanel(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
+        MenuLayout.Rect p = layout.friendsPanel;
+        MaplePanel.floating(g, p.x(), p.y(), p.w(), p.h(), 12, t);
+        int accentInk = t.light ? t.accent : t.accentLight;
 
-        int innerX = leftX + 6;
-        int innerW = leftW - 12;
-        int curY = leftY + 6;
+        // 1. Self identity card
+        MenuLayout.Rect sc = layout.selfCard;
+        MaplePanel.card(g, sc.x(), sc.y(), sc.w(), sc.h(), 8, t.cardFill, t.elevatedBorder, accentInk);
+        boolean isAway = "away".equalsIgnoreCase(MapleSocialClient.selfStatus());
+        int selfDot = isAway ? t.statusAway : t.statusOnline;
+        String selfName = minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
+        PlayerSkin skin = localSkin != null ? localSkin.get() : null;
+        MapleAvatar.drawWithStatus(g, skin, selfName, sc.x() + 7, sc.y() + 5, 20, selfDot, t);
 
+        MaplePlatformState.Snapshot snap = MaplePlatformState.current();
+        int nameX = sc.x() + 33;
+        if (snap.signedIn() && snap.verifiedPlayer()) {
+            MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), nameX, sc.y() + 5, 11);
+            nameX += 14;
+        }
+        int rightCtrlLeft = (bellRect != null ? bellRect.x() : sc.right()) - 58;
+        MapleUi.text(g, font, MapleUi.fitBody(font, selfName, Math.max(24, rightCtrlLeft - nameX)), nameX, sc.y() + 5, t.text, false);
+        MapleUi.smallText(g, font, isAway ? "Away · click to set Online" : "Online · click to set Away",
+            sc.x() + 33, sc.y() + 17, isAway ? t.statusAway : t.statusOnline, false);
+
+        // Status pill
+        int statusW = 48;
+        int statusX = (bellRect != null ? bellRect.x() : sc.right()) - statusW - 4;
+        int statusY = sc.y() + 6;
+        boolean statusHover = mx >= statusX && mx < statusX + statusW && my >= statusY && my < statusY + 18;
+        Gfx.fillRound(g, statusX, statusY, statusW, 18, 5, statusHover ? t.cardHover : t.surface);
+        Gfx.strokeRound(g, statusX, statusY, statusW, 18, 5, 0.5f, statusHover ? accentInk : t.border);
+        Gfx.fillRound(g, statusX + 5, statusY + 6, 5, 5, 2.5f, selfDot);
+        MapleUi.smallText(g, font, isAway ? "Away" : "Online", statusX + 13, statusY + 5, t.text, false);
+        hitActions.add(new HitAction(statusX, statusY, statusW, 18,
+            () -> MapleSocialClient.setSelfStatusAsync(isAway ? "online" : "away"), null));
+
+        // Bell & Refresh buttons inside self card
+        if (bellRect != null) {
+            boolean bellHover = bellRect.contains(mx, my);
+            boolean alerts = MapleNotificationIndicator.hasAlerts();
+            Gfx.fillRound(g, bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(), 5,
+                notificationTray.isOpen() ? t.cardSelected : (bellHover ? t.cardHover : t.surface));
+            Gfx.strokeRound(g, bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(), 5, 0.5f,
+                notificationTray.isOpen() ? accentInk : t.border);
+            Glyphs.draw(g, Icons.BELL, bellRect.x() + 4, bellRect.y() + 4, 10,
+                notificationTray.isOpen() ? accentInk : (bellHover ? t.text : t.muted));
+            if (alerts) MapleNotificationIndicator.drawDot(g, bellRect.right() - 6, bellRect.y() + 2, 4, t);
+            if (bellHover) hoveredTooltip = "Notifications (" + MapleNotificationIndicator.totalAlertCount() + ")";
+            hitActions.add(new HitAction(bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(),
+                () -> notificationTray.toggle(bellRect.right(), bellRect.bottom() + 4, width, height), null));
+        }
+        if (refreshRect != null) {
+            boolean refHover = refreshRect.contains(mx, my);
+            Gfx.fillRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, refHover ? t.cardHover : t.surface);
+            Gfx.strokeRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, 0.5f, refHover ? accentInk : t.border);
+            Glyphs.draw(g, Icons.REFRESH, refreshRect.x() + 4, refreshRect.y() + 4, 10, refHover ? accentInk : t.muted);
+            if (refHover) hoveredTooltip = "Sync social state";
+            hitActions.add(new HitAction(refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(),
+                this::triggerRefresh, null));
+        }
+
+        // 2. Search / Filter bar
+        MenuLayout.Rect sb = layout.searchBar;
+        int fieldW = activeSubTab == SubTab.FIND ? Math.max(48, sb.w() - 50) : sb.w();
+        MapleTextField.drawChrome(g, sb.x(), sb.y(), fieldW, sb.h(), 6, filterBox != null && filterBox.isFocused(), t);
+        Glyphs.draw(g, Icons.SEARCH, sb.x() + 6, sb.y() + 5, 10, filterBox != null && filterBox.isFocused() ? accentInk : t.muted);
+        if (activeSubTab != SubTab.FIND && !filterDraft.isBlank()) {
+            int cx = sb.right() - 16, cy = sb.y() + 4;
+            boolean clrHover = mx >= cx && mx < cx + 12 && my >= cy && my < cy + 12;
+            Glyphs.draw(g, Icons.CLOSE, cx + 2, cy + 2, 8, clrHover ? t.text : t.muted);
+            hitActions.add(new HitAction(cx, cy, 12, 12, () -> {
+                filterDraft = "";
+                if (filterBox != null) filterBox.setValue("");
+            }, null));
+        }
+
+        // 3. Section Tabs strip
+        drawTabsStrip(g, mx, my, t);
+
+        // Status banner strip above list if any
+        String banner = statusBanner != null ? statusBanner : MapleSocialClient.lastErrorBanner();
+        boolean errBanner = statusBanner != null ? statusIsError : MapleSocialClient.lastErrorBanner() != null;
+        int listTop = layout.friendsList.y();
+        int listH = layout.friendsList.h();
+        if (banner != null && !banner.isBlank() && listH > 32) {
+            int bCol = errBanner ? t.danger : t.good;
+            Gfx.fillRound(g, layout.friendsList.x(), listTop, layout.friendsList.w(), 14, 4, Gfx.withAlpha(bCol, t.light ? 0x22 : 0x36));
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, banner, layout.friendsList.w() - 10),
+                layout.friendsList.x() + 5, listTop + 3, bCol, false);
+            listTop += 18;
+            listH -= 18;
+        }
+
+        // 4. List content
+        int lx = layout.friendsList.x();
+        int lw = layout.friendsList.w();
         switch (activeSubTab) {
-            case FRIENDS -> drawFriendsList(g, canvas, innerX, curY, innerW, leftH - 12, mx, my, t);
-            case CHATS -> drawChatsList(g, canvas, innerX, curY, innerW, leftH - 12, mx, my, t);
-            case REQUESTS -> drawRequestsList(g, canvas, innerX, curY, innerW, leftH - 12, mx, my, t);
-            case FIND -> drawFindList(g, canvas, innerX, curY, innerW, leftH - 12, mx, my, t);
-            case BLOCKED -> drawBlockedList(g, canvas, innerX, curY, innerW, leftH - 12, mx, my, t);
-            case PRIVACY -> drawPrivacyPanel(g, innerX, curY, innerW, leftH - 12, mx, my, t);
+            case FRIENDS -> drawFriendsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
+            case CHATS -> drawChatsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
+            case REQUESTS -> drawRequestsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
+            case FIND -> drawFindList(g, canvas, lx, listTop, lw, listH, mx, my, t);
+            case BLOCKED -> drawBlockedList(g, canvas, lx, listTop, lw, listH, mx, my, t);
+            case PRIVACY -> drawPrivacyPanel(g, lx, listTop, lw, listH, mx, my, t);
         }
     }
 
-    private static boolean isOnlinePresence(Presence p) {
-        return p != null && !p.hidden() && !"offline".equalsIgnoreCase(p.status());
-    }
-
-    private static String displayPlayerName(PlayerCard p) {
-        if (p != null && p.username() != null && !p.username().isBlank()) return p.username();
-        return "Maple Player";
+    private void drawTabsStrip(GuiGraphics g, int mx, int my, MapleTheme t) {
+        MenuLayout.Rect tb = layout.sectionTabs;
+        int reqCount = MapleSocialClient.requests().incoming().size();
+        int unreadTotal = MapleSocialClient.totalUnreadMessages();
+        int friendCount = MapleSocialClient.friends().size();
+        String[] labels = {
+            "Friends" + (friendCount > 0 ? " " + friendCount : ""),
+            "Chats" + (unreadTotal > 0 ? " " + unreadTotal : ""),
+            "Req" + (reqCount > 0 ? " " + reqCount : ""),
+            "Find",
+            "Block",
+            "Priv"
+        };
+        SubTab[] vals = SubTab.values();
+        int gap = 3;
+        int tabW = (tb.w() - gap * (vals.length - 1)) / vals.length;
+        int x = tb.x();
+        for (int i = 0; i < vals.length; i++) {
+            SubTab target = vals[i];
+            int w = (i == vals.length - 1) ? (tb.right() - x) : tabW;
+            boolean sel = activeSubTab == target;
+            boolean hover = mx >= x && mx < x + w && my >= tb.y() && my < tb.bottom();
+            boolean alert = (target == SubTab.CHATS && unreadTotal > 0) || (target == SubTab.REQUESTS && reqCount > 0);
+            MapleTab.draw(g, font, x, tb.y(), w, tb.h(), labels[i], sel, hover, alert, t);
+            hitActions.add(new HitAction(x, tb.y(), w, tb.h(), () -> {
+                activeSubTab = target;
+                listScroll = 0f;
+                if (target == SubTab.FIND && !layout.split) selectedConversationId = null;
+                rebuildWidgetsSafe();
+            }, null));
+            x += w + gap;
+        }
     }
 
     private void drawFriendsList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
-        List<FriendItem> list = MapleSocialClient.friends();
-        if (list.isEmpty()) {
-            MapleUi.centered(g, font, "No Maple friends yet", x + w / 2, y + h / 2 - 12, t.text);
-            MapleUi.centeredSmall(g, font, "Use the Find tab to add players", x + w / 2, y + h / 2 + 2, t.muted);
-            return;
-        }
+        List<FriendItem> all = MapleSocialClient.friends();
+        String needle = filterDraft.trim().toLowerCase(Locale.ROOT);
         List<FriendItem> online = new ArrayList<>();
         List<FriendItem> offline = new ArrayList<>();
-        for (FriendItem f : list) {
+        for (FriendItem f : all) {
+            String name = displayPlayerName(f.player());
+            if (!needle.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(needle)) continue;
             if (isOnlinePresence(f.presence())) online.add(f);
             else offline.add(f);
         }
 
+        List<FriendRequestItem> incoming = MapleSocialClient.requests().incoming();
+        if (all.isEmpty() && incoming.isEmpty()) {
+            int iconSize = Math.min(40, Math.max(24, h / 4));
+            MapleAssetTextures.drawEmptySocial(g, x + w / 2 - iconSize / 2, y + h / 2 - iconSize - 2, iconSize, iconSize);
+            MapleUi.centered(g, font, "No Maple friends yet", x + w / 2, y + h / 2 + 4, t.text);
+            MapleUi.centeredSmall(g, font, "Use Find to add verified players", x + w / 2, y + h / 2 + 18, t.muted);
+            return;
+        }
+        if (online.isEmpty() && offline.isEmpty() && !needle.isEmpty()) {
+            MapleUi.centeredSmall(g, font, "No friends matching \"" + needle + "\"", x + w / 2, y + h / 2 - 4, t.muted);
+            return;
+        }
+
         int rowH = 34;
-        int headerH = 16;
-        int totalH = (online.isEmpty() ? 0 : headerH + online.size() * rowH)
-            + (offline.isEmpty() ? 0 : headerH + (online.isEmpty() ? 0 : 4) + offline.size() * rowH);
+        int hdrH = 15;
+        int totalH = (incoming.isEmpty() ? 0 : hdrH + Math.min(2, incoming.size()) * rowH + 4)
+            + (online.isEmpty() ? 0 : hdrH + online.size() * rowH + 4)
+            + (offline.isEmpty() ? 0 : hdrH + offline.size() * rowH);
         float maxScroll = Math.max(0, totalH - h);
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
 
         canvas.pushClip(x, y, w, h);
         int ry = y - Math.round(listScroll);
-        if (!online.isEmpty()) {
-            if (ry + headerH >= y && ry <= y + h) {
-                MapleUi.smallText(g, font, "Online Players (" + online.size() + ")", x + 2, ry + 3, t.good, false);
+        if (!incoming.isEmpty() && needle.isEmpty()) {
+            if (ry + hdrH >= y && ry <= y + h) {
+                MapleUi.smallText(g, font, "Pending Requests (" + incoming.size() + ")", x + 2, ry + 3, t.light ? t.accent : t.accentLight, false);
             }
-            ry += headerH;
-            for (FriendItem f : online) {
-                if (ry + rowH >= y && ry <= y + h) drawFriendRow(g, f, x, ry, w, rowH, y, h, mx, my, t);
+            ry += hdrH;
+            int shown = 0;
+            for (FriendRequestItem req : incoming) {
+                if (shown++ >= 2) break;
+                if (ry + rowH >= y && ry <= y + h) drawQuickIncomingRow(g, req, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH, y, h, mx, my, t);
                 ry += rowH;
             }
-            if (!offline.isEmpty()) ry += 4;
+            ry += 4;
+        }
+        if (!online.isEmpty()) {
+            if (ry + hdrH >= y && ry <= y + h) {
+                MapleUi.smallText(g, font, "Online (" + online.size() + ")", x + 2, ry + 3, t.statusOnline, false);
+            }
+            ry += hdrH;
+            for (FriendItem f : online) {
+                if (ry + rowH >= y && ry <= y + h) drawFriendRow(g, f, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH, y, h, mx, my, t);
+                ry += rowH;
+            }
+            ry += 4;
         }
         if (!offline.isEmpty()) {
-            if (ry + headerH >= y && ry <= y + h) {
-                MapleUi.smallText(g, font, "Offline Friends (" + offline.size() + ")", x + 2, ry + 3, t.muted, false);
+            if (ry + hdrH >= y && ry <= y + h) {
+                MapleUi.smallText(g, font, "Offline (" + offline.size() + ")", x + 2, ry + 3, t.muted, false);
             }
-            ry += headerH;
+            ry += hdrH;
             for (FriendItem f : offline) {
-                if (ry + rowH >= y && ry <= y + h) drawFriendRow(g, f, x, ry, w, rowH, y, h, mx, my, t);
+                if (ry + rowH >= y && ry <= y + h) drawFriendRow(g, f, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH, y, h, mx, my, t);
                 ry += rowH;
             }
         }
@@ -511,149 +668,110 @@ public final class SocialScreen extends MapleScreen {
         }
     }
 
+    private void drawQuickIncomingRow(GuiGraphics g, FriendRequestItem req, int x, int ry, int w, int rowH, int clipY, int clipH, int mx, int my, MapleTheme t) {
+        String name = displayPlayerName(req.player());
+        boolean hovered = mx >= x && mx < x + w && my >= Math.max(clipY, ry) && my < Math.min(clipY + clipH, ry + rowH - 3);
+        MaplePanel.card(g, x, ry, w, rowH - 3, 6, hovered ? t.cardHover : t.cardFill, t.border, t.accent);
+        MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(24, w - 82)), x + 8, ry + 5, t.text, false);
+        MapleUi.smallText(g, font, "Wants to be friends", x + 8, ry + 17, t.muted, false);
+        int accX = x + w - 72;
+        int decX = x + w - 32;
+        Gfx.fillRound(g, accX, ry + 6, 36, 18, 4, t.accent);
+        MapleUi.centeredSmall(g, font, "Accept", accX + 18, ry + 11, t.onAccent);
+        Gfx.fillRound(g, decX, ry + 6, 28, 18, 4, t.surfaceHover);
+        MapleUi.centeredSmall(g, font, "No", decX + 14, ry + 11, t.muted);
+        hitActions.add(new HitAction(accX, ry + 6, 36, 18, () -> MapleSocialClient.acceptFriendRequestAsync(req.id()), null));
+        hitActions.add(new HitAction(decX, ry + 6, 28, 18, () -> MapleSocialClient.rejectFriendRequestAsync(req.id()), null));
+    }
+
     private void drawFriendRow(GuiGraphics g, FriendItem f, int x, int ry, int w, int rowH, int clipY, int clipH, int mx, int my, MapleTheme t) {
         PlayerCard p = f.player();
         Presence pres = f.presence();
         String name = displayPlayerName(p);
         ConversationItem conv = p != null ? findConversationByPeer(p.minecraftUuid()) : null;
         boolean active = conv != null && conv.id().equals(selectedConversationId);
-        boolean hovered = mx >= x && mx < x + w && my >= Math.max(clipY, ry) && my < Math.min(clipY + clipH, ry + rowH - 4);
-        int fill = active ? t.cardHover : (hovered ? Gfx.mix(t.cardFill, t.cardHover, 0.5f) : t.cardFill);
-        MapleUi.elevatedCard(g, x, ry, w - 4, rowH - 4, 6, fill, active ? t.accent : t.border, active ? t.accent : 0);
-
-        int dotColor = presenceColor(pres, t);
-        Gfx.fillRound(g, x + 8, ry + 12, 6, 6, 3, dotColor);
-
-        int removeW = 18;
-        int chatW = 34;
-        int btnY = ry + 6;
-        int chatX = x + w - 4 - removeW - chatW - 6;
-        int removeX = x + w - 4 - removeW - 2;
-
+        boolean hovered = mx >= x && mx < x + w && my >= Math.max(clipY, ry) && my < Math.min(clipY + clipH, ry + rowH - 3);
         int unread = conv != null ? conv.unreadCount() : 0;
-        boolean hasLeaf = p != null && p.mapleVerified();
-        int nameX = hasLeaf ? x + 33 : x + 19;
-        if (hasLeaf) {
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, p.rank(), x + 17, ry + 3, 12);
-        }
-        dev.mapleclient.core.identity.MapleBadge badge = p != null ? p.equippedBadge() : null;
-        boolean hasBadge = badge != null && !badge.isRankOnly() && badge.label() != null && !badge.label().isEmpty();
-        int badgeReserve = hasBadge ? 42 : 0;
-        int nameMaxW = Math.max(30, chatX - nameX - (unread > 0 ? 22 : 4) - badgeReserve);
-        String fittedName = MapleUi.fitBody(font, name, nameMaxW);
-        MapleUi.text(g, font, fittedName, nameX, ry + 5, t.text, false);
-        if (hasBadge) {
-            int bx = nameX + MapleUi.bodyWidth(font, fittedName) + 4;
-            int bw = Math.min(38, Math.max(16, chatX - (unread > 0 ? 22 : 4) - bx));
-            if (bw >= 16) {
-                int bCol = badge.color().argb();
-                Gfx.fillRound(g, bx, ry + 4, bw, 11, 3, Gfx.withAlpha(bCol, 0x2E));
-                Gfx.strokeRound(g, bx, ry + 4, bw, 11, 3, 0.5f, Gfx.withAlpha(bCol, 0x88));
-                MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, badge.label(), bw - 6), bx + bw / 2, ry + 6, bCol);
-            }
-        }
 
-        String sub = formatPresenceDetail(pres);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(36, chatX - (x + 18) - 4)), x + 18, ry + 18, t.muted, false);
+        MapleBadge badge = p != null ? p.equippedBadge() : null;
+        MapleRank rank = p != null && p.rank() != null ? p.rank() : MapleRank.REGULAR;
+        boolean verifiedLeaf = p != null && p.mapleVerified();
 
-        if (unread > 0) {
-            String badgeTxt = unread > 9 ? "9+" : String.valueOf(unread);
-            Gfx.fillRound(g, chatX - 20, ry + 8, 16, 14, 7, 0xFFEF4444);
-            MapleUi.centeredSmall(g, font, badgeTxt, chatX - 12, ry + 11, 0xFFFFFFFF);
-        }
+        int dmW = 28;
+        int dmX = x + w - dmW - 5;
+        MaplePlayerRow.draw(g, font, x, ry, w, rowH - 3, null, name, presenceColor(pres, t),
+            verifiedLeaf, rank, badge, formatPresenceDetail(pres), unread, active, hovered, dmW + 10, t);
 
-        Gfx.fillRound(g, chatX, btnY, chatW, 18, 4, t.surfaceHover);
-        MapleUi.centeredSmall(g, font, "DM", chatX + chatW / 2, btnY + 5, t.text);
+        boolean dmHover = hovered && mx >= dmX && mx < dmX + dmW;
+        Gfx.fillRound(g, dmX, ry + 6, dmW, 18, 4, dmHover ? t.accent : t.surfaceHover);
+        MapleUi.centeredSmall(g, font, "DM", dmX + dmW / 2, ry + 11, dmHover ? t.onAccent : t.text);
+
         if (p != null) {
-            hitActions.add(new HitAction(chatX, btnY, chatW, 18, () -> openChatWith(p.minecraftUuid(), name)));
-            hitActions.add(new HitAction(x, ry, chatX - x, rowH - 4, () -> openChatWith(p.minecraftUuid(), name)));
+            Runnable openDm = () -> openChatWith(p.minecraftUuid(), name);
+            Runnable openMenu = () -> openFriendContextMenu(p, conv, mx, my);
+            hitActions.add(new HitAction(x, ry, w, rowH - 3, openDm, openMenu));
         }
+    }
 
-        Gfx.fillRound(g, removeX, btnY, removeW, 18, 4, Gfx.withAlpha(t.danger, t.light ? 0x20 : 0x33));
-        MapleUi.centeredSmall(g, font, "x", removeX + removeW / 2, btnY + 5, t.danger);
-        if (p != null) {
-            hitActions.add(new HitAction(removeX, btnY, removeW, 18,
-                () -> MapleSocialClient.removeFriendAsync(p.minecraftUuid())));
+    private void openFriendContextMenu(PlayerCard p, ConversationItem conv, int mx, int my) {
+        String name = displayPlayerName(p);
+        List<MapleContextMenu.Item> items = new ArrayList<>();
+        items.add(new MapleContextMenu.Item("Open Direct Message", Icons.CHAT, false, () -> openChatWith(p.minecraftUuid(), name)));
+        items.add(new MapleContextMenu.Item("Copy Username", Icons.EXTERNAL, false, () -> {
+            minecraft.keyboardHandler.setClipboard(name);
+            setBanner("Copied " + name + ".", false);
+        }));
+        items.add(new MapleContextMenu.Item("Remove Friend", Icons.CLOSE, true, () -> MapleSocialClient.removeFriendAsync(p.minecraftUuid())));
+        items.add(new MapleContextMenu.Item("Block Player", Icons.DELETE, true, () -> triggerBlock(p.minecraftUuid(), name)));
+        if (conv != null) {
+            items.add(new MapleContextMenu.Item("Report Player", Icons.INFO, true, () -> {
+                selectedConversationId = conv.id();
+                reportMode = true;
+                rebuildWidgetsSafe();
+            }));
         }
+        contextMenu.open(mx, my, items, font, width, height);
     }
 
     private void drawChatsList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
         List<ConversationItem> raw = MapleSocialClient.conversations();
-        if (raw.isEmpty()) {
-            MapleUi.centered(g, font, "No recent chats yet", x + w / 2, y + h / 2 - 12, t.text);
-            MapleUi.centeredSmall(g, font, "Start a private DM from Friends or Find.", x + w / 2, y + h / 2 + 2, t.muted);
+        String needle = filterDraft.trim().toLowerCase(Locale.ROOT);
+        List<ConversationItem> convs = new ArrayList<>();
+        for (ConversationItem c : raw) {
+            String name = displayPlayerName(c.peer());
+            if (!needle.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(needle)) continue;
+            convs.add(c);
+        }
+        if (convs.isEmpty()) {
+            MapleUi.centered(g, font, needle.isEmpty() ? "No recent chats yet" : "No matching chats", x + w / 2, y + h / 2 - 10, t.text);
+            MapleUi.centeredSmall(g, font, "Pick a friend to start a DM", x + w / 2, y + h / 2 + 4, t.muted);
             return;
         }
-        List<ConversationItem> convs = new ArrayList<>(raw);
-        convs.sort((a, b) -> {
-            int ua = a.unreadCount() > 0 ? 0 : 1;
-            int ub = b.unreadCount() > 0 ? 0 : 1;
-            if (ua != ub) return Integer.compare(ua, ub);
-            String ta = a.lastMessageAtIso() != null ? a.lastMessageAtIso() : (a.updatedAtIso() != null ? a.updatedAtIso() : "");
-            String tb = b.lastMessageAtIso() != null ? b.lastMessageAtIso() : (b.updatedAtIso() != null ? b.updatedAtIso() : "");
-            return tb.compareTo(ta);
-        });
+        sortConversations(convs);
 
-        int rowH = 38;
-        int headerH = 16;
-        int totalH = headerH + convs.size() * rowH;
+        int rowH = 35;
+        int totalH = convs.size() * rowH;
         float maxScroll = Math.max(0, totalH - h);
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
 
-        int unreadTotal = MapleSocialClient.totalUnreadMessages();
         canvas.pushClip(x, y, w, h);
         int ry = y - Math.round(listScroll);
-        if (ry + headerH >= y && ry <= y + h) {
-            String hdr = unreadTotal > 0 ? "Recent Chats · " + unreadTotal + " unread" : "Recent Chats (" + convs.size() + ")";
-            MapleUi.smallText(g, font, hdr, x + 2, ry + 3, unreadTotal > 0 ? (t.light ? t.accent : t.accentLight) : t.muted, false);
-        }
-        ry += headerH;
         for (ConversationItem c : convs) {
             if (ry + rowH >= y && ry <= y + h) {
-                boolean active = c.id().equals(selectedConversationId);
-                boolean hovered = mx >= x && mx < x + w && my >= Math.max(y, ry) && my < Math.min(y + h, ry + rowH - 4);
-                int unread = Math.max(0, c.unreadCount());
-                int fill = active ? t.cardHover : (hovered ? Gfx.mix(t.cardFill, t.cardHover, 0.5f) : t.cardFill);
-                int border = active ? t.accent : (unread > 0 ? Gfx.withAlpha(0xFFEF4444, 0x80) : t.border);
-                MapleUi.elevatedCard(g, x, ry, w - 4, rowH - 4, 6, fill, border, active ? t.accent : (unread > 0 ? 0xFFEF4444 : 0));
-
-                int dotColor = presenceColor(c.peerPresence(), t);
-                Gfx.fillRound(g, x + 8, ry + 13, 6, 6, 3, dotColor);
-
                 PlayerCard p = c.peer();
-                boolean hasLeaf = p != null && p.mapleVerified();
-                int nameX = hasLeaf ? x + 33 : x + 19;
-                if (hasLeaf) {
-                    dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, p.rank(), x + 17, ry + 4, 12);
-                }
-
-                String time = formatTimeShort(c.lastMessageAtIso());
-                int rightReserve = (unread > 0 ? 22 : 0) + (time.isEmpty() ? 6 : MapleUi.smallWidth(font, time) + 12);
                 String name = displayPlayerName(p);
-                MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(36, w - rightReserve - (nameX - x) - 8)), nameX, ry + 5, t.text, false);
-
-                if (!time.isEmpty()) {
-                    MapleUi.rightSmall(g, font, time, x + w - 10 - (unread > 0 ? 20 : 0), ry + 6, t.muted);
-                }
-                if (unread > 0) {
-                    String badgeTxt = unread > 9 ? "9+" : String.valueOf(unread);
-                    Gfx.fillRound(g, x + w - 24, ry + 10, 16, 14, 7, 0xFFEF4444);
-                    MapleUi.centeredSmall(g, font, badgeTxt, x + w - 16, ry + 13, 0xFFFFFFFF);
-                }
-
+                boolean active = c.id().equals(selectedConversationId);
+                boolean hovered = mx >= x && mx < x + w && my >= Math.max(y, ry) && my < Math.min(y + h, ry + rowH - 3);
                 String preview = c.lastMessagePreview() != null && !c.lastMessagePreview().isBlank()
-                    ? c.lastMessagePreview()
-                    : formatPresenceDetail(c.peerPresence());
-                MapleUi.smallText(g, font, MapleUi.fitSmall(font, preview, Math.max(36, w - 30 - (unread > 0 ? 20 : 0))), x + 18, ry + 19, t.muted, false);
+                    ? c.lastMessagePreview() : formatPresenceDetail(c.peerPresence());
+                MaplePlayerRow.draw(g, font, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH - 3, null, name,
+                    presenceColor(c.peerPresence(), t), p != null && p.mapleVerified(),
+                    p != null ? p.rank() : MapleRank.REGULAR, p != null ? p.equippedBadge() : null,
+                    preview, Math.max(0, c.unreadCount()), active, hovered, 8, t);
 
-                hitActions.add(new HitAction(x, ry, w - 4, rowH - 4, () -> {
-                    selectedConversationId = c.id();
-                    reportMode = false;
-                    chatScrollBottomOffset = 0f;
-                    MapleSocialClient.setSocialScreenState(true, c.id());
-                    MapleSocialClient.loadMessagesAsync(c.id(), null, null, 50);
-                    rebuildWidgetsSafe();
-                }));
+                hitActions.add(new HitAction(x, ry, w, rowH - 3,
+                    () -> openConversationById(c.id()),
+                    p != null ? () -> openFriendContextMenu(p, c, mx, my) : null));
             }
             ry += rowH;
         }
@@ -667,11 +785,11 @@ public final class SocialScreen extends MapleScreen {
         var reqs = MapleSocialClient.requests();
         int totalRows = reqs.incoming().size() + reqs.outgoing().size();
         if (totalRows == 0) {
-            MapleUi.centered(g, font, "No pending friend requests", x + w / 2, y + h / 2 - 6, t.text);
+            MapleUi.centered(g, font, "No pending requests", x + w / 2, y + h / 2 - 4, t.text);
             return;
         }
         int rowH = 34;
-        int totalH = totalRows * rowH + 32;
+        int totalH = totalRows * rowH + 34;
         float maxScroll = Math.max(0, totalH - h);
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
         int accentInk = t.light ? t.accent : t.accentLight;
@@ -682,21 +800,7 @@ public final class SocialScreen extends MapleScreen {
             MapleUi.smallText(g, font, "Incoming (" + reqs.incoming().size() + ")", x + 2, ry + 2, accentInk, false);
             ry += 14;
             for (FriendRequestItem r : reqs.incoming()) {
-                if (ry + rowH >= y && ry <= y + h) {
-                    String name = displayPlayerName(r.player());
-                    MapleUi.card(g, x, ry, w - 4, rowH - 4, 6, t.cardFill, t.border);
-                    int accX = x + w - 82;
-                    int decX = x + w - 38;
-                    MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(36, accX - x - 10)), x + 8, ry + 9, t.text, false);
-
-                    Gfx.fillRound(g, accX, ry + 6, 40, 18, 4, t.accent);
-                    MapleUi.centeredSmall(g, font, "Accept", accX + 20, ry + 11, t.onAccent);
-                    hitActions.add(new HitAction(accX, ry + 6, 40, 18, () -> MapleSocialClient.acceptFriendRequestAsync(r.id())));
-
-                    Gfx.fillRound(g, decX, ry + 6, 32, 18, 4, t.surfaceHover);
-                    MapleUi.centeredSmall(g, font, "No", decX + 16, ry + 11, t.muted);
-                    hitActions.add(new HitAction(decX, ry + 6, 32, 18, () -> MapleSocialClient.rejectFriendRequestAsync(r.id())));
-                }
+                if (ry + rowH >= y && ry <= y + h) drawQuickIncomingRow(g, r, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH, y, h, mx, my, t);
                 ry += rowH;
             }
         }
@@ -706,85 +810,86 @@ public final class SocialScreen extends MapleScreen {
             for (FriendRequestItem r : reqs.outgoing()) {
                 if (ry + rowH >= y && ry <= y + h) {
                     String name = displayPlayerName(r.player());
-                    MapleUi.card(g, x, ry, w - 4, rowH - 4, 6, t.cardFill, t.border);
-                    int canX = x + w - 50;
+                    MaplePanel.card(g, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH - 3, 6, t.cardFill, t.border, 0);
+                    int canX = x + w - 52;
                     MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(36, canX - x - 10)), x + 8, ry + 9, t.text, false);
                     Gfx.fillRound(g, canX, ry + 6, 44, 18, 4, t.surfaceHover);
                     MapleUi.centeredSmall(g, font, "Cancel", canX + 22, ry + 11, t.muted);
-                    hitActions.add(new HitAction(canX, ry + 6, 44, 18, () -> MapleSocialClient.cancelFriendRequestAsync(r.id())));
+                    hitActions.add(new HitAction(canX, ry + 6, 44, 18, () -> MapleSocialClient.cancelFriendRequestAsync(r.id()), null));
                 }
                 ry += rowH;
             }
         }
         canvas.popClip();
-        if (maxScroll > 0) {
-            MapleUi.scrollbar(g, x + w - 3, y, h, listScroll / maxScroll, (float) h / totalH, t);
-        }
+        if (maxScroll > 0) MapleUi.scrollbar(g, x + w - 3, y, h, listScroll / maxScroll, (float) h / totalH, t);
     }
 
     private void drawFindList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
-        int btnW = 54;
-        int boxW = Math.max(60, leftW - btnW - 10);
-        int accentInk = t.light ? t.accent : t.accentLight;
-        Gfx.fillRound(g, leftX + 2, leftY + 4, boxW + 6, 20, 5, Look.FIELD);
-        Gfx.strokeRound(g, leftX + 2, leftY + 4, boxW + 6, 20, 5, 0.5f,
-            searchBox != null && searchBox.isFocused() ? accentInk : t.border);
-
-        int ryStart = y + 28;
-        int remH = Math.max(12, h - 28);
         if (searchResults.isEmpty()) {
             MapleUi.centeredSmall(g, font,
-                searching ? "Searching Maple players..." : "Search verified Maple players to add or DM",
-                x + w / 2, ryStart + 18, t.muted);
+                searching ? "Searching verified Maple players..." : "Search by Minecraft username or UUID",
+                x + w / 2, y + 22, t.muted);
             return;
         }
         int rowH = 34;
-        canvas.pushClip(x, ryStart, w, remH);
-        int ry = ryStart - Math.round(listScroll);
+        int totalH = searchResults.size() * rowH;
+        float maxScroll = Math.max(0, totalH - h);
+        listScroll = Math.max(0, Math.min(maxScroll, listScroll));
+        canvas.pushClip(x, y, w, h);
+        int ry = y - Math.round(listScroll);
         for (PlayerCard p : searchResults) {
-            if (ry + rowH >= ryStart && ry <= ryStart + remH) {
-                MapleUi.card(g, x, ry, w - 4, rowH - 4, 6, t.cardFill, t.border);
+            if (ry + rowH >= y && ry <= y + h) {
+                MaplePanel.card(g, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH - 3, 6, t.cardFill, t.border, p.mapleVerified() ? t.accent : 0);
                 String name = displayPlayerName(p);
                 int blkX = x + w - 42;
                 int dmX = blkX - 28;
                 int addX = dmX - 32;
-                MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(30, addX - x - 8)), x + 8, ry + 9, t.text, false);
+                int nx = x + 8;
+                if (p.mapleVerified()) {
+                    MapleAssetTextures.drawRankLeaf(g, p.rank(), nx, ry + 9, 11);
+                    nx += 14;
+                }
+                MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(24, addX - nx - 4)), nx, ry + 9, t.text, false);
 
                 Gfx.fillRound(g, addX, ry + 6, 28, 18, 4, t.accent);
                 MapleUi.centeredSmall(g, font, "Add", addX + 14, ry + 11, t.onAccent);
-                hitActions.add(new HitAction(addX, ry + 6, 28, 18, () -> triggerSendRequest(p.minecraftUuid(), name)));
+                hitActions.add(new HitAction(addX, ry + 6, 28, 18, () -> triggerSendRequest(p.minecraftUuid(), name), null));
 
                 Gfx.fillRound(g, dmX, ry + 6, 24, 18, 4, t.surfaceHover);
                 MapleUi.centeredSmall(g, font, "DM", dmX + 12, ry + 11, t.text);
-                hitActions.add(new HitAction(dmX, ry + 6, 24, 18, () -> openChatWith(p.minecraftUuid(), name)));
+                hitActions.add(new HitAction(dmX, ry + 6, 24, 18, () -> openChatWith(p.minecraftUuid(), name), null));
 
                 Gfx.fillRound(g, blkX, ry + 6, 36, 18, 4, Gfx.withAlpha(t.danger, t.light ? 0x20 : 0x33));
                 MapleUi.centeredSmall(g, font, "Block", blkX + 18, ry + 11, t.danger);
-                hitActions.add(new HitAction(blkX, ry + 6, 36, 18, () -> triggerBlock(p.minecraftUuid(), name)));
+                hitActions.add(new HitAction(blkX, ry + 6, 36, 18, () -> triggerBlock(p.minecraftUuid(), name), null));
             }
             ry += rowH;
         }
         canvas.popClip();
+        if (maxScroll > 0) MapleUi.scrollbar(g, x + w - 3, y, h, listScroll / maxScroll, (float) h / totalH, t);
     }
 
     private void drawBlockedList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
         List<BlockItem> list = MapleSocialClient.blocks();
         if (list.isEmpty()) {
-            MapleUi.centered(g, font, "No blocked players", x + w / 2, y + h / 2 - 6, t.text);
+            MapleUi.centered(g, font, "No blocked players", x + w / 2, y + h / 2 - 4, t.text);
             return;
         }
         int rowH = 34;
+        int totalH = list.size() * rowH;
+        float maxScroll = Math.max(0, totalH - h);
+        listScroll = Math.max(0, Math.min(maxScroll, listScroll));
         canvas.pushClip(x, y, w, h);
         int ry = y - Math.round(listScroll);
         for (BlockItem b : list) {
             if (ry + rowH >= y && ry <= y + h) {
-                MapleUi.card(g, x, ry, w - 4, rowH - 4, 6, t.cardFill, t.border);
+                MaplePanel.card(g, x, ry, w - (maxScroll > 0 ? 5 : 0), rowH - 3, 6, t.cardFill, t.border, 0);
                 String name = displayPlayerName(b.player());
                 int unblkX = x + w - 58;
                 MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(36, unblkX - x - 10)), x + 8, ry + 9, t.text, false);
                 Gfx.fillRound(g, unblkX, ry + 6, 52, 18, 4, t.surfaceHover);
                 MapleUi.centeredSmall(g, font, "Unblock", unblkX + 26, ry + 11, t.text);
-                hitActions.add(new HitAction(unblkX, ry + 6, 52, 18, () -> MapleSocialClient.unblockPlayerAsync(b.blockedUuid())));
+                hitActions.add(new HitAction(unblkX, ry + 6, 52, 18, () -> MapleSocialClient.unblockPlayerAsync(b.blockedUuid()), null));
             }
             ry += rowH;
         }
@@ -799,10 +904,10 @@ public final class SocialScreen extends MapleScreen {
             {"Presence Visibility", p.presencePolicy(), "pr"},
             {"Direct Messages", p.dmPolicy(), "dm"}
         };
-        int ry = y + 4;
+        int ry = y + 2;
         for (String[] row : rows) {
             if (ry + 36 > y + h) break;
-            MapleUi.card(g, x, ry, w, 34, 6, t.cardFill, t.border);
+            MaplePanel.card(g, x, ry, w, 34, 6, t.cardFill, t.border, 0);
             MapleUi.text(g, font, row[0], x + 8, ry + 11, t.text, false);
             String nice = switch (row[1]) {
                 case "everyone" -> "Everyone";
@@ -811,99 +916,116 @@ public final class SocialScreen extends MapleScreen {
                 case "nobody" -> "Nobody";
                 default -> row[1];
             };
-            int pillW = Math.max(78, MapleUi.smallWidth(font, nice) + 16);
+            int pillW = Math.max(76, MapleUi.smallWidth(font, nice) + 16);
             int pillX = x + w - pillW - 8;
-            Gfx.fillRound(g, pillX, ry + 8, pillW, 18, 4, t.accentGlow);
-            Gfx.strokeRound(g, pillX, ry + 8, pillW, 18, 4, 0.5f, accentInk);
+            boolean hovered = mx >= pillX && mx < pillX + pillW && my >= ry + 8 && my < ry + 26;
+            Gfx.fillRound(g, pillX, ry + 8, pillW, 18, 5, hovered ? t.cardSelected : t.accentGlow);
+            Gfx.strokeRound(g, pillX, ry + 8, pillW, 18, 5, 0.5f, accentInk);
             MapleUi.centeredSmall(g, font, nice, pillX + pillW / 2, ry + 13, accentInk);
             String kind = row[2];
-            hitActions.add(new HitAction(pillX, ry + 8, pillW, 18, () -> cyclePrivacy(kind, p)));
-            ry += 40;
+            hitActions.add(new HitAction(pillX, ry + 8, pillW, 18, () -> cyclePrivacy(kind, p), null));
+            ry += 38;
         }
     }
 
-    private void drawRightPane(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
-        Gfx.fillRound(g, rightX, rightY, rightW, rightH, 8, t.surface);
-        Gfx.strokeRound(g, rightX, rightY, rightW, rightH, 8, 0.5f, t.border);
+    private void drawConversationsPanel(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
+        MenuLayout.Rect win = layout.chatWindow;
+        MaplePanel.floating(g, win.x(), win.y(), win.w(), win.h(), 12, t);
         int accentInk = t.light ? t.accent : t.accentLight;
 
         if (selectedConversationId == null) {
-            drawRecentConversationsEmpty(g, t);
+            drawRecentConversationsEmpty(g, win, t);
             return;
         }
-        ConversationItem conv = findConversation(selectedConversationId);
-        String peerName = conv != null && conv.peer() != null && conv.peer().username() != null && !conv.peer().username().isBlank()
-            ? conv.peer().username()
-            : "Private DM";
 
-        int headerX = splitView ? rightX + 10 : rightX + 56;
-        int dotColor = conv != null ? presenceColor(conv.peerPresence(), t) : t.muted;
-        Gfx.fillRound(g, headerX, rightY + 10, 6, 6, 3, dotColor);
-        boolean peerVerified = conv != null && conv.peer() != null && conv.peer().mapleVerified();
-        if (peerVerified) {
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, conv.peer().rank(), headerX + 10, rightY + 6, 12);
+        ConversationItem conv = findConversation(selectedConversationId);
+        MenuLayout.Rect ch = layout.chatHeader;
+        String peerName = peerName(conv);
+        int startX = layout.split ? ch.x() : ch.x() + 50;
+        int dot = conv != null ? presenceColor(conv.peerPresence(), t) : t.statusOffline;
+        MapleAvatar.drawWithStatus(g, null, peerName, startX, ch.y() + 4, 20, dot, t);
+
+        int textStart = startX + 26;
+        boolean verified = conv != null && conv.peer() != null && conv.peer().mapleVerified();
+        if (verified) {
+            MapleAssetTextures.drawRankLeaf(g, conv.peer().rank(), textStart, ch.y() + 4, 11);
+            textStart += 14;
         }
-        int peerNameX = peerVerified ? headerX + 25 : headerX + 11;
-        String fittedPeer = MapleUi.fitBody(font, peerName, Math.max(40, rightW - 180));
-        MapleUi.text(g, font, fittedPeer, peerNameX, rightY + 7, t.text, false);
-        if (conv != null && conv.peerPresence() != null) {
-            String sub = formatPresenceDetail(conv.peerPresence());
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(40, rightW - 185)),
-                peerNameX + MapleUi.bodyWidth(font, fittedPeer) + 8, rightY + 9, t.muted, false);
+        int actionReserve = 104;
+        MapleBadge peerBadge = conv != null && conv.peer() != null ? conv.peer().equippedBadge() : null;
+        boolean showBadge = peerBadge != null && !peerBadge.isRankOnly() && peerBadge.label() != null && !peerBadge.label().isEmpty();
+        int badgeReserve = showBadge ? 48 : 0;
+        String fittedPeer = MapleUi.fitBody(font, peerName, Math.max(32, ch.right() - actionReserve - textStart - badgeReserve));
+        MapleUi.text(g, font, fittedPeer, textStart, ch.y() + 4, t.text, false);
+        if (showBadge) {
+            int bx = textStart + MapleUi.bodyWidth(font, fittedPeer) + 4;
+            MapleBadgePill.drawTag(g, font, peerBadge.label(), peerBadge.color().argb(), bx, ch.y() + 3, 11,
+                Math.max(0, ch.right() - actionReserve - bx));
         }
-        canvas.fill(rightX + 6, rightY + 25, rightX + rightW - 6, rightY + 26, t.border);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, formatPresenceDetail(conv != null ? conv.peerPresence() : null), Math.max(32, ch.right() - actionReserve - (startX + 26))),
+            startX + 26, ch.y() + 16, t.muted, false);
+
+        MaplePanel.divider(g, ch.x(), ch.bottom() + 1, ch.w(), t);
 
         if (reportMode && conv != null) {
-            int formY = rightY + 34;
-            MapleUi.text(g, font, "Report " + peerName, rightX + 8, formY + 2, t.text, false);
-            MapleUi.smallText(g, font, "Reason (4-1000 chars):", rightX + 8, formY + 42, t.muted, false);
-            Gfx.fillRound(g, rightX + 8, formY + 52, rightW - 16, 22, 5, Look.FIELD);
-            Gfx.strokeRound(g, rightX + 8, formY + 52, rightW - 16, 22, 5, 0.5f,
-                reportReasonBox != null && reportReasonBox.isFocused() ? accentInk : t.border);
+            int formX = ch.x();
+            int formW = ch.w();
+            int formY = ch.bottom() + 12;
+            MapleUi.text(g, font, "Report " + peerName, formX, formY + 2, t.text, false);
+            MapleUi.smallText(g, font, "Reason (4-1000 chars):", formX, formY + 44, t.muted, false);
+            MapleTextField.drawChrome(g, formX, formY + 56, formW, 22, 6,
+                reportReasonBox != null && reportReasonBox.isFocused(), t);
             return;
         }
 
-        // Messages scroll feed
+        // Quick switcher strip for recent/active conversations
+        drawRecentSwitcherStrip(g, mx, my, t);
+
+        // DM message timeline
         MessagesPage page = MapleSocialClient.messagesFor(selectedConversationId);
         List<DmMessageItem> msgs = page != null ? page.messages() : List.of();
-        int msgX = rightX + 8;
-        int msgW = rightW - 16;
+        int msgX = layout.chatFeed.x();
+        int msgW = layout.chatFeed.w();
 
         if (msgs.isEmpty()) {
             MapleUi.centered(g, font, "Start of your private DM with " + peerName,
-                msgX + msgW / 2, chatFeedY + chatFeedH / 2 - 6, t.muted);
+                msgX + msgW / 2, feedTopY + feedHeight / 2 - 8, t.text);
+            MapleUi.centeredSmall(g, font, "Type below to send an encrypted launcher-relayed DM",
+                msgX + msgW / 2, feedTopY + feedHeight / 2 + 6, t.muted);
         } else {
             String selfUuid = MapleSocialClient.selfUuidNormalized();
             int totalH = 0;
             List<List<String>> wrappedLines = new ArrayList<>(msgs.size());
-            int maxTextW = Math.max(60, msgW - 36);
+            int maxTextW = Math.max(60, msgW - 40);
             for (DmMessageItem m : msgs) {
                 List<String> lines = MapleUi.wrapSmall(font, m.body(), maxTextW, 12);
                 if (lines.isEmpty()) lines = List.of("");
                 wrappedLines.add(lines);
-                totalH += 14 + lines.size() * 11 + 8;
+                totalH += 15 + lines.size() * 11 + 8;
             }
-            float maxScroll = Math.max(0, totalH - chatFeedH);
+            float maxScroll = Math.max(0, totalH - feedHeight);
             chatScrollBottomOffset = Math.max(0, Math.min(maxScroll, chatScrollBottomOffset));
 
-            canvas.pushClip(msgX, chatFeedY, msgW, chatFeedH);
-            int curY = chatFeedY + Math.max(0, chatFeedH - totalH) - Math.round(maxScroll - chatScrollBottomOffset);
+            canvas.pushClip(msgX, feedTopY, msgW, feedHeight);
+            int curY = feedTopY + Math.max(0, feedHeight - totalH) - Math.round(maxScroll - chatScrollBottomOffset);
             for (int i = 0; i < msgs.size(); i++) {
                 DmMessageItem m = msgs.get(i);
                 List<String> lines = wrappedLines.get(i);
-                int boxH = 14 + lines.size() * 11 + 4;
-                if (curY + boxH >= chatFeedY && curY <= chatFeedY + chatFeedH) {
+                int boxH = 15 + lines.size() * 11 + 5;
+                if (curY + boxH >= feedTopY && curY <= feedTopY + feedHeight) {
                     boolean mine = !selfUuid.isEmpty() && selfUuid.equals(m.senderUuid());
-                    int boxW = Math.min(msgW - 22, Math.max(92, maxLineWidth(lines) + 28));
+                    int boxW = Math.min(msgW - 20, Math.max(96, maxLineWidth(lines) + 28));
                     int bx = mine ? (msgX + msgW - 6 - boxW) : msgX;
-                    MapleUi.card(g, bx, curY, boxW, boxH, 6, mine ? t.accentGlow : t.cardFill, mine ? t.accent : t.border);
+                    int bubbleFill = mine ? t.cardSelected : t.cardFill;
+                    int bubbleEdge = mine ? Gfx.withAlpha(t.accent, 0x80) : t.elevatedBorder;
+                    MaplePanel.card(g, bx, curY, boxW, boxH, 7, bubbleFill, bubbleEdge, mine ? accentInk : 0);
                     String who = mine ? "You" : peerName;
-                    MapleUi.smallText(g, font, who, bx + 6, curY + 3, mine ? accentInk : t.muted, false);
+                    MapleUi.smallText(g, font, who, bx + 8, curY + 4, mine ? accentInk : t.muted, false);
                     String hhmm = formatTimeShort(m.createdAtIso());
-                    if (!hhmm.isEmpty()) MapleUi.rightSmall(g, font, hhmm, bx + boxW - 6, curY + 3, t.muted);
-                    int ly = curY + 14;
+                    if (!hhmm.isEmpty()) MapleUi.rightSmall(g, font, hhmm, bx + boxW - 7, curY + 4, t.muted);
+                    int ly = curY + 15;
                     for (String line : lines) {
-                        MapleUi.smallText(g, font, line, bx + 6, ly, t.text, false);
+                        MapleUi.smallText(g, font, line, bx + 8, ly, t.text, false);
                         ly += 11;
                     }
                 }
@@ -912,60 +1034,92 @@ public final class SocialScreen extends MapleScreen {
             canvas.popClip();
             if (maxScroll > 0) {
                 float thumbPos = (maxScroll - chatScrollBottomOffset) / maxScroll;
-                MapleUi.scrollbar(g, rightX + rightW - 5, chatFeedY, chatFeedH, thumbPos, (float) chatFeedH / totalH, t);
+                MapleUi.scrollbar(g, win.right() - 5, feedTopY, feedHeight, thumbPos, (float) feedHeight / totalH, t);
             }
         }
 
-        // Composer backdrop
-        int compY = rightY + rightH - 26;
+        // Composer chrome
         if (conv != null && !conv.canSendDirectMessage()) {
             String reason = conv.dmDisabledReason() != null && !conv.dmDisabledReason().isBlank()
                 ? conv.dmDisabledReason() : "Direct messages unavailable";
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, reason, rightW - 16), rightX + 8, compY - 12, t.danger, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, reason, win.w() - 16), layout.chatComposer.x(), layout.chatComposer.y() - 12, t.danger, false);
         }
-        int sendW = 54;
-        int inputW = Math.max(60, rightW - sendW - 16);
-        Gfx.fillRound(g, rightX + 6, compY + 1, inputW + 6, 20, 5, Look.FIELD);
-        Gfx.strokeRound(g, rightX + 6, compY + 1, inputW + 6, 20, 5, 0.5f,
-            chatBox != null && chatBox.isFocused() ? accentInk : t.border);
+        MapleTextField.drawChrome(g, layout.chatComposer.x(), layout.chatComposer.y(), layout.chatComposer.w(), layout.chatComposer.h(),
+            6, chatBox != null && chatBox.isFocused(), t);
     }
 
-    private void drawRecentConversationsEmpty(GuiGraphics g, MapleTheme t) {
-        MapleUi.centered(g, font, "1-to-1 Private DMs", rightX + rightW / 2, rightY + 34, t.text);
-        MapleUi.centeredSmall(g, font, "Pick a friend or recent chat to start messaging.", rightX + rightW / 2, rightY + 50, t.muted);
-        List<ConversationItem> convs = MapleSocialClient.conversations();
-        int cy = rightY + 74;
+    private void drawRecentSwitcherStrip(GuiGraphics g, int mx, int my, MapleTheme t) {
+        List<ConversationItem> convs = new ArrayList<>(MapleSocialClient.conversations());
+        if (convs.isEmpty()) return;
+        sortConversations(convs);
+        MenuLayout.Rect strip = layout.recentStrip;
+        int x = strip.x();
+        int shown = 0;
         for (ConversationItem c : convs) {
-            if (cy + 30 > rightY + rightH - 10) break;
+            if (shown >= 4) break;
             String name = displayPlayerName(c.peer());
-            int unread = Math.max(0, c.unreadCount());
-            MapleUi.card(g, rightX + 12, cy, rightW - 24, 28, 6, t.cardFill, unread > 0 ? 0xFFEF4444 : t.border);
-            MapleUi.text(g, font, name, rightX + 20, cy + 5, t.text, false);
-            if (unread > 0) {
-                String badgeTxt = unread > 9 ? "9+" : String.valueOf(unread);
-                Gfx.fillRound(g, rightX + rightW - 34, cy + 7, 16, 14, 7, 0xFFEF4444);
-                MapleUi.centeredSmall(g, font, badgeTxt, rightX + rightW - 26, cy + 10, 0xFFFFFFFF);
-            }
-            if (c.lastMessagePreview() != null) {
-                MapleUi.smallText(g, font, MapleUi.fitSmall(font, c.lastMessagePreview(), rightW - (unread > 0 ? 78 : 56)), rightX + 20, cy + 16, t.muted, false);
-            }
-            hitActions.add(new HitAction(rightX + 12, cy, rightW - 24, 28, () -> {
-                selectedConversationId = c.id();
-                chatScrollBottomOffset = 0f;
-                MapleSocialClient.setSocialScreenState(true, c.id());
-                MapleSocialClient.loadMessagesAsync(c.id(), null, null, 50);
-                rebuildWidgetsSafe();
-            }));
-            cy += 32;
+            int chipW = Math.min(110, MapleUi.smallWidth(font, name) + (c.unreadCount() > 0 ? 32 : 18));
+            if (x + chipW > strip.right()) break;
+            boolean sel = c.id().equals(selectedConversationId);
+            boolean hover = mx >= x && mx < x + chipW && my >= strip.y() + 2 && my < strip.bottom() - 2;
+            MapleTab.draw(g, font, x, strip.y() + 2, chipW, strip.h() - 4, name, sel, hover, c.unreadCount() > 0, t);
+            String id = c.id();
+            hitActions.add(new HitAction(x, strip.y() + 2, chipW, strip.h() - 4, () -> openConversationById(id), null));
+            x += chipW + 4;
+            shown++;
+        }
+    }
+
+    private void drawRecentConversationsEmpty(GuiGraphics g, MenuLayout.Rect win, MapleTheme t) {
+        int cx = win.x() + win.w() / 2;
+        int iconSize = Math.min(38, Math.max(24, win.h() / 6));
+        int topY = win.y() + 26;
+        MapleAssetTextures.drawEmptySocial(g, cx - iconSize / 2, topY, iconSize, iconSize);
+        MapleUi.centered(g, font, "1-to-1 Private Conversations", cx, topY + iconSize + 10, t.text);
+        MapleUi.centeredSmall(g, font, "Choose a friend on the left or pick a recent thread below.", cx, topY + iconSize + 24, t.muted);
+
+        List<ConversationItem> convs = MapleSocialClient.conversations();
+        int cy = topY + iconSize + 44;
+        for (ConversationItem c : convs) {
+            if (cy + 34 > win.bottom() - 10) break;
+            String name = displayPlayerName(c.peer());
+            PlayerCard p = c.peer();
+            String preview = c.lastMessagePreview() != null ? c.lastMessagePreview() : formatPresenceDetail(c.peerPresence());
+            MaplePlayerRow.draw(g, font, win.x() + 14, cy, win.w() - 28, 30, null, name,
+                presenceColor(c.peerPresence(), t), p != null && p.mapleVerified(),
+                p != null ? p.rank() : MapleRank.REGULAR, p != null ? p.equippedBadge() : null,
+                preview, Math.max(0, c.unreadCount()), false, false, 8, t);
+            String convId = c.id();
+            hitActions.add(new HitAction(win.x() + 14, cy, win.w() - 28, 30, () -> openConversationById(convId), null));
+            cy += 34;
         }
     }
 
     @Override
     protected boolean onMouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        double mx = event.x(), my = event.y();
+        if (contextMenu.isOpen()) {
+            return contextMenu.mouseClicked(mx, my, event.button());
+        }
+        if (notificationTray.isOpen()) {
+            if (notificationTray.mouseClicked(mx, my, event.button())) return true;
+            if (bellRect != null && bellRect.contains(mx, my)) return true;
+        }
+        if (event.button() == 1) {
             for (int i = hitActions.size() - 1; i >= 0; i--) {
                 HitAction h = hitActions.get(i);
-                if (h.hit(event.x(), event.y())) {
+                if (h.hit(mx, my) && h.rightAction != null) {
+                    h.rightAction.run();
+                    return true;
+                }
+            }
+            return true;
+        }
+        if (event.button() == 0) {
+            if (super.onMouseClicked(event, doubleClick)) return true;
+            for (int i = hitActions.size() - 1; i >= 0; i--) {
+                HitAction h = hitActions.get(i);
+                if (h.hit(mx, my) && h.action != null) {
                     h.action.run();
                     return true;
                 }
@@ -976,11 +1130,11 @@ public final class SocialScreen extends MapleScreen {
 
     @Override
     protected boolean onMouseScrolled(double x, double y, double h, double v) {
-        if (x >= rightX && x < rightX + rightW && y >= chatFeedY && y < chatFeedY + chatFeedH) {
+        if (layout != null && layout.chatWindow.contains(x, y) && y >= feedTopY && y < feedTopY + feedHeight) {
             chatScrollBottomOffset = Math.max(0f, chatScrollBottomOffset + (float) (v * 20.0));
             return true;
         }
-        if (x >= leftX && x < leftX + leftW && y >= leftY && y < leftY + leftH) {
+        if (layout != null && layout.friendsList.contains(x, y)) {
             listScroll = Math.max(0f, listScroll - (float) (v * 18.0));
             return true;
         }
@@ -989,20 +1143,37 @@ public final class SocialScreen extends MapleScreen {
 
     @Override
     protected boolean onKeyPressed(KeyEvent event) {
-        if ((event.key() == 257 || event.key() == 335)) {
-            if (chatBox != null && chatBox.isFocused()) {
-                triggerSendDm();
+        int key = event.key();
+        if (key == Keys.ESCAPE) {
+            if (contextMenu.isOpen()) { contextMenu.close(); return true; }
+            if (notificationTray.isOpen()) { notificationTray.close(); return true; }
+            if (reportMode) { reportMode = false; rebuildWidgetsSafe(); return true; }
+            if (chatBox != null && chatBox.isFocused()) { chatBox.setFocused(false); return true; }
+            if (filterBox != null && filterBox.isFocused()) { filterBox.setFocused(false); return true; }
+            if (!layout.split && selectedConversationId != null) {
+                selectedConversationId = null;
+                rebuildWidgetsSafe();
                 return true;
             }
-            if (searchBox != null && searchBox.isFocused()) {
-                triggerSearch();
-                return true;
-            }
+        }
+        if (key == 257 || key == 335) {
+            if (chatBox != null && chatBox.isFocused()) { triggerSendDm(); return true; }
+            if (filterBox != null && filterBox.isFocused() && activeSubTab == SubTab.FIND) { triggerSearch(); return true; }
         }
         return super.onKeyPressed(event);
     }
 
     // ---- Action Handlers ----------------------------------------------------------------------------------------------
+
+    private void openConversationById(String convId) {
+        if (convId == null || convId.isBlank()) return;
+        selectedConversationId = convId;
+        reportMode = false;
+        chatScrollBottomOffset = 0f;
+        MapleSocialClient.setSocialScreenState(true, convId);
+        MapleSocialClient.loadMessagesAsync(convId, null, null, 50);
+        rebuildWidgetsSafe();
+    }
 
     private void triggerRefresh() {
         setBanner("Syncing social state...", false);
@@ -1050,11 +1221,7 @@ public final class SocialScreen extends MapleScreen {
     private void openChatWith(String peerUuid, String peerUsername) {
         ConversationItem existing = findConversationByPeer(peerUuid);
         if (existing != null) {
-            selectedConversationId = existing.id();
-            reportMode = false;
-            chatScrollBottomOffset = 0f;
-            MapleSocialClient.loadMessagesAsync(existing.id(), null, null, 50);
-            rebuildWidgetsSafe();
+            openConversationById(existing.id());
             return;
         }
         MapleSocialClient.openConversationAsync(peerUuid, peerUsername).thenAccept(res -> {
@@ -1162,6 +1329,31 @@ public final class SocialScreen extends MapleScreen {
         statusIsError = err;
     }
 
+    private static void sortConversations(List<ConversationItem> convs) {
+        convs.sort((a, b) -> {
+            int ua = a.unreadCount() > 0 ? 0 : 1;
+            int ub = b.unreadCount() > 0 ? 0 : 1;
+            if (ua != ub) return Integer.compare(ua, ub);
+            String ta = a.lastMessageAtIso() != null ? a.lastMessageAtIso() : (a.updatedAtIso() != null ? a.updatedAtIso() : "");
+            String tb = b.lastMessageAtIso() != null ? b.lastMessageAtIso() : (b.updatedAtIso() != null ? b.updatedAtIso() : "");
+            return tb.compareTo(ta);
+        });
+    }
+
+    private static String displayPlayerName(PlayerCard p) {
+        if (p != null && p.username() != null && !p.username().isBlank()) return p.username();
+        return "Maple Player";
+    }
+
+    private static String peerName(ConversationItem conv) {
+        return conv != null && conv.peer() != null && conv.peer().username() != null && !conv.peer().username().isBlank()
+            ? conv.peer().username() : "Private DM";
+    }
+
+    private static boolean isOnlinePresence(Presence p) {
+        return p != null && !p.hidden() && !"offline".equalsIgnoreCase(p.status());
+    }
+
     private ConversationItem findConversation(String id) {
         if (id == null) return null;
         for (ConversationItem c : MapleSocialClient.conversations()) {
@@ -1181,24 +1373,21 @@ public final class SocialScreen extends MapleScreen {
 
     private int maxLineWidth(List<String> lines) {
         int max = 0;
-        for (String s : lines) {
-            max = Math.max(max, MapleUi.smallWidth(font, s));
-        }
+        for (String s : lines) max = Math.max(max, MapleUi.smallWidth(font, s));
         return max;
     }
 
     private static int presenceColor(Presence p, MapleTheme t) {
-        if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return t.muted;
-        if ("away".equalsIgnoreCase(p.status())) return t.warning;
-        if (p.serverAddress() != null && !p.serverAddress().isBlank()) return 0xFF5CB8FF;
-        return t.good;
+        if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return t.statusOffline;
+        if ("away".equalsIgnoreCase(p.status())) return t.statusAway;
+        if (p.serverAddress() != null && !p.serverAddress().isBlank()) return t.statusPlaying;
+        return t.statusOnline;
     }
 
     private static String formatPresenceDetail(Presence p) {
         if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return "Offline";
         if ("away".equalsIgnoreCase(p.status())) {
-            return p.serverAddress() != null && !p.serverAddress().isBlank()
-                ? "Away · " + p.serverAddress() : "Away";
+            return p.serverAddress() != null && !p.serverAddress().isBlank() ? "Away · " + p.serverAddress() : "Away";
         }
         if (p.serverAddress() != null && !p.serverAddress().isBlank()) return "Playing · " + p.serverAddress();
         if ("mod".equalsIgnoreCase(p.clientSurface())) return "In Minecraft";

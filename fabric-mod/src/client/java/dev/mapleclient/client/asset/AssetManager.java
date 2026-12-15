@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +46,7 @@ public final class AssetManager {
         thread.setDaemon(true);
         return thread;
     });
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
         .followRedirects(HttpClient.Redirect.NEVER).build();
     private volatile Snapshot snapshot = new Snapshot(State.STARTING, "Preparing", 0, 0, "Checking local assets");
     private volatile CompletableFuture<Void> initialization;
@@ -76,6 +75,7 @@ public final class AssetManager {
 
     /** Returns a checked, installed file or null if the optional resource is unavailable. */
     public Path installed(String id) {
+        if (id == null || id.isBlank()) return null;
         Snapshot state = snapshot;
         if (state.assets == null) return null;
         return state.assets.stream().filter(asset -> asset.id.equals(id)).findFirst()
@@ -87,17 +87,29 @@ public final class AssetManager {
         try {
             createCategoryDirectories();
             List<Asset> manifest;
-            byte[] manifestBytes;
+            byte[] manifestBytes = null;
+            List<Asset> preseeded = readLocalManifestIfReady();
+            if (preseeded != null) {
+                // Launcher pre-provisioned verified assets: become usable immediately, then try a fast remote check.
+                int req = (int) preseeded.stream().filter(Asset::required).count();
+                snapshot = new Snapshot(State.READY, "Complete", req, req, "Maple is ready", preseeded);
+            }
             try {
                 manifestBytes = fetch(MANIFEST_URL, MAX_MANIFEST_BYTES);
                 manifest = readManifest(manifestBytes);
             } catch (Exception networkError) {
+                if (preseeded != null) {
+                    LOG.info("Maple asset manifest check skipped offline; using launcher-provisioned local assets.");
+                    return;
+                }
                 LOG.info("Maple asset manifest unavailable; using bundled fallback manifest.");
                 manifestBytes = bundledManifestBytes();
                 manifest = manifestBytes == null ? List.of() : readManifest(manifestBytes);
                 if (manifest.isEmpty()) throw networkError;
             }
-            installAtomically(root.resolve("manifest.json"), manifestBytes);
+            if (manifestBytes != null) {
+                installAtomically(root.resolve("manifest.json"), manifestBytes);
+            }
             int required = (int) manifest.stream().filter(Asset::required).count();
             snapshot = new Snapshot(State.DOWNLOADING, "Preparing", 0, required, "Verifying local assets", manifest);
             int finished = 0;
@@ -132,6 +144,25 @@ public final class AssetManager {
         }
     }
 
+    private List<Asset> readLocalManifestIfReady() {
+        Path localManifest = root.resolve("manifest.json");
+        if (!Files.isRegularFile(localManifest, LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            byte[] bytes = Files.readAllBytes(localManifest);
+            if (bytes.length == 0 || bytes.length > MAX_MANIFEST_BYTES) return null;
+            List<Asset> parsed = readManifest(bytes);
+            for (Asset asset : parsed) {
+                Path dest = safeResolve(asset.path);
+                if (dest == null || (asset.required && !validInstalled(dest, asset))) {
+                    return null;
+                }
+            }
+            return parsed;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private void createCategoryDirectories() throws IOException {
         Files.createDirectories(root);
         for (String category : CATEGORIES) Files.createDirectories(root.resolve(category));
@@ -140,7 +171,7 @@ public final class AssetManager {
     private byte[] fetch(String value, int maxBytes) throws Exception {
         URI uri = URI.create(value);
         if (!isTrustedUri(uri)) throw new IOException("Untrusted asset URL");
-        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(25))
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(6))
             .header("User-Agent", "Maple-Client-Fabric/1").GET().build();
         HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() != 200) {
@@ -276,4 +307,3 @@ public final class AssetManager {
         public boolean finished() { return state == State.READY || state == State.OFFLINE; }
     }
 }
-

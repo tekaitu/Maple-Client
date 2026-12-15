@@ -275,16 +275,16 @@ public final class MapleMenuScreen extends MapleScreen {
         scroll = Anim.approach(scroll, scrollTarget, dt, 16f);
         tooltip = null;
         var w = layout.window;
-        MapleUi.panel(g, w.x(), w.y(), w.w(), w.h(), 12, t);
+        MaplePanel.floating(g, w.x(), w.y(), w.w(), w.h(), 12, t);
         // Header strip band across top bar
         Gfx.fillRound(g, w.x() + 1, w.y() + 1, w.w() - 2, layout.topBar.bottom() - w.y() - 1, 11, t.headerFill);
         // Subtle recessed sidebar backing
         var sb = layout.sidebar;
-        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom() + 1, sb.right(), w.bottom() - 1, Gfx.withAlpha(t.headerFill, t.light ? 0x90 : 0x60));
+        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom() + 1, sb.right(), w.bottom() - 1, Gfx.withAlpha(t.railBg, t.light ? 0xD0 : 0xB8));
         drawTopBar(g, mx, my, t);
-        McCanvas.of(g).fill(w.x() + 1, layout.topBar.bottom(), w.right() - 1, layout.topBar.bottom() + 1, t.border);
+        MaplePanel.divider(g, w.x() + 1, layout.topBar.bottom(), w.w() - 2, t);
         drawSidebar(g, mx, my, t);
-        McCanvas.of(g).fill(layout.sidebar.right(), layout.sidebar.y() + 1, layout.sidebar.right() + 1, layout.sidebar.bottom() - 1, t.border);
+        MaplePanel.verticalDivider(g, layout.sidebar.right(), layout.sidebar.y() + 1, layout.sidebar.h() - 2, t);
         if (profilesPage) {
             profiles.render(g, mx, my, t);
             if (layout.content.contains(mx, my)) tooltip = profiles.tooltip(mx, my);
@@ -373,23 +373,17 @@ public final class MapleMenuScreen extends MapleScreen {
         for (int i = 0; i < sides.size(); i++) {
             Side s = sides.get(i);
             int y = sideY(i, sides.size());
-            if (i == 2 || i == 4) McCanvas.of(g).fill(sb.x() + 10, y - 5, sb.right() - 10, y - 4, t.border);
+            if (i == 2 || i == 4) MaplePanel.divider(g, sb.x() + 10, y - 5, sb.w() - 20, t);
             int x = sb.x() + 6, w = sb.w() - 12;
             boolean on = sideSelected(s), hover = mx >= x && mx < x + w && my >= y && my < y + ih && sb.contains(mx, my);
-            if (on) {
-                MapleUi.elevatedCard(g, x, y, w, ih, 6, t.cardHover, Gfx.withAlpha(t.accent, 0x70), accentInk);
-            } else if (hover) {
-                Gfx.fillRound(g, x, y, w, ih, 6, t.cardFill);
-                Gfx.strokeRound(g, x, y, w, ih, 6, 0.5f, t.border);
-            }
-            int fg = on || hover ? t.text : t.muted;
             if (layout.rail) {
+                if (on) MapleUi.elevatedCard(g, x, y, w, ih, 6, t.cardSelected, Gfx.withAlpha(t.accent, 0x75), accentInk);
+                else if (hover) { Gfx.fillRound(g, x, y, w, ih, 6, t.cardHover); Gfx.strokeRound(g, x, y, w, ih, 6, 0.5f, t.border); }
+                int fg = on || hover ? t.text : t.muted;
                 Glyphs.draw(g, s.glyph(), x + (w - 14) / 2, y + (ih - 14) / 2, 14, on ? accentInk : fg);
                 if (hover) tooltip = s.label() + (s.count() >= 0 ? " (" + s.count() + ")" : "");
             } else {
-                Glyphs.draw(g, s.glyph(), x + 7, y + (ih - 14) / 2, 14, on ? accentInk : fg);
-                MapleUi.smallText(g, font, s.label(), x + 26, y + (ih - MapleUi.LINE) / 2, fg, false);
-                if (s.count() >= 0) MapleUi.rightSmall(g, font, Integer.toString(s.count()), x + w - 6, y + (ih - MapleUi.LINE) / 2, on ? accentInk : t.muted);
+                MapleSidebar.drawItem(g, font, x, y, w, ih, s.label(), s.glyph(), s.count(), on, hover, t);
             }
         }
         McCanvas.of(g).popClip();
@@ -453,16 +447,12 @@ public final class MapleMenuScreen extends MapleScreen {
         if (fav || hover) Glyphs.draw(g, Icons.STAR, starX, y + (h - 12) / 2, 12, fav ? accentInk : (starHover ? t.text : Gfx.scaleAlpha(t.muted, 0.7f)));
         if (coreProtected) {
             int tw = MapleUi.smallWidth(font, "Core") + 12;
-            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, Gfx.withAlpha(t.accent, t.light ? 0x22 : 0x35));
-            Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, Gfx.withAlpha(t.accent, 0x88));
-            MapleUi.smallText(g, font, "Core", toggleX + 6, y + (h - MapleUi.LINE) / 2, accentInk, false);
+            MapleBadgePill.drawTag(g, font, "Core", accentInk, toggleX, y + (h - 14) / 2, 14, tw);
         } else if (avail) {
             MapleUi.toggle(g, toggleX, y + (h - 12) / 2, on, prog, t);
         } else {
             int tw = MapleUi.smallWidth(font, m.statusLabel()) + 12;
-            Gfx.fillRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, t.light ? Gfx.withAlpha(t.border, 0x60) : Gfx.withAlpha(0xFF000000, 0x35));
-            Gfx.strokeRound(g, toggleX, y + (h - 14) / 2, tw, 14, 7, 0.5f, t.border);
-            MapleUi.smallText(g, font, m.statusLabel(), toggleX + 6, y + (h - MapleUi.LINE) / 2, t.muted, false);
+            MapleBadgePill.drawTag(g, font, m.statusLabel(), t.muted, toggleX, y + (h - 14) / 2, 14, tw);
         }
         if (hover) {
             if (starHover) tooltip = fav ? "Remove from favorites" : "Add to favorites";
@@ -545,17 +535,9 @@ public final class MapleMenuScreen extends MapleScreen {
             Gfx.strokeRound(g, tx, ty, tw, th, 10, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x80), a));
             MapleUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - MapleUi.LINE) / 2, Gfx.withAlpha(t.text, Math.round(255 * a)));
         }
-        if (tooltip == null || tooltip.isEmpty()) return;
-        List<String> lines = MapleUi.wrapSmall(font, tooltip, 170, 4);
-        if (lines.isEmpty()) return;
-        int tw = 0;
-        for (String s : lines) tw = Math.max(tw, MapleUi.smallWidth(font, s));
-        int bw = tw + 12, bh = lines.size() * 10 + 8;
-        int bx = mx + 10, by = my + 12;
-        if (bx + bw > width - 2) bx = Math.max(2, mx - bw - 6);
-        if (by + bh > height - 2) by = Math.max(2, my - bh - 6);
-        MapleUi.popup(g, bx, by, bw, bh, 5, t);
-        for (int i = 0; i < lines.size(); i++) MapleUi.smallText(g, font, lines.get(i), bx + 6, by + 4 + i * 10, t.text, false);
+        if (tooltip != null && !tooltip.isEmpty()) {
+            MapleTooltip.draw(g, font, tooltip, mx, my, width, height, t);
+        }
     }
 
     // ---- input -------------------------------------------------------------------------------------------------------

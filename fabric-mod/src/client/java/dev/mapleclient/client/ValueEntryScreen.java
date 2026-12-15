@@ -80,12 +80,12 @@ public final class ValueEntryScreen extends Screen {
         int accentInk = t.light ? t.accent : t.accentLight;
         box.setTextColor(t.text);
         box.setTextColorUneditable(t.muted);
-        MapleUi.popup(g, px, py, PW, PH, 14, t);
+        dev.mapleclient.client.ui.MaplePanel.popup(g, px, py, PW, PH, 14, t);
         Gfx.fillRound(g, px + 1, py + 1, PW - 2, 26, 13, t.headerFill);
+        dev.mapleclient.client.ui.MaplePanel.divider(g, px + 1, py + 27, PW - 2, t);
         MapleUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, accentInk);
         int fy = py + 36;
-        Gfx.fillRound(g, px + 14, fy, 78, 22, 5, dev.mapleclient.client.ui.Look.FIELD);
-        Gfx.strokeRound(g, px + 14, fy, 78, 22, 5, 0.5f, box.isFocused() ? accentInk : t.border);
+        dev.mapleclient.client.ui.MapleTextField.drawChrome(g, px + 14, fy, 78, 22, 5, box.isFocused(), t);
         MapleUi.text(g, font, unit, px + 100, fy + 6, t.muted, false);
         String range = "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
         MapleUi.smallText(g, font, range, px + 14, fy + 28, t.muted, false);

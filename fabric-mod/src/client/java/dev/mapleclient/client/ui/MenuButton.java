@@ -19,6 +19,7 @@ public final class MenuButton extends Button {
     private final Kind kind;
     private final int glyph;
     private float hover, press;
+    private boolean alertDot;
     private final Anim.Clock clock = new Anim.Clock();
 
     private MenuButton(int x, int y, int w, int h, Component label, int glyph, Kind kind, OnPress action) {
@@ -36,6 +37,11 @@ public final class MenuButton extends Button {
         MenuButton b = new MenuButton(x, y, size, size, Component.literal(tooltip), glyph, Kind.SQUARE, action);
         b.setTooltip(Tooltip.create(Component.literal(tooltip)));
         return b;
+    }
+
+    public MenuButton withAlertDot(boolean show) {
+        this.alertDot = show;
+        return this;
     }
 
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
@@ -92,6 +98,9 @@ public final class MenuButton extends Button {
         if (kind == Kind.SQUARE) {
             int s = Math.max(9, Math.round(h * 0.6f));
             Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
+            if (alertDot) {
+                MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
+            }
             return;
         }
         String label = getMessage().getString();

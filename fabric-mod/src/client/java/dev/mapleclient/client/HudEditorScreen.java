@@ -217,8 +217,8 @@ public final class HudEditorScreen extends MapleScreen {
             search.setTextColorUneditable(t.muted);
         }
         drawCanvas(g, mx, my, t);
-        // Framed backdrop pill behind the top floating cluster (Mods / Widgets / Done)
-        MapleUi.popup(g, clusterX - 5, clusterY - 4, clusterW + 10, 32, 10, t);
+        // Framed backdrop container behind the top floating cluster (Mods / Widgets / Done)
+        MaplePanel.popup(g, clusterX - 5, clusterY - 4, clusterW + 10, 32, 10, t);
         if (pop == Pop.LIST) drawList(g, mx, my, t);
     }
 
@@ -306,7 +306,7 @@ public final class HudEditorScreen extends MapleScreen {
     private void drawMenu(GuiGraphics g, int mx, int my, MapleTheme t) {
         HudElement e = selectedElement();
         if (e == null) return;
-        MapleUi.popup(g, popX, popY, popW, popH, 8, t);
+        MaplePanel.popup(g, popX, popY, popW, popH, 8, t);
         boolean enabled = e.enabled(config());
         int accentInk = t.light ? t.accent : t.accentLight;
         for (int i = 0; i < menuActs.size(); i++) {
@@ -328,8 +328,7 @@ public final class HudEditorScreen extends MapleScreen {
     private int chipW() { return (popW - POP_PAD * 2 - 6) / 2; }
 
     private void drawChip(GuiGraphics g, int x, int y, int w, String label, boolean hover, MapleTheme t) {
-        Gfx.fillRound(g, x, y, w, 20, 6, hover ? t.cardHover : t.cardFill);
-        Gfx.strokeRound(g, x, y, w, 20, 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
+        MaplePanel.card(g, x, y, w, 20, 6, hover ? t.cardHover : t.cardFill, hover ? Gfx.withAlpha(t.accent, 0x80) : t.elevatedBorder, 0);
         MapleUi.centered(g, font, MapleUi.fitBody(font, label, w - 8), x + w / 2, y + (20 - MapleUi.LINE) / 2, t.text);
     }
 
@@ -337,8 +336,9 @@ public final class HudEditorScreen extends MapleScreen {
         HudElement e = selectedElement();
         if (e == null || style == null) return;
         int accentInk = t.light ? t.accent : t.accentLight;
-        MapleUi.popup(g, popX, popY, popW, popH, 10, t);
+        MaplePanel.popup(g, popX, popY, popW, popH, 10, t);
         Gfx.fillRound(g, popX + 1, popY + 1, popW - 2, 28, 9, t.headerFill);
+        MaplePanel.divider(g, popX + POP_PAD, popY + 29, popW - POP_PAD * 2, t);
         MapleUi.headingText(g, font, MapleUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 26), popX + POP_PAD, popY + 12, accentInk);
         boolean overClose = mx >= popX + popW - 26 && mx < popX + popW - 8 && my >= popY + 8 && my < popY + 26;
         if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, t.cardHover);
@@ -353,13 +353,13 @@ public final class HudEditorScreen extends MapleScreen {
     private void drawList(GuiGraphics g, int mx, int my, MapleTheme t) {
         var cfg = config();
         int accentInk = t.light ? t.accent : t.accentLight;
-        MapleUi.popup(g, popX, popY, popW, popH, 10, t);
+        MaplePanel.popup(g, popX, popY, popW, popH, 10, t);
         Gfx.fillRound(g, popX + 1, popY + 1, popW - 2, 24, 9, t.headerFill);
+        MaplePanel.divider(g, popX + POP_PAD, popY + 25, popW - POP_PAD * 2, t);
         MapleUi.headingText(g, font, "WIDGETS", popX + POP_PAD, popY + 10, accentInk);
         int sx = popX + POP_PAD, sy = popY + 28, sw = popW - POP_PAD * 2;
         boolean focus = search != null && search.isFocused();
-        Gfx.fillRound(g, sx, sy, sw, 18, 9, focus ? Look.FIELD_HOVER : Look.FIELD);
-        Gfx.strokeRound(g, sx, sy, sw, 18, 9, 0.5f, focus ? accentInk : t.border);
+        MapleTextField.drawChrome(g, sx, sy, sw, 18, 9f, focus, t);
         MapleUi.icon(g, sx + 6, sy + 4, 10, MapleUi.ICON_SEARCH, focus ? accentInk : t.muted);
         List<HudElement> rows = listMatches();
         if (rows.isEmpty()) { MapleUi.centeredSmall(g, font, "No widgets match.", popX + popW / 2, listTop() + 7, t.muted); return; }

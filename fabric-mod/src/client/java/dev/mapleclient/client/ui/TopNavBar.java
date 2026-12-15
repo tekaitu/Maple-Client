@@ -165,9 +165,8 @@ public final class TopNavBar {
                 int color = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
                 MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, color, false);
             }
-            if (cell == Tab.SOCIAL.ordinal()
-                && (MapleSocialClient.totalUnreadMessages() > 0 || !MapleSocialClient.requests().incoming().isEmpty())) {
-                Gfx.fillRound(g, x + w - 7, y + 3, 5, 5, 2.5f, 0xFFEF4444);
+            if (cell == Tab.SOCIAL.ordinal() && MapleNotificationIndicator.hasAlerts()) {
+                MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
             }
         }
     }
@@ -189,8 +188,8 @@ public final class TopNavBar {
             Minecraft mc = Minecraft.getInstance();
             MapleTheme t = MapleTheme.current(MapleConfig.get(mc.gameDirectory.toPath()));
             int w = getWidth();
-            g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.headerFill, Math.max(0xB8, Gfx.alpha(t.headerFill))));
-            g.fill(0, HEIGHT - 1, w, HEIGHT, t.border);
+            g.fill(0, 0, w, HEIGHT, Gfx.withAlpha(t.headerFill, Math.max(0xC2, Gfx.alpha(t.headerFill))));
+            g.fill(0, HEIGHT - 1, w, HEIGHT, t.divider);
             if (!chip) return;
             MaplePlatformState.Snapshot snap = MaplePlatformState.current();
             boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
@@ -198,9 +197,9 @@ public final class TopNavBar {
             int leaf = 12;
             int liveChipW = 4 + face + 5 + (verifiedLeaf ? (leaf + 4) : 0) + MapleUi.bodyWidth(mc.font, name) + 8;
             int cx = w - liveChipW - 6, cy = 3, ch = HEIGHT - 6;
-            Gfx.fillRound(g, cx, cy, liveChipW, ch, 5, t.cardFill);
-            Gfx.strokeRound(g, cx, cy, liveChipW, ch, 5, 0.5f, t.border);
-            PlayerFaceRenderer.draw(g, skin.get(), cx + 4, cy + (ch - face) / 2, face);
+            Gfx.fillRound(g, cx, cy, liveChipW, ch, 6, t.cardFill);
+            Gfx.strokeRound(g, cx, cy, liveChipW, ch, 6, 0.5f, t.elevatedBorder);
+            MapleAvatar.drawWithStatus(g, skin.get(), name, cx + 4, cy + (ch - face) / 2, face, snap.signedIn() ? t.statusOnline : 0, t);
             int tx = cx + 4 + face + 5;
             if (verifiedLeaf) {
                 // Only verified signed-in Maple players receive the pre-name Maple role leaf.

@@ -100,12 +100,12 @@ public final class ModSettingsScreen extends MapleScreen {
     // ---- drawing -----------------------------------------------------------------------------------------------------
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MapleUi.panel(g, px, py, pw, ph, 16, t);
+        dev.mapleclient.client.ui.MaplePanel.floating(g, px, py, pw, ph, 16, t);
         int accentInk = t.light ? t.accent : t.accentLight;
         Gfx.fillRound(g, px + 1, py + 1, pw - 2, 46, 15, t.headerFill);
         MapleUi.headingText(g, font, mod.name().toUpperCase(java.util.Locale.ROOT), px + 18, py + 15, accentInk);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, mod.description(), pw - 36), px + 18, py + 31, t.muted, false);
-        McCanvas.of(g).fill(px + 18, py + 46, px + pw - 18, py + 47, t.border);
+        dev.mapleclient.client.ui.MaplePanel.divider(g, px + 18, py + 46, pw - 36, t);
 
         McCanvas.of(g).pushClip(listX - 4, listTop, (listRight + 4) - (listX - 4), (viewBottom()) - (listTop));
         for (int i = 0; i < rows.size(); i++) {
@@ -133,9 +133,10 @@ public final class ModSettingsScreen extends MapleScreen {
         boolean hover = mx >= listX - 4 && mx < listRight + 4 && my >= y && my < y + ROW_H && my >= listTop && my < viewBottom();
         int w = listRight - listX + 8;
         int accentInk = t.light ? t.accent : t.accentLight;
-        Gfx.fillRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, sel || hover ? t.cardHover : t.cardFill);
-        if (sel) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, accentInk);
-        else if (hover) Gfx.strokeRound(g, listX - 4, y + 1, w, ROW_H - 2, 6, 0.5f, t.border);
+        dev.mapleclient.client.ui.MaplePanel.card(g, listX - 4, y + 1, w, ROW_H - 2, 6,
+            sel ? t.cardSelected : (hover ? t.cardHover : t.cardFill),
+            sel ? accentInk : (hover ? t.elevatedBorder : t.border),
+            sel ? accentInk : 0);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
         MapleUi.text(g, font, MapleUi.fitBody(font, s.label(), listRight - listX - 110), listX + 4, y + (ROW_H - MapleUi.LINE) / 2, textColor, false);
         String v = value(s);
@@ -143,14 +144,12 @@ public final class ModSettingsScreen extends MapleScreen {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                MapleUi.toggle(g, listRight - 24 - 2, cy - 6, on, on ? 1f : 0f, t);
-                if (!active) Gfx.fillRound(g, listRight - 26, cy - 6, 24, 12, 6, Gfx.withAlpha(t.panel, 150));
+                dev.mapleclient.client.ui.MapleToggle.draw(g, listRight - 24 - 2, cy - 6, on, on ? 1f : 0f, active, t);
             }
             case CHOICE -> {
                 int pillW = 92, x = listRight - pillW - 2;
-                Gfx.fillRound(g, x, cy - 9, pillW, 18, 5, active ? dev.mapleclient.client.ui.Look.FIELD : Gfx.scaleAlpha(t.surface, 0.5f));
-                Gfx.strokeRound(g, x, cy - 9, pillW, 18, 5, 0.5f, t.border);
-                MapleUi.centered(g, font, MapleUi.fitBody(font, s.display(v), pillW - 8), x + pillW / 2, cy - MapleUi.LINE / 2, textColor);
+                boolean pillHover = mx >= x && mx < x + pillW && my >= cy - 9 && my < cy + 9;
+                dev.mapleclient.client.ui.MapleDropdown.drawTrigger(g, font, x, cy - 9, pillW, 18, s.display(v), false, pillHover, active, t);
             }
             case COLOR -> {
                 int fw = 92, fx = listRight - fw - 2;
@@ -158,13 +157,7 @@ public final class ModSettingsScreen extends MapleScreen {
             }
             case SLIDER -> {
                 int track = 70, label = 34, x = listRight - label - track - 8;
-                double f = s.fraction(v);
-                Gfx.fillRound(g, x, cy - 2, track, 4, 2, active ? t.controlTrack : Gfx.scaleAlpha(t.controlTrack, 0.5f));
-                Gfx.fillRound(g, x, cy - 2, Math.max(3, (float) (track * f)), 4, 2, active ? t.accent : Gfx.scaleAlpha(t.accent, 0.4f));
-                if (active) Gfx.fillRound(g, x + (float) (track * f) - 5, cy - 6, 10, 12, 5, Gfx.withAlpha(t.accent, 75));
-                Gfx.fillRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.5f));
-                if (t.light) Gfx.strokeRound(g, x + (float) (track * f) - 4, cy - 5, 8, 10, 4, 0.5f, Gfx.withAlpha(t.text, 0x55));
-                MapleUi.smallText(g, font, s.display(v), listRight - MapleUi.smallWidth(font, s.display(v)) - 2, cy - 4, textColor, false);
+                dev.mapleclient.client.ui.MapleSlider.draw(g, font, x, cy, track, s.fraction(v), s.display(v), listRight - 2, active, t);
             }
         }
     }

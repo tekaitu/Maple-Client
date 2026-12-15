@@ -18,6 +18,9 @@ public final class MapleTheme {
     public final int accentLight;
     /** Elevated Maple tokens for headers, module/setting cards, and active accent glow. */
     public final int headerFill, cardFill, cardHover, accentGlow;
+    /** Feather-inspired surface elevation, rail, divider, badge, and status indicator tokens. */
+    public final int railBg, cardSelected, elevatedBorder, divider, accentMuted, badgeBg;
+    public final int statusOnline, statusAway, statusPlaying, statusOffline;
     /** Semantic control and feedback tokens that adapt to light and dark surfaces. */
     public final int controlTrack, danger, warning, onAccent;
     /** True for the Glass theme: surfaces get a soft top sheen and a brighter rim, and menus blur the game behind them. */
@@ -50,6 +53,17 @@ public final class MapleTheme {
         this.cardFill = surface;
         this.cardHover = surfaceHover;
         this.accentGlow = Colors.withAlpha(accent, light ? 0x26 : 0x38);
+        this.railBg = Colors.withAlpha(Colors.mix(panel | 0xFF000000, light ? 0xFFE8E2D7 : 0xFF090A0D, 0.35f),
+            Math.max(168, Math.min(242, glass ? panelAlpha + 26 : panelAlpha)));
+        this.cardSelected = Colors.mix(surfaceHover, accent, light ? 0.16f : 0.22f);
+        this.elevatedBorder = light ? Colors.withAlpha(0xFF44372B, 0x3D) : Colors.withAlpha(0xFFFFFFFF, glass ? 0x48 : 0x2C);
+        this.divider = light ? 0x2644372B : 0x1AFFFFFF;
+        this.accentMuted = Colors.withAlpha(accent, light ? 0x24 : 0x33);
+        this.badgeBg = Colors.withAlpha(accent, light ? 0x1F : 0x2B);
+        this.statusOnline = good;
+        this.statusAway = light ? 0xFFD97706 : 0xFFF59E0B;
+        this.statusPlaying = light ? 0xFF2563EB : 0xFF60A5FA;
+        this.statusOffline = Colors.withAlpha(muted, 0x99);
         this.controlTrack = light ? 0x382D2822 : 0x26FFFFFF;
         this.danger = light ? 0xFFC83C32 : 0xFFEF5350;
         this.warning = light ? 0xFFB87000 : 0xFFF2B64D;

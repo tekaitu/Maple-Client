@@ -685,7 +685,48 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.takeScreenshot("menu-glass-1280x720-gui2");
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(10);
+        context.runOnClient(mc -> {
+            MapleTitleScreen title = (MapleTitleScreen) mc.screen;
+            check("persistent left server rail is present on title screen", title.hasServerRailForTest());
+            check("title notification drawer opens via bell hook", title.openNotificationsForTest());
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("title-glass-notifications-1280x720-gui2");
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
         context.takeScreenshot("title-glass-1280x720-gui2");
+
+        // Light theme (warm parchment) across Main Menu, Click GUI, and Social split window.
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings());
+            var all = dev.mapleclient.core.theme.Appearance.settings();
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "theme"), "Light");
+            check("the Light theme sets light=true", dev.mapleclient.core.theme.MapleTheme.current(cfg).light);
+        });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(8);
+        context.takeScreenshot("title-light-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(8);
+        context.takeScreenshot("menu-light-1280x720-gui2");
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(8);
+        context.takeScreenshot("social-light-1280x720-gui2");
+
+        // Colorful theme (emerald forest + #E25303 ember orange).
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var all = dev.mapleclient.core.theme.Appearance.settings();
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "theme"), "Colorful");
+        });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(8);
+        context.takeScreenshot("title-colorful-1280x720-gui2");
+        context.setScreen(() -> new MapleMenuScreen(null));
+        context.waitTicks(8);
+        context.takeScreenshot("menu-colorful-1280x720-gui2");
+
         context.setScreen(() -> null);
         context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings()));
     }

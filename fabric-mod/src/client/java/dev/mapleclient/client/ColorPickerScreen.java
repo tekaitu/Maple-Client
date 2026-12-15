@@ -105,8 +105,9 @@ public final class ColorPickerScreen extends Screen {
         int accentInk = t.light ? t.accent : t.accentLight;
         hex.setTextColor(t.text);
         hex.setTextColorUneditable(t.muted);
-        MapleUi.popup(g, px, py, PW, PH, 14, t);
+        dev.mapleclient.client.ui.MaplePanel.popup(g, px, py, PW, PH, 14, t);
         Gfx.fillRound(g, px + 1, py + 1, PW - 2, 26, 13, t.headerFill);
+        dev.mapleclient.client.ui.MaplePanel.divider(g, px + 1, py + 27, PW - 2, t);
         MapleUi.headingText(g, font, label.toUpperCase(java.util.Locale.ROOT), px + 14, py + 10, accentInk);
 
         // Saturation (left to right) and brightness (top to bottom) at the current hue.
@@ -132,8 +133,7 @@ public final class ColorPickerScreen extends Screen {
 
         // Hex field, and the old colour beside the new one.
         int fy = svY + SV_H + 12;
-        Gfx.fillRound(g, svX, fy, 74, 20, 5, dev.mapleclient.client.ui.Look.FIELD);
-        Gfx.strokeRound(g, svX, fy, 74, 20, 5, 0.5f, hex.isFocused() ? accentInk : t.border);
+        dev.mapleclient.client.ui.MapleTextField.drawChrome(g, svX, fy, 74, 20, 5, hex.isFocused(), t);
         int sw = svX + 84;
         Gfx.fillRound(g, sw, fy, 28, 20, 5, 0xFF000000 | original);
         Gfx.fillRound(g, sw + 30, fy, 28, 20, 5, 0xFF000000 | rgb());

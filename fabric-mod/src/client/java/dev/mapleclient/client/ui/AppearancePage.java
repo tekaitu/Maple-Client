@@ -35,10 +35,10 @@ public final class AppearancePage {
 
     public void render(GuiGraphics g, int mx, int my, MapleTheme t) {
         Font font = Minecraft.getInstance().font;
-        MapleUi.card(g, x, y, w, h, 10, Look.FIELD, t.border);
+        MaplePanel.card(g, x, y, w, h, 10, Look.FIELD, t.border, 0);
         int pad = 8;
         Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 9, t.headerFill);
-        McCanvas.of(g).fill(x + 1, y + 31, x + w - 1, y + 32, t.border);
+        MaplePanel.divider(g, x + 1, y + 31, w - 2, t);
         int accentInk = t.light ? t.accent : t.accentLight;
         Glyphs.draw(g, dev.mapleclient.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, accentInk);
         MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, t.text, false);

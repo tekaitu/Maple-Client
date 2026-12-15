@@ -29,12 +29,13 @@ public final class MapleWelcomeScreen extends MapleScreen {
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MapleUi.panel(g, px, py, pw, ph, 18, t);
+        MaplePanel.floating(g, px, py, pw, ph, 16, t);
         int y = py + 14;
         MapleUi.brand(g, (width - MapleUi.brandWidth(font, brandSize)) / 2, y, brandSize, t);
-        y += brandSize + 10;
-        MapleUi.centeredHeading(g, font, "WELCOME TO MAPLE", width / 2, y, t.text);
-        y += 14;
+        y += brandSize + 8;
+        MaplePanel.divider(g, px + 18, y - 3, pw - 36, t);
+        MapleUi.centeredHeading(g, font, "WELCOME TO MAPLE", width / 2, y + 4, t.text);
+        y += 18;
         MapleUi.centered(g, font, "Press Right Shift in game to open the menu.", width / 2, y, t.text);
         if (roomy) {
             y += 16;

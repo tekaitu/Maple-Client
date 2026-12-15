@@ -10,6 +10,7 @@ pub mod game;
 pub mod installer;
 pub mod instance;
 pub mod java;
+pub mod maple_assets;
 pub mod maple_auth;
 pub mod maple_social;
 pub mod migration;
@@ -1729,13 +1730,14 @@ async fn launch_game(
     let game_dir = instance_cfg.as_ref().map(|cfg| instance::game_dir(&root, cfg));
     if fabric {
         // Maple Core is a mandatory built-in component: verify/repair it (and Fabric API) before launch.
-        let mods_dir = game_dir
-            .as_ref()
-            .map(|dir| dir.join("mods"))
-            .unwrap_or_else(|| game::instance_dir(&root, instance_id.as_deref().unwrap_or(&info.profile_id)).join("mods"));
+        let target_game_dir = game_dir
+            .clone()
+            .unwrap_or_else(|| game::instance_dir(&root, instance_id.as_deref().unwrap_or(&info.profile_id)));
+        let mods_dir = target_game_dir.join("mods");
         let mc_version = version.clone();
         let cache_dir = core_cache_dir(&app).ok();
         match tauri::async_runtime::spawn_blocking(move || {
+            maple_assets::prepare_assets(&target_game_dir)?;
             maple_core::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
         })
         .await

@@ -142,14 +142,14 @@ public final class WardrobeScreen extends MapleScreen {
 
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MapleUi.panel(g, px, py, pw, ph, 14, t);
+        MaplePanel.floating(g, px, py, pw, ph, 14, t);
         int pad = compact() ? 8 : 12;
-        var canvas = McCanvas.of(g);
         int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
         var mapleState = dev.mapleclient.core.identity.MaplePlatformState.current();
         boolean verifiedLeaf = mapleState.signedIn() && mapleState.verifiedPlayer();
         var rank = dev.mapleclient.core.identity.MaplePlatformState.rankForLocal();
         var equippedBadge = mapleState.signedIn() ? mapleState.equippedBadge() : null;
+        boolean showBadge = equippedBadge != null && !equippedBadge.isRankOnly() && equippedBadge.label() != null && !equippedBadge.label().isEmpty();
         int accentInk = t.light ? t.accent : t.accentLight;
         String playerLabel = minecraft != null && minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
         int titleX = px + pad;
@@ -159,28 +159,22 @@ public final class WardrobeScreen extends MapleScreen {
             dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, idX, py + pad - 2, 12);
         }
         int nameX = idX + (verifiedLeaf ? 15 : 0);
-        int maxNameW = Math.max(24, leftW - (nameX - px) - pad - (equippedBadge != null ? 44 : 0));
+        int maxNameW = Math.max(24, leftW - (nameX - px) - pad - (showBadge ? 44 : 0));
         String fittedPlayer = MapleUi.fitSmall(font, playerLabel, maxNameW);
         MapleUi.smallText(g, font, fittedPlayer, nameX, py + pad, t.text, false);
-        if (equippedBadge != null && equippedBadge.label() != null && !equippedBadge.label().isEmpty()) {
+        if (showBadge) {
             int bx = nameX + MapleUi.smallWidth(font, fittedPlayer) + 4;
-            int bw = Math.min(40, Math.max(18, px + leftW - pad - bx));
-            if (bw >= 18) {
-                int badgeColor = equippedBadge.color().argb();
-                Gfx.fillRound(g, bx, py + pad - 1, bw, 11, 3, Gfx.withAlpha(badgeColor, 0x2E));
-                Gfx.strokeRound(g, bx, py + pad - 1, bw, 11, 3, 0.5f, Gfx.withAlpha(badgeColor, 0x88));
-                MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equippedBadge.label(), bw - 6), bx + bw / 2, py + pad + 1, badgeColor);
-            }
+            MapleBadgePill.drawTag(g, font, equippedBadge.label(), equippedBadge.color().argb(), bx, py + pad - 1, 11, Math.max(0, px + leftW - pad - bx));
         }
         int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
         MapleUi.headingText(g, font, "COSMETICS", rx, py + pad, accentInk);
-        canvas.fill(rx, py + pad + 14, rx + rw, py + pad + 15, t.border);
-        canvas.fill(px + leftW, py + pad, px + leftW + 1, py + ph - pad, t.border);
+        MaplePanel.divider(g, rx, py + pad + 14, rw, t);
+        MaplePanel.verticalDivider(g, px + leftW, py + pad, ph - pad * 2, t);
 
         // the scene behind the character
         Scene sc = scene;
         g.fillGradient(sceneX, sceneY, sceneX + sceneW, sceneY + sceneH, sc.top, sc.bottom);
-        Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 4, 0.5f, t.border);
+        Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 5, 0.5f, t.elevatedBorder);
 
         drawCapeThumb(g, t);
 
@@ -202,8 +196,7 @@ public final class WardrobeScreen extends MapleScreen {
             MapleUi.smallText(g, font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT), rx, listY, t.muted, false);
             int ay = listY + 13, ah = areaH - 13;
             if (ah >= 24) {
-                Gfx.fillRound(g, rx, ay, noteW, ah, 8, t.surface);
-                Gfx.strokeRound(g, rx, ay, noteW, ah, 8, 0.5f, t.border);
+                MaplePanel.card(g, rx, ay, noteW, ah, 8, t.surface, t.border, 0);
                 if (!equippedItems.isEmpty()) {
                     int ey = ay + 6;
                     int rowH = 22;
@@ -211,7 +204,7 @@ public final class WardrobeScreen extends MapleScreen {
                         if (ey + rowH > ay + ah - 4) break;
                         String statusLabel = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticStatusLabel(item, mapleState.approvedCdnHosts());
                         boolean ready3d = dev.mapleclient.client.cosmetics.MapleCosmeticManager.isCosmeticReady(item);
-                        MapleUi.elevatedCard(
+                        MaplePanel.card(
                             g,
                             rx + 6,
                             ey,
@@ -227,9 +220,7 @@ public final class WardrobeScreen extends MapleScreen {
                         int nameMaxW = Math.max(40, chipX - (rx + 16) - 6);
                         String title = MapleUi.fitBody(font, item.name() != null ? item.name() : item.id(), nameMaxW);
                         MapleUi.text(g, font, title, rx + 15, ey + 5, t.text, false);
-                        Gfx.fillRound(g, chipX, ey + 3, chipW, 14, 4, ready3d ? t.accentGlow : (t.light ? Gfx.withAlpha(t.border, 0x60) : Gfx.withAlpha(0xFF000000, 0x35)));
-                        Gfx.strokeRound(g, chipX, ey + 3, chipW, 14, 4, 0.5f, ready3d ? Gfx.withAlpha(accentInk, 0x90) : t.border);
-                        MapleUi.centeredSmall(g, font, statusLabel, chipX + chipW / 2, ey + 6, ready3d ? accentInk : t.muted);
+                        MapleBadgePill.drawTag(g, font, statusLabel, ready3d ? accentInk : t.muted, chipX, ey + 3, 14, chipW);
                         ey += rowH;
                     }
                 } else {

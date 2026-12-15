@@ -86,7 +86,7 @@ public final class ProfilesPage {
         MapleUi.text(g, font, "Profiles", x + 18, y, t.text, false);
         var lines = MapleUi.wrapSmall(font, "Save your module settings, switch between setups and share them as a code. Key bindings are not included.", w, 2);
         for (int i = 0; i < lines.size(); i++) MapleUi.smallText(g, font, lines.get(i), x, y + 13 + i * 10, t.muted, false);
-        MapleUi.card(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7, dev.mapleclient.client.ui.Look.FIELD, nameBox.isFocused() ? Gfx.withAlpha(accentInk, 0xCC) : t.border);
+        MapleTextField.drawChrome(g, nameRect.x(), nameRect.y(), nameRect.w(), nameRect.h(), 7f, nameBox.isFocused(), t);
         button(g, font, createBtn, "Create", Icons.ADD, false, mx, my, t, true, false);
         button(g, font, shareBtn, "Share current settings", Icons.EXTERNAL, false, mx, my, t, false, false);
         button(g, font, importBtn, "Import from clipboard", Icons.LIST, false, mx, my, t, false, false);
@@ -97,9 +97,9 @@ public final class ProfilesPage {
             String name = names.get(i);
             boolean isActive = name.equalsIgnoreCase(active);
             boolean hover = r.contains(mx, my) && listRect.contains(mx, my);
-            int rowBg = isActive ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : (hover ? t.cardHover : t.cardFill);
+            int rowBg = isActive ? t.cardSelected : (hover ? t.cardHover : t.cardFill);
             int rowBorder = isActive ? Gfx.withAlpha(t.accent, 0x80) : t.border;
-            MapleUi.elevatedCard(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? accentInk : 0);
+            MaplePanel.card(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? accentInk : 0);
             int tx = r.x() + 10;
             int reserved = compactButtons ? 4 * 24 + 8 : 50 + 44 * 3 + 4 * 4 + 8;
             int tagW = isActive ? MapleUi.smallWidth(font, "Active") + 12 : 0;
@@ -107,8 +107,7 @@ public final class ProfilesPage {
             MapleUi.text(g, font, fittedName, tx, r.y() + (r.h() - MapleUi.LINE) / 2, t.text, false);
             if (isActive) {
                 int nx = tx + MapleUi.bodyWidth(font, fittedName) + 8;
-                Gfx.fillRound(g, nx, r.y() + (r.h() - 12) / 2, tagW, 12, 6, t.accent);
-                MapleUi.smallText(g, font, "Active", nx + 6, r.y() + (r.h() - MapleUi.LINE) / 2, dev.mapleclient.core.render.Colors.onColor(t.accent), false);
+                MapleBadgePill.drawSolid(g, font, "Active", t.accent, nx, r.y() + (r.h() - 12) / 2, 12);
             }
             for (int s = 0; s < 4; s++) {
                 var b = action(r, s);

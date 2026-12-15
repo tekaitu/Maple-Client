@@ -12,7 +12,7 @@ public final class Icons {
         TOGGLE = 32, ORBIT = 33, ZOOM = 34, SUN = 35, FALL = 36, LAYERS = 37, SPARKLES = 38, BLUR = 39,
         FLAME = 40, CLOUD = 41, MOUSE = 42, TILT = 43, SHIELD = 44, FLASK = 45, CROSSHAIR = 46, GAUGE = 47,
         SIGNAL = 48, KEYCAP = 49, CURSOR = 50, PIN = 51, CLOCK = 52, LOCKCHAT = 53, MIC = 54, HEADSET = 55,
-        FILM = 56, EYE_OFF = 57, CHEVRON = 58, GRIP = 59, KEY = 60, INFO = 61;
+        FILM = 56, EYE_OFF = 57, CHEVRON = 58, GRIP = 59, KEY = 60, INFO = 61, BELL = 62, SEND = 63;
     public static final int COLUMNS = 8, ROWS = 8, CELL = 64;
     private Icons() { }
 }

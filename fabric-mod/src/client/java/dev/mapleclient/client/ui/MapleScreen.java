@@ -121,9 +121,8 @@ public abstract class MapleScreen extends Screen {
             int leafSlot = verifiedLeaf ? (leaf + 4) : 0;
             int chipW = nameW + 32 + leafSlot;
             int cx = width - margin - closeSize - 6 - chipW, cy = y + (headerMark - chipH) / 2;
-            MapleUi.card(g, cx, cy, chipW, chipH, 8, t.surface, t.border);
-            Gfx.fillRound(g, cx + 4, cy + 4, 14, 14, 4, t.accent);
-            MapleUi.centeredSmall(g, font, playerName.substring(0, 1).toUpperCase(java.util.Locale.ROOT), cx + 11, cy + 7, t.onAccent);
+            MaplePanel.card(g, cx, cy, chipW, chipH, 7, t.railBg, t.elevatedBorder, 0);
+            MapleAvatar.drawWithStatus(g, null, playerName, cx + 4, cy + 4, 14, snap.signedIn() ? t.statusOnline : 0, t);
             if (verifiedLeaf) {
                 dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(
                     g,

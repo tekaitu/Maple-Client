@@ -176,23 +176,13 @@ public final class SettingsPanel {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                MapleUi.toggle(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), t);
+                MapleToggle.draw(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), t);
                 if (!active) Gfx.fillRound(g, r - 28, cy - 6, 24, 12, 6, Gfx.withAlpha(t.panel | 0xFF000000, 150));
             }
             case CHOICE -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
                 boolean isOpen = dd == s;
-                Gfx.fillRound(g, px, cy - 9, pillW, 18, 5, active ? Look.FIELD : Gfx.scaleAlpha(t.surface, 0.5f));
-                Gfx.strokeRound(g, px, cy - 9, pillW, 18, 5, 0.5f, isOpen ? (t.light ? t.accent : t.accentLight) : t.border);
-                String shown = MapleUi.fitBody(font, previewText(s, v), pillW - 24);
-                MapleUi.text(g, font, shown, px + 7, cy - MapleUi.LINE / 2, textColor, false);
-                // A small arrow says the pill opens a list.
-                var pose = g.pose();
-                pose.pushMatrix();
-                pose.translate(px + pillW - 10, cy);
-                pose.rotate((float) (isOpen ? -Math.PI / 2 : Math.PI / 2));
-                Glyphs.draw(g, dev.mapleclient.core.render.Icons.CHEVRON, -4, -4, 8, isOpen ? (t.light ? t.accent : t.accentLight) : (active ? t.muted : Gfx.scaleAlpha(t.muted, 0.5f)));
-                pose.popMatrix();
+                MapleDropdown.drawTrigger(g, font, px, cy, pillW, previewText(s, v), isOpen, active, t);
             }
             case COLOR -> {
                 int fw = stacked ? r - x - 8 : 92, fx = r - fw - 4;
@@ -201,20 +191,9 @@ public final class SettingsPanel {
             case SLIDER -> {
                 int tx = trackX() + (stacked ? 4 : 0), tw = trackW();
                 double f = s.fraction(v);
-                Gfx.fillRound(g, tx, cy - 2, tw, 4, 2, active ? Gfx.scaleAlpha(t.border, 0.9f) : Gfx.scaleAlpha(t.border, 0.4f));
-                Gfx.fillRound(g, tx, cy - 2, Math.max(3, (float) (tw * f)), 4, 2, active ? t.accent : Gfx.scaleAlpha(t.accent, 0.4f));
                 boolean grab = dragging == s || (active && hover && mx >= tx - 6 && mx <= tx + tw + 6);
-                float kr = grab ? 5.5f : 4.5f; // the knob swells a little under the pointer
-                float kcx = tx + (float) (tw * f);
-                if (active) Gfx.fillRound(g, kcx - kr - 1, cy - kr - 1, 2 * kr + 2, 2 * kr + 2, kr + 1, Gfx.withAlpha(t.accent, grab ? 120 : 70));
-                Gfx.fillRound(g, kcx - kr, cy - kr, 2 * kr, 2 * kr, kr, active ? 0xFFFFFFFF : Gfx.scaleAlpha(0xFFFFFFFF, 0.4f));
-                if (t.light && active) Gfx.strokeRound(g, kcx - kr, cy - kr, 2 * kr, 2 * kr, kr, 0.6f, t.accent);
-                String shown = s.display(v);
-                int vw = MapleUi.smallWidth(font, shown);
                 boolean overVal = active && mx >= r - 36 && mx < r && my >= cy - 8 && my < cy + 8;
-                Gfx.fillRound(g, r - vw - 9, cy - 6, vw + 7, 12, 4, overVal ? t.surfaceHover : Look.FIELD);
-                if (overVal) Gfx.strokeRound(g, r - vw - 9, cy - 6, vw + 7, 12, 4, 0.5f, t.light ? t.accent : t.accentLight);
-                MapleUi.smallText(g, font, shown, r - vw - 5, cy - 4, textColor, false);
+                MapleSlider.draw(g, font, tx, cy, tw, f, s.display(v), r, active, grab, overVal, textColor, t);
             }
         }
     }

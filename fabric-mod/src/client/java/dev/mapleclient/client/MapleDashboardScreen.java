@@ -44,24 +44,23 @@ public final class MapleDashboardScreen extends MapleScreen {
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MapleUi.panel(g, px, py, pw, ph, 14, t);
+        MaplePanel.floating(g, px, py, pw, ph, 14, t);
         int pad = compact() ? 8 : 14, x = px + pad, w = pw - pad * 2, y = py + pad;
         int accentInk = t.light ? t.accent : t.accentLight;
         MapleUi.headingText(g, font, "MAPLE CLIENT OVERVIEW", x, y, accentInk);
         String activeTheme = dev.mapleclient.core.settings.ModSettings.get(config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings(), "theme");
         int chipW = MapleUi.smallWidth(font, activeTheme) + 20;
         int chipX = x + w - chipW;
-        Gfx.fillRound(g, chipX, y - 2, chipW, 13, 6.5f, t.cardFill);
-        Gfx.strokeRound(g, chipX, y - 2, chipW, 13, 6.5f, 0.5f, t.border);
+        MaplePanel.card(g, chipX, y - 2, chipW, 13, 6.5f, t.cardFill, t.elevatedBorder, 0);
         Gfx.fillRound(g, chipX + 5, y + 1, 7, 7, 3.5f, t.accent);
         MapleUi.smallText(g, font, activeTheme, chipX + 15, y, t.text, false);
-        McCanvas.of(g).fill(x, y + 15, x + w, y + 16, t.border);
+        MaplePanel.divider(g, x, y + 15, w, t);
         y += 22;
 
         var visibleMods = ModRegistry.userVisible();
         long on = visibleMods.stream().filter(m -> m.enabled(config())).count();
         int cardH = ph >= 180 ? 52 : 42;
-        MapleUi.elevatedCard(g, x, y, w, cardH, 8, t.cardFill, t.border, t.accent);
+        MaplePanel.card(g, x, y, w, cardH, 8, t.cardFill, t.elevatedBorder, t.accent);
         row(g, x + 10, y + 8, w - 18, "Minecraft", "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t);
         row(g, x + 10, y + 22, w - 18, "Modules", on + " of " + visibleMods.size() + " enabled", t);
         if (cardH >= 50) row(g, x + 10, y + 36, w - 18, "Instance", Minecraft.getInstance().gameDirectory.toPath().toString(), t);
@@ -70,7 +69,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         if (y + 44 <= py + ph - pad - 28) {
             int acctH = Math.min(54, py + ph - pad - 28 - y);
             var maple = dev.mapleclient.core.identity.MaplePlatformState.current();
-            MapleUi.elevatedCard(g, x, y, w, acctH, 8, t.cardFill, maple.signedIn() ? Gfx.withAlpha(t.accent, 0x60) : t.border, maple.signedIn() ? accentInk : 0);
+            MaplePanel.card(g, x, y, w, acctH, 8, t.cardFill, maple.signedIn() ? Gfx.withAlpha(t.accent, 0x70) : t.elevatedBorder, maple.signedIn() ? accentInk : 0);
             int innerX = x + 10;
             int innerW = w - 18;
             if (maple.signedIn()) {
@@ -84,20 +83,15 @@ public final class MapleDashboardScreen extends MapleScreen {
                 }
                 int nameX = idX + (verifiedLeaf ? 15 : 0);
                 var equipped = maple.equippedBadge();
-                int badgeReserve = equipped != null && equipped.label() != null && !equipped.label().isEmpty() ? 52 : 0;
+                boolean showBadge = equipped != null && !equipped.isRankOnly() && equipped.label() != null && !equipped.label().isEmpty();
+                int badgeReserve = showBadge ? 52 : 0;
                 String suffix = maple.isMaplePlusActiveNow() ? "  ·  Maple+" : "";
                 int availTextW = Math.max(24, innerW - (nameX - innerX) - badgeReserve);
                 String fittedText = MapleUi.fitSmall(font, playerName + suffix, availTextW);
                 MapleUi.smallText(g, font, fittedText, nameX, y + 9, t.text, false);
-                if (equipped != null && equipped.label() != null && !equipped.label().isEmpty()) {
+                if (showBadge) {
                     int bx = nameX + MapleUi.smallWidth(font, fittedText) + 5;
-                    int bw = Math.min(48, Math.max(18, innerX + innerW - bx));
-                    if (bw >= 18) {
-                        int bColor = equipped.color().argb();
-                        Gfx.fillRound(g, bx, y + 7, bw, 11, 3, Gfx.withAlpha(bColor, 0x2E));
-                        Gfx.strokeRound(g, bx, y + 7, bw, 11, 3, 0.5f, Gfx.withAlpha(bColor, 0x88));
-                        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, equipped.label(), bw - 6), bx + bw / 2, y + 9, bColor);
-                    }
+                    MapleBadgePill.drawTag(g, font, equipped.label(), equipped.color().argb(), bx, y + 7, 11, Math.max(0, innerX + innerW - bx));
                 }
                 if (acctH >= 38) {
                     int onlineFriends = 0;

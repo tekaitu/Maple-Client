@@ -1,12 +1,15 @@
+use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// The Maple Client Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
+/// The Maple Core Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
 /// Set MAPLE_CORE_JAR (or legacy CIRRUS_MOD_JAR) to point at a specific jar; otherwise fabric-mod/build/libs is searched.
 /// Without a jar the launcher still builds (development), and simply has no mod to install.
 fn main() {
     println!("cargo:rerun-if-env-changed=MAPLE_CORE_JAR");
     println!("cargo:rerun-if-env-changed=CIRRUS_MOD_JAR");
     println!("cargo:rerun-if-changed=../fabric-mod/build/libs");
+    println!("cargo:rerun-if-changed=../assets/maple-client/v1");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let out = out_dir.join("maple-core.jar");
@@ -18,13 +21,17 @@ fn main() {
     match source {
         Some(path) if path.is_file() => {
             println!("cargo:warning=Embedding Maple Core Fabric mod: {}", path.display());
-            std::fs::copy(&path, &out).expect("copy the Maple Core mod jar");
+            fs::copy(&path, &out).expect("copy the Maple Core mod jar");
         }
         _ => {
             println!("cargo:warning=No Maple Core Fabric mod jar found; this build will rely on cached/downloaded Core or placeholder.");
-            std::fs::write(&out, []).expect("write placeholder");
+            fs::write(&out, []).expect("write placeholder");
         }
     }
+
+    let assets_dir = manifest.join("../assets/maple-client/v1");
+    let assets_zip = out_dir.join("maple-assets-v1.zip");
+    pack_maple_assets_zip(&assets_dir, &assets_zip).expect("package Maple v1 assets archive");
 
     println!("cargo:rerun-if-env-changed=MAPLE_INSTALLER_PAYLOAD");
     let payload_out = out_dir.join("maple-client-payload.exe");
@@ -35,17 +42,17 @@ fn main() {
                 "cargo:warning=Embedding Maple Client payload for standalone installer: {}",
                 path.display()
             );
-            std::fs::copy(&path, &payload_out).expect("copy installer payload executable");
+            fs::copy(&path, &payload_out).expect("copy installer payload executable");
         }
         _ => {
-            std::fs::write(&payload_out, []).expect("write empty installer payload placeholder");
+            fs::write(&payload_out, []).expect("write empty installer payload placeholder");
         }
     }
     tauri_build::build()
 }
 
 fn find_in_libs(dir: &Path) -> Option<PathBuf> {
-    let mut jars: Vec<PathBuf> = std::fs::read_dir(dir)
+    let mut jars: Vec<PathBuf> = fs::read_dir(dir)
         .ok()?
         .flatten()
         .map(|e| e.path())
@@ -61,4 +68,116 @@ fn find_in_libs(dir: &Path) -> Option<PathBuf> {
         .collect();
     jars.sort();
     jars.pop()
+}
+
+fn pack_maple_assets_zip(assets_dir: &Path, dest: &Path) -> std::io::Result<()> {
+    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let manifest_path = assets_dir.join("manifest.json");
+    if manifest_path.is_file() {
+        let mut collected = Vec::new();
+        collect_asset_files(assets_dir, assets_dir, &mut collected)?;
+        collected.sort_by(|a, b| a.0.cmp(&b.0));
+        entries = collected;
+    }
+
+    let mut out = fs::File::create(dest)?;
+    let mut cd: Vec<u8> = Vec::new();
+    let mut offset: u32 = 0;
+
+    for (name, data) in &entries {
+        let crc = crc32(data);
+        let name_bytes = name.as_bytes();
+        let name_len = name_bytes.len() as u16;
+        let size = data.len() as u32;
+
+        // Local file header (STORE, no compression)
+        out.write_all(&0x0403_4B50u32.to_le_bytes())?;
+        out.write_all(&20u16.to_le_bytes())?; // version needed
+        out.write_all(&0u16.to_le_bytes())?; // flags
+        out.write_all(&0u16.to_le_bytes())?; // compression = STORE
+        out.write_all(&0u16.to_le_bytes())?; // mod time
+        out.write_all(&0u16.to_le_bytes())?; // mod date
+        out.write_all(&crc.to_le_bytes())?;
+        out.write_all(&size.to_le_bytes())?;
+        out.write_all(&size.to_le_bytes())?;
+        out.write_all(&name_len.to_le_bytes())?;
+        out.write_all(&0u16.to_le_bytes())?; // extra len
+        out.write_all(name_bytes)?;
+        out.write_all(data)?;
+
+        // Central directory header
+        cd.extend_from_slice(&0x0201_4B50u32.to_le_bytes());
+        cd.extend_from_slice(&20u16.to_le_bytes()); // version made by
+        cd.extend_from_slice(&20u16.to_le_bytes()); // version needed
+        cd.extend_from_slice(&0u16.to_le_bytes()); // flags
+        cd.extend_from_slice(&0u16.to_le_bytes()); // compression = STORE
+        cd.extend_from_slice(&0u16.to_le_bytes()); // mod time
+        cd.extend_from_slice(&0u16.to_le_bytes()); // mod date
+        cd.extend_from_slice(&crc.to_le_bytes());
+        cd.extend_from_slice(&size.to_le_bytes());
+        cd.extend_from_slice(&size.to_le_bytes());
+        cd.extend_from_slice(&name_len.to_le_bytes());
+        cd.extend_from_slice(&0u16.to_le_bytes()); // extra len
+        cd.extend_from_slice(&0u16.to_le_bytes()); // comment len
+        cd.extend_from_slice(&0u16.to_le_bytes()); // disk start
+        cd.extend_from_slice(&0u16.to_le_bytes()); // internal attrs
+        cd.extend_from_slice(&0u32.to_le_bytes()); // external attrs
+        cd.extend_from_slice(&offset.to_le_bytes());
+        cd.extend_from_slice(name_bytes);
+
+        offset = offset
+            .checked_add(30 + name_bytes.len() as u32 + size)
+            .expect("asset bundle exceeds ZIP32 bounds");
+    }
+
+    let cd_size = cd.len() as u32;
+    let count = entries.len() as u16;
+    out.write_all(&cd)?;
+    out.write_all(&0x0605_4B50u32.to_le_bytes())?;
+    out.write_all(&0u16.to_le_bytes())?; // disk
+    out.write_all(&0u16.to_le_bytes())?; // cd disk
+    out.write_all(&count.to_le_bytes())?;
+    out.write_all(&count.to_le_bytes())?;
+    out.write_all(&cd_size.to_le_bytes())?;
+    out.write_all(&offset.to_le_bytes())?;
+    out.write_all(&0u16.to_le_bytes())?; // comment len
+    Ok(())
+}
+
+fn collect_asset_files(base: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> std::io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_asset_files(base, &path, out)?;
+        } else if path.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .unwrap_or_default();
+            let lower = rel.to_ascii_lowercase();
+            let keep = lower == "manifest.json"
+                || lower.ends_with(".png")
+                || lower.ends_with(".webp")
+                || lower.ends_with(".ttf")
+                || lower.ends_with(".otf")
+                || lower.ends_with(".json");
+            if keep {
+                out.push((rel, fs::read(&path)?));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
 }
