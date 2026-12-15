@@ -7,21 +7,23 @@ import static org.junit.jupiter.api.Assertions.*;
 class SocialLayoutTest {
     private static final int[][] SIZES = {{320, 200}, {420, 260}, {480, 300}, {640, 360}, {800, 450}, {960, 540}};
 
-    @Test void desktopSizeProducesTwoNonOverlappingFloatingPanels() {
-        SocialLayout l = new SocialLayout(800, 450, 44, true);
+    @Test void desktopSizeDocksFriendsRightAndChatWindowCenterLeft() {
+        SocialLayout l = new SocialLayout(800, 450, 56, true);
         assertTrue(l.split);
         assertFalse(l.friendsPanel.intersects(l.chatWindow));
-        assertTrue(l.friendsPanel.right() < l.chatWindow.x());
+        assertTrue(l.chatWindow.right() < l.friendsPanel.x(), "chat window sits left of right-docked friends panel");
         assertContains(l.friendsPanel, l.selfCard);
         assertContains(l.selfCard, l.statusToggle);
         assertContains(l.friendsPanel, l.searchBar);
         assertContains(l.friendsPanel, l.sectionTabs);
         assertContains(l.friendsPanel, l.friendsList);
+        assertContains(l.chatWindow, l.convsRail);
         assertContains(l.chatWindow, l.chatHeader);
-        assertContains(l.chatWindow, l.recentStrip);
         assertContains(l.chatWindow, l.chatFeed);
         assertContains(l.chatWindow, l.chatComposer);
         assertContains(l.chatWindow, l.sendBtn);
+        assertFalse(l.convsRail.intersects(l.chatHeader));
+        assertFalse(l.convsRail.intersects(l.chatFeed));
         assertFalse(l.chatComposer.intersects(l.sendBtn));
         assertFalse(l.chatFeed.intersects(l.chatComposer));
     }

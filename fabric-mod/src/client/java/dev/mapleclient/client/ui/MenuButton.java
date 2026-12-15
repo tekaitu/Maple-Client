@@ -1,7 +1,7 @@
 package dev.mapleclient.client.ui;
 
-import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,8 +10,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
 /**
- * Main-menu button family: wide list buttons (icon + centred label), the accent-filled primary button, the quiet quit
- * button and square icon tiles. Hover and press are animated; the layout owner decides every rectangle.
+ * Main-menu button family: unboxed matte list buttons (centered icon + label, subtle hover lift),
+ * solid ember primary button, subtle dark-red Quit Game button, and crisp square utility tiles.
  */
 public final class MenuButton extends Button {
     public enum Kind { LIST, PRIMARY, QUIT, SQUARE }
@@ -29,7 +29,6 @@ public final class MenuButton extends Button {
     }
 
     public static MenuButton list(int x, int y, int w, int h, String label, int glyph, OnPress action) { return new MenuButton(x, y, w, h, Component.literal(label), glyph, Kind.LIST, action); }
-    /** Compact icon + label action (footers). Falls back to the icon alone, with a tooltip, when the label does not fit. */
     public static MenuButton action(int x, int y, int w, int h, String label, int glyph, OnPress action) { return new MenuButton(x, y, w, h, Component.literal(label), glyph, Kind.LIST, action); }
     public static MenuButton primary(int x, int y, int w, int h, String label, int glyph, OnPress action) { return new MenuButton(x, y, w, h, Component.literal(label), glyph, Kind.PRIMARY, action); }
     public static MenuButton quit(int x, int y, int w, int h, String label, OnPress action) { return new MenuButton(x, y, w, h, Component.literal(label), -1, Kind.QUIT, action); }
@@ -46,57 +45,57 @@ public final class MenuButton extends Button {
 
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
-        MapleTheme t = Look.CURRENT;       // accent, border and text follow the chosen theme; the button surfaces stay dark over the bright panorama
+        MapleTheme t = Look.CURRENT;
         float dt = clock.tick();
-        hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 16f);
+        hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
         press = Anim.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, dt, 30f);
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        float radius = Math.min(h * 0.24f, 8f);
+        float radius = Math.min(h * 0.24f, 6.5f);
         int fill, edge, text, icon;
         switch (kind) {
             case PRIMARY -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xF5), t.accentLight, hover * 0.45f), t.accentDark, press);
-                edge = Gfx.withAlpha(0xFFFFFFFF, hover > 0.05f ? 0x66 : 0x42);
-                text = dev.mapleclient.core.render.Colors.onColor(t.accent); icon = text;
+                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xFA), t.accentLight, hover * 0.35f), t.accentDark, press);
+                edge = Gfx.withAlpha(0xFFFFFFFF, hover > 0.05f ? 0x52 : 0x2C);
+                text = dev.mapleclient.core.render.Colors.onColor(t.accent);
+                icon = text;
             }
             case QUIT -> {
-                int qBase = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : (0xFF000000 | (t.panel & 0xFFFFFF));
-                fill = Gfx.scaleAlpha(qBase, hover * (t.light ? 0.92f : 0.90f));
-                edge = Gfx.scaleAlpha(hover > 0.05f ? Gfx.mix(t.border, t.danger, 0.5f) : t.border, hover);
-                text = t.light ? Gfx.mix(0xFFEAE5DC, t.text, hover) : Gfx.mix(0xFFD0D4DC, 0xFFFFFFFF, hover);
+                fill = Gfx.mix(Gfx.mix(t.dangerBg, Gfx.withAlpha(t.danger, 0x8C), hover), Gfx.withAlpha(t.danger, 0xB0), press);
+                edge = Gfx.mix(t.dangerBorder, t.danger, hover);
+                text = Gfx.mix(t.dangerText, 0xFFFFFFFF, hover * 0.85f);
                 icon = text;
             }
             default -> {
-                int shade = 0xFF000000 | (t.panel & 0xFFFFFF);
-                int alphaIdle = t.light ? 0xE6 : (t.glass ? 0x8A : 0xB8);
-                int alphaHover = t.light ? 0xF5 : (t.glass ? 0xAE : 0xD8);
-                int alphaPress = t.light ? 0xFF : 0xEA;
-                int baseFill = Gfx.mix(Gfx.mix(Gfx.withAlpha(shade, alphaIdle), Gfx.withAlpha(shade, alphaHover), hover), Gfx.withAlpha(shade, alphaPress), press);
-                fill = hover > 0.01f ? Gfx.mix(baseFill, t.accentGlow, hover * 0.25f) : baseFill;
-                edge = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0xC8), hover);
-                text = t.text; icon = hover > 0.1f ? (t.light ? t.accent : t.accentLight) : t.text;
+                int shade = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : 0xFF171A1F;
+                int alphaIdle = t.light ? 0xE6 : (t.glass ? 0x86 : 0xCC);
+                int alphaHover = t.light ? 0xF5 : (t.glass ? 0xAA : 0xE6);
+                int baseIdle = Gfx.withAlpha(shade, alphaIdle);
+                int baseHover = Gfx.withAlpha(t.light ? shade : 0xFF20242C, alphaHover);
+                fill = Gfx.mix(Gfx.mix(baseIdle, baseHover, hover), Gfx.withAlpha(shade, 0xF5), press);
+                edge = Gfx.mix(t.border, t.elevatedBorder, hover);
+                text = t.text;
+                icon = hover > 0.1f ? t.text : t.muted;
             }
         }
-        if (!active) { fill = Gfx.scaleAlpha(fill, 0.55f); edge = Gfx.scaleAlpha(edge, 0.55f); text = Gfx.scaleAlpha(text, 0.6f); icon = Gfx.scaleAlpha(icon, 0.6f); }
+        if (!active) {
+            fill = Gfx.scaleAlpha(fill, 0.55f);
+            edge = Gfx.scaleAlpha(edge, 0.55f);
+            text = Gfx.scaleAlpha(text, 0.6f);
+            icon = Gfx.scaleAlpha(icon, 0.6f);
+        }
 
-        if (kind != Kind.QUIT || hover > 0.01f) {
-            Gfx.fillRound(g, x, y, w, h, radius, fill);
-            if (kind == Kind.LIST && hover > 0.08f && h >= 18) {
-                Gfx.fillRound(g, x + 2, y + 4, 2, h - 8, 1, Gfx.scaleAlpha(t.light ? t.accent : t.accentLight, hover));
-            }
-            if (Look.GLASS && active) {
-                MapleUi.glassSheen(g, x, y, w, h, radius, 0x16 + Math.round(hover * 8));
-                if ((edge >>> 24) == 0) edge = Gfx.withAlpha(0xFFFFFFFF, 0x38);
-            } else if (active && w > 16 && (kind == Kind.LIST || kind == Kind.PRIMARY)) {
-                Gfx.hairline(g, x + Math.max(4, Math.round(radius)), y + 1, w - Math.max(8, Math.round(radius) * 2), t.light ? 0x70FFFFFF : 0x1CFFFFFF);
-            }
-            if ((edge >>> 24) != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, edge);
+        Gfx.fillRound(g, x, y, w, h, radius, fill);
+        if (Look.GLASS && active) {
+            MapleUi.glassSheen(g, x, y, w, h, radius, 0x14 + Math.round(hover * 8));
+        }
+        if ((edge >>> 24) != 0) {
+            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, edge);
         }
 
         Font font = mc.font;
         if (kind == Kind.SQUARE) {
-            int s = Math.max(9, Math.round(h * 0.6f));
+            int s = Math.max(9, Math.round(h * 0.54f));
             Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
             if (alertDot) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
@@ -104,28 +103,32 @@ public final class MenuButton extends Button {
             return;
         }
         String label = getMessage().getString();
-        if (kind == Kind.LIST && glyph >= 0 && h < 26) {                 // compact action: icon only when the label cannot fit
+        if (kind == Kind.LIST && glyph >= 0 && h < 24) {
             int need = MapleUi.bodyWidth(font, label) + Math.max(9, Math.round(h * 0.5f)) + Math.max(6, Math.round(h * 0.5f)) * 2 + 4;
             if (need > w) {
                 setTooltip(Tooltip.create(getMessage()));
-                int s = Math.max(9, Math.round(h * 0.6f));
+                int s = Math.max(9, Math.round(h * 0.56f));
                 Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
                 return;
             }
             setTooltip(null);
         }
-        int ty = y + (h - MapleUi.LINE) / 2 + (kind == Kind.PRIMARY ? 1 : 0);
-        int gs = Math.max(9, Math.round(h * 0.6f));
-        int pad = Math.max(6, Math.round(h * 0.5f));
-        int maxText = w - (glyph >= 0 ? pad * 2 + gs + 4 : pad * 2);
-        boolean bold = kind == Kind.PRIMARY;
+        int ty = y + (h - MapleUi.LINE) / 2 + (kind == Kind.PRIMARY || kind == Kind.QUIT ? 1 : 0);
+        int gs = Math.max(9, Math.round(h * 0.52f));
+        int pad = Math.max(8, Math.round(h * 0.48f));
+        int maxText = w - (glyph >= 0 ? pad * 2 + gs + 6 : pad * 2);
+        boolean bold = kind == Kind.PRIMARY || kind == Kind.QUIT;
         String fitted = bold ? MapleUi.fit(font, label, maxText, MapleUi::heading) : MapleUi.fitBody(font, label, maxText);
-        int cx = x + w / 2;
+
+        // Center [icon + 6px + label] together cleanly inside list/primary buttons for balanced Feather alignment.
+        int textW = bold ? MapleUi.headingWidth(font, fitted) : MapleUi.bodyWidth(font, fitted);
+        int contentW = (glyph >= 0 ? gs + 6 : 0) + textW;
+        int startX = x + Math.max(pad, (w - contentW) / 2);
         if (glyph >= 0) {
-            Glyphs.draw(g, glyph, x + pad, y + (h - gs) / 2, gs, icon);
-            cx = x + (w + pad + gs) / 2;
+            Glyphs.draw(g, glyph, startX, y + (h - gs) / 2, gs, icon);
+            startX += gs + 6;
         }
-        if (bold) MapleUi.centeredHeading(g, font, fitted, cx, ty, text);
-        else MapleUi.centered(g, font, fitted, cx, ty, text);
+        if (bold) MapleUi.headingText(g, font, fitted, startX, ty, text);
+        else MapleUi.text(g, font, fitted, startX, ty, text, false);
     }
 }

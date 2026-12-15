@@ -4,12 +4,9 @@ import dev.mapleclient.core.text.TextFit;
 import dev.mapleclient.core.theme.Brand;
 
 /**
- * Geometry of the Feather-inspired Maple main menu, pure arithmetic so it can be unit tested without Minecraft.
- *
- * <p>Authored on an 800x450 GUI-unit reference (a 1600x900 window at GUI scale 2): a centred centerpiece stack of
- * five wide buttons with a refined Quit button beneath inside a subtle backdrop card, the Maple lockup above,
- * a clickable profile chip + Notification Bell + five quick-action icon buttons top right, an iconic left Server Rail,
- * and a live/fallback bottom-right spotlight card.
+ * Pure Java 8 geometry of the redesigned Maple main menu:
+ * centered brand mark + wordmark lockup, clean unboxed vertical stack of five action buttons,
+ * a spaced subtle Quit button + version line below, and a top-right profile chip + notification bell + five utility icon tiles.
  */
 public final class MenuLayout {
     public static final class Rect {
@@ -36,13 +33,13 @@ public final class MenuLayout {
     public final Rect quit;
     public final int versionY;
     public final Rect profile;          // null when the cluster has no room for it
-    public final Rect bell;             // optional notification bell between profile and icon buttons
+    public final Rect bell;             // notification bell between profile chip and quick-action icons
     public final boolean logoText;
     public final Rect[] icons = new Rect[ICONS];
-    public final Rect sidebar;          // left server rail (always present when alwaysShowRail is true, or when items > 0)
-    public final Rect[] partnerTiles;
-    public final Rect banner;           // bottom-right featured spotlight card (null when viewport is too tight)
-    public final Rect menuCard;         // centerpiece subtle card framing lockup + action stack
+    public final Rect sidebar;          // removed in the clean Feather-inspired main menu (always null)
+    public final Rect[] partnerTiles;   // empty
+    public final Rect banner;           // removed in the clean Feather-inspired main menu (always null)
+    public final Rect menuCard;         // unboxed centerpiece (always null)
 
     public MenuLayout(int width, int height, int partnerCount, int logoTextWidth, int nameWidth) {
         this(width, height, partnerCount, logoTextWidth, nameWidth, false);
@@ -51,54 +48,86 @@ public final class MenuLayout {
     public MenuLayout(int width, int height, int serverCount, int logoTextWidth, int nameWidth, boolean alwaysShowRail) {
         float s = Math.max(0.45f, Math.min(width / 800f, height / 450f));
         scale = s;
-        int bh = Math.max(16, Math.round(26 * s));
-        int bw = Math.max(100, Math.round(151 * s));
-        int gap = Math.max(3, Math.round(7.25f * s));
-        int quitH = Math.max(14, Math.round(24 * s)), quitW = Math.max(86, Math.round(118 * s));
-        int markH = Math.max(16, Math.round(25 * s)), markW = Brand.markWidth(markH);
-        int versionGap = Math.max(4, Math.round(12f * s));
+        int bh = Math.max(16, Math.round(25 * s));
+        int bw = Math.max(106, Math.round(154 * s));
+        int gap = Math.max(3, Math.round(6.5f * s));
+        int quitH = Math.max(14, Math.round(22 * s));
+        int quitW = Math.max(88, Math.round(122 * s));
+        int quitGap = Math.max(8, Math.round(20 * s));
+        int markH = Math.max(16, Math.round(27 * s));
+        int markW = Brand.markWidth(markH);
+        int logoGap = Math.max(6, Math.round(14 * s));
+        int versionGap = Math.max(4, Math.round(10 * s));
         int cx = width / 2;
-        int chipPad = Math.max(4, Math.round(6 * s));
-        int chipW = Math.max(44, Math.min(Math.round(130 * s), Math.max(Math.round(72 * s), bh - 6 + chipPad * 3 + nameWidth)));
 
-        int top = Math.round(height / 2f + (218.75f - 225f) * s);
-        int logoGap = Math.max(4, Math.round(8 * s));
-        int logoY = Math.round(height / 2f + (135f - 225f) * s) - markH / 2;
-        int bottomNeeded = top + BUTTONS * (bh + gap) + quitH + versionGap + 9;
-        if (bottomNeeded > height - 3) {
+        int stackH = BUTTONS * bh + (BUTTONS - 1) * gap;
+        int totalBlockH = markH + logoGap + stackH + quitGap + quitH + versionGap + 9;
+        int logoY = Math.max(6, Math.round((height - totalBlockH) * 0.48f));
+        int top = logoY + markH + logoGap;
+
+        int bottomNeeded = top + stackH + quitGap + quitH + versionGap + 9;
+        if (bottomNeeded > height - 4) {
             gap = Math.max(2, gap - 2);
-            bottomNeeded = top + BUTTONS * (bh + gap) + quitH + versionGap + 9;
-            int shift = Math.max(0, bottomNeeded - (height - 3));
-            top -= shift;
+            quitGap = Math.max(4, Math.round(8 * s));
+            logoGap = Math.max(4, Math.round(6 * s));
+            stackH = BUTTONS * bh + (BUTTONS - 1) * gap;
+            totalBlockH = markH + logoGap + stackH + quitGap + quitH + versionGap + 9;
+            logoY = Math.max(3, (height - totalBlockH) / 2);
+            top = logoY + markH + logoGap;
+            bottomNeeded = top + stackH + quitGap + quitH + versionGap + 9;
+            if (bottomNeeded > height - 3) {
+                int shift = bottomNeeded - (height - 3);
+                logoY = Math.max(3, logoY - shift);
+                top = Math.max(logoY + markH + 3, top - shift);
+            }
         }
-        if (logoY + markH + logoGap > top) logoY = top - logoGap - markH;
-        if (logoY < 3) { logoY = 3; int over = logoY + markH + logoGap - top; if (over > 0) top += over; }
 
+        int chipPad = Math.max(4, Math.round(6 * s));
+        int chipW = Math.max(44, Math.min(Math.round(132 * s), Math.max(Math.round(74 * s), bh - 6 + chipPad * 3 + nameWidth)));
         int textGap = Math.max(6, Math.round(8 * s));
         int lockW = markW + textGap + logoTextWidth;
         int lockX = cx - lockW / 2;
-        int margin = Math.max(6, Math.round(48 * s));
-        int iconGap = Math.max(3, Math.round(5.5f * s));
-        int clusterY = Math.max(4, Math.round(height / 2f + (33.5f - 225f) * s));
-        Rect[] cluster = cluster(width, margin, iconGap, clusterY, bh, chipW);
+
+        int margin = Math.max(6, Math.round(22 * s));
+        int iconGap = Math.max(3, Math.round(5 * s));
+        int clusterH = Math.max(16, Math.round(23 * s));
+        int clusterY = Math.max(5, Math.round(16 * s));
+        if (clusterY + clusterH > logoY - 4 && width < 480) {
+            clusterY = Math.max(4, Math.round(8 * s));
+        }
+
+        Rect[] cluster = cluster(width, margin, iconGap, clusterY, clusterH, chipW);
         Rect lock = new Rect(lockX, logoY, lockW, markH);
         boolean text = true, chip = true, showBell = true;
         if (lock.intersects(union(cluster, true, true))) {
-            cluster = cluster(width, 6, iconGap, clusterY, bh, chipW);
+            cluster = cluster(width, 6, iconGap, clusterY, clusterH, chipW);
             if (lock.intersects(union(cluster, true, true))) {
                 showBell = false;
                 if (lock.intersects(union(cluster, true, false))) {
-                    text = false; lockX = cx - markW / 2; lock = new Rect(lockX, logoY, markW, markH);
+                    text = false;
+                    lockX = cx - markW / 2;
+                    lock = new Rect(lockX, logoY, markW, markH);
                     if (lock.intersects(union(cluster, true, false))) chip = false;
                 }
             }
         }
-        if (cluster[ICONS + 1].x() < 4 || cluster[ICONS + 1].intersects(new Rect(cx - bw / 2, top, bw, bh))) {
+        Rect firstBtn = new Rect(cx - bw / 2, top, bw, bh);
+        if (cluster[ICONS + 1].x() < 4 || cluster[ICONS + 1].intersects(firstBtn) || cluster[ICONS + 1].intersects(lock)) {
             showBell = false;
         }
-        if (cluster[ICONS].x() < 4) {
+        if (cluster[ICONS].x() < 4 || cluster[ICONS].intersects(firstBtn) || cluster[ICONS].intersects(lock)) {
             chip = false;
         }
+        for (int i = 0; i < ICONS; i++) {
+            if (cluster[i].intersects(firstBtn)) {
+                int shiftedY = Math.max(top, cluster[i].bottom() + 4);
+                top = shiftedY;
+                logoY = Math.max(3, top - logoGap - markH);
+                lockX = text ? cx - lockW / 2 : cx - markW / 2;
+                break;
+            }
+        }
+
         logoText = text;
         logoMark = new Rect(lockX, logoY, markW, markH);
         logoTextX = lockX + markW + textGap;
@@ -107,63 +136,25 @@ public final class MenuLayout {
         profile = chip ? cluster[ICONS] : null;
         System.arraycopy(cluster, 0, icons, 0, ICONS);
 
-        for (int i = 0; i < BUTTONS; i++) buttons[i] = new Rect(cx - bw / 2, top + i * (bh + gap), bw, bh);
-        int quitTop = top + BUTTONS * (bh + gap);
-        quit = new Rect(cx - quitW / 2, quitTop, quitW, quitH);
-        versionY = quitTop + quitH + versionGap;
-
-        int cardPadX = Math.max(8, Math.round(14 * s));
-        int cardPadTop = Math.max(6, Math.round(10 * s));
-        int cardPadBot = Math.max(6, Math.round(10 * s));
-        int cardTop = Math.max(2, logoY - cardPadTop);
-        int cardBottom = Math.min(height - 2, quit.bottom() + cardPadBot);
-        menuCard = new Rect(cx - bw / 2 - cardPadX, cardTop, bw + cardPadX * 2, Math.max(40, cardBottom - cardTop));
-
-        // Left server rail
-        int tile = Math.max(16, Math.round(22 * s));
-        int padS = Math.max(2, Math.round(4 * s));
-        int pitch = Math.max(tile + 4, Math.round(30 * s));
-        int sx = Math.max(4, Math.round(8 * s));
-        int maxHeight = height - 2 * Math.max(6, Math.round(10 * s));
-        int fit = Math.max(0, (maxHeight - 2 * padS + (pitch - tile)) / pitch);
-        int n = Math.min(serverCount, fit);
-        if (n == 0) {
-            partnerTiles = new Rect[0];
-            if (alwaysShowRail && sx + tile + 2 * padS + 6 < buttons[0].x() && maxHeight >= tile + 2 * padS + 16) {
-                int emptyH = Math.min(maxHeight, Math.max(tile * 2 + padS * 2, Math.round(68 * s)));
-                int panelY = Math.round(height / 2f - emptyH / 2f);
-                sidebar = new Rect(sx, panelY, tile + 2 * padS, emptyH);
-            } else {
-                sidebar = null;
-            }
-        } else {
-            int panelH = n * pitch - (pitch - tile) + 2 * padS;
-            int panelY = Math.round(height / 2f - panelH / 2f - 0.5f * s);
-            sidebar = new Rect(sx, panelY, tile + 2 * padS, panelH);
-            partnerTiles = new Rect[n];
-            for (int i = 0; i < n; i++) partnerTiles[i] = new Rect(sx + padS, panelY + padS + i * pitch, tile, tile);
+        for (int i = 0; i < BUTTONS; i++) {
+            buttons[i] = new Rect(cx - bw / 2, top + i * (bh + gap), bw, bh);
         }
+        int quitTop = buttons[BUTTONS - 1].bottom() + quitGap;
+        int maxQuitTop = height - quitH - versionGap - 10;
+        if (quitTop > maxQuitTop) {
+            quitTop = Math.max(buttons[BUTTONS - 1].bottom() + 3, maxQuitTop);
+        }
+        quit = new Rect(cx - quitW / 2, quitTop, quitW, quitH);
+        versionY = Math.min(height - 9, quit.bottom() + versionGap);
 
-        // Bottom-right spotlight card (reads live Dashboard banners/news OR bundled offline card)
-        int bnW = Math.round(142 * s), bnH = Math.round(78 * s);
-        int bnX = width - Math.max(8, Math.round(22 * s)) - bnW;
-        int bnY = Math.max(clusterY + bh + 10, height - Math.max(8, Math.round(18 * s)) - bnH);
-        Rect candidate = new Rect(bnX, bnY, bnW, bnH);
-        Rect column = new Rect(menuCard.x() - 4, top, menuCard.w() + 8, versionY + 9 - top);
-        banner = bnW >= 84 && bnY + bnH <= height - 3 && !candidate.intersects(column) ? candidate : null;
-    }
-
-    /** Computes a bounded detail card next to a hovered/selected server tile on the left rail. */
-    public static Rect serverPopup(Rect rail, Rect tile, int popupW, int popupH, int screenW, int screenH) {
-        if (rail == null) return new Rect(8, 8, Math.min(popupW, screenW - 16), Math.min(popupH, screenH - 16));
-        int x = Math.min(screenW - popupW - 8, rail.right() + 8);
-        int anchorY = tile != null ? tile.y() - 6 : rail.y();
-        int y = Math.max(8, Math.min(screenH - popupH - 8, anchorY));
-        return new Rect(x, y, Math.min(popupW, Math.max(80, screenW - x - 8)), Math.min(popupH, screenH - 16));
+        // Rail, promo banner, and enclosing centerpiece card are intentionally omitted.
+        sidebar = null;
+        partnerTiles = new Rect[0];
+        banner = null;
+        menuCard = null;
     }
 
     private static Rect[] cluster(int width, int margin, int iconGap, int y, int bh, int chipW) {
-        // out[0..4] = 5 square icon buttons, out[5] = profile chip, out[6] = bell icon button
         Rect[] out = new Rect[ICONS + 2];
         int x = width - margin - ICONS * bh - (ICONS - 1) * iconGap;
         for (int i = 0; i < ICONS; i++) out[i] = new Rect(x + i * (bh + iconGap), y, bh, bh);

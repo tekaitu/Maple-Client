@@ -121,10 +121,10 @@ public final class MapleAssetTextures {
         drawCover(g, texture("dashboard-ambient"), width, height, 1600, 900);
     }
 
-    /** One 64px cell of the icon sheet (1024x256: 16 icons, 4 colour rows), drawn at size x size GUI units. */
+    /** One 64px cell of the icon sheet (1024x256: 16 icons, white vector row 0 tinted cleanly via ARGB). */
     public static void drawIcon(GuiGraphics g, int x, int y, int size, int kind, int color) {
-        int row = colorRow(color), icon = Math.floorMod(kind, 16);
-        Gfx.region(g, texture("maple-icons"), x, y, size, size, icon * 64, row * 64, 64, 64, ICONS_WIDTH, 256, 0xFFFFFFFF);
+        int icon = Math.floorMod(kind, 16);
+        Gfx.region(g, texture("maple-icons"), x, y, size, size, icon * 64, 0, 64, 64, ICONS_WIDTH, 256, color);
     }
 
     public static void drawLoadingFrame(GuiGraphics g, int x, int y, int size, long frame) {
@@ -159,13 +159,6 @@ public final class MapleAssetTextures {
     }
 
     private static final int ICONS_WIDTH = 1024;
-    private static int colorRow(int color) {
-        int r = (color >>> 16) & 255, g = (color >>> 8) & 255, b = color & 255;
-        if (r > 190 && g > 120 && b < 130) return 3;
-        if (Math.max(r, Math.max(g, b)) < 150) return 2;
-        if (b > r * 1.2 && g > r * 1.15) return 1;
-        return 0;
-    }
 
     /** Fills the whole area with the image, cropping the overflow evenly (like CSS background-size: cover). */
     private static void drawCover(GuiGraphics g, Identifier texture, int width, int height, int tw, int th) {

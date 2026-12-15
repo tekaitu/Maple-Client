@@ -160,7 +160,7 @@ public final class TopNavBar {
             int textW = label.isEmpty() ? 0 : MapleUi.bodyWidth(mc.font, label);
             int contentW = is + (textW > 0 ? 5 + textW : 0);
             int cx = x + (w - contentW) / 2;
-            Gfx.region(g, ICONS, cx, y + (h - is) / 2 - 1, is, is, cell * 16, 0, 16, 16, 96, 16, tint);
+            Gfx.region(g, ICONS, cx, y + (h - is) / 2, is, is, cell * 64, 0, 64, 64, 384, 64, tint);
             if (textW > 0) {
                 int color = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
                 MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, color, false);

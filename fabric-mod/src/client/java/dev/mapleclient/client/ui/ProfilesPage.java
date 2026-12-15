@@ -97,9 +97,9 @@ public final class ProfilesPage {
             String name = names.get(i);
             boolean isActive = name.equalsIgnoreCase(active);
             boolean hover = r.contains(mx, my) && listRect.contains(mx, my);
-            int rowBg = isActive ? t.cardSelected : (hover ? t.cardHover : t.cardFill);
+            int rowBg = isActive ? t.cardSelected : (hover ? t.cardHoverFill : t.cardSurface);
             int rowBorder = isActive ? Gfx.withAlpha(t.accent, 0x80) : t.border;
-            MaplePanel.card(g, r.x(), r.y(), r.w(), r.h(), 8, rowBg, rowBorder, isActive ? accentInk : 0);
+            MaplePanel.card(g, r.x(), r.y(), r.w(), r.h(), 6, rowBg, rowBorder, 0);
             int tx = r.x() + 10;
             int reserved = compactButtons ? 4 * 24 + 8 : 50 + 44 * 3 + 4 * 4 + 8;
             int tagW = isActive ? MapleUi.smallWidth(font, "Active") + 12 : 0;
@@ -123,10 +123,10 @@ public final class ProfilesPage {
 
     private void button(GuiGraphics g, Font font, ClickGuiLayout.Rect r, String label, int glyph, boolean iconOnly, int mx, int my, MapleTheme t, boolean primary, boolean danger) {
         boolean hover = r.contains(mx, my);
-        int fill = danger ? (hover ? 0xFFEF4444 : 0xCCDC2626) : (primary ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHover : t.cardFill));
+        int fill = danger ? (hover ? 0xFFEF4444 : t.dangerBg) : (primary ? (hover ? t.accentLight : t.accent) : (hover ? t.cardHoverFill : t.cardSurface));
         Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, fill);
-        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, danger ? 0xFFFCA5A5 : (primary ? Gfx.withAlpha(t.accentLight, 0xA0) : t.border));
-        int fg = (primary || danger) ? (danger ? 0xFFFFFFFF : dev.mapleclient.core.render.Colors.onColor(t.accent)) : t.text;
+        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, danger ? t.dangerBorder : (primary ? Gfx.withAlpha(t.accentLight, 0x70) : t.border));
+        int fg = primary ? dev.mapleclient.core.render.Colors.onColor(t.accent) : (danger ? (hover ? 0xFFFFFFFF : t.dangerText) : t.text);
         if (iconOnly || r.w() < 30) { Glyphs.draw(g, glyph, r.x() + (r.w() - 12) / 2, r.y() + (r.h() - 12) / 2, 12, fg); return; }
         boolean small = r.w() < 60;
         int tw = small ? MapleUi.smallWidth(font, label) : MapleUi.bodyWidth(font, label);

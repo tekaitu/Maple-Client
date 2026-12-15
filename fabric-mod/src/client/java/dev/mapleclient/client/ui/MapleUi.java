@@ -43,16 +43,12 @@ public final class MapleUi {
         backdrop(g, width, height, t);
     }
 
-    /** Elevated Maple window panel: subtle drop halo, body fill, top highlight line, optional glass sheen, and crisp hairline border. */
+    /** Elevated Maple window panel: subtle drop halo, body fill, optional glass sheen, and crisp hairline border. */
     public static void panel(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
         if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x18000000 : 0x26000000);
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x16000000 : 0x26000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.panel);
-        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x16);
-        else if (w > radius * 2 + 4) {
-            int inset = Math.max(4, radius);
-            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, t.light ? 0x80FFFFFF : 0x14FFFFFF);
-        }
+        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x14);
         Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
     }
 
@@ -79,17 +75,13 @@ public final class MapleUi {
         c.fill(x + inset, y + 1, x + w - inset, y + 2, Gfx.withAlpha(0xFFFFFFFF, Math.min(255, strength * 3)));
     }
 
-    /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body + top edge highlight. */
+    /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body. */
     public static void popup(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
         if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x22000000 : 0x30000000);
+        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x20000000 : 0x34000000);
         Gfx.fillRound(g, x, y, w, h, radius, t.popup);
         if (t.glass) glassSheen(g, x, y, w, h, radius, 0x10);
-        else if (w > radius * 2 + 4) {
-            int inset = Math.max(4, radius);
-            McCanvas.of(g).fill(x + inset, y + 1, x + w - inset, y + 2, t.light ? 0x99FFFFFF : 0x18FFFFFF);
-        }
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
+        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.elevatedBorder);
     }
 
     /** Light-weight surface for always-on HUD elements: no shadow stack, so it stays cheap every frame. */
@@ -103,7 +95,7 @@ public final class MapleUi {
         if (border != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, border);
     }
 
-    /** Elevated Maple card with optional top rim highlight and subtle left accent bar for active states. */
+    /** Elevated Maple card with crisp border and optional subtle accent indicator when explicitly requested. */
     public static void elevatedCard(GuiGraphics g, int x, int y, int w, int h, float radius, int fill, int border, int accentBar) {
         Gfx.fillRound(g, x, y, w, h, radius, fill);
         if (border != 0) Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, border);

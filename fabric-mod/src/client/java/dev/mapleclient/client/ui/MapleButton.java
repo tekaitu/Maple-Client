@@ -47,28 +47,25 @@ public final class MapleButton extends Button {
         press = Anim.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, dt, 30f);
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        float radius = Math.min(7f, h / 2f);
+        float radius = Math.min(6f, h / 2f);
         selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
         boolean primary = style == Style.PRIMARY;
         int pressTint = t.light ? 0x24000000 : 0x3DFFFFFF;
-        int fill = Gfx.mix(Gfx.mix(t.cardFill, t.cardHover, hover), pressTint, press);
-        if (primary) fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xEE), t.accentLight, hover * 0.45f), t.accentDark, press);
-        else if (style == Style.TAB) fill = Gfx.mix(fill, t.cardHover, selectedBlend);
-        if (!active) fill = Gfx.scaleAlpha(t.cardFill, 0.6f);
+        int fill = Gfx.mix(Gfx.mix(t.cardSurface, t.cardHoverFill, hover), pressTint, press);
+        if (primary) fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xF5), t.accentLight, hover * 0.35f), t.accentDark, press);
+        else if (style == Style.TAB) fill = Gfx.mix(fill, t.cardHoverFill, selectedBlend);
+        if (!active) fill = Gfx.scaleAlpha(t.cardSurface, 0.55f);
 
-        if (primary && active && hover > 0.02f) {
-            Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 2, radius + 1, Gfx.scaleAlpha(t.accentGlow, hover));
-        }
         Gfx.fillRound(g, x, y, w, h, radius, fill);
-        int edgeHover = Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0xA5);
+        int edgeHover = Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90);
         if (primary && active) {
-            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.withAlpha(0xFFFFFFFF, 0x42));
+            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.withAlpha(0xFFFFFFFF, 0x38));
         } else if (!t.glass && active && (style == Style.SECONDARY || style == Style.NAV || style == Style.ICON || style == Style.TAB)) {
             Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, Gfx.mix(t.border, edgeHover, Math.max(hover, selectedBlend * 0.65f)));
         }
         if (t.glass && active && style != Style.TAB) {
-            MapleUi.glassSheen(g, x, y, w, h, radius, primary ? 0x30 : 0x12 + Math.round(hover * 8));
-            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, primary ? Gfx.withAlpha(0xFFFFFFFF, 0x55) : t.border);
+            MapleUi.glassSheen(g, x, y, w, h, radius, primary ? 0x28 : 0x10 + Math.round(hover * 8));
+            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, primary ? Gfx.withAlpha(0xFFFFFFFF, 0x50) : t.border);
         }
         if (style == Style.TAB && selectedBlend > 0.01f) {
             Gfx.fillRound(g, x + 7, y + h - 2.5f, w - 14, 2f, 1f, Gfx.scaleAlpha(t.accent, selectedBlend));

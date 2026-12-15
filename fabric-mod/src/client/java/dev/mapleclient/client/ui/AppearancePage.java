@@ -35,19 +35,19 @@ public final class AppearancePage {
 
     public void render(GuiGraphics g, int mx, int my, MapleTheme t) {
         Font font = Minecraft.getInstance().font;
-        MaplePanel.card(g, x, y, w, h, 10, Look.FIELD, t.border, 0);
+        MaplePanel.card(g, x, y, w, h, 8, t.cardSurface, t.border, 0);
         int pad = 8;
-        Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 9, t.headerFill);
+        Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 7, t.headerFill);
         MaplePanel.divider(g, x + 1, y + 31, w - 2, t);
         int accentInk = t.light ? t.accent : t.accentLight;
-        Glyphs.draw(g, dev.mapleclient.core.render.Icons.SETTINGS, x + pad + 2, y + pad + 2, 14, accentInk);
+        Glyphs.draw(g, dev.mapleclient.core.render.Icons.DROPLET, x + pad + 2, y + pad + 2, 14, accentInk);
         MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, t.text, false);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "How the menus and widgets look. Changes apply right away.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customise theme, accent, opacity, and typography.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
         if (previewRect != null) drawPreview(g, font, t);
         settings.render(g, mx, my, t, true);
         boolean hover = resetBtn.contains(mx, my);
-        Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? t.cardHover : t.cardFill);
-        Gfx.strokeRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
+        Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? t.cardHoverFill : t.subtleSurface);
+        Gfx.strokeRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, 0.5f, hover ? t.elevatedBorder : t.border);
         MapleUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - MapleUi.LINE) / 2, t.text);
     }
 

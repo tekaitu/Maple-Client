@@ -97,15 +97,15 @@ public final class ModPane {
     public void render(GuiGraphics g, int mx, int my, float dt, MapleTheme t) {
         Font font = Minecraft.getInstance().font;
         MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
-        MapleUi.card(g, x, y, w, h, 10, dev.mapleclient.client.ui.Look.FIELD, t.border);
+        MapleUi.card(g, x, y, w, h, 8, t.cardSurface, t.border);
         boolean on = mod.enabled(cfg);
         if (progress < 0) progress = on ? 1f : 0f;
         progress = Anim.approach(progress, on ? 1f : 0f, dt, 14f);
         int pad = 8, cy = y + pad;
         if (backBtn != null) {
             boolean hover = backBtn.contains(mx, my);
-            Gfx.fillRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, hover ? t.cardHover : t.cardFill);
-            Gfx.strokeRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, 0.5f, hover ? Gfx.withAlpha(t.accent, 0x80) : t.border);
+            Gfx.fillRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, hover ? t.cardHoverFill : t.subtleSurface);
+            Gfx.strokeRound(g, backBtn.x(), backBtn.y(), backBtn.w(), backBtn.h(), 5, 0.5f, hover ? t.elevatedBorder : t.border);
             Glyphs.draw(g, Icons.BACK, backBtn.x() + 5, backBtn.y() + 2, 12, hover ? t.text : t.muted);
             MapleUi.smallText(g, font, "Back", backBtn.x() + 20, backBtn.y() + 4, hover ? t.text : t.muted, false);
             cy += 22;
@@ -117,14 +117,14 @@ public final class ModPane {
         MapleUi.text(g, font, MapleUi.fitBody(font, mod.name(), w - pad * 2 - 34), x + pad + 30, cy + 2, t.text, false);
         int dotCol = mod.available() ? (on ? t.good : t.muted) : t.muted;
         Gfx.fillRound(g, x + pad + 30, cy + 16, 4, 4, 2, dotCol);
-        String sub = mod.category().label + (mod.isCoreProtected() ? " · Core Required" : (mod.available() ? (on ? " · Active" : " · Inactive") : " · " + mod.statusLabel()));
+        String sub = mod.category().label + (mod.isCoreProtected() ? " · Always active" : (mod.available() ? (on ? " · Enabled" : " · Disabled") : " · " + mod.statusLabel()));
         int subColor = mod.available() && on ? accentInk : t.muted;
         MapleUi.smallText(g, font, sub, x + pad + 37, cy + 14, subColor, false);
         cy += 30;
         for (String line : descLines) { MapleUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
         for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, t.muted, false); cy += 10; }
         if (!mod.available()) {
-            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "On hold: built, waiting for the Maple platform." : "Not available yet.", x + pad, y + h - pad - 8, t.muted, false);
+            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "Requires Maple sign-in to activate." : "Not available yet.", x + pad, y + h - pad - 8, t.muted, false);
             return;
         }
         if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());
@@ -132,17 +132,17 @@ public final class ModPane {
             boolean coreProtected = mod.isCoreProtected();
             boolean rowHover = !coreProtected && enabledRow.contains(mx, my);
             MapleUi.elevatedCard(g, enabledRow.x(), enabledRow.y(), enabledRow.w(), enabledRow.h(), 6,
-                rowHover ? t.cardHover : t.cardFill,
+                rowHover ? t.cardHoverFill : t.subtleSurface,
                 on ? Gfx.withAlpha(t.accent, 0x70) : t.border,
-                on ? t.accent : 0);
-            MapleUi.text(g, font, coreProtected ? "Core status" : "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - MapleUi.LINE) / 2, t.text, false);
+                0);
+            MapleUi.text(g, font, coreProtected ? "Protection" : "Enabled", enabledRow.x() + 8, enabledRow.y() + (ROW - MapleUi.LINE) / 2, t.text, false);
             if (coreProtected) {
                 String badge = "Required";
                 int bw = MapleUi.smallWidth(font, badge) + 12;
                 int bx = enabledRow.right() - bw - 6;
                 int by = enabledRow.y() + (ROW - 13) / 2;
-                Gfx.fillRound(g, bx, by, bw, 13, 6, Gfx.withAlpha(t.accent, t.light ? 0x24 : 0x38));
-                Gfx.strokeRound(g, bx, by, bw, 13, 6, 0.5f, Gfx.withAlpha(t.accent, 0x80));
+                Gfx.fillRound(g, bx, by, bw, 13, 5, t.accentMuted);
+                Gfx.strokeRound(g, bx, by, bw, 13, 5, 0.5f, Gfx.withAlpha(t.accent, 0x80));
                 MapleUi.centeredSmall(g, font, badge, bx + bw / 2, by + 2, accentInk);
             } else {
                 MapleUi.toggle(g, enabledRow.right() - 30, enabledRow.y() + (ROW - 12) / 2, on, progress, t);

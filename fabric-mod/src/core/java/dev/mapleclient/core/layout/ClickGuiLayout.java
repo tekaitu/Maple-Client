@@ -1,9 +1,11 @@
 package dev.mapleclient.core.layout;
 
 /**
- * Geometry of the unified Click GUI, in GUI units. Pure maths so every screen size can be unit-tested.
- * One window: a slim top bar (brand, home, close), a category sidebar and a content area. The content area has a header row
- * (search, profile, share, HUD editor) above the module grid. A module's settings, and the Profiles page, replace the whole content area.
+ * Geometry of the redesigned Maple Mod Menu window in GUI units (pure Java 8 arithmetic).
+ *
+ * <p>Spacious Feather-inspired layout: centered matte container beneath the unified Maple chrome,
+ * a horizontal top control bar (category filter strip on the left, search + favorites + utility actions on the right),
+ * and a responsive 1–4 column module card grid (or full-pane module settings / profiles / appearance view).
  */
 public final class ClickGuiLayout {
     public static final class Rect {
@@ -21,60 +23,83 @@ public final class ClickGuiLayout {
         @Override public int hashCode() { return ((x * 31 + y) * 31 + w) * 31 + h; }
         @Override public String toString() { return "Rect[x=" + x + ", y=" + y + ", w=" + w + ", h=" + h + "]"; }
     }
-    public static final int TOP_H = 28, PAD = 8, DEFAULT_W = 540, DEFAULT_H = 320, HEADER_H = 20;
+
+    public static final int TOP_H = 0, PAD = 10, DEFAULT_W = 680, DEFAULT_H = 384, HEADER_H = 22;
     public static final int MIN_W = 260, MIN_H = 170;
 
-    public final Rect window, topBar, brand, homeButton, closeButton, sidebar, content, search, profileButton, shareButton, hudButton, list, pane, grip;
-    /** Sidebar shows icons only. */
+    public final Rect window, topBar, brand, homeButton, closeButton, sidebar, content, filterBar,
+        search, favoritesButton, profileButton, shareButton, hudButton, list, pane, grip;
+    /** Compact horizontal layout when window width is narrow. */
     public final boolean rail;
     /** Header buttons show their labels (otherwise icons only). */
     public final boolean hudLabel, profileLabel;
-    /** Module grid columns: 2 when the list is wide enough, otherwise 1. */
+    /** Module grid columns: 1 to 4 depending on available content width. */
     public final int columns;
 
-    /** @param prefW,prefH the user's saved window size (0 = default); @param brandW width of the brand lockup, 0 for the mark only */
-    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW) { this(sw, sh, prefW, prefH, brandW, 0); }
+    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW) {
+        this(sw, sh, prefW, prefH, brandW, 0);
+    }
 
-    /** @param reserveTop GUI units kept free along the top edge of the screen (for the navigation bar); the window is centred in what is left */
+    /** @param reserveTop GUI units kept free above the centered window (used for the unified Maple chrome). */
     public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW, int reserveTop) {
-        int margin = sw < 360 || sh < 210 ? 4 : 8;
+        int margin = sw < 360 || sh < 210 ? 6 : 12;
         int top = Math.max(0, reserveTop);
-        int maxW = Math.max(1, sw - margin * 2), maxH = Math.max(1, sh - margin * 2 - top);
+        int maxW = Math.max(1, sw - margin * 2);
+        int maxH = Math.max(1, sh - margin * 2 - top);
         int w = prefW > 0 ? clamp(prefW, Math.min(MIN_W, maxW), maxW) : Math.min(maxW, DEFAULT_W);
         int h = prefH > 0 ? clamp(prefH, Math.min(MIN_H, maxH), maxH) : Math.min(maxH, DEFAULT_H);
-        int x = (sw - w) / 2, y = top + margin + (maxH - h) / 2;
+        int x = (sw - w) / 2;
+        int y = top + margin + (maxH - h) / 2;
         window = new Rect(x, y, w, h);
-        int topH = Math.min(TOP_H, h / 4);
-        topBar = new Rect(x, y, w, topH);
-        int bs = Math.min(20, topH - 4), by = y + (topH - bs) / 2;
-        closeButton = new Rect(x + w - PAD - bs, by, bs, bs);
-        homeButton = new Rect(closeButton.x() - 4 - bs, by, bs, bs);
-        brand = new Rect(x + PAD, by, Math.max(brandW, 24), bs);
 
-        int bodyTop = y + topH, bodyH = h - topH;
-        rail = w < 400;
-        int sideW = rail ? 32 : 100;
-        sidebar = new Rect(x, bodyTop, sideW, bodyH);
-        int cx = x + sideW + PAD, cw = Math.max(1, w - sideW - PAD * 2), innerH = Math.max(1, bodyH - PAD * 2);
-        content = new Rect(cx, bodyTop + PAD, cw, innerH);
+        int pad = w < 340 ? 6 : PAD;
+        int cx = x + pad;
+        int cy = y + pad;
+        int cw = Math.max(1, w - pad * 2);
+        int ch = Math.max(1, h - pad * 2);
+        content = new Rect(cx, cy, cw, ch);
         pane = content;
 
-        // header row, right to left: HUD editor, share, profile; the search box takes what is left
-        int hy = content.y();
-        boolean roomy = cw >= 300;
-        hudLabel = roomy;
-        int hudW = hudLabel ? 92 : HEADER_H;
-        boolean wantProfile = cw >= 400;
-        profileLabel = wantProfile;
-        int profW = profileLabel ? 112 : HEADER_H;
-        hudButton = new Rect(content.right() - hudW, hy, hudW, HEADER_H);
-        shareButton = new Rect(hudButton.x() - 4 - HEADER_H, hy, HEADER_H, HEADER_H);
-        profileButton = new Rect(shareButton.x() - 4 - profW, hy, profW, HEADER_H);
-        search = new Rect(cx, hy, Math.max(40, profileButton.x() - 8 - cx), HEADER_H);
+        rail = w < 440;
+        // Legacy chrome rects are kept cleanly bounded inside window (MapleChrome handles outer tabs/close).
+        topBar = new Rect(cx, cy, cw, 0);
+        sidebar = new Rect(cx, cy, 0, ch);
+        brand = new Rect(cx, cy, 0, 0);
+        homeButton = new Rect(cx + cw, cy, 0, 0);
+        closeButton = new Rect(cx + cw, cy, 0, 0);
 
-        int listTop = hy + HEADER_H + 8;
+        // Top control strip: right cluster (HUD, Share, Profiles, Favorites, Search), left filter chips.
+        boolean twoLineHeader = cw < 420 && ch >= 140;
+        hudLabel = cw >= 540;
+        profileLabel = cw >= 620;
+        int gap = 4;
+        int hy = cy;
+        int hudW = hudLabel ? 56 : HEADER_H;
+        int profW = profileLabel ? 70 : HEADER_H;
+
+        hudButton = new Rect(content.right() - hudW, hy, hudW, HEADER_H);
+        shareButton = new Rect(hudButton.x() - gap - HEADER_H, hy, HEADER_H, HEADER_H);
+        profileButton = new Rect(shareButton.x() - gap - profW, hy, profW, HEADER_H);
+        favoritesButton = new Rect(profileButton.x() - gap - HEADER_H, hy, HEADER_H, HEADER_H);
+
+        int searchW = twoLineHeader
+            ? Math.max(44, favoritesButton.x() - gap - cx)
+            : clamp(Math.round(cw * 0.22f), 78, 132);
+        int maxSearchX = Math.max(cx, favoritesButton.x() - gap - searchW);
+        search = new Rect(maxSearchX, hy, Math.max(40, favoritesButton.x() - gap - maxSearchX), HEADER_H);
+
+        int filterY = twoLineHeader ? hy + HEADER_H + 6 : hy;
+        int filterW = twoLineHeader ? cw : Math.max(0, search.x() - gap - cx);
+        filterBar = new Rect(cx, filterY, filterW, HEADER_H);
+
+        int listTop = filterY + HEADER_H + 8;
         list = new Rect(cx, listTop, cw, Math.max(1, content.bottom() - listTop));
-        columns = cw >= 300 ? 2 : 1;
+
+        if (cw >= 520) columns = 4;
+        else if (cw >= 350) columns = 3;
+        else if (cw >= 230) columns = 2;
+        else columns = 1;
+
         grip = new Rect(x + w - 12, y + h - 12, 12, 12);
     }
 

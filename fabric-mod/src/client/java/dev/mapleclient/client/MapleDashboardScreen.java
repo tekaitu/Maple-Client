@@ -45,14 +45,14 @@ public final class MapleDashboardScreen extends MapleScreen {
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MaplePanel.floating(g, px, py, pw, ph, 14, t);
+        MaplePanel.floating(g, px, py, pw, ph, 12, t);
         int pad = compact() ? 8 : 14, x = px + pad, w = pw - pad * 2, y = py + pad;
         int accentInk = t.light ? t.accent : t.accentLight;
         MapleUi.headingText(g, font, MapleLanguage.tr("overview.heading"), x, y, accentInk);
         String activeTheme = dev.mapleclient.core.settings.ModSettings.get(config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings(), "theme");
         int chipW = MapleUi.smallWidth(font, activeTheme) + 20;
         int chipX = x + w - chipW;
-        MaplePanel.card(g, chipX, y - 2, chipW, 13, 6.5f, t.cardFill, t.elevatedBorder, 0);
+        MaplePanel.card(g, chipX, y - 2, chipW, 13, 6f, t.cardSurface, t.elevatedBorder, 0);
         Gfx.fillRound(g, chipX + 5, y + 1, 7, 7, 3.5f, t.accent);
         MapleUi.smallText(g, font, activeTheme, chipX + 15, y, t.text, false);
         MaplePanel.divider(g, x, y + 15, w, t);
@@ -61,7 +61,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         var visibleMods = ModRegistry.userVisible();
         long on = visibleMods.stream().filter(m -> m.enabled(config())).count();
         int cardH = ph >= 210 ? 66 : (ph >= 180 ? 52 : 42);
-        MaplePanel.card(g, x, y, w, cardH, 8, t.cardFill, t.elevatedBorder, t.accent);
+        MaplePanel.card(g, x, y, w, cardH, 8, t.cardSurface, t.border, 0);
         row(g, x + 10, y + 8, w - 18, MapleLanguage.tr("overview.minecraft"), "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t);
         row(g, x + 10, y + 22, w - 18, MapleLanguage.tr("overview.modules"), MapleLanguage.fmt("overview.modulesEnabled", on, visibleMods.size()), t);
         if (cardH >= 50) row(g, x + 10, y + 36, w - 18, MapleLanguage.tr("overview.instance"), Minecraft.getInstance().gameDirectory.toPath().toString(), t);
@@ -71,7 +71,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         if (y + 44 <= py + ph - pad - 28) {
             int acctH = Math.min(54, py + ph - pad - 28 - y);
             var maple = dev.mapleclient.core.identity.MaplePlatformState.current();
-            MaplePanel.card(g, x, y, w, acctH, 8, t.cardFill, maple.signedIn() ? Gfx.withAlpha(t.accent, 0x70) : t.elevatedBorder, maple.signedIn() ? accentInk : 0);
+            MaplePanel.card(g, x, y, w, acctH, 8, t.cardSurface, maple.signedIn() ? Gfx.withAlpha(t.accent, 0x70) : t.border, 0);
             int innerX = x + 10;
             int innerW = w - 18;
             if (maple.signedIn()) {

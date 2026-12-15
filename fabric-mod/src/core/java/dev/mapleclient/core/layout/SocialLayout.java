@@ -1,8 +1,9 @@
 package dev.mapleclient.core.layout;
 
 /**
- * Geometry for the Feather-inspired two-panel Social &amp; Conversations interface.
- * Pure Java 8 arithmetic so all spacing, bounds, and responsive splits are unit-testable without Minecraft.
+ * Geometry for the Feather-inspired Social &amp; Conversations interface (Pure Java 8).
+ * Desktop split docks Friends &amp; Identity cleanly on the right edge and places the floating
+ * Conversations + Active Thread window in the center-left stage.
  */
 public final class SocialLayout {
     public final boolean split;
@@ -14,6 +15,7 @@ public final class SocialLayout {
     public final MenuLayout.Rect sectionTabs;
     public final MenuLayout.Rect friendsList;
     public final MenuLayout.Rect chatWindow;
+    public final MenuLayout.Rect convsRail;
     public final MenuLayout.Rect chatHeader;
     public final MenuLayout.Rect recentStrip;
     public final MenuLayout.Rect chatFeed;
@@ -22,9 +24,9 @@ public final class SocialLayout {
     public final MenuLayout.Rect notificationsDrawer;
 
     public SocialLayout(int width, int height, int headerReserve, boolean hasMessagesLoadOlder) {
-        int margin = (width < 360 || height < 210) ? 8 : 14;
-        int top = Math.max(margin, headerReserve + 8);
-        int stageW = Math.max(180, Math.min(width - margin * 2, 760));
+        int margin = (width < 360 || height < 210) ? 8 : 12;
+        int top = Math.max(margin, headerReserve + 6);
+        int stageW = Math.max(180, Math.min(width - margin * 2, 780));
         int stageX = (width - stageW) / 2;
         int stageH = Math.max(120, height - top - margin);
         stage = new MenuLayout.Rect(stageX, top, stageW, stageH);
@@ -33,15 +35,16 @@ public final class SocialLayout {
         int gap = split ? 10 : 0;
 
         if (split) {
-            int leftW = Math.max(186, Math.min(272, Math.round(stageW * 0.37f)));
-            friendsPanel = new MenuLayout.Rect(stageX, top, leftW, stageH);
-            chatWindow = new MenuLayout.Rect(stageX + leftW + gap, top, stageW - leftW - gap, stageH);
+            int rightW = Math.max(192, Math.min(252, Math.round(stageW * 0.32f)));
+            int chatW = stageW - rightW - gap;
+            chatWindow = new MenuLayout.Rect(stageX, top, chatW, stageH);
+            friendsPanel = new MenuLayout.Rect(stageX + chatW + gap, top, rightW, stageH);
         } else {
-            friendsPanel = new MenuLayout.Rect(stageX, top, stageW, stageH);
             chatWindow = new MenuLayout.Rect(stageX, top, stageW, stageH);
+            friendsPanel = new MenuLayout.Rect(stageX, top, stageW, stageH);
         }
 
-        // Left floating Friends & Identity panel internals
+        // Right-docked Friends & Identity panel internals
         int lp = 8;
         int lx = friendsPanel.x() + lp;
         int lw = friendsPanel.w() - lp * 2;
@@ -61,18 +64,30 @@ public final class SocialLayout {
         int listH = Math.max(24, friendsPanel.bottom() - lp - listY);
         friendsList = new MenuLayout.Rect(lx, listY, lw, listH);
 
-        // Right floating Conversations window internals
+        // Center/left floating Conversations window internals (thread rail on left when roomy)
         int rp = 8;
-        int rx = chatWindow.x() + rp;
-        int rw = chatWindow.w() - rp * 2;
+        int innerX = chatWindow.x() + rp;
+        int innerW = chatWindow.w() - rp * 2;
         int ry = chatWindow.y() + rp;
+        int innerH = chatWindow.h() - rp * 2;
+
+        boolean hasThreadRail = chatWindow.w() >= 340;
+        int railW = hasThreadRail ? Math.min(136, Math.max(108, Math.round(innerW * 0.32f))) : 0;
+        int railGap = hasThreadRail ? 8 : 0;
+        convsRail = new MenuLayout.Rect(innerX, ry, railW, innerH);
+
+        int rx = innerX + railW + railGap;
+        int rw = Math.max(80, innerW - railW - railGap);
 
         chatHeader = new MenuLayout.Rect(rx, ry, rw, 28);
-        recentStrip = new MenuLayout.Rect(rx, chatHeader.bottom() + 4, rw, 22);
+        recentStrip = hasThreadRail
+            ? new MenuLayout.Rect(rx, chatHeader.bottom() + 2, rw, 0)
+            : new MenuLayout.Rect(rx, chatHeader.bottom() + 4, rw, 22);
 
-        int feedTop = recentStrip.bottom() + 4 + (hasMessagesLoadOlder ? 18 : 0);
+        int stripSpace = hasThreadRail ? 4 : recentStrip.h() + 4;
+        int feedTop = chatHeader.bottom() + stripSpace + (hasMessagesLoadOlder ? 18 : 0);
         int compH = 22;
-        int sendW = 54;
+        int sendW = 52;
         int feedH = Math.max(24, chatWindow.bottom() - rp - compH - 6 - feedTop);
         chatFeed = new MenuLayout.Rect(rx, feedTop, rw, feedH);
 
@@ -84,7 +99,7 @@ public final class SocialLayout {
         int drawerW = Math.min(260, Math.max(180, stageW - 16));
         int drawerH = Math.min(200, Math.max(100, height - top - 12));
         notificationsDrawer = new MenuLayout.Rect(
-            Math.max(6, Math.min(width - drawerW - 6, chatWindow.right() - drawerW)),
+            Math.max(6, Math.min(width - drawerW - 6, friendsPanel.right() - drawerW)),
             Math.max(6, top + 4),
             drawerW,
             drawerH

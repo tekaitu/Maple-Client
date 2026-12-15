@@ -1,9 +1,19 @@
 package dev.mapleclient.client;
 
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.mod.ClientModContext;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.render.McInput;
-import dev.mapleclient.client.ui.*;
+import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.ui.Glyphs;
+import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MapleIconButton;
+import dev.mapleclient.client.ui.MapleNotificationIndicator;
+import dev.mapleclient.client.ui.MaplePanel;
+import dev.mapleclient.client.ui.MapleScreen;
+import dev.mapleclient.client.ui.MapleTextField;
+import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.ui.SettingsPanel;
 import dev.mapleclient.core.hud.HudDrag;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
@@ -11,6 +21,9 @@ import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.hud.SnapEngine;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -24,17 +37,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The HUD editor. Everything unrelated to the HUD steps out of the way: the vanilla HUD is hidden, the world stays visible under a
- * very light veil, and the only chrome is a small floating cluster at the top centre (Mods, Widgets, Done).
+ * Feather-inspired live HUD layout editor:
  * <ul>
- * <li>Left-drag moves a widget; it snaps to the screen and to other widgets (guides show where), arrow keys nudge, Alt turns snapping off.</li>
- * <li>Right-click a widget for a compact menu: Disable/Enable, Remove, and Customize where the widget has options.</li>
- * <li>Customize opens a small popover with the widget's own options (text colour, background colour and opacity, scale, format...).</li>
- * <li>Widgets lists every widget so removed ones can be restored.</li>
+ *   <li>Live world (optionally softly blurred) behind the widgets; vanilla HUD temporarily hidden.</li>
+ *   <li>Compact centered floating hub: Maple mark + {@code MAPLE SETTINGS} button + quick square action tiles
+ *       ({@code Widgets}, {@code Social}, {@code Cosmetics}, {@code Done}).</li>
+ *   <li>Hovered or selected HUD widgets show crisp corner quick-actions: bottom-left Customize gear and bottom-right Remove badge.</li>
+ *   <li>Left-drag snaps with alignment guides; arrow keys nudge; right-click opens context actions; Widgets drawer restores removed widgets.</li>
  * </ul>
- * Disabled widgets stay in the layout (dimmed here) and can be enabled where they are; removed widgets leave the layout and come
- * back from the list. All position and layout logic lives in Core ({@link HudLayout}, {@link HudDrag}, {@link SnapEngine}); this
- * class draws and forwards input. Opening Mods keeps this screen as the parent, so coming back restores the editor as it was.
  */
 public final class HudEditorScreen extends MapleScreen {
     private static final int SNAP_UNITS = 4, NUDGE = 1, NUDGE_BIG = 10;
@@ -46,10 +56,15 @@ public final class HudEditorScreen extends MapleScreen {
     private String selected;
     private final HudDrag drag = new HudDrag();
 
-    // floating cluster
-    private int clusterX, clusterY, clusterW, widgetsBtnCenter;
+    // centered hub geometry & test hook coordinates (0 = Mods/Settings, 1 = Widgets, 2 = Done)
+    private int markX, markY, markW, markH;
+    private int hubX, hubY, hubW, hubH;
+    private int quickY, quickSize;
+    private boolean smallHub;
     private final int[] buttonCentreX = new int[3];
+    private final int[] buttonCentreY = new int[3];
     private boolean closedThisClick;
+    private MapleButton socialQuickBtn;
 
     // popups: one at a time
     private Pop pop = Pop.NONE;
@@ -77,25 +92,55 @@ public final class HudEditorScreen extends MapleScreen {
     // ---- lifecycle ------------------------------------------------------------------------------------------------------
 
     @Override protected void init() {
-        // Hide the vanilla HUD while editing so only the widgets being edited are on screen; restored in removed().
         if (savedHideGui == null) savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
 
-        boolean small = compact() || width < 360;
-        int bw = small ? 28 : 64, ww = small ? 28 : 74, dw = small ? 28 : 56, gap = 4;
-        clusterW = bw + ww + dw + gap * 2;
-        clusterX = (width - clusterW) / 2;
-        clusterY = 8;
-        addRenderableWidget(MapleButton.tab(clusterX, clusterY, bw, 24, small ? Component.empty() : Component.literal("Mods"), MapleUi.ICON_MODS, false,
-            b -> minecraft.setScreen(parent instanceof MapleMenuScreen ? parent : new MapleMenuScreen(this))));
-        addRenderableWidget(MapleButton.tab(clusterX + bw + gap, clusterY, ww, 24, small ? Component.empty() : Component.literal("Widgets"), MapleUi.ICON_HUD, false, b -> {
-            if (pop == Pop.LIST) closePop(); else if (!closedThisClick) openList();
-        }));
-        widgetsBtnCenter = clusterX + bw + gap + ww / 2;
-        buttonCentreX[0] = clusterX + bw / 2;
-        buttonCentreX[1] = widgetsBtnCenter;
-        buttonCentreX[2] = clusterX + bw + ww + gap * 2 + dw / 2;
-        addRenderableWidget(MapleButton.primary(clusterX + bw + ww + gap * 2, clusterY, dw, 24, small ? Component.empty() : Component.literal("Done"), b -> minecraft.setScreen(parent)));
+        smallHub = compact() || width < 360 || height < 210;
+        hubW = smallHub ? 124 : 148;
+        hubH = smallHub ? 22 : 24;
+        markH = smallHub ? 18 : 26;
+        markW = Brand.markWidth(markH);
+        quickSize = smallHub ? 20 : 24;
+        int quickGap = smallHub ? 5 : 6;
+        int totalHubH = markH + 8 + hubH + 6 + quickSize;
+        int topStart = Math.max(8, (height - totalHubH) / 2);
+
+        markY = topStart;
+        markX = (width - markW) / 2;
+        hubX = (width - hubW) / 2;
+        hubY = markY + markH + 8;
+        quickY = hubY + hubH + 6;
+
+        MapleButton modsBtn = MapleButton.of(hubX, hubY, hubW, hubH, Component.literal("MAPLE SETTINGS"),
+            b -> minecraft.setScreen(parent instanceof MapleMenuScreen ? parent : new MapleMenuScreen(this)));
+        addRenderableWidget(modsBtn);
+
+        int quickRowW = quickSize * 4 + quickGap * 3;
+        int qx = (width - quickRowW) / 2;
+        MapleButton widgetsBtn = MapleIconButton.widget(qx, quickY, quickSize, Icons.HUD, "Widgets", b -> {
+            if (pop == Pop.LIST) closePop();
+            else if (!closedThisClick) openList();
+        });
+        addRenderableWidget(widgetsBtn);
+
+        socialQuickBtn = MapleIconButton.widget(qx + quickSize + quickGap, quickY, quickSize, Icons.CHAT, "Friends & Chat",
+            b -> minecraft.setScreen(new SocialScreen(this)));
+        socialQuickBtn.withAlertDot(MapleNotificationIndicator.hasAlerts());
+        addRenderableWidget(socialQuickBtn);
+
+        addRenderableWidget(MapleIconButton.widget(qx + (quickSize + quickGap) * 2, quickY, quickSize, Icons.COSMETICS, "Cosmetics",
+            b -> minecraft.setScreen(new WardrobeScreen(this))));
+
+        MapleButton doneBtn = MapleIconButton.widget(qx + (quickSize + quickGap) * 3, quickY, quickSize, Icons.CHECK, "Done",
+            b -> minecraft.setScreen(parent));
+        addRenderableWidget(doneBtn);
+
+        buttonCentreX[0] = hubX + hubW / 2;
+        buttonCentreY[0] = hubY + hubH / 2;
+        buttonCentreX[1] = qx + quickSize / 2;
+        buttonCentreY[1] = quickY + quickSize / 2;
+        buttonCentreX[2] = qx + (quickSize + quickGap) * 3 + quickSize / 2;
+        buttonCentreY[2] = quickY + quickSize / 2;
 
         search = new EditBox(font, 0, 0, 100, 12, Component.literal("Search widgets"));
         search.setBordered(false);
@@ -108,9 +153,12 @@ public final class HudEditorScreen extends MapleScreen {
         search.active = false;
         addRenderableWidget(search);
 
-        if (pop == Pop.MENU) pop = Pop.NONE; // the menu's anchor point is gone after a resize
+        if (pop == Pop.MENU) pop = Pop.NONE;
         if (pop == Pop.LIST) layoutList();
-        if (pop == Pop.CUSTOMIZE) { if (selectedElement() == null || !hasOptions(selectedElement())) pop = Pop.NONE; else layoutCustomize(selectedElement()); }
+        if (pop == Pop.CUSTOMIZE) {
+            if (selectedElement() == null || !hasOptions(selectedElement())) pop = Pop.NONE;
+            else layoutCustomize(selectedElement());
+        }
     }
 
     @Override public void removed() {
@@ -184,13 +232,22 @@ public final class HudEditorScreen extends MapleScreen {
 
     private void layoutList() {
         if (pop != Pop.LIST) return;
-        popW = Math.min(224, width - 16);
+        popW = Math.min(220, width - 16);
         int rows = Math.max(1, listMatches().size());
-        popY = clusterY + 24 + 6;
-        int maxRows = Math.max(1, (height - popY - 12 - 56) / LIST_ROW);
-        listVisible = Math.min(rows, maxRows);
-        popH = 56 + listVisible * LIST_ROW;
-        popX = clamp(widgetsBtnCenter - popW / 2, 8, width - popW - 8);
+        boolean dockLeft = hubX - 12 >= popW + 8;
+        if (dockLeft) {
+            int maxRows = Math.max(1, (height - 24 - 56) / LIST_ROW);
+            listVisible = Math.min(rows, maxRows);
+            popH = 56 + listVisible * LIST_ROW;
+            popX = clamp(hubX - popW - 14, 8, width - popW - 8);
+            popY = clamp((height - popH) / 2, 8, height - popH - 8);
+        } else {
+            popY = Math.min(quickY + quickSize + 6, Math.max(8, height - 120));
+            int maxRows = Math.max(1, (height - popY - 10 - 56) / LIST_ROW);
+            listVisible = Math.min(rows, maxRows);
+            popH = 56 + listVisible * LIST_ROW;
+            popX = clamp((width - popW) / 2, 8, width - popW - 8);
+        }
         listScroll = clamp(listScroll, 0, Math.max(0, rows - listVisible));
         search.setX(popX + POP_PAD + 18);
         search.setY(popY + 31);
@@ -201,58 +258,81 @@ public final class HudEditorScreen extends MapleScreen {
 
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
-    /**
-     * The game behind the editor is blurred (unless turned off on the Appearance page) under a very light veil, so the widgets stand
-     * out and the scene is still recognisable. Out of a world the vanilla panorama is shown instead.
-     */
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         if (minecraft.level == null) { renderPanorama(g, delta); return; }
-        if (dev.mapleclient.core.theme.Appearance.blurHudEditor(config())) renderBlurredBackground(g);
-        McCanvas.of(g).fill(0, 0, width, height, 0x1C000000);
+        if (Appearance.blurHudEditor(config())) renderBlurredBackground(g);
+        McCanvas.of(g).fill(0, 0, width, height, 0x22000000);
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
+        if (socialQuickBtn != null) socialQuickBtn.withAlertDot(MapleNotificationIndicator.hasAlerts());
         if (search != null) {
             search.setTextColor(t.text);
             search.setTextColorUneditable(t.muted);
         }
         drawCanvas(g, mx, my, t);
-        // Framed backdrop container behind the top floating cluster (Mods / Widgets / Done)
-        MaplePanel.popup(g, clusterX - 5, clusterY - 4, clusterW + 10, 32, 10, t);
+        // Clean Feather-style centered Maple mark above the settings hub
+        int markTint = t.light ? t.accent : 0xFFFFFFFF;
+        MapleAssetTextures.drawMark(g, markX, markY, markW, markH, markTint);
         if (pop == Pop.LIST) drawList(g, mx, my, t);
     }
 
-    /** The live HUD: every widget in the layout (disabled ones dimmed), crisp selection frame + corner handles, snap guides and hint. */
+    /** Corner micro badge rectangles: [0..3] = gear (x,y,w,h), [4..7] = remove (x,y,w,h). */
+    private static int gearBadgeX(int ex) { return ex - 2; }
+    private static int gearBadgeY(int ey, int eh) { return ey + eh - 7; }
+    private static int removeBadgeX(int ex, int ew) { return ex + ew - 7; }
+    private static int removeBadgeY(int ey, int eh) { return ey + eh - 7; }
+    private static boolean inCornerBadge(double mx, double my, int bx, int by) {
+        return mx >= bx - 1 && mx < bx + 10 && my >= by - 1 && my < by + 10;
+    }
+
+    /** The live HUD: every widget in the layout, subtle frame, corner quick badges, snap guides, and restrained hint. */
     private void drawCanvas(GuiGraphics g, int mx, int my, MapleTheme t) {
         var cfg = config();
         var canvas = McCanvas.of(g);
         int accentInk = t.light ? t.accent : t.accentLight;
-        HudElement hover = inPop(mx, my) || drag.active() ? null : HudLayout.hit(HudElementRegistry.all(), cfg, width, height, mx, my, 2);
+        HudElement hover = inPop(mx, my) || drag.active() ? null : HudLayout.hit(HudElementRegistry.all(), cfg, width, height, mx, my, 4);
         boolean any = false;
         for (HudElement e : HudElementRegistry.all()) {
             if (e.removed(cfg)) continue;
             any = true;
             int x = e.x(cfg, width), y = e.y(cfg, height), w = e.width(), h = e.height();
             boolean sel = e.id().equals(selected);
+            boolean hov = e == hover;
             if (sel) {
                 Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 5, t.accentGlow);
                 Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0.8f, accentInk);
-            } else if (e == hover) {
-                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0x1EFFFFFF);
-                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0.5f, t.border);
+            } else if (hov) {
+                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0x1AFFFFFF);
+                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 5, 0.5f, t.elevatedBorder);
+            } else {
+                Gfx.strokeRound(g, x - 2, y - 2, w + 4, h + 4, 4, 0.4f, Gfx.withAlpha(t.border, 0x70));
             }
+
             e.render(canvas, x, y, 0, ClientModContext.INSTANCE);
+
             if (!e.enabled(cfg)) {
-                Gfx.fillRound(g, x, y, w, h, 5, 0x80000000);
+                Gfx.fillRound(g, x, y, w, h, 4, 0x80000000);
                 String off = MapleUi.fitSmall(font, "Disabled", Math.max(8, w - 4));
                 MapleUi.centeredSmall(g, font, off, x + w / 2, y + (h - 8) / 2, 0xFFE6E6E6);
             }
-            if (sel) {
-                // Crisp 3x3 corner anchor handles + coordinate pill
-                int[][] corners = {{x - 4, y - 4}, {x + w + 1, y - 4}, {x - 4, y + h + 1}, {x + w + 1, y + h + 1}};
-                for (int[] c : corners) {
-                    canvas.fill(c[0], c[1], c[0] + 3, c[1] + 3, accentInk);
+
+            if (sel || hov) {
+                // Feather-inspired bottom-left Gear (customize) and bottom-right Remove (-) micro badges
+                if (hasOptions(e)) {
+                    int gx = gearBadgeX(x), gy = gearBadgeY(y, h);
+                    boolean overGear = inCornerBadge(mx, my, gx, gy);
+                    Gfx.fillRound(g, gx, gy, 9, 9, 4.5f, overGear ? accentInk : t.popup);
+                    Gfx.strokeRound(g, gx, gy, 9, 9, 4.5f, 0.5f, overGear ? 0xFFFFFFFF : t.elevatedBorder);
+                    Glyphs.draw(g, Icons.SETTINGS, gx + 1, gy + 1, 7, overGear ? t.onAccent : 0xFF38BDF8);
                 }
+                int rx = removeBadgeX(x, w), ry = removeBadgeY(y, h);
+                boolean overRem = inCornerBadge(mx, my, rx, ry);
+                Gfx.fillRound(g, rx, ry, 9, 9, 4.5f, overRem ? t.danger : Gfx.withAlpha(t.danger, 0xE6));
+                Gfx.fillRound(g, rx + 2.5f, ry + 4f, 4, 1.2f, 0.5f, 0xFFFFFFFF);
+            }
+
+            if (sel) {
                 String coords = x + ", " + y;
                 int cw = MapleUi.smallWidth(font, coords) + 8;
                 int cy = y >= 18 ? y - 16 : y + h + 6;
@@ -263,7 +343,6 @@ public final class HudEditorScreen extends MapleScreen {
             }
         }
         if (drag.active()) {
-            // Subtle center crosshair ticks for intuitive visual alignment
             int midX = width / 2, midY = height / 2;
             canvas.fill(midX, 0, midX + 1, 10, Gfx.withAlpha(t.border, 120));
             canvas.fill(midX, height - 10, midX + 1, height, Gfx.withAlpha(t.border, 120));
@@ -283,18 +362,18 @@ public final class HudEditorScreen extends MapleScreen {
             }
         }
         if (!any) {
-            String emptyMsg = "Every widget is removed. Open Widgets to bring one back.";
+            String emptyMsg = "All widgets removed — click Widgets below to add them back.";
             int ew = MapleUi.smallWidth(font, emptyMsg) + 18;
-            Gfx.fillRound(g, (width - ew) / 2f, height / 2f - 9, ew, 18, 8, t.popup);
-            Gfx.strokeRound(g, (width - ew) / 2f, height / 2f - 9, ew, 18, 8, 0.5f, t.border);
-            MapleUi.centeredSmall(g, font, emptyMsg, width / 2, height / 2 - 4, t.text);
+            Gfx.fillRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, t.popup);
+            Gfx.strokeRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, 0.5f, t.border);
+            MapleUi.centeredSmall(g, font, emptyMsg, width / 2, Math.max(13, markY - 21), t.text);
         }
         if (pop == Pop.NONE && !drag.active() && width >= 300) {
-            String hint = MapleUi.fitSmall(font, "Right-click a widget for options  -  drag to move  -  arrow keys nudge", width - 200);
+            String hint = MapleUi.fitSmall(font, "Drag to move  ·  Arrow keys nudge  ·  Right-click for options", width - 160);
             int hw = MapleUi.smallWidth(font, hint) + 18;
-            Gfx.fillRound(g, (width - hw) / 2f, height - 25, hw, 17, 8.5f, t.popup);
-            Gfx.strokeRound(g, (width - hw) / 2f, height - 25, hw, 17, 8.5f, 0.5f, t.border);
-            MapleUi.centeredSmall(g, font, hint, width / 2, height - 20, t.text);
+            Gfx.fillRound(g, (width - hw) / 2f, height - 24, hw, 16, 6, t.cardSurface);
+            Gfx.strokeRound(g, (width - hw) / 2f, height - 24, hw, 16, 6, 0.5f, t.border);
+            MapleUi.centeredSmall(g, font, hint, width / 2, height - 19, t.muted);
         }
     }
 
@@ -312,7 +391,7 @@ public final class HudEditorScreen extends MapleScreen {
         for (int i = 0; i < menuActs.size(); i++) {
             int ry = popY + 4 + i * MENU_ROW;
             boolean hover = mx >= popX + 4 && mx < popX + popW - 4 && my >= ry && my < ry + MENU_ROW;
-            if (hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, MENU_ROW, 5, t.cardHover);
+            if (hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, MENU_ROW, 5, t.cardHoverFill);
             String label = switch (menuActs.get(i)) {
                 case TOGGLE -> enabled ? "Disable widget" : "Enable widget";
                 case REMOVE -> "Remove widget";
@@ -328,7 +407,7 @@ public final class HudEditorScreen extends MapleScreen {
     private int chipW() { return (popW - POP_PAD * 2 - 6) / 2; }
 
     private void drawChip(GuiGraphics g, int x, int y, int w, String label, boolean hover, MapleTheme t) {
-        MaplePanel.card(g, x, y, w, 20, 6, hover ? t.cardHover : t.cardFill, hover ? Gfx.withAlpha(t.accent, 0x80) : t.elevatedBorder, 0);
+        MaplePanel.card(g, x, y, w, 20, 6, hover ? t.cardHoverFill : t.cardSurface, hover ? Gfx.withAlpha(t.accent, 0x80) : t.elevatedBorder, 0);
         MapleUi.centered(g, font, MapleUi.fitBody(font, label, w - 8), x + w / 2, y + (20 - MapleUi.LINE) / 2, t.text);
     }
 
@@ -341,7 +420,7 @@ public final class HudEditorScreen extends MapleScreen {
         MaplePanel.divider(g, popX + POP_PAD, popY + 29, popW - POP_PAD * 2, t);
         MapleUi.headingText(g, font, MapleUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 26), popX + POP_PAD, popY + 12, accentInk);
         boolean overClose = mx >= popX + popW - 26 && mx < popX + popW - 8 && my >= popY + 8 && my < popY + 26;
-        if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, t.cardHover);
+        if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, t.cardHoverFill);
         MapleUi.icon(g, popX + popW - 22, popY + 12, 10, MapleUi.ICON_CLOSE, overClose ? t.text : t.muted);
         style.render(g, mx, my, t, true);
         int cw = chipW(), fy = footY();
@@ -359,7 +438,7 @@ public final class HudEditorScreen extends MapleScreen {
         MapleUi.headingText(g, font, "WIDGETS", popX + POP_PAD, popY + 10, accentInk);
         int sx = popX + POP_PAD, sy = popY + 28, sw = popW - POP_PAD * 2;
         boolean focus = search != null && search.isFocused();
-        MapleTextField.drawChrome(g, sx, sy, sw, 18, 9f, focus, t);
+        MapleTextField.drawChrome(g, sx, sy, sw, 18, 6f, focus, t);
         MapleUi.icon(g, sx + 6, sy + 4, 10, MapleUi.ICON_SEARCH, focus ? accentInk : t.muted);
         List<HudElement> rows = listMatches();
         if (rows.isEmpty()) { MapleUi.centeredSmall(g, font, "No widgets match.", popX + popW / 2, listTop() + 7, t.muted); return; }
@@ -370,12 +449,14 @@ public final class HudEditorScreen extends MapleScreen {
             int ry = listTop() + i * LIST_ROW;
             boolean hover = mx >= popX + 4 && mx < popX + popW - 4 && my >= ry && my < ry + LIST_ROW;
             boolean isSel = e.id().equals(selected);
-            if (isSel || hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, LIST_ROW, 5, isSel ? Gfx.mix(t.cardHover, t.accentGlow, 0.35f) : t.cardHover);
+            if (isSel || hover) Gfx.fillRound(g, popX + 4, ry, popW - 8, LIST_ROW, 5, isSel ? t.cardSelected : t.cardHoverFill);
             boolean removed = e.removed(cfg), off = !removed && !e.enabled(cfg);
             int chipW = 52, chipX = popX + popW - POP_PAD - chipW, cy = ry + 2;
             boolean overChip = mx >= chipX && mx < chipX + chipW && my >= cy && my < cy + LIST_ROW - 4;
-            Gfx.fillRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, removed ? (overChip ? t.accentLight : t.accent) : (overChip ? t.cardHover : t.cardFill));
-            Gfx.strokeRound(g, chipX, cy, chipW, LIST_ROW - 4, 6, 0.5f, removed ? Gfx.withAlpha(accentInk, 0xA0) : t.border);
+            int chipFill = removed ? (overChip ? t.accentLight : t.accent) : (overChip ? t.cardHoverFill : t.cardSurface);
+            int chipEdge = removed ? Gfx.withAlpha(accentInk, 0xA0) : t.border;
+            Gfx.fillRound(g, chipX, cy, chipW, LIST_ROW - 4, 5, chipFill);
+            Gfx.strokeRound(g, chipX, cy, chipW, LIST_ROW - 4, 5, 0.5f, chipEdge);
             MapleUi.centeredSmall(g, font, removed ? "Add" : "Remove", chipX + chipW / 2, cy + (LIST_ROW - 4 - 8) / 2, removed ? t.onAccent : t.text);
             int dotColor = removed ? Gfx.withAlpha(t.muted, 0x70) : (off ? t.muted : t.good);
             Gfx.fillRound(g, popX + POP_PAD, ry + (LIST_ROW - 4) / 2, 4, 4, 2, dotColor);
@@ -401,7 +482,30 @@ public final class HudEditorScreen extends MapleScreen {
 
         if (button == 0 && super.onMouseClicked(event, doubleClick)) return true;
         var cfg = config();
-        HudElement hit = HudLayout.hit(HudElementRegistry.all(), cfg, width, height, mx, my, 3);
+
+        // Check corner quick badges on selected/hovered widget first, keeping widget center completely safe for drag/menu
+        if (button == 0) {
+            for (HudElement e : HudElementRegistry.all()) {
+                if (e.removed(cfg)) continue;
+                int ex = e.x(cfg, width), ey = e.y(cfg, height), ew = e.width(), eh = e.height();
+                if (ew < 20 || eh < 10) continue;
+                boolean awayFromCenter = Math.abs(mx - (ex + ew / 2.0)) > 5.0 || Math.abs(my - (ey + eh / 2.0)) > 4.0;
+                if (!awayFromCenter) continue;
+                if (e.id().equals(selected) || (mx >= ex - 4 && mx < ex + ew + 4 && my >= ey - 4 && my < ey + eh + 4)) {
+                    if (hasOptions(e) && inCornerBadge(mx, my, gearBadgeX(ex), gearBadgeY(ey, eh))) {
+                        openCustomize(e);
+                        return true;
+                    }
+                    if (inCornerBadge(mx, my, removeBadgeX(ex, ew), removeBadgeY(ey, eh))) {
+                        HudLayout.remove(e, cfg);
+                        if (e.id().equals(selected)) deselect();
+                        return true;
+                    }
+                }
+            }
+        }
+
+        HudElement hit = HudLayout.hit(HudElementRegistry.all(), cfg, width, height, mx, my, 4);
         if (button == 1) {
             if (hit != null) openMenu(hit, mx, my); else deselect();
             return true;
@@ -502,12 +606,21 @@ public final class HudEditorScreen extends MapleScreen {
         HudElement sel = selectedElement();
         if (pop == Pop.CUSTOMIZE && style != null && style.contains(McInput.INSTANCE.mouseX(), McInput.INSTANCE.mouseY()) && style.keyPressed(key)) return true;
         if (sel != null && pop != Pop.CUSTOMIZE && !sel.removed(config())) {
-            if (key == Keys.DELETE) { HudLayout.remove(sel, config()); deselect(); closePop(); return true; }
+            if (key == Keys.DELETE) { HudLayout.remove(sel, cfgRemove()); return true; }
             int step = (event.modifiers() & Keys.MOD_SHIFT) != 0 ? NUDGE_BIG : NUDGE;
             int dx = key == Keys.LEFT ? -step : key == Keys.RIGHT ? step : 0, dy = key == Keys.UP ? -step : key == Keys.DOWN ? step : 0;
             if (dx != 0 || dy != 0) { HudLayout.nudge(sel, config(), dx, dy, width, height); return true; }
         }
         return super.onKeyPressed(event);
+    }
+
+    private dev.mapleclient.core.config.MapleConfig cfgRemove() {
+        var cfg = config();
+        HudElement sel = selectedElement();
+        if (sel != null) HudLayout.remove(sel, cfg);
+        deselect();
+        closePop();
+        return cfg;
     }
 
     // ---- test hooks -----------------------------------------------------------------------------------------------------
@@ -518,8 +631,8 @@ public final class HudEditorScreen extends MapleScreen {
         var cfg = config();
         return HudElementRegistry.find(id).map(e -> new int[] {e.x(cfg, width) + e.width() / 2, e.y(cfg, height) + e.height() / 2}).orElse(null);
     }
-    /** 0 = Mods, 1 = Widgets, 2 = Done. */
-    public int[] clusterButtonCentre(int index) { return new int[] {buttonCentreX[index], clusterY + 12}; }
+    /** 0 = Mods/Settings, 1 = Widgets, 2 = Done. */
+    public int[] clusterButtonCentre(int index) { return new int[] {buttonCentreX[index], buttonCentreY[index]}; }
     public int[] menuRowCentre(int index) { return new int[] {popX + popW / 2, popY + 4 + index * MENU_ROW + MENU_ROW / 2}; }
     public int[] listRowCentre(int index) { return new int[] {popX + POP_PAD + 20, listTop() + (index - listScroll) * LIST_ROW + LIST_ROW / 2}; }
     public int[] listChipCentre(int index) { return new int[] {popX + popW - POP_PAD - 26, listTop() + (index - listScroll) * LIST_ROW + LIST_ROW / 2}; }
