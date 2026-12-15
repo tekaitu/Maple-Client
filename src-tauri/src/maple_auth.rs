@@ -1062,6 +1062,8 @@ pub struct ModIdentityPayload {
     #[serde(default)]
     pub features: HashMap<String, bool>,
     #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
     pub synced_at_iso: Option<String>,
 }
 
@@ -1991,6 +1993,8 @@ struct WireModBootstrapResponse {
     #[serde(default)]
     features: Option<WireFeatureFlags>,
     #[serde(default)]
+    language: Option<String>,
+    #[serde(default)]
     synced_at_iso: Option<String>,
 }
 
@@ -2908,6 +2912,7 @@ pub fn fetch_mod_bootstrap_err(
             badges: badge_details,
             equipped_cosmetics,
             features,
+            language: wire.language,
             synced_at_iso: wire.synced_at_iso,
         },
         etag: next_etag,

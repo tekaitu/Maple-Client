@@ -1122,7 +1122,7 @@ fn get_playtime_stats(app: AppHandle, auth: State<'_, AuthState>) -> Result<inst
     let (root, _) = game_root(&app)?;
     let verified_uuid = auth.session.lock().ok().and_then(|g| {
         g.as_ref()
-            .filter(|s| s.profile.owns_minecraft != Some(false))
+            .filter(|s| s.profile.owns_minecraft)
             .map(|s| s.profile.id.clone())
     });
     Ok(instance::playtime_stats_for_uuid(&root, verified_uuid.as_deref()))
@@ -1845,7 +1845,7 @@ async fn launch_game(
     let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
     let mut mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
-    let launcher_lang = settings.language.code().to_string();
+    let launcher_lang = stored.language.code().to_string();
     mod_payload.language = Some(launcher_lang.clone());
     let bridge_app = app.clone();
     let server_cb: bridge::ServerUpdateCallback = Arc::new(move |next_server| {
@@ -1954,7 +1954,7 @@ async fn launch_game(
     let verified_mc_uuid = session
         .as_ref()
         .filter(|_| mode == "microsoft")
-        .filter(|s| s.profile.owns_minecraft != Some(false))
+        .filter(|s| s.profile.owns_minecraft)
         .map(|s| s.profile.id.clone());
     let playtime_session_id = format!(
         "mc-{}-{}",
@@ -2881,7 +2881,15 @@ fn push_bridge_update(app: &AppHandle) {
         .map(|s| (s.mod_token.clone(), s.mod_token_expires_at_epoch))
         .unwrap_or((None, None));
     handle.update_mod_token_with_expiry(scoped_mod_token, scoped_mod_exp);
-    handle.update_payload(maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref()));
+    let mut next_payload = maple_auth::build_mod_payload(maple_sess.as_ref(), ms_profile.as_ref());
+    if next_payload.language.is_none() {
+        if let Ok(file) = settings_file(app) {
+            let defaults = default_settings(app, system::total_ram_mb()).unwrap_or_default();
+            let loaded = settings::load(&file, &defaults).settings;
+            next_payload.language = Some(loaded.language.code().to_string());
+        }
+    }
+    handle.update_payload(next_payload);
 }
 
 async fn ensure_mod_token_and_push(app: &AppHandle) {

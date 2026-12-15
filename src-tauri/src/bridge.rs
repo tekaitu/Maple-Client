@@ -513,6 +513,9 @@ fn apply_bootstrap_to_identity_payload(
             guard.scopes = boot.scopes.clone();
         }
         guard.features = boot.features.clone();
+        if let Some(ref lang) = boot.language {
+            guard.language = Some(lang.clone());
+        }
         guard.synced_at_iso = boot.synced_at_iso.clone();
         if let Some(ref u) = boot.username {
             if !u.trim().is_empty() {
@@ -2700,12 +2703,14 @@ mod tests {
                 };
                 let resp = format!(
                     concat!(
-                        "HTTP/1.1 {status_line}\r\n",
+                        "HTTP/1.1 {}\r\n",
                         "Content-Type: application/json\r\n",
                         "Content-Length: {}\r\n",
-                        "Connection: close\r\n\r\n{body}"
+                        "Connection: close\r\n\r\n{}"
                     ),
-                    body.len()
+                    status_line,
+                    body.len(),
+                    body
                 );
                 let _ = stream.write_all(resp.as_bytes());
             }
