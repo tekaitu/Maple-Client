@@ -77,6 +77,10 @@ class ClickGuiLayoutTest {
         assertEquals(310, custom.window.h());
     }
 
+    private static void assertInside(ClickGuiLayout.Rect r, int w, int h, String at) {
+        assertTrue(r.x() >= 0 && r.y() >= 0 && r.right() <= w && r.bottom() <= h, at + " rect outside " + w + "x" + h + ": " + r);
+    }
+
     private static void assertInside(ClickGuiLayout.Rect r, ClickGuiLayout.Rect win, String at) {
         assertTrue(r.x() >= win.x() && r.y() >= win.y() && r.right() <= win.right() && r.bottom() <= win.bottom(), at + " rect outside " + win + ": " + r);
     }

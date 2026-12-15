@@ -4184,6 +4184,13 @@ mod tests {
     }
 }
 
+fn is_hex_color(s: &str) -> bool {
+    match s.strip_prefix('#') {
+        Some(hex) => hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()),
+        None => false,
+    }
+}
+
 fn normalize_launcher_theme_env(
     theme: Option<&str>,
     accent: Option<&str>,
@@ -4194,7 +4201,7 @@ fn normalize_launcher_theme_env(
         .map(str::to_string);
     let clean_accent = accent
         .map(str::trim)
-        .filter(|s| s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit()))
+        .filter(|s| is_hex_color(s))
         .map(str::to_string);
     (clean_theme, clean_accent)
 }

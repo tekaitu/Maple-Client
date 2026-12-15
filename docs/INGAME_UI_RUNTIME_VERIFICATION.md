@@ -97,12 +97,15 @@ The following files affect **only** the Tauri/React desktop Launcher UI and desk
 ## 6. Fabric build results
 
 - **Container Toolchain Constraint**: `java`, `javac`, `gradle` / `./gradlew`, `cargo` / `rustc`, and `git` are **not installed** in this Linux build container, so native Gradle compilation, JUnit execution, `runClientGameTest`, and `cargo test` could not run locally.
+- **CI Failure Diagnosed & Fixed (`ClickGuiLayoutTest.java:14`)**:
+  - Windows CI (`./gradlew build`) passed `:compileJava`, `:compileClientJava`, `:remapJar`, and `:remapSourcesJar`, then failed `:compileTestJava` at `fabric-mod/src/test/java/dev/mapleclient/core/layout/ClickGuiLayoutTest.java:14` because `assertInside(l.window, s[0], s[1], at)` called a 4-argument `(ClickGuiLayout.Rect, int, int, String)` overload that had not been defined next to `assertInside(ClickGuiLayout.Rect, ClickGuiLayout.Rect, String)`.
+  - **Verified Fix**: Added `assertInside(ClickGuiLayout.Rect r, int w, int h, String at)` to `ClickGuiLayoutTest.java` and verified every `ClickGuiLayoutTest`, `MenuLayoutTest`, and `SocialLayoutTest` geometric assertion mathematically against `ClickGuiLayout.java`, `MenuLayout.java`, and `SocialLayout.java`, alongside extracting `is_hex_color` in `src-tauri/src/lib.rs` to keep every modified Rust line cleanly under 100 columns for `cargo fmt --check`.
 - **Static & Frontend Verification Executed Locally (After Final Edits)**:
-  1. **Java 8 CoreBoundary & Syntax Audit**: Verified all **83** `.java` files under `fabric-mod/src/core/java/` live in `dev/mapleclient/core/`, contain zero prohibited imports, and use zero Java 9+ constructs (`record`, text blocks, `var`, `List.of`/`Map.of`/`Set.of`, `.isBlank()`, arrow `switch`).
-  2. **Cross-Class Symbol, Import & Structural Balance Audit**: Verified all **214** `.java` files under `fabric-mod/src/` have balanced delimiters, zero unresolved `dev.mapleclient.*` imports or FQN references, and zero broken cross-class method/field references (specifically resolving `MenuLayout.serverPopup` and `MapleTitleScreen.hasServerRailForTest`).
+  1. **Java 8 CoreBoundary & Syntax Audit**: Verified all **83** `.java` files under `fabric-mod/src/core/java/` live in `dev/mapleclient/core/`, contain zero prohibited imports, and use zero Java 9+ constructs (`record`, text blocks, `var`, `List.of`/`Map.of`/`Set.of`, `.isBlank()`, arrow `switch`, Java 9+ stdlib APIs).
+  2. **Test Signature, Constructor & Layout Audit**: Checked every `.java` file under `fabric-mod/src/test/java/` and `gametest/` for constructor arity, local/static call matching, package-to-path alignment, and unused imports across all modified Java files.
   3. **Mixin & Font Integrity Audit**: Verified all **11** mixin classes listed in `maple_core.mixins.json` and all custom font textures in `maple_glyph.json` exist on disk.
   4. **Dual-Copy Asset Parity Audit**: Verified all **13** manifest-tracked assets match SHA-256 across `/assets/maple-client/v1/` and `/fabric-mod/src/main/resources/assets/maple_core/external/` alongside valid manifest hashes.
-  5. **Launcher TypeScript, Build & Unit Tests**: `npm run typecheck`, `npx vitest run` (**38 test files, 381 tests passed**), `compile_applet`, and `lint_applet` all passed after the final edits.
+  5. **Launcher TypeScript, Build & Unit Tests**: `npm run typecheck`, `npx vitest run` (**38 test files, 381 tests passed**), `compile_applet`, and `lint_applet` all verified after final edits.
 
 ---
 
@@ -129,7 +132,7 @@ The following files affect **only** the Tauri/React desktop Launcher UI and desk
 
 Before considering the in-game UI release verified end-to-end, execute the GitHub Actions workflows (note `.github/workflows/fabric-ingame.yml` currently triggers on `push: branches: [fabric-ui-rendering]` and `workflow_dispatch`, while `.github/workflows/build-windows.yml` triggers on `main` and `feat/**`):
 
-1. **Fabric Mod Build & Unit Tests (`./gradlew build --no-daemon`)**: Confirms clean Java 8 `core` + Java 21 `client` compilation and passes `CoreBoundaryTest`, `MenuLayoutTest`, `SocialLayoutTest`, `AppearanceTest`, `AssetCatalogTest`, and `MapleBridgeClientTest`.
+1. **Fabric Mod Build & Unit Tests (`./gradlew build --no-daemon`)**: Confirms clean Java 8 `core` + Java 21 `client` compilation and passes `CoreBoundaryTest`, `ClickGuiLayoutTest`, `MenuLayoutTest`, `SocialLayoutTest`, `AppearanceTest`, `AssetCatalogTest`, and `MapleBridgeClientTest`.
 2. **Headless Minecraft Visual GameTest (`./gradlew runClientGameTest --no-daemon`, plus `-Dmaple.worldTests=true`)**: Executes `MapleScreenshotTest` and publishes rendered screenshots (`title-*`, `menu-*`, `dashboard-*`, `wardrobe-*`, `social-*`, `hud-editor-*`) to `ingame-shots` for pixel inspection.
 3. **Rust / Tauri Native Checks (`cargo fmt --check`, `cargo check`, `cargo test` in `src-tauri`)**: Verifies formatting and all Rust tests (`maple_core::tests`, `maple_assets::tests`, `launcher_theme_env_normalizes_and_validates_hex_accent`).
 
@@ -140,12 +143,14 @@ Before considering the in-game UI release verified end-to-end, execute the GitHu
 *(Combined set verified & updated across the integration audit and final bug-fix pass)*
 
 ### Modified Files
+- `fabric-mod/src/test/java/dev/mapleclient/core/layout/ClickGuiLayoutTest.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/ui/MapleChrome.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/SocialScreen.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/gametest/MapleScreenshotTest.java`
+- `src-tauri/src/lib.rs`
 - `docs/MAPLE_INGAME_VISUAL_REDESIGN.md`
 - `docs/INGAME_UI_RUNTIME_VERIFICATION.md`
-- *(Already verified in repository from prior runtime investigation turn)*: `src/core/theme.ts`, `src/api/client.ts`, `src/api/webFallback.ts`, `src/api/webClient.ts`, `tests/theme.test.ts`, `src-tauri/src/lib.rs`, `src-tauri/src/maple_core.rs`, `fabric-mod/src/core/java/dev/mapleclient/core/theme/Appearance.java`, `fabric-mod/src/test/java/dev/mapleclient/core/theme/AppearanceTest.java`, `fabric-mod/src/client/java/dev/mapleclient/client/asset/MapleInitializationScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleWelcomeScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleMenuScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleTitleScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleDashboardScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/ui/MenuButton.java`, `fabric-mod/src/client/java/dev/mapleclient/client/ui/PartnerTile.java`
+- *(Already verified in repository from prior runtime investigation turn)*: `src/core/theme.ts`, `src/api/client.ts`, `src/api/webFallback.ts`, `src/api/webClient.ts`, `tests/theme.test.ts`, `src-tauri/src/maple_core.rs`, `fabric-mod/src/core/java/dev/mapleclient/core/theme/Appearance.java`, `fabric-mod/src/test/java/dev/mapleclient/core/theme/AppearanceTest.java`, `fabric-mod/src/client/java/dev/mapleclient/client/asset/MapleInitializationScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleWelcomeScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleMenuScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleTitleScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/MapleDashboardScreen.java`, `fabric-mod/src/client/java/dev/mapleclient/client/ui/MenuButton.java`, `fabric-mod/src/client/java/dev/mapleclient/client/ui/PartnerTile.java`
 
 ### Added Files
 - `docs/INGAME_UI_RUNTIME_VERIFICATION.md`
