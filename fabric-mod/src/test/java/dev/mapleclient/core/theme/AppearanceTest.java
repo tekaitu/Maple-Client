@@ -29,8 +29,11 @@ class AppearanceTest {
         assertEquals(d.text, t.text);
         assertEquals(d.muted, t.muted);
         assertEquals(d.panel, t.panel);
-        assertEquals(d.popup, t.popup);
-        assertEquals(d.overlay, t.overlay);
+        // Appearance derives the popup alpha (0xF2 for dark) and the overlay from the Screen dim setting (30% = 0x4D) itself;
+        // MapleTheme.DARK carries retuned fallback values for those two, so only the colour is compared with it.
+        assertEquals(d.popup & 0xFFFFFF, t.popup & 0xFFFFFF);
+        assertEquals(0xF2, t.popup >>> 24);
+        assertEquals(0x4D000000, t.overlay);
         assertEquals(d.surface, t.surface);
         assertFalse(Appearance.minecraftFont(config()));
         assertTrue(Appearance.blurHudEditor(config()), "the HUD editor blurs the game by default");
