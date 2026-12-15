@@ -161,13 +161,13 @@ export function SupportPanel({
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  className={`support-category-card ${selected ? "is-selected" : ""}`.trim()}
+                  className={`support-cat-btn ${selected ? "is-active" : ""}`.trim()}
                   onClick={() => {
                     updateDraft({ category: cat.id });
                     setErrors({});
                   }}
                 >
-                  <div className="support-category-head">
+                  <div className="support-cat-top">
                     <strong>{copy.label}</strong>
                     <Badge tone={cat.anonymousAllowed ? "neutral" : "warn"}>
                       {cat.anonymousAllowed
@@ -175,7 +175,7 @@ export function SupportPanel({
                         : t("support.signInRequiredBadge")}
                     </Badge>
                   </div>
-                  <span className="muted small">{copy.description}</span>
+                  <span className="support-cat-desc">{copy.description}</span>
                 </button>
               );
             })}
@@ -294,10 +294,10 @@ export function SupportPanel({
                   </div>
                 }
               >
-                <p style={{ margin: "0 0 6px" }}>{t("support.contractNoticeBody")}</p>
-                <p className="mono small" style={{ margin: 0 }}>
+                <span style={{ display: "block", margin: "0 0 6px" }}>{t("support.contractNoticeBody")}</span>
+                <span className="mono small" style={{ display: "block" }}>
                   <CheckIcon /> {t("support.confirmationBody", { id: preparedRef })}
-                </p>
+                </span>
               </Banner>
             )}
 

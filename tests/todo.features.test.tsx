@@ -461,33 +461,43 @@ describe("Complete To-Do UI integrations", () => {
   });
 
   it("enforces anonymous vs signed-in support rules and submits anonymous contact cleanly", async () => {
-    render(<App />);
-    await settled();
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<App />);
+      await settled();
 
-    goTo("Settings");
-    fireEvent.click(await screen.findByRole("tab", { name: /Support/ }));
+      goTo("Settings");
+      fireEvent.click(await screen.findByRole("tab", { name: /Support/ }));
 
-    expect(screen.getAllByText("Anonymous requests allowed").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Anonymous requests allowed").length).toBeGreaterThan(0);
 
-    // Selecting an account-scoped category blocks submission and directs user to Accounts
-    fireEvent.click(screen.getByRole("radio", { name: /Maple\+ & Shards billing/ }));
-    expect(screen.getByText("Maple sign-in required for this category")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send support request" })).toBeNull();
+      // Selecting an account-scoped category blocks submission and directs user to Accounts
+      fireEvent.click(screen.getByRole("radio", { name: /Maple\+ & Shards billing/ }));
+      expect(screen.getByText("Maple sign-in required for this category")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Send support request" })).toBeNull();
 
-    // Selecting Crash help re-enables anonymous form with contact fields
-    fireEvent.click(screen.getByRole("radio", { name: /Game crash & launch help/ }));
-    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Alex" } });
-    fireEvent.change(screen.getByLabelText("Contact email or Discord"), { target: { value: "alex@example.com" } });
-    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Fabric launch crash" } });
-    fireEvent.change(screen.getByLabelText("Details"), {
-      target: { value: "Minecraft 1.21.11 exits with status 1 when opening Worlds." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send support request" }));
+      // Selecting Crash help re-enables anonymous form with contact fields
+      fireEvent.click(screen.getByRole("radio", { name: /Game crash & launch help/ }));
+      fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Alex" } });
+      fireEvent.change(screen.getByLabelText("Contact email or Discord"), { target: { value: "alex@example.com" } });
+      fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Fabric launch crash" } });
+      fireEvent.change(screen.getByLabelText("Details"), {
+        target: { value: "Minecraft 1.21.11 exits with status 1 when opening Worlds." },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send support request" }));
 
-    expect(await screen.findByText("Website Support API awaiting publication")).toBeTruthy();
-    expect(screen.getAllByText(/Reference MC-/).length).toBeGreaterThan(0);
+      expect(await screen.findByText("Website Support API awaiting publication")).toBeTruthy();
+      expect(screen.getAllByText(/Reference MC-/).length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Open Maple Support Portal" })[0]!);
-    expect(mocked.openWebsite).toHaveBeenCalled();
+      fireEvent.click(screen.getAllByRole("button", { name: "Open Maple Support Portal" })[0]!);
+      expect(mocked.openWebsite).toHaveBeenCalled();
+
+      const nestingWarnings = errSpy.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === "string" && arg.includes("validateDOMNesting")),
+      );
+      expect(nestingWarnings).toEqual([]);
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

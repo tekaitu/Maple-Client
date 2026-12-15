@@ -473,11 +473,7 @@ function SettingsForm({
   }
 
   return (
-    <form
-      className="page settings-page settings-glass-page"
-      onSubmit={(e) => e.preventDefault()}
-      noValidate
-    >
+    <div className="page settings-page settings-glass-page">
       <header className="settings-winbar">
         <span className="settings-winbar-icon" aria-hidden="true">
           <SettingsIcon />
@@ -1512,7 +1508,7 @@ function SettingsForm({
         </button>
       </div>
 
-    </form>
+    </div>
   );
 }
 

@@ -79,7 +79,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo check
-          cargo test --lib
+          cargo test
 
       - name: Build the Windows executable (no installer)
         # Optional repository variable: the public Azure Application (client) ID built into the app.

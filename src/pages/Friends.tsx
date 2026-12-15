@@ -7,6 +7,7 @@ import type {
   PresencePolicy,
   SocialFriend,
   SocialPlayerCard,
+  SocialPresence,
   SocialRelationship,
   SocialReportCategory,
 } from "../api/types";
@@ -146,6 +147,7 @@ export function FriendsPage({
   const [friendFilter, setFriendFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SocialPlayerCard[]>([]);
+  const [searchPresences, setSearchPresences] = useState<Record<string, SocialPresence>>({});
   const [relationships, setRelationships] = useState<Record<string, SocialRelationship>>({});
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -393,16 +395,22 @@ export function FriendsPage({
     try {
       const players = await social.searchPlayers(q);
       setSearchResults(players);
-      const relEntries = await Promise.all(
-        players.slice(0, 10).map(async (p) => {
-          try {
-            const rel = await social.getRelationship(p.minecraftUuid);
-            return [p.minecraftUuid, rel] as const;
-          } catch {
-            return null;
-          }
-        }),
-      );
+      const uuids = players.slice(0, 20).map((p) => p.minecraftUuid);
+      const [relEntries, presenceRes] = await Promise.all([
+        Promise.all(
+          players.slice(0, 10).map(async (p) => {
+            try {
+              const rel = await social.getRelationship(p.minecraftUuid);
+              return [p.minecraftUuid, rel] as const;
+            } catch {
+              return null;
+            }
+          }),
+        ),
+        uuids.length > 0 && typeof api.mapleSocialBatchPresence === "function"
+          ? Promise.resolve(api.mapleSocialBatchPresence(uuids)).catch(() => null)
+          : Promise.resolve(null),
+      ]);
       setRelationships((prev) => {
         const next = { ...prev };
         for (const item of relEntries) {
@@ -410,6 +418,17 @@ export function FriendsPage({
         }
         return next;
       });
+      if (presenceRes) {
+        setSearchPresences((prev) => {
+          const next = { ...prev, ...(presenceRes.presences ?? {}) };
+          for (const item of presenceRes.items ?? []) {
+            if (item?.minecraftUuid) {
+              next[item.minecraftUuid] = item;
+            }
+          }
+          return next;
+        });
+      }
     } catch (err) {
       setSearchError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -1229,10 +1248,23 @@ export function FriendsPage({
             <div className="fr-player-cards">
               {searchResults.map((player) => {
                 const rel = relationships[player.minecraftUuid];
-                const isFriend = rel?.status === "friends" || social.friends.some((f) => f.player.minecraftUuid === player.minecraftUuid);
+                const friendRecord = social.friends.find(
+                  (f) => f.player.minecraftUuid === player.minecraftUuid,
+                );
+                const isFriend = rel?.status === "friends" || Boolean(friendRecord);
                 const isBlocked = rel?.status === "blocked_by_viewer" || rel?.status === "blocked_by_target";
                 const incoming = rel?.status === "incoming_request" ? rel : null;
                 const outgoing = rel?.status === "outgoing_request" ? rel : null;
+                const presence =
+                  searchPresences[player.minecraftUuid] ?? friendRecord?.presence ?? null;
+                const presDisplay = formatPresenceDisplay(presence);
+
+                const refreshRel = async () => {
+                  const nextRel = await social.getRelationship(player.minecraftUuid).catch(() => null);
+                  if (nextRel) {
+                    setRelationships((prev) => ({ ...prev, [player.minecraftUuid]: nextRel }));
+                  }
+                };
 
                 return (
                   <article key={player.minecraftUuid} className="fr-player-card">
@@ -1245,9 +1277,28 @@ export function FriendsPage({
                       />
                       <div>
                         <MaplePlayerName player={player} heading="h3" />
+                        <span className="fr-row-status">
+                          <PresenceDot bucket={presDisplay.bucket} />
+                          <span>{presDisplay.detail}</span>
+                        </span>
                       </div>
                     </div>
                     <div className="fr-player-card-actions">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Inspect ${player.username}`}
+                        onClick={() =>
+                          setInspectedPlayer({
+                            player,
+                            sinceIso: friendRecord?.sinceIso,
+                            presenceDetail: presDisplay.detail,
+                            bucket: presDisplay.bucket,
+                          })
+                        }
+                      >
+                        View profile
+                      </Button>
                       {isFriend ? (
                         <Button
                           variant="primary"
@@ -1260,7 +1311,10 @@ export function FriendsPage({
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => void social.acceptFriendRequest(incoming.requestId!)}
+                          onClick={async () => {
+                            const ok = await social.acceptFriendRequest(incoming.requestId!);
+                            if (ok) await refreshRel();
+                          }}
                         >
                           Accept request
                         </Button>
@@ -1268,7 +1322,10 @@ export function FriendsPage({
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => void social.cancelFriendRequest(outgoing.requestId!)}
+                          onClick={async () => {
+                            const ok = await social.cancelFriendRequest(outgoing.requestId!);
+                            if (ok) await refreshRel();
+                          }}
                         >
                           Cancel request
                         </Button>
@@ -1282,12 +1339,7 @@ export function FriendsPage({
                           loading={social.busyAction === `request:${player.minecraftUuid}`}
                           onClick={async () => {
                             const ok = await social.sendFriendRequest(player.minecraftUuid);
-                            if (ok) {
-                              const nextRel = await social.getRelationship(player.minecraftUuid).catch(() => null);
-                              if (nextRel) {
-                                setRelationships((prev) => ({ ...prev, [player.minecraftUuid]: nextRel }));
-                              }
-                            }
+                            if (ok) await refreshRel();
                           }}
                         >
                           {isBlocked
@@ -1301,7 +1353,10 @@ export function FriendsPage({
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => void social.blockPlayer(player.minecraftUuid)}
+                          onClick={async () => {
+                            const ok = await social.blockPlayer(player.minecraftUuid);
+                            if (ok) await refreshRel();
+                          }}
                         >
                           Block
                         </Button>
@@ -1604,19 +1659,23 @@ export function FriendsPage({
               >
                 Open chat
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  const friend = social.friends.find(
-                    (f) => f.player.minecraftUuid === inspectedPlayer.player.minecraftUuid,
-                  );
-                  setInspectedPlayer(null);
-                  if (friend) setConfirmRemove(friend);
-                }}
-              >
-                Remove friend
-              </Button>
+              {(() => {
+                const friend = social.friends.find(
+                  (f) => f.player.minecraftUuid === inspectedPlayer.player.minecraftUuid,
+                );
+                return friend ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setInspectedPlayer(null);
+                      setConfirmRemove(friend);
+                    }}
+                  >
+                    Remove friend
+                  </Button>
+                ) : null;
+              })()}
               <Button
                 variant="secondary"
                 size="sm"

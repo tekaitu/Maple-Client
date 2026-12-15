@@ -264,7 +264,7 @@ struct SocialRequestIdBody {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SocialSendDmBody {
-    conversation_id: String,
+    conversation_id: Option<String>,
     body: String,
     client_nonce: Option<String>,
 }
@@ -272,8 +272,17 @@ struct SocialSendDmBody {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SocialMarkReadBody {
-    conversation_id: String,
+    conversation_id: Option<String>,
     last_read_message_id: Option<String>,
+}
+
+fn single_path_segment<'a>(path: &'a str, prefix: &str, suffix: &str) -> Option<&'a str> {
+    let mid = path.strip_prefix(prefix)?.strip_suffix(suffix)?;
+    if mid.is_empty() || mid.contains('/') {
+        None
+    } else {
+        Some(mid)
+    }
 }
 
 #[derive(Deserialize)]
@@ -1048,6 +1057,23 @@ fn handle_client(
                 },
             );
         }
+        ("GET", p) if single_path_segment(p, "/v1/social/relationship/", "").is_some() => {
+            let target_uuid = single_path_segment(p, "/v1/social/relationship/", "")
+                .unwrap_or("")
+                .to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::get_relationship_err(backend_base, tok, &target_uuid)
+                        .map(|relationship| maple_social::RelationshipResponse { relationship })
+                },
+            );
+        }
         ("GET", "/v1/social/friends") => {
             relay_social_json(
                 &mut stream,
@@ -1107,6 +1133,22 @@ fn handle_client(
                 |tok| maple_social::accept_friend_request_err(backend_base, tok, &req.request_id),
             );
         }
+        ("POST", p)
+            if single_path_segment(p, "/v1/social/friends/requests/", "/accept").is_some() =>
+        {
+            let req_id = single_path_segment(p, "/v1/social/friends/requests/", "/accept")
+                .unwrap_or("")
+                .to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::accept_friend_request_err(backend_base, tok, &req_id),
+            );
+        }
         ("POST", "/v1/social/friends/requests/reject") => {
             let req: SocialRequestIdBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
@@ -1125,6 +1167,22 @@ fn handle_client(
                 |tok| maple_social::reject_friend_request_err(backend_base, tok, &req.request_id),
             );
         }
+        ("POST", p)
+            if single_path_segment(p, "/v1/social/friends/requests/", "/reject").is_some() =>
+        {
+            let req_id = single_path_segment(p, "/v1/social/friends/requests/", "/reject")
+                .unwrap_or("")
+                .to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::reject_friend_request_err(backend_base, tok, &req_id),
+            );
+        }
         ("DELETE", "/v1/social/friends/requests") => {
             let params = parse_query_params(raw_target);
             let req_id = params.get("requestId").cloned().unwrap_or_default();
@@ -1138,9 +1196,42 @@ fn handle_client(
                 |tok| maple_social::cancel_friend_request_err(backend_base, tok, &req_id),
             );
         }
+        ("DELETE", p)
+            if single_path_segment(p, "/v1/social/friends/requests/", "").is_some() =>
+        {
+            let req_id = single_path_segment(p, "/v1/social/friends/requests/", "")
+                .unwrap_or("")
+                .to_string();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::cancel_friend_request_err(backend_base, tok, &req_id),
+            );
+        }
         ("DELETE", "/v1/social/friends") => {
             let params = parse_query_params(raw_target);
             let target_uuid = params.get("targetUuid").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::remove_friend_err(backend_base, tok, &target_uuid),
+            );
+        }
+        ("DELETE", p)
+            if single_path_segment(p, "/v1/social/friends/", "")
+                .is_some_and(|seg| seg != "requests") =>
+        {
+            let target_uuid = single_path_segment(p, "/v1/social/friends/", "")
+                .unwrap_or("")
+                .to_string();
             relay_social_json(
                 &mut stream,
                 payload,
@@ -1185,6 +1276,20 @@ fn handle_client(
         ("DELETE", "/v1/social/blocks") => {
             let params = parse_query_params(raw_target);
             let target_uuid = params.get("targetUuid").cloned().unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| maple_social::unblock_player_err(backend_base, tok, &target_uuid),
+            );
+        }
+        ("DELETE", p) if single_path_segment(p, "/v1/social/blocks/", "").is_some() => {
+            let target_uuid = single_path_segment(p, "/v1/social/blocks/", "")
+                .unwrap_or("")
+                .to_string();
             relay_social_json(
                 &mut stream,
                 payload,
@@ -1252,6 +1357,35 @@ fn handle_client(
                 },
             );
         }
+        ("GET", p)
+            if single_path_segment(p, "/v1/social/conversations/", "/messages").is_some() =>
+        {
+            let conversation_id = single_path_segment(p, "/v1/social/conversations/", "/messages")
+                .unwrap_or("")
+                .to_string();
+            let params = parse_query_params(raw_target);
+            let before = params.get("before").cloned();
+            let after = params.get("after").cloned();
+            let limit = params.get("limit").and_then(|s| s.parse::<u8>().ok());
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::fetch_messages_err(
+                        backend_base,
+                        tok,
+                        &conversation_id,
+                        before.as_deref(),
+                        after.as_deref(),
+                        limit,
+                    )
+                },
+            );
+        }
         ("POST", "/v1/social/conversations/messages") => {
             let req: SocialSendDmBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
@@ -1259,6 +1393,43 @@ fn handle_client(
                     write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
                     return;
                 }
+            };
+            let conversation_id = req.conversation_id.unwrap_or_default();
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::send_message_err(
+                        backend_base,
+                        tok,
+                        &conversation_id,
+                        &req.body,
+                        req.client_nonce.as_deref(),
+                    )
+                },
+            );
+        }
+        ("POST", p)
+            if single_path_segment(p, "/v1/social/conversations/", "/messages").is_some() =>
+        {
+            let path_conv_id = single_path_segment(p, "/v1/social/conversations/", "/messages")
+                .unwrap_or("")
+                .to_string();
+            let req: SocialSendDmBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let conversation_id = if path_conv_id.is_empty() {
+                req.conversation_id.unwrap_or_default()
+            } else {
+                path_conv_id
             };
             relay_social_json(
                 &mut stream,
@@ -1271,7 +1442,7 @@ fn handle_client(
                     maple_social::send_message_err(
                         backend_base,
                         tok,
-                        &req.conversation_id,
+                        &conversation_id,
                         &req.body,
                         req.client_nonce.as_deref(),
                     )
@@ -1286,6 +1457,7 @@ fn handle_client(
                     return;
                 }
             };
+            let conversation_id = req.conversation_id.unwrap_or_default();
             relay_social_json(
                 &mut stream,
                 payload,
@@ -1297,7 +1469,51 @@ fn handle_client(
                     maple_social::mark_conversation_read_err(
                         backend_base,
                         tok,
-                        &req.conversation_id,
+                        &conversation_id,
+                        req.last_read_message_id.as_deref(),
+                    )
+                },
+            );
+        }
+        ("POST", p) if single_path_segment(p, "/v1/social/conversations/", "/read").is_some() => {
+            let path_conv_id = single_path_segment(p, "/v1/social/conversations/", "/read")
+                .unwrap_or("")
+                .to_string();
+            let req: SocialMarkReadBody = if body.is_empty() {
+                SocialMarkReadBody {
+                    conversation_id: None,
+                    last_read_message_id: None,
+                }
+            } else {
+                match serde_json::from_slice(&body) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        write_response(
+                            &mut stream,
+                            "400 Bad Request",
+                            r#"{"error":"invalid_json"}"#,
+                        );
+                        return;
+                    }
+                }
+            };
+            let conversation_id = if path_conv_id.is_empty() {
+                req.conversation_id.unwrap_or_default()
+            } else {
+                path_conv_id
+            };
+            relay_social_json(
+                &mut stream,
+                payload,
+                mod_token,
+                mod_token_expires_at,
+                mod_bootstrap_cache,
+                on_mod_token_refresh,
+                |tok| {
+                    maple_social::mark_conversation_read_err(
+                        backend_base,
+                        tok,
+                        &conversation_id,
                         req.last_read_message_id.as_deref(),
                     )
                 },
@@ -2366,6 +2582,187 @@ mod tests {
         let sess: ModIdentityPayload = sess_res.json().unwrap();
         assert!(!sess.signed_in);
         assert!(sess.verified_uuids.is_empty());
+
+        handle.stop();
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_supports_restful_path_parameter_social_routes_from_mod() {
+        let mock_backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mock_port = mock_backend.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            for i in 0..5 {
+                let (mut stream, _) = mock_backend.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let mut req_line = String::new();
+                let _ = reader.read_line(&mut req_line);
+                let mut len = 0usize;
+                loop {
+                    let mut h = String::new();
+                    if reader.read_line(&mut h).is_err() || h.trim().is_empty() {
+                        break;
+                    }
+                    if let Some((k, v)) = h.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("content-length") {
+                            len = v.trim().parse().unwrap_or(0);
+                        }
+                    }
+                }
+                if len > 0 {
+                    let mut buf = vec![0u8; len];
+                    let _ = reader.read_exact(&mut buf);
+                }
+                let (status_line, body) = match i {
+                    0 => {
+                        let prefix =
+                            "GET /client/social/relationship/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+                        assert!(req_line.starts_with(prefix));
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "ok": true,
+                                "relationship": {
+                                    "targetUuid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                    "status": "none",
+                                    "requestId": null,
+                                    "canSendFriendRequest": true,
+                                    "canSendDirectMessage": false
+                                }
+                            })
+                            .to_string(),
+                        )
+                    }
+                    1 => {
+                        let prefix = "POST /client/social/friends/requests/req_42/accept";
+                        assert!(req_line.starts_with(prefix));
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "ok": true,
+                                "action": "accepted",
+                                "friendship": null
+                            })
+                            .to_string(),
+                        )
+                    }
+                    2 => {
+                        let prefix = "GET /client/social/conversations/dm_9/messages";
+                        assert!(req_line.starts_with(prefix));
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "ok": true,
+                                "conversationId": "dm_9",
+                                "messages": [],
+                                "hasMore": false,
+                                "prevCursor": null,
+                                "nextCursor": null
+                            })
+                            .to_string(),
+                        )
+                    }
+                    3 => {
+                        let prefix = "POST /client/social/conversations/dm_9/messages";
+                        assert!(req_line.starts_with(prefix));
+                        (
+                            "201 Created",
+                            serde_json::json!({
+                                "ok": true,
+                                "deduplicated": false,
+                                "message": {
+                                    "id": "msg_9",
+                                    "conversationId": "dm_9",
+                                    "senderUuid": "0123456789abcdef0123456789abcdef",
+                                    "recipientUuid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                    "body": "hi via path",
+                                    "clientNonce": "n-path-1",
+                                    "createdAtIso": "2026-12-13T12:00:00Z"
+                                }
+                            })
+                            .to_string(),
+                        )
+                    }
+                    _ => {
+                        let prefix = "POST /client/social/conversations/dm_9/read";
+                        assert!(req_line.starts_with(prefix));
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "ok": true,
+                                "conversationId": "dm_9",
+                                "unreadCount": 0,
+                                "lastReadMessageId": "msg_9"
+                            })
+                            .to_string(),
+                        )
+                    }
+                };
+                let resp = format!(
+                    concat!(
+                        "HTTP/1.1 {status_line}\r\n",
+                        "Content-Type: application/json\r\n",
+                        "Content-Length: {}\r\n",
+                        "Connection: close\r\n\r\n{body}"
+                    ),
+                    body.len()
+                );
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+
+        let now = maple_auth::now_unix_secs();
+        let handle = start_with_callbacks(
+            sample_payload(),
+            format!("http://127.0.0.1:{mock_port}"),
+            Some("mpl_md_social".into()),
+            Some(now + 600),
+            None,
+            None,
+        )
+        .unwrap();
+
+        let client = reqwest::blocking::Client::new();
+        let rel = client
+            .get(format!(
+                "{}/v1/social/relationship/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                handle.url
+            ))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(rel.status().as_u16(), 200);
+
+        let acc = client
+            .post(format!("{}/v1/social/friends/requests/req_42/accept", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({}))
+            .send()
+            .unwrap();
+        assert_eq!(acc.status().as_u16(), 200);
+
+        let msgs = client
+            .get(format!("{}/v1/social/conversations/dm_9/messages?limit=20", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(msgs.status().as_u16(), 200);
+
+        let dm = client
+            .post(format!("{}/v1/social/conversations/dm_9/messages", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({ "body": "hi via path", "clientNonce": "n-path-1" }))
+            .send()
+            .unwrap();
+        assert_eq!(dm.status().as_u16(), 200);
+
+        let rd = client
+            .post(format!("{}/v1/social/conversations/dm_9/read", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({ "lastReadMessageId": "msg_9" }))
+            .send()
+            .unwrap();
+        assert_eq!(rd.status().as_u16(), 200);
 
         handle.stop();
         srv.join().unwrap();

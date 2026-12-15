@@ -272,6 +272,7 @@ beforeEach(() => {
       hidden: false,
     },
   });
+  mocked.mapleSocialBatchPresence.mockResolvedValue({ presences: {}, items: [] });
   mocked.mapleSocialPollEvents.mockResolvedValue({
     ok: true,
     cursorIso: "2026-12-13T10:02:00Z",
@@ -395,6 +396,19 @@ describe("Friends & Chat page", () => {
   it("searches players, sends a friend request, accepts incoming requests, and updates privacy", async () => {
     const searchTarget = makePlayer(SEARCH_UUID, "SkyWalker");
     mocked.mapleSocialSearchPlayers.mockResolvedValue([searchTarget]);
+    mocked.mapleSocialBatchPresence.mockResolvedValueOnce({
+      presences: {
+        [SEARCH_UUID]: {
+          minecraftUuid: SEARCH_UUID,
+          status: "online",
+          clientSurface: "mod",
+          serverAddress: "play.mapleclient.net",
+          lastSeenAtIso: "2026-12-13T10:00:00Z",
+          hidden: false,
+        },
+      },
+      items: [],
+    });
     mocked.mapleSocialRelationship.mockResolvedValue({
       targetUuid: SEARCH_UUID,
       status: "none",
@@ -448,6 +462,12 @@ describe("Friends & Chat page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
 
     expect(await screen.findByText("SkyWalker")).toBeTruthy();
+    expect(await screen.findByText("Playing on play.mapleclient.net")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Inspect SkyWalker" }));
+    const inspected = await screen.findByRole("dialog", { name: "Profile: SkyWalker" });
+    expect(within(inspected).queryByRole("button", { name: "Remove friend" })).toBeNull();
+    fireEvent.click(within(inspected).getByRole("button", { name: "Close profile dialog" }));
+
     fireEvent.click(await screen.findByRole("button", { name: "Add friend" }));
     await waitFor(() => expect(mocked.mapleSocialSendRequest).toHaveBeenCalledWith(SEARCH_UUID));
 
