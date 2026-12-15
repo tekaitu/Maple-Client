@@ -9,6 +9,7 @@ import { buildReport } from "../core/report";
 import { insideTauri } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
 import type { ResourceState } from "../hooks/useResource";
+import { useTranslation } from "../i18n";
 
 function dataOrNull<T>(r: ResourceState<T>): T | null {
   return r.status === "ready" ? r.data : null;
@@ -152,6 +153,7 @@ function JavaCard({ data }: { data: AppData }) {
 }
 
 function ReportCard({ data }: { data: AppData }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState<"idle" | "ok" | "failed">("idle");
   const loading = [data.app, data.system, data.settings, data.java].some((r) => r.status === "loading");
 
@@ -195,7 +197,7 @@ function ReportCard({ data }: { data: AppData }) {
         <div className="row">
           <button type="button" className="btn" onClick={() => void copy()} disabled={loading}>
             <CopyIcon />
-            Copy report
+            {copied === "ok" ? t("diagnostics.copiedReport") : t("diagnostics.copyReport")}
           </button>
           <button type="button" className="btn" onClick={downloadReport} disabled={loading}>
             <DownloadIcon />
@@ -271,13 +273,14 @@ function SettingsCard({ data }: { data: AppData }) {
 }
 
 export function DiagnosticsPage({ data }: { data: AppData }) {
+  const { t } = useTranslation();
   const app = dataOrNull(data.app);
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Diagnostics</h1>
+        <h1>{t("diagnostics.title")}</h1>
         <p className="muted">
-          {insideTauri() ? "Live results from this PC." : "Runtime summary for this preview."}
+          {insideTauri() ? t("diagnostics.runtimeLive") : t("diagnostics.runtimePreview")}
           {app && <span className="mono">{` Target Minecraft ${app.target_minecraft}.`}</span>}
         </p>
       </header>

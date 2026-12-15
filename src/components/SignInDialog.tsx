@@ -1,5 +1,6 @@
 import { isMicrosoftLink, minutesLeft } from "../core/auth";
 import type { Account } from "../hooks/useAuth";
+import { useTranslation } from "../i18n";
 import { CodeQr } from "./AccountPanel";
 
 /**
@@ -7,28 +8,29 @@ import { CodeQr } from "./AccountPanel";
  * "Microsoft sign-in" while the Microsoft window is open, "Sign in with a code" for the code flow.
  */
 export function SignInDialog({ account }: { account: Account }) {
+  const { t, dir } = useTranslation();
   const { state } = account;
   if (state.phase !== "starting" && state.phase !== "waiting") return null;
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal signin-modal" role="dialog" aria-modal="true" aria-label="Microsoft sign-in">
+    <div className="modal-backdrop" dir={dir}>
+      <div className="modal signin-modal" role="dialog" aria-modal="true" aria-label={t("dialogs.signInTitle")}>
         {state.phase === "starting" && (
           <div className="code-card" role="status" aria-live="polite">
-            <h3 className="code-title">Microsoft sign-in</h3>
+            <h3 className="code-title">{t("dialogs.signInTitle")}</h3>
             <span className="signin-spinner" aria-hidden="true" />
             <p className="muted small account-name">
-              {state.method === "window" ? "Finish signing in in the Microsoft window…" : "Contacting Microsoft…"}
+              {state.method === "window" ? t("dialogs.signInWindowHint") : t("dialogs.contactingMicrosoft")}
             </p>
             <button type="button" className="btn btn-block" onClick={account.cancel}>
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         )}
 
         {state.phase === "waiting" && (
           <div className="code-card" role="status" aria-live="polite">
-            <h3 className="code-title">Sign in with a code</h3>
+            <h3 className="code-title">{t("dialogs.signInCodeTitle")}</h3>
             <div className="code-row">
               <p className="device-code" aria-label={`Sign-in code ${state.code.userCode}`}>
                 {state.code.userCode}
@@ -38,7 +40,7 @@ export function SignInDialog({ account }: { account: Account }) {
                 className="btn btn-primary"
                 onClick={() => void Promise.resolve(navigator.clipboard?.writeText(state.code.userCode)).catch(() => {})}
               >
-                Copy
+                {t("common.copy")}
               </button>
             </div>
             <p className="muted small">
@@ -47,7 +49,7 @@ export function SignInDialog({ account }: { account: Account }) {
             </p>
             {isMicrosoftLink(state.code.verificationUri) && (
               <button type="button" className="btn btn-block" onClick={() => account.openLink(state.code.verificationUri)}>
-                Open Microsoft page
+                {t("dialogs.openMicrosoftPage")}
               </button>
             )}
             {state.code.verificationUri.startsWith("https://www.microsoft.com/link") && (
@@ -66,10 +68,10 @@ export function SignInDialog({ account }: { account: Account }) {
               </p>
             )}
             <p className="code-wait">
-              <span className="mini-spinner" aria-hidden="true" /> Waiting for confirmation
+              <span className="mini-spinner" aria-hidden="true" /> {t("dialogs.signInWaiting")}
             </p>
             <button type="button" className="btn btn-block" onClick={account.cancel}>
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         )}

@@ -5,6 +5,7 @@ import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem;
 import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.layout.SocialLayout;
 import dev.mapleclient.core.render.Icons;
@@ -60,16 +61,16 @@ public final class MapleNotificationTray {
         int accentInk = t.light ? t.accent : t.accentLight;
 
         Glyphs.draw(g, Icons.BELL, x, y + 1, 12, accentInk);
-        MapleUi.headingText(g, font, "Notifications", x + 17, y + 1, t.text);
+        MapleUi.headingText(g, font, MapleLanguage.tr("social.notifications.title"), x + 17, y + 1, t.text);
         int total = MapleNotificationIndicator.totalAlertCount();
         if (total > 0) {
-            MapleBadgePill.drawTag(g, font, total + " new", t.accent, bounds.right() - 62, y, 13, 52);
+            MapleBadgePill.drawTag(g, font, MapleLanguage.fmt("social.notifications.newBadge", total), t.accent, bounds.right() - 62, y, 13, 52);
         }
         MaplePanel.divider(g, bounds.x() + 8, y + 18, bounds.w() - 16, t);
         y += 24;
 
         if (!MapleSocialClient.isSignedIn()) {
-            MapleUi.centeredSmall(g, font, "Sign in via Maple Launcher for alerts", bounds.x() + bounds.w() / 2, y + 26, t.muted);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.notifications.signInPrompt"), bounds.x() + bounds.w() / 2, y + 26, t.muted);
             return;
         }
 
@@ -80,8 +81,8 @@ public final class MapleNotificationTray {
         }
 
         if (incoming.isEmpty() && unreadConvs.isEmpty()) {
-            MapleUi.centered(g, font, "All caught up", bounds.x() + bounds.w() / 2, y + 24, t.text);
-            MapleUi.centeredSmall(g, font, "No pending friend requests or unread DMs", bounds.x() + bounds.w() / 2, y + 39, t.muted);
+            MapleUi.centered(g, font, MapleLanguage.tr("social.notifications.allCaughtUp"), bounds.x() + bounds.w() / 2, y + 24, t.text);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.notifications.nonePending"), bounds.x() + bounds.w() / 2, y + 39, t.muted);
             return;
         }
 

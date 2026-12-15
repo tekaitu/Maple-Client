@@ -13,15 +13,17 @@ import {
   SearchIcon,
   ServerIcon,
   SettingsIcon,
+  ShieldIcon,
   ShirtIcon,
   UserIcon,
   UsersIcon,
 } from "./Icons";
 import type { AppData } from "../hooks/useAppData";
+import { useTranslation } from "../i18n";
 
 interface PaletteItem {
   id: string;
-  group: "Pages" | "Instances" | "Settings" | "Actions";
+  group: string;
   title: string;
   subtitle: string;
   keywords: string;
@@ -40,6 +42,7 @@ export function CommandPalette({
   onNavigate: (page: PageId, section?: string) => void;
   data: AppData;
 }) {
+  const { t, dir } = useTranslation();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -60,8 +63,8 @@ export function CommandPalette({
       {
         id: "page-home",
         group: "Pages",
-        title: "Play",
-        subtitle: "Home launchpad and active setup",
+        title: t("nav.home"),
+        subtitle: t("home.heroSubtitle"),
         keywords: "home launch play",
         icon: <HomeIcon />,
         run: () => onNavigate("home"),
@@ -69,8 +72,8 @@ export function CommandPalette({
       {
         id: "page-versions",
         group: "Pages",
-        title: "Versions & Instances",
-        subtitle: "Install releases and manage instances",
+        title: t("versions.title"),
+        subtitle: t("versions.subtitle"),
         keywords: "versions library instances fabric vanilla optifine",
         icon: <CubeIcon />,
         run: () => onNavigate("versions"),
@@ -78,8 +81,8 @@ export function CommandPalette({
       {
         id: "page-mods",
         group: "Pages",
-        title: "Mod manager",
-        subtitle: "Toggle, update, and organize installed mods",
+        title: t("mods.manageTitle"),
+        subtitle: t("mods.subtitle"),
         keywords: "mods modpacks installed",
         icon: <ModsIcon />,
         run: () => onNavigate("mods"),
@@ -87,8 +90,8 @@ export function CommandPalette({
       {
         id: "page-browse",
         group: "Pages",
-        title: "Browse mods, packs & shaders",
-        subtitle: "Search Modrinth mods, packs, and shaders",
+        title: t("mods.browseTitle"),
+        subtitle: t("mods.subtitle"),
         keywords: "browse search download mods shaders resource packs",
         icon: <SearchIcon />,
         run: () => onNavigate("browse"),
@@ -96,8 +99,8 @@ export function CommandPalette({
       {
         id: "page-servers",
         group: "Pages",
-        title: "Servers",
-        subtitle: "Partnered servers and direct connect",
+        title: t("servers.title"),
+        subtitle: t("servers.subtitle"),
         keywords: "servers multiplayer ping ip join",
         icon: <ServerIcon />,
         run: () => onNavigate("servers"),
@@ -105,8 +108,8 @@ export function CommandPalette({
       {
         id: "page-friends",
         group: "Pages",
-        title: "Friends & Chat",
-        subtitle: "Friends list, online presence, and 1-to-1 messages",
+        title: t("friends.pageTitle"),
+        subtitle: t("friends.pageSubtitle"),
         keywords: "friends chat dm messages requests social online",
         icon: <UsersIcon />,
         run: () => onNavigate("friends"),
@@ -114,8 +117,8 @@ export function CommandPalette({
       {
         id: "page-skins",
         group: "Pages",
-        title: "Skins & Capes",
-        subtitle: "3D character studio and skin library",
+        title: t("skins.title"),
+        subtitle: t("skins.subtitle"),
         keywords: "skins capes 3d character",
         icon: <ShirtIcon />,
         run: () => onNavigate("skins"),
@@ -123,8 +126,8 @@ export function CommandPalette({
       {
         id: "page-accounts",
         group: "Pages",
-        title: "Accounts",
-        subtitle: "Microsoft accounts and offline play",
+        title: t("accounts.title"),
+        subtitle: t("accounts.subtitle"),
         keywords: "accounts microsoft login uuid offline",
         icon: <UserIcon />,
         run: () => onNavigate("accounts"),
@@ -132,8 +135,8 @@ export function CommandPalette({
       {
         id: "page-diagnostics",
         group: "Pages",
-        title: "Diagnostics",
-        subtitle: "Live hardware, Java scan, and system report",
+        title: t("diagnostics.title"),
+        subtitle: t("diagnostics.subtitle"),
         keywords: "diagnostics system cpu ram java report",
         icon: <DiagnosticsIcon />,
         run: () => onNavigate("diagnostics"),
@@ -141,30 +144,40 @@ export function CommandPalette({
       {
         id: "page-about",
         group: "Pages",
-        title: "About Maple Client",
-        subtitle: "Build info, credits, and license",
+        title: t("about.title"),
+        subtitle: t("about.subtitle"),
         keywords: "about version license credits",
         icon: <InfoIcon />,
         run: () => onNavigate("about"),
       },
+      {
+        id: "page-support",
+        group: "Pages",
+        title: t("support.title"),
+        subtitle: t("support.subtitle"),
+        keywords: "support help bug crash report ticket",
+        icon: <ShieldIcon />,
+        run: () => onNavigate("settings", "support"),
+      },
     ];
 
     const settingsTabs: Array<{ id: string; title: string; subtitle: string; keywords: string }> = [
-      { id: "general", title: "Settings: General", subtitle: "Community links and settings path", keywords: "general community" },
-      { id: "appearance", title: "Settings: Appearance", subtitle: "Theme, motion, and preview rotation", keywords: "theme dark light colorful motion" },
-      { id: "minecraft", title: "Settings: Minecraft", subtitle: "Default game version and loader", keywords: "version loader default" },
-      { id: "memory", title: "Settings: Memory and RAM", subtitle: "RAM allocation slider and presets", keywords: "ram memory mb gb" },
-      { id: "performance", title: "Settings: Performance & Java", subtitle: "Java runtime detection and JVM flags", keywords: "java jdk jvm flags gc" },
-      { id: "folder", title: "Settings: Game directory", subtitle: "Where game data and instances live", keywords: "folder path directory" },
-      { id: "launch", title: "Settings: Launch settings", subtitle: "Window resolution and offline defaults", keywords: "resolution window width height offline" },
-      { id: "keybinds", title: "Settings: Keybinds", subtitle: "Keyboard navigation shortcuts", keywords: "shortcuts keys hotkeys" },
-      { id: "updates", title: "Settings: Updates", subtitle: "Check for newer Maple Client releases", keywords: "updates release version" },
-      { id: "discord", title: "Settings: Discord", subtitle: "Discord Rich Presence integration", keywords: "discord presence rpc" },
+      { id: "general", title: `${t("settings.title")}: ${t("settings.tabs.general")}`, subtitle: t("settings.general.languageDescription"), keywords: "general language community" },
+      { id: "appearance", title: `${t("settings.title")}: ${t("settings.tabs.appearance")}`, subtitle: t("settings.appearance.description"), keywords: "theme dark light colorful motion" },
+      { id: "minecraft", title: `${t("settings.title")}: ${t("settings.tabs.minecraft")}`, subtitle: "Minecraft version & Fabric", keywords: "version loader default" },
+      { id: "memory", title: `${t("settings.title")}: ${t("settings.tabs.memory")}`, subtitle: "RAM", keywords: "ram memory mb gb" },
+      { id: "performance", title: `${t("settings.title")}: ${t("settings.tabs.performance")}`, subtitle: "Java & JVM", keywords: "java jdk jvm flags gc" },
+      { id: "folder", title: `${t("settings.title")}: ${t("settings.tabs.folder")}`, subtitle: "Game directory", keywords: "folder path directory" },
+      { id: "launch", title: `${t("settings.title")}: ${t("settings.tabs.launch")}`, subtitle: "Window & offline defaults", keywords: "resolution window width height offline" },
+      { id: "keybinds", title: `${t("settings.title")}: ${t("settings.tabs.keybinds")}`, subtitle: "Keyboard shortcuts", keywords: "shortcuts keys hotkeys" },
+      { id: "updates", title: `${t("settings.title")}: ${t("settings.tabs.updates")}`, subtitle: "Maple Client updates", keywords: "updates release version" },
+      { id: "discord", title: `${t("settings.title")}: ${t("settings.tabs.discord")}`, subtitle: "Discord Rich Presence", keywords: "discord presence rpc" },
+      { id: "support", title: `${t("settings.title")}: ${t("settings.tabs.support")}`, subtitle: t("support.subtitle"), keywords: "support ticket help contact" },
     ];
 
     const settingsItems: PaletteItem[] = settingsTabs.map((s) => ({
       id: `settings-${s.id}`,
-      group: "Settings",
+      group: t("settings.title"),
       title: s.title,
       subtitle: s.subtitle,
       keywords: `settings ${s.keywords}`,
@@ -174,7 +187,7 @@ export function CommandPalette({
 
     const instanceItems: PaletteItem[] = instances.map((inst) => ({
       id: `inst-${inst.id}`,
-      group: "Instances",
+      group: t("nav.library"),
       title: inst.name,
       subtitle: `${inst.minecraft} · ${inst.loader === "fabric" ? "Fabric" : "Vanilla"} · ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
       keywords: `instance switch select ${inst.minecraft} ${inst.loader}`,
@@ -189,8 +202,8 @@ export function CommandPalette({
       {
         id: "action-rescan-java",
         group: "Actions",
-        title: "Re-scan Java runtimes",
-        subtitle: "Detect Java installations again on this PC",
+        title: t("settings.general.rescanJava"),
+        subtitle: t("diagnostics.subtitle"),
         keywords: "java scan detect refresh",
         icon: <DiagnosticsIcon />,
         run: () => {
@@ -201,8 +214,8 @@ export function CommandPalette({
       {
         id: "action-check-updates",
         group: "Actions",
-        title: "Check for Maple updates",
-        subtitle: "Open Updates in Settings",
+        title: t("settings.tabs.updates"),
+        subtitle: t("settings.title"),
         keywords: "update check release",
         icon: <SettingsIcon />,
         run: () => onNavigate("settings", "updates"),
@@ -210,7 +223,7 @@ export function CommandPalette({
     ];
 
     return [...pages, ...instanceItems, ...settingsItems, ...actions];
-  }, [data, instances, onNavigate]);
+  }, [data, instances, onNavigate, t]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -254,19 +267,20 @@ export function CommandPalette({
   return createPortal(
     <div
       className="modal-backdrop cmdk-backdrop"
+      dir={dir}
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="cmdk" role="dialog" aria-modal="true" aria-label="Quick jump">
+      <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("dialogs.commandPaletteTitle")}>
         <div className="cmdk-input-row">
           <SearchIcon />
           <input
             ref={inputRef}
             type="text"
-            aria-label="Search pages, instances, and settings"
-            placeholder="Jump to a page, instance, or setting…"
+            aria-label={t("dialogs.commandPalettePlaceholder")}
+            placeholder={t("dialogs.commandPalettePlaceholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -277,7 +291,7 @@ export function CommandPalette({
             <button
               type="button"
               className="icon-btn"
-              aria-label="Clear quick jump search"
+              aria-label={t("common.clear")}
               onClick={() => {
                 setQuery("");
                 inputRef.current?.focus();
@@ -289,10 +303,10 @@ export function CommandPalette({
           <kbd className="cmdk-kbd">Esc</kbd>
         </div>
 
-        <div className="cmdk-list" role="listbox" aria-label="Quick jump results">
+        <div className="cmdk-list" role="listbox" aria-label={t("dialogs.commandPaletteTitle")}>
           {filtered.length === 0 ? (
             <div className="cmdk-empty">
-              <p className="muted small">No matching page, instance, or setting for &ldquo;{query}&rdquo;.</p>
+              <p className="muted small">{t("dialogs.commandPaletteEmpty")}</p>
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -326,13 +340,13 @@ export function CommandPalette({
 
         <footer className="cmdk-foot">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> navigate
+            <kbd>↑</kbd> <kbd>↓</kbd>
           </span>
           <span>
-            <kbd>Enter</kbd> open
+            <kbd>Enter</kbd>
           </span>
           <span>
-            <kbd>Ctrl</kbd>+<kbd>K</kbd> toggle
+            <kbd>Ctrl</kbd>+<kbd>K</kbd>
           </span>
         </footer>
       </div>

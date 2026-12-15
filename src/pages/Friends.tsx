@@ -42,10 +42,12 @@ import {
   validateDmBody,
   validateReportReason,
 } from "../core/social";
+import { api } from "../api/client";
 import type { NotificationTarget } from "../core/notifications";
 import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import type { SocialController } from "../hooks/useSocial";
+import { useTranslation } from "../i18n";
 
 type FriendsTab = "chat" | "recent" | "search" | "requests" | "blocked" | "privacy";
 
@@ -138,6 +140,7 @@ export function FriendsPage({
   onConsumeTarget?: () => void;
   onNavigate: (page: PageId) => void;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<FriendsTab>("chat");
   const [rosterFilter, setRosterFilter] = useState<"all" | "online" | "offline">("all");
   const [friendFilter, setFriendFilter] = useState("");
@@ -282,40 +285,36 @@ export function FriendsPage({
     const signedIn = Boolean(snap?.signedIn);
     const verified = Boolean(snap?.minecraftVerified);
 
-    let gateTitle = "Sign in with Microsoft";
-    let gateBody =
-      "Your Minecraft account automatically powers Maple Friends, online status, and 1-to-1 private messages — no separate account required.";
+    let gateTitle = t("friends.gateSignInTitle");
+    let gateBody = t("friends.gateSignInBody");
     let gateActions: ReactNode;
 
     if (!msSignedIn) {
-      gateTitle = "Sign in with Microsoft";
-      gateBody =
-        "Sign in with the Microsoft account that owns Minecraft to add friends, share live status, and send 1-to-1 private messages.";
+      gateTitle = t("friends.gateSignInTitle");
+      gateBody = t("friends.gateNoMsBody");
       gateActions = (
         <div className="fr-gate-actions">
           {account && (
             <Button variant="primary" size="lg" icon={<UserIcon />} onClick={() => account.signIn()}>
-              Sign in with Microsoft
+              {t("accountDrawer.signInWithMicrosoft")}
             </Button>
           )}
           <Button variant={account ? "secondary" : "primary"} size="lg" onClick={() => onNavigate("accounts")}>
-            Open Accounts
+            {t("common.openAccounts")}
           </Button>
         </div>
       );
     } else if (maple.busy && !signedIn) {
-      gateTitle = "Connecting Maple Friends…";
-      gateBody = "Verifying your Minecraft identity so your friends list and conversations load automatically.";
+      gateTitle = t("friends.gateConnectingTitle");
+      gateBody = t("friends.gateConnectingBody");
       gateActions = (
-        <Button variant="secondary" size="md" loading loadingLabel="Connecting…">
-          Connecting…
+        <Button variant="secondary" size="md" loading loadingLabel={t("common.loading")}>
+          {t("common.loading")}
         </Button>
       );
     } else if (!signedIn) {
-      gateTitle = "Could not reach Maple Friends";
-      gateBody =
-        maple.error ||
-        "Your Minecraft account is signed in, but Maple could not refresh your social session right now.";
+      gateTitle = t("friends.gateRetryTitle");
+      gateBody = maple.error || t("friends.gateRetryBody");
       gateActions = (
         <div className="fr-gate-actions">
           <Button
@@ -325,16 +324,16 @@ export function FriendsPage({
             loading={maple.busy}
             onClick={() => void maple.restoreAccount()}
           >
-            Retry connection
+            {t("friends.retryConnection")}
           </Button>
           <Button variant="secondary" size="lg" onClick={() => onNavigate("accounts")}>
-            Open Accounts
+            {t("common.openAccounts")}
           </Button>
         </div>
       );
     } else if (!verified) {
-      gateTitle = "Minecraft ownership verification needed";
-      gateBody = "Retry verifying your signed-in Microsoft account to enable Friends and direct messages.";
+      gateTitle = t("friends.gateVerifyTitle");
+      gateBody = t("friends.gateVerifyBody");
       gateActions = (
         <div className="fr-gate-actions">
           <Button
@@ -344,16 +343,16 @@ export function FriendsPage({
             loading={maple.busy}
             onClick={() => void maple.verifyMinecraft()}
           >
-            Verify Microsoft account
+            {t("friends.verifyMicrosoft")}
           </Button>
           <Button variant="secondary" size="lg" onClick={() => onNavigate("accounts")}>
-            Open Accounts
+            {t("common.openAccounts")}
           </Button>
         </div>
       );
     } else {
-      gateTitle = "Social profile unavailable";
-      gateBody = maple.error || "Unable to load your social session right now.";
+      gateTitle = t("friends.gateRetryTitle");
+      gateBody = maple.error || t("friends.gateRetryBody");
       gateActions = (
         <Button
           variant="primary"
@@ -361,7 +360,7 @@ export function FriendsPage({
           icon={<RefreshArrowIcon />}
           onClick={() => void maple.restoreAccount()}
         >
-          Retry
+          {t("common.retry")}
         </Button>
       );
     }
@@ -370,10 +369,8 @@ export function FriendsPage({
       <div className="page fr-page">
         <div className="page-head">
           <div>
-            <h1>Friends</h1>
-            <p className="muted">
-              Manage your Maple friends, live online status, and 1-to-1 private messages directly in the launcher.
-            </p>
+            <h1>{t("friends.pageTitle")}</h1>
+            <p className="muted">{t("friends.pageSubtitle")}</p>
           </div>
         </div>
 
@@ -668,14 +665,24 @@ export function FriendsPage({
       })()
     : null;
 
+  const limitPct =
+    !social.limitState.isUnlimited && social.limitState.limit
+      ? Math.min(100, Math.round((social.limitState.count / social.limitState.limit) * 100))
+      : 0;
+
   return (
     <div className="page fr-page">
       <div className="page-head fr-head">
         <div>
-          <h1>Friends</h1>
+          <h1>{t("friends.pageTitle")}</h1>
           <p className="muted">
-            {social.friends.length} {social.friends.length === 1 ? "friend" : "friends"} ·{" "}
-            {onlineCount} active
+            {social.limitState.isUnlimited
+              ? t("friends.limit.unlimitedLabel", { count: social.friends.length })
+              : t("friends.limit.freeCountOfMax", {
+                  count: social.limitState.count,
+                  limit: social.limitState.limit ?? 100,
+                })}{" "}
+            · {onlineCount} active
             {social.unreadCount > 0 ? ` · ${social.unreadCount} unread` : ""}
           </p>
         </div>
@@ -685,7 +692,7 @@ export function FriendsPage({
             size="md"
             icon={<RefreshArrowIcon />}
             loading={social.loading}
-            loadingLabel="Syncing…"
+            loadingLabel={t("common.loading")}
             onClick={() => void social.refreshAll()}
           >
             Refresh
@@ -693,11 +700,78 @@ export function FriendsPage({
         </div>
       </div>
 
+      <section
+        className={`fr-limit-card ${social.limitState.atLimit || social.lastErrorFriendLimit ? "is-limit" : ""}`.trim()}
+        aria-label={t("friends.limit.meterLabel")}
+      >
+        <div className="fr-limit-copy">
+          <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <strong>{t("friends.limit.meterLabel")}:</strong>
+            <span className="mono">
+              {social.limitState.isUnlimited
+                ? t("friends.limit.unlimitedLabel", { count: social.limitState.count })
+                : t("friends.limit.freeCountOfMax", {
+                    count: social.limitState.count,
+                    limit: social.limitState.limit ?? 100,
+                  })}
+            </span>
+          </div>
+          {!social.limitState.isUnlimited && (
+            <div className="fr-limit-meter" aria-hidden="true">
+              <div className="fr-limit-fill" style={{ width: `${limitPct}%` }} />
+            </div>
+          )}
+          <small className="muted">{t("friends.limit.upgradeHint")}</small>
+        </div>
+        {!social.limitState.isUnlimited && (
+          <Button
+            variant={social.limitState.atLimit || social.lastErrorFriendLimit ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => void api.openWebsite().catch(() => {})}
+          >
+            {t("friends.limit.upgradeCta")}
+          </Button>
+        )}
+      </section>
+
+      {(social.limitState.atLimit || social.lastErrorFriendLimit) && (
+        <Banner
+          tone="warn"
+          title={t("friends.limit.reachedTitle")}
+          actions={
+            <Button variant="primary" size="sm" onClick={() => void api.openWebsite().catch(() => {})}>
+              {t("friends.limit.upgradeCta")}
+            </Button>
+          }
+        >
+          <span>
+            {social.lastErrorFriendLimit ? t("friends.limit.backendRejectedNotice") : t("friends.limit.reachedBody")}
+          </span>
+        </Banner>
+      )}
+
+      {!social.limitState.isUnlimited && social.limitState.nearLimit && !social.limitState.atLimit && (
+        <Banner
+          tone="info"
+          title={t("friends.limit.nearLimitTitle", {
+            count: social.limitState.count,
+            limit: social.limitState.limit ?? 100,
+          })}
+          actions={
+            <Button variant="secondary" size="sm" onClick={() => void api.openWebsite().catch(() => {})}>
+              {t("friends.limit.upgradeCta")}
+            </Button>
+          }
+        >
+          <span>{t("friends.limit.nearLimitBody")}</span>
+        </Banner>
+      )}
+
       {social.error && (
-        <Banner tone="bad" title="Social action failed">
-          <span>{social.error}</span>
+        <Banner tone="bad" title={t("common.unknownError")}>
+          <span>{social.lastErrorFriendLimit ? t("errors.friendLimitReached") : social.error}</span>
           <Button variant="ghost" size="sm" onClick={social.clearError}>
-            Dismiss
+            {t("common.close")}
           </Button>
         </Banner>
       )}
@@ -711,7 +785,7 @@ export function FriendsPage({
           onClick={() => setTab("chat")}
         >
           <UsersIcon />
-          <span>Friends</span>
+          <span>{t("friends.tabs.friends")}</span>
           {onlineCount > 0 && <span className="fr-tab-count fr-tab-count-muted mono">{onlineCount}</span>}
         </button>
         <button
@@ -722,7 +796,7 @@ export function FriendsPage({
           onClick={() => setTab("recent")}
         >
           <ChatIcon />
-          <span>Recent chats</span>
+          <span>{t("friends.tabs.recent")}</span>
           {social.unreadCount > 0 && (
             <span className="fr-tab-count mono" aria-label={`${social.unreadCount} unread messages`}>
               {social.unreadCount}
@@ -737,7 +811,7 @@ export function FriendsPage({
           onClick={() => setTab("search")}
         >
           <SearchIcon />
-          <span>Find players</span>
+          <span>{t("friends.tabs.find")}</span>
         </button>
         <button
           type="button"
@@ -747,7 +821,7 @@ export function FriendsPage({
           onClick={() => setTab("requests")}
         >
           <UsersIcon />
-          <span>Requests</span>
+          <span>{t("friends.tabs.requests")}</span>
           {social.pendingIncomingCount > 0 && (
             <span className="fr-tab-count mono">{social.pendingIncomingCount}</span>
           )}
@@ -760,7 +834,7 @@ export function FriendsPage({
           onClick={() => setTab("blocked")}
         >
           <ShieldIcon />
-          <span>Blocked</span>
+          <span>{t("friends.tabs.blocked")}</span>
           {social.blocks.length > 0 && <span className="fr-tab-count mono">{social.blocks.length}</span>}
         </button>
         <button
@@ -770,23 +844,23 @@ export function FriendsPage({
           className={`fr-tab ${tab === "privacy" ? "is-active" : ""}`.trim()}
           onClick={() => setTab("privacy")}
         >
-          <span>Privacy</span>
+          <span>{t("friends.tabs.privacy")}</span>
         </button>
       </div>
 
       {(tab === "chat" || tab === "recent") && (
         <div className="fr-workspace">
           {tab === "recent" ? (
-            <aside className="fr-roster" aria-label="Recent conversations">
+            <aside className="fr-roster" aria-label={t("friends.recentTitle")}>
               <div className="fr-roster-head">
-                <h2>Recent chats</h2>
+                <h2>{t("friends.recentTitle")}</h2>
                 <small className="mono muted">{social.conversations.length}</small>
               </div>
               {social.conversations.length === 0 ? (
                 <div className="fr-roster-empty">
-                  <p className="muted">No recent conversations yet.</p>
+                  <p className="muted">{t("friends.recentEmptyBody")}</p>
                   <Button variant="secondary" size="sm" onClick={() => setTab("chat")}>
-                    Browse friends
+                    {t("friends.tabs.friends")}
                   </Button>
                 </div>
               ) : (
@@ -845,7 +919,7 @@ export function FriendsPage({
                 <input
                   type="search"
                   aria-label="Filter friends"
-                  placeholder="Filter friends or server…"
+                  placeholder={t("friends.searchRosterPlaceholder")}
                   value={friendFilter}
                   onChange={(e) => setFriendFilter(e.target.value)}
                 />
@@ -854,9 +928,9 @@ export function FriendsPage({
               <div className="fr-roster-filter" role="group" aria-label="Filter friends by status">
                 {(
                   [
-                    { id: "all", label: "All" },
-                    { id: "online", label: "Online" },
-                    { id: "offline", label: "Offline" },
+                    { id: "all", label: t("friends.filterAll") },
+                    { id: "online", label: t("friends.filterOnline") },
+                    { id: "offline", label: t("friends.filterOffline") },
                   ] as const
                 ).map((item) => (
                   <button
@@ -872,16 +946,16 @@ export function FriendsPage({
 
               {social.friends.length === 0 ? (
                 <div className="fr-roster-empty">
-                  <p className="muted">No friends added yet.</p>
+                  <p className="muted">{t("friends.noFriendsTitle")}</p>
                   <Button variant="secondary" size="sm" onClick={() => setTab("search")}>
-                    Find players
+                    {t("friends.findPlayersCta")}
                   </Button>
                 </div>
               ) : (
                 <>
-                  {rosterFilter !== "offline" && renderFriendGroup("Online Players", grouped.online, "online")}
+                  {rosterFilter !== "offline" && renderFriendGroup(t("friends.onlinePlayers"), grouped.online, "online")}
                   {rosterFilter !== "offline" && renderFriendGroup("Away", grouped.away, "away")}
-                  {rosterFilter !== "online" && renderFriendGroup("Offline Friends", grouped.offline, "offline")}
+                  {rosterFilter !== "online" && renderFriendGroup(t("friends.offlineFriends"), grouped.offline, "offline")}
                   {((rosterFilter === "online" && grouped.online.length === 0 && grouped.away.length === 0) ||
                     (rosterFilter === "offline" && grouped.offline.length === 0) ||
                     (rosterFilter === "all" &&
@@ -1243,13 +1317,13 @@ export function FriendsPage({
 
       {tab === "requests" && (
         <div className="fr-panel fr-requests-grid">
-          <section className="fr-req-col" aria-label="Incoming friend requests">
+          <section className="fr-req-col" aria-label={t("friends.requestsIncomingTitle")}>
             <header className="fr-section-title">
-              <h2>Incoming requests</h2>
+              <h2>{t("friends.requestsIncomingTitle")}</h2>
               <span className="mono muted">{social.incomingRequests.length}</span>
             </header>
             {social.incomingRequests.length === 0 ? (
-              <p className="muted">No pending incoming friend requests.</p>
+              <p className="muted">{t("friends.requestsEmpty")}</p>
             ) : (
               <div className="fr-req-list">
                 {social.incomingRequests.map((req) => (
@@ -1273,7 +1347,7 @@ export function FriendsPage({
                         loading={social.busyAction === `accept:${req.id}`}
                         onClick={() => void social.acceptFriendRequest(req.id)}
                       >
-                        Accept
+                        {t("friends.acceptRequest")}
                       </Button>
                       <Button
                         variant="secondary"
@@ -1281,7 +1355,7 @@ export function FriendsPage({
                         loading={social.busyAction === `reject:${req.id}`}
                         onClick={() => void social.rejectFriendRequest(req.id)}
                       >
-                        Decline
+                        {t("friends.declineRequest")}
                       </Button>
                     </div>
                   </article>
@@ -1290,13 +1364,13 @@ export function FriendsPage({
             )}
           </section>
 
-          <section className="fr-req-col" aria-label="Outgoing friend requests">
+          <section className="fr-req-col" aria-label={t("friends.requestsOutgoingTitle")}>
             <header className="fr-section-title">
-              <h2>Outgoing requests</h2>
+              <h2>{t("friends.requestsOutgoingTitle")}</h2>
               <span className="mono muted">{social.outgoingRequests.length}</span>
             </header>
             {social.outgoingRequests.length === 0 ? (
-              <p className="muted">No outgoing friend requests waiting for response.</p>
+              <p className="muted">{t("friends.requestsEmpty")}</p>
             ) : (
               <div className="fr-req-list">
                 {social.outgoingRequests.map((req) => (
@@ -1320,7 +1394,7 @@ export function FriendsPage({
                         loading={social.busyAction === `cancel:${req.id}`}
                         onClick={() => void social.cancelFriendRequest(req.id)}
                       >
-                        Cancel
+                        {t("friends.cancelRequest")}
                       </Button>
                     </div>
                   </article>
@@ -1334,14 +1408,14 @@ export function FriendsPage({
       {tab === "blocked" && (
         <div className="fr-panel">
           <header className="fr-section-title">
-            <h2>Blocked players</h2>
+            <h2>{t("friends.blockedTitle")}</h2>
             <span className="mono muted">{social.blocks.length}</span>
           </header>
           {social.blocks.length === 0 ? (
             <FriendsEmpty
               icon={<ShieldIcon />}
-              title="No blocked players"
-              body="Blocking a player removes any existing friendship and prevents direct messages and friend requests in both directions."
+              title={t("friends.blockedTitle")}
+              body={t("friends.blockedEmpty")}
             />
           ) : (
             <div className="fr-player-cards">
@@ -1373,7 +1447,7 @@ export function FriendsPage({
                       loading={social.busyAction === `unblock:${entry.blockedUuid}`}
                       onClick={() => void social.unblockPlayer(entry.blockedUuid)}
                     >
-                      Unblock
+                      {t("friends.unblockPlayer")}
                     </Button>
                   </div>
                 </article>
@@ -1386,7 +1460,7 @@ export function FriendsPage({
       {tab === "privacy" && (
         <div className="fr-panel fr-privacy-panel">
           <header className="fr-section-title">
-            <h2>Social & privacy controls</h2>
+            <h2>{t("friends.privacyTitle")}</h2>
           </header>
           <p className="muted">
             Changes sync immediately across the Maple Website, Launcher, and in-game Mod.
@@ -1395,7 +1469,7 @@ export function FriendsPage({
           <div className="fr-privacy-grid">
             <div className="fr-privacy-field">
               <label className="fr-privacy-label" htmlFor="fr-privacy-requests">
-                Who can send you friend requests
+                {t("friends.privacyFriendRequests")}
               </label>
               <Select
                 id="fr-privacy-requests"

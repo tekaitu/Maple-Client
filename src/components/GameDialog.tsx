@@ -7,6 +7,7 @@ import type { AppData } from "../hooks/useAppData";
 import type { PageId } from "./Navigation";
 import { Badge, Spinner } from "./ui";
 import { CloseIcon, CopyIcon, FolderIcon, WarningIcon, WrenchIcon } from "./Icons";
+import { useTranslation } from "../i18n";
 
 type Tab = "report" | "log";
 
@@ -74,41 +75,42 @@ function LogText({ text, label, follow = true }: { text: string; label: string; 
 }
 
 function LogView({ data }: { data: AppData }) {
+  const { t, dir } = useTranslation();
   const { game } = data;
   const { copied, copy } = useCopy();
   const live = game.run.phase === "starting" || game.run.phase === "running";
   const status =
     game.run.phase === "starting" ? "Starting" : game.run.phase === "running" ? "Running" : "Last launch";
   return (
-    <div className="modal-backdrop">
-      <div className="modal game-modal" role="dialog" aria-modal="true" aria-label="Launch log">
+    <div className="modal-backdrop" dir={dir}>
+      <div className="modal game-modal" role="dialog" aria-modal="true" aria-label={t("dialogs.launchLog")}>
         <header className="game-modal-head">
           <div>
-            <h2 className="modal-title">Launch log</h2>
+            <h2 className="modal-title">{t("dialogs.launchLog")}</h2>
             <p className="muted small">
               <span className={`dot ${live ? "dot-live" : ""}`} aria-hidden="true" /> {status} · everything Minecraft
               prints is shown here as it happens.
             </p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close dialog" onClick={game.closePanel}>
+          <button type="button" className="icon-btn" aria-label={t("dialogs.closeDialog")} onClick={game.closePanel}>
             <CloseIcon />
           </button>
         </header>
         <LogText text={game.log} label="Launch log text" />
         <div className="row game-modal-actions">
           <button type="button" className="btn" onClick={() => copy(reportText(headerLine(data, "launch log"), game.log))}>
-            <CopyIcon /> {copied ? "Copied" : "Copy log"}
+            <CopyIcon /> {copied ? t("common.copied") : t("dialogs.copyLog")}
           </button>
           <button type="button" className="btn" onClick={() => openFolder("logs")}>
-            <FolderIcon /> Open logs folder
+            <FolderIcon /> {t("dialogs.openLogsFolder")}
           </button>
           {live && (
             <button type="button" className="btn btn-danger" onClick={game.stop}>
-              Stop Minecraft
+              {t("play.stopMinecraft")}
             </button>
           )}
           <button type="button" className="btn btn-primary push-right" onClick={game.closePanel}>
-            Close
+            {t("common.close")}
           </button>
         </div>
       </div>
@@ -128,6 +130,7 @@ const CONFIDENCE: Record<string, { tone: "good" | "warn" | "neutral"; label: str
  * report is still one click away, never forced in front of the person.
  */
 function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: PageId) => void }) {
+  const { t, dir } = useTranslation();
   const { game } = data;
   const run = game.run;
   const { copied, copy } = useCopy();
@@ -232,26 +235,26 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal game-modal crash-modal" role="dialog" aria-modal="true" aria-label="Minecraft crashed">
+    <div className="modal-backdrop" dir={dir}>
+      <div className="modal game-modal crash-modal" role="dialog" aria-modal="true" aria-label={t("play.crashedTitle")}>
         <header className="game-modal-head">
           <span className="crash-icon" aria-hidden="true">
             <WarningIcon />
           </span>
           <div>
-            <h2 className="modal-title">Minecraft closed unexpectedly</h2>
+            <h2 className="modal-title">{t("dialogs.gameCrashedTitle")}</h2>
             <p className="muted small">
               It stopped with <span className="mono">{code}</span>.
             </p>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close dialog" onClick={game.closePanel}>
+          <button type="button" className="icon-btn" aria-label={t("dialogs.closeDialog")} onClick={game.closePanel}>
             <CloseIcon />
           </button>
         </header>
 
         <div className={`crash-hint ${diagnosis?.unknown ? "is-unknown" : ""}`} role="note">
           <div className="crash-hint-head">
-            <strong>{diagnosis?.unknown ? "No known cause recognised" : "What likely happened"}</strong>
+            <strong>{diagnosis?.unknown ? "No known cause recognised" : t("dialogs.whatLikelyHappened")}</strong>
             {diagnosis && <Badge tone={confidence.tone}>{confidence.label}</Badge>}
           </div>
           {diagnosing ? (
@@ -281,9 +284,9 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
         </div>
 
         {diagnosis && diagnosis.fixes.length > 0 && (
-          <section className="crash-fixes" aria-label="Suggested fixes">
+          <section className="crash-fixes" aria-label={t("dialogs.suggestedFixes")}>
             <h3>
-              <WrenchIcon /> Suggested fixes
+              <WrenchIcon /> {t("dialogs.suggestedFixes")}
             </h3>
             <ul>
               {diagnosis.fixes.map((fix) => (
@@ -301,10 +304,10 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
                       </p>
                       <div className="row">
                         <button type="button" className="btn btn-small" onClick={() => setPending(null)} disabled={fixing}>
-                          Cancel
+                          {t("common.cancel")}
                         </button>
                         <button type="button" className="btn btn-primary btn-small" onClick={() => applyFix(fix)} disabled={fixing}>
-                          {fixing ? <Spinner label="Applying" /> : "Apply fix"}
+                          {fixing ? <Spinner label="Applying" /> : t("dialogs.applyFix")}
                         </button>
                       </div>
                     </div>
@@ -344,7 +347,7 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
               className={tab === "report" ? "seg-on" : ""}
               onClick={() => setTab("report")}
             >
-              Crash report
+              {t("dialogs.crashReport")}
             </button>
           )}
           <button
@@ -354,7 +357,7 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
             className={tab === "log" ? "seg-on" : ""}
             onClick={() => setTab("log")}
           >
-            Game log
+            {t("dialogs.gameLog")}
           </button>
         </div>
 
@@ -362,13 +365,13 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
 
         <div className="row game-modal-actions">
           <button type="button" className="btn" onClick={() => copy(reportText(headerLine(data, code), shown))}>
-            <CopyIcon /> {copied ? "Copied" : "Copy technical details"}
+            <CopyIcon /> {copied ? t("common.copied") : "Copy technical details"}
           </button>
           <button type="button" className="btn" onClick={() => openFolder(crash.report ? "crash-reports" : "logs")}>
-            <FolderIcon /> {crash.report ? "Open crash folder" : "Open logs folder"}
+            <FolderIcon /> {crash.report ? t("dialogs.openCrashFolder") : t("dialogs.openLogsFolder")}
           </button>
           <button type="button" className="btn btn-primary push-right" onClick={game.closePanel}>
-            Close
+            {t("common.close")}
           </button>
         </div>
       </div>

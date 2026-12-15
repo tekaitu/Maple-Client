@@ -6,6 +6,7 @@ import dev.mapleclient.client.bridge.MapleSocialClient.BlockItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.DmMessageItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendItem;
+import dev.mapleclient.client.bridge.MapleSocialClient.FriendLimitMetadata;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.MessagesPage;
 import dev.mapleclient.client.bridge.MapleSocialClient.PlayerCard;
@@ -29,6 +30,7 @@ import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.TopNavBar;
+import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.identity.MapleRank;
@@ -195,7 +197,7 @@ public final class SocialScreen extends MapleScreen {
                 Math.max(36, barW),
                 11,
                 activeSubTab == SubTab.FIND ? "Search Maple players" : "Filter list",
-                activeSubTab == SubTab.FIND ? "Find Maple player (2+ chars)" : "Filter friends or chats...",
+                activeSubTab == SubTab.FIND ? MapleLanguage.tr("social.searchPlayersPlaceholder") : MapleLanguage.tr("social.filterListPlaceholder"),
                 36
             );
             filterBox.setValue(activeSubTab == SubTab.FIND ? searchQueryDraft : filterDraft);
@@ -211,7 +213,7 @@ public final class SocialScreen extends MapleScreen {
                     layout.searchBar.y() + 1,
                     46,
                     layout.searchBar.h() - 2,
-                    Component.literal(searching ? "..." : "Find"),
+                    Component.literal(searching ? "..." : MapleLanguage.tr("social.findBtn")),
                     b -> triggerSearch()
                 ));
             }
@@ -228,7 +230,7 @@ public final class SocialScreen extends MapleScreen {
                     layout.chatHeader.y() + 4,
                     44,
                     20,
-                    Component.literal("Back"),
+                    Component.literal(MapleLanguage.tr("social.back")),
                     b -> {
                         selectConversation(null, false);
                         rebuildWidgetsSafe();
@@ -351,7 +353,7 @@ public final class SocialScreen extends MapleScreen {
                     layout.sendBtn.y(),
                     layout.sendBtn.w(),
                     layout.sendBtn.h(),
-                    Component.literal("Send"),
+                    Component.literal(MapleLanguage.tr("social.send")),
                     b -> triggerSendDm()
                 );
                 sendBtn.active = canSend && !busyAction;
@@ -448,12 +450,13 @@ public final class SocialScreen extends MapleScreen {
         int iconSize = Math.min(48, Math.max(32, r.h() / 6));
         MapleAssetTextures.drawEmptySocial(g, cx - iconSize / 2, cy, iconSize, iconSize);
         int ty = cy + iconSize + 10;
-        MapleUi.headingText(g, font, "MAPLE FRIENDS & CHAT", cx - MapleUi.headingWidth(font, "MAPLE FRIENDS & CHAT") / 2, ty, t.light ? t.accent : t.accentLight);
+        String heading = MapleLanguage.tr("social.title");
+        MapleUi.headingText(g, font, heading, cx - MapleUi.headingWidth(font, heading) / 2, ty, t.light ? t.accent : t.accentLight);
         ty += 16;
-        MapleUi.centered(g, font, "Sign in with Microsoft in Maple Launcher", cx, ty, t.text);
+        MapleUi.centered(g, font, MapleLanguage.tr("social.signInTitle"), cx, ty, t.text);
         ty += 14;
         for (String line : MapleUi.wrapSmall(font,
-            "Connect your account in the Maple Launcher to see online friends, share live status, and send 1-to-1 private DMs.",
+            MapleLanguage.tr("social.signInBody"),
             Math.min(360, r.w() - 32), 3)) {
             MapleUi.centeredSmall(g, font, line, cx, ty, t.muted);
             ty += 11;
@@ -495,7 +498,7 @@ public final class SocialScreen extends MapleScreen {
         }
         int rightCtrlLeft = (bellRect != null ? bellRect.x() : sc.right()) - 58;
         MapleUi.text(g, font, MapleUi.fitBody(font, selfName, Math.max(24, rightCtrlLeft - nameX)), nameX, sc.y() + 5, t.text, false);
-        MapleUi.smallText(g, font, isAway ? "Away · click to set Online" : "Online · click to set Away",
+        MapleUi.smallText(g, font, MapleLanguage.tr(isAway ? "social.status.awayDetail" : "social.status.onlineDetail"),
             sc.x() + 33, sc.y() + 17, isAway ? t.statusAway : t.statusOnline, false);
 
         // Status pill
@@ -506,7 +509,7 @@ public final class SocialScreen extends MapleScreen {
         Gfx.fillRound(g, statusX, statusY, statusW, 18, 5, statusHover ? t.cardHover : t.surface);
         Gfx.strokeRound(g, statusX, statusY, statusW, 18, 5, 0.5f, statusHover ? accentInk : t.border);
         Gfx.fillRound(g, statusX + 5, statusY + 6, 5, 5, 2.5f, selfDot);
-        MapleUi.smallText(g, font, isAway ? "Away" : "Online", statusX + 13, statusY + 5, t.text, false);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, MapleLanguage.tr(isAway ? "social.status.away" : "social.status.online"), statusW - 16), statusX + 13, statusY + 5, t.text, false);
         hitActions.add(new HitAction(statusX, statusY, statusW, 18,
             () -> MapleSocialClient.setSelfStatusAsync(isAway ? "online" : "away"), null));
 
@@ -521,7 +524,7 @@ public final class SocialScreen extends MapleScreen {
             Glyphs.draw(g, Icons.BELL, bellRect.x() + 4, bellRect.y() + 4, 10,
                 notificationTray.isOpen() ? accentInk : (bellHover ? t.text : t.muted));
             if (alerts) MapleNotificationIndicator.drawDot(g, bellRect.right() - 6, bellRect.y() + 2, 4, t);
-            if (bellHover) hoveredTooltip = "Notifications (" + MapleNotificationIndicator.totalAlertCount() + ")";
+            if (bellHover) hoveredTooltip = MapleLanguage.fmt("social.notificationsTooltip", MapleNotificationIndicator.totalAlertCount());
             hitActions.add(new HitAction(bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(),
                 () -> notificationTray.toggle(bellRect.right(), bellRect.bottom() + 4, width, height), null));
         }
@@ -530,7 +533,7 @@ public final class SocialScreen extends MapleScreen {
             Gfx.fillRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, refHover ? t.cardHover : t.surface);
             Gfx.strokeRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, 0.5f, refHover ? accentInk : t.border);
             Glyphs.draw(g, Icons.REFRESH, refreshRect.x() + 4, refreshRect.y() + 4, 10, refHover ? accentInk : t.muted);
-            if (refHover) hoveredTooltip = "Sync social state";
+            if (refHover) hoveredTooltip = MapleLanguage.tr("social.syncTooltip");
             hitActions.add(new HitAction(refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(),
                 this::triggerRefresh, null));
         }
@@ -586,12 +589,12 @@ public final class SocialScreen extends MapleScreen {
         int unreadTotal = MapleSocialClient.totalUnreadMessages();
         int friendCount = MapleSocialClient.friends().size();
         String[] labels = {
-            "Friends" + (friendCount > 0 ? " " + friendCount : ""),
-            "Chats" + (unreadTotal > 0 ? " " + unreadTotal : ""),
-            "Req" + (reqCount > 0 ? " " + reqCount : ""),
-            "Find",
-            "Block",
-            "Priv"
+            MapleLanguage.tr("social.tab.friends") + (friendCount > 0 ? " " + friendCount : ""),
+            MapleLanguage.tr("social.tab.chats") + (unreadTotal > 0 ? " " + unreadTotal : ""),
+            MapleLanguage.tr("social.tab.requests") + (reqCount > 0 ? " " + reqCount : ""),
+            MapleLanguage.tr("social.tab.find"),
+            MapleLanguage.tr("social.tab.blocked"),
+            MapleLanguage.tr("social.tab.privacy")
         };
         SubTab[] vals = SubTab.values();
         int gap = 3;
@@ -615,6 +618,42 @@ public final class SocialScreen extends MapleScreen {
     }
 
     private void drawFriendsList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
+        FriendLimitMetadata limitMeta = MapleSocialClient.friendLimit();
+        if (limitMeta.hasAuthoritativeLimit() && h > 48) {
+            int barH = 16;
+            int accentInk = t.light ? t.accent : t.accentLight;
+            boolean near = limitMeta.isNearLimit();
+            Gfx.fillRound(g, x, y, w, barH, 5, t.cardFill);
+            Gfx.strokeRound(g, x, y, w, barH, 5, 0.5f, near ? accentInk : t.border);
+            String limitLabel = limitMeta.isUnlimited()
+                ? MapleLanguage.fmt("social.friendsLimitUnlimited", limitMeta.count())
+                : MapleLanguage.fmt("social.friendsLimitFree", limitMeta.count(), limitMeta.limit());
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, limitLabel, w - 12), x + 6, y + 3,
+                limitMeta.isUnlimited() ? accentInk : (near ? accentInk : t.text), false);
+            if (!limitMeta.isUnlimited() && limitMeta.limit() != null && limitMeta.limit() > 0) {
+                float pct = Math.min(1f, Math.max(0f, (float) limitMeta.count() / (float) limitMeta.limit()));
+                int barW = Math.max(24, w - 12);
+                Gfx.fillRound(g, x + 6, y + barH - 4, barW, 2, 1, t.surfaceHover);
+                if (pct > 0f) {
+                    int fillW = Math.max(2, Math.round(barW * pct));
+                    int barCol = limitMeta.count() >= limitMeta.limit() ? t.danger : accentInk;
+                    Gfx.fillRound(g, x + 6, y + barH - 4, fillW, 2, 1, barCol);
+                }
+                if (near) {
+                    String hint = MapleLanguage.tr("social.nearLimitNote");
+                    int labelW = MapleUi.smallWidth(font, limitLabel);
+                    int avail = w - 18 - labelW;
+                    if (avail > 60) {
+                        String fittedHint = MapleUi.fitSmall(font, hint, avail);
+                        int hw = MapleUi.smallWidth(font, fittedHint);
+                        MapleUi.smallText(g, font, fittedHint, x + w - hw - 6, y + 3, t.muted, false);
+                    }
+                }
+            }
+            y += barH + 4;
+            h -= barH + 4;
+        }
+
         List<FriendItem> all = MapleSocialClient.friends();
         String needle = filterDraft.trim().toLowerCase(Locale.ROOT);
         List<FriendItem> online = new ArrayList<>();
@@ -630,8 +669,8 @@ public final class SocialScreen extends MapleScreen {
         if (all.isEmpty() && incoming.isEmpty()) {
             int iconSize = Math.min(40, Math.max(24, h / 4));
             MapleAssetTextures.drawEmptySocial(g, x + w / 2 - iconSize / 2, y + h / 2 - iconSize - 2, iconSize, iconSize);
-            MapleUi.centered(g, font, "No Maple friends yet", x + w / 2, y + h / 2 + 4, t.text);
-            MapleUi.centeredSmall(g, font, "Use Find to add verified players", x + w / 2, y + h / 2 + 18, t.muted);
+            MapleUi.centered(g, font, MapleLanguage.tr("social.emptyFriendsTitle"), x + w / 2, y + h / 2 + 4, t.text);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.emptyFriendsBody"), x + w / 2, y + h / 2 + 18, t.muted);
             return;
         }
         if (online.isEmpty() && offline.isEmpty() && !needle.isEmpty()) {
@@ -651,7 +690,7 @@ public final class SocialScreen extends MapleScreen {
         int ry = y - Math.round(listScroll);
         if (!incoming.isEmpty() && needle.isEmpty()) {
             if (ry + hdrH >= y && ry <= y + h) {
-                MapleUi.smallText(g, font, "Pending Requests (" + incoming.size() + ")", x + 2, ry + 3, t.light ? t.accent : t.accentLight, false);
+                MapleUi.smallText(g, font, MapleLanguage.fmt("social.pendingRequests", incoming.size()), x + 2, ry + 3, t.light ? t.accent : t.accentLight, false);
             }
             ry += hdrH;
             int shown = 0;
@@ -664,7 +703,7 @@ public final class SocialScreen extends MapleScreen {
         }
         if (!online.isEmpty()) {
             if (ry + hdrH >= y && ry <= y + h) {
-                MapleUi.smallText(g, font, "Online (" + online.size() + ")", x + 2, ry + 3, t.statusOnline, false);
+                MapleUi.smallText(g, font, MapleLanguage.fmt("social.onlineCount", online.size()), x + 2, ry + 3, t.statusOnline, false);
             }
             ry += hdrH;
             for (FriendItem f : online) {
@@ -675,7 +714,7 @@ public final class SocialScreen extends MapleScreen {
         }
         if (!offline.isEmpty()) {
             if (ry + hdrH >= y && ry <= y + h) {
-                MapleUi.smallText(g, font, "Offline (" + offline.size() + ")", x + 2, ry + 3, t.muted, false);
+                MapleUi.smallText(g, font, MapleLanguage.fmt("social.offlineCount", offline.size()), x + 2, ry + 3, t.muted, false);
             }
             ry += hdrH;
             for (FriendItem f : offline) {
@@ -698,10 +737,10 @@ public final class SocialScreen extends MapleScreen {
         int accX = x + w - 72;
         int decX = x + w - 32;
         Gfx.fillRound(g, accX, ry + 6, 36, 18, 4, t.accent);
-        MapleUi.centeredSmall(g, font, "Accept", accX + 18, ry + 11, t.onAccent);
+        MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.accept"), accX + 18, ry + 11, t.onAccent);
         Gfx.fillRound(g, decX, ry + 6, 28, 18, 4, t.surfaceHover);
-        MapleUi.centeredSmall(g, font, "No", decX + 14, ry + 11, t.muted);
-        hitActions.add(new HitAction(accX, ry + 6, 36, 18, () -> MapleSocialClient.acceptFriendRequestAsync(req.id()), null));
+        MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.decline"), decX + 14, ry + 11, t.muted);
+        hitActions.add(new HitAction(accX, ry + 6, 36, 18, () -> triggerAcceptRequest(req.id()), null));
         hitActions.add(new HitAction(decX, ry + 6, 28, 18, () -> MapleSocialClient.rejectFriendRequestAsync(req.id()), null));
     }
 
@@ -764,8 +803,8 @@ public final class SocialScreen extends MapleScreen {
             convs.add(c);
         }
         if (convs.isEmpty()) {
-            MapleUi.centered(g, font, needle.isEmpty() ? "No recent chats yet" : "No matching chats", x + w / 2, y + h / 2 - 10, t.text);
-            MapleUi.centeredSmall(g, font, "Pick a friend to start a DM", x + w / 2, y + h / 2 + 4, t.muted);
+            MapleUi.centered(g, font, needle.isEmpty() ? MapleLanguage.tr("social.emptyChats") : "No matching chats", x + w / 2, y + h / 2 - 10, t.text);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.emptyChatsBody"), x + w / 2, y + h / 2 + 4, t.muted);
             return;
         }
         sortConversations(convs);
@@ -806,7 +845,7 @@ public final class SocialScreen extends MapleScreen {
         var reqs = MapleSocialClient.requests();
         int totalRows = reqs.incoming().size() + reqs.outgoing().size();
         if (totalRows == 0) {
-            MapleUi.centered(g, font, "No pending requests", x + w / 2, y + h / 2 - 4, t.text);
+            MapleUi.centered(g, font, MapleLanguage.tr("social.emptyRequests"), x + w / 2, y + h / 2 - 4, t.text);
             return;
         }
         int rowH = 34;
@@ -873,7 +912,7 @@ public final class SocialScreen extends MapleScreen {
                 MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(24, addX - nx - 4)), nx, ry + 9, t.text, false);
 
                 Gfx.fillRound(g, addX, ry + 6, 28, 18, 4, t.accent);
-                MapleUi.centeredSmall(g, font, "Add", addX + 14, ry + 11, t.onAccent);
+                MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.add"), addX + 14, ry + 11, t.onAccent);
                 hitActions.add(new HitAction(addX, ry + 6, 28, 18, () -> triggerSendRequest(p.minecraftUuid(), name), null));
 
                 Gfx.fillRound(g, dmX, ry + 6, 24, 18, 4, t.surfaceHover);
@@ -881,7 +920,7 @@ public final class SocialScreen extends MapleScreen {
                 hitActions.add(new HitAction(dmX, ry + 6, 24, 18, () -> openChatWith(p.minecraftUuid(), name), null));
 
                 Gfx.fillRound(g, blkX, ry + 6, 36, 18, 4, Gfx.withAlpha(t.danger, t.light ? 0x20 : 0x33));
-                MapleUi.centeredSmall(g, font, "Block", blkX + 18, ry + 11, t.danger);
+                MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.block"), blkX + 18, ry + 11, t.danger);
                 hitActions.add(new HitAction(blkX, ry + 6, 36, 18, () -> triggerBlock(p.minecraftUuid(), name), null));
             }
             ry += rowH;
@@ -893,7 +932,7 @@ public final class SocialScreen extends MapleScreen {
     private void drawBlockedList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
         List<BlockItem> list = MapleSocialClient.blocks();
         if (list.isEmpty()) {
-            MapleUi.centered(g, font, "No blocked players", x + w / 2, y + h / 2 - 4, t.text);
+            MapleUi.centered(g, font, MapleLanguage.tr("social.emptyBlocked"), x + w / 2, y + h / 2 - 4, t.text);
             return;
         }
         int rowH = 34;
@@ -909,7 +948,7 @@ public final class SocialScreen extends MapleScreen {
                 int unblkX = x + w - 58;
                 MapleUi.text(g, font, MapleUi.fitBody(font, name, Math.max(36, unblkX - x - 10)), x + 8, ry + 9, t.text, false);
                 Gfx.fillRound(g, unblkX, ry + 6, 52, 18, 4, t.surfaceHover);
-                MapleUi.centeredSmall(g, font, "Unblock", unblkX + 26, ry + 11, t.text);
+                MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.unblock"), unblkX + 26, ry + 11, t.text);
                 hitActions.add(new HitAction(unblkX, ry + 6, 52, 18, () -> MapleSocialClient.unblockPlayerAsync(b.blockedUuid()), null));
             }
             ry += rowH;
@@ -921,9 +960,9 @@ public final class SocialScreen extends MapleScreen {
         PrivacySettings p = MapleSocialClient.privacy();
         int accentInk = t.light ? t.accent : t.accentLight;
         String[][] rows = {
-            {"Friend Requests", p.friendRequestsPolicy(), "fr"},
-            {"Presence Visibility", p.presencePolicy(), "pr"},
-            {"Direct Messages", p.dmPolicy(), "dm"}
+            {MapleLanguage.tr("social.privacy.friendRequests"), p.friendRequestsPolicy(), "fr"},
+            {MapleLanguage.tr("social.privacy.presence"), p.presencePolicy(), "pr"},
+            {MapleLanguage.tr("social.privacy.dm"), p.dmPolicy(), "dm"}
         };
         int ry = y + 2;
         for (String[] row : rows) {
@@ -1322,6 +1361,23 @@ public final class SocialScreen extends MapleScreen {
                     ? "Mutual request accepted! Now friends."
                     : "Friend request sent to " + username + ".";
                 setBanner(msg, false);
+            } else if (res.error() != null && res.error().isFriendLimitReached()) {
+                Integer lim = MapleSocialClient.friendLimit().limit();
+                setBanner(MapleLanguage.fmt("social.limitReachedUpgrade", lim != null ? lim : 100), true);
+            } else {
+                setBanner(res.errorMessage(), true);
+            }
+            pendingRebuild = true;
+        }));
+    }
+
+    private void triggerAcceptRequest(String requestId) {
+        MapleSocialClient.acceptFriendRequestAsync(requestId).thenAccept(res -> runOnUi(() -> {
+            if (res.ok()) {
+                setBanner(null, false);
+            } else if (res.error() != null && res.error().isFriendLimitReached()) {
+                Integer lim = MapleSocialClient.friendLimit().limit();
+                setBanner(MapleLanguage.fmt("social.limitReachedUpgrade", lim != null ? lim : 100), true);
             } else {
                 setBanner(res.errorMessage(), true);
             }

@@ -21,6 +21,7 @@ import {
 import { THEMES, getTheme, setTheme, type ThemeId } from "../core/theme";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
+import { LANGUAGES, normalizeLanguage, useTranslation, type AppLanguage } from "../i18n";
 
 const WIZARD_STEPS: { id: SetupStepId; title: string; subtitle: string }[] = [
   { id: 1, title: "Welcome", subtitle: "Overview & setup" },
@@ -47,6 +48,7 @@ export function SetupWizard({
   onComplete,
   onDismiss,
 }: SetupWizardProps) {
+  const { t, lang, dir, setLanguage } = useTranslation();
   const playAs = usePlayAs();
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -427,7 +429,7 @@ export function SetupWizard({
   const prepProgressView = preparing ? gameProgressView(prepProgress) : null;
 
   return (
-    <div className="maple-setup-backdrop" role="presentation">
+    <div className="maple-setup-backdrop" role="presentation" dir={dir}>
       <div
         className="maple-setup-shell"
         role="dialog"
@@ -485,15 +487,31 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 1 of 7</span>
-                  <h2>Welcome to Maple Client</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 1, total: 7 })}</span>
+                  <h2>{t("setup.welcomeTitle")}</h2>
                   <p>
-                    Let&apos;s verify Java, choose your theme, confirm your Minecraft directory, tune memory, and
+                    Let&apos;s verify Java, choose your language and theme, confirm your Minecraft directory, tune memory, and
                     prepare your first launch environment.
                   </p>
                 </div>
 
                 <div className="maple-setup-card maple-setup-card--accent">
+                  <div className="field" style={{ marginBottom: 14 }}>
+                    <label className="field-label" htmlFor="setup-language-select">
+                      {t("setup.languageLabel")}
+                    </label>
+                    <Select
+                      id="setup-language-select"
+                      ariaLabel={t("setup.languageLabel")}
+                      value={lang}
+                      options={LANGUAGES.map((item) => ({
+                        value: item.code,
+                        label: item.nativeName,
+                        note: item.dir === "rtl" ? `${item.englishName} · RTL` : item.englishName,
+                      }))}
+                      onChange={(next) => setLanguage(normalizeLanguage(next) as AppLanguage)}
+                    />
+                  </div>
                   <ul className="maple-check-list">
                     <li className="maple-check-row">
                       <div className="maple-check-main">
@@ -523,12 +541,12 @@ export function SetupWizard({
                 <div>
                   {allowDismiss && onDismiss && (
                     <button type="button" className="ghost" onClick={onDismiss}>
-                      Close
+                      {t("common.close")}
                     </button>
                   )}
                 </div>
                 <button type="button" className="primary" onClick={() => markStepDoneAndGo(1, 2)}>
-                  Continue
+                  {t("setup.continueBtn")}
                 </button>
               </footer>
             </>
@@ -538,8 +556,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 2 of 7</span>
-                  <h2>Choose Your Theme</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 2, total: 7 })}</span>
+                  <h2>{t("setup.appearanceTitle")}</h2>
                   <p>
                     Pick how Maple Client looks right now. Your instances, accounts, and settings stay identical and
                     can switch themes anytime in Settings.
@@ -581,10 +599,10 @@ export function SetupWizard({
               </div>
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" onClick={() => updateState({ currentStep: 1 })}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <button type="button" className="primary" onClick={() => markStepDoneAndGo(2, 3)}>
-                  Continue
+                  {t("setup.continueBtn")}
                 </button>
               </footer>
             </>
@@ -594,8 +612,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 3 of 7</span>
-                  <h2>Java Runtime Detection</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 3, total: 7 })}</span>
+                  <h2>{t("setup.javaStepTitle")}</h2>
                   <p>
                     Minecraft {targetVersion} requires Java {requiredJavaMajor}
                     {requiredJavaMajor > 8 ? " or newer" : ""}. Existing compatible runtimes are reused automatically.
@@ -710,7 +728,7 @@ export function SetupWizard({
                   disabled={data.installer.state.phase === "running"}
                   onClick={() => updateState({ currentStep: 2 })}
                 >
-                  Back
+                  {t("common.back")}
                 </button>
                 <div className="maple-setup-footer-group">
                   <button
@@ -740,7 +758,7 @@ export function SetupWizard({
                     </button>
                   ) : (
                     <button type="button" className="primary" onClick={() => markStepDoneAndGo(3, 4)}>
-                      Continue
+                      {t("setup.continueBtn")}
                     </button>
                   )}
                 </div>
@@ -752,8 +770,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 4 of 7</span>
-                  <h2>Minecraft Directory</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 4, total: 7 })}</span>
+                  <h2>{t("setup.dirStepTitle")}</h2>
                   <p>
                     Choose where Maple Client stores downloaded Minecraft assets, versions, worlds, and mods.
                   </p>
@@ -830,7 +848,7 @@ export function SetupWizard({
 
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" disabled={dirSaving} onClick={() => updateState({ currentStep: 3 })}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <button
                   type="button"
@@ -838,7 +856,7 @@ export function SetupWizard({
                   disabled={dirChecking || dirSaving || !dirValidation?.valid}
                   onClick={() => void saveDirectoryAndNext()}
                 >
-                  {dirSaving ? "Saving..." : "Save & Continue"}
+                  {dirSaving ? t("common.saving") : t("setup.saveContinue")}
                 </button>
               </footer>
             </>
@@ -848,8 +866,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 5 of 7</span>
-                  <h2>Memory Allocation</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 5, total: 7 })}</span>
+                  <h2>{t("setup.memoryStepTitle")}</h2>
                   <p>
                     Allocated RAM sets the maximum Java heap size for Minecraft. Too little causes lag spikes; too much
                     starves Windows and background apps.
@@ -937,7 +955,7 @@ export function SetupWizard({
 
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" disabled={memSaving} onClick={() => updateState({ currentStep: 4 })}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <button
                   type="button"
@@ -945,7 +963,7 @@ export function SetupWizard({
                   disabled={Boolean(memoryInputError) || memSaving}
                   onClick={() => void saveMemoryAndNext()}
                 >
-                  {memSaving ? "Saving..." : "Save & Continue"}
+                  {memSaving ? t("common.saving") : t("setup.saveContinue")}
                 </button>
               </footer>
             </>
@@ -955,8 +973,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 6 of 7</span>
-                  <h2>Prepare Game Files</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 6, total: 7 })}</span>
+                  <h2>{t("setup.prepStepTitle")}</h2>
                   <p>
                     Check prerequisites and download the Minecraft {targetVersion} ({targetLoader}) runtime and Maple
                     Client files before finishing setup.
@@ -1103,7 +1121,7 @@ export function SetupWizard({
 
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" disabled={preparing} onClick={() => updateState({ currentStep: 5 })}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <div className="maple-setup-footer-group">
                   {preparing ? (
@@ -1113,7 +1131,7 @@ export function SetupWizard({
                       disabled={prepCancelling}
                       onClick={() => void cancelPreparation()}
                     >
-                      {prepCancelling ? "Cancelling..." : "Cancel"}
+                      {prepCancelling ? "Cancelling..." : t("common.cancel")}
                     </button>
                   ) : (
                     <>
@@ -1127,7 +1145,7 @@ export function SetupWizard({
                           ? "Retry Preparation"
                           : filesReadyForPrep
                             ? "Re-verify Files"
-                            : "Prepare Game Files"}
+                            : t("setup.prepStepTitle")}
                       </button>
                       <button
                         type="button"
@@ -1135,7 +1153,7 @@ export function SetupWizard({
                         disabled={!filesReadyForPrep || !javaReadyForPrep || !dirValidForPrep || checkingPrep}
                         onClick={() => markStepDoneAndGo(6, 7)}
                       >
-                        Continue
+                        {t("setup.continueBtn")}
                       </button>
                     </>
                   )}
@@ -1148,8 +1166,8 @@ export function SetupWizard({
             <>
               <div className="maple-setup-body">
                 <div className="maple-setup-header">
-                  <span className="maple-setup-kicker">Step 7 of 7</span>
-                  <h2>You&apos;re Ready to Play</h2>
+                  <span className="maple-setup-kicker">{t("setup.stepOf", { current: 7, total: 7 })}</span>
+                  <h2>{t("setup.readyStepTitle")}</h2>
                   <p>
                     Review your configuration and confirm who you are playing as before entering Maple Client.
                   </p>
@@ -1225,14 +1243,14 @@ export function SetupWizard({
 
               <footer className="maple-setup-footer">
                 <button type="button" className="ghost" onClick={() => updateState({ currentStep: 6 })}>
-                  Back
+                  {t("common.back")}
                 </button>
                 <div className="maple-setup-footer-group">
                   <button type="button" className="secondary" onClick={() => finishWizard("settings")}>
-                    Open Settings
+                    {t("setup.openSettings")}
                   </button>
                   <button type="button" className="primary" onClick={() => finishWizard("home")}>
-                    Launch Maple Client
+                    {t("setup.launchClient")}
                   </button>
                 </div>
               </footer>

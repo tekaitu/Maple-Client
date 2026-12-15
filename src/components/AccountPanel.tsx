@@ -6,6 +6,7 @@ import { SkinHead } from "./SkinHead";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { RefreshArrowIcon } from "./Icons";
 import { Banner, Card, Skeleton } from "./ui";
+import { useTranslation } from "../i18n";
 
 /**
  * The account card used by the account menu (and the Accounts page). Every
@@ -52,13 +53,14 @@ export function AccountPanel({
   /** In the side panel only who is signed in and what can be done is shown; the UUID and details stay on the Accounts page. */
   compact?: boolean;
 }) {
+  const { t } = useTranslation();
   const { state } = account;
   const profile = state.phase === "signedIn" ? state.profile : null;
   const appearance = usePlayerAppearance(profile?.id ?? null);
 
   return (
-    <Card title={title} icon={<BrandIcon name="microsoft" size={18} />} className="account-card">
-      {state.phase === "checking" && <Skeleton label="Checking account" lines={2} />}
+    <Card title={title === "Account" ? t("header.account") : title} icon={<BrandIcon name="microsoft" size={18} />} className="account-card">
+      {state.phase === "checking" && <Skeleton label={t("play.checkingAccount")} lines={2} />}
 
       {state.phase === "notConfigured" && (
         <>
@@ -88,14 +90,14 @@ export function AccountPanel({
           <button
             type="button"
             className="btn btn-signin btn-block"
-            aria-label="Sign in with Microsoft"
+            aria-label={t("accountDrawer.signInWithMicrosoft")}
             onClick={() => account.signIn()}
           >
             <span className="signin-icons" aria-hidden="true">
               <BrandIcon name="microsoft" size={22} />
             </span>
             <span className="signin-text">
-              <strong>Sign in with Microsoft</strong>
+              <strong>{t("accountDrawer.signInWithMicrosoft")}</strong>
               <small>Minecraft: Java Edition</small>
             </span>
           </button>
@@ -115,13 +117,13 @@ export function AccountPanel({
               <p className="account-name">{state.profile.name}</p>
               <span className="account-status-line">
                 <span className="dot dot-live" aria-hidden="true" />
-                Microsoft connected
+                {t("accounts.microsoftConnected")}
               </span>
             </div>
           </div>
           {!compact && <dl className="account-details">
             <div>
-              <dt>Player name</dt>
+              <dt>{t("play.playerName")}</dt>
               <dd>{state.profile.name}</dd>
             </div>
             <div>
@@ -141,7 +143,7 @@ export function AccountPanel({
               Add another account
             </Button>
             <Button size="sm" variant="ghost" onClick={() => account.signOut()}>
-              Sign out
+              {t("accountDrawer.removeAccount")}
             </Button>
           </div>
         </>
@@ -150,10 +152,10 @@ export function AccountPanel({
       {state.phase === "error" && (
         <Banner
           tone="bad"
-          title="Sign-in problem"
+          title={t("accounts.signInProblem")}
           actions={
             <button type="button" className="btn" onClick={() => account.signIn()}>
-              Try again
+              {t("common.tryAgain")}
             </button>
           }
         >
@@ -162,7 +164,7 @@ export function AccountPanel({
       )}
       {onManage && state.phase !== "checking" && (
         <button type="button" className="btn btn-quiet btn-block" onClick={onManage}>
-          Manage accounts
+          {t("accountDrawer.manageAccounts")}
         </button>
       )}
     </Card>

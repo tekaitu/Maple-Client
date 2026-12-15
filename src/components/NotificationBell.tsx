@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   clearNotifications,
+  countByImportance,
   markAllRead,
   markNotificationRead,
   useNotifications,
@@ -15,21 +16,34 @@ import {
   nextFloatingLayerId,
   subscribeFloatingLayer,
 } from "../core/floating";
+import { useTranslation } from "../i18n";
 
-/** The bell in the top bar: an unread indicator and actionable notifications with direct navigation. */
+type NotificationFilter = "all" | "important" | "routine";
+
+/** The bell in the top bar: separates important vs routine notifications and navigates directly on click. */
 export function NotificationBell({
   onSelectTarget,
 }: {
   onSelectTarget?: (target: NotificationTarget) => void;
 }) {
+  const { t, isRtl, dir } = useTranslation();
   const layerId = useMemo(() => nextFloatingLayerId("bell"), []);
   const items = useNotifications();
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
+  const [filter, setFilter] = useState<NotificationFilter>("all");
+  const [place, setPlace] = useState<{ top: number; left?: number; right?: number; maxHeight: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const unread = items.filter((i) => !i.read).length;
+
+  const counts = useMemo(() => countByImportance(items), [items]);
+  const unread = counts.unreadImportant + counts.unreadRoutine;
+
+  const filteredItems = useMemo(() => {
+    if (filter === "important") return items.filter((i) => i.importance === "important");
+    if (filter === "routine") return items.filter((i) => i.importance === "routine");
+    return items;
+  }, [items, filter]);
 
   useEffect(() => {
     if (!open) return;
@@ -41,10 +55,15 @@ export function NotificationBell({
       const rect = buttonRef.current?.getBoundingClientRect();
       if (!rect) return;
       const margin = 12;
-      const top = Math.min(Math.max(margin, rect.bottom + 10), Math.max(margin, window.innerHeight - 220));
-      const right = Math.max(margin, window.innerWidth - rect.right);
-      const maxHeight = Math.max(180, Math.min(440, window.innerHeight - top - margin));
-      setPlace({ top, right, maxHeight });
+      const top = Math.min(Math.max(margin, rect.bottom + 10), Math.max(margin, window.innerHeight - 240));
+      const maxHeight = Math.max(200, Math.min(460, window.innerHeight - top - margin));
+      if (isRtl) {
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - 360 - margin));
+        setPlace({ top, left, maxHeight });
+      } else {
+        const right = Math.max(margin, window.innerWidth - rect.right);
+        setPlace({ top, right, maxHeight });
+      }
     };
     measure();
 
@@ -71,7 +90,7 @@ export function NotificationBell({
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey, true);
     };
-  }, [open, layerId]);
+  }, [open, layerId, isRtl]);
 
   const handleActivate = (n: AppNotification) => {
     markNotificationRead(n.id);
@@ -87,10 +106,10 @@ export function NotificationBell({
         ref={buttonRef}
         type="button"
         className={`icon-button notification ${open ? "active" : ""}`.trim()}
-        aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
+        aria-label={unread > 0 ? t("notifications.bellNewLabel", { count: unread }) : t("notifications.bellLabel")}
         aria-expanded={open}
         aria-haspopup="dialog"
-        data-tip="Notifications"
+        data-tip={t("notifications.title")}
         onClick={() => setOpen((o) => !o)}
       >
         <FrontIcon name="bell" size={18} />
@@ -101,42 +120,86 @@ export function NotificationBell({
           <div
             ref={panelRef}
             className="bell-panel"
+            dir={dir}
             role="dialog"
-            aria-label="Notifications"
+            aria-label={t("notifications.title")}
             style={
               place
                 ? {
                     position: "fixed",
                     top: place.top,
+                    left: place.left,
                     right: place.right,
                     maxHeight: place.maxHeight,
                   }
-                : { position: "fixed", top: 76, right: 24 }
+                : isRtl
+                  ? { position: "fixed", top: 76, left: 24 }
+                  : { position: "fixed", top: 76, right: 24 }
             }
           >
             <div className="bell-head">
               <strong>
-                Notifications
+                {t("notifications.title")}
                 {unread > 0 ? ` (${unread})` : ""}
               </strong>
               <div className="bell-head-actions">
                 {unread > 0 && (
                   <button type="button" className="link-inline" onClick={markAllRead}>
-                    Mark read
+                    {t("notifications.markRead")}
                   </button>
                 )}
                 {items.length > 0 && (
                   <button type="button" className="link-inline" onClick={clearNotifications}>
-                    Clear all
+                    {t("notifications.clearAll")}
                   </button>
                 )}
               </div>
             </div>
-            {items.length === 0 ? (
-              <p className="bell-empty">You&apos;re all caught up.</p>
+
+            <div className="bell-tabs" role="tablist" aria-label={t("notifications.title")}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "all"}
+                className={`bell-tab ${filter === "all" ? "is-active" : ""}`.trim()}
+                onClick={() => setFilter("all")}
+              >
+                <span>{t("notifications.tabAll")}</span>
+                <small className="mono">{counts.all}</small>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "important"}
+                className={`bell-tab ${filter === "important" ? "is-active" : ""}`.trim()}
+                onClick={() => setFilter("important")}
+              >
+                <span>{t("notifications.tabImportant")}</span>
+                <small className="mono">{counts.important}</small>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filter === "routine"}
+                className={`bell-tab ${filter === "routine" ? "is-active" : ""}`.trim()}
+                onClick={() => setFilter("routine")}
+              >
+                <span>{t("notifications.tabRoutine")}</span>
+                <small className="mono">{counts.routine}</small>
+              </button>
+            </div>
+
+            {filteredItems.length === 0 ? (
+              <p className="bell-empty">
+                {filter === "important"
+                  ? t("notifications.emptyImportant")
+                  : filter === "routine"
+                    ? t("notifications.emptyRoutine")
+                    : t("notifications.emptyAll")}
+              </p>
             ) : (
               <ul className="bell-list">
-                {items.map((n) => (
+                {filteredItems.map((n) => (
                   <li key={n.id} className={`bell-item bell-${n.tone} ${n.read ? "is-read" : "is-unread"}`.trim()}>
                     <button
                       type="button"
@@ -145,11 +208,18 @@ export function NotificationBell({
                     >
                       <span className="bell-tone" aria-hidden="true" />
                       <div className="bell-item-copy">
-                        <p className="bell-title">{n.title}</p>
+                        <div className="row" style={{ gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                          <p className="bell-title" style={{ margin: 0 }}>{n.title}</p>
+                          <span className={`bell-importance-chip is-${n.importance}`}>
+                            {n.importance === "important"
+                              ? t("notifications.importantBadge")
+                              : t("notifications.routineBadge")}
+                          </span>
+                        </div>
                         {n.body && <p className="bell-body">{n.body}</p>}
                         <p className="bell-time">{formatAgo(n.at)}</p>
                       </div>
-                      {!n.read && <span className="bell-item-unread" aria-label="Unread" />}
+                      {!n.read && <span className="bell-item-unread" aria-label={t("notifications.unreadLabel")} />}
                     </button>
                   </li>
                 ))}

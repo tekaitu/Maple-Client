@@ -369,6 +369,16 @@ pub struct FriendsListResponse {
     pub friends: Vec<SocialFriend>,
     #[serde(default)]
     pub count: usize,
+    #[serde(alias = "max_friends", default)]
+    pub limit: Option<usize>,
+    #[serde(alias = "maxFriends", default)]
+    pub max_friends: Option<usize>,
+    #[serde(default)]
+    pub remaining: Option<usize>,
+    #[serde(alias = "is_unlimited", default)]
+    pub is_unlimited: Option<bool>,
+    #[serde(alias = "maple_plus_active", default)]
+    pub maple_plus_active: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -797,6 +807,11 @@ pub fn format_maple_api_error(err: MapleApiError) -> String {
             if !err.message.contains(&secs.to_string()) {
                 return format!("{} Wait {secs}s before trying again.", err.message);
             }
+        }
+    }
+    if let Some(code) = err.code.as_deref() {
+        if code.to_ascii_uppercase().contains("FRIEND_LIMIT") && !err.message.contains(code) {
+            return format!("{} [{}]", err.message, code);
         }
     }
     err.message

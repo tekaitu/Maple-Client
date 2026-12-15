@@ -9,12 +9,10 @@ import {
   nextFloatingLayerId,
   subscribeFloatingLayer,
 } from "../core/floating";
+import { useTranslation } from "../i18n";
 
 /**
- * The account panel, on the side of the window. The header chip opens it, and
- * it offers the two ways to play: an offline ("cracked") username, or the
- * Microsoft account that owns Minecraft. A portal keeps the fixed panel above
- * every page and out of the scrolling content.
+ * The account panel, on the side of the window.
  */
 export function AccountDrawer({
   open,
@@ -25,16 +23,15 @@ export function AccountDrawer({
   open: boolean;
   account: Account;
   onClose: () => void;
-  /** Goes to the full Accounts page. */
   onManage: () => void;
 }) {
+  const { t, dir } = useTranslation();
   const layerId = useMemo(() => nextFloatingLayerId("acct"), []);
 
   useEffect(() => {
     if (!open) return;
     announceFloatingLayer(layerId);
     const unsub = subscribeFloatingLayer((opened) => {
-      // Only dismiss if another drawer/bell opens (do not close when a context menu or select inside drawer opens)
       if (opened !== layerId && (opened.startsWith("bell:") || opened.startsWith("vp:"))) {
         onClose();
       }
@@ -56,20 +53,20 @@ export function AccountDrawer({
   if (!open) return null;
 
   return createPortal(
-    <div className="acct-layer">
+    <div className="acct-layer" dir={dir}>
       <div className="acct-scrim" role="presentation" onClick={onClose} />
       <aside className="acct-drawer" role="dialog" aria-modal="true" aria-labelledby="acct-title">
         <header className="acct-head">
           <div>
-            <p className="eyebrow">Play as</p>
-            <h2 id="acct-title">Account</h2>
+            <p className="eyebrow">{t("accountDrawer.eyebrow")}</p>
+            <h2 id="acct-title">{t("accountDrawer.title")}</h2>
           </div>
-          <button type="button" className="icon-btn" aria-label="Close account panel" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label={t("accountDrawer.closeAria")} onClick={onClose}>
             <CloseIcon />
           </button>
         </header>
         <div className="acct-body">
-          <AccountPanel account={account} title="Minecraft Account" compact onManage={onManage} />
+          <AccountPanel account={account} title={t("accountDrawer.minecraftAccountTitle")} compact onManage={onManage} />
           <OfflineAccount />
         </div>
       </aside>

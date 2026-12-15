@@ -37,6 +37,8 @@ export interface JavaDetectionRaw {
 
 export type PerfPackChoice = "unset" | "accepted" | "declined";
 
+export type AppLanguage = "en" | "es" | "ar" | "pt" | "fr";
+
 export interface Settings {
   version: number;
   javaPath: string | null;
@@ -52,6 +54,8 @@ export interface Settings {
   msClientId: string | null;
   /** First-launch performance modpack prompt preference (defaults to "unset" when omitted). */
   performancePackChoice?: PerfPackChoice;
+  /** Persisted launcher UI language (`en`, `es`, `ar`, `pt`, `fr`). */
+  language?: AppLanguage;
 }
 
 export type LoadStatus = "loaded" | "createdDefaults" | "recoveredFromCorruption";
@@ -464,6 +468,12 @@ export interface PlaytimeStats {
   activeInstances: number;
   playedInstances: number;
   archivedMs: number;
+  /** Crash-recovered unrecorded milliseconds detected on startup/query, if any. */
+  recoveredCrashMs?: number;
+  /** Number of unique completed sessions tracked locally with session-ID deduplication. */
+  trackedSessions?: number;
+  /** Verified Microsoft/Minecraft UUID this local playtime summary is scoped to when known. */
+  scopedMinecraftUuid?: string | null;
 }
 
 /** What a delete would remove, so the confirmation can say it honestly. */
@@ -714,6 +724,7 @@ export interface MapleShardTransaction {
 export interface MapleSyncedSettings {
   reduceMotion: boolean | null;
   performancePackChoice: string | null;
+  language?: AppLanguage | string | null;
   updatedAt: string | null;
 }
 
@@ -1060,6 +1071,12 @@ export interface SocialReport {
 export interface FriendsListResponse {
   friends: SocialFriend[];
   count: number;
+  /** Authoritative limit returned by Maple Website when provided (typically 100 for free accounts, null/omitted when unlimited). */
+  limit?: number | null;
+  maxFriends?: number | null;
+  remaining?: number | null;
+  isUnlimited?: boolean | null;
+  maplePlusActive?: boolean | null;
 }
 
 export interface FriendRequestsResponse {

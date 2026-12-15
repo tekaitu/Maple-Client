@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { LICENSE_SECTIONS, LICENSE_TITLE } from "../content/license";
+import { LICENSE_SECTIONS } from "../content/license";
+import { useTranslation } from "../i18n";
 
 /**
  * The license. In "gate" mode it must be accepted before the launcher is used;
@@ -16,14 +17,15 @@ export function LicenseDialog({
   onDecline?: () => void;
   onClose?: () => void;
 }) {
+  const { t, dir } = useTranslation();
   const [agreed, setAgreed] = useState(false);
   return (
-    <div className="modal-backdrop">
+    <div className="modal-backdrop" dir={dir}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="license-title">
         <h2 id="license-title" className="modal-title">
-          {LICENSE_TITLE}
+          {t("dialogs.licenseTitle")}
         </h2>
-        <div className="license-text" tabIndex={0} aria-label="License text">
+        <div className="license-text" tabIndex={0} aria-label={t("dialogs.licenseTextAria")}>
           {LICENSE_SECTIONS.map((s, i) => (
             <section key={s.title}>
               <h3>
@@ -37,21 +39,21 @@ export function LicenseDialog({
           <>
             <label className="check">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>I have read the license, and I own Minecraft: Java Edition.</span>
+              <span>{t("dialogs.licenseAgreeCheck")}</span>
             </label>
             <div className="row">
               <button type="button" className="btn btn-primary btn-pill btn-glow" disabled={!agreed} onClick={onAccept}>
-                Accept and continue
+                {t("dialogs.licenseAcceptGate")}
               </button>
               <button type="button" className="btn btn-pill btn-quiet" onClick={onDecline}>
-                Decline and quit
+                {t("dialogs.licenseDeclineGate")}
               </button>
             </div>
           </>
         ) : (
           <div className="row">
             <button type="button" className="btn btn-pill" onClick={onClose}>
-              Close
+              {t("common.close")}
             </button>
           </div>
         )}

@@ -66,6 +66,7 @@ const DEFAULT_SETTINGS: Settings = {
   jvmArgs: "",
   reduceMotion: false,
   msClientId: null,
+  language: "en",
 };
 
 const DEFAULT_INSTANCES: InstanceView[] = [

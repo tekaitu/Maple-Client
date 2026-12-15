@@ -11,6 +11,7 @@ import { Button } from "../components/Button";
 import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
+import { useTranslation } from "../i18n";
 
 function statusLine(state: ServerStatusState, address: string) {
   if (state.phase === "loading" || state.phase === "unavailable" || !state.status) {
@@ -62,6 +63,7 @@ function PartnerCard({
   onCopy: () => void;
   copied: boolean;
 }) {
+  const { t } = useTranslation();
   const { state, refresh } = useServerStatus(server.address);
   const line = statusLine(state, server.address);
 
@@ -116,7 +118,7 @@ function PartnerCard({
             onClick={onJoin}
             icon={<ServerIcon />}
           >
-            Join server
+            {t("servers.joinServer")}
           </Button>
           <button type="button" className="sv-address" onClick={onCopy} title="Copy the server address">
             <CopyIcon />
@@ -141,6 +143,7 @@ export function ServersPage({
   onNavigate: (page: PageId) => void;
   onOpenAccount: () => void;
 }) {
+  const { t } = useTranslation();
   const playAs = usePlayAs();
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState<{ tone: "good" | "warn"; text: string } | null>(null);
@@ -216,9 +219,9 @@ export function ServersPage({
     <div className="page servers-page">
       <header className="page-head page-head-row sv-head">
         <div>
-          <p className="eyebrow">Community</p>
-          <h1>Servers</h1>
-          <p>Browse partnered servers published by Maple with live player counts.</p>
+          <p className="eyebrow">{t("servers.eyebrowCommunity")}</p>
+          <h1>{t("servers.title")}</h1>
+          <p>{t("servers.subtitle")}</p>
         </div>
         {all.length > 0 && (
           <div className="sv-tools">
@@ -226,8 +229,8 @@ export function ServersPage({
               <SearchIcon />
               <input
                 type="search"
-                aria-label="Search servers"
-                placeholder="Search servers…"
+                aria-label={t("servers.searchPlaceholder")}
+                placeholder={t("servers.searchPlaceholder")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -245,7 +248,7 @@ export function ServersPage({
       <section className="sv-section" aria-labelledby="partnered-title">
         <header className="sv-section-head">
           <h2 id="partnered-title">
-            <ServerIcon /> Partnered servers
+            <ServerIcon /> {t("servers.partneredHeading")}
           </h2>
           {all.length > 0 && (
             <span className="muted small">
@@ -257,7 +260,7 @@ export function ServersPage({
         {all.length === 0 ? (
           <div className="sv-empty">
             <ServerIcon />
-            <h3>No partnered servers yet</h3>
+            <h3>{t("servers.emptyTitle")}</h3>
             <p className="muted small">
               Partnered servers will appear here once the Maple backend feed is connected. Your latest played servers are
               available directly from the main menu.

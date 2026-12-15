@@ -1,0 +1,20 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.cirrus.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "PlayerTabOverlayMixin",
+    "EntityRendererMixin",
+    "AvatarRendererMixin",
+    "GameRendererMixin",
+    "ScreenEffectRendererMixin",
+    "GuiMixin",
+    "HumanoidArmorLayerMixin",
+    "EquipmentLayerRendererMixin",
+    "EntityHitboxDebugRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

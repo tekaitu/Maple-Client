@@ -1,0 +1,97 @@
+package dev.cirrus.core.hud;
+
+import dev.cirrus.core.config.CirrusConfig;
+import dev.cirrus.core.module.ModCategory;
+import dev.cirrus.core.module.ModContext;
+import dev.cirrus.core.module.ModStatus;
+import dev.cirrus.core.render.Canvas;
+import dev.cirrus.core.render.Icons;
+import dev.cirrus.core.settings.Setting;
+import dev.cirrus.core.social.FriendEntry;
+import dev.cirrus.core.social.SocialData;
+import dev.cirrus.core.text.TextStyle;
+import dev.cirrus.core.theme.CirrusTheme;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * The friends list as a HUD widget. ON HOLD: the drawing and the options are built, but friends come from the Maple platform, which is
+ * not online yet, so the module cannot be switched on, is not placed on the HUD and shows no friends (see {@link SocialData}).
+ * To release it: return AVAILABLE from {@link #status()}, register it with the HUD, and install a {@code SocialData.Friends} source.
+ */
+public final class FriendsListMod extends HudMod {
+    private static final int ROW = 11, PAD = 5, MIN_WIDTH = 96;
+    private static final List<Setting> OWN = Collections.unmodifiableList(Arrays.asList(
+        Setting.slider("maxrows", "Friends shown", "How many friends fit on the list before it stops.", 5, 3, 10, 1, "").group("List"),
+        Setting.toggle("offline", "Show offline friends", "Also list friends who are not online, below the ones who are.", false).group("List"),
+        Setting.toggle("dots", "Status dots", "A coloured dot before each name: online, in a game, away.", true).group("List")));
+
+    public String id() { return "friends"; }
+    public String name() { return "Friends List"; }
+    public String description() { return "Shows which of your friends are online, right on your screen."; }
+    public ModCategory category() { return ModCategory.SOCIAL; }
+    @Override public int icon() { return Icons.MULTIPLAYER; }
+    @Override public ModStatus status() { return ModStatus.ON_HOLD; }
+    @Override public String note() { return "The HUD is built and waiting for the Maple platform. Friends and chat live there, so this stays off for now."; }
+    @Override protected List<Setting> featureSettings() { return OWN; }
+    @Override protected List<Setting> appearance() { return SIMPLE; }
+    @Override public int defaultX() { return 8; }
+    @Override public int defaultY(int screenHeight) { return 72; }
+
+    /** The rows the widget draws now: online friends first, offline ones only when asked, at most "Friends shown". */
+    List<FriendEntry> rows(CirrusConfig c) {
+        List<FriendEntry> online = new ArrayList<FriendEntry>(), offline = new ArrayList<FriendEntry>();
+        for (FriendEntry f : SocialData.friends()) (f.online() ? online : offline).add(f);
+        if (on(c, "offline")) online.addAll(offline);
+        int max = num(c, "maxrows");
+        return online.size() > max ? new ArrayList<FriendEntry>(online.subList(0, max)) : online;
+    }
+
+    static int dotColor(FriendEntry.Presence p) {
+        switch (p) {
+            case ONLINE: return 0xFF5BE37D;
+            case IN_GAME: return 0xFF5CB8FF;
+            case AWAY: return 0xFFFFC85C;
+            default: return 0xFF6E7480;
+        }
+    }
+
+    private int countOnline() { int n = 0; for (FriendEntry f : SocialData.friends()) if (f.online()) n++; return n; }
+
+    @Override protected int baseWidth(ModContext m) {
+        int w = m.text().width("Friends - " + countOnline() + " online", TextStyle.BODY);
+        for (FriendEntry f : rows(m.config())) w = Math.max(w, m.text().width(f.name(), TextStyle.BODY) + 14);
+        return Math.max(MIN_WIDTH, w + PAD * 2);
+    }
+
+    @Override protected int baseHeight(ModContext m) { return PAD * 2 + ROW + 3 + Math.max(1, rows(m.config()).size()) * ROW; }
+
+    @Override protected void draw(Canvas canvas, int x, int y, float tick, ModContext m) {
+        CirrusConfig c = m.config();
+        CirrusTheme t = CirrusTheme.current(c);
+        int w = baseWidth(m), h = baseHeight(m);
+        surface(canvas, x, y, w, h, 6, c, t);
+        boolean shadow = shadowOn(c);
+        int cy = y + PAD;
+        canvas.text("Friends", TextStyle.BODY, x + PAD, cy, t.accent, shadow);
+        String count = countOnline() + " online";
+        canvas.text(count, TextStyle.SMALL, x + w - PAD - m.text().width(count, TextStyle.SMALL), cy + 1, 0xFFB8B8B8, shadow);
+        cy += ROW + 3;
+        List<FriendEntry> rows = rows(c);
+        if (rows.isEmpty()) { canvas.text("No friends online", TextStyle.SMALL, x + PAD, cy + 1, 0xFF8C8C8C, shadow); return; }
+        boolean dots = on(c, "dots");
+        for (FriendEntry f : rows) {
+            int tx = x + PAD;
+            if (dots) {
+                int dc = dotColor(f.presence());
+                canvas.fill(tx + 1, cy + 3, tx + 6, cy + 8, dc);
+                tx += 10;
+            }
+            canvas.text(f.name(), TextStyle.BODY, tx, cy, f.online() ? textColor(c) : 0xFF8C8C8C, shadow);
+            cy += ROW;
+        }
+    }
+}

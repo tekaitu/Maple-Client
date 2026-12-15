@@ -20,6 +20,7 @@ import { usePlayerAppearance } from "../hooks/useAppearance";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
 import type { PageId } from "../components/Navigation";
+import { useTranslation } from "../i18n";
 
 const APPLIED_KEY = "cirrus.appliedSkin";
 const PREVIOUS_KEY = "cirrus.previousSkin";
@@ -70,6 +71,7 @@ function sourceLabel(source: string): string {
  * uploaded themselves.
  */
 export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (page: PageId) => void }) {
+  const { t } = useTranslation();
   const [skins, setSkins] = useState<SkinEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -344,8 +346,8 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
   return (
     <div className="page studio-page">
       <header className="page-head">
-        <p className="eyebrow">Skins &amp; capes</p>
-        <h1>Skins</h1>
+        <p className="eyebrow">{t("skins.eyebrow")}</p>
+        <h1>{t("skins.title")}</h1>
         <p className="muted">
           {player
             ? `${player.name}'s Minecraft character, read from the account Maple is signed in with.`
@@ -600,9 +602,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             ) : null}
           </section>
 
-          <section className="studio-panel" aria-label="Capes">
+          <section className="studio-panel" aria-label={t("skins.capesHeading")}>
             <div className="studio-panel-head">
-              <h2>Capes</h2>
+              <h2>{t("skins.capesHeading")}</h2>
               {player && (
                 <Badge tone={ownedCapes.length ? "good" : "info"}>
                   {ownedCapes.length ? `${ownedCapes.length} owned` : "None"}
@@ -679,9 +681,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             </p>
           </section>
 
-          <section className="studio-panel" aria-label="Change skin">
+          <section className="studio-panel" aria-label={t("skins.changeSkinHeading")}>
             <div className="studio-panel-head">
-              <h2>Change skin</h2>
+              <h2>{t("skins.changeSkinHeading")}</h2>
             </div>
             <p className="muted small">
               Upload a 64 × 64 PNG or copy a skin from a username or link. Pick it in the library, then apply it to your
@@ -781,9 +783,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             )}
           </section>
 
-          <section className="studio-panel" aria-label="Skin library">
+          <section className="studio-panel" aria-label={t("skins.libraryHeading")}>
             <div className="studio-panel-head">
-              <h2>Library</h2>
+              <h2>{t("skins.libraryHeading")}</h2>
               {skins && skins.length > 0 && <span className="muted small mono">{skins.length}</span>}
             </div>
 
@@ -791,7 +793,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             {skins && skins.length === 0 && (
               <div className="empty">
                 <ShirtIcon />
-                <h2>No skins yet</h2>
+                <h2>{t("skins.noSkinsTitle")}</h2>
                 <p className="muted small">
                   Upload a PNG, add a username, or save your current skin{player ? " above." : " after signing in."}
                 </p>
@@ -863,9 +865,9 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             )}
           </section>
 
-          <section className="studio-panel" aria-label="Maple cosmetics">
+          <section className="studio-panel" aria-label={t("skins.cosmeticsHeading")}>
             <div className="studio-panel-head">
-              <h2>Maple Cosmetics</h2>
+              <h2>{t("skins.cosmeticsHeading")}</h2>
               <div className="row">
                 {data.maple?.snapshot?.signedIn && (
                   <>

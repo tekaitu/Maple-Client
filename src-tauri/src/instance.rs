@@ -17,6 +17,8 @@ use std::path::{Component, Path, PathBuf};
 
 const STORE_FILE: &str = "unlimited-instances.json";
 const PLAYTIME_FILE: &str = "unlimited-playtime.json";
+const ACTIVE_SESSION_FILE: &str = "playtime-active-session.json";
+const MAX_RECORDED_SESSION_IDS: usize = 512;
 pub const MAX_INSTANCES: usize = 99;
 pub const MIN_MEMORY_MB: u32 = 512;
 pub const MAX_MEMORY_MB: u32 = 65536;
@@ -109,7 +111,17 @@ pub struct InstanceView {
     pub optifine: Option<String>,
 }
 
-/// Persisted playtime from deleted or unlinked sessions so overall hours never drop.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+struct PlaytimeUuidTotal {
+    #[serde(default)]
+    total_ms: u64,
+    #[serde(default)]
+    total_sessions: u64,
+}
+
+/// Persisted playtime from deleted or unlinked sessions so overall hours never drop,
+/// plus unique session IDs to prevent delayed/offline double counting.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 struct PlaytimeArchive {
@@ -117,6 +129,25 @@ struct PlaytimeArchive {
     archived_ms: u64,
     #[serde(default)]
     archived_sessions: u64,
+    #[serde(default)]
+    last_recovered_crash_ms: u64,
+    #[serde(default)]
+    recorded_session_ids: Vec<String>,
+    #[serde(default)]
+    by_minecraft_uuid: std::collections::HashMap<String, PlaytimeUuidTotal>,
+}
+
+/// Crash-safe in-flight session journal updated periodically while Minecraft runs.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveSessionJournal {
+    pub session_id: String,
+    #[serde(default)]
+    pub instance_id: Option<String>,
+    #[serde(default)]
+    pub minecraft_uuid: Option<String>,
+    pub started_at_ms: u64,
+    pub last_heartbeat_ms: u64,
 }
 
 /// Overall playtime summed across every active and archived instance.
@@ -128,6 +159,9 @@ pub struct PlaytimeStats {
     pub active_instances: usize,
     pub played_instances: usize,
     pub archived_ms: u64,
+    pub recovered_crash_ms: u64,
+    pub tracked_sessions: usize,
+    pub scoped_minecraft_uuid: Option<String>,
 }
 
 /// A mod or world the person would lose if the folder were deleted.
@@ -146,6 +180,10 @@ pub fn store_path(root: &Path) -> PathBuf {
 
 pub fn playtime_path(root: &Path) -> PathBuf {
     root.join(PLAYTIME_FILE)
+}
+
+pub fn active_session_path(root: &Path) -> PathBuf {
+    root.join(ACTIVE_SESSION_FILE)
 }
 
 /// Instance ids are folder names, so they are checked instead of trusted.
@@ -362,27 +400,138 @@ pub fn touch(root: &Path, id: &str, at: u64) {
 
 /// Add finished session duration to the instance (or the archive if it was removed).
 pub fn record_playtime(root: &Path, id: Option<&str>, elapsed_ms: u64) {
-    if elapsed_ms == 0 {
-        return;
+    record_playtime_session(root, None, id, None, elapsed_ms);
+}
+
+/// Writes or updates the crash-recovery active session journal.
+pub fn write_active_session_journal(root: &Path, journal: &ActiveSessionJournal) {
+    if let Ok(text) = serde_json::to_string_pretty(journal) {
+        let _ = write_atomic(&active_session_path(root), &text);
     }
+}
+
+pub fn heartbeat_active_session_journal(root: &Path, session_id: &str, now_ms: u64) {
+    let path = active_session_path(root);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(mut journal) = serde_json::from_str::<ActiveSessionJournal>(&text) else {
+        return;
+    };
+    if journal.session_id == session_id && now_ms >= journal.last_heartbeat_ms {
+        journal.last_heartbeat_ms = now_ms;
+        write_active_session_journal(root, &journal);
+    }
+}
+
+pub fn clear_active_session_journal(root: &Path, session_id: Option<&str>) {
+    let path = active_session_path(root);
+    if let Some(expected_id) = session_id {
+        if let Ok(text) = fs::read_to_string(&path) {
+            if let Ok(journal) = serde_json::from_str::<ActiveSessionJournal>(&text) {
+                if journal.session_id != expected_id {
+                    return;
+                }
+            }
+        }
+    }
+    let _ = fs::remove_file(path);
+}
+
+/// Recovers any unrecorded duration left by a crashed/killed launcher or system shutdown.
+/// Removes the journal immediately so recovery is strictly idempotent and never double-counted.
+pub fn recover_crashed_session_playtime(root: &Path) -> u64 {
+    let path = active_session_path(root);
+    let Ok(text) = fs::read_to_string(&path) else {
+        return 0;
+    };
+    let parsed = serde_json::from_str::<ActiveSessionJournal>(&text).ok();
+    let _ = fs::remove_file(&path);
+    let Some(journal) = parsed else {
+        return 0;
+    };
+    let elapsed_ms = journal.last_heartbeat_ms.saturating_sub(journal.started_at_ms);
+    if elapsed_ms == 0 {
+        return 0;
+    }
+    let recorded = record_playtime_session(
+        root,
+        Some(&journal.session_id),
+        journal.instance_id.as_deref(),
+        journal.minecraft_uuid.as_deref(),
+        elapsed_ms,
+    );
+    if recorded {
+        let mut archive = load_archive(root);
+        archive.last_recovered_crash_ms = elapsed_ms;
+        save_archive(root, &archive);
+        elapsed_ms
+    } else {
+        0
+    }
+}
+
+/// Records finished session duration with optional unique session ID deduplication and verified UUID attribution.
+/// Returns `true` if newly applied, `false` if zero or already recorded.
+pub fn record_playtime_session(
+    root: &Path,
+    session_id: Option<&str>,
+    id: Option<&str>,
+    minecraft_uuid: Option<&str>,
+    elapsed_ms: u64,
+) -> bool {
+    if elapsed_ms == 0 {
+        return false;
+    }
+    let clean_sid = session_id.map(str::trim).filter(|s| !s.is_empty());
+    let mut archive = load_archive(root);
+    if let Some(sid) = clean_sid {
+        if archive.recorded_session_ids.iter().any(|existing| existing == sid) {
+            return false;
+        }
+        archive.recorded_session_ids.push(sid.to_string());
+        if archive.recorded_session_ids.len() > MAX_RECORDED_SESSION_IDS {
+            let overflow = archive.recorded_session_ids.len() - MAX_RECORDED_SESSION_IDS;
+            archive.recorded_session_ids.drain(0..overflow);
+        }
+    }
+
+    if let Some(uuid) = minecraft_uuid.map(str::trim).filter(|u| !u.is_empty()) {
+        let entry = archive
+            .by_minecraft_uuid
+            .entry(uuid.to_ascii_lowercase())
+            .or_default();
+        entry.total_ms = entry.total_ms.saturating_add(elapsed_ms);
+        entry.total_sessions = entry.total_sessions.saturating_add(1);
+    }
+
+    let mut applied_to_instance = false;
     if let Some(inst_id) = id {
         let mut list = load(root);
         if let Some(cfg) = list.iter_mut().find(|c| c.id == inst_id) {
             cfg.play_time_ms = cfg.play_time_ms.saturating_add(elapsed_ms);
             let _ = save(root, &list);
-            return;
+            applied_to_instance = true;
         }
     }
-    let mut archive = load_archive(root);
-    archive.archived_ms = archive.archived_ms.saturating_add(elapsed_ms);
-    if id.is_none() {
-        archive.archived_sessions = archive.archived_sessions.saturating_add(1);
+    if !applied_to_instance {
+        archive.archived_ms = archive.archived_ms.saturating_add(elapsed_ms);
+        if id.is_none() {
+            archive.archived_sessions = archive.archived_sessions.saturating_add(1);
+        }
     }
     save_archive(root, &archive);
+    true
 }
 
 /// General playtime statistics across all current and archived instances.
+/// Pass an optional verified Minecraft UUID to report scoped identity attribution.
 pub fn playtime_stats(root: &Path) -> PlaytimeStats {
+    playtime_stats_for_uuid(root, None)
+}
+
+pub fn playtime_stats_for_uuid(root: &Path, verified_uuid: Option<&str>) -> PlaytimeStats {
+    let _ = recover_crashed_session_playtime(root);
     let views = list(root);
     let archive = load_archive(root);
     let active_ms = views.iter().fold(0u64, |acc, v| acc.saturating_add(v.play_time_ms));
@@ -391,12 +540,19 @@ pub fn playtime_stats(root: &Path) -> PlaytimeStats {
         .iter()
         .filter(|v| v.play_time_ms > 0 || v.launch_count > 0 || v.last_played > 0)
         .count();
+    let scoped_uuid = verified_uuid
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+        .map(|u| u.to_ascii_lowercase());
     PlaytimeStats {
         total_ms: active_ms.saturating_add(archive.archived_ms),
         total_sessions: active_sessions.saturating_add(archive.archived_sessions),
         active_instances: views.len(),
         played_instances,
         archived_ms: archive.archived_ms,
+        recovered_crash_ms: archive.last_recovered_crash_ms,
+        tracked_sessions: archive.recorded_session_ids.len(),
+        scoped_minecraft_uuid: scoped_uuid,
     }
 }
 
@@ -758,5 +914,40 @@ mod tests {
         assert_eq!(after_delete.total_sessions, 3);
         assert_eq!(after_delete.active_instances, 1);
         assert_eq!(after_delete.archived_ms, 90_000);
+    }
+
+    #[test]
+    fn crashed_session_recovers_once_and_deduplicates_sessions() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let inst = default_for(&info("1.21.11", Some("0.17.0")));
+        upsert(root, inst.clone()).unwrap();
+
+        let journal = ActiveSessionJournal {
+            session_id: "sess-crash-01".to_string(),
+            instance_id: Some(inst.id.clone()),
+            minecraft_uuid: Some("01234567-89ab-cdef-0123-456789abcdef".to_string()),
+            started_at_ms: 10_000,
+            last_heartbeat_ms: 70_000,
+        };
+        write_active_session_journal(root, &journal);
+
+        let recovered = recover_crashed_session_playtime(root);
+        assert_eq!(recovered, 60_000);
+        // Second recovery attempt must be a no-op.
+        assert_eq!(recover_crashed_session_playtime(root), 0);
+        // Duplicate session ID cannot double-count.
+        assert!(!record_playtime_session(
+            root,
+            Some("sess-crash-01"),
+            Some(&inst.id),
+            Some("01234567-89ab-cdef-0123-456789abcdef"),
+            60_000,
+        ));
+
+        let stats = playtime_stats_for_uuid(root, Some("01234567-89ab-cdef-0123-456789abcdef"));
+        assert_eq!(stats.total_ms, 60_000);
+        assert_eq!(stats.recovered_crash_ms, 60_000);
+        assert_eq!(stats.tracked_sessions, 1);
     }
 }

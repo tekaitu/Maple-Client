@@ -6,10 +6,11 @@ import { Button } from "../components/Button";
 import { CustomSelect, FrontIcon, type CustomSelectOption } from "../components/FrontPrimitives";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { gameInstallView } from "../core/installProgress";
-import { recentlyPlayed, requiredJava, sortInstances } from "../core/instances";
+import { formatPlaytime, recentlyPlayed, requiredJava, sortInstances, summarizePlaytime } from "../core/instances";
 import { formatAgo, readRecent } from "../core/recent";
 import type { PageId } from "../components/Navigation";
 import type { AppData } from "../hooks/useAppData";
+import { formatPlaytimeLocalized, useTranslation } from "../i18n";
 
 /**
  * The Maple Client Home launch console, recent instances, quick join,
@@ -24,8 +25,13 @@ export function HomePage({
   onNavigate: (page: PageId, section?: string) => void;
   onOpenAccount: () => void;
 }) {
+  const { t, lang } = useTranslation();
   const { selection, game } = data;
   const instances = data.instances.status === "ready" ? data.instances.data : [];
+  const playtime = useMemo(
+    () => summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null),
+    [instances, data.playtime],
+  );
   const recent = useMemo(() => recentlyPlayed(instances, readRecent()), [instances]);
   const instance = selection.instance;
   const loader = instance ? instance.loader : selection.loader;
@@ -162,28 +168,28 @@ export function HomePage({
           <div className="eyebrow">
             <span />
             {running
-              ? "MINECRAFT RUNNING"
+              ? t("home.eyebrowRunning")
               : installing
-                ? "PREPARING FILES"
+                ? t("home.eyebrowPreparing")
                 : game.status?.installed
-                  ? "READY TO PLAY"
-                  : "SETUP & LAUNCH"}
+                  ? t("home.eyebrowReady")
+                  : t("home.eyebrowSetup")}
           </div>
-          <h1 id="hero-title">Your world, your way.</h1>
+          <h1 id="hero-title">{t("home.heroTitle")}</h1>
           <p className="console-version-line" aria-label="Selected version">
             <span className="mono">{versionSummary}</span>
             {instance && <span>· {instance.name}</span>}
           </p>
           <p className="console-desc">
             {instance
-              ? "Your selected instance is configured and ready. Maple applies your mods, memory, and runtime settings automatically."
-              : "Choose an instance or Minecraft release below. Maple sets up Java, Fabric, and your game files in one click."}
+              ? t("home.heroSubtitleInstance")
+              : t("home.heroSubtitle")}
           </p>
 
           <div className="launch-controls">
             <PlayPanel data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} variant="quick" />
             <CustomSelect
-              label="INSTANCE"
+              label={t("home.instanceLabel")}
               ariaLabel="Select instance or version"
               value={selectedDropdownValue}
               options={instanceOptions}
@@ -193,13 +199,19 @@ export function HomePage({
 
           <div className="console-links">
             <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
-              {instance ? "Install another version" : "Choose a version"}
+              {instance ? t("home.anotherVersion") : t("home.chooseVersion")}
             </button>
             <span className="dot-sep" aria-hidden="true">
               ·
             </span>
             <button type="button" className="link-inline" onClick={() => onNavigate("library")}>
-              {instance ? "Manage instances" : "Open the Library"}
+              {instance ? t("home.manageInstances") : t("home.openLibrary")}
+            </button>
+            <span className="dot-sep" aria-hidden="true">
+              ·
+            </span>
+            <button type="button" className="link-inline" onClick={() => onNavigate("settings", "support")}>
+              {t("home.supportCta")}
             </button>
           </div>
         </div>
@@ -207,22 +219,30 @@ export function HomePage({
         <div className="console-meta">
           <span>
             <i />
-            {running ? "Game active" : game.status?.installed ? "Client ready" : "Ready to install"}
+            {running ? t("home.gameActive") : game.status?.installed ? t("home.clientReady") : t("home.readyToInstall")}
           </span>
           <span>
             <FrontIcon name="clock" size={13} />
-            {lastPlayedAt > 0 ? `Last played ${formatAgo(lastPlayedAt)}` : "Ready for first launch"}
+            <strong>{t("playtime.totalLabel")}:</strong>{" "}
+            {formatPlaytimeLocalized(playtime.totalMs, lang)} ({t("playtime.totalAcrossGames")})
+            {instance ? ` · ${t("playtime.thisInstanceLabel")}: ${formatPlaytime(instance.playTimeMs ?? 0)}` : ""}
+          </span>
+          <span>
+            <FrontIcon name="clock" size={13} />
+            {lastPlayedAt > 0
+              ? t("home.lastPlayedAgo", { ago: formatAgo(lastPlayedAt) })
+              : t("home.readyForFirstLaunch")}
           </span>
         </div>
       </section>
 
       <section className="client-grid home-lower-grid" aria-label="Activity and instances">
         {/* Recent Instances / Installations */}
-        <section className="panel instances-panel" aria-label="Recently played">
+        <section className="panel instances-panel" aria-label={t("home.recentTitle")}>
           <div className="panel-top">
             <div>
-              <span className="section-kicker">RECENT INSTANCES</span>
-              <h2 id="recent-title">Recently played</h2>
+              <span className="section-kicker">{t("home.recentKicker")}</span>
+              <h2 id="recent-title">{t("home.recentTitle")}</h2>
             </div>
             <button
               type="button"

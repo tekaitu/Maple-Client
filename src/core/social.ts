@@ -12,7 +12,99 @@ export const MAX_DM_BODY_CHARS = 1000;
 export const MIN_REPORT_REASON_CHARS = 4;
 export const MAX_REPORT_REASON_CHARS = 1000;
 export const MAX_BLOCK_REASON_CHARS = 240;
+export const FREE_FRIENDS_LIMIT = 100;
+export const NEAR_FRIEND_LIMIT_THRESHOLD = 90;
 const CLIENT_NONCE_RE = /^[A-Za-z0-9._:-]{1,80}$/;
+
+export interface FriendsLimitMeta {
+  count?: number | null;
+  limit?: number | null;
+  maxFriends?: number | null;
+  remaining?: number | null;
+  isUnlimited?: boolean | null;
+  maplePlusActive?: boolean | null;
+}
+
+export interface FriendsLimitState {
+  count: number;
+  limit: number | null;
+  remaining: number | null;
+  isUnlimited: boolean;
+  nearLimit: boolean;
+  atLimit: boolean;
+  fromBackend: boolean;
+}
+
+/**
+ * Computes display metadata for the friends limit meter.
+ * Important: UI uses this strictly for presentation/upgrade messaging;
+ * backend remains authoritative and friend requests/accepts are never blocked locally.
+ */
+export function resolveFriendsLimitState(
+  meta: FriendsLimitMeta | null | undefined,
+  friendCount: number,
+  entitlementMaplePlusHint = false,
+): FriendsLimitState {
+  const safeCount = Math.max(0, typeof meta?.count === "number" ? meta.count : friendCount);
+  const backendLimit =
+    typeof meta?.limit === "number" && meta.limit > 0
+      ? meta.limit
+      : typeof meta?.maxFriends === "number" && meta.maxFriends > 0
+        ? meta.maxFriends
+        : null;
+  const fromBackend = Boolean(
+    meta &&
+      (meta.isUnlimited !== undefined && meta.isUnlimited !== null ||
+        meta.maplePlusActive !== undefined && meta.maplePlusActive !== null ||
+        backendLimit !== null ||
+        typeof meta.remaining === "number"),
+  );
+
+  const isUnlimited =
+    meta?.isUnlimited === true ||
+    meta?.maplePlusActive === true ||
+    (meta?.isUnlimited !== false && meta?.maplePlusActive !== false && backendLimit === null && entitlementMaplePlusHint);
+
+  if (isUnlimited) {
+    return {
+      count: safeCount,
+      limit: null,
+      remaining: null,
+      isUnlimited: true,
+      nearLimit: false,
+      atLimit: false,
+      fromBackend,
+    };
+  }
+
+  const resolvedLimit = backendLimit ?? FREE_FRIENDS_LIMIT;
+  const remaining =
+    typeof meta?.remaining === "number" && Number.isFinite(meta.remaining)
+      ? Math.max(0, meta.remaining)
+      : Math.max(0, resolvedLimit - safeCount);
+
+  return {
+    count: safeCount,
+    limit: resolvedLimit,
+    remaining,
+    isUnlimited: false,
+    nearLimit: safeCount >= Math.max(1, resolvedLimit - 10) && safeCount < resolvedLimit,
+    atLimit: safeCount >= resolvedLimit,
+    fromBackend,
+  };
+}
+
+export function isFriendLimitError(messageOrCode: string | null | undefined): boolean {
+  if (!messageOrCode) return false;
+  const lower = messageOrCode.toLowerCase();
+  return (
+    lower.includes("friend_limit") ||
+    lower.includes("friends_limit") ||
+    lower.includes("friend limit") ||
+    lower.includes("maximum number of friends") ||
+    lower.includes("max friends")
+  );
+}
 
 export type PresenceBucket = "online" | "away" | "offline";
 

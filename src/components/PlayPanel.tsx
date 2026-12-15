@@ -12,6 +12,7 @@ import { Button } from "./Button";
 import { LaunchConfig } from "./LaunchConfig";
 import type { PageId } from "./Navigation";
 import { PerfPackPromptDialog } from "./PerfPackPromptDialog";
+import { useTranslation } from "../i18n";
 
 /** Version, loader and player choice, plus the one button that sets up, signs in, or starts the game. */
 export function PlayPanel({
@@ -29,6 +30,7 @@ export function PlayPanel({
   /** "quick" (Home) is the big Play button and a one-line summary; "full" (Play page) adds every choice. */
   variant?: "quick" | "full";
 }) {
+  const { t } = useTranslation();
   const { game, selection } = data;
   // Who plays is shared with the account panel, so a name chosen there is used here at once.
   const playAs = usePlayAs();
@@ -130,28 +132,29 @@ export function PlayPanel({
     setAutoPlay(true);
   };
 
-  let action: { label: string; onClick?: () => void; disabled?: boolean; danger?: boolean; hint?: string };
+  let action: { label: string; kind?: "signin"; onClick?: () => void; disabled?: boolean; danger?: boolean; hint?: string };
   if (running) {
-    action = { label: "Stop Minecraft", onClick: game.stop, danger: true };
+    action = { label: t("play.stopMinecraft"), onClick: game.stop, danger: true };
   } else if (launching) {
-    action = { label: "Launching…", disabled: true, hint: "Minecraft is starting. The log opens when the game is up." };
+    action = { label: t("play.launching"), disabled: true, hint: "Minecraft is starting. The log opens when the game is up." };
   } else if (mode === "microsoft" && checkingAccount) {
-    action = { label: "Checking account…", disabled: true };
+    action = { label: t("play.checkingAccount"), disabled: true };
   } else if (mode === "microsoft" && !signedIn) {
     action = {
-      label: "Sign in to play",
+      label: t("play.signInToPlay"),
+      kind: "signin",
       onClick: onOpenAccount,
       hint: "Sign in to play online with your own account, or switch to “Offline name” to play without signing in.",
     };
   } else if (mode === "offline" && nameProblem) {
-    action = { label: "Play", disabled: true, hint: "Choose a valid player name first." };
+    action = { label: t("play.play"), disabled: true, hint: "Choose a valid player name first." };
   } else if (!launchJavaPath && javaLoading) {
-    action = { label: "Checking…", disabled: true };
+    action = { label: t("play.checking"), disabled: true };
   } else if (!game.status) {
-    action = { label: "Play", disabled: true, hint: "Game status is only available in the desktop app." };
+    action = { label: t("play.play"), disabled: true, hint: "Game status is only available in the desktop app." };
   } else if (needsSetup || autoPlay) {
     action = {
-      label: autoPlay ? "Setting up…" : "Set up & play",
+      label: autoPlay ? t("play.settingUp") : t("play.setupAndPlay"),
       onClick: () => {
         if (needsPerfPrompt) setPerfPrompt("setupAndPlay");
         else startSetupAndPlay();
@@ -163,14 +166,14 @@ export function PlayPanel({
     };
   } else if (launchJavaPath) {
     action = {
-      label: "Play",
+      label: t("play.play"),
       onClick: () => {
         if (needsPerfPrompt) setPerfPrompt("play");
         else game.play(launchJavaPath, mode, name);
       },
     };
   } else {
-    action = { label: "Play", disabled: true, hint: "Java is needed first. Settings › Java can install it." };
+    action = { label: t("play.play"), disabled: true, hint: "Java is needed first. Settings › Java can install it." };
   }
 
   const gameProgress = game.installer.phase === "running" ? game.installer.progress : null;
@@ -209,24 +212,24 @@ export function PlayPanel({
             Instance: <strong>{selection.instance.name}</strong>
           </span>
           <button type="button" className="btn btn-quiet btn-small" onClick={() => selection.selectInstance(null)}>
-            Use default
+            {t("play.useDefault")}
           </button>
         </div>
       )}
       {variant === "full" && (
         <>
-          <section className="launch-block launch-account" aria-label="Account">
+          <section className="launch-block launch-account" aria-label={t("header.account")}>
             <div className="launch-block-head">
-              <span className="launch-block-title">Account</span>
+              <span className="launch-block-title">{t("header.account")}</span>
               <span className={`launch-status launch-status-${accountReady ? "good" : "warn"}`}>
                 {mode === "offline"
                   ? name.trim()
                     ? "Offline identity"
                     : "No name yet"
                   : signedIn
-                    ? "Microsoft connected"
+                    ? t("accounts.microsoftConnected")
                     : checkingAccount
-                      ? "Checking account…"
+                      ? t("play.checkingAccount")
                       : "Not signed in"}
               </span>
             </div>
@@ -240,14 +243,14 @@ export function PlayPanel({
                   className={mode === m ? "seg-on" : ""}
                   onClick={() => setMode(m)}
                 >
-                  {m === "microsoft" ? "Microsoft account" : "Offline name"}
+                  {m === "microsoft" ? t("play.microsoftAccount") : t("play.offlineName")}
                 </button>
               ))}
             </div>
 
             {mode === "offline" ? (
               <div className="name-field">
-                <label htmlFor="player-name">Player name</label>
+                <label htmlFor="player-name">{t("play.playerName")}</label>
                 <input
                   id="player-name"
                   type="text"
@@ -356,14 +359,14 @@ export function PlayPanel({
               className={`lp-go lp-go-hero ${launching ? "is-launching" : ""}`.trim()}
               disabled={action.disabled}
               loading={launching}
-              loadingLabel="Launching…"
+              loadingLabel={t("play.launching")}
               onClick={action.onClick}
             >
               <span className="lp-go-quick-content">
                 <span className="lp-go-tile" aria-hidden="true">
                   {action.danger ? (
                     <StopIcon />
-                  ) : action.label.startsWith("Sign in") ? (
+                  ) : action.kind === "signin" ? (
                     <BrandIcon name="microsoft" size={18} />
                   ) : (
                     <PlayArrowIcon />
@@ -372,18 +375,18 @@ export function PlayPanel({
                 <span className="lp-go-copy">
                   <span className="lp-go-kicker">
                     {action.danger
-                      ? "RUNNING"
-                      : action.label.startsWith("Sign in")
-                        ? "ACCOUNT"
+                      ? t("play.runningKicker")
+                      : action.kind === "signin"
+                        ? t("play.accountKicker")
                         : needsSetup || autoPlay
-                          ? "SET UP & PLAY"
-                          : "LAUNCH"}
+                          ? t("play.setupKicker")
+                          : t("play.launchKicker")}
                   </span>
                   <strong className="lp-go-title">
                     {action.danger
-                      ? "Stop Minecraft"
-                      : action.label.startsWith("Sign in")
-                        ? "Sign in to play"
+                      ? t("play.stopMinecraft")
+                      : action.kind === "signin"
+                        ? t("play.signInToPlay")
                         : selection.instance?.name ?? `Maple ${selection.version}`}
                   </strong>
                 </span>
@@ -396,10 +399,10 @@ export function PlayPanel({
               className={`lp-go ${launching ? "is-launching" : ""}`.trim()}
               disabled={action.disabled}
               loading={launching}
-              loadingLabel="Launching…"
+              loadingLabel={t("play.launching")}
               onClick={action.onClick}
               icon={
-                action.danger ? <StopIcon /> : action.label.startsWith("Sign in") ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
+                action.danger ? <StopIcon /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
               }
             >
               {action.label}
@@ -407,12 +410,12 @@ export function PlayPanel({
           )}
           {game.run.phase === "starting" || running ? (
             <Button variant="secondary" size="lg" onClick={game.openLog} icon={<TerminalIcon />}>
-              View log
+              {t("play.viewLog")}
             </Button>
           ) : (
             variant === "full" && (
               <Button variant="secondary" size="lg" onClick={() => onNavigate("settings")} icon={<SettingsIcon />}>
-                Settings
+                {t("nav.settings")}
               </Button>
             )
           )}
@@ -421,7 +424,7 @@ export function PlayPanel({
       </div>
       {variant === "full" && (
         <details className="launch-advanced">
-          <summary>Advanced launch options</summary>
+          <summary>{t("play.advancedOptions")}</summary>
           <LaunchConfig data={data} onNavigate={onNavigate} />
         </details>
       )}
@@ -434,10 +437,10 @@ export function PlayPanel({
       {game.installer.phase === "error" && (
         <Banner
           tone="bad"
-          title="Game files could not be downloaded"
+          title={t("play.downloadFailedTitle")}
           actions={
             <Button variant="secondary" size="sm" onClick={() => game.install()}>
-              Try again
+              {t("common.tryAgain")}
             </Button>
           }
         >
@@ -448,10 +451,10 @@ export function PlayPanel({
       {game.run.phase === "error" && (
         <Banner
           tone="bad"
-          title="Minecraft could not be started"
+          title={t("play.launchFailedTitle")}
           actions={
             <button type="button" className="btn btn-pill" onClick={game.dismissRun}>
-              Dismiss
+              {t("play.dismiss")}
             </button>
           }
         >
@@ -461,21 +464,21 @@ export function PlayPanel({
       {game.run.phase === "ended" && (
         <Banner
           tone={game.run.crash ? "bad" : game.run.code === 0 || game.run.stopped ? "good" : "warn"}
-          title={game.run.crash ? "Minecraft crashed" : "Minecraft closed"}
+          title={game.run.crash ? t("play.crashedTitle") : t("play.closedTitle")}
           actions={
             <>
               {game.run.crash && (
                 <button type="button" className="btn btn-pill" onClick={game.openCrash}>
-                  Crash details
+                  {t("play.crashDetails")}
                 </button>
               )}
               {!game.run.crash && (
                 <button type="button" className="btn btn-pill" onClick={game.openLog}>
-                  View log
+                  {t("play.viewLog")}
                 </button>
               )}
               <button type="button" className="btn btn-pill" onClick={game.dismissRun}>
-                Dismiss
+                {t("play.dismiss")}
               </button>
             </>
           }

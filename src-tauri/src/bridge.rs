@@ -436,6 +436,7 @@ fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload 
         token_scope: None,
         scopes: Vec::new(),
         features: HashMap::new(),
+        language: prev.and_then(|p| p.language.clone()),
         synced_at_iso: None,
     }
 }
@@ -1635,6 +1636,7 @@ mod tests {
             token_scope: Some("mod:read".to_string()),
             scopes: vec!["mod:read".to_string()],
             features: HashMap::new(),
+            language: Some("en".to_string()),
             synced_at_iso: Some("2026-12-11T00:00:00Z".to_string()),
         }
     }

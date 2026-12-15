@@ -28,6 +28,7 @@ import {
   isMaplePlusActive,
   normalizeMapleBadges,
 } from "../core/maplePlatform";
+import { formatPlaytimeLocalized, useTranslation } from "../i18n";
 
 /**
  * Name, character and identity of one signed-in Minecraft account. The UUID is
@@ -467,6 +468,7 @@ export function AccountsPage({
   data: AppData;
   onNavigate: (page: PageId, section?: string) => void;
 }) {
+  const { t, lang } = useTranslation();
   // Keep a stable reference so TypeScript can narrow the discriminated union.
   const accountState = data.account.state;
   const signedIn = accountState.phase === "signedIn";
@@ -481,18 +483,18 @@ export function AccountsPage({
     <div className="page accounts-page">
       <header className="page-head accounts-page-head">
         <div>
-          <p className="eyebrow">Identity</p>
-          <h1>Accounts</h1>
-          <p>Your Microsoft account is what Minecraft uses for skins, capes and online servers.</p>
+          <p className="eyebrow">{t("accounts.eyebrowIdentity")}</p>
+          <h1>{t("accounts.title")}</h1>
+          <p>{t("accounts.subtitle")}</p>
         </div>
         <div className="page-actions">
           <div className={`account-connection-pill ${signedIn ? "is-connected" : "is-disconnected"}`}>
             <span className="account-connection-indicator" />
-            {signedIn ? "Microsoft connected" : "No Microsoft account"}
+            {signedIn ? t("accounts.microsoftConnected") : t("accounts.noMicrosoftAccount")}
           </div>
           {!signedIn && (
             <Button variant="primary" size="md" onClick={() => data.account.signIn()} icon={<PlusIcon />}>
-              Add account
+              {t("accounts.addAccount")}
             </Button>
           )}
         </div>
@@ -507,7 +509,7 @@ export function AccountsPage({
             <div className="banner banner-bad" role="alert">
               <WarningIcon />
               <div>
-                <strong>Sign-in problem</strong>
+                <strong>{t("accounts.signInProblem")}</strong>
                 <p>{accountState.message}</p>
               </div>
             </div>
@@ -518,14 +520,20 @@ export function AccountsPage({
         </div>
 
         <aside className="accounts-side" aria-label="Account information">
-          <Card title="Playtime overview" icon={<ClockIcon />} description="Tracked across every instance on this PC.">
+          <Card title={t("accounts.playtimeCardTitle")} icon={<ClockIcon />} description={t("playtime.totalAcrossGames")}>
             <dl className="account-details">
               <div>
-                <dt>Total playtime</dt>
-                <dd>{formatPlaytime(playtime.totalMs)}</dd>
+                <dt>{t("playtime.totalLabel")}</dt>
+                <dd>{formatPlaytimeLocalized(playtime.totalMs, lang)}</dd>
               </div>
+              {data.selection.instance && (
+                <div>
+                  <dt>{t("playtime.thisInstanceLabel")} ({data.selection.instance.name})</dt>
+                  <dd>{formatPlaytime(data.selection.instance.playTimeMs ?? 0)}</dd>
+                </div>
+              )}
               <div>
-                <dt>Sessions launched</dt>
+                <dt>{t("playtime.sessionsLabel", { count: playtime.totalSessions })}</dt>
                 <dd>{playtime.totalSessions}</dd>
               </div>
               <div>
@@ -533,10 +541,33 @@ export function AccountsPage({
                 <dd>{playtime.activeInstances}</dd>
               </div>
             </dl>
+            {playtime.archivedMs > 0 && (
+              <p className="muted small" style={{ marginTop: 8 }}>
+                {t("playtime.archivedHint", { duration: formatPlaytime(playtime.archivedMs) })}
+              </p>
+            )}
+            {(data.playtime?.status === "ready" && (data.playtime.data.recoveredCrashMs ?? 0) > 0) && (
+              <p className="muted small" style={{ marginTop: 6 }}>
+                {t("playtime.crashRecoveredNotice")}
+              </p>
+            )}
+            <p className="muted small" style={{ marginTop: 8 }}>
+              {signedIn ? t("playtime.identityVerified") : t("playtime.identityUnverified")}
+            </p>
+            <p className="muted small" style={{ marginTop: 4 }}>
+              {t("playtime.syncStatusLocal")} · {t("playtime.syncContractPending")}
+            </p>
           </Card>
 
-          <Card title="Offline play" icon={<UserIcon />}>
-            <p className="muted small">Play singleplayer or offline-mode servers with any name, no account needed.</p>
+          <Card title={t("accounts.supportCardTitle")} icon={<ShieldIcon />} description={t("support.subtitle")}>
+            <button type="button" className="btn" onClick={() => onNavigate("settings", "support")}>
+              <ShieldIcon />
+              {t("common.openSupport")}
+            </button>
+          </Card>
+
+          <Card title={t("accounts.offlinePlayTitle")} icon={<UserIcon />}>
+            <p className="muted small">{t("accounts.offlinePlayBody")}</p>
             <form
               className="field"
               onSubmit={(e) => {
@@ -553,7 +584,7 @@ export function AccountsPage({
                 window.setTimeout(() => setOfflineSaved(false), 1800);
               }}
             >
-              <label htmlFor="accounts-offline-name">Offline player name</label>
+              <label htmlFor="accounts-offline-name">{t("accounts.offlineNameLabel")}</label>
               <div className="row">
                 <input
                   id="accounts-offline-name"
@@ -570,23 +601,20 @@ export function AccountsPage({
                   }}
                 />
                 <button type="submit" className="btn btn-small">
-                  Use offline name
+                  {t("accounts.useOfflineName")}
                 </button>
               </div>
               {offlineError && <p className="error-text" role="alert">{offlineError}</p>}
-              {offlineSaved && <p className="ok-text" role="status">Offline name updated.</p>}
+              {offlineSaved && <p className="ok-text" role="status">{t("accounts.offlineUpdated")}</p>}
             </form>
             <button type="button" className="btn" onClick={() => onNavigate("versions")}>
               <PlayArrowIcon />
-              Choose a player name
+              {t("accounts.choosePlayerName")}
             </button>
           </Card>
 
-          <Card title="Your sign-in is protected" icon={<ShieldIcon />}>
-            <p className="muted small">
-              You sign in on Microsoft's own page; Maple never sees your password. Each account's sign-in token is
-              kept in Windows Credential Manager, never in a settings file.
-            </p>
+          <Card title={t("accounts.protectedTitle")} icon={<ShieldIcon />}>
+            <p className="muted small">{t("accounts.protectedBody")}</p>
           </Card>
         </aside>
       </div>

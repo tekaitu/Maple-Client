@@ -50,6 +50,8 @@ import { THEMES, getTheme, setTheme } from "../core/theme";
 import { readAutoUpdateCheck, writeAutoUpdateCheck } from "../core/updates";
 import { insideTauri, setNativeFrame, useNativeFrame } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
+import { SupportPanel } from "../components/SupportPanel";
+import { LANGUAGES, normalizeLanguage, useTranslation, type AppLanguage } from "../i18n";
 
 type JavaTest = { status: "idle" } | { status: "running" } | { status: "done"; result: JavaAnalysis } | { status: "error"; message: string };
 
@@ -95,32 +97,59 @@ export type SettingsTab =
   | "account"
   | "keybinds"
   | "discord"
+  | "support"
   | "updates"
   | "info";
 
 /**
- * The sections, grouped the way people think about them: what the game is,
- * how it runs, how Maple looks, who plays, and the rest.
+ * The sections, grouped the way people think about them.
  */
-const TABS: Array<{ id: SettingsTab; label: string; icon: ReactNode; group: string }> = [
-  { id: "general", label: "General", icon: <SettingsIcon />, group: "General" },
-  { id: "keybinds", label: "Keybinds", icon: <KeyboardIcon />, group: "General" },
-  { id: "minecraft", label: "Minecraft", icon: <CubeIcon />, group: "Minecraft" },
-  { id: "folder", label: "Game directory", icon: <FolderIcon />, group: "Minecraft" },
-  { id: "launch", label: "Launch settings", icon: <RocketIcon />, group: "Minecraft" },
-  { id: "performance", label: "Performance", icon: <CpuIcon />, group: "Minecraft" },
-  { id: "memory", label: "Memory and RAM", icon: <MemoryIcon />, group: "Minecraft" },
-  { id: "appearance", label: "Appearance", icon: <PaletteIcon />, group: "Appearance" },
-  { id: "updates", label: "Updates", icon: <DownloadIcon />, group: "Downloads and updates" },
-  { id: "account", label: "Account", icon: <UserIcon />, group: "Account" },
-  { id: "discord", label: "Discord", icon: <BrandIcon name="discord" />, group: "Discord" },
-  { id: "info", label: "Info", icon: <InfoIcon />, group: "Info" },
+const TABS: Array<{
+  id: SettingsTab;
+  labelKey:
+    | "settings.tabs.general"
+    | "settings.tabs.keybinds"
+    | "settings.tabs.minecraft"
+    | "settings.tabs.folder"
+    | "settings.tabs.launch"
+    | "settings.tabs.performance"
+    | "settings.tabs.memory"
+    | "settings.tabs.appearance"
+    | "settings.tabs.updates"
+    | "settings.tabs.account"
+    | "settings.tabs.discord"
+    | "settings.tabs.support"
+    | "settings.tabs.info";
+  icon: ReactNode;
+  groupKey:
+    | "settings.groups.general"
+    | "settings.groups.minecraft"
+    | "settings.groups.appearance"
+    | "settings.groups.downloads"
+    | "settings.groups.account"
+    | "settings.groups.discord"
+    | "settings.groups.support"
+    | "settings.groups.info";
+}> = [
+  { id: "general", labelKey: "settings.tabs.general", icon: <SettingsIcon />, groupKey: "settings.groups.general" },
+  { id: "keybinds", labelKey: "settings.tabs.keybinds", icon: <KeyboardIcon />, groupKey: "settings.groups.general" },
+  { id: "minecraft", labelKey: "settings.tabs.minecraft", icon: <CubeIcon />, groupKey: "settings.groups.minecraft" },
+  { id: "folder", labelKey: "settings.tabs.folder", icon: <FolderIcon />, groupKey: "settings.groups.minecraft" },
+  { id: "launch", labelKey: "settings.tabs.launch", icon: <RocketIcon />, groupKey: "settings.groups.minecraft" },
+  { id: "performance", labelKey: "settings.tabs.performance", icon: <CpuIcon />, groupKey: "settings.groups.minecraft" },
+  { id: "memory", labelKey: "settings.tabs.memory", icon: <MemoryIcon />, groupKey: "settings.groups.minecraft" },
+  { id: "appearance", labelKey: "settings.tabs.appearance", icon: <PaletteIcon />, groupKey: "settings.groups.appearance" },
+  { id: "updates", labelKey: "settings.tabs.updates", icon: <DownloadIcon />, groupKey: "settings.groups.downloads" },
+  { id: "account", labelKey: "settings.tabs.account", icon: <UserIcon />, groupKey: "settings.groups.account" },
+  { id: "discord", labelKey: "settings.tabs.discord", icon: <BrandIcon name="discord" />, groupKey: "settings.groups.discord" },
+  { id: "support", labelKey: "settings.tabs.support", icon: <ShieldIcon />, groupKey: "settings.groups.support" },
+  { id: "info", labelKey: "settings.tabs.info", icon: <InfoIcon />, groupKey: "settings.groups.info" },
 ];
 
-const TAB_GROUPS = TABS.reduce<Array<{ label: string; tabs: typeof TABS }>>((groups, tab) => {
+const TAB_GROUPS = TABS.reduce<Array<{ groupKey: (typeof TABS)[number]["groupKey"]; tabs: typeof TABS }>>((groups, tab) => {
   const last = groups[groups.length - 1];
-  if (last && last.label === tab.group) last.tabs.push(tab);
-  else groups.push({ label: tab.group, tabs: [tab] });
+  if (last && last.groupKey === tab.groupKey) last.tabs.push(tab);
+  else groups.push({ groupKey: tab.groupKey, tabs: [tab] });
   return groups;
 }, []);
 
@@ -160,6 +189,7 @@ function SettingsForm({
   onOpenSetup?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
+  const { t, lang, isRtl, setLanguage } = useTranslation();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
   useEffect(() => setTab(initialTab), [initialTab]);
   const [navFilter, setNavFilter] = useState("");
@@ -452,33 +482,33 @@ function SettingsForm({
         <span className="settings-winbar-icon" aria-hidden="true">
           <SettingsIcon />
         </span>
-        <h1 className="settings-winbar-title">Settings</h1>
+        <h1 className="settings-winbar-title">{t("settings.title")}</h1>
         <span className="settings-winbar-sub">
-          {insideTauri() ? "Saved on this PC and used the next time you start the game." : "Saved in this browser preview."}
+          {insideTauri() ? t("settings.subtitleDesktop") : t("settings.subtitleWeb")}
         </span>
         <button
           type="button"
           className="settings-winbar-close"
-          aria-label="Close settings"
+          aria-label={t("settings.closeAria")}
           onClick={() => (onClose ? onClose() : onNavigate("home"))}
         >
           <CloseIcon />
         </button>
       </header>
       {state.status === "recoveredFromCorruption" && state.message && (
-        <Banner tone="warn" title="Settings were restored to defaults">
+        <Banner tone="warn" title={t("settings.recoveredTitle")}>
           {state.message}
         </Banner>
       )}
 
       <div className="settings-layout settings-glass-layout">
-        <nav className="settings-tabs settings-glass-nav" aria-label="Settings sections" role="tablist" aria-orientation="vertical">
+        <nav className="settings-tabs settings-glass-nav" aria-label={t("settings.navAria")} role="tablist" aria-orientation="vertical">
           <div className="settings-nav-search">
             <SearchIcon />
             <input
               type="search"
-              aria-label="Filter settings sections"
-              placeholder="Filter sections…"
+              aria-label={t("settings.filterAria")}
+              placeholder={t("settings.filterPlaceholder")}
               value={navFilter}
               onChange={(e) => setNavFilter(e.target.value)}
             />
@@ -486,7 +516,7 @@ function SettingsForm({
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Clear settings filter"
+                aria-label={t("settings.filterClearAria")}
                 onClick={() => setNavFilter("")}
               >
                 <CloseIcon />
@@ -496,37 +526,45 @@ function SettingsForm({
           {(() => {
             const q = navFilter.trim().toLowerCase();
             const groups = q
-              ? TAB_GROUPS.map((group) => ({
-                  ...group,
-                  tabs: group.tabs.filter(
-                    (t) =>
-                      t.label.toLowerCase().includes(q) ||
-                      t.group.toLowerCase().includes(q) ||
-                      t.id.toLowerCase().includes(q),
-                  ),
-                })).filter((group) => group.tabs.length > 0)
-              : TAB_GROUPS;
+              ? TAB_GROUPS.map((group) => {
+                  const groupLabel = t(group.groupKey);
+                  return {
+                    groupKey: group.groupKey,
+                    groupLabel,
+                    tabs: group.tabs.filter(
+                      (item) =>
+                        t(item.labelKey).toLowerCase().includes(q) ||
+                        groupLabel.toLowerCase().includes(q) ||
+                        item.id.toLowerCase().includes(q),
+                    ),
+                  };
+                }).filter((group) => group.tabs.length > 0)
+              : TAB_GROUPS.map((group) => ({
+                  groupKey: group.groupKey,
+                  groupLabel: t(group.groupKey),
+                  tabs: group.tabs,
+                }));
             if (groups.length === 0) {
-              return <p className="muted small settings-nav-empty">No matching section</p>;
+              return <p className="muted small settings-nav-empty">{t("settings.noMatchingSection")}</p>;
             }
             return groups.map((group) => (
-              <div className="settings-tab-group" role="presentation" key={group.label}>
+              <div className="settings-tab-group" role="presentation" key={group.groupKey}>
                 <p className="settings-tab-group-label" aria-hidden="true">
-                  {group.label}
+                  {group.groupLabel}
                 </p>
-                {group.tabs.map((t) => (
+                {group.tabs.map((item) => (
                   <button
-                    key={t.id}
+                    key={item.id}
                     type="button"
                     role="tab"
-                    id={`tab-${t.id}`}
-                    aria-selected={tab === t.id}
+                    id={`tab-${item.id}`}
+                    aria-selected={tab === item.id}
                     aria-controls="settings-panel"
-                    className={`settings-tab settings-glass-tab ${tab === t.id ? "active" : ""}`}
-                    onClick={() => setTab(t.id)}
+                    className={`settings-tab settings-glass-tab ${tab === item.id ? "active" : ""}`}
+                    onClick={() => setTab(item.id)}
                   >
-                    {t.icon}
-                    <span>{t.label}</span>
+                    {item.icon}
+                    <span>{t(item.labelKey)}</span>
                   </button>
                 ))}
               </div>
@@ -537,11 +575,42 @@ function SettingsForm({
           {tab === "general" && (
             <>
       <Card
+        id="sec-language"
+        title={t("settings.general.languageTitle")}
+        tone="cyan"
+        icon={<SettingsIcon />}
+        description={t("settings.general.languageDescription")}
+        action={isRtl ? <span className="lang-badge-dir mono">RTL</span> : undefined}
+      >
+        <Field
+          id="launcher-language"
+          label={t("settings.general.languageLabel")}
+          hint={t("settings.general.languageHint")}
+        >
+          <Select
+            id="launcher-language"
+            ariaLabel={t("settings.general.languageLabel")}
+            value={normalizeLanguage(draft.language ?? lang)}
+            options={LANGUAGES.map((item) => ({
+              value: item.code,
+              label: item.nativeName,
+              note: item.dir === "rtl" ? `${item.englishName} · RTL` : item.englishName,
+            }))}
+            onChange={(next) => {
+              const normalized = normalizeLanguage(next) as AppLanguage;
+              setLanguage(normalized);
+              edit({ language: normalized });
+            }}
+          />
+        </Field>
+        {isRtl && <p className="muted small">{t("settings.general.rtlActiveNote")}</p>}
+      </Card>
+      <Card
         id="sec-about"
-        title="Community"
+        title={t("settings.general.communityTitle")}
         tone="blue"
         icon={<BrandIcon name="discord" />}
-        description="Questions, bug reports and ideas are welcome."
+        description={t("settings.general.communityDescription")}
       >
         <div className="row">
           <button
@@ -550,52 +619,54 @@ function SettingsForm({
             onClick={() => void api.openCommunity().catch((e: unknown) => setNotice({ tone: "bad", text: errorMessage(e) }))}
           >
             <BrandIcon name="discord" />
-            Join the Discord community
+            {t("settings.general.joinDiscord")}
           </button>
           {(discord || discordAvailable !== null) && (
             <button type="button" className="btn" onClick={() => setTab("discord")}>
-              Discord settings
+              {t("settings.general.discordSettings")}
             </button>
           )}
+          <button type="button" className="btn" onClick={() => setTab("support")}>
+            <ShieldIcon />
+            {t("settings.tabs.support")}
+          </button>
         </div>
         <div className="row">
           <button type="button" className="btn" onClick={() => onNavigate("about")}>
-            About
+            {t("nav.about")}
           </button>
           <button type="button" className="btn" onClick={() => onNavigate("diagnostics")}>
-            Diagnostics
+            {t("nav.diagnostics")}
           </button>
           <button type="button" className="btn" onClick={data.reloadJava}>
-            Re-scan Java
+            {t("settings.general.rescanJava")}
           </button>
         </div>
       </Card>
       {onOpenSetup && (
         <Card
           id="sec-setup-wizard"
-          title="Setup wizard"
+          title={t("settings.general.setupTitle")}
           icon={<RocketIcon />}
-          description="Walk through theme, Java detection, directory, RAM, and game file checks again."
+          description={t("settings.general.setupDescription")}
           action={
             <button type="button" className="btn" onClick={onOpenSetup}>
-              Re-run Setup Wizard
+              {t("settings.general.setupAction")}
             </button>
           }
         >
-          <p className="muted small">
-            Changes you make during setup are saved cleanly to your settings without wiping existing instances.
-          </p>
+          <p className="muted small">{t("settings.general.setupHint")}</p>
         </Card>
       )}
       <Card
-        title="Settings file"
+        title={t("settings.general.fileTitle")}
         icon={<InfoIcon />}
-        description="Everything on the other tabs is stored here."
+        description={t("settings.general.fileDescription")}
         action={
           <button
             type="button"
             className="btn btn-small"
-            aria-label="Copy path"
+            aria-label={t("settings.general.copyPath")}
             onClick={() => {
               void Promise.resolve(navigator.clipboard?.writeText(state.filePath))
                 .then(() => {
@@ -606,7 +677,7 @@ function SettingsForm({
             }}
           >
             <CopyIcon />
-            {pathCopied ? "Copied" : "Copy path"}
+            {pathCopied ? t("common.copied") : t("settings.general.copyPath")}
           </button>
         }
       >
@@ -616,10 +687,10 @@ function SettingsForm({
           )}
           {tab === "appearance" && (
             <>
-      <Card id="sec-interface" title="Appearance" icon={<PaletteIcon />} description="Applied at once.">
+      <Card id="sec-interface" title={t("settings.appearance.title")} icon={<PaletteIcon />} description={t("settings.appearance.description")}>
         <div className="field">
           <span id="theme-label" className="field-label">
-            Theme
+            {t("settings.appearance.themeLabel")}
           </span>
           <div className="theme-grid" role="radiogroup" aria-labelledby="theme-label">
             {THEMES.map((t) => (
@@ -1335,6 +1406,7 @@ function SettingsForm({
       </Card>
             </>
           )}
+          {tab === "support" && <SupportPanel data={data} onNavigate={onNavigate} />}
           {tab === "info" && (
             <>
       <Card title="Maple Client" icon={<InfoIcon />} description="Installed client version and release details.">
@@ -1359,7 +1431,11 @@ function SettingsForm({
         <div className="row">
           <button type="button" className="btn" onClick={() => onNavigate("about")}>
             <InfoIcon />
-            Open About
+            {t("common.openAbout")}
+          </button>
+          <button type="button" className="btn" onClick={() => setTab("support")}>
+            <ShieldIcon />
+            {t("common.openSupport")}
           </button>
         </div>
       </Card>
@@ -1388,32 +1464,26 @@ function SettingsForm({
               aria-labelledby="reset-all-settings-title"
             >
               <header className="fr-modal-head">
-                <h2 id="reset-all-settings-title">Reset all settings?</h2>
+                <h2 id="reset-all-settings-title">{t("settings.actions.resetModalTitle")}</h2>
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label="Close reset confirmation"
+                  aria-label={t("common.close")}
                   onClick={() => setConfirmReset(false)}
                 >
                   <CloseIcon />
                 </button>
               </header>
               <div className="settings-reset-body">
-                <p>
-                  This restores Maple Client launcher settings (memory allocation, game directory, Java path, JVM options,
-                  window dimensions, motion preferences, and performance pack choice) back to their default values.
-                </p>
-                <p className="muted small">
-                  Your Microsoft &amp; Maple accounts, saved worlds, instances, mods, screenshots, and credentials will not be
-                  deleted.
-                </p>
+                <p>{t("settings.actions.resetModalBody")}</p>
+                <p className="muted small">{t("settings.actions.resetModalKeepNote")}</p>
               </div>
               <footer className="fr-modal-actions">
                 <button type="button" className="btn" onClick={() => setConfirmReset(false)}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button type="button" className="btn btn-danger" disabled={saving} onClick={() => void reset()}>
-                  Reset All
+                  {t("settings.actions.resetAll")}
                 </button>
               </footer>
             </div>
@@ -1423,22 +1493,22 @@ function SettingsForm({
 
       <div className="actions action-bar settings-glass-actions">
         <span className="settings-save-status" role="status" aria-live="polite">
-          {saveStatus === "saving" && <span className="settings-save-pill is-saving">Saving…</span>}
+          {saveStatus === "saving" && <span className="settings-save-pill is-saving">{t("settings.actions.saving")}</span>}
           {saveStatus === "saved" && (
             <span className="settings-save-pill is-saved">
               <CheckIcon />
-              <span>Saved</span>
+              <span>{t("settings.actions.saved")}</span>
             </span>
           )}
           {saveStatus === "invalid" && (
-            <span className="settings-save-pill is-invalid">Fix highlighted fields to save</span>
+            <span className="settings-save-pill is-invalid">{t("settings.actions.fixFields")}</span>
           )}
           {saveStatus === "idle" && (
-            <span className="muted small">Changes apply and save automatically</span>
+            <span className="muted small">{t("settings.actions.autoSaveHint")}</span>
           )}
         </span>
         <button type="button" className="btn btn-quiet settings-reset-trigger" disabled={saving} onClick={() => setConfirmReset(true)}>
-          Reset All
+          {t("settings.actions.resetAll")}
         </button>
       </div>
 
@@ -1513,11 +1583,12 @@ function UpdateCheckPanel() {
 
 /** Back to the normal Windows frame if the Maple title bar ever misbehaves. */
 function NativeFrameSwitch() {
+  const { t } = useTranslation();
   const native = useNativeFrame();
   return (
     <label className="check switch">
       <input type="checkbox" checked={native} onChange={(e) => setNativeFrame(e.target.checked)} />
-      <span>Use the normal Windows title bar instead of the Maple one</span>
+      <span>{t("settings.appearance.nativeFrame")}</span>
     </label>
   );
 }
@@ -1537,6 +1608,7 @@ export function SettingsPage({
   onOpenSetup?: () => void;
   discord?: { enabled: boolean; onToggle: () => void };
 }) {
+  const { t } = useTranslation();
   const s = data.settings;
   if (s.status === "loading") {
     return (
@@ -1545,18 +1617,18 @@ export function SettingsPage({
           <span className="settings-winbar-icon" aria-hidden="true">
             <SettingsIcon />
           </span>
-          <h1 className="settings-winbar-title">Settings</h1>
+          <h1 className="settings-winbar-title">{t("settings.title")}</h1>
           <button
             type="button"
             className="settings-winbar-close"
-            aria-label="Close settings"
+            aria-label={t("settings.closeAria")}
             onClick={() => (onClose ? onClose() : onNavigate("home"))}
           >
             <CloseIcon />
           </button>
         </header>
         <div className="settings-glass-loading">
-          <Skeleton label="Loading settings" lines={4} />
+          <Skeleton label={t("settings.loadingLabel")} lines={4} />
         </div>
       </div>
     );
@@ -1568,11 +1640,11 @@ export function SettingsPage({
           <span className="settings-winbar-icon" aria-hidden="true">
             <SettingsIcon />
           </span>
-          <h1 className="settings-winbar-title">Settings</h1>
+          <h1 className="settings-winbar-title">{t("settings.title")}</h1>
           <button
             type="button"
             className="settings-winbar-close"
-            aria-label="Close settings"
+            aria-label={t("settings.closeAria")}
             onClick={() => (onClose ? onClose() : onNavigate("home"))}
           >
             <CloseIcon />
@@ -1581,10 +1653,10 @@ export function SettingsPage({
         <div className="settings-glass-loading">
           <Banner
             tone="bad"
-            title="Settings could not be loaded"
+            title={t("settings.loadErrorTitle")}
             actions={
               <button type="button" className="btn" onClick={data.reloadSettings}>
-                Try again
+                {t("common.tryAgain")}
               </button>
             }
           >

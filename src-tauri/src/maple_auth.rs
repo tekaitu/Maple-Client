@@ -490,6 +490,8 @@ pub struct MapleShardTransaction {
 pub struct MapleSyncedSettings {
     pub reduce_motion: Option<bool>,
     pub performance_pack_choice: Option<String>,
+    #[serde(default)]
+    pub language: Option<String>,
     #[serde(alias = "updatedAtIso", default)]
     pub updated_at: Option<String>,
 }
@@ -889,6 +891,8 @@ pub struct ModBootstrapPayload {
     pub equipped_cosmetics: Vec<MapleCosmeticItem>,
     #[serde(default)]
     pub features: HashMap<String, bool>,
+    #[serde(default)]
+    pub language: Option<String>,
     #[serde(default)]
     pub synced_at_iso: Option<String>,
 }
@@ -1583,6 +1587,10 @@ pub fn build_mod_payload_at(
             token_scope: Some("mod:read".to_string()),
             scopes: vec!["mod:read".to_string()],
             features: HashMap::new(),
+            language: snap
+                .synced_settings
+                .as_ref()
+                .and_then(|s| s.language.clone()),
             synced_at_iso: snap.synced_at.clone(),
         };
     }
@@ -1605,6 +1613,7 @@ pub fn build_mod_payload_at(
         token_scope: None,
         scopes: Vec::new(),
         features: HashMap::new(),
+        language: None,
         synced_at_iso: None,
     }
 }

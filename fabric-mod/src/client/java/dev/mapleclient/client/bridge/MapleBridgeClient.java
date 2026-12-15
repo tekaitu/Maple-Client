@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -187,6 +188,7 @@ public final class MapleBridgeClient {
     }
 
     public static synchronized void startFromEnv() {
+        MapleLanguage.resolveInitialFromEnv(System.getenv("MAPLE_LANGUAGE"));
         startWithEndpoint(System.getenv("MAPLE_BRIDGE_URL"), System.getenv("MAPLE_BRIDGE_TOKEN"));
     }
 
@@ -319,6 +321,10 @@ public final class MapleBridgeClient {
             }
 
             JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
+            String sessionLang = strField(root, "language");
+            if (sessionLang != null && !sessionLang.isBlank()) {
+                MapleLanguage.setActive(sessionLang);
+            }
             boolean signedIn = boolField(root, "signedIn");
             hasPolledSession = true;
             if (!signedIn) {

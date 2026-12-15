@@ -20,12 +20,16 @@ import { notify } from "../core/notifications";
 import {
   applySocialEvents,
   createClientNonce,
+  isFriendLimitError,
   mergeDmMessages,
+  resolveFriendsLimitState,
   sortConversations,
   totalSocialAttentionCount,
   totalUnreadMessages,
   validateDmBody,
   validateReportReason,
+  type FriendsLimitMeta,
+  type FriendsLimitState,
 } from "../core/social";
 
 export interface ThreadCursorState {
@@ -57,6 +61,8 @@ export interface SocialController {
   activeMessages: DmMessage[];
   activeThreadState: ThreadCursorState;
   privacy: SocialPrivacySettings | null;
+  limitState: FriendsLimitState;
+  lastErrorFriendLimit: boolean;
   unreadCount: number;
   pendingIncomingCount: number;
   attentionCount: number;
@@ -123,6 +129,8 @@ export function useSocial({
   const [threadStateByConversation, setThreadStateByConversation] = useState<Record<string, ThreadCursorState>>({});
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [privacy, setPrivacy] = useState<SocialPrivacySettings | null>(null);
+  const [limitMeta, setLimitMeta] = useState<FriendsLimitMeta | null>(null);
+  const [lastErrorFriendLimit, setLastErrorFriendLimit] = useState(false);
 
   const eventsCursorRef = useRef<string | null>(null);
   const activeConversationIdRef = useRef<string | null>(null);
@@ -156,6 +164,8 @@ export function useSocial({
     setThreadStateByConversation({});
     setActiveConversationId(null);
     setPrivacy(null);
+    setLimitMeta(null);
+    setLastErrorFriendLimit(false);
     eventsCursorRef.current = null;
   }, []);
 
@@ -167,6 +177,18 @@ export function useSocial({
       api.mapleSocialListBlocks(),
     ]);
     setFriends(friendsRes?.friends ?? []);
+    setLimitMeta(
+      friendsRes
+        ? {
+            count: friendsRes.count,
+            limit: friendsRes.limit,
+            maxFriends: friendsRes.maxFriends,
+            remaining: friendsRes.remaining,
+            isUnlimited: friendsRes.isUnlimited,
+            maplePlusActive: friendsRes.maplePlusActive,
+          }
+        : null,
+    );
     setIncomingRequests(reqRes?.incoming ?? []);
     setOutgoingRequests(reqRes?.outgoing ?? []);
     setBlocks(blocksRes?.blocks ?? []);
@@ -194,13 +216,27 @@ export function useSocial({
         api.mapleSocialGetPrivacy(),
       ]);
       setFriends(friendsRes?.friends ?? []);
+      setLimitMeta(
+        friendsRes
+          ? {
+              count: friendsRes.count,
+              limit: friendsRes.limit,
+              maxFriends: friendsRes.maxFriends,
+              remaining: friendsRes.remaining,
+              isUnlimited: friendsRes.isUnlimited,
+              maplePlusActive: friendsRes.maplePlusActive,
+            }
+          : null,
+      );
       setIncomingRequests(reqRes?.incoming ?? []);
       setOutgoingRequests(reqRes?.outgoing ?? []);
       setBlocks(blocksRes?.blocks ?? []);
       setConversations(sortConversations(convsRes?.conversations ?? []));
       if (privacyRes) setPrivacy(privacyRes);
     } catch (e) {
-      setError(errorMessage(e));
+      const msg = errorMessage(e);
+      setError(msg);
+      setLastErrorFriendLimit(isFriendLimitError(msg));
     } finally {
       setLoading(false);
     }
@@ -519,6 +555,7 @@ export function useSocial({
               title: `Message from ${sender}`,
               body: msg.body.slice(0, 90),
               tone: "info",
+              importance: "important",
               dedupeKey: `dm:${msg.conversationId}`,
               target: { page: "friends", tab: "recent", conversationId: msg.conversationId },
             });
@@ -532,6 +569,7 @@ export function useSocial({
               title: "New friend request",
               body: `${sender} sent you a friend request.`,
               tone: "info",
+              importance: "important",
               dedupeKey: `friend-req:${req.requestId}`,
               target: { page: "friends", tab: "requests" },
             });
@@ -594,11 +632,14 @@ export function useSocial({
       if (!eligible) return false;
       setBusyAction(actionKey);
       setError(null);
+      setLastErrorFriendLimit(false);
       try {
         await work();
         return true;
       } catch (e) {
-        setError(errorMessage(e));
+        const msg = errorMessage(e);
+        setError(msg);
+        setLastErrorFriendLimit(isFriendLimitError(msg));
         return false;
       } finally {
         setBusyAction(null);
@@ -748,6 +789,17 @@ export function useSocial({
     [conversations, incomingRequests],
   );
 
+  const maplePlusActive = Boolean(
+    mapleSnapshot?.signedIn &&
+      mapleSnapshot.entitlement?.maplePlus &&
+      (!mapleSnapshot.entitlement.expiresAt ||
+        Date.parse(mapleSnapshot.entitlement.expiresAt) > Date.now()),
+  );
+  const limitState = useMemo(
+    () => resolveFriendsLimitState(limitMeta, friends.length, maplePlusActive),
+    [limitMeta, friends.length, maplePlusActive],
+  );
+
   const activeMessages = activeConversationId ? messagesByConversation[activeConversationId] ?? [] : [];
   const activeThreadState = activeConversationId
     ? threadStateByConversation[activeConversationId] ?? DEFAULT_THREAD_STATE
@@ -767,11 +819,16 @@ export function useSocial({
     activeMessages,
     activeThreadState,
     privacy,
+    limitState,
+    lastErrorFriendLimit,
     unreadCount,
     pendingIncomingCount,
     attentionCount,
     busyAction,
-    clearError: () => setError(null),
+    clearError: () => {
+      setError(null);
+      setLastErrorFriendLimit(false);
+    },
     refreshAll,
     selectConversation,
     openConversationWith,

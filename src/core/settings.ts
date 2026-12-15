@@ -1,6 +1,7 @@
-import type { Settings } from "../api/types";
+import { normalizeLanguage } from "../i18n";
+import type { AppLanguage, Settings } from "../api/types";
 
-export type { Settings };
+export type { AppLanguage, Settings };
 
 export interface MemoryLimits {
   min: number;
@@ -22,11 +23,13 @@ export function normalizeDraft(s: Settings): Settings {
   const javaPath = s.javaPath?.trim() ? s.javaPath.trim() : null;
   const msClientId = s.msClientId?.trim() ? s.msClientId.trim() : null;
   const performancePackChoice = s.performancePackChoice ?? "unset";
+  const language = normalizeLanguage(s.language);
   return {
     ...s,
     javaPath,
     msClientId,
     performancePackChoice,
+    language,
     gameDir: s.gameDir.trim(),
     jvmArgs: s.jvmArgs.trim(),
   };
@@ -42,7 +45,8 @@ export function settingsEqual(a: Settings, b: Settings): boolean {
     a.jvmArgs === b.jvmArgs &&
     a.reduceMotion === b.reduceMotion &&
     a.msClientId === b.msClientId &&
-    (a.performancePackChoice ?? "unset") === (b.performancePackChoice ?? "unset")
+    (a.performancePackChoice ?? "unset") === (b.performancePackChoice ?? "unset") &&
+    normalizeLanguage(a.language) === normalizeLanguage(b.language)
   );
 }
 

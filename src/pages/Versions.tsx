@@ -30,6 +30,7 @@ import {
   lastPlayedText,
   requiredJava,
   sortInstances,
+  summarizePlaytime,
   supportsFabric,
   supportsOptifine,
   type FamilyGroup,
@@ -39,6 +40,7 @@ import { usernameError } from "../core/game";
 import { readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
+import { formatPlaytimeLocalized, useTranslation } from "../i18n";
 
 /** How many release chips a family card shows before the `+n` control opens the rest. */
 const CHIPS_SHOWN = 8;
@@ -66,6 +68,7 @@ export function VersionsPage({
   onNavigate: (page: PageId) => void;
   onOpenAccount: () => void;
 }) {
+  const { t, lang } = useTranslation();
   const { selection, game } = data;
   const playAs = usePlayAs();
   const [catalog, setCatalog] = useState<VersionEntry[] | null>(null);
@@ -379,11 +382,8 @@ export function VersionsPage({
     <div className="page versions-page vx-page">
       <header className="page-head">
         <p className="eyebrow">Versions &amp; instances</p>
-        <h1>Versions</h1>
-        <p>
-          Pick a release on the left and set it up on the right. Every install becomes its own instance, listed below the
-          grid.
-        </p>
+        <h1>{t("versions.title")}</h1>
+        <p>{t("versions.subtitle")}</p>
       </header>
 
       {actionError && (
@@ -557,7 +557,7 @@ export function VersionsPage({
           <section className="vx-instances" aria-labelledby="vx-instances-title">
             <header className="vx-instances-head">
               <div>
-                <h2 id="vx-instances-title">Your instances</h2>
+                <h2 id="vx-instances-title">{t("versions.yourInstancesTitle")}</h2>
                 <p className="muted small">
                   {loaded
                     ? instances.length === 0
@@ -567,6 +567,14 @@ export function VersionsPage({
                 </p>
               </div>
               <div className="vx-instances-actions">
+                <Badge tone="neutral">
+                  {t("versions.overallPlaytimeBadge", {
+                    duration: formatPlaytimeLocalized(
+                      summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null).totalMs,
+                      lang,
+                    ),
+                  })}
+                </Badge>
                 <button type="button" className="btn btn-small" onClick={() => onNavigate("mods")}>
                   <ModsIcon /> Modpacks
                 </button>

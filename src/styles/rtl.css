@@ -1,0 +1,368 @@
+/* ==========================================================================
+   Maple Client — RTL (Arabic) Layout Rules & Feature Styling
+   Handles Arabic right-to-left geometry cleanly without altering LTR pages,
+   plus clean styles for Friend Limit meters, Notification Importance tabs,
+   Overall Playtime breakdown, and Support workflows.
+   ========================================================================== */
+
+[dir="rtl"] body,
+[dir="rtl"] .app-shell,
+[dir="rtl"] .page,
+[dir="rtl"] .settings-page,
+[dir="rtl"] .fr-page {
+  text-align: start;
+}
+
+/* Sidebar & shell navigation in RTL */
+[dir="rtl"] .sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+
+[dir="rtl"] .brand-link,
+[dir="rtl"] .nav-item,
+[dir="rtl"] .fr-friend-main,
+[dir="rtl"] .fr-conv-row,
+[dir="rtl"] .hdr-account-text {
+  text-align: start;
+}
+
+[dir="rtl"] .hdr-account-text {
+  align-items: flex-end;
+}
+
+[dir="rtl"] .collapse-button {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .collapse-button svg {
+  transform: scaleX(-1);
+}
+
+[dir="rtl"] .nav-item.is-active::before {
+  left: auto;
+  right: -17px;
+}
+
+[dir="rtl"] .nav-item .nav-item-badge {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .launcher--collapsed .nav-item .nav-item-badge {
+  right: auto;
+  left: 6px;
+}
+
+[dir="rtl"] .hdr-win {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+/* Account drawer slides in from the inline-end (left side in RTL) */
+[dir="rtl"] .acct-drawer {
+  border-left: 0;
+  border-right: 1px solid var(--glass-border);
+  animation-name: drawer-in-rtl;
+}
+
+@keyframes drawer-in-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Friends & DMs RTL alignment */
+[dir="rtl"] .fr-group-head small,
+[dir="rtl"] .fr-msg-report {
+  margin-left: 0;
+  margin-right: auto;
+}
+
+[dir="rtl"] .fr-avatar-status {
+  right: auto;
+  left: -2px;
+}
+
+[dir="rtl"] .fr-report-excerpt {
+  border-left: 0;
+  border-right: 3px solid var(--maple);
+}
+
+/* Keep technical identifiers, UUIDs, file paths, versions, and numbers naturally LTR */
+[dir="rtl"] .mono,
+[dir="rtl"] .path,
+[dir="rtl"] code,
+[dir="rtl"] kbd,
+[dir="rtl"] input[type="number"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ----------------------------------------------------------------
+   Friends Limit Meter & Maple+ Upgrade Card
+   ---------------------------------------------------------------- */
+.fr-limit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+
+.fr-limit-card.is-warn {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.fr-limit-card.is-full {
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.fr-limit-card.is-unlimited {
+  border-color: rgba(229, 84, 22, 0.42);
+  background: var(--accent-soft);
+}
+
+.fr-limit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fr-limit-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.fr-limit-bar {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  overflow: hidden;
+}
+
+.fr-limit-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--maple);
+  transition: width 0.25s var(--ease);
+}
+
+.fr-limit-card.is-warn .fr-limit-fill {
+  background: var(--warn);
+}
+
+.fr-limit-card.is-full .fr-limit-fill {
+  background: var(--bad);
+}
+
+.fr-limit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ----------------------------------------------------------------
+   Notification Bell Importance Filter Tabs & Badges
+   ---------------------------------------------------------------- */
+.bell-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 12px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bell-tab {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.bell-tab:hover:not(.is-active) {
+  color: var(--ink);
+  background: var(--surface-soft);
+}
+
+.bell-tab.is-active {
+  color: var(--ink);
+  background: var(--surface-soft);
+  border-color: var(--border);
+}
+
+.bell-importance-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bell-importance-chip {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.bell-importance-chip.is-important {
+  border-color: rgba(229, 84, 22, 0.45);
+  color: var(--maple);
+  background: rgba(229, 84, 22, 0.1);
+}
+
+/* ----------------------------------------------------------------
+   Support Form & Categories
+   ---------------------------------------------------------------- */
+.support-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.support-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.support-cat-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: var(--radius-card-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink);
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.support-cat-btn:hover:not(.is-active) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.support-cat-btn.is-active {
+  border-color: var(--maple);
+  background: var(--accent-soft);
+}
+
+.support-cat-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.support-cat-top strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.support-cat-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.support-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .support-contact-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.support-identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 12.5px;
+}
+
+/* ----------------------------------------------------------------
+   Overall Playtime Breakdown
+   ---------------------------------------------------------------- */
+.playtime-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.playtime-stat-box {
+  padding: 11px 13px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.playtime-stat-box small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.playtime-stat-box strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Language grid & RTL pill in Settings / Setup */
+.lang-badge-dir {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--muted);
+}

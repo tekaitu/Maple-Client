@@ -166,7 +166,29 @@ public final class MapleSocialClient {
         boolean canSendDirectMessage
     ) { }
 
-    public record ApiError(int status, String code, String message, Integer retryAfterSeconds) { }
+    public record FriendLimitMetadata(
+        int count,
+        Integer limit,
+        Integer remaining,
+        boolean isUnlimited,
+        boolean maplePlusActive
+    ) {
+        public static final FriendLimitMetadata UNKNOWN = new FriendLimitMetadata(0, null, null, false, false);
+
+        public boolean hasAuthoritativeLimit() {
+            return isUnlimited || (limit != null && limit > 0);
+        }
+
+        public boolean isNearLimit() {
+            return !isUnlimited && limit != null && limit > 0 && count >= Math.max(1, limit - 10);
+        }
+    }
+
+    public record ApiError(int status, String code, String message, Integer retryAfterSeconds) {
+        public boolean isFriendLimitReached() {
+            return code != null && code.toUpperCase(Locale.ROOT).contains("FRIEND_LIMIT");
+        }
+    }
 
     public record Result<T>(boolean ok, T data, ApiError error) {
         public static <T> Result<T> success(T data) { return new Result<>(true, data, null); }
@@ -198,6 +220,7 @@ public final class MapleSocialClient {
     private static volatile boolean needsFriendsRefresh = false;
 
     private static volatile List<FriendItem> friends = List.of();
+    private static volatile FriendLimitMetadata friendLimit = FriendLimitMetadata.UNKNOWN;
     private static volatile FriendRequestsList requests = FriendRequestsList.EMPTY;
     private static volatile List<BlockItem> blocks = List.of();
     private static volatile List<ConversationItem> conversations = List.of();
@@ -228,6 +251,7 @@ public final class MapleSocialClient {
     public static String lastErrorBanner() { return lastErrorBanner; }
     public static void clearErrorBanner() { lastErrorBanner = null; notifyChanged(); }
     public static List<FriendItem> friends() { return friends; }
+    public static FriendLimitMetadata friendLimit() { return friendLimit; }
     public static FriendRequestsList requests() { return requests; }
     public static List<BlockItem> blocks() { return blocks; }
     public static List<ConversationItem> conversations() { return conversations; }
@@ -361,6 +385,7 @@ public final class MapleSocialClient {
                 needsInitialHydration = true;
                 needsFriendsRefresh = false;
                 friends = List.of();
+                friendLimit = FriendLimitMetadata.UNKNOWN;
                 requests = FriendRequestsList.EMPTY;
                 blocks = List.of();
                 conversations = List.of();
@@ -425,6 +450,7 @@ public final class MapleSocialClient {
             needsInitialHydration = false;
             needsFriendsRefresh = false;
             friends = List.of();
+            friendLimit = FriendLimitMetadata.UNKNOWN;
             requests = FriendRequestsList.EMPTY;
             blocks = List.of();
             conversations = List.of();
@@ -724,14 +750,22 @@ public final class MapleSocialClient {
     private static Result<List<FriendItem>> fetchFriendsInternal() {
         Result<JsonObject> res = sendJsonRequest("GET", "/v1/social/friends", null);
         if (!res.ok()) return Result.failure(res.error());
+        JsonObject root = res.data();
         List<FriendItem> out = new ArrayList<>();
-        JsonArray arr = res.data().has("friends") && res.data().get("friends").isJsonArray()
-            ? res.data().getAsJsonArray("friends") : null;
+        JsonArray arr = root.has("friends") && root.get("friends").isJsonArray()
+            ? root.getAsJsonArray("friends") : null;
         if (arr != null) {
             for (JsonElement el : arr) {
                 if (el.isJsonObject()) out.add(parseFriendItem(el.getAsJsonObject()));
             }
         }
+        int count = intField(root, "count", out.size());
+        Integer limit = optionalIntField(root, "limit");
+        if (limit == null) limit = optionalIntField(root, "maxFriends");
+        Integer remaining = optionalIntField(root, "remaining");
+        boolean isUnlimited = boolField(root, "isUnlimited");
+        boolean maplePlusActive = boolField(root, "maplePlusActive");
+        friendLimit = new FriendLimitMetadata(count, limit, remaining, isUnlimited, maplePlusActive);
         friends = Collections.unmodifiableList(out);
         syncSocialDataProvider();
         notifyChanged();
@@ -1463,5 +1497,14 @@ public final class MapleSocialClient {
         } catch (RuntimeException e) {
             return fallback;
         }
+    }
+
+    private static Integer optionalIntField(JsonObject obj, String key) {
+        try {
+            if (obj != null && obj.has(key) && obj.get(key).isJsonPrimitive() && !obj.get(key).isJsonNull()) {
+                return obj.get(key).getAsInt();
+            }
+        } catch (RuntimeException ignored) { }
+        return null;
     }
 }

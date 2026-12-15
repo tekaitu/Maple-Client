@@ -4,6 +4,7 @@ import type { UpdateCheck } from "../api/types";
 import { CloseIcon, UpdateIcon } from "./Icons";
 import { Spinner } from "./ui";
 import { readAutoUpdateCheck } from "../core/updates";
+import { useTranslation } from "../i18n";
 
 /**
  * One quiet line above the footer when a newer official Maple release exists.
@@ -12,6 +13,7 @@ import { readAutoUpdateCheck } from "../core/updates";
  * build says so and opens the official release page instead.
  */
 export function UpdateNotice() {
+  const { t } = useTranslation();
   const [check, setCheck] = useState<UpdateCheck | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,12 +44,12 @@ export function UpdateNotice() {
   };
 
   return (
-    <aside className="update-notice" role="status" aria-label="Launcher update available">
+    <aside className="update-notice" role="status" aria-label={t("dialogs.updateAvailable")}>
       <span className="update-icon" aria-hidden="true">
         <UpdateIcon />
       </span>
       <div className="update-text">
-        <strong>Maple Launcher update available</strong>
+        <strong>{t("dialogs.updateAvailable")}</strong>
         <span className="muted small">
           v{check.current} → v{check.latest}
           {check.publishedAt ? ` · ${new Date(check.publishedAt).toLocaleDateString()}` : ""}
@@ -62,10 +64,10 @@ export function UpdateNotice() {
       </div>
       <div className="update-actions">
         <button type="button" className="btn btn-primary btn-small" onClick={open} disabled={!check.pageUrl || opening}>
-          {opening ? <Spinner label="Opening" /> : "Update Now"}
+          {opening ? <Spinner label="Opening" /> : t("dialogs.updateNow")}
         </button>
         <button type="button" className="btn btn-small" onClick={() => setDismissed(true)}>
-          Later
+          {t("dialogs.updateLater")}
         </button>
         <button type="button" className="icon-btn" aria-label="Dismiss update notice" onClick={() => setDismissed(true)}>
           <CloseIcon />

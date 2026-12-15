@@ -45,6 +45,7 @@ import {
 import { formatPlaytime, lastPlayedText, sortInstances, supportsFabric } from "../core/instances";
 import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
+import { useTranslation } from "../i18n";
 
 interface VersionModalTarget {
   cacheKey: string;
@@ -62,6 +63,7 @@ const INSTALLED_SORTS = [
 ];
 
 export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "manage" | "browse"; onNavigate: (page: PageId) => void }) {
+  const { t } = useTranslation();
   const { selection, game } = data;
   const version = selection.version;
   const profileId = selection.instance?.id;
@@ -493,15 +495,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     <div className={`page mods-page ${view === "browse" ? "browse-page" : ""}`}>
       <header className="page-head page-head-row">
         <div>
-          <p className="eyebrow">{view === "browse" ? "Discover" : "Library"}</p>
+          <p className="eyebrow">{view === "browse" ? t("mods.eyebrowDiscover") : t("mods.eyebrowLibrary")}</p>
           <h1>
             {view === "browse"
               ? tab === "packs"
-                ? "Browse texture packs"
+                ? t("mods.browsePacksTitle")
                 : tab === "shaders"
-                  ? "Browse shaders"
-                  : "Browse mods"
-              : "Mod manager"}
+                  ? t("mods.browseShadersTitle")
+                  : t("mods.browseTitle")
+              : t("mods.manageTitle")}
           </h1>
           <p>
             {view === "browse" && tab === "packs"

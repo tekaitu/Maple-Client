@@ -5,15 +5,20 @@ import { BrandIcon } from "./BrandIcon";
 import { ContextMenu } from "./ContextMenu";
 import { COMMUNITY_INVITE } from "../core/brand";
 import type { PageId } from "./Navigation";
+import { useTranslation } from "../i18n";
 
 /**
- * Quiet footer: the version, a way to About, and the Discord community. A warning
- * shows only when Java is a problem.
- *
- * The Discord pill fills with Discord's own blurple on hover, and a right-click
- * opens a menu drawn by the launcher rather than the browser's.
+ * Quiet footer: About, Support shortcut, Java status indicator, and Discord community.
  */
-export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (page: PageId) => void; onLicense?: () => void }) {
+export function FooterBar({
+  data,
+  onNavigate,
+}: {
+  data: AppData;
+  onNavigate: (page: PageId, section?: string) => void;
+  onLicense?: () => void;
+}) {
+  const { t } = useTranslation();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const javaProblem =
     data.java.status === "error" || (data.java.status === "ready" && !data.java.data.selected && data.installer.state.phase !== "running");
@@ -22,12 +27,15 @@ export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (pa
       <div className="foot-left">
         <span className="pill pill-version mono">Maple Client</span>
         <button type="button" className="pill pill-button" onClick={() => onNavigate("about")}>
-          About
+          {t("footer.about")}
+        </button>
+        <button type="button" className="pill pill-button" onClick={() => onNavigate("settings", "support")}>
+          {t("footer.support")}
         </button>
         {javaProblem && (
           <button type="button" className="pill pill-button pill-warn" onClick={() => onNavigate("diagnostics")}>
             <span className="dot" aria-hidden="true" />
-            Java needs attention
+            {t("footer.javaNeedsAttention")}
           </button>
         )}
       </div>
@@ -35,7 +43,7 @@ export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (pa
         <button
           type="button"
           className="pill pill-button pill-community"
-          title="Join the Maple Client community on Discord"
+          title={t("footer.discordTitle")}
           onClick={() => void api.openCommunity().catch(() => {})}
           onContextMenu={(event) => {
             event.preventDefault();
@@ -43,7 +51,7 @@ export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (pa
           }}
         >
           <BrandIcon name="discord" />
-          <span>Discord</span>
+          <span>{t("footer.discord")}</span>
         </button>
       </div>
       {menu && (
@@ -51,12 +59,12 @@ export function FooterBar({ data, onNavigate }: { data: AppData; onNavigate: (pa
           x={menu.x}
           y={menu.y}
           preferUp
-          title="Maple Client on Discord"
+          title={t("footer.discordMenuTitle")}
           onClose={() => setMenu(null)}
           items={[
-            { label: "Join the Discord", detail: COMMUNITY_INVITE, onSelect: () => void api.openCommunity().catch(() => {}) },
+            { label: t("footer.joinDiscord"), detail: COMMUNITY_INVITE, onSelect: () => void api.openCommunity().catch(() => {}) },
             {
-              label: "Copy invite link",
+              label: t("footer.copyInvite"),
               detail: COMMUNITY_INVITE,
               onSelect: () => void Promise.resolve(navigator.clipboard?.writeText(COMMUNITY_INVITE)).catch(() => {}),
             },

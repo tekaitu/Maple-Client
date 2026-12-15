@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { CommandPalette } from "./components/CommandPalette";
@@ -12,7 +12,7 @@ import { Header, Sidebar, type PageId } from "./components/Navigation";
 import { resetSetupState, shouldAutoOpenSetup } from "./core/setup";
 import { LICENSE_VERSION } from "./content/license";
 import { api } from "./api/client";
-import { useAppData } from "./hooks/useAppData";
+import { useAppData, type AppData } from "./hooks/useAppData";
 import { useTheme } from "./hooks/useTheme";
 import { DiagnosticsPage } from "./pages/Diagnostics";
 import { HomePage } from "./pages/Home";
@@ -39,6 +39,7 @@ import {
 } from "./core/serverRecognition";
 import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
+import { I18nProvider, normalizeLanguage, useTranslation, type AppLanguage } from "./i18n";
 
 const COMPACT_KEY = "maple.sidebarCompact";
 
@@ -52,6 +53,43 @@ function readCompact(): boolean {
 
 export default function App() {
   const data = useAppData();
+  const savedLanguage: AppLanguage | null =
+    data.settings.status === "ready" && data.settings.data.settings.language
+      ? normalizeLanguage(data.settings.data.settings.language)
+      : null;
+
+  const syncedLanguage = data.maple?.snapshot?.syncedSettings?.language
+    ? normalizeLanguage(data.maple.snapshot.syncedSettings.language)
+    : null;
+
+  const effectiveInitialLanguage = savedLanguage ?? syncedLanguage;
+
+  const handleLanguageChange = useCallback(
+    (next: AppLanguage) => {
+      if (data.settings.status !== "ready") return;
+      const cur = data.settings.data.settings;
+      if (normalizeLanguage(cur.language) === next) return;
+      void api
+        .saveSettings({ ...cur, language: next })
+        .then((outcome) => {
+          if (outcome.ok && outcome.state) {
+            data.applySettings(outcome.state);
+          }
+        })
+        .catch(() => {});
+    },
+    [data],
+  );
+
+  return (
+    <I18nProvider initialLanguage={effectiveInitialLanguage} onLanguageChange={handleLanguageChange}>
+      <AppWorkspace data={data} />
+    </I18nProvider>
+  );
+}
+
+function AppWorkspace({ data }: { data: AppData }) {
+  const { t, dir } = useTranslation();
   const playAs = usePlayAs();
   const theme = useTheme();
   const dark = theme !== "light";
@@ -138,7 +176,7 @@ export default function App() {
   const offlineMode = playAs.mode === "offline";
   const offlineName = offlineMode ? playAs.name.trim() : "";
   const identity = offlineMode
-    ? { name: offlineName || "Choose a name", id: null, offline: true }
+    ? { name: offlineName || t("header.chooseName"), id: null, offline: true }
     : microsoftName
       ? { name: microsoftName.name, id: microsoftName.id }
       : null;
@@ -194,9 +232,10 @@ export default function App() {
     const state = data.account.state;
     if (state.phase === "signedOut" && was !== "signedOut" && state.message?.trim()) {
       notify({
-        title: "Microsoft sign-in expired",
+        title: t("notifications.msAuthExpiredTitle"),
         body: state.message,
         tone: "warn",
+        importance: "important",
         dedupeKey: "ms-auth-expired",
         target: { page: "accounts" },
       });
@@ -221,18 +260,20 @@ export default function App() {
     } else if (runPhase === "ended") {
       if (runState.phase === "ended" && runState.crash) {
         notify({
-          title: "Minecraft crashed",
-          body: "Open the crash report from Home or Versions.",
+          title: t("notifications.crashedTitle"),
+          body: t("notifications.crashedBody"),
           tone: "bad",
+          importance: "important",
           dedupeKey: "mc-crashed",
           target: { page: "versions" },
         });
       }
     } else if (runPhase === "error" && runState.phase === "error") {
       notify({
-        title: "Minecraft could not start",
+        title: t("notifications.launchErrorTitle"),
         body: runState.message,
         tone: "bad",
+        importance: "important",
         dedupeKey: "mc-launch-error",
         target: { page: "versions" },
       });
@@ -247,8 +288,9 @@ export default function App() {
     prevInst.current = instPhase;
     if (instPhase === "error") {
       notify({
-        title: "Game files could not be downloaded",
+        title: t("notifications.installErrorTitle"),
         tone: "bad",
+        importance: "important",
         dedupeKey: "mc-install-error",
         target: { page: "versions" },
       });
@@ -326,7 +368,7 @@ export default function App() {
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
 
   return (
-    <main className={`app-shell layout ${dark ? "theme-dark" : ""}`.trim()}>
+    <main className={`app-shell layout ${dark ? "theme-dark" : ""}`.trim()} dir={dir}>
       <div className={`launcher ${collapsed ? "launcher--collapsed" : ""}`.trim()}>
         <Sidebar
           page={page}
@@ -384,11 +426,12 @@ export default function App() {
       {settingsOpen && (
         <div
           className="modal-backdrop settings-modal-backdrop"
+          dir={dir}
           onClick={(e) => {
             if (e.target === e.currentTarget) setSettingsOpen(false);
           }}
         >
-          <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
+          <div className="settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")}>
             <SettingsPage
               data={data}
               section={settingsSection}
@@ -446,10 +489,10 @@ export default function App() {
         data={data}
       />
       {booting && (
-        <div className="boot" role="status" aria-live="polite" aria-label="Loading Maple Client">
+        <div className="boot" role="status" aria-live="polite" aria-label={t("common.loadingAppAria")}>
           <LogoMark size={76} />
           <span className="boot-spinner" aria-hidden="true" />
-          <p className="boot-text">Starting Maple Client…</p>
+          <p className="boot-text">{t("common.startingApp")}</p>
         </div>
       )}
       <ChristmasFrost />

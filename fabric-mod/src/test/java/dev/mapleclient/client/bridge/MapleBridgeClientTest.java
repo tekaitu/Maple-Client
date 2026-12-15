@@ -2,6 +2,7 @@ package dev.mapleclient.client.bridge;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -33,6 +34,7 @@ class MapleBridgeClientTest {
     @AfterEach
     void tearDown() {
         MapleBridgeClient.stopForTesting();
+        MapleLanguage.setActive("en");
         if (server != null) {
             server.stop(0);
             server = null;
@@ -531,6 +533,59 @@ class MapleBridgeClientTest {
         assertEquals(1, dm2ReadCalls.get(), "Loading older messages must not trigger an extra mark-read call");
         assertEquals(1, MapleSocialClient.messagesFor("dm_1").messages().size());
         assertEquals("msg_a1", MapleSocialClient.messagesFor("dm_1").messages().get(0).id());
+    }
+
+    @Test
+    void syncsLanguageAndFriendLimitMetadataAndHandlesFriendLimitError() throws Exception {
+        String bridgeSecret = "test-lang-limit";
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> sendJson(exchange, 200, "{"
+            + "\"signedIn\":true,"
+            + "\"accountId\":\"acct-lang\","
+            + "\"username\":\"MaplePlayer\","
+            + "\"minecraftUuid\":\"" + SELF_ID + "\","
+            + "\"verifiedPlayer\":true,"
+            + "\"maplePlus\":false,"
+            + "\"language\":\"ar\","
+            + "\"badges\":[],"
+            + "\"cosmetics\":[]"
+            + "}"));
+        server.createContext("/v1/social/friends/requests", exchange -> {
+            if ("POST".equals(exchange.getRequestMethod())) {
+                sendJson(exchange, 403, "{\"code\":\"FRIEND_LIMIT_REACHED\",\"error\":\"Free accounts can have up to 100 friends.\"}");
+            } else {
+                sendJson(exchange, 200, "{\"incoming\":[],\"outgoing\":[]}");
+            }
+        });
+        server.createContext("/v1/social/friends", exchange -> sendJson(exchange, 200, "{"
+            + "\"friends\":[],"
+            + "\"count\":100,"
+            + "\"limit\":100,"
+            + "\"remaining\":0,"
+            + "\"isUnlimited\":false,"
+            + "\"maplePlusActive\":false"
+            + "}"));
+        server.createContext("/v1/social/conversations", exchange -> sendJson(exchange, 200, "{\"conversations\":[]}"));
+        server.createContext("/v1/social/blocks", exchange -> sendJson(exchange, 200, "{\"blocks\":[]}"));
+        server.createContext("/v1/social/privacy", exchange -> sendJson(exchange, 200, "{\"settings\":{\"friendRequestsPolicy\":\"everyone\",\"presencePolicy\":\"friends\",\"dmPolicy\":\"friends\"}}"));
+        server.createContext("/v1/social/presence/heartbeat", exchange -> sendJson(exchange, 200, "{\"presence\":{\"status\":\"online\"}}"));
+        server.createContext("/v1/social/events", exchange -> sendJson(exchange, 200, "{\"events\":[],\"hasMore\":false}"));
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), bridgeSecret);
+        awaitCondition(3000, () -> MapleSocialClient.isSignedIn() && "ar".equals(MapleLanguage.getActive()));
+        awaitCondition(3000, () -> MapleSocialClient.friendLimit().hasAuthoritativeLimit());
+
+        assertTrue(MapleLanguage.isRtl());
+        assertEquals(100, MapleSocialClient.friendLimit().count());
+        assertEquals(Integer.valueOf(100), MapleSocialClient.friendLimit().limit());
+        assertFalse(MapleSocialClient.friendLimit().isUnlimited());
+        assertTrue(MapleSocialClient.friendLimit().isNearLimit());
+
+        var reqRes = MapleSocialClient.sendFriendRequestAsync(BUDDY_A.toString(), "BuddyA").get(3, TimeUnit.SECONDS);
+        assertFalse(reqRes.ok());
+        assertNotNull(reqRes.error());
+        assertTrue(reqRes.error().isFriendLimitReached());
     }
 
     private static String sha256Hex(byte[] bytes) throws Exception {

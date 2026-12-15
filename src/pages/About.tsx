@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { BrandIcon } from "../components/BrandIcon";
-import { DiagnosticsIcon, DownloadIcon, InfoIcon, SparkIcon } from "../components/Icons";
+import { DiagnosticsIcon, DownloadIcon, InfoIcon, ShieldIcon, SparkIcon } from "../components/Icons";
 import { CloudMark, Wordmark } from "../components/Logo";
 import type { PageId } from "../components/Navigation";
 import { Banner, Card } from "../components/ui";
 import { MAPLE_ABOUT } from "../core/brand";
 import type { AppData } from "../hooks/useAppData";
+import { useTranslation } from "../i18n";
 
 const CREDITS: Array<{ name: string; what: string }> = [
   { name: "Maple In-Game Suite", what: "Built-in HUD, friends panel, wardrobe, and client features" },
@@ -16,7 +17,7 @@ const CREDITS: Array<{ name: string; what: string }> = [
   { name: "Tauri, React and Rust", what: "What Maple Client is built with" },
 ];
 
-/** Update information, credits and links. */
+/** Update information, credits and support links. */
 export function AboutPage({
   data,
   onLicense,
@@ -24,8 +25,9 @@ export function AboutPage({
 }: {
   data: AppData;
   onLicense: () => void;
-  onNavigate?: (page: PageId) => void;
+  onNavigate?: (page: PageId, section?: string) => void;
 }) {
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const target = data.app.status === "ready" ? data.app.data.target_minecraft : null;
 
@@ -37,7 +39,8 @@ export function AboutPage({
   return (
     <div className="page about-page">
       <header className="page-head">
-        <h1>About</h1>
+        <h1>{t("about.title")}</h1>
+        <p className="muted">{t("about.subtitle")}</p>
       </header>
 
       <section className="about-hero" aria-label="Maple Client">
@@ -47,42 +50,51 @@ export function AboutPage({
         <div>
           <Wordmark height={34} />
           <p className="about-tagline">Your world, your way.</p>
-          {target && <p className="muted small mono">{`Built for Minecraft ${target}`}</p>}
+          {target && <p className="muted small mono">{`Minecraft ${target}`}</p>}
         </div>
       </section>
 
-      {error && <Banner tone="bad" title="The link could not be opened">{error}</Banner>}
+      {error && <Banner tone="bad" title={t("common.unknownError")}>{error}</Banner>}
 
       <div className="about-grid">
-        <Card title="Updates" icon={<DownloadIcon />} description="How you get a newer version.">
+        {onNavigate && (
+          <Card title={t("about.supportSectionTitle")} tone="blue" icon={<ShieldIcon />} description={t("about.supportSectionBody")}>
+            <button type="button" className="btn btn-primary" onClick={() => onNavigate("settings", "support")}>
+              <ShieldIcon />
+              {t("common.openSupport")}
+            </button>
+          </Card>
+        )}
+
+        <Card title={t("settings.tabs.updates")} icon={<DownloadIcon />} description={t("settings.tabs.updates")}>
           <p className="muted small">{MAPLE_ABOUT.updateSummary}</p>
           <button type="button" className="btn" onClick={() => open(() => api.openCommunity())}>
             <BrandIcon name="discord" />
-            Ask in Discord
+            {t("settings.general.joinDiscord")}
           </button>
         </Card>
 
-        <Card title="Community" icon={<SparkIcon />} description="Where to find other players.">
+        <Card title={t("settings.general.communityTitle")} icon={<SparkIcon />} description={t("settings.general.communityDescription")}>
           <div className="link-rows">
             <div>
               <div>
                 <strong>Discord</strong>
-                <p className="muted small">Questions, bug reports and ideas.</p>
+                <p className="muted small">{t("settings.general.communityDescription")}</p>
               </div>
               <button type="button" className="btn btn-discord" onClick={() => open(() => api.openCommunity())}>
                 <BrandIcon name="discord" />
-                Open Discord
+                {t("about.openDiscord")}
               </button>
             </div>
           </div>
         </Card>
 
         {onNavigate && (
-          <Card title="Tools" icon={<DiagnosticsIcon />} description="Inspect hardware, Java runtimes, and shareable diagnostics reports.">
-            <p className="muted small">Open the live diagnostics view to verify Java compatibility or export a report.</p>
+          <Card title={t("diagnostics.title")} icon={<DiagnosticsIcon />} description={t("diagnostics.subtitle")}>
+            <p className="muted small">{t("diagnostics.subtitle")}</p>
             <button type="button" className="btn" onClick={() => onNavigate("diagnostics")}>
               <DiagnosticsIcon />
-              Open Diagnostics
+              {t("about.diagnosticsButton")}
             </button>
           </Card>
         )}
@@ -100,7 +112,7 @@ export function AboutPage({
             NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
           </p>
           <button type="button" className="btn" onClick={onLicense}>
-            Read the license
+            {t("about.licenseButton")}
           </button>
         </Card>
       </div>

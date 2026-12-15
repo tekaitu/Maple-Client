@@ -1,6 +1,7 @@
 package dev.mapleclient.client;
 
 import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.client.ui.*;
@@ -26,20 +27,20 @@ public final class MapleDashboardScreen extends MapleScreen {
         int count = roomy ? 5 : 4;
         int bw = (pw - pad * 2 - gap * (count - 1)) / count;
         int bx = px + pad;
-        addRenderableWidget(MapleButton.primary(bx, by, bw, bh, Component.literal("Open mods"), b -> minecraft.setScreen(new MapleMenuScreen(parent))));
+        addRenderableWidget(MapleButton.primary(bx, by, bw, bh, Component.literal(MapleLanguage.tr("overview.openMods")), b -> minecraft.setScreen(new MapleMenuScreen(parent))));
         bx += bw + gap;
-        MapleButton friendsBtn = MapleButton.of(bx, by, bw, bh, Component.literal("Friends"), b -> minecraft.setScreen(new SocialScreen(parent)));
+        MapleButton friendsBtn = MapleButton.of(bx, by, bw, bh, Component.literal(MapleLanguage.tr("overview.friends")), b -> minecraft.setScreen(new SocialScreen(parent)));
         boolean hasAlert = dev.mapleclient.client.bridge.MapleSocialClient.totalUnreadMessages() > 0
             || !dev.mapleclient.client.bridge.MapleSocialClient.requests().incoming().isEmpty();
         friendsBtn.withAlertDot(hasAlert);
         addRenderableWidget(friendsBtn);
         bx += bw + gap;
-        addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal("Wardrobe"), b -> minecraft.setScreen(new WardrobeScreen(parent))));
+        addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal(MapleLanguage.tr("overview.wardrobe")), b -> minecraft.setScreen(new WardrobeScreen(parent))));
         bx += bw + gap;
-        addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal("Edit HUD"), b -> minecraft.setScreen(new HudEditorScreen(this))));
+        addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal(MapleLanguage.tr("overview.editHud")), b -> minecraft.setScreen(new HudEditorScreen(this))));
         if (roomy) {
             bx += bw + gap;
-            addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal("Appearance"), b -> minecraft.setScreen(new MapleMenuScreen(parent).withAppearance())));
+            addRenderableWidget(MapleButton.of(bx, by, bw, bh, Component.literal(MapleLanguage.tr("overview.appearance")), b -> minecraft.setScreen(new MapleMenuScreen(parent).withAppearance())));
         }
     }
 
@@ -47,7 +48,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         MaplePanel.floating(g, px, py, pw, ph, 14, t);
         int pad = compact() ? 8 : 14, x = px + pad, w = pw - pad * 2, y = py + pad;
         int accentInk = t.light ? t.accent : t.accentLight;
-        MapleUi.headingText(g, font, "MAPLE CLIENT OVERVIEW", x, y, accentInk);
+        MapleUi.headingText(g, font, MapleLanguage.tr("overview.heading"), x, y, accentInk);
         String activeTheme = dev.mapleclient.core.settings.ModSettings.get(config(), dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings(), "theme");
         int chipW = MapleUi.smallWidth(font, activeTheme) + 20;
         int chipX = x + w - chipW;
@@ -59,11 +60,12 @@ public final class MapleDashboardScreen extends MapleScreen {
 
         var visibleMods = ModRegistry.userVisible();
         long on = visibleMods.stream().filter(m -> m.enabled(config())).count();
-        int cardH = ph >= 180 ? 52 : 42;
+        int cardH = ph >= 210 ? 66 : (ph >= 180 ? 52 : 42);
         MaplePanel.card(g, x, y, w, cardH, 8, t.cardFill, t.elevatedBorder, t.accent);
-        row(g, x + 10, y + 8, w - 18, "Minecraft", "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t);
-        row(g, x + 10, y + 22, w - 18, "Modules", on + " of " + visibleMods.size() + " enabled", t);
-        if (cardH >= 50) row(g, x + 10, y + 36, w - 18, "Instance", Minecraft.getInstance().gameDirectory.toPath().toString(), t);
+        row(g, x + 10, y + 8, w - 18, MapleLanguage.tr("overview.minecraft"), "1.21.11  ·  " + Minecraft.getInstance().getLaunchedVersion(), t);
+        row(g, x + 10, y + 22, w - 18, MapleLanguage.tr("overview.modules"), MapleLanguage.fmt("overview.modulesEnabled", on, visibleMods.size()), t);
+        if (cardH >= 50) row(g, x + 10, y + 36, w - 18, MapleLanguage.tr("overview.instance"), Minecraft.getInstance().gameDirectory.toPath().toString(), t);
+        if (cardH >= 64) row(g, x + 10, y + 50, w - 18, MapleLanguage.tr("overview.playtime"), MapleLanguage.tr("overview.playtimeNote"), t);
         y += cardH + 8;
 
         if (y + 44 <= py + ph - pad - 28) {
@@ -73,8 +75,8 @@ public final class MapleDashboardScreen extends MapleScreen {
             int innerX = x + 10;
             int innerW = w - 18;
             if (maple.signedIn()) {
-                String playerName = maple.username() != null ? maple.username() : "Connected";
-                MapleUi.smallText(g, font, "Maple", innerX, y + 9, t.muted, false);
+                String playerName = maple.username() != null ? maple.username() : MapleLanguage.tr("overview.connected");
+                MapleUi.smallText(g, font, MapleLanguage.tr("overview.maple"), innerX, y + 9, t.muted, false);
                 int idX = innerX + 56;
                 boolean verifiedLeaf = maple.verifiedPlayer();
                 if (verifiedLeaf) {
@@ -100,12 +102,15 @@ public final class MapleDashboardScreen extends MapleScreen {
                         if (p != null && !p.hidden() && !"offline".equalsIgnoreCase(p.status())) onlineFriends++;
                     }
                     int unread = dev.mapleclient.client.bridge.MapleSocialClient.totalUnreadMessages();
-                    String socialSummary = onlineFriends + " online" + (unread > 0 ? "  ·  " + unread + " unread DM" + (unread == 1 ? "" : "s") : "");
-                    rowColored(g, innerX, y + 24, innerW, "Social", socialSummary, unread > 0 ? accentInk : t.text, t);
+                    String unreadPart = unread > 0
+                        ? "  ·  " + MapleLanguage.fmt(unread == 1 ? "overview.unreadDmSingular" : "overview.unreadDmPlural", unread)
+                        : "";
+                    String socialSummary = MapleLanguage.fmt("overview.socialOnline", onlineFriends) + unreadPart;
+                    rowColored(g, innerX, y + 24, innerW, MapleLanguage.tr("overview.social"), socialSummary, unread > 0 ? accentInk : t.text, t);
                 }
             } else {
-                row(g, innerX, y + 10, innerW, "Maple", "Sign in with Microsoft in Launcher", t);
-                if (acctH >= 38) row(g, innerX, y + 25, innerW, "Social", "Connect in Launcher to unlock Friends & Badges", t);
+                row(g, innerX, y + 10, innerW, MapleLanguage.tr("overview.maple"), MapleLanguage.tr("overview.signInLauncher"), t);
+                if (acctH >= 38) row(g, innerX, y + 25, innerW, MapleLanguage.tr("overview.social"), MapleLanguage.tr("overview.connectLauncherSocial"), t);
             }
         }
     }

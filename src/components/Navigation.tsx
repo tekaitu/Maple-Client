@@ -11,6 +11,7 @@ import { usePlayAs } from "../hooks/usePlayAs";
 import { useSubscribed } from "../hooks/useSubscription";
 import { useTheme } from "../hooks/useTheme";
 import type { MapleAccount } from "../hooks/useMapleAccount";
+import { useTranslation } from "../i18n";
 
 export type PageId =
   | "home"
@@ -45,7 +46,13 @@ export const PAGE_TITLES: Record<PageId, string> = {
 
 interface NavItem {
   id: PageId;
-  label: string;
+  labelKey:
+    | "nav.home"
+    | "nav.versions"
+    | "nav.mods"
+    | "nav.servers"
+    | "nav.friends"
+    | "nav.skins";
   icon: FrontIconName;
   section?: string;
 }
@@ -54,12 +61,12 @@ interface NavItem {
  * Primary destinations inside `<nav aria-label="Main">`.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { id: "home", label: "Play", icon: "home" },
-  { id: "versions", label: "Versions", icon: "cube" },
-  { id: "mods", label: "Mods", icon: "mods" },
-  { id: "servers", label: "Servers", icon: "server" },
-  { id: "friends", label: "Friends", icon: "users" },
-  { id: "skins", label: "Skins", icon: "shirt" },
+  { id: "home", labelKey: "nav.home", icon: "home" },
+  { id: "versions", labelKey: "nav.versions", icon: "cube" },
+  { id: "mods", labelKey: "nav.mods", icon: "mods" },
+  { id: "servers", labelKey: "nav.servers", icon: "server" },
+  { id: "friends", labelKey: "nav.friends", icon: "users" },
+  { id: "skins", labelKey: "nav.skins", icon: "shirt" },
 ];
 
 interface SidebarProps {
@@ -75,9 +82,7 @@ interface SidebarProps {
 }
 
 /**
- * Collapsible left navigation rail matching the new Maple Client design:
- * 236px expanded / 82px collapsed, separated LAUNCHER & SYSTEM sections,
- * active orange pill, and bottom Maple+ / client status badge.
+ * Collapsible left navigation rail.
  */
 export function Sidebar({
   page,
@@ -89,9 +94,13 @@ export function Sidebar({
   maple,
   socialBadgeCount = 0,
 }: SidebarProps) {
+  const { t } = useTranslation();
   const subscribed = useSubscribed();
   const snap = maple?.snapshot;
-  const maplePlus = subscribed || (Boolean(snap?.signedIn && snap.entitlement?.maplePlus) && (!snap?.entitlement?.expiresAt || Date.parse(snap.entitlement.expiresAt) > Date.now()));
+  const maplePlus =
+    subscribed ||
+    (Boolean(snap?.signedIn && snap.entitlement?.maplePlus) &&
+      (!snap?.entitlement?.expiresAt || Date.parse(snap.entitlement.expiresAt) > Date.now()));
   const shards = snap?.signedIn ? snap.shardsBalance : null;
 
   const isCurrent = (item: NavItem) => {
@@ -108,7 +117,7 @@ export function Sidebar({
           type="button"
           className="brand-link"
           onClick={() => onNavigate("home")}
-          aria-label="Maple Client home"
+          aria-label={t("nav.homeBrandAria")}
         >
           <LogoBox />
           <div className="brand-copy">
@@ -120,31 +129,32 @@ export function Sidebar({
           type="button"
           className="collapse-button"
           onClick={onToggleCollapse}
-          aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+          aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
           aria-pressed={collapsed}
         >
           <FrontIcon name={collapsed ? "arrow" : "menu"} size={18} />
         </button>
       </div>
 
-      <nav aria-label="Main">
-        <p className="nav-caption">LAUNCHER</p>
+      <nav aria-label={t("nav.mainAria")}>
+        <p className="nav-caption">{t("nav.captionLauncher")}</p>
         {NAV_ITEMS.map((item) => {
           const active = isCurrent(item);
+          const label = t(item.labelKey);
           return (
             <button
               key={item.id}
               type="button"
               className={`nav-item ${active ? "is-active" : ""}`}
-              aria-label={item.label}
+              aria-label={label}
               aria-current={active ? "page" : undefined}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? label : undefined}
               onClick={() => onNavigate(item.id, item.section)}
             >
               <FrontIcon name={item.icon} size={19} />
-              <span>{item.label}</span>
+              <span>{label}</span>
               {item.id === "friends" && socialBadgeCount > 0 && (
-                <span className="nav-item-badge mono" aria-label={`${socialBadgeCount} social alerts`}>
+                <span className="nav-item-badge mono" aria-label={t("nav.socialAlertsAria", { count: socialBadgeCount })}>
                   <span className="nav-item-dot" aria-hidden="true" />
                   {socialBadgeCount > 99 ? "99+" : socialBadgeCount}
                 </span>
@@ -153,18 +163,18 @@ export function Sidebar({
           );
         })}
 
-        <p className="nav-caption nav-caption--second">SYSTEM</p>
+        <p className="nav-caption nav-caption--second">{t("nav.captionSystem")}</p>
         <button
           type="button"
           className={`nav-item ${settingsOpen ? "is-active" : ""}`}
-          aria-label="Settings"
+          aria-label={t("nav.settings")}
           aria-expanded={settingsOpen}
           aria-haspopup="dialog"
-          title={collapsed ? "Settings" : undefined}
+          title={collapsed ? t("nav.settings") : undefined}
           onClick={() => onNavigate("settings")}
         >
           <FrontIcon name="settings" size={19} />
-          <span>Settings</span>
+          <span>{t("nav.settings")}</span>
         </button>
       </nav>
 
@@ -174,7 +184,7 @@ export function Sidebar({
             type="button"
             className={`sidebar-maple-btn ${maplePlus ? "is-plus" : ""}`.trim()}
             aria-label="Maple+"
-            title={maplePlus ? "Maple+ is active" : "Explore Maple+ on mapleclient.net"}
+            title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
             onClick={() => void api.openWebsite().catch(() => {})}
           >
             <img
@@ -187,7 +197,7 @@ export function Sidebar({
             <span>Maple+</span>
           </button>
           {shards !== null && (
-            <span className="sidebar-shards" title={`${shards} Maple Shards`}>
+            <span className="sidebar-shards" title={t("nav.shardsTitle", { count: shards })}>
               <LeafIcon />
               <span className="mono">{shards}</span>
             </span>
@@ -198,7 +208,7 @@ export function Sidebar({
           <span className="status-dot" aria-hidden="true" />
           <div>
             <strong>Maple Client</strong>
-            <small>Ready</small>
+            <small>{t("nav.readyStatus")}</small>
           </div>
         </div>
       </div>
@@ -215,11 +225,6 @@ interface HeaderProps {
   player: { name: string; id: string | null; offline?: boolean } | null;
 }
 
-/**
- * Workspace topbar matching the new design: mobile brand mark, current page title,
- * Online/Offline play-mode switch, Dark/Light theme toggle, notification bell,
- * player account button, and optional Tauri window controls.
- */
 export function Header({
   page,
   onOpenAccount,
@@ -228,6 +233,7 @@ export function Header({
   accountOpen,
   player,
 }: HeaderProps) {
+  const { t } = useTranslation();
   const customFrame = useCustomFrame();
   const playAs = usePlayAs();
   const offline = playAs.mode === "offline";
@@ -246,33 +252,33 @@ export function Header({
       </div>
       <div className="page-title" data-tauri-drag-region>
         <span>MAPLE CLIENT</span>
-        <strong>{PAGE_TITLES[page]}</strong>
+        <strong>{t(`nav.${page}` as const)}</strong>
       </div>
 
       <div className="top-actions">
-        <div className="mode-switch mode-switch-compact" role="radiogroup" aria-label="Play mode">
+        <div className="mode-switch mode-switch-compact" role="radiogroup" aria-label={t("header.playModeAria")}>
           <button
             type="button"
             role="radio"
             aria-checked={!offline}
-            aria-label="Online mode (Microsoft account)"
+            aria-label={t("header.onlineModeAria")}
             className={!offline ? "is-on" : ""}
             onClick={() => playAs.useMicrosoft()}
           >
-            Online
+            {t("header.online")}
           </button>
           <button
             type="button"
             role="radio"
             aria-checked={offline}
-            aria-label="Offline mode"
+            aria-label={t("header.offlineModeAria")}
             className={offline ? "is-on" : ""}
             onClick={() => {
               playAs.setMode("offline");
               if (!playAs.name.trim()) onOpenAccount();
             }}
           >
-            Offline
+            {t("header.offline")}
           </button>
         </div>
 
@@ -280,8 +286,8 @@ export function Header({
           type="button"
           className="icon-button"
           onClick={toggleTheme}
-          aria-label={dark ? "Use light theme" : "Use dark theme"}
-          title={dark ? "Switch to light theme" : "Switch to dark theme"}
+          aria-label={dark ? t("header.useLightTheme") : t("header.useDarkTheme")}
+          title={dark ? t("header.switchToLight") : t("header.switchToDark")}
         >
           <FrontIcon name={dark ? "sun" : "moon"} size={18} />
         </button>
@@ -291,7 +297,7 @@ export function Header({
         <button
           type="button"
           className="account-button hdr-account"
-          aria-label="Account"
+          aria-label={t("header.account")}
           aria-expanded={accountOpen}
           aria-haspopup="dialog"
           onClick={onAccountToggle}
@@ -310,21 +316,21 @@ export function Header({
             }
           />
           <div className="account-copy">
-            <strong>{player ? player.name : "Sign in"}</strong>
-            <small>{player ? (player.offline ? "Offline" : "Microsoft") : "Minecraft Account"}</small>
+            <strong>{player ? player.name : t("header.signIn")}</strong>
+            <small>{player ? (player.offline ? t("header.offline") : t("header.microsoft")) : t("header.microsoftAccount")}</small>
           </div>
           <FrontIcon name="chevron" size={16} />
         </button>
 
         {customFrame && (
-          <div className="hdr-win" role="group" aria-label="Window">
-            <button type="button" aria-label="Minimize window" onClick={windowActions.minimize}>
+          <div className="hdr-win" role="group" aria-label={t("header.windowAria")}>
+            <button type="button" aria-label={t("header.minimize")} onClick={windowActions.minimize}>
               <MinimizeIcon />
             </button>
-            <button type="button" aria-label="Maximize or restore window" onClick={windowActions.toggleMaximize}>
+            <button type="button" aria-label={t("header.maximize")} onClick={windowActions.toggleMaximize}>
               <MaximizeIcon />
             </button>
-            <button type="button" className="hdr-win-close" aria-label="Close window" onClick={windowActions.close}>
+            <button type="button" className="hdr-win-close" aria-label={t("header.close")} onClick={windowActions.close}>
               <CloseIcon />
             </button>
           </div>

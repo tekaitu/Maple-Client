@@ -832,6 +832,21 @@ async fn save_settings(app: AppHandle, settings: Settings) -> Result<SaveOutcome
         });
     }
     settings::save(&settings_file(&app)?, &cleaned)?;
+    if let Some(bs) = app.try_state::<bridge::BridgeState>() {
+        if let Ok(slot) = bs.0.lock() {
+            if let Some(handle) = slot.as_ref() {
+                let maple_state = app.state::<maple_auth::MapleAuthState>();
+                let maple_session_opt = maple_state.session.lock().ok().and_then(|g| g.clone());
+                let ms_profile = app
+                    .try_state::<AuthState>()
+                    .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
+                let mut next_payload =
+                    maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile.as_ref());
+                next_payload.language = Some(cleaned.language.code().to_string());
+                handle.update_payload(next_payload);
+            }
+        }
+    }
     let loaded = settings::Loaded {
         settings: cleaned,
         status: LoadStatus::Loaded,
@@ -1103,9 +1118,14 @@ fn save_instance(app: AppHandle, config: instance::InstanceConfig) -> Result<ins
 }
 
 #[tauri::command]
-fn get_playtime_stats(app: AppHandle) -> Result<instance::PlaytimeStats, String> {
+fn get_playtime_stats(app: AppHandle, auth: State<'_, AuthState>) -> Result<instance::PlaytimeStats, String> {
     let (root, _) = game_root(&app)?;
-    Ok(instance::playtime_stats(&root))
+    let verified_uuid = auth.session.lock().ok().and_then(|g| {
+        g.as_ref()
+            .filter(|s| s.profile.owns_minecraft != Some(false))
+            .map(|s| s.profile.id.clone())
+    });
+    Ok(instance::playtime_stats_for_uuid(&root, verified_uuid.as_deref()))
 }
 
 #[tauri::command]
@@ -1824,12 +1844,15 @@ async fn launch_game(
     .unwrap_or((None, None));
     let maple_session_opt = maple.session.lock().ok().and_then(|guard| guard.clone());
     let ms_profile = session.as_ref().map(|s| &s.profile);
-    let mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
+    let mut mod_payload = maple_auth::build_mod_payload(maple_session_opt.as_ref(), ms_profile);
+    let launcher_lang = settings.language.code().to_string();
+    mod_payload.language = Some(launcher_lang.clone());
     let bridge_app = app.clone();
     let server_cb: bridge::ServerUpdateCallback = Arc::new(move |next_server| {
         update_active_server(&bridge_app, next_server);
     });
     let refresh_app = app.clone();
+    let refresh_lang = launcher_lang.clone();
     let refresh_api_base = maple_auth::api_base();
     let mod_refresh_cb: bridge::ModTokenRefreshCallback = Arc::new(move |rejected_token| {
         let maple_state = refresh_app.state::<maple_auth::MapleAuthState>();
@@ -1848,8 +1871,11 @@ async fn launch_game(
                 let ms_prof = refresh_app
                     .try_state::<AuthState>()
                     .and_then(|s| s.session.lock().ok().and_then(|g| g.as_ref().map(|x| x.profile.clone())));
-                let next_payload =
+                let mut next_payload =
                     maple_auth::build_mod_payload(updated_sess.as_ref(), ms_prof.as_ref());
+                if next_payload.language.is_none() {
+                    next_payload.language = Some(refresh_lang.clone());
+                }
                 bridge::ModTokenRefreshDecision::Ready {
                     token,
                     expires_at_epoch,
@@ -1893,6 +1919,7 @@ async fn launch_game(
         command.env("MAPLE_BRIDGE_URL", url);
         command.env("MAPLE_BRIDGE_TOKEN", bridge_token);
     }
+    command.env("MAPLE_LANGUAGE", &launcher_lang);
     let (maple_theme_env, maple_accent_env) =
         normalize_launcher_theme_env(theme.as_deref(), accent.as_deref());
     if let Some(theme_val) = maple_theme_env {
@@ -1917,13 +1944,33 @@ async fn launch_game(
     if let Ok(mut slot) = state.child.lock() {
         *slot = Some(child);
     }
+    let now_epoch_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
     if let Some(cfg) = &instance_cfg {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-        instance::touch(&root, &cfg.id, now);
+        instance::touch(&root, &cfg.id, now_epoch_ms);
     }
+    let verified_mc_uuid = session
+        .as_ref()
+        .filter(|_| mode == "microsoft")
+        .filter(|s| s.profile.owns_minecraft != Some(false))
+        .map(|s| s.profile.id.clone());
+    let playtime_session_id = format!(
+        "mc-{}-{}",
+        now_epoch_ms,
+        std::process::id()
+    );
+    instance::write_active_session_journal(
+        &root,
+        &instance::ActiveSessionJournal {
+            session_id: playtime_session_id.clone(),
+            instance_id: instance_cfg.as_ref().map(|c| c.id.clone()),
+            minecraft_uuid: verified_mc_uuid.clone(),
+            started_at_ms: now_epoch_ms,
+            last_heartbeat_ms: now_epoch_ms,
+        },
+    );
 
     // Report when the game closes, record playtime, watch latest.log for server changes, and shut down the bridge.
     let handle = app.clone();
@@ -1935,8 +1982,18 @@ async fn launch_game(
     let played_id = instance_cfg.as_ref().map(|c| c.id.clone());
     std::thread::spawn(move || {
         let mut mc_log_offset: u64 = std::fs::metadata(&mc_latest_log).map(|m| m.len()).unwrap_or(0);
+        let mut ticks_since_heartbeat: u32 = 0;
         loop {
             std::thread::sleep(std::time::Duration::from_millis(700));
+            ticks_since_heartbeat = ticks_since_heartbeat.saturating_add(1);
+            if ticks_since_heartbeat >= 28 {
+                ticks_since_heartbeat = 0;
+                let hb_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(now_epoch_ms);
+                instance::heartbeat_active_session_journal(&stats_root, &playtime_session_id, hb_ms);
+            }
             for line in read_appended_log_lines(&mc_latest_log, &mut mc_log_offset) {
                 if let Some(next_server) = discord::parse_log_server_transition(&line) {
                     update_active_server(&handle, next_server);
@@ -1961,8 +2018,15 @@ async fn launch_game(
                     bs.stop_active();
                 }
                 update_active_server(&handle, None);
+                instance::clear_active_session_journal(&stats_root, Some(&playtime_session_id));
                 let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
-                instance::record_playtime(&stats_root, played_id.as_deref(), elapsed_ms);
+                instance::record_playtime_session(
+                    &stats_root,
+                    Some(&playtime_session_id),
+                    played_id.as_deref(),
+                    verified_mc_uuid.as_deref(),
+                    elapsed_ms,
+                );
                 let was_stopped = stopped.load(Ordering::SeqCst);
                 let crash = (!was_stopped && code != Some(0)).then(|| {
                     crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])

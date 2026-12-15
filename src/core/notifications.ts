@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 export type NoticeTone = "info" | "good" | "warn" | "bad";
+export type NotificationImportance = "important" | "routine";
 
 export type NotificationTarget =
   | {
@@ -19,6 +20,7 @@ export interface AppNotification {
   title: string;
   body?: string;
   tone: NoticeTone;
+  importance: NotificationImportance;
   at: number;
   read: boolean;
   target?: NotificationTarget;
@@ -29,11 +31,67 @@ const KEY = "cirrus.notifications";
 const MAX = 30;
 const DEDUPE_WINDOW_MS = 10_000;
 
+export function inferNotificationImportance(input: {
+  tone?: NoticeTone;
+  importance?: NotificationImportance;
+  target?: NotificationTarget;
+  dedupeKey?: string;
+}): NotificationImportance {
+  if (input.importance === "important" || input.importance === "routine") {
+    return input.importance;
+  }
+  if (input.tone === "bad" || input.tone === "warn") {
+    return "important";
+  }
+  const dk = input.dedupeKey?.toLowerCase() ?? "";
+  if (
+    dk.startsWith("ms-auth") ||
+    dk.startsWith("mc-crash") ||
+    dk.startsWith("mc-launch") ||
+    dk.startsWith("dm:") ||
+    dk.startsWith("friend-req:") ||
+    dk.startsWith("support:")
+  ) {
+    return "important";
+  }
+  if (input.target?.page === "friends") {
+    if (input.target.tab === "requests" || Boolean(input.target.conversationId)) {
+      return "important";
+    }
+  }
+  if (input.target?.page === "accounts") {
+    return "important";
+  }
+  if (input.target?.page === "settings" && input.target.section === "support") {
+    return "important";
+  }
+  return "routine";
+}
+
 function load(): AppNotification[] {
   try {
     const raw = window.localStorage.getItem(KEY);
-    const list = raw ? (JSON.parse(raw) as AppNotification[]) : [];
-    return Array.isArray(list) ? list.slice(0, MAX) : [];
+    const list = raw ? (JSON.parse(raw) as Array<Partial<AppNotification> & { id: string; title: string }>) : [];
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, MAX).map((item) => {
+      const tone: NoticeTone = item.tone ?? "info";
+      return {
+        id: String(item.id),
+        title: String(item.title),
+        body: typeof item.body === "string" ? item.body : undefined,
+        tone,
+        importance: inferNotificationImportance({
+          tone,
+          importance: item.importance,
+          target: item.target,
+          dedupeKey: item.dedupeKey,
+        }),
+        at: typeof item.at === "number" ? item.at : Date.now(),
+        read: Boolean(item.read),
+        target: item.target,
+        dedupeKey: typeof item.dedupeKey === "string" ? item.dedupeKey : undefined,
+      };
+    });
   } catch {
     return [];
   }
@@ -58,6 +116,7 @@ export interface AppToast {
   title: string;
   body?: string;
   tone: NoticeTone;
+  importance: NotificationImportance;
   at: number;
   dedupeKey?: string;
 }
@@ -76,6 +135,7 @@ export function notify(n: {
   title: string;
   body?: string;
   tone?: NoticeTone;
+  importance?: NotificationImportance;
   target?: NotificationTarget;
   dedupeKey?: string;
 }): void {
@@ -83,6 +143,12 @@ export function notify(n: {
   const id = `${at}-${Math.random().toString(36).slice(2, 7)}`;
   const tone = n.tone ?? "info";
   const dedupeKey = n.dedupeKey?.trim() || undefined;
+  const importance = inferNotificationImportance({
+    tone,
+    importance: n.importance,
+    target: n.target,
+    dedupeKey,
+  });
 
   const existingDuplicate = items.find((i) => {
     if (dedupeKey && i.dedupeKey === dedupeKey && !i.read) return true;
@@ -95,6 +161,7 @@ export function notify(n: {
       title: n.title,
       body: n.body,
       tone,
+      importance,
       at,
       target: n.target ?? existingDuplicate.target,
       dedupeKey: dedupeKey ?? existingDuplicate.dedupeKey,
@@ -103,9 +170,12 @@ export function notify(n: {
     return;
   }
 
-  commit([{ id, title: n.title, body: n.body, tone, at, read: false, target: n.target, dedupeKey }, ...items]);
+  commit([
+    { id, title: n.title, body: n.body, tone, importance, at, read: false, target: n.target, dedupeKey },
+    ...items,
+  ]);
   const filteredToasts = dedupeKey ? toasts.filter((t) => t.dedupeKey !== dedupeKey) : toasts;
-  commitToasts([{ id, title: n.title, body: n.body, tone, at, dedupeKey }, ...filteredToasts]);
+  commitToasts([{ id, title: n.title, body: n.body, tone, importance, at, dedupeKey }, ...filteredToasts]);
 }
 
 export function dismissToast(id: string): void {
@@ -168,4 +238,33 @@ export function getNotifications(): AppNotification[] {
 
 export function unreadCount(): number {
   return items.filter((i) => !i.read).length;
+}
+
+export function countByImportance(list: readonly AppNotification[]): {
+  all: number;
+  important: number;
+  routine: number;
+  unreadImportant: number;
+  unreadRoutine: number;
+} {
+  let important = 0;
+  let routine = 0;
+  let unreadImportant = 0;
+  let unreadRoutine = 0;
+  for (const item of list) {
+    if (item.importance === "important") {
+      important += 1;
+      if (!item.read) unreadImportant += 1;
+    } else {
+      routine += 1;
+      if (!item.read) unreadRoutine += 1;
+    }
+  }
+  return {
+    all: list.length,
+    important,
+    routine,
+    unreadImportant,
+    unreadRoutine,
+  };
 }

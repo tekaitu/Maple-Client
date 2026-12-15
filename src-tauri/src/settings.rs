@@ -24,6 +24,44 @@ pub enum PerfPackChoice {
     Declined,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LauncherLanguage {
+    #[default]
+    En,
+    Es,
+    Ar,
+    Pt,
+    Fr,
+}
+
+impl LauncherLanguage {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Es => "es",
+            Self::Ar => "ar",
+            Self::Pt => "pt",
+            Self::Fr => "fr",
+        }
+    }
+
+    pub fn from_code(raw: &str) -> Self {
+        let clean = raw.trim().to_ascii_lowercase().replace('_', "-");
+        if clean == "es" || clean.starts_with("es-") {
+            Self::Es
+        } else if clean == "ar" || clean.starts_with("ar-") {
+            Self::Ar
+        } else if clean == "pt" || clean.starts_with("pt-") {
+            Self::Pt
+        } else if clean == "fr" || clean.starts_with("fr-") {
+            Self::Fr
+        } else {
+            Self::En
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -43,6 +81,8 @@ pub struct Settings {
     pub ms_client_id: Option<String>,
     /// User's persisted choice for automatic optional performance modpack setup on launch.
     pub performance_pack_choice: PerfPackChoice,
+    /// Persisted launcher display language (`en`, `es`, `ar`, `pt`, `fr`).
+    pub language: LauncherLanguage,
 }
 
 impl Default for Settings {
@@ -58,6 +98,7 @@ impl Default for Settings {
             reduce_motion: false,
             ms_client_id: None,
             performance_pack_choice: PerfPackChoice::Unset,
+            language: LauncherLanguage::En,
         }
     }
 }
@@ -499,5 +540,22 @@ mod tests {
         assert_eq!(loaded.settings.memory_mb, 2048);
         assert_eq!(loaded.settings.game_dir, defaults_for_tests().game_dir);
         assert!(!loaded.settings.reduce_motion);
+        assert_eq!(loaded.settings.language, LauncherLanguage::En);
+    }
+
+    #[test]
+    fn language_selection_persists_and_normalizes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let s = Settings {
+            language: LauncherLanguage::Ar,
+            ..defaults_for_tests()
+        };
+        save(&path, &s).unwrap();
+        let loaded = load(&path, &defaults_for_tests());
+        assert_eq!(loaded.settings.language, LauncherLanguage::Ar);
+        assert_eq!(LauncherLanguage::from_code("es-MX"), LauncherLanguage::Es);
+        assert_eq!(LauncherLanguage::from_code("pt_BR"), LauncherLanguage::Pt);
+        assert_eq!(LauncherLanguage::from_code("unknown"), LauncherLanguage::En);
     }
 }

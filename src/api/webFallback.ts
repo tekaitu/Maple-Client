@@ -121,6 +121,7 @@ const DEFAULT_SETTINGS: Settings = {
   reduceMotion: false,
   msClientId: null,
   performancePackChoice: "unset",
+  language: "en",
 };
 
 const BUILTIN_VERSIONS: VersionEntry[] = [
@@ -747,6 +748,9 @@ export const webFallback = {
       activeInstances: instances.length,
       playedInstances,
       archivedMs: archive.totalMs,
+      recoveredCrashMs: 0,
+      trackedSessions: totalSessions,
+      scopedMinecraftUuid: null,
     };
   },
 
