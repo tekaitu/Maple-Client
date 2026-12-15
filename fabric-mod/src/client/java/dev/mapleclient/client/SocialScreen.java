@@ -15,13 +15,11 @@ import dev.mapleclient.client.bridge.MapleSocialClient.PrivacySettings;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
-import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleAvatar;
 import dev.mapleclient.client.ui.MapleBadgePill;
 import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MapleChrome;
 import dev.mapleclient.client.ui.MapleContextMenu;
-import dev.mapleclient.client.ui.MapleNotificationIndicator;
-import dev.mapleclient.client.ui.MapleNotificationTray;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MaplePlayerRow;
 import dev.mapleclient.client.ui.MapleScreen;
@@ -29,7 +27,6 @@ import dev.mapleclient.client.ui.MapleTab;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
-import dev.mapleclient.client.ui.TopNavBar;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -99,7 +96,6 @@ public final class SocialScreen extends MapleScreen {
     private EditBox reportReasonBox;
 
     private SocialLayout layout;
-    private MenuLayout.Rect bellRect;
     private MenuLayout.Rect refreshRect;
     private int feedTopY, feedHeight;
     private float listScroll = 0f;
@@ -107,7 +103,6 @@ public final class SocialScreen extends MapleScreen {
 
     private Supplier<PlayerSkin> localSkin;
     private final MapleContextMenu contextMenu = new MapleContextMenu();
-    private final MapleNotificationTray notificationTray = new MapleNotificationTray(this::openConversationById);
 
     private long observedVersion = -1L;
     private long lastRenderedVersion = -1L;
@@ -131,10 +126,15 @@ public final class SocialScreen extends MapleScreen {
         return this;
     }
 
+    @Override
+    protected Tab activeTab() {
+        return Tab.FRIENDS;
+    }
+
     /** Opens the notification drawer cleanly (also usable by GameTests). */
     public void openNotificationsForTest() {
-        if (bellRect != null) {
-            notificationTray.open(bellRect.right(), bellRect.bottom() + 4, width, height);
+        if (chrome() != null) {
+            chrome().openNotifications();
         }
     }
 
@@ -143,7 +143,7 @@ public final class SocialScreen extends MapleScreen {
         if (localSkin == null) {
             localSkin = minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false);
         }
-        TopNavBar.attach(this, TopNavBar.Tab.SOCIAL, parent, this::addRenderableWidget);
+        buildHeader();
 
         MapleSocialClient.addChangeListener(changeListener);
         observedVersion = MapleSocialClient.dataVersion();
@@ -152,7 +152,8 @@ public final class SocialScreen extends MapleScreen {
 
         MessagesPage currentPage = selectedConversationId != null ? MapleSocialClient.messagesFor(selectedConversationId) : null;
         boolean hasLoadOlder = canLoadOlderPage(selectedConversationId, currentPage);
-        layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
+        int headerReserve = MapleChrome.reserve(width, height);
+        layout = new SocialLayout(width, height, headerReserve, hasLoadOlder);
 
         if (!MapleSocialClient.isSignedIn()) {
             MapleSocialClient.setSocialScreenState(true, null);
@@ -173,7 +174,7 @@ public final class SocialScreen extends MapleScreen {
                 }));
             currentPage = MapleSocialClient.messagesFor(initialConvId);
             hasLoadOlder = canLoadOlderPage(initialConvId, currentPage);
-            layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
+            layout = new SocialLayout(width, height, headerReserve, hasLoadOlder);
         }
 
         boolean showLeft = layout.split || selectedConversationId == null;
@@ -187,7 +188,6 @@ public final class SocialScreen extends MapleScreen {
         if (showLeft) {
             int btnSize = 18;
             refreshRect = new MenuLayout.Rect(layout.selfCard.right() - btnSize - 2, layout.selfCard.y() + 6, btnSize, btnSize);
-            bellRect = new MenuLayout.Rect(refreshRect.x() - btnSize - 4, layout.selfCard.y() + 6, btnSize, btnSize);
 
             int barW = activeSubTab == SubTab.FIND ? Math.max(48, layout.searchBar.w() - 54) : layout.searchBar.w() - 24;
             filterBox = MapleTextField.create(
@@ -219,7 +219,6 @@ public final class SocialScreen extends MapleScreen {
             }
         } else {
             refreshRect = null;
-            bellRect = null;
         }
 
         if (showRight && selectedConversationId != null) {
@@ -431,13 +430,11 @@ public final class SocialScreen extends MapleScreen {
 
     @Override
     protected void drawOverlay(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        if (notificationTray.isOpen()) {
-            notificationTray.render(g, font, mx, my, t);
-        }
         if (contextMenu.isOpen()) {
             contextMenu.render(g, font, mx, my, t);
         }
-        if (hoveredTooltip != null && !contextMenu.isOpen() && !notificationTray.isOpen()) {
+        boolean notifOpen = chrome() != null && chrome().isNotificationsOpen();
+        if (hoveredTooltip != null && !contextMenu.isOpen() && !notifOpen) {
             MapleTooltip.draw(g, font, hoveredTooltip, mx, my, width, height, t);
         }
     }
@@ -496,14 +493,15 @@ public final class SocialScreen extends MapleScreen {
             MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), nameX, sc.y() + 5, 11);
             nameX += 14;
         }
-        int rightCtrlLeft = (bellRect != null ? bellRect.x() : sc.right()) - 58;
+        int ctrlRight = refreshRect != null ? refreshRect.x() : sc.right();
+        int rightCtrlLeft = ctrlRight - 58;
         MapleUi.text(g, font, MapleUi.fitBody(font, selfName, Math.max(24, rightCtrlLeft - nameX)), nameX, sc.y() + 5, t.text, false);
         MapleUi.smallText(g, font, MapleLanguage.tr(isAway ? "social.status.awayDetail" : "social.status.onlineDetail"),
             sc.x() + 33, sc.y() + 17, isAway ? t.statusAway : t.statusOnline, false);
 
         // Status pill
         int statusW = 48;
-        int statusX = (bellRect != null ? bellRect.x() : sc.right()) - statusW - 4;
+        int statusX = ctrlRight - statusW - 4;
         int statusY = sc.y() + 6;
         boolean statusHover = mx >= statusX && mx < statusX + statusW && my >= statusY && my < statusY + 18;
         Gfx.fillRound(g, statusX, statusY, statusW, 18, 5, statusHover ? t.cardHover : t.surface);
@@ -513,21 +511,7 @@ public final class SocialScreen extends MapleScreen {
         hitActions.add(new HitAction(statusX, statusY, statusW, 18,
             () -> MapleSocialClient.setSelfStatusAsync(isAway ? "online" : "away"), null));
 
-        // Bell & Refresh buttons inside self card
-        if (bellRect != null) {
-            boolean bellHover = bellRect.contains(mx, my);
-            boolean alerts = MapleNotificationIndicator.hasAlerts();
-            Gfx.fillRound(g, bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(), 5,
-                notificationTray.isOpen() ? t.cardSelected : (bellHover ? t.cardHover : t.surface));
-            Gfx.strokeRound(g, bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(), 5, 0.5f,
-                notificationTray.isOpen() ? accentInk : t.border);
-            Glyphs.draw(g, Icons.BELL, bellRect.x() + 4, bellRect.y() + 4, 10,
-                notificationTray.isOpen() ? accentInk : (bellHover ? t.text : t.muted));
-            if (alerts) MapleNotificationIndicator.drawDot(g, bellRect.right() - 6, bellRect.y() + 2, 4, t);
-            if (bellHover) hoveredTooltip = MapleLanguage.fmt("social.notificationsTooltip", MapleNotificationIndicator.totalAlertCount());
-            hitActions.add(new HitAction(bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(),
-                () -> notificationTray.toggle(bellRect.right(), bellRect.bottom() + 4, width, height), null));
-        }
+        // Refresh button inside self card (notifications live in unified MapleChrome header)
         if (refreshRect != null) {
             boolean refHover = refreshRect.contains(mx, my);
             Gfx.fillRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, refHover ? t.cardHover : t.surface);
@@ -1161,10 +1145,6 @@ public final class SocialScreen extends MapleScreen {
         if (contextMenu.isOpen()) {
             return contextMenu.mouseClicked(mx, my, event.button());
         }
-        if (notificationTray.isOpen()) {
-            if (notificationTray.mouseClicked(mx, my, event.button())) return true;
-            if (bellRect != null && bellRect.contains(mx, my)) return true;
-        }
         if (event.button() == 1) {
             for (int i = hitActions.size() - 1; i >= 0; i--) {
                 HitAction h = hitActions.get(i);
@@ -1206,7 +1186,6 @@ public final class SocialScreen extends MapleScreen {
         int key = event.key();
         if (key == Keys.ESCAPE) {
             if (contextMenu.isOpen()) { contextMenu.close(); return true; }
-            if (notificationTray.isOpen()) { notificationTray.close(); return true; }
             if (reportMode) { reportMode = false; rebuildWidgetsSafe(); return true; }
             if (chatBox != null && chatBox.isFocused()) { chatBox.setFocused(false); return true; }
             if (filterBox != null && filterBox.isFocused()) { filterBox.setFocused(false); return true; }

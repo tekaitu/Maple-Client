@@ -687,7 +687,6 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(10);
         context.runOnClient(mc -> {
             MapleTitleScreen title = (MapleTitleScreen) mc.screen;
-            check("persistent left server rail is present on title screen", title.hasServerRailForTest());
             check("title notification drawer opens via bell hook", title.openNotificationsForTest());
         });
         context.waitTicks(3);

@@ -159,7 +159,7 @@ public final class MapleChrome {
         switch (s) {
             case MODS -> mc.setScreen(new MapleMenuScreen(back));
             case APPEARANCE -> mc.setScreen(new MapleMenuScreen(back).withAppearance());
-            case PROFILES -> mc.setScreen(new MapleMenuScreen(back).withProfileMenu());
+            case PROFILES -> mc.setScreen(new MapleMenuScreen(back, true));
             case WARDROBE -> mc.setScreen(new WardrobeScreen(back));
             case SOCIAL -> mc.setScreen(new SocialScreen(back));
             case HOME -> mc.setScreen(new MapleDashboardScreen(back));
@@ -212,6 +212,8 @@ public final class MapleChrome {
             notifications.render(g, Minecraft.getInstance().font, mx, my, t);
         }
     }
+
+    public boolean isNotificationsOpen() { return notifications.isOpen(); }
 
     public void openNotifications() {
         if (bellRect != null) notifications.open(bellRect.right(), bellRect.bottom() + 6, host.width, host.height);

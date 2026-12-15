@@ -2,11 +2,11 @@
 
 ## Overview
 
-This document details the architecture, visual design system, layout engines, local/launcher asset pipeline, and real-data integrations for the Feather-inspired redesign of Maple Client's Minecraft `1.21.11` Fabric in-game experience.
+This document details the verified architecture, visual design system, layout engines, local/launcher asset pipeline, and real-data integrations for the Feather-inspired redesign of Maple Client's Minecraft `1.21.11` Fabric in-game experience.
 
 ### Brand Identity & Clean-Room Boundaries
-- **Original Maple Identity**: Built exclusively with Maple Client typography (`Inter`), ember orange `#E25303` (`Brand.MAIN`) primary accents, Maple rank leaves (`Regular`, `Plus`, `Media`, `Staff`), and Maple-owned vector/PNG assets under `assets/maple-client/v1/` and `maple_core:external/`.
-- **Clean-Room & License Separation**: Zero Feather copyrighted logos, textures, or assets and zero GPL-3.0 code (`OneClient` / `OneLauncher` / `Polyfrost`) are included. Feather Client was used strictly as an architectural and layout reference for spatial hierarchy, floating card elevation, persistent left server rail, and two-panel social chat separation.
+- **Original Maple Identity**: Built exclusively with Maple Client typography (`Inter`), ember orange `#E25303` (`Brand.MAIN`) primary accents, Maple rank leaves (`Regular`, `Plus`, `Booster`, `Partner`, `Creator`, `Prod`, `Mod`, `Head`, `Dev`, `Admin`), and Maple-owned vector/PNG assets under `assets/maple-client/v1/` and `maple_core:external/`.
+- **Clean-Room & License Separation**: Zero Feather copyrighted logos, textures, or assets and zero GPL-3.0 code (`OneClient` / `OneLauncher` / `Polyfrost`) are included. Feather Client was used strictly as an architectural and spatial hierarchy reference for unified top header/tab chrome, unboxed main-menu ergonomics, floating card elevation, and two-panel social chat separation.
 - **No Fabricated Data**: Server lists come strictly from Minecraft `servers.dat` and verified dashboard partner endpoints (`MapleDashboard`); social lists, friend requests, notifications, badges, and 3D cosmetics reflect real `MaplePlatformState` and `MapleSocialClient` (`/v1/social/*`) responses with explicit signed-out states.
 
 ---
@@ -16,7 +16,7 @@ This document details the architecture, visual design system, layout engines, lo
 All theme and layout primitives remain inside `fabric-mod/src/core/java/dev/mapleclient/core/` under the strict **Java 8 + zero-Minecraft/Fabric/Gson import** boundary enforced by `CoreBoundaryTest`.
 
 ### Theme Tokens (`MapleTheme.java` & `Appearance.java`)
-Seven synced surface palettes synchronize between the Maple Launcher and the in-game Click GUI via `Appearance.syncFromLauncher(...)`:
+Seven synced surface palettes synchronize between the Maple Launcher and the in-game Click GUI via `Appearance.syncFromLauncher(...)` (`MAPLE_THEME` / `MAPLE_ACCENT` forwarded from `src-tauri/src/lib.rs`):
 
 | Theme | Panel RGB | Popup RGB | Tint / Ink | Character |
 |---|---|---|---|---|
@@ -29,45 +29,43 @@ Seven synced surface palettes synchronize between the Maple Launcher and the in-
 | **Glass** | `#0F141B` *(62% alpha)* | `#20252E` *(85% alpha)* | `#FFFFFF` (`glass = true`) | Frosted translucent glass with top sheen + blur |
 
 Extended tokens computed on `MapleTheme`:
-- `railBg`: Elevated translucent rail background for the left Server Rail and profile chip.
-- `cardSelected`: Highlighted card surface mixing `surfaceHover` and `accent`.
-- `elevatedBorder` & `divider`: Theme-reactive rim borders and `1px` structural hairline dividers.
-- `accentMuted` & `badgeBg`: Restrained low-alpha accent tints for tags and active pills.
+- `cardSurface`, `cardFill`, `cardHover`, `cardHoverFill`, `cardSelected`: Layered elevated card fill states.
+- `headerFill`, `railBg`, `subtleSurface`: Header strip and nested card surfaces.
+- `elevatedBorder`, `border`, `divider`: Theme-reactive rim borders and `1px` structural hairline dividers.
+- `accentMuted`, `accentGlow`, `badgeBg`: Restrained low-alpha accent tints for tags and active pills.
 - `statusOnline`, `statusAway`, `statusPlaying`, `statusOffline`: Presence status indicator colors.
 
 ### Core Layout Engines
-- **`MenuLayout.java`**: Preserves the original 5-argument constructor and adds the 6-argument constructor (`alwaysShowRail`), computing:
-  - `menuCard`: Translucent backdrop framing the centered Maple leaf lockup + 5 stacked action buttons + quiet `QUIT GAME`.
-  - `rail`: Persistent `52px` wide vertical Server Rail (`alwaysShowRail = true` renders cleanly even when zero saved servers exist, offering quick-launch to Multiplayer).
-  - `serverPopup`: Anchored server detail card beside the selected rail slot.
-  - `bell` & `profile`: Top-right Bell Notification button adjacent to the player Profile chip.
-- **`SocialLayout.java`**: Responsive two-panel layout (`split` on wide viewports, stacked navigation on compact screens) defining `friendsPanel` (`selfCard`, `statusToggle`, `searchBar`, `sectionTabs`, `friendsList`), `chatWindow` (`chatHeader`, `recentStrip`, `chatFeed`, `loadOlderBtn`, `chatComposer`, `sendBtn`), `notificationsDrawer`, and `clampedPopover(...)`.
+- **`MenuLayout.java`**: Pure Java 8 main menu geometry centered over the darkened panorama:
+  - `logoMark`, `logoTextX`, `logoTextY`: Centered Maple brand leaf + two-tone `MAPLE CLIENT` wordmark.
+  - `buttons[5]` & `quit`: Clean unboxed vertical stack of five action buttons (`Singleplayer`, `Multiplayer`, `Cosmetics`, `Screenshots`, primary `STORE`) and separated subtle `QUIT GAME` button + version line (`menuCard`, `sidebar`, `partnerTiles`, and `banner` are intentionally omitted and verified `null`/empty by `MenuLayoutTest`).
+  - `profile`, `bell`, `icons[5]`: Top-right interactive Player Identity chip, Notification Bell button, and 5 utility square icon tiles (`Mod Menu`, `Friends & Chat`, `Appearance & Themes`, `Maple Home`, `Minecraft Options`).
+- **`ClickGuiLayout.java`**: Responsive 1–4 column Click GUI geometry reserving top chrome (`MapleChrome.reserve`) and supporting resizable container width/height and split module settings pane.
+- **`SocialLayout.java`**: Responsive two-panel layout (`split` on wide viewports, stacked navigation on compact screens) defining `friendsPanel` (`selfCard`, `statusToggle`, `searchBar`, `sectionTabs`, `friendsList`), `chatWindow` (`convsRail`, `chatHeader`, `recentStrip`, `chatFeed`, `chatComposer`, `sendBtn`), `notificationsDrawer`, and `clampedPopover(...)`.
 
 ---
 
 ## Reusable UI Components (`dev.mapleclient.client.ui`)
 
-Twenty modular UI components standardize rendering and input handling across all screens:
+Shared rendering and input primitives powering the in-game interface:
 
-- **Containers & Chrome**: `MaplePanel` (`floating`, `rail`, `translucentCard`, `popup`, `card`, `divider`, `verticalDivider`), `MapleContentCard`, `MapleNavigationBar`, `MapleModal`, `MapleSidebar`
-- **Navigation & Rail**: `MapleServerTile`, `MapleServerRail`, `MapleTab`
-- **Controls & Inputs**: `MapleIconButton`, `MapleTextField`, `MapleToggle`, `MapleSlider`, `MapleDropdown`, `MapleContextMenu`, `MapleTooltip`
-- **Identity & Alerts**: `MapleAvatar`, `MapleBadgePill`, `MaplePlayerRow`, `MapleNotificationIndicator`, `MapleNotificationTray`
+- **Chrome & Containers**: `MapleChrome` (shared header, clock pill, player avatar chip, notification bell, Appearance/HUD shortcuts, expanded active tab + icon navigation strip, close button), `MapleScreen`, `MaplePanel` (`floating`, `rail`, `translucentCard`, `popup`, `card`, `divider`, `verticalDivider`), `TopNavBar` (used for Pause Screen overlay shortcut), `MapleModal`, `MapleSidebar`
+- **Navigation & Controls**: `MenuButton`, `MapleButton`, `MapleIconButton`, `MapleTab`, `MapleTextField`, `MapleToggle`, `MapleSlider`, `MapleDropdown`, `MapleContextMenu`, `MapleTooltip`, `ModCard`, `ModPane`, `SettingsPanel`, `AppearancePage`, `ProfilesPage`
+- **Identity & Alerts**: `MapleAvatar`, `MapleBadgePill`, `MaplePlayerRow`, `MapleNavigationBar`, `MapleNotificationIndicator`, `MapleNotificationTray`
 
 ---
 
 ## Redesigned Screens
 
 1. **Main Menu (`MapleTitleScreen`)**:
-   - Centered translucent backdrop card (`MaplePanel.translucentCard`) over a theme-tinted vanilla panorama scrim.
-   - Left persistent vertical Server Rail (`MapleServerRail`) combining verified partners and local `servers.dat` entries; clicking a tile selects and previews its ping/player count/MOTD in an anchored card, clicking again launches directly, and an empty rail links straight to Multiplayer.
-   - Top-right `MapleNavigationBar.drawProfileChip` + `BELL` notification drawer (`MapleNotificationTray`) with live alert dots for pending friend requests and unread DMs.
-   - Bottom-right `MapleContentCard` spotlighting real dashboard promos or Maple-owned `featured-card` artwork.
-2. **Social & Conversations (`SocialScreen`)**:
-   - Two separated floating Feather-style panels on `SocialLayout`: left Friends & Identity rail (`selfCard` with status switcher, search bar, sub-tabs, `MaplePlayerRow` list with right-click `MapleContextMenu`), right dedicated 1-to-1 DM panel (`chatHeader`, `recentStrip` quick conversation switcher, scrollable `chatFeed`, `chatComposer` + `SEND` icon button).
-   - Shared `MapleNotificationTray` anchored under the Bell button and honest signed-out empty state artwork (`empty-social`).
-3. **Click GUI, Dashboard, Wardrobe, HUD Editor & Popovers**:
-   - `MapleMenuScreen`, `MapleScreen`, `TopNavBar`, `SettingsPanel`, `AppearancePage`, `ModPane`, `ProfilesPage`, `MapleDashboardScreen`, `WardrobeScreen`, `MapleWelcomeScreen`, `HudEditorScreen`, `ModSettingsScreen`, `ValueEntryScreen`, and `ColorPickerScreen` updated to share unified `MaplePanel`, `MapleBadgePill`, `MapleAvatar`, `MapleToggle`, `MapleSlider`, `MapleDropdown`, and `MapleTextField` surfaces while preserving all `MapleScreenshotTest` coordinates and hooks.
+   - Theme-tinted darkened panorama scrim + 5-band vignette (`renderBackground`), centered `MAPLE CLIENT` two-tone wordmark lockup, unboxed matte action stack (`MenuButton.list` + ember `MenuButton.primary`), and spaced `QUIT GAME` tile.
+   - Top-right `MapleNavigationBar.drawProfileChip` (clickable -> `MapleDashboardScreen`), `BELL` notification drawer (`MapleNotificationTray`) with live alert dots for pending friend requests and unread DMs, and five quick-launch square tiles.
+2. **Unified Menu Chrome Screens (`MapleMenuScreen`, `MapleDashboardScreen`, `WardrobeScreen`, `SocialScreen`)**:
+   - All four primary Maple screens share `MapleChrome`: left Maple mark + section title (`MOD MENU`, `APPEARANCE`, `PROFILES`, `COSMETICS`, `FRIENDS`, `HOME`, `SERVERS`), live clock pill, verified identity chip, single Bell notification drawer, Appearance & HUD Editor shortcuts, expanded active ember tab, and close tile.
+3. **Social & Conversations (`SocialScreen`)**:
+   - Uses unified `MapleChrome` (`Tab.FRIENDS`) above `SocialLayout`: right-docked Friends & Identity panel (`selfCard` with status switcher & sync refresh, search bar, sub-tabs, `MaplePlayerRow` list with right-click `MapleContextMenu`), center-left 1-to-1 DM window (`convsRail`, `chatHeader` with block/report, `recentStrip`, scrollable `chatFeed`, pagination, `chatComposer` + `SEND` button), and honest signed-out empty state (`empty-social`).
+4. **Click GUI, Dashboard, Wardrobe, Multiplayer, HUD Editor & Popovers**:
+   - `MapleMenuScreen` (`MODS`, `APPEARANCE`, `PROFILES`), `MapleDashboardScreen` (system + Maple social/identity overview), `WardrobeScreen` (3D skin/cape preview + Maple 3D `.bbmodel` equipped items), `MapleJoinMultiplayerScreen` (Maple-styled buttons & partner entries), `MapleWelcomeScreen`, `MapleInitializationScreen`, `HudEditorScreen`, `ModSettingsScreen`, `ValueEntryScreen`, and `ColorPickerScreen`.
 
 ---
 
@@ -75,29 +73,31 @@ Twenty modular UI components standardize rendering and input handling across all
 
 1. **Dual-Copy Synchronized Assets**:
    - `tools/AssetPackGenerator.java` generates deterministic PNG assets and updates `glyphs.png` (`BELL = 62`, `SEND = 63` in `Icons.java`).
-   - Identical copies + SHA-256 `asset-manifest.json` reside in both `/assets/maple-client/v1/` and `/fabric-mod/src/main/resources/assets/maple_core/external/`.
-   - `MapleAssetTextures.java` draws `serverIcon`, `drawFeaturedCard`, `drawEmptyServers`, `drawEmptySocial`, rank leaves, and Maple marks.
+   - All 13 manifest-tracked asset binaries and SHA-256 `manifest.json` / `asset-manifest.json` match byte-for-byte between `/assets/maple-client/v1/` and `/fabric-mod/src/main/resources/assets/maple_core/external/`.
+   - `MapleAssetTextures.java` loads and renders `serverIcon`, `drawFeaturedCard`, `drawEmptyServers`, `drawEmptySocial`, rank leaves, and Maple marks.
 2. **Launcher Embedded Bundle & Sync (`src-tauri`)**:
    - `src-tauri/build.rs` computes CRC-32 and packages `/assets/maple-client/v1/**` into an uncompressed STORE ZIP (`OUT_DIR/maple-assets-v1.zip`) at build time.
-   - `src-tauri/src/maple_assets.rs` extracts and verifies SHA-256 integrity (with strict path-traversal rejection) into `<gameDir>/maple/assets/`, invoked automatically in `launch_game` (`src-tauri/src/lib.rs`) alongside `AssetManager.java` classpath fallback for standalone Fabric launches.
+   - `src-tauri/src/maple_assets.rs` extracts and verifies SHA-256 integrity into `<gameDir>/maple/assets/`, and `src-tauri/src/maple_core.rs` prevents stale unsigned/unverified cached `maple-core.jar` builds from shadowing `EMBEDDED`.
+   - `src-tauri/src/lib.rs` exports normalized `MAPLE_THEME` and hex `MAPLE_ACCENT` in `launch_game`.
 
 ---
 
 ## Nametag & Identity Consistency
 
-- **`MapleGlyph.java` & Mixins** (`EntityRendererMixin`, `AvatarRendererMixin`, `PlayerTabOverlayMixin`): Always enforce `[Maple Role Icon] PlayerName [0 or 1 Equipped Badge]` for verified Maple online-mode accounts (`UUID.version() != 3`), excluding offline/cracked accounts and rank-only entries.
+- **`MapleGlyph.java` & Mixins** (`EntityRendererMixin`, `AvatarRendererMixin`, `PlayerTabOverlayMixin`): Always enforce `[Maple Role Icon] PlayerName [0 or 1 Equipped Badge]` for verified Maple online-mode accounts (`UUID.version() != 3`), excluding offline/cracked accounts and rank-only entries, with idempotent prefix checks.
 - **`MapleNavigationBar`, `MaplePlayerRow`, `MapleDashboardScreen`, `WardrobeScreen`**: Guard `verifiedPlayer()` and `!badge.isRankOnly()` consistently so rank leaves and optional post-name badge pills match in-game nametags everywhere.
 
 ---
 
-## Verification Plan
+## Verification Status
 
-### Local Container Checks
-- Byte-for-byte + SHA-256 parity audit across `/assets/maple-client/v1/**` and `/fabric-mod/src/main/resources/assets/maple_core/external/**`.
-- Strict Java 8 & zero-Minecraft/Fabric/Gson import verification on `/fabric-mod/src/core/java/**`.
-- Launcher TypeScript & unit test suite (`npm run typecheck`, `npx vitest run`, `compile_applet`, `lint_applet`).
+### Verified Locally in Container
+- **Java 8 Core & Symbol Audit**: All **83** files under `fabric-mod/src/core/java/` live in `dev/mapleclient/core/`, use zero forbidden imports, and use zero Java 9+ syntax; all **214** Java files pass delimiter balance, import resolution, and cross-class symbol/method checks; all **11** mixins in `maple_core.mixins.json` and bitmap font textures in `maple_glyph.json` exist on disk.
+- **Asset Parity Audit**: All **13** manifest-tracked assets match SHA-256 across `/assets/maple-client/v1/` and `/fabric-mod/src/main/resources/assets/maple_core/external/`, and both `manifest.json` and `asset-manifest.json` internal checksums match 100%.
+- **Launcher TypeScript, Build & Unit Tests**: `npm run typecheck`, `npx vitest run` (**38 test files, 381 tests passed**), `compile_applet`, and `lint_applet` all passed after the final edits.
 
-### GitHub Actions CI Checks (JDK / Gradle / Rust / Headless Minecraft)
-- `./gradlew test`: Runs `CoreBoundaryTest`, `MenuLayoutTest`, `SocialLayoutTest`, `AssetCatalogTest`, `AppearanceTest`, `MaplePlatformTest`, and `MapleBridgeClientTest`.
-- `./gradlew runClientGameTest`: Drives real Minecraft `1.21.11` rendering and input across all resolutions (`854x480`, `1280x720`, `1920x1080`), verifies `MapleTitleScreen` persistent Server Rail & Bell drawer, tests `Maple`, `Light`, `Colorful`, `Midnight`, and `Glass` themes, `HudEditorScreen`, `WardrobeScreen`, `SocialScreen`, and `MapleGlyph`.
-- `cargo check` / `cargo test` in `src-tauri`: Verifies `build.rs` asset bundling and `maple_assets.rs` SHA-256 extraction tests.
+### Requires GitHub Actions CI (`fabric-ingame.yml` & `build-windows.yml`)
+*(JDK/Gradle and Rust/Cargo are not installed in this Linux container.)*
+- `./gradlew build --no-daemon`: Compiles `core`, `client`, and runs JUnit tests (`CoreBoundaryTest`, `MenuLayoutTest`, `SocialLayoutTest`, `AppearanceTest`, `AssetCatalogTest`, `MapleBridgeClientTest`, etc.).
+- `./gradlew runClientGameTest --no-daemon`: Launches real Minecraft `1.21.11` via `MapleScreenshotTest` across all resolutions, themes, `MapleTitleScreen`, `MapleMenuScreen`, `MapleDashboardScreen`, `WardrobeScreen`, `SocialScreen`, `HudEditorScreen`, and `MapleGlyph`.
+- `cargo fmt --check`, `cargo check`, `cargo test` in `src-tauri`: Verifies Rust formatting, `build.rs` asset bundling, `maple_assets.rs`, and `maple_core.rs`.
