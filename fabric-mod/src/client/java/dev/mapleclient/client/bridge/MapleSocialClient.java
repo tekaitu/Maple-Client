@@ -1038,31 +1038,36 @@ public final class MapleSocialClient {
             String prevCursor = strField(root, "prevCursor");
             String nextCursor = strField(root, "nextCursor");
 
-            MessagesPage curPage = MESSAGES_BY_CONVERSATION.get(conversationId);
-            MessagesPage finalPage;
-            if (beforeCursor != null && !beforeCursor.isBlank() && curPage != null) {
-                List<DmMessageItem> merged = mergeMessages(incoming, curPage.messages(), true);
-                finalPage = new MessagesPage(
-                    conversationId,
-                    merged,
-                    hasMore,
-                    prevCursor,
-                    curPage.nextCursor() != null ? curPage.nextCursor() : nextCursor
-                );
-            } else if (afterCursor != null && !afterCursor.isBlank() && curPage != null) {
-                List<DmMessageItem> merged = mergeMessages(curPage.messages(), incoming, false);
-                finalPage = new MessagesPage(
-                    conversationId,
-                    merged,
-                    curPage.hasMore(),
-                    curPage.prevCursor() != null ? curPage.prevCursor() : prevCursor,
-                    nextCursor != null ? nextCursor : curPage.nextCursor()
-                );
-            } else {
-                finalPage = new MessagesPage(conversationId, Collections.unmodifiableList(incoming), hasMore, prevCursor, nextCursor);
+            if (!signedIn) {
+                return Result.failure(new ApiError(401, "UNAUTHORIZED", "Your Maple session expired. Refresh your Microsoft sign-in in the Maple Launcher.", null));
             }
-            MESSAGES_BY_CONVERSATION.put(conversationId, finalPage);
-            if (!finalPage.messages().isEmpty() && (beforeCursor == null || beforeCursor.isBlank())) {
+            MessagesPage finalPage = MESSAGES_BY_CONVERSATION.compute(conversationId, (id, curPage) -> {
+                if (beforeCursor != null && !beforeCursor.isBlank() && curPage != null) {
+                    List<DmMessageItem> merged = mergeMessages(incoming, curPage.messages(), true);
+                    return new MessagesPage(
+                        conversationId,
+                        merged,
+                        hasMore,
+                        prevCursor,
+                        curPage.nextCursor() != null ? curPage.nextCursor() : nextCursor
+                    );
+                }
+                if (afterCursor != null && !afterCursor.isBlank() && curPage != null) {
+                    List<DmMessageItem> merged = mergeMessages(curPage.messages(), incoming, false);
+                    return new MessagesPage(
+                        conversationId,
+                        merged,
+                        curPage.hasMore(),
+                        curPage.prevCursor() != null ? curPage.prevCursor() : prevCursor,
+                        nextCursor != null ? nextCursor : curPage.nextCursor()
+                    );
+                }
+                return new MessagesPage(conversationId, Collections.unmodifiableList(incoming), hasMore, prevCursor, nextCursor);
+            });
+            boolean stillViewingConversation = socialScreenVisible && conversationId.equals(activeChatConversationId);
+            if (stillViewingConversation
+                && !finalPage.messages().isEmpty()
+                && (beforeCursor == null || beforeCursor.isBlank())) {
                 DmMessageItem latest = finalPage.messages().get(finalPage.messages().size() - 1);
                 markReadInternal(conversationId, latest.id());
             } else {

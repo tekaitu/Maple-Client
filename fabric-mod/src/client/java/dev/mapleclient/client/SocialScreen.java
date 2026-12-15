@@ -109,6 +109,8 @@ public final class SocialScreen extends MapleScreen {
 
     private long observedVersion = -1L;
     private long lastRenderedVersion = -1L;
+    private long conversationSelectionEpoch = 0L;
+    private String loadingOlderKey = null;
     private boolean pendingRebuild = false;
     private final List<HitAction> hitActions = new ArrayList<>();
     private String hoveredTooltip = null;
@@ -119,9 +121,11 @@ public final class SocialScreen extends MapleScreen {
     }
 
     public SocialScreen withConversation(String conversationId) {
-        this.selectedConversationId = conversationId;
+        this.conversationSelectionEpoch++;
+        this.selectedConversationId = (conversationId != null && !conversationId.isBlank()) ? conversationId : null;
         this.reportMode = false;
         this.chatScrollBottomOffset = 0f;
+        this.loadingOlderKey = null;
         return this;
     }
 
@@ -145,7 +149,7 @@ public final class SocialScreen extends MapleScreen {
         pendingRebuild = false;
 
         MessagesPage currentPage = selectedConversationId != null ? MapleSocialClient.messagesFor(selectedConversationId) : null;
-        boolean hasLoadOlder = !reportMode && currentPage != null && currentPage.hasMore() && currentPage.prevCursor() != null;
+        boolean hasLoadOlder = canLoadOlderPage(selectedConversationId, currentPage);
         layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
 
         if (!MapleSocialClient.isSignedIn()) {
@@ -155,10 +159,18 @@ public final class SocialScreen extends MapleScreen {
 
         // Auto-select most recent conversation when in wide split mode and none selected yet
         if (selectedConversationId == null && layout.split && !MapleSocialClient.conversations().isEmpty()) {
-            selectedConversationId = MapleSocialClient.conversations().get(0).id();
-            MapleSocialClient.loadMessagesAsync(selectedConversationId, null, null, 50);
-            currentPage = MapleSocialClient.messagesFor(selectedConversationId);
-            hasLoadOlder = !reportMode && currentPage != null && currentPage.hasMore() && currentPage.prevCursor() != null;
+            final String initialConvId = MapleSocialClient.conversations().get(0).id();
+            selectConversation(initialConvId, false);
+            final long initialEpoch = conversationSelectionEpoch;
+            MapleSocialClient.loadMessagesAsync(initialConvId, null, null, 50)
+                .thenAccept(res -> runOnUi(() -> {
+                    if (conversationSelectionEpoch == initialEpoch && initialConvId.equals(selectedConversationId) && !res.ok()) {
+                        setBanner(res.errorMessage(), true);
+                        pendingRebuild = true;
+                    }
+                }));
+            currentPage = MapleSocialClient.messagesFor(initialConvId);
+            hasLoadOlder = canLoadOlderPage(initialConvId, currentPage);
             layout = new SocialLayout(width, height, TopNavBar.reserve(height), hasLoadOlder);
         }
 
@@ -218,8 +230,7 @@ public final class SocialScreen extends MapleScreen {
                     20,
                     Component.literal("Back"),
                     b -> {
-                        selectedConversationId = null;
-                        reportMode = false;
+                        selectConversation(null, false);
                         rebuildWidgetsSafe();
                     }
                 ));
@@ -298,15 +309,25 @@ public final class SocialScreen extends MapleScreen {
             } else {
                 feedTopY = layout.chatFeed.y();
                 feedHeight = layout.chatFeed.h();
-                if (hasLoadOlder && currentPage != null) {
-                    addRenderableWidget(MapleButton.of(
+                if (hasLoadOlder
+                    && selectedConversationId != null
+                    && currentPage != null
+                    && selectedConversationId.equals(currentPage.conversationId())
+                    && currentPage.prevCursor() != null
+                    && !currentPage.prevCursor().isBlank()) {
+                    final String conversationId = selectedConversationId;
+                    final String previousCursor = currentPage.prevCursor();
+                    final boolean loadingOlder = isLoadingOlder(conversationId, previousCursor);
+                    MapleButton loadOlderBtn = MapleButton.of(
                         layout.chatFeed.x(),
                         layout.recentStrip.bottom() + 4,
                         layout.chatFeed.w(),
                         15,
-                        Component.literal("Load older messages"),
-                        b -> MapleSocialClient.loadMessagesAsync(selectedConversationId, currentPage.prevCursor(), null, 50)
-                    ));
+                        Component.literal(loadingOlder ? "Loading older messages..." : "Load older messages"),
+                        b -> triggerLoadOlderMessages(conversationId, previousCursor)
+                    );
+                    loadOlderBtn.active = !loadingOlder;
+                    addRenderableWidget(loadOlderBtn);
                 }
 
                 boolean canSend = conv == null || conv.canSendDirectMessage();
@@ -586,7 +607,7 @@ public final class SocialScreen extends MapleScreen {
             hitActions.add(new HitAction(x, tb.y(), w, tb.h(), () -> {
                 activeSubTab = target;
                 listScroll = 0f;
-                if (target == SubTab.FIND && !layout.split) selectedConversationId = null;
+                if (target == SubTab.FIND && !layout.split) selectConversation(null, false);
                 rebuildWidgetsSafe();
             }, null));
             x += w + gap;
@@ -724,9 +745,9 @@ public final class SocialScreen extends MapleScreen {
         items.add(new MapleContextMenu.Item("Remove Friend", Icons.CLOSE, true, () -> MapleSocialClient.removeFriendAsync(p.minecraftUuid())));
         items.add(new MapleContextMenu.Item("Block Player", Icons.DELETE, true, () -> triggerBlock(p.minecraftUuid(), name)));
         if (conv != null) {
+            final String convId = conv.id();
             items.add(new MapleContextMenu.Item("Report Player", Icons.INFO, true, () -> {
-                selectedConversationId = conv.id();
-                reportMode = true;
+                selectConversation(convId, true);
                 rebuildWidgetsSafe();
             }));
         }
@@ -1151,7 +1172,7 @@ public final class SocialScreen extends MapleScreen {
             if (chatBox != null && chatBox.isFocused()) { chatBox.setFocused(false); return true; }
             if (filterBox != null && filterBox.isFocused()) { filterBox.setFocused(false); return true; }
             if (!layout.split && selectedConversationId != null) {
-                selectedConversationId = null;
+                selectConversation(null, false);
                 rebuildWidgetsSafe();
                 return true;
             }
@@ -1165,22 +1186,112 @@ public final class SocialScreen extends MapleScreen {
 
     // ---- Action Handlers ----------------------------------------------------------------------------------------------
 
+    private boolean canLoadOlderPage(String conversationId, MessagesPage page) {
+        return !reportMode
+            && conversationId != null
+            && !conversationId.isBlank()
+            && page != null
+            && conversationId.equals(page.conversationId())
+            && page.hasMore()
+            && page.prevCursor() != null
+            && !page.prevCursor().isBlank();
+    }
+
+    private boolean isLoadingOlder(String conversationId, String previousCursor) {
+        return conversationId != null
+            && previousCursor != null
+            && (conversationId + "|" + previousCursor).equals(loadingOlderKey);
+    }
+
+    private void runOnUi(Runnable task) {
+        Minecraft mc = this.minecraft;
+        if (mc != null && !mc.isSameThread()) {
+            mc.execute(task);
+        } else {
+            task.run();
+        }
+    }
+
+    private void selectConversation(String conversationId, boolean nextReportMode) {
+        String normalizedNext = (conversationId != null && !conversationId.isBlank()) ? conversationId : null;
+        boolean changed = !java.util.Objects.equals(this.selectedConversationId, normalizedNext);
+        if (changed) {
+            this.conversationSelectionEpoch++;
+            this.chatScrollBottomOffset = 0f;
+            this.loadingOlderKey = null;
+        }
+        this.selectedConversationId = normalizedNext;
+        this.reportMode = normalizedNext != null && nextReportMode;
+        if (MapleSocialClient.isSignedIn()) {
+            MapleSocialClient.setSocialScreenState(true, normalizedNext);
+        }
+    }
+
+    private void triggerLoadOlderMessages(String conversationId, String previousCursor) {
+        if (conversationId == null || conversationId.isBlank()
+            || previousCursor == null || previousCursor.isBlank()) {
+            return;
+        }
+        if (!conversationId.equals(selectedConversationId)) {
+            return;
+        }
+        MessagesPage latestPage = MapleSocialClient.messagesFor(conversationId);
+        if (latestPage == null
+            || !conversationId.equals(latestPage.conversationId())
+            || !previousCursor.equals(latestPage.prevCursor())) {
+            return;
+        }
+        final String requestKey = conversationId + "|" + previousCursor;
+        if (requestKey.equals(loadingOlderKey)) {
+            return;
+        }
+        final long requestEpoch = conversationSelectionEpoch;
+        loadingOlderKey = requestKey;
+        rebuildWidgetsSafe();
+        MapleSocialClient.loadMessagesAsync(conversationId, previousCursor, null, 50)
+            .thenAccept(res -> runOnUi(() -> {
+                if (requestKey.equals(loadingOlderKey)) {
+                    loadingOlderKey = null;
+                }
+                if (conversationSelectionEpoch != requestEpoch || !conversationId.equals(selectedConversationId)) {
+                    return;
+                }
+                if (!res.ok()) {
+                    setBanner(res.errorMessage(), true);
+                } else if (statusIsError) {
+                    setBanner(null, false);
+                }
+                pendingRebuild = true;
+            }));
+    }
+
     private void openConversationById(String convId) {
         if (convId == null || convId.isBlank()) return;
-        selectedConversationId = convId;
-        reportMode = false;
-        chatScrollBottomOffset = 0f;
+        final long requestEpoch = ++conversationSelectionEpoch;
+        this.selectedConversationId = convId;
+        this.reportMode = false;
+        this.chatScrollBottomOffset = 0f;
+        this.loadingOlderKey = null;
         MapleSocialClient.setSocialScreenState(true, convId);
-        MapleSocialClient.loadMessagesAsync(convId, null, null, 50);
+        MapleSocialClient.loadMessagesAsync(convId, null, null, 50)
+            .thenAccept(res -> runOnUi(() -> {
+                if (conversationSelectionEpoch != requestEpoch || !convId.equals(selectedConversationId)) {
+                    return;
+                }
+                if (!res.ok()) {
+                    setBanner(res.errorMessage(), true);
+                    pendingRebuild = true;
+                }
+            }));
         rebuildWidgetsSafe();
     }
 
     private void triggerRefresh() {
         setBanner("Syncing social state...", false);
-        MapleSocialClient.refreshAllAsync().thenAccept(res -> {
+        MapleSocialClient.refreshAllAsync().thenAccept(res -> runOnUi(() -> {
             if (res.ok()) setBanner("Synced.", false);
             else setBanner(res.errorMessage(), true);
-        });
+        }));
     }
 
     private void triggerSearch() {
@@ -1191,7 +1302,7 @@ public final class SocialScreen extends MapleScreen {
         }
         searching = true;
         rebuildWidgetsSafe();
-        MapleSocialClient.searchPlayersAsync(q, 20).thenAccept(res -> {
+        MapleSocialClient.searchPlayersAsync(q, 20).thenAccept(res -> runOnUi(() -> {
             searching = false;
             if (res.ok()) {
                 searchResults = res.data();
@@ -1201,11 +1312,11 @@ public final class SocialScreen extends MapleScreen {
                 setBanner(res.errorMessage(), true);
             }
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void triggerSendRequest(String uuid, String username) {
-        MapleSocialClient.sendFriendRequestAsync(uuid, username).thenAccept(res -> {
+        MapleSocialClient.sendFriendRequestAsync(uuid, username).thenAccept(res -> runOnUi(() -> {
             if (res.ok()) {
                 String msg = "accepted_mutual".equals(res.data())
                     ? "Mutual request accepted! Now friends."
@@ -1215,7 +1326,7 @@ public final class SocialScreen extends MapleScreen {
                 setBanner(res.errorMessage(), true);
             }
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void openChatWith(String peerUuid, String peerUsername) {
@@ -1224,18 +1335,28 @@ public final class SocialScreen extends MapleScreen {
             openConversationById(existing.id());
             return;
         }
-        MapleSocialClient.openConversationAsync(peerUuid, peerUsername).thenAccept(res -> {
+        final long requestEpoch = ++conversationSelectionEpoch;
+        MapleSocialClient.openConversationAsync(peerUuid, peerUsername).thenAccept(res -> runOnUi(() -> {
+            if (conversationSelectionEpoch != requestEpoch) {
+                return;
+            }
             if (res.ok()) {
-                selectedConversationId = res.data().id();
-                reportMode = false;
-                chatScrollBottomOffset = 0f;
-                MapleSocialClient.loadMessagesAsync(res.data().id(), null, null, 50);
+                final String convId = res.data().id();
+                selectConversation(convId, false);
+                final long loadedEpoch = conversationSelectionEpoch;
+                MapleSocialClient.loadMessagesAsync(convId, null, null, 50)
+                    .thenAccept(loadRes -> runOnUi(() -> {
+                        if (conversationSelectionEpoch == loadedEpoch && convId.equals(selectedConversationId) && !loadRes.ok()) {
+                            setBanner(loadRes.errorMessage(), true);
+                            pendingRebuild = true;
+                        }
+                    }));
                 setBanner(null, false);
             } else {
                 setBanner(res.errorMessage(), true);
             }
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void triggerSendDm() {
@@ -1247,32 +1368,40 @@ public final class SocialScreen extends MapleScreen {
         }
         busyAction = true;
         String nonce = MapleSocialClient.generateClientNonce();
-        String convId = selectedConversationId;
-        MapleSocialClient.sendMessageAsync(convId, text, nonce).thenAccept(res -> {
+        final String convId = selectedConversationId;
+        final long requestEpoch = conversationSelectionEpoch;
+        MapleSocialClient.sendMessageAsync(convId, text, nonce).thenAccept(res -> runOnUi(() -> {
             busyAction = false;
+            boolean stillSameConversation = conversationSelectionEpoch == requestEpoch
+                && convId.equals(selectedConversationId);
             if (res.ok()) {
-                chatDraft = "";
-                chatScrollBottomOffset = 0f;
-                if (chatBox != null) chatBox.setValue("");
-                setBanner(null, false);
-            } else {
+                if (stillSameConversation) {
+                    chatDraft = "";
+                    chatScrollBottomOffset = 0f;
+                    if (chatBox != null) chatBox.setValue("");
+                    setBanner(null, false);
+                }
+            } else if (stillSameConversation) {
                 setBanner(res.errorMessage(), true);
             }
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void triggerBlock(String uuid, String name) {
-        MapleSocialClient.blockPlayerAsync(uuid, name, null).thenAccept(res -> {
+        final String normBlocked = MapleSocialClient.normalizeUuid(uuid);
+        MapleSocialClient.blockPlayerAsync(uuid, name, null).thenAccept(res -> runOnUi(() -> {
             if (res.ok()) {
-                selectedConversationId = null;
-                reportMode = false;
+                ConversationItem currentConv = findConversation(selectedConversationId);
+                if (currentConv != null && normBlocked.equals(currentConv.peerUuid())) {
+                    selectConversation(null, false);
+                }
                 setBanner("Player blocked.", false);
             } else {
                 setBanner(res.errorMessage(), true);
             }
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void triggerSubmitReport(ConversationItem conv) {
@@ -1282,17 +1411,23 @@ public final class SocialScreen extends MapleScreen {
             return;
         }
         String category = REPORT_CATEGORIES[reportCategoryIndex];
-        MapleSocialClient.submitReportAsync(conv.peerUuid(), category, reason, conv.id(), conv.lastMessageId())
-            .thenAccept(res -> {
+        final String convId = conv.id();
+        final long requestEpoch = conversationSelectionEpoch;
+        MapleSocialClient.submitReportAsync(conv.peerUuid(), category, reason, convId, conv.lastMessageId())
+            .thenAccept(res -> runOnUi(() -> {
+                boolean stillSameConversation = conversationSelectionEpoch == requestEpoch
+                    && convId.equals(selectedConversationId);
                 if (res.ok()) {
-                    reportMode = false;
-                    reportReasonDraft = "";
+                    if (stillSameConversation) {
+                        reportMode = false;
+                        reportReasonDraft = "";
+                    }
                     setBanner("Report submitted for Maple staff review.", false);
-                } else {
+                } else if (stillSameConversation) {
                     setBanner(res.errorMessage(), true);
                 }
                 pendingRebuild = true;
-            });
+            }));
     }
 
     private void cyclePrivacy(String which, PrivacySettings current) {
@@ -1317,11 +1452,11 @@ public final class SocialScreen extends MapleScreen {
             };
             default -> { return; }
         }
-        MapleSocialClient.updatePrivacyAsync(fr, pr, dm).thenAccept(res -> {
+        MapleSocialClient.updatePrivacyAsync(fr, pr, dm).thenAccept(res -> runOnUi(() -> {
             if (res.ok()) setBanner("Privacy updated.", false);
             else setBanner(res.errorMessage(), true);
             pendingRebuild = true;
-        });
+        }));
     }
 
     private void setBanner(String msg, boolean err) {

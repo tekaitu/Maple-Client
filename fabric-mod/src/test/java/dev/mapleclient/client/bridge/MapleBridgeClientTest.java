@@ -16,6 +16,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -431,6 +433,104 @@ class MapleBridgeClientTest {
         assertEquals(dev.mapleclient.core.identity.MapleRank.MODERATION, MaplePlatformState.rankFor(BUDDY_A));
         assertNull(MaplePlatformState.equippedBadgeFor(BUDDY_A));
         assertEquals(dev.mapleclient.core.identity.MapleRank.MODERATION, MapleSocialClient.friends().get(0).player().rank());
+    }
+
+    @Test
+    void messagePaginationAndStaleConversationSwitchGuardWork() throws Exception {
+        String bridgeSecret = "test-bridge-secret-pagination";
+        CountDownLatch enteredDm1 = new CountDownLatch(1);
+        CountDownLatch releaseDm1 = new CountDownLatch(1);
+        AtomicInteger dm1ReadCalls = new AtomicInteger(0);
+        AtomicInteger dm2ReadCalls = new AtomicInteger(0);
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> sendJson(exchange, 200, "{"
+            + "\"signedIn\":true,"
+            + "\"accountId\":\"acct-page\","
+            + "\"username\":\"Alice\","
+            + "\"minecraftUuid\":\"" + SELF_ID + "\","
+            + "\"verifiedPlayer\":true,"
+            + "\"maplePlus\":false,"
+            + "\"badge\":\"none\","
+            + "\"badges\":[],"
+            + "\"cosmetics\":[],"
+            + "\"verifiedUuids\":[\"" + SELF_ID + "\"]"
+            + "}"));
+        server.createContext("/v1/social/friends", exchange -> sendJson(exchange, 200, "{\"friends\":[],\"count\":0}"));
+        server.createContext("/v1/social/friends/requests", exchange -> sendJson(exchange, 200, "{\"incoming\":[],\"outgoing\":[]}"));
+        server.createContext("/v1/social/blocks", exchange -> sendJson(exchange, 200, "{\"blocks\":[],\"count\":0}"));
+        server.createContext("/v1/social/privacy", exchange ->
+            sendJson(exchange, 200, "{\"settings\":{\"minecraftUuid\":\"0123456789abcdef0123456789abcdef\",\"friendRequestsPolicy\":\"everyone\",\"presencePolicy\":\"friends\",\"dmPolicy\":\"friends\"}}"));
+        server.createContext("/v1/social/conversations", exchange -> sendJson(exchange, 200, "{\"conversations\":[]}"));
+        server.createContext("/v1/social/presence/heartbeat", exchange -> sendJson(exchange, 200, "{\"ok\":true}"));
+        server.createContext("/v1/social/conversations/dm_1/read", exchange -> {
+            dm1ReadCalls.incrementAndGet();
+            sendJson(exchange, 200, "{\"ok\":true,\"conversationId\":\"dm_1\",\"unreadCount\":0}");
+        });
+        server.createContext("/v1/social/conversations/dm_2/read", exchange -> {
+            dm2ReadCalls.incrementAndGet();
+            sendJson(exchange, 200, "{\"ok\":true,\"conversationId\":\"dm_2\",\"unreadCount\":0}");
+        });
+        server.createContext("/v1/social/conversations/dm_1/messages", exchange -> {
+            enteredDm1.countDown();
+            try {
+                releaseDm1.await(2, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) { }
+            sendJson(exchange, 200, "{"
+                + "\"ok\":true,\"conversationId\":\"dm_1\","
+                + "\"messages\":[{\"id\":\"msg_a1\",\"conversationId\":\"dm_1\",\"senderUuid\":\"aaaaaaaa000011112222333344445555\",\"recipientUuid\":\"0123456789abcdef0123456789abcdef\",\"body\":\"stale conv\",\"createdAtIso\":\"2026-12-13T12:00:00Z\"}],"
+                + "\"hasMore\":false,\"prevCursor\":null,\"nextCursor\":null"
+                + "}");
+        });
+        server.createContext("/v1/social/conversations/dm_2/messages", exchange -> {
+            String query = exchange.getRequestURI().getQuery();
+            if (query != null && query.contains("before=msg_b2")) {
+                sendJson(exchange, 200, "{"
+                    + "\"ok\":true,\"conversationId\":\"dm_2\","
+                    + "\"messages\":[{\"id\":\"msg_b1\",\"conversationId\":\"dm_2\",\"senderUuid\":\"bbbbbbbb000011112222333344445555\",\"recipientUuid\":\"0123456789abcdef0123456789abcdef\",\"body\":\"older\",\"createdAtIso\":\"2026-12-13T11:55:00Z\"}],"
+                    + "\"hasMore\":false,\"prevCursor\":null,\"nextCursor\":null"
+                    + "}");
+            } else {
+                sendJson(exchange, 200, "{"
+                    + "\"ok\":true,\"conversationId\":\"dm_2\","
+                    + "\"messages\":[{\"id\":\"msg_b2\",\"conversationId\":\"dm_2\",\"senderUuid\":\"0123456789abcdef0123456789abcdef\",\"recipientUuid\":\"bbbbbbbb000011112222333344445555\",\"body\":\"newer\",\"createdAtIso\":\"2026-12-13T12:01:00Z\"}],"
+                    + "\"hasMore\":true,\"prevCursor\":\"msg_b2\",\"nextCursor\":null"
+                    + "}");
+            }
+        });
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), bridgeSecret);
+        awaitCondition(3000, MapleSocialClient::isSignedIn);
+
+        // Start loading dm_1 while viewing dm_1, then switch to dm_2 before dm_1 completes.
+        MapleSocialClient.setSocialScreenState(true, "dm_1");
+        var dm1Future = MapleSocialClient.loadMessagesAsync("dm_1", null, null, 50);
+        assertTrue(enteredDm1.await(3, TimeUnit.SECONDS));
+        MapleSocialClient.setSocialScreenState(true, "dm_2");
+        releaseDm1.countDown();
+
+        var dm1Res = dm1Future.get(3, TimeUnit.SECONDS);
+        assertTrue(dm1Res.ok());
+        assertEquals(0, dm1ReadCalls.get(), "Stale loadMessagesAsync must not mark previously selected conversation read");
+
+        // Load dm_2 initial page and then paginate older messages using prevCursor.
+        var dm2Initial = MapleSocialClient.loadMessagesAsync("dm_2", null, null, 50).get(3, TimeUnit.SECONDS);
+        assertTrue(dm2Initial.ok());
+        assertTrue(dm2Initial.data().hasMore());
+        assertEquals("msg_b2", dm2Initial.data().prevCursor());
+        assertEquals(1, dm2ReadCalls.get());
+
+        var dm2Older = MapleSocialClient.loadMessagesAsync("dm_2", dm2Initial.data().prevCursor(), null, 50).get(3, TimeUnit.SECONDS);
+        assertTrue(dm2Older.ok());
+        assertFalse(dm2Older.data().hasMore());
+        assertNull(dm2Older.data().prevCursor());
+        assertEquals(2, dm2Older.data().messages().size());
+        assertEquals("msg_b1", dm2Older.data().messages().get(0).id());
+        assertEquals("msg_b2", dm2Older.data().messages().get(1).id());
+        assertEquals(1, dm2ReadCalls.get(), "Loading older messages must not trigger an extra mark-read call");
+        assertEquals(1, MapleSocialClient.messagesFor("dm_1").messages().size());
+        assertEquals("msg_a1", MapleSocialClient.messagesFor("dm_1").messages().get(0).id());
     }
 
     private static String sha256Hex(byte[] bytes) throws Exception {
