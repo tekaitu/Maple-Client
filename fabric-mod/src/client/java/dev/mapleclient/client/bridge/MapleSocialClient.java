@@ -320,6 +320,10 @@ public final class MapleSocialClient {
     // ---- Lifecycle Hooks from MapleBridgeClient -----------------------------------------------------------------------
 
     static void onEndpointStarted() {
+        synchronized (STATE_LOCK) {
+            selfStatus = "online";
+            currentServerAddress = null;
+        }
         clearState(false);
         TICK_SCHEDULED.set(false);
         scheduleBackgroundTick(1_000L);
@@ -328,6 +332,10 @@ public final class MapleSocialClient {
     static void onEndpointStopped(boolean sendOfflineFirst) {
         if (sendOfflineFirst) {
             sendBestEffortOfflineBlocking();
+        }
+        synchronized (STATE_LOCK) {
+            selfStatus = "online";
+            currentServerAddress = null;
         }
         TICK_SCHEDULED.set(false);
         clearState(true);
@@ -407,6 +415,8 @@ public final class MapleSocialClient {
         synchronized (STATE_LOCK) {
             signedIn = false;
             selfUuidNormalized = "";
+            activeChatConversationId = null;
+            socialScreenVisible = false;
             lastHeartbeatSentMs = 0L;
             lastEventsPollMs = 0L;
             rateLimitedUntilMs = 0L;

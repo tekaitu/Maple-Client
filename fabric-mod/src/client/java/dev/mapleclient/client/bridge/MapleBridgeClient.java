@@ -354,6 +354,28 @@ public final class MapleBridgeClient {
                 parseCosmetics(root.getAsJsonArray("cosmetics"), cosmetics, coreCosmetics);
             }
 
+            MaplePlatformState.Snapshot coreSnap = new MaplePlatformState.Snapshot(
+                signedIn,
+                accountId,
+                username,
+                mcUuid,
+                verified,
+                maplePlus,
+                maplePlusExpiresAt,
+                badge,
+                rank,
+                equippedBadge,
+                badges,
+                coreCosmetics,
+                tokenScope,
+                scopes,
+                features,
+                approvedCdnHosts,
+                syncedAtIso
+            );
+            MaplePlatformState.setSnapshot(coreSnap);
+            SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
+
             long now = System.currentTimeMillis();
             if (root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
                 for (JsonElement el : root.getAsJsonArray("verifiedUuids")) {
@@ -388,28 +410,6 @@ public final class MapleBridgeClient {
                 syncedAtIso
             );
             current = next;
-
-            MaplePlatformState.Snapshot coreSnap = new MaplePlatformState.Snapshot(
-                signedIn,
-                accountId,
-                username,
-                mcUuid,
-                verified,
-                maplePlus,
-                maplePlusExpiresAt,
-                badge,
-                rank,
-                equippedBadge,
-                badges,
-                coreCosmetics,
-                tokenScope,
-                scopes,
-                features,
-                approvedCdnHosts,
-                syncedAtIso
-            );
-            MaplePlatformState.setSnapshot(coreSnap);
-            SocialData.setCosmetics(coreSnap::allEquippedCosmeticNames);
             MapleSocialClient.onSessionUpdated(true, mcUuid);
             notifySessionListeners();
         } catch (Exception e) {
@@ -642,15 +642,6 @@ public final class MapleBridgeClient {
             } else if (resp.statusCode() == 200) {
                 Set<String> foundKeys = ConcurrentHashMap.newKeySet();
                 JsonObject obj = JsonParser.parseString(resp.body()).getAsJsonObject();
-                if (obj.has("verifiedUuids") && obj.get("verifiedUuids").isJsonArray()) {
-                    for (JsonElement el : obj.getAsJsonArray("verifiedUuids")) {
-                        if (el.isJsonPrimitive()) {
-                            String normalized = normalizeUuid(el.getAsString());
-                            VERIFIED_CACHE.put(normalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
-                            foundKeys.add(normalized);
-                        }
-                    }
-                }
                 if (obj.has("players") && obj.get("players").isJsonObject()) {
                     Map<String, MaplePlatformState.VerifiedPlayerProfile> profiles = new LinkedHashMap<>();
                     for (Map.Entry<String, JsonElement> entry : obj.getAsJsonObject("players").entrySet()) {
@@ -679,10 +670,23 @@ public final class MapleBridgeClient {
                                 pUuid, pName, true, pPlus, pPlan, pRank, pEquippedBadge, pBadges, pCosmetics
                             )
                         );
-                        VERIFIED_CACHE.put(pNormalized, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
                         foundKeys.add(pNormalized);
                     }
                     MaplePlatformState.putVerifiedPlayers(profiles);
+                }
+                if (obj.has("verifiedUuids") && obj.get("verifiedUuids").isJsonArray()) {
+                    for (JsonElement el : obj.getAsJsonArray("verifiedUuids")) {
+                        if (el.isJsonPrimitive()) {
+                            foundKeys.add(normalizeUuid(el.getAsString()));
+                        }
+                    }
+                }
+                for (String verifiedKey : foundKeys) {
+                    if (!verifiedKey.isEmpty()) {
+                        VERIFIED_CACHE.put(verifiedKey, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                    }
+                }
+                if (!foundKeys.isEmpty()) {
                     notifySessionListeners();
                 }
                 for (String key : batchKeys) {
