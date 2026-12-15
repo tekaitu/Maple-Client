@@ -74,6 +74,8 @@ public final class MapleServerRail {
 
     public int count() { return entries.size(); }
 
+    public boolean isVisible(MenuLayout layout) { return layout != null && layout.sidebar != null; }
+
     public void attachWidgets(MenuLayout layout, java.util.function.Consumer<MapleServerTile> adder) {
         tiles.clear();
         for (int n = 0; n < layout.partnerTiles.length && n < entries.size(); n++) {

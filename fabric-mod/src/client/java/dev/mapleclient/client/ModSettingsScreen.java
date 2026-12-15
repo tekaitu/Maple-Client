@@ -148,8 +148,8 @@ public final class ModSettingsScreen extends MapleScreen {
             }
             case CHOICE -> {
                 int pillW = 92, x = listRight - pillW - 2;
-                boolean pillHover = mx >= x && mx < x + pillW && my >= cy - 9 && my < cy + 9;
-                dev.mapleclient.client.ui.MapleDropdown.drawTrigger(g, font, x, cy - 9, pillW, 18, s.display(v), false, pillHover, active, t);
+                boolean pillHover = active && mx >= x && mx < x + pillW && my >= cy - 9 && my < cy + 9;
+                dev.mapleclient.client.ui.MapleDropdown.drawTrigger(g, font, x, cy, pillW, s.display(v), false, pillHover, active, t);
             }
             case COLOR -> {
                 int fw = 92, fx = listRight - fw - 2;
@@ -157,7 +157,8 @@ public final class ModSettingsScreen extends MapleScreen {
             }
             case SLIDER -> {
                 int track = 70, label = 34, x = listRight - label - track - 8;
-                dev.mapleclient.client.ui.MapleSlider.draw(g, font, x, cy, track, s.fraction(v), s.display(v), listRight - 2, active, t);
+                boolean grab = dragging == s || (active && hover && mx >= x - 6 && mx <= x + track + 6);
+                dev.mapleclient.client.ui.MapleSlider.draw(g, font, x, cy, track, s.fraction(v), s.display(v), listRight - 2, active, grab, false, textColor, t);
             }
         }
     }

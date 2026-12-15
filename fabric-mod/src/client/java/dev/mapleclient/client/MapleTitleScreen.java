@@ -242,7 +242,7 @@ public final class MapleTitleScreen extends TitleScreen {
     @Override public void removed() { }
 
     /** Test hooks used by MapleScreenshotTest to verify persistent rail and notification tray behavior. */
-    public boolean hasServerRailForTest() { return layout != null && layout.rail != null; }
+    public boolean hasServerRailForTest() { return serverRail.isVisible(layout); }
     public int serverRailCountForTest() { return serverRail.count(); }
     public boolean openNotificationsForTest() {
         if (layout == null || layout.bell == null) return false;

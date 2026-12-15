@@ -176,13 +176,13 @@ public final class SettingsPanel {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                MapleToggle.draw(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), t);
-                if (!active) Gfx.fillRound(g, r - 28, cy - 6, 24, 12, 6, Gfx.withAlpha(t.panel | 0xFF000000, 150));
+                MapleToggle.draw(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), active, t);
             }
             case CHOICE -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
                 boolean isOpen = dd == s;
-                MapleDropdown.drawTrigger(g, font, px, cy, pillW, previewText(s, v), isOpen, active, t);
+                boolean pillHover = active && mx >= px && mx < px + pillW && my >= cy - 9 && my < cy + 9;
+                MapleDropdown.drawTrigger(g, font, px, cy, pillW, previewText(s, v), isOpen, pillHover, active, t);
             }
             case COLOR -> {
                 int fw = stacked ? r - x - 8 : 92, fx = r - fw - 4;
