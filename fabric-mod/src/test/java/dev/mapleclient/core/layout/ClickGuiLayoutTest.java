@@ -77,6 +77,12 @@ class ClickGuiLayoutTest {
         assertEquals(310, custom.window.h());
     }
 
+    @Test void rectCenterMatchesMidpoint() {
+        ClickGuiLayout.Rect r = new ClickGuiLayout.Rect(12, 24, 46, 16);
+        assertEquals(35, r.centerX());
+        assertEquals(32, r.centerY());
+    }
+
     private static void assertInside(ClickGuiLayout.Rect r, int w, int h, String at) {
         assertTrue(r.x() >= 0 && r.y() >= 0 && r.right() <= w && r.bottom() <= h, at + " rect outside " + w + "x" + h + ": " + r);
     }

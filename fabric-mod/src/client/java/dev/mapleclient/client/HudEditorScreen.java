@@ -22,6 +22,7 @@ import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.hud.SnapEngine;
 import dev.mapleclient.core.input.Keys;
+import dev.mapleclient.core.layout.ClickGuiLayout;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Appearance;

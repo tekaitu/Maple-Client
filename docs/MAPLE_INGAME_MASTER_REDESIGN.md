@@ -97,6 +97,7 @@ This document captures the master UI/UX redesign of **Maple Client** across the 
 - `fabric-mod/src/client/java/dev/mapleclient/client/render/McCanvas.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/render/McTextMetrics.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/mod/ArmorStatusMod.java`
+- `fabric-mod/src/client/java/dev/mapleclient/client/ui/MapleUi.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/ui/MapleTooltip.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/ui/MapleModal.java`
 - `fabric-mod/src/client/java/dev/mapleclient/client/ui/MaplePanel.java`
@@ -123,6 +124,7 @@ This document captures the master UI/UX redesign of **Maple Client** across the 
 
 ### `fabric-mod/src/test/`
 - `fabric-mod/src/test/java/dev/mapleclient/core/theme/AppearanceTest.java`
+- `fabric-mod/src/test/java/dev/mapleclient/core/layout/ClickGuiLayoutTest.java`
 - `fabric-mod/src/test/java/dev/mapleclient/core/layout/MenuLayoutTest.java`
 
 ### `src-tauri/`
@@ -155,5 +157,5 @@ This document captures the master UI/UX redesign of **Maple Client** across the 
 - **TypeScript & Frontend Unit Tests:** `npm run typecheck` and `npx vitest run` passed (38/38 test files, 381/381 tests).
 - **Web Build & Lint:** `npm run build` (`compile_applet`) and ESLint (`lint_applet`) passed cleanly.
 - **Browser Visual Verification (`playwright-cli` on `http://localhost:3000`):** Verified rendered Play, Friends, Skins, and Accounts screens with zero console errors, confirmed clean copy, and resolved a broken Maple+ sidebar leaf image reference.
-- **Static Java / Localization / Asset Checks:** Confirmed pure Java 8 compliance and zero Minecraft/Fabric/Gson imports across `fabric-mod/src/core/`, 77-key locale parity across all 5 `MapleLanguage` locales, zero vanilla `Tooltip` or un-delayed `MapleTooltip.draw` calls across `fabric-mod/src/client/`, and verified shipped texture assets remain intact.
-- **Not Executed in Container:** Native Gradle/Minecraft (`./gradlew` / Fabric GameTest) and Cargo (`cargo test`) toolchains are not installed in this Linux container environment, so Java compilation/GameTest and Rust compilation should be run in CI / local Gradle & Cargo environments.
+- **Static Java / Localization / Asset Checks:** Resolved all 14 `:compileClientJava` symbol/import errors (`HudEditorScreen` missing `ClickGuiLayout` import, `MenuLayout.Rect` / `ClickGuiLayout.Rect` missing `centerX()`/`centerY()`, and `MapleUi.wrapBody(...)`). Confirmed pure Java 8 compliance and zero Minecraft/Fabric/Gson imports across `fabric-mod/src/core/`, 0 missing `dev.mapleclient.*` imports across all 215 `.java` files, 77-key locale parity across all 5 `MapleLanguage` locales, zero vanilla `Tooltip` or un-delayed `MapleTooltip.draw` calls across `fabric-mod/src/client/`, and verified shipped texture assets remain intact.
+- **Not Executed in Container:** Native Gradle/Minecraft (`./gradlew :compileClientJava`, `./gradlew test`, Fabric GameTest) and Cargo (`cargo test`) toolchains are not installed in this Linux container environment, so Java compilation/GameTest and Rust compilation must be run in CI / local Gradle & Cargo environments.

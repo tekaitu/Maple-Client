@@ -70,6 +70,12 @@ class MenuLayoutTest {
         assertFalse(l.profile.intersects(l.icons[0]));
     }
 
+    @Test void rectCenterMatchesMidpoint() {
+        MenuLayout.Rect r = new MenuLayout.Rect(10, 20, 40, 18);
+        assertEquals(30, r.centerX());
+        assertEquals(29, r.centerY());
+    }
+
     private static void assertInside(MenuLayout.Rect r, int w, int h, String at) {
         assertTrue(r.x() >= 0 && r.y() >= 0 && r.right() <= w && r.bottom() <= h, at + " rect out of bounds: " + r);
     }

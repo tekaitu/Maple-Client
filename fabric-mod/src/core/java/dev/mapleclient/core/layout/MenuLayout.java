@@ -18,6 +18,8 @@ public final class MenuLayout {
         public int h() { return h; }
         public int right() { return x + w; }
         public int bottom() { return y + h; }
+        public int centerX() { return x + w / 2; }
+        public int centerY() { return y + h / 2; }
         public boolean contains(double mx, double my) { return mx >= x && mx < right() && my >= y && my < bottom(); }
         public boolean intersects(Rect o) { return x < o.right() && o.x < right() && y < o.bottom() && o.y < bottom(); }
         @Override public boolean equals(Object o) { return o instanceof Rect && ((Rect) o).x == x && ((Rect) o).y == y && ((Rect) o).w == w && ((Rect) o).h == h; }

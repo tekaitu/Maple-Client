@@ -161,6 +161,9 @@ public final class MapleUi {
     public static java.util.List<String> wrapSmall(Font f, String value, int maxWidth, int maxLines) {
         return TextFit.wrap(McTextMetrics.INSTANCE, value, maxWidth, maxLines, TextStyle.SMALL);
     }
+    public static java.util.List<String> wrapBody(Font f, String value, int maxWidth, int maxLines) {
+        return TextFit.wrap(McTextMetrics.INSTANCE, value, maxWidth, maxLines, TextStyle.BODY);
+    }
     public static String fitBody(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.BODY); }
     public static String fitSmall(Font f, String v, int w) { return TextFit.fit(McTextMetrics.INSTANCE, v, w, TextStyle.SMALL); }
 
