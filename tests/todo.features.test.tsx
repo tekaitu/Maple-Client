@@ -381,7 +381,7 @@ describe("Complete To-Do UI integrations", () => {
 
     // Verify Find -> Send request stays enabled and delegates enforcement to backend
     fireEvent.click(screen.getByRole("tab", { name: "Find players" }));
-    const addInput = screen.getByLabelText("Send friend request by exact username or UUID");
+    const addInput = screen.getByLabelText("Send friend request by Minecraft username");
     fireEvent.change(addInput, { target: { value: "Notch" } });
     const addBtn = screen.getByRole("button", { name: "Send request" });
     expect((addBtn as HTMLButtonElement).disabled).toBe(false);

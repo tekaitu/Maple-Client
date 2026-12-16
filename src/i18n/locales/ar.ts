@@ -347,7 +347,7 @@ export const ar: TranslationCatalog = {
     findTitle: "البحث عن لاعبين",
     findPlaceholder: "ابحث باسم مستخدم Minecraft…",
     findAction: "بحث",
-    quickAddPlaceholder: "إضافة باسم المستخدم الدقيق أو UUID…",
+    quickAddPlaceholder: "إضافة باسم المستخدم الدقيق…",
     quickAddAction: "إضافة صديق",
     requestsIncomingTitle: "الطلبات الواردة",
     requestsOutgoingTitle: "الطلبات الصادرة",

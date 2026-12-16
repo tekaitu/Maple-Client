@@ -188,7 +188,7 @@ export function Sidebar({
             onClick={() => void api.openWebsite().catch(() => {})}
           >
             <img
-              src="/assets/aistudio/image_7_592b277a.png"
+              src="/assets/ranks/maple_plus.png"
               alt=""
               className="maple-plus-leaf"
               aria-hidden="true"

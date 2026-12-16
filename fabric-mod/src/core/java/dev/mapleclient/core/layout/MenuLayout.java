@@ -51,30 +51,29 @@ public final class MenuLayout {
         int bh = Math.max(16, Math.round(25 * s));
         int bw = Math.max(106, Math.round(154 * s));
         int gap = Math.max(3, Math.round(6.5f * s));
-        int quitH = Math.max(14, Math.round(22 * s));
-        int quitW = Math.max(88, Math.round(122 * s));
-        int quitGap = Math.max(8, Math.round(20 * s));
+        int quitH = Math.max(15, Math.round(18 * s));
+        int quitW = Math.max(54, Math.round(68 * s));
         int markH = Math.max(16, Math.round(27 * s));
         int markW = Brand.markWidth(markH);
         int logoGap = Math.max(6, Math.round(14 * s));
-        int versionGap = Math.max(4, Math.round(10 * s));
+        int versionGap = Math.max(6, Math.round(14 * s));
         int cx = width / 2;
 
         int stackH = BUTTONS * bh + (BUTTONS - 1) * gap;
-        int totalBlockH = markH + logoGap + stackH + quitGap + quitH + versionGap + 9;
+        int totalBlockH = markH + logoGap + stackH + versionGap + 9;
         int logoY = Math.max(6, Math.round((height - totalBlockH) * 0.48f));
         int top = logoY + markH + logoGap;
 
-        int bottomNeeded = top + stackH + quitGap + quitH + versionGap + 9;
+        int bottomNeeded = top + stackH + versionGap + 9;
         if (bottomNeeded > height - 4) {
             gap = Math.max(2, gap - 2);
-            quitGap = Math.max(4, Math.round(8 * s));
             logoGap = Math.max(4, Math.round(6 * s));
+            versionGap = Math.max(4, Math.round(6 * s));
             stackH = BUTTONS * bh + (BUTTONS - 1) * gap;
-            totalBlockH = markH + logoGap + stackH + quitGap + quitH + versionGap + 9;
+            totalBlockH = markH + logoGap + stackH + versionGap + 9;
             logoY = Math.max(3, (height - totalBlockH) / 2);
             top = logoY + markH + logoGap;
-            bottomNeeded = top + stackH + quitGap + quitH + versionGap + 9;
+            bottomNeeded = top + stackH + versionGap + 9;
             if (bottomNeeded > height - 3) {
                 int shift = bottomNeeded - (height - 3);
                 logoY = Math.max(3, logoY - shift);
@@ -139,13 +138,11 @@ public final class MenuLayout {
         for (int i = 0; i < BUTTONS; i++) {
             buttons[i] = new Rect(cx - bw / 2, top + i * (bh + gap), bw, bh);
         }
-        int quitTop = buttons[BUTTONS - 1].bottom() + quitGap;
-        int maxQuitTop = height - quitH - versionGap - 10;
-        if (quitTop > maxQuitTop) {
-            quitTop = Math.max(buttons[BUTTONS - 1].bottom() + 3, maxQuitTop);
-        }
-        quit = new Rect(cx - quitW / 2, quitTop, quitW, quitH);
-        versionY = Math.min(height - 9, quit.bottom() + versionGap);
+        int cornerMargin = Math.max(6, Math.round(14 * s));
+        int quitX = Math.min(cornerMargin, Math.max(4, buttons[0].x() - quitW - 6));
+        int quitY = Math.max(4, height - cornerMargin - quitH);
+        quit = new Rect(quitX, quitY, quitW, quitH);
+        versionY = Math.min(height - 9, buttons[BUTTONS - 1].bottom() + versionGap);
 
         // Rail, promo banner, and enclosing centerpiece card are intentionally omitted.
         sidebar = null;

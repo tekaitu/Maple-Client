@@ -38,7 +38,7 @@ public final class PingMod extends HudMod {
         return 0xFFFF5C5C;
     }
     @Override protected List<Setting> appearance() { return SIMPLE; }
-    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "Ping", "ms"), "000"), TextStyle.BODY) + 10; }
+    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "Ping", "ms"), "000"), TextStyle.HUD) + 10; }
     @Override protected int baseHeight(ModContext m) { return 16; }
     @Override public int defaultX() { return 84; }
     @Override public int defaultY(int screenHeight) { return 8; }

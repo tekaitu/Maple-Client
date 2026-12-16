@@ -2681,7 +2681,7 @@ describe("Maple Core settings and unified Maple account", () => {
     await settled();
     await goToAccounts();
 
-    expect(await screen.findByRole("heading", { name: "Maple Account & Ecosystem (Optional)" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Maple Account" })).toBeTruthy();
     expect(screen.getByText("MapleHero")).toBeTruthy();
     expect(screen.getByText("Verified player")).toBeTruthy();
     expect(screen.getByText("450 Shards")).toBeTruthy();

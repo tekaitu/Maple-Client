@@ -21,6 +21,10 @@ public final class HudDrag {
 
     /** Starts dragging an element the pointer pressed on, keeping the offset between the pointer and the element's corner. */
     public void begin(HudElement e, MapleConfig c, int screenWidth, int screenHeight, double mx, double my) {
+        if (HudLayout.isLocked(e, c)) {
+            target = null;
+            return;
+        }
         target = e;
         grabX = (int) mx - e.x(c, screenWidth);
         grabY = (int) my - e.y(c, screenHeight);
@@ -44,7 +48,7 @@ public final class HudDrag {
      * {@link #guideY()} then report the line snapped to, for the editor to draw.
      */
     public boolean update(MapleConfig c, int screenWidth, int screenHeight, double mx, double my, List<HudElement> all, int threshold) {
-        if (target == null) return false;
+        if (target == null || HudLayout.isLocked(target, c)) return false;
         int x = HudElement.clamp((int) mx - grabX, 0, Math.max(0, screenWidth - target.width()));
         int y = HudElement.clamp((int) my - grabY, 0, Math.max(0, screenHeight - target.height()));
         List<int[]> others = null;

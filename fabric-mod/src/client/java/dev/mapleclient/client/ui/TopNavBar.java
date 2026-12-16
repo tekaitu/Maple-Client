@@ -18,7 +18,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
@@ -86,9 +85,9 @@ public final class TopNavBar {
             NavTab b = new NavTab(x, 1, widths[i], HEIGHT - 2, i, text ? labels[i] : "", tab == active, () -> open(mc, host, tab, menuTarget));
             if (tab == Tab.MULTIPLAYER && inWorld) {
                 b.active = false;
-                b.setTooltip(Tooltip.create(Component.literal("Leave the world to browse servers")));
+                b.mapleTooltip = "Leave the world to browse servers";
             } else if (!text) {
-                b.setTooltip(Tooltip.create(Component.literal(labels[i])));
+                b.mapleTooltip = labels[i];
             }
             add.accept(b);
             x += widths[i] + gap;
@@ -127,6 +126,7 @@ public final class TopNavBar {
         private final int cell;
         private final boolean selected;
         private float hover, selectedBlend;
+        String mapleTooltip;
         private final Anim.Clock clock = new Anim.Clock();
 
         NavTab(int x, int y, int w, int h, int cell, String label, boolean selected, Runnable action) {
@@ -167,6 +167,9 @@ public final class TopNavBar {
             }
             if (cell == Tab.SOCIAL.ordinal() && MapleNotificationIndicator.hasAlerts()) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
+            }
+            if (isHovered() && mapleTooltip != null && !mapleTooltip.isBlank()) {
+                MapleTooltip.track(this, mapleTooltip, mouseX, mouseY);
             }
         }
     }

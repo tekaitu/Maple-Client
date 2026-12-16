@@ -54,7 +54,9 @@ public final class FriendsListMod extends HudMod {
         switch (p) {
             case ONLINE: return 0xFF5BE37D;
             case IN_GAME: return 0xFF5CB8FF;
-            case AWAY: return 0xFFFFC85C;
+            case AWAY: return 0xFFF59E0B;
+            case IDLE: return 0xFFFACC15;
+            case DND: return 0xFFEF4444;
             default: return 0xFF6E7480;
         }
     }
@@ -62,8 +64,8 @@ public final class FriendsListMod extends HudMod {
     private int countOnline() { int n = 0; for (FriendEntry f : SocialData.friends()) if (f.online()) n++; return n; }
 
     @Override protected int baseWidth(ModContext m) {
-        int w = m.text().width("Friends - " + countOnline() + " online", TextStyle.BODY);
-        for (FriendEntry f : rows(m.config())) w = Math.max(w, m.text().width(f.name(), TextStyle.BODY) + 14);
+        int w = m.text().width("Friends - " + countOnline() + " online", TextStyle.HUD);
+        for (FriendEntry f : rows(m.config())) w = Math.max(w, m.text().width(f.name(), TextStyle.HUD) + 14);
         return Math.max(MIN_WIDTH, w + PAD * 2);
     }
 
@@ -76,12 +78,12 @@ public final class FriendsListMod extends HudMod {
         surface(canvas, x, y, w, h, 6, c, t);
         boolean shadow = shadowOn(c);
         int cy = y + PAD;
-        canvas.text("Friends", TextStyle.BODY, x + PAD, cy, t.accent, shadow);
+        canvas.text("Friends", TextStyle.HUD, x + PAD, cy, t.accent, shadow);
         String count = countOnline() + " online";
-        canvas.text(count, TextStyle.SMALL, x + w - PAD - m.text().width(count, TextStyle.SMALL), cy + 1, 0xFFB8B8B8, shadow);
+        canvas.text(count, TextStyle.HUD, x + w - PAD - m.text().width(count, TextStyle.HUD), cy + 1, 0xFFB8B8B8, shadow);
         cy += ROW + 3;
         List<FriendEntry> rows = rows(c);
-        if (rows.isEmpty()) { canvas.text("No friends online", TextStyle.SMALL, x + PAD, cy + 1, 0xFF8C8C8C, shadow); return; }
+        if (rows.isEmpty()) { canvas.text("No friends online", TextStyle.HUD, x + PAD, cy + 1, 0xFF8C8C8C, shadow); return; }
         boolean dots = on(c, "dots");
         for (FriendEntry f : rows) {
             int tx = x + PAD;
@@ -90,7 +92,7 @@ public final class FriendsListMod extends HudMod {
                 canvas.fill(tx + 1, cy + 3, tx + 6, cy + 8, dc);
                 tx += 10;
             }
-            canvas.text(f.name(), TextStyle.BODY, tx, cy, f.online() ? textColor(c) : 0xFF8C8C8C, shadow);
+            canvas.text(f.name(), TextStyle.HUD, tx, cy, f.online() ? textColor(c) : 0xFF8C8C8C, shadow);
             cy += ROW;
         }
     }

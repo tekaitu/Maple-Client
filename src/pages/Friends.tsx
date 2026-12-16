@@ -8,6 +8,7 @@ import type {
   SocialFriend,
   SocialPlayerCard,
   SocialPresence,
+  SocialPresenceStatus,
   SocialRelationship,
   SocialReportCategory,
 } from "../api/types";
@@ -42,6 +43,7 @@ import {
   groupFriends,
   validateDmBody,
   validateReportReason,
+  type PresenceBucket,
 } from "../core/social";
 import { api } from "../api/client";
 import type { NotificationTarget } from "../core/notifications";
@@ -99,7 +101,7 @@ function MaplePlayerName({
   );
 }
 
-function PresenceDot({ bucket }: { bucket: "online" | "away" | "offline" }) {
+function PresenceDot({ bucket }: { bucket: PresenceBucket }) {
   return <span className={`fr-presence-dot is-${bucket}`} aria-hidden="true" />;
 }
 
@@ -161,7 +163,7 @@ export function FriendsPage({
     player: SocialPlayerCard;
     sinceIso?: string;
     presenceDetail?: string;
-    bucket?: "online" | "away" | "offline";
+    bucket?: PresenceBucket;
   } | null>(null);
 
   const [reportDraft, setReportDraft] = useState<ReportDraft | null>(null);
@@ -268,7 +270,7 @@ export function FriendsPage({
     () =>
       social.friends.filter((f) => {
         const b = formatPresenceDisplay(f.presence).bucket;
-        return b === "online" || b === "away";
+        return b !== "offline";
       }).length,
     [social.friends],
   );
@@ -517,7 +519,7 @@ export function FriendsPage({
       player: SocialPlayerCard;
       sinceIso?: string;
       presenceDetail?: string;
-      bucket?: "online" | "away" | "offline";
+      bucket?: PresenceBucket;
       friend?: SocialFriend;
       conversationId?: string | null;
     },
@@ -592,7 +594,7 @@ export function FriendsPage({
   const renderFriendGroup = (
     title: string,
     list: SocialFriend[],
-    bucket: "online" | "away" | "offline",
+    bucket: PresenceBucket,
   ) => {
     if (list.length === 0) return null;
     return (
@@ -706,6 +708,22 @@ export function FriendsPage({
           </p>
         </div>
         <div className="fr-head-actions">
+          <div className="fr-status-control">
+            <PresenceDot bucket={social.selfStatus} />
+            <Select
+              id="fr-self-status"
+              ariaLabel="Your online status"
+              value={social.selfStatus}
+              options={[
+                { value: "online", label: "Online" },
+                { value: "away", label: "Away" },
+                { value: "idle", label: "Idle" },
+                { value: "dnd", label: "Do Not Disturb" },
+                { value: "offline", label: "Offline" },
+              ]}
+              onChange={(next) => void social.setSelfStatus(next as SocialPresenceStatus)}
+            />
+          </div>
           <Button
             variant="secondary"
             size="md"
@@ -974,12 +992,20 @@ export function FriendsPage({
                 <>
                   {rosterFilter !== "offline" && renderFriendGroup(t("friends.onlinePlayers"), grouped.online, "online")}
                   {rosterFilter !== "offline" && renderFriendGroup("Away", grouped.away, "away")}
+                  {rosterFilter !== "offline" && renderFriendGroup("Idle", grouped.idle, "idle")}
+                  {rosterFilter !== "offline" && renderFriendGroup("Do Not Disturb", grouped.dnd, "dnd")}
                   {rosterFilter !== "online" && renderFriendGroup(t("friends.offlineFriends"), grouped.offline, "offline")}
-                  {((rosterFilter === "online" && grouped.online.length === 0 && grouped.away.length === 0) ||
+                  {((rosterFilter === "online" &&
+                    grouped.online.length === 0 &&
+                    grouped.away.length === 0 &&
+                    grouped.idle.length === 0 &&
+                    grouped.dnd.length === 0) ||
                     (rosterFilter === "offline" && grouped.offline.length === 0) ||
                     (rosterFilter === "all" &&
                       grouped.online.length === 0 &&
                       grouped.away.length === 0 &&
+                      grouped.idle.length === 0 &&
+                      grouped.dnd.length === 0 &&
                       grouped.offline.length === 0)) && (
                     <p className="muted fr-filter-empty">
                       {friendFilter.trim()
@@ -1215,8 +1241,8 @@ export function FriendsPage({
             <form className="fr-quick-add" onSubmit={(e) => void handleQuickAdd(e)}>
               <input
                 type="text"
-                aria-label="Send friend request by exact username or UUID"
-                placeholder="Quick add by exact username or UUID…"
+                aria-label="Send friend request by Minecraft username"
+                placeholder="Quick add by exact Minecraft username…"
                 value={quickAddTarget}
                 onChange={(e) => setQuickAddTarget(e.target.value)}
               />

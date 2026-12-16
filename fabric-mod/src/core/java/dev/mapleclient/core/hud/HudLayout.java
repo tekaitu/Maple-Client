@@ -26,6 +26,8 @@ public final class HudLayout {
     /** In the layout but switched off. */
     public static boolean isDisabled(HudElement e, MapleConfig c) { return !e.removed(c) && !e.enabled(c); }
     public static boolean isRemoved(HudElement e, MapleConfig c) { return e.removed(c); }
+    public static boolean isLocked(HudElement e, MapleConfig c) { return e != null && c != null && "true".equals(c.getString("hud.lock." + e.id(), "false")); }
+    public static void setLocked(HudElement e, MapleConfig c, boolean locked) { if (e != null && c != null) c.put("hud.lock." + e.id(), Boolean.toString(locked)); }
 
     /** Switches a widget off; it stays in the layout, configured, and can be enabled again where it is. */
     public static void disable(HudElement e, MapleConfig c) { e.setEnabled(c, false); }
@@ -71,6 +73,7 @@ public final class HudLayout {
 
     /** Moves a widget by a whole number of GUI units, clamped to the screen; used by the arrow keys in the editor. */
     public static void nudge(HudElement e, MapleConfig c, int dx, int dy, int screenWidth, int screenHeight) {
+        if (isLocked(e, c)) return;
         e.setPosition(c, e.x(c, screenWidth) + dx, e.y(c, screenHeight) + dy, screenWidth, screenHeight);
     }
 

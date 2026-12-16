@@ -1,7 +1,10 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.layout.ClickGuiLayout;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleTheme;
@@ -9,103 +12,219 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * The Appearance page of the Click GUI: how the menus and widgets look (theme, accent, text colour, font, transparency, blur). Every
- * option is a setting of {@link Appearance}, so changes apply to the whole client the moment they are made, and a small live
- * preview shows the result without leaving the page.
+ * The Themes &amp; Appearance page of the Click GUI: visual wireframe theme preview cards matching OneConfig,
+ * live preview strip, Accent Color &amp; Animations controls, Typography/Opacity/Blur settings, and guarded Reset confirmation.
  */
 public final class AppearancePage {
-    private final SettingsPanel settings = new SettingsPanel(Appearance.ID, Appearance.settings());
+    private static final List<Setting> ALL_SETTINGS = Appearance.settings();
+    private static final List<Setting> NON_THEME_SETTINGS = filterOutTheme(ALL_SETTINGS);
+
+    private final SettingsPanel settingsNoTheme = new SettingsPanel(Appearance.ID, NON_THEME_SETTINGS);
+    private final SettingsPanel settingsFull = new SettingsPanel(Appearance.ID, ALL_SETTINGS);
+    private final MapleModal.ConfirmDialog resetModal = new MapleModal.ConfirmDialog();
+    private final List<ClickGuiLayout.Rect> themeCards = new ArrayList<>();
+
     private int x, y, w, h;
-    private ClickGuiLayout.Rect previewRect, settingsRect, resetBtn;
+    private boolean showThemeGrid, preferencesMode;
+    private ClickGuiLayout.Rect galleryRect, settingsRect, resetBtn;
+    private String hoveredTipKey;
+    private String hoveredTipText;
+
+    private static List<Setting> filterOutTheme(List<Setting> all) {
+        List<Setting> out = new ArrayList<>(all.size());
+        for (Setting s : all) if (!"theme".equals(s.key())) out.add(s);
+        return List.copyOf(out);
+    }
+
+    public void setPreferencesMode(boolean preferencesOnly) {
+        this.preferencesMode = preferencesOnly;
+        if (w > 0 && h > 0) layout(Minecraft.getInstance().font, x, y, w, h);
+    }
 
     public void layout(Font font, int x, int y, int w, int h) {
         this.x = x; this.y = y; this.w = w; this.h = h;
-        int pad = 8, cy = y + pad + 30;
-        previewRect = null;
-        boolean room = h >= 230 && w >= 240;
-        if (room) { previewRect = new ClickGuiLayout.Rect(x + pad, cy, w - pad * 2, 56); cy += 62; }
+        int pad = 8;
+        int hdrH = 30;
+        int cy = y + pad + hdrH;
+        galleryRect = null;
+        showThemeGrid = !preferencesMode && h >= 210 && w >= 240;
+        if (showThemeGrid) {
+            int gh = h >= 285 ? 116 : 62;
+            galleryRect = new ClickGuiLayout.Rect(x + pad, cy, w - pad * 2, gh);
+            cy += gh + 6;
+        }
         int by = y + h - pad - 20;
         resetBtn = new ClickGuiLayout.Rect(x + pad, by, w - pad * 2, 20);
         settingsRect = new ClickGuiLayout.Rect(x + pad, cy, w - pad * 2, Math.max(0, by - 6 - cy));
-        settings.layout(settingsRect.x(), settingsRect.y(), settingsRect.w(), settingsRect.h(), settingsRect.w() < 230);
+        activePanel().layout(settingsRect.x(), settingsRect.y(), settingsRect.w(), settingsRect.h(), settingsRect.w() < 230);
     }
 
+    private SettingsPanel activePanel() { return showThemeGrid ? settingsNoTheme : settingsFull; }
+
+    public boolean isModalOpen() { return resetModal.isOpen(); }
     public boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
     public void render(GuiGraphics g, int mx, int my, MapleTheme t) {
         Font font = Minecraft.getInstance().font;
+        hoveredTipKey = null;
+        hoveredTipText = null;
+        themeCards.clear();
+
         MaplePanel.card(g, x, y, w, h, 8, t.cardSurface, t.border, 0);
         int pad = 8;
         Gfx.fillRound(g, x + 1, y + 1, w - 2, 30, 7, t.headerFill);
         MaplePanel.divider(g, x + 1, y + 31, w - 2, t);
         int accentInk = t.light ? t.accent : t.accentLight;
-        Glyphs.draw(g, dev.mapleclient.core.render.Icons.DROPLET, x + pad + 2, y + pad + 2, 14, accentInk);
-        MapleUi.text(g, font, "Appearance", x + pad + 24, y + pad, t.text, false);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customise theme, accent, opacity, and typography.", w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
-        if (previewRect != null) drawPreview(g, font, t);
-        settings.render(g, mx, my, t, true);
-        boolean hover = resetBtn.contains(mx, my);
+        Glyphs.draw(g, preferencesMode ? Icons.SETTINGS : Icons.DROPLET, x + pad + 2, y + pad + 2, 14, accentInk);
+        String title = preferencesMode ? "Preferences" : "Themes & Appearance";
+        String sub = preferencesMode
+            ? "Customise font, text contrast, menu opacity, and background blur."
+            : "Select a visual theme, accent color, animations, and typography.";
+        MapleUi.text(g, font, title, x + pad + 24, y + pad, t.text, false);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
+
+        if (showThemeGrid && galleryRect != null) {
+            drawThemeGallery(g, font, mx, my, t);
+        }
+        activePanel().render(g, mx, my, t, true);
+
+        boolean hover = !resetModal.isOpen() && resetBtn.contains(mx, my);
         Gfx.fillRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, hover ? t.cardHoverFill : t.subtleSurface);
         Gfx.strokeRound(g, resetBtn.x(), resetBtn.y(), resetBtn.w(), resetBtn.h(), 6, 0.5f, hover ? t.elevatedBorder : t.border);
         MapleUi.centered(g, font, "Reset appearance", resetBtn.x() + resetBtn.w() / 2, resetBtn.y() + (resetBtn.h() - MapleUi.LINE) / 2, t.text);
+        if (hover) {
+            hoveredTipKey = "appearance:reset";
+            hoveredTipText = "Put every appearance option back to the Maple defaults.";
+        }
     }
 
-    /** A miniature of what the settings change: a panel with a row, a switch, a button, an identity tag and a HUD widget. */
-    private void drawPreview(GuiGraphics g, Font font, MapleTheme t) {
-        var r = previewRect;
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0xFF3A5168);       // stands in for the game behind the menu
-        Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 8, t.overlay);
-        Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 8, 0.5f, t.border);
-        int px = r.x() + 6, py = r.y() + 6, pw = Math.min(182, r.w() * 58 / 100), ph = r.h() - 12;
-        Gfx.fillRound(g, px, py, pw, ph, 6, t.panel);
-        Gfx.strokeRound(g, px, py, pw, ph, 6, 0.5f, t.border);
-        Gfx.fillRound(g, px + 5, py + 5, pw - 10, 16, 5, t.cardFill);
-        MapleUi.smallText(g, font, "Fly speed", px + 10, py + 9, t.text, false);
-        MapleUi.toggle(g, px + pw - 31, py + 7, true, 1f, t);
-        Gfx.fillRound(g, px + 5, py + ph - 20, 52, 15, 5, t.accent);
-        MapleUi.centeredSmall(g, font, "Apply", px + 31, py + ph - 17, dev.mapleclient.core.render.Colors.onColor(t.accent));
-        Gfx.fillRound(g, px + 62, py + ph - 20, pw - 67, 15, 5, t.cardHover);
-        MapleUi.smallText(g, font, "Cancel", px + 68, py + ph - 17, t.muted, false);
-        int wx = px + pw + 10, maxW = r.right() - wx - 6;
-        if (maxW < 40) return;
-        // Compact FPS widget + live Maple Rank Leaf identity tag preview
-        String word = "FPS", num = " : 144";
-        int ww = Math.min(maxW, MapleUi.bodyWidth(font, word + num) + 14);
-        Gfx.fillRound(g, wx, r.y() + 7, ww, 18, 5, t.light ? t.popup : Gfx.withAlpha(0xFF000000, 0xB8));
-        Gfx.strokeRound(g, wx, r.y() + 7, ww, 18, 5, 0.5f, t.border);
-        MapleUi.text(g, font, word, wx + 7, r.y() + 11, t.light ? t.accent : t.accentLight, !t.light);
-        MapleUi.text(g, font, num, wx + 7 + MapleUi.bodyWidth(font, word), r.y() + 11, t.text, !t.light);
-
-        String ign = Minecraft.getInstance().getUser() != null ? Minecraft.getInstance().getUser().getName() : "Player";
-        var snap = dev.mapleclient.core.identity.MaplePlatformState.current();
-        boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
-        String fittedIgn = MapleUi.fitSmall(font, ign, Math.max(24, maxW - (verifiedLeaf ? 24 : 10)));
-        int idW = Math.min(maxW, (verifiedLeaf ? 19 : 7) + MapleUi.smallWidth(font, fittedIgn) + 8);
-        int iy = r.y() + 30;
-        Gfx.fillRound(g, wx, iy, idW, 16, 5, t.popup);
-        Gfx.strokeRound(g, wx, iy, idW, 16, 5, 0.5f, Gfx.withAlpha(t.accent, 0x60));
-        if (verifiedLeaf) {
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, dev.mapleclient.core.identity.MaplePlatformState.rankForLocal(), wx + 4, iy + 2, 12);
+    public void renderModal(GuiGraphics g, int screenW, int screenH, int mx, int my, MapleTheme t) {
+        if (resetModal.isOpen()) {
+            resetModal.render(g, Minecraft.getInstance().font, screenW, screenH, mx, my, t);
         }
-        MapleUi.smallText(g, font, fittedIgn, wx + (verifiedLeaf ? 19 : 7), iy + 4, t.text, false);
+    }
+
+    private void drawThemeGallery(GuiGraphics g, Font font, int mx, int my, MapleTheme t) {
+        MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
+        String currentTheme = ModSettings.get(cfg, Appearance.ID, ALL_SETTINGS, "theme");
+        int gap = 6;
+        int cols = galleryRect.h() >= 96 ? 4 : Appearance.THEMES.length;
+        int rows = (Appearance.THEMES.length + cols - 1) / cols;
+        int cardW = (galleryRect.w() - gap * (cols - 1)) / cols;
+        int cardH = (galleryRect.h() - gap * (rows - 1)) / rows;
+        int accentInk = t.light ? t.accent : t.accentLight;
+
+        for (int i = 0; i < Appearance.THEMES.length; i++) {
+            int col = i % cols;
+            int row = i / cols;
+            int cx = galleryRect.x() + col * (cardW + gap);
+            int cy = galleryRect.y() + row * (cardH + gap);
+            ClickGuiLayout.Rect card = new ClickGuiLayout.Rect(cx, cy, cardW, cardH);
+            themeCards.add(card);
+
+            String themeName = Appearance.THEMES[i];
+            boolean active = themeName.equalsIgnoreCase(currentTheme);
+            boolean hover = !resetModal.isOpen() && card.contains(mx, my);
+            int[] pv = Appearance.previewColors(i); // [bg, sidebar, accent, text]
+
+            Gfx.fillRound(g, cx, cy, cardW, cardH, 6, active ? t.cardSelected : (hover ? t.cardHoverFill : t.subtleSurface));
+            Gfx.strokeRound(g, cx, cy, cardW, cardH, 6, active ? 1.2f : 0.5f, active ? accentInk : (hover ? t.elevatedBorder : t.border));
+
+            int labelH = 12;
+            int mx0 = cx + 4, my0 = cy + 4, mw = cardW - 8, mh = Math.max(18, cardH - labelH - 6);
+            // Miniature OneConfig wireframe preview matching Screenshot 3
+            Gfx.fillRound(g, mx0, my0, mw, mh, 4, pv[0]);
+            int sideW = Math.max(12, mw * 24 / 100);
+            Gfx.fillRound(g, mx0, my0, sideW, mh, 4, pv[1]);
+            McCanvas.of(g).fill(mx0 + sideW - 2, my0, mx0 + sideW, my0 + mh, pv[1]);
+            // Mini sidebar lines
+            for (int l = 0; l < 4; l++) {
+                int ly = my0 + 5 + l * 5;
+                if (ly + 2 >= my0 + mh - 2) break;
+                Gfx.fillRound(g, mx0 + 3, ly, sideW - 6, 2, 1, l == 1 ? pv[2] : Gfx.withAlpha(pv[3], 0x55));
+            }
+            // Mini top header bar + 3x2 wireframe mod cards
+            int rx0 = mx0 + sideW + 3;
+            int rw = mw - sideW - 6;
+            Gfx.fillRound(g, rx0, my0 + 3, Math.max(8, rw / 2), 3, 1, Gfx.withAlpha(pv[3], 0x70));
+            int cg = 2;
+            int mcCols = 3;
+            int mcW = Math.max(4, (rw - cg * (mcCols - 1)) / mcCols);
+            int mcH = Math.max(5, (mh - 12) / 2);
+            for (int r = 0; r < 2; r++) {
+                for (int c = 0; c < mcCols; c++) {
+                    int bx = rx0 + c * (mcW + cg);
+                    int by = my0 + 9 + r * (mcH + cg);
+                    if (by + mcH > my0 + mh - 2) break;
+                    Gfx.fillRound(g, bx, by, mcW, mcH, 2, Gfx.withAlpha(pv[3], 0x1E));
+                    int barH = Math.max(2, mcH / 3);
+                    Gfx.fillRound(g, bx, by + mcH - barH, mcW, barH, 1.5f, (r == 0 || c != 1) ? pv[2] : Gfx.withAlpha(pv[3], 0x35));
+                }
+            }
+            if ("Glass".equals(themeName)) {
+                MapleUi.glassSheen(g, mx0, my0, mw, mh, 4, 0x26);
+            }
+            Gfx.strokeRound(g, mx0, my0, mw, mh, 4, 0.5f, Gfx.withAlpha(pv[3], 0x35));
+
+            MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, themeName, cardW - 6), cx + cardW / 2, cy + cardH - 10, active ? accentInk : t.text);
+            if (hover) {
+                hoveredTipKey = "theme:" + themeName;
+                hoveredTipText = "Switch client theme to " + themeName;
+            }
+        }
     }
 
     public String tooltip(double mx, double my) {
-        if (resetBtn != null && resetBtn.contains(mx, my)) return "Put every appearance option back to the Maple defaults.";
-        Setting s = settings.hovered(mx, my);
+        if (resetModal.isOpen()) return null;
+        if (hoveredTipText != null) return hoveredTipText;
+        Setting s = activePanel().hovered(mx, my);
         return s == null ? null : s.hint();
     }
 
+    public Object tooltipKey(double mx, double my) {
+        if (resetModal.isOpen()) return null;
+        if (hoveredTipKey != null) return hoveredTipKey;
+        Setting s = activePanel().hovered(mx, my);
+        return s == null ? null : ("app:" + s.key());
+    }
+
     public boolean mouseClicked(double mx, double my, int button) {
+        if (resetModal.isOpen()) return resetModal.mouseClicked(mx, my, button);
         if (!contains(mx, my)) return false;
-        if (resetBtn.contains(mx, my)) { settings.reset(); return true; }
-        if (settings.dropdownOpen() || settingsRect.contains(mx, my)) settings.mouseClicked(mx, my, button);
+        if (button == 0 && showThemeGrid && galleryRect != null && galleryRect.contains(mx, my)) {
+            for (int i = 0; i < themeCards.size() && i < Appearance.THEMES.length; i++) {
+                if (themeCards.get(i).contains(mx, my)) {
+                    Setting themeSetting = ModSettings.find(ALL_SETTINGS, "theme");
+                    MapleConfig cfg = MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath());
+                    ModSettings.set(cfg, Appearance.ID, themeSetting, Appearance.THEMES[i]);
+                    return true;
+                }
+            }
+        }
+        if (button == 0 && resetBtn.contains(mx, my)) {
+            resetModal.open(
+                "Reset Appearance",
+                "Restore theme, accent color, font, opacity, and blur options to Maple defaults?",
+                "Reset",
+                "Cancel",
+                Icons.DROPLET,
+                settingsFull::reset
+            );
+            return true;
+        }
+        if (activePanel().dropdownOpen() || settingsRect.contains(mx, my)) activePanel().mouseClicked(mx, my, button);
         return true;
     }
 
-    public boolean mouseDragged(double mx) { return settings.mouseDragged(mx); }
-    public void mouseReleased() { settings.mouseReleased(); }
-    public boolean mouseScrolled(double mx, double my, double v) { return settings.mouseScrolled(mx, my, v); }
-    public boolean keyPressed(int key) { return settings.keyPressed(key); }
+    public boolean mouseDragged(double mx) { return !resetModal.isOpen() && activePanel().mouseDragged(mx); }
+    public void mouseReleased() { activePanel().mouseReleased(); }
+    public boolean mouseScrolled(double mx, double my, double v) { return !resetModal.isOpen() && activePanel().mouseScrolled(mx, my, v); }
+    public boolean keyPressed(int key) {
+        if (resetModal.isOpen()) return resetModal.keyPressed(key);
+        return activePanel().keyPressed(key);
+    }
 }

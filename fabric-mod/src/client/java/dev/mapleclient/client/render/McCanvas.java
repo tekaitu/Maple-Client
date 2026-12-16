@@ -75,6 +75,7 @@ public final class McCanvas implements Canvas {
             case BODY -> g.drawString(font, MapleUi.body(text), x, y + MapleUi.NUDGE, argb, shadow);
             case SMALL -> g.drawString(font, MapleUi.small(text), x, y + MapleUi.NUDGE, argb, shadow);
             case HEADING -> g.drawString(font, MapleUi.heading(text), x, y, argb, false);
+            case HUD -> g.drawString(font, text, x, y, argb, shadow);
         }
     }
 

@@ -47,8 +47,8 @@ public final class CosmeticsMod extends HudMod {
     }
 
     @Override protected int baseWidth(ModContext m) {
-        int w = m.text().width("Cosmetics", TextStyle.BODY);
-        for (String s : rows(m.config())) w = Math.max(w, m.text().width(s, TextStyle.BODY));
+        int w = m.text().width("Cosmetics", TextStyle.HUD);
+        for (String s : rows(m.config())) w = Math.max(w, m.text().width(s, TextStyle.HUD));
         return Math.max(MIN_WIDTH, w + PAD * 2);
     }
 
@@ -63,9 +63,9 @@ public final class CosmeticsMod extends HudMod {
         surface(canvas, x, y, baseWidth(m), baseHeight(m), 6, c, t);
         boolean shadow = shadowOn(c);
         int cy = y + PAD;
-        if (on(c, "title")) { canvas.text("Cosmetics", TextStyle.BODY, x + PAD, cy, t.accent, shadow); cy += ROW + 3; }
+        if (on(c, "title")) { canvas.text("Cosmetics", TextStyle.HUD, x + PAD, cy, t.accent, shadow); cy += ROW + 3; }
         List<String> rows = rows(c);
-        if (rows.isEmpty()) { canvas.text("Nothing equipped", TextStyle.SMALL, x + PAD, cy + 1, 0xFF8C8C8C, shadow); return; }
-        for (String s : rows) { canvas.text(s, TextStyle.BODY, x + PAD, cy, textColor(c), shadow); cy += ROW; }
+        if (rows.isEmpty()) { canvas.text("Nothing equipped", TextStyle.HUD, x + PAD, cy + 1, 0xFF8C8C8C, shadow); return; }
+        for (String s : rows) { canvas.text(s, TextStyle.HUD, x + PAD, cy, textColor(c), shadow); cy += ROW; }
     }
 }

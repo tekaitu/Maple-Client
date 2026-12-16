@@ -24,7 +24,7 @@ public final class FpsMod extends HudMod {
     private static final List<Setting> OWN = java.util.Collections.unmodifiableList(java.util.Arrays.asList(FormatTemplate.setting(FormatTemplate.MAPLE), LABEL_COLOR, HudColors.setting("Number colour", "Colour of the number and the rest of the text.").group("Text")));
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
-    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "FPS", ""), "000"), TextStyle.BODY) + 10; }
+    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "FPS", ""), "000"), TextStyle.HUD) + 10; }
     @Override protected int baseHeight(ModContext m) { return 16; }
     @Override public int defaultX() { return 8; }
     @Override public int defaultY(int screenHeight) { return 8; }

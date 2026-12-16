@@ -1,4 +1,4 @@
 package dev.mapleclient.core.text;
 
-/** The three Maple type styles. The adapter maps each to a real font (Inter regular, small and display). */
-public enum TextStyle { BODY, SMALL, HEADING }
+/** Maple type styles. The adapter maps BODY/SMALL/HEADING to the active UI font, and HUD always to Minecraft's native pixel font. */
+public enum TextStyle { BODY, SMALL, HEADING, HUD }

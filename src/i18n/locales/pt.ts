@@ -349,7 +349,7 @@ export const pt: TranslationCatalog = {
     findTitle: "Encontrar jogadores",
     findPlaceholder: "Buscar usuário do Minecraft…",
     findAction: "Buscar",
-    quickAddPlaceholder: "Adicionar por usuário exato ou UUID…",
+    quickAddPlaceholder: "Adicionar por usuário exato…",
     quickAddAction: "Adicionar amigo",
     requestsIncomingTitle: "Pedidos recebidos",
     requestsOutgoingTitle: "Pedidos enviados",

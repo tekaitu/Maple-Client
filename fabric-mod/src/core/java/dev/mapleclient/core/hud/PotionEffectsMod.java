@@ -59,7 +59,7 @@ public final class PotionEffectsMod extends HudMod {
     @Override protected int baseWidth(ModContext m) {
         boolean compact = "Compact".equals(opt(m.config(), "style"));
         int w = 70;
-        for (EffectInfo e : shown(m)) w = Math.max(w, m.text().width(row(e, compact), TextStyle.BODY) + TEXT_X + 6);
+        for (EffectInfo e : shown(m)) w = Math.max(w, m.text().width(row(e, compact), TextStyle.HUD) + TEXT_X + 6);
         return w;
     }
     @Override protected int baseHeight(ModContext m) { return Math.max(1, shown(m).size()) * ROW + 4; }
@@ -75,7 +75,7 @@ public final class PotionEffectsMod extends HudMod {
             if (!e.beneficial()) color = BAD;
             else if (warn && !e.infinite() && e.ticksLeft() < 200) color = WARN;
             canvas.effectIcon(e.sprite(), x + 4, line + (ROW - ICON) / 2, ICON);
-            canvas.text(row(e, compact), TextStyle.BODY, x + TEXT_X, line + 3, color, shadowOn(c));
+            canvas.text(row(e, compact), TextStyle.HUD, x + TEXT_X, line + 3, color, shadowOn(c));
             line += ROW;
         }
     }

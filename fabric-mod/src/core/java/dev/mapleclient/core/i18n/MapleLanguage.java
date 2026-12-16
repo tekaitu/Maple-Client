@@ -150,9 +150,12 @@ public final class MapleLanguage {
         m.put("social.tab.privacy", "Priv");
         m.put("social.status.online", "Online");
         m.put("social.status.away", "Away");
+        m.put("social.status.idle", "Idle");
+        m.put("social.status.dnd", "Do Not Disturb");
         m.put("social.status.offline", "Offline");
-        m.put("social.status.onlineDetail", "Online \u00b7 click to set Away");
-        m.put("social.status.awayDetail", "Away \u00b7 click to set Online");
+        m.put("social.status.inMenu", "In Menu");
+        m.put("social.status.onlineDetail", "Online \u00b7 click to change status");
+        m.put("social.status.awayDetail", "Away \u00b7 click to change status");
         m.put("social.searchPlayersPlaceholder", "Find Maple player (2+ chars)");
         m.put("social.filterListPlaceholder", "Filter friends or chats...");
         m.put("social.findBtn", "Find");
@@ -187,6 +190,12 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Sign in via Maple Launcher for alerts");
         m.put("social.notifications.allCaughtUp", "All caught up");
         m.put("social.notifications.nonePending", "No pending friend requests or unread DMs");
+        m.put("menu.nav.keybinds", "Keybinds");
+        m.put("menu.nav.themes", "Themes");
+        m.put("menu.reset.title", "Confirm Reset");
+        m.put("menu.reset.body", "Restore default settings? Your other customization choices will stay untouched.");
+        m.put("menu.reset.confirm", "Reset");
+        m.put("menu.reset.cancel", "Cancel");
         return Collections.unmodifiableMap(m);
     }
 
@@ -224,9 +233,12 @@ public final class MapleLanguage {
         m.put("social.tab.privacy", "Priv");
         m.put("social.status.online", "En l\u00ednea");
         m.put("social.status.away", "Ausente");
+        m.put("social.status.idle", "Inactivo");
+        m.put("social.status.dnd", "No molestar");
         m.put("social.status.offline", "Desconectado");
-        m.put("social.status.onlineDetail", "En l\u00ednea \u00b7 clic para Ausente");
-        m.put("social.status.awayDetail", "Ausente \u00b7 clic para En l\u00ednea");
+        m.put("social.status.inMenu", "En el men\u00fa");
+        m.put("social.status.onlineDetail", "En l\u00ednea \u00b7 clic para cambiar estado");
+        m.put("social.status.awayDetail", "Ausente \u00b7 clic para cambiar estado");
         m.put("social.searchPlayersPlaceholder", "Buscar jugador Maple (2+ car.)");
         m.put("social.filterListPlaceholder", "Filtrar amigos o chats...");
         m.put("social.findBtn", "Buscar");
@@ -261,6 +273,12 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Inicia sesi\u00f3n en Maple Launcher para ver alertas");
         m.put("social.notifications.allCaughtUp", "Todo al d\u00eda");
         m.put("social.notifications.nonePending", "Sin solicitudes pendientes ni MD sin leer");
+        m.put("menu.nav.keybinds", "Atajos");
+        m.put("menu.nav.themes", "Temas");
+        m.put("menu.reset.title", "Confirmar restablecimiento");
+        m.put("menu.reset.body", "\u00bfRestaurar la configuraci\u00f3n predeterminada? tus dem\u00e1s ajustes seguir\u00e1n intactos.");
+        m.put("menu.reset.confirm", "Restablecer");
+        m.put("menu.reset.cancel", "Cancelar");
         return Collections.unmodifiableMap(m);
     }
 
@@ -298,9 +316,12 @@ public final class MapleLanguage {
         m.put("social.tab.privacy", "\u062e\u0635\u0648\u0635\u064a\u0629");
         m.put("social.status.online", "\u0645\u062a\u0635\u0644");
         m.put("social.status.away", "\u0628\u0639\u064a\u062f");
+        m.put("social.status.idle", "\u062e\u0627\u0645\u0644");
+        m.put("social.status.dnd", "\u0639\u062f\u0645 \u0627\u0644\u0625\u0632\u0639\u0627\u062c");
         m.put("social.status.offline", "\u063a\u064a\u0631 \u0645\u062a\u0635\u0644");
-        m.put("social.status.onlineDetail", "\u0645\u062a\u0635\u0644 \u00b7 \u0627\u0646\u0642\u0631 \u0644\u0644\u062a\u062d\u0648\u064a\u0644 \u0625\u0644\u0649 \u0628\u0639\u064a\u062f");
-        m.put("social.status.awayDetail", "\u0628\u0639\u064a\u062f \u00b7 \u0627\u0646\u0642\u0631 \u0644\u0644\u062a\u062d\u0648\u064a\u0644 \u0625\u0644\u0649 \u0645\u062a\u0635\u0644");
+        m.put("social.status.inMenu", "\u0641\u064a \u0627\u0644\u0642\u0627\u0626\u0645\u0629");
+        m.put("social.status.onlineDetail", "\u0645\u062a\u0635\u0644 \u00b7 \u0627\u0646\u0642\u0631 \u0644\u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u062d\u0627\u0644\u0629");
+        m.put("social.status.awayDetail", "\u0628\u0639\u064a\u062f \u00b7 \u0627\u0646\u0642\u0631 \u0644\u062a\u063a\u064a\u064a\u0631 \u0627\u0644\u062d\u0627\u0644\u0629");
         m.put("social.searchPlayersPlaceholder", "\u0627\u0628\u062d\u062b \u0639\u0646 \u0644\u0627\u0639\u0628 Maple (+\u0662 \u0623\u062d\u0631\u0641)");
         m.put("social.filterListPlaceholder", "\u062a\u0635\u0641\u064a\u0629 \u0627\u0644\u0623\u0635\u062f\u0642\u0627\u0621 \u0623\u0648 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a...");
         m.put("social.findBtn", "\u0628\u062d\u062b");
@@ -335,6 +356,12 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "\u0633\u062c\u0651\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0639\u0628\u0631 Maple Launcher \u0644\u0644\u062a\u0646\u0628\u064a\u0647\u0627\u062a");
         m.put("social.notifications.allCaughtUp", "\u0644\u0627 \u062a\u0648\u062c\u062f \u062a\u0646\u0628\u064a\u0647\u0627\u062a \u062c\u062f\u064a\u062f\u0629");
         m.put("social.notifications.nonePending", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0637\u0644\u0628\u0627\u062a \u0635\u062f\u0627\u0642\u0629 \u0623\u0648 \u0631\u0633\u0627\u0626\u0644 \u063a\u064a\u0631 \u0645\u0642\u0631\u0648\u0621\u0629");
+        m.put("menu.nav.keybinds", "\u0627\u062e\u062a\u0635\u0627\u0631\u0627\u062a");
+        m.put("menu.nav.themes", "\u0627\u0644\u0633\u0645\u0627\u062a");
+        m.put("menu.reset.title", "\u062a\u0623\u0643\u064a\u062f \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637");
+        m.put("menu.reset.body", "\u0647\u0644 \u062a\u0631\u064a\u062f \u0627\u0633\u062a\u0639\u0627\u062f\u0629 \u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0627\u0641\u062a\u0631\u0627\u0636\u064a\u0629\u061f");
+        m.put("menu.reset.confirm", "\u0625\u0639\u0627\u062f\u0629 \u0636\u0628\u0637");
+        m.put("menu.reset.cancel", "\u0625\u0644\u063a\u0627\u0621");
         return Collections.unmodifiableMap(m);
     }
 
@@ -372,9 +399,12 @@ public final class MapleLanguage {
         m.put("social.tab.privacy", "Priv");
         m.put("social.status.online", "Online");
         m.put("social.status.away", "Ausente");
+        m.put("social.status.idle", "Ocioso");
+        m.put("social.status.dnd", "N\u00e3o perturbe");
         m.put("social.status.offline", "Offline");
-        m.put("social.status.onlineDetail", "Online \u00b7 clique para Ausente");
-        m.put("social.status.awayDetail", "Ausente \u00b7 clique para Online");
+        m.put("social.status.inMenu", "No menu");
+        m.put("social.status.onlineDetail", "Online \u00b7 clique para alterar status");
+        m.put("social.status.awayDetail", "Ausente \u00b7 clique para alterar status");
         m.put("social.searchPlayersPlaceholder", "Buscar jogador Maple (2+ car.)");
         m.put("social.filterListPlaceholder", "Filtrar amigos ou chats...");
         m.put("social.findBtn", "Buscar");
@@ -409,6 +439,12 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Entre pelo Maple Launcher para ver alertas");
         m.put("social.notifications.allCaughtUp", "Tudo em dia");
         m.put("social.notifications.nonePending", "Sem pedidos pendentes ou MDs n\u00e3o lidas");
+        m.put("menu.nav.keybinds", "Teclas");
+        m.put("menu.nav.themes", "Temas");
+        m.put("menu.reset.title", "Confirmar redefini\u00e7\u00e3o");
+        m.put("menu.reset.body", "Restaurar as configura\u00e7\u00f5es padr\u00e3o? Suas outras op\u00e7\u00f5es permanecer\u00e3o intactas.");
+        m.put("menu.reset.confirm", "Redefinir");
+        m.put("menu.reset.cancel", "Cancelar");
         return Collections.unmodifiableMap(m);
     }
 
@@ -446,9 +482,12 @@ public final class MapleLanguage {
         m.put("social.tab.privacy", "Conf.");
         m.put("social.status.online", "En ligne");
         m.put("social.status.away", "Absent");
+        m.put("social.status.idle", "Inactif");
+        m.put("social.status.dnd", "Ne pas d\u00e9ranger");
         m.put("social.status.offline", "Hors ligne");
-        m.put("social.status.onlineDetail", "En ligne \u00b7 cliquer pour Absent");
-        m.put("social.status.awayDetail", "Absent \u00b7 cliquer pour En ligne");
+        m.put("social.status.inMenu", "Dans le menu");
+        m.put("social.status.onlineDetail", "En ligne \u00b7 cliquer pour changer");
+        m.put("social.status.awayDetail", "Absent \u00b7 cliquer pour changer");
         m.put("social.searchPlayersPlaceholder", "Trouver un joueur Maple (2+ car.)");
         m.put("social.filterListPlaceholder", "Filtrer amis ou discussions...");
         m.put("social.findBtn", "Chercher");
@@ -483,6 +522,12 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Connectez-vous via Maple Launcher pour les alertes");
         m.put("social.notifications.allCaughtUp", "Tout est \u00e0 jour");
         m.put("social.notifications.nonePending", "Aucune demande en attente ni MP non lu");
+        m.put("menu.nav.keybinds", "Raccourcis");
+        m.put("menu.nav.themes", "Th\u00e8mes");
+        m.put("menu.reset.title", "Confirmer la r\u00e9initialisation");
+        m.put("menu.reset.body", "R\u00e9tablir les param\u00e8tres par d\u00e9faut ? Vos autres r\u00e9glages resteront intacts.");
+        m.put("menu.reset.confirm", "R\u00e9initialiser");
+        m.put("menu.reset.cancel", "Annuler");
         return Collections.unmodifiableMap(m);
     }
 }

@@ -119,8 +119,8 @@ public abstract class HudMod implements MapleMod, HudElement {
 
     private static int seg(Canvas canvas, ModContext m, String s, int x, int y, int color, boolean shadow) {
         if (s.isEmpty()) return x;
-        canvas.text(s, TextStyle.BODY, x, y, color, shadow);
-        return x + m.text().width(s, TextStyle.BODY);
+        canvas.text(s, TextStyle.HUD, x, y, color, shadow);
+        return x + m.text().width(s, TextStyle.HUD);
     }
 
     protected final int textColor(MapleConfig c) { return has("color") ? HudColors.argb(opt(c, "color")) : 0xFFFFFFFF; }

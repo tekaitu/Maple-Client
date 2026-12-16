@@ -206,7 +206,7 @@ public final class MapleSocialClient {
 
     private static volatile boolean signedIn = false;
     private static volatile String selfUuidNormalized = "";
-    private static volatile String selfStatus = "online"; // "online" | "away"
+    private static volatile String selfStatus = "online"; // "online" | "away" | "idle" | "dnd" | "offline"
     private static volatile String currentServerAddress = null;
     private static volatile String activeChatConversationId = null;
     private static volatile boolean socialScreenVisible = false;
@@ -314,6 +314,18 @@ public final class MapleSocialClient {
             if (!hex) return "";
         }
         return compact;
+    }
+
+    public static String normalizeStatus(String raw) {
+        if (raw == null) return "online";
+        String lower = raw.trim().toLowerCase(Locale.ROOT);
+        return switch (lower) {
+            case "away" -> "away";
+            case "idle" -> "idle";
+            case "dnd", "do_not_disturb" -> "dnd";
+            case "offline" -> "offline";
+            default -> "online";
+        };
     }
 
     public static String sanitizeAndValidateDmBody(String raw) {
@@ -483,18 +495,26 @@ public final class MapleSocialClient {
                 String detail = "";
                 if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) {
                     pres = FriendEntry.Presence.OFFLINE;
-                } else if ("away".equalsIgnoreCase(p.status())) {
-                    pres = FriendEntry.Presence.AWAY;
-                    detail = p.serverAddress() != null && !p.serverAddress().isBlank()
-                        ? p.serverAddress()
-                        : ("launcher".equalsIgnoreCase(p.clientSurface()) ? "Launcher (Away)" : "Away");
                 } else {
-                    if (p.serverAddress() != null && !p.serverAddress().isBlank()) {
+                    String normStatus = normalizeStatus(p.status());
+                    boolean hasSrv = p.serverAddress() != null && !p.serverAddress().isBlank();
+                    if ("away".equals(normStatus)) {
+                        pres = FriendEntry.Presence.AWAY;
+                        detail = hasSrv
+                            ? p.serverAddress()
+                            : ("launcher".equalsIgnoreCase(p.clientSurface()) ? "Launcher (Away)" : "Away");
+                    } else if ("idle".equals(normStatus)) {
+                        pres = FriendEntry.Presence.IDLE;
+                        detail = hasSrv ? p.serverAddress() : "Idle";
+                    } else if ("dnd".equals(normStatus)) {
+                        pres = FriendEntry.Presence.DND;
+                        detail = hasSrv ? p.serverAddress() : "Do Not Disturb";
+                    } else if (hasSrv) {
                         pres = FriendEntry.Presence.IN_GAME;
                         detail = p.serverAddress();
                     } else {
                         pres = FriendEntry.Presence.ONLINE;
-                        detail = "mod".equalsIgnoreCase(p.clientSurface()) ? "In Minecraft" : "Online";
+                        detail = "mod".equalsIgnoreCase(p.clientSurface()) ? "In Menu" : "Online";
                     }
                 }
                 entries.add(new FriendEntry(name, pres, detail));
@@ -585,8 +605,7 @@ public final class MapleSocialClient {
 
     static Result<Presence> sendHeartbeatOnceInternal(String requestedStatus) {
         lastHeartbeatSentMs = System.currentTimeMillis();
-        String status = "away".equalsIgnoreCase(requestedStatus) ? "away"
-            : ("offline".equalsIgnoreCase(requestedStatus) ? "offline" : "online");
+        String status = normalizeStatus(requestedStatus);
         JsonObject body = new JsonObject();
         body.addProperty("status", status);
         body.addProperty("clientSurface", "mod");
@@ -872,7 +891,7 @@ public final class MapleSocialClient {
     }
 
     public static CompletableFuture<Result<Presence>> setSelfStatusAsync(String status) {
-        String clean = "away".equalsIgnoreCase(status) ? "away" : "online";
+        String clean = normalizeStatus(status);
         selfStatus = clean;
         notifyChanged();
         return runAsync(() -> sendHeartbeatOnceInternal(clean));

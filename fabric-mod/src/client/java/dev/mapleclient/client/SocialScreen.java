@@ -20,6 +20,7 @@ import dev.mapleclient.client.ui.MapleBadgePill;
 import dev.mapleclient.client.ui.MapleButton;
 import dev.mapleclient.client.ui.MapleChrome;
 import dev.mapleclient.client.ui.MapleContextMenu;
+import dev.mapleclient.client.ui.MapleNavigationBar;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MaplePlayerRow;
 import dev.mapleclient.client.ui.MapleScreen;
@@ -110,11 +111,17 @@ public final class SocialScreen extends MapleScreen {
     private String loadingOlderKey = null;
     private boolean pendingRebuild = false;
     private final List<HitAction> hitActions = new ArrayList<>();
-    private String hoveredTooltip = null;
+    private boolean statusDropdownOpen = false;
+    private MenuLayout.Rect statusDropdownRect = null;
     private final Runnable changeListener = () -> pendingRebuild = true;
 
     public SocialScreen(Screen parent) {
         super(Component.literal("Maple Social"), parent);
+    }
+
+    public SocialScreen withChatsTab() {
+        this.activeSubTab = SubTab.CHATS;
+        return this;
     }
 
     public SocialScreen withConversation(String conversationId) {
@@ -405,7 +412,6 @@ public final class SocialScreen extends MapleScreen {
     @Override
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         hitActions.clear();
-        hoveredTooltip = null;
         if (filterBox != null) { filterBox.setTextColor(t.text); filterBox.setTextColorUneditable(t.muted); }
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
         if (reportReasonBox != null) { reportReasonBox.setTextColor(t.text); reportReasonBox.setTextColorUneditable(t.muted); }
@@ -430,12 +436,13 @@ public final class SocialScreen extends MapleScreen {
 
     @Override
     protected void drawOverlay(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
+        if (statusDropdownOpen) {
+            drawStatusDropdown(g, mx, my, t);
+        } else {
+            statusDropdownRect = null;
+        }
         if (contextMenu.isOpen()) {
             contextMenu.render(g, font, mx, my, t);
-        }
-        boolean notifOpen = chrome() != null && chrome().isNotificationsOpen();
-        if (hoveredTooltip != null && !contextMenu.isOpen() && !notifOpen) {
-            MapleTooltip.draw(g, font, hoveredTooltip, mx, my, width, height, t);
         }
     }
 
@@ -466,7 +473,13 @@ public final class SocialScreen extends MapleScreen {
             int cardX = cx - cardW / 2;
             for (FriendEntry f : external) {
                 if (ey + 30 > r.bottom() - 10) break;
-                int dot = switch (f.presence()) { case ONLINE, IN_GAME -> t.statusOnline; case AWAY -> t.statusAway; case OFFLINE -> t.statusOffline; };
+                int dot = switch (f.presence()) {
+                    case ONLINE, IN_GAME -> t.statusOnline;
+                    case AWAY -> t.statusAway;
+                    case IDLE -> t.statusIdle;
+                    case DND -> t.statusDnd;
+                    case OFFLINE -> t.statusOffline;
+                };
                 MaplePlayerRow.draw(g, font, cardX, ey, cardW, 28, null, f.name(), dot, false, MapleRank.REGULAR, null, f.detail(), 0, false, false, 6, t);
                 ey += 32;
             }
@@ -481,8 +494,8 @@ public final class SocialScreen extends MapleScreen {
         // 1. Self identity card
         MenuLayout.Rect sc = layout.selfCard;
         MaplePanel.card(g, sc.x(), sc.y(), sc.w(), sc.h(), 8, t.cardFill, t.elevatedBorder, accentInk);
-        boolean isAway = "away".equalsIgnoreCase(MapleSocialClient.selfStatus());
-        int selfDot = isAway ? t.statusAway : t.statusOnline;
+        String curStatus = MapleSocialClient.normalizeStatus(MapleSocialClient.selfStatus());
+        int selfDot = MapleNavigationBar.statusColor(curStatus, t);
         String selfName = minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
         PlayerSkin skin = localSkin != null ? localSkin.get() : null;
         MapleAvatar.drawWithStatus(g, skin, selfName, sc.x() + 7, sc.y() + 5, 20, selfDot, t);
@@ -493,31 +506,30 @@ public final class SocialScreen extends MapleScreen {
             MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), nameX, sc.y() + 5, 11);
             nameX += 14;
         }
+        int statusW = 54;
         int ctrlRight = refreshRect != null ? refreshRect.x() : sc.right();
-        int rightCtrlLeft = ctrlRight - 58;
-        MapleUi.text(g, font, MapleUi.fitBody(font, selfName, Math.max(24, rightCtrlLeft - nameX)), nameX, sc.y() + 5, t.text, false);
-        MapleUi.smallText(g, font, MapleLanguage.tr(isAway ? "social.status.awayDetail" : "social.status.onlineDetail"),
-            sc.x() + 33, sc.y() + 17, isAway ? t.statusAway : t.statusOnline, false);
-
-        // Status pill
-        int statusW = 48;
         int statusX = ctrlRight - statusW - 4;
         int statusY = sc.y() + 6;
-        boolean statusHover = mx >= statusX && mx < statusX + statusW && my >= statusY && my < statusY + 18;
-        Gfx.fillRound(g, statusX, statusY, statusW, 18, 5, statusHover ? t.cardHover : t.surface);
-        Gfx.strokeRound(g, statusX, statusY, statusW, 18, 5, 0.5f, statusHover ? accentInk : t.border);
+        MapleUi.text(g, font, MapleUi.fitBody(font, selfName, Math.max(24, statusX - nameX - 4)), nameX, sc.y() + 5, t.text, false);
+        String subLabel = MapleUi.fitSmall(font, statusLabel(curStatus), Math.max(24, statusX - (sc.x() + 33) - 4));
+        MapleUi.smallText(g, font, subLabel, sc.x() + 33, sc.y() + 17, selfDot, false);
+
+        // Status pill (opens 5-status picker)
+        boolean statusHover = !contextMenu.isOpen() && mx >= statusX && mx < statusX + statusW && my >= statusY && my < statusY + 18;
+        Gfx.fillRound(g, statusX, statusY, statusW, 18, 5, (statusHover || statusDropdownOpen) ? t.cardHover : t.surface);
+        Gfx.strokeRound(g, statusX, statusY, statusW, 18, 5, 0.5f, (statusHover || statusDropdownOpen) ? accentInk : t.border);
         Gfx.fillRound(g, statusX + 5, statusY + 6, 5, 5, 2.5f, selfDot);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, MapleLanguage.tr(isAway ? "social.status.away" : "social.status.online"), statusW - 16), statusX + 13, statusY + 5, t.text, false);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, statusShortLabel(curStatus), statusW - 15), statusX + 13, statusY + 5, t.text, false);
         hitActions.add(new HitAction(statusX, statusY, statusW, 18,
-            () -> MapleSocialClient.setSelfStatusAsync(isAway ? "online" : "away"), null));
+            () -> statusDropdownOpen = !statusDropdownOpen, null));
 
         // Refresh button inside self card (notifications live in unified MapleChrome header)
         if (refreshRect != null) {
-            boolean refHover = refreshRect.contains(mx, my);
+            boolean refHover = !contextMenu.isOpen() && !statusDropdownOpen && refreshRect.contains(mx, my);
             Gfx.fillRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, refHover ? t.cardHover : t.surface);
             Gfx.strokeRound(g, refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(), 5, 0.5f, refHover ? accentInk : t.border);
             Glyphs.draw(g, Icons.REFRESH, refreshRect.x() + 4, refreshRect.y() + 4, 10, refHover ? accentInk : t.muted);
-            if (refHover) hoveredTooltip = MapleLanguage.tr("social.syncTooltip");
+            if (refHover) MapleTooltip.track("social.sync", MapleLanguage.tr("social.syncTooltip"), mx, my);
             hitActions.add(new HitAction(refreshRect.x(), refreshRect.y(), refreshRect.w(), refreshRect.h(),
                 this::triggerRefresh, null));
         }
@@ -871,7 +883,7 @@ public final class SocialScreen extends MapleScreen {
     private void drawFindList(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
         if (searchResults.isEmpty()) {
             MapleUi.centeredSmall(g, font,
-                searching ? "Searching verified Maple players..." : "Search by Minecraft username or UUID",
+                searching ? "Searching Maple players..." : "Search by Minecraft username",
                 x + w / 2, y + 22, t.muted);
             return;
         }
@@ -1145,6 +1157,18 @@ public final class SocialScreen extends MapleScreen {
         if (contextMenu.isOpen()) {
             return contextMenu.mouseClicked(mx, my, event.button());
         }
+        if (statusDropdownOpen) {
+            if (event.button() == 0 && statusDropdownRect != null && statusDropdownRect.contains(mx, my)) {
+                String[] statuses = {"online", "away", "idle", "dnd", "offline"};
+                int rowH = 20;
+                int idx = ((int) my - (statusDropdownRect.y() + 4)) / rowH;
+                if (idx >= 0 && idx < statuses.length) {
+                    MapleSocialClient.setSelfStatusAsync(statuses[idx]);
+                }
+            }
+            statusDropdownOpen = false;
+            return true;
+        }
         if (event.button() == 1) {
             for (int i = hitActions.size() - 1; i >= 0; i--) {
                 HitAction h = hitActions.get(i);
@@ -1186,6 +1210,7 @@ public final class SocialScreen extends MapleScreen {
         int key = event.key();
         if (key == Keys.ESCAPE) {
             if (contextMenu.isOpen()) { contextMenu.close(); return true; }
+            if (statusDropdownOpen) { statusDropdownOpen = false; return true; }
             if (reportMode) { reportMode = false; rebuildWidgetsSafe(); return true; }
             if (chatBox != null && chatBox.isFocused()) { chatBox.setFocused(false); return true; }
             if (filterBox != null && filterBox.isFocused()) { filterBox.setFocused(false); return true; }
@@ -1547,22 +1572,82 @@ public final class SocialScreen extends MapleScreen {
         return max;
     }
 
+    private void drawStatusDropdown(GuiGraphics g, int mx, int my, MapleTheme t) {
+        if (layout == null) return;
+        MenuLayout.Rect sc = layout.selfCard;
+        String[] statuses = {"online", "away", "idle", "dnd", "offline"};
+        int w = 114;
+        int rowH = 20;
+        int h = statuses.length * rowH + 8;
+        int ctrlRight = refreshRect != null ? refreshRect.x() : sc.right();
+        int anchorX = ctrlRight - w - 4;
+        int anchorY = sc.y() + 26;
+        MenuLayout.Rect box = SocialLayout.clampedPopover(anchorX, anchorY, w, h, width, height);
+        statusDropdownRect = box;
+        MaplePanel.popup(g, box.x(), box.y(), box.w(), box.h(), 8, t);
+        String cur = MapleSocialClient.normalizeStatus(MapleSocialClient.selfStatus());
+        int ry = box.y() + 4;
+        for (String st : statuses) {
+            boolean selected = cur.equals(st);
+            boolean hovered = mx >= box.x() + 4 && mx < box.right() - 4 && my >= ry && my < ry + rowH;
+            if (selected || hovered) {
+                Gfx.fillRound(g, box.x() + 4, ry + 1, box.w() - 8, rowH - 2, 5, selected ? t.cardSelected : t.cardHover);
+            }
+            int col = MapleNavigationBar.statusColor(st, t);
+            Gfx.fillRound(g, box.x() + 10, ry + 7, 6, 6, 3f, col);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, statusLabel(st), box.w() - 26),
+                box.x() + 22, ry + 6, selected ? (t.light ? t.accent : t.accentLight) : t.text, false);
+            ry += rowH;
+        }
+    }
+
+    private static String statusLabel(String status) {
+        return switch (MapleSocialClient.normalizeStatus(status)) {
+            case "away" -> MapleLanguage.tr("social.status.away");
+            case "idle" -> MapleLanguage.tr("social.status.idle");
+            case "dnd" -> MapleLanguage.tr("social.status.dnd");
+            case "offline" -> MapleLanguage.tr("social.status.offline");
+            default -> MapleLanguage.tr("social.status.online");
+        };
+    }
+
+    private static String statusShortLabel(String status) {
+        return switch (MapleSocialClient.normalizeStatus(status)) {
+            case "away" -> MapleLanguage.tr("social.status.away");
+            case "idle" -> MapleLanguage.tr("social.status.idle");
+            case "dnd" -> "DND";
+            case "offline" -> MapleLanguage.tr("social.status.offline");
+            default -> MapleLanguage.tr("social.status.online");
+        };
+    }
+
     private static int presenceColor(Presence p, MapleTheme t) {
         if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return t.statusOffline;
-        if ("away".equalsIgnoreCase(p.status())) return t.statusAway;
+        String st = MapleSocialClient.normalizeStatus(p.status());
+        if ("away".equals(st)) return t.statusAway;
+        if ("idle".equals(st)) return t.statusIdle;
+        if ("dnd".equals(st)) return t.statusDnd;
         if (p.serverAddress() != null && !p.serverAddress().isBlank()) return t.statusPlaying;
         return t.statusOnline;
     }
 
     private static String formatPresenceDetail(Presence p) {
-        if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return "Offline";
-        if ("away".equalsIgnoreCase(p.status())) {
-            return p.serverAddress() != null && !p.serverAddress().isBlank() ? "Away · " + p.serverAddress() : "Away";
+        if (p == null || p.hidden() || "offline".equalsIgnoreCase(p.status())) return MapleLanguage.tr("social.status.offline");
+        String st = MapleSocialClient.normalizeStatus(p.status());
+        boolean hasSrv = p.serverAddress() != null && !p.serverAddress().isBlank();
+        if ("away".equals(st)) {
+            return hasSrv ? "Away \u00b7 " + p.serverAddress() : MapleLanguage.tr("social.status.away");
         }
-        if (p.serverAddress() != null && !p.serverAddress().isBlank()) return "Playing · " + p.serverAddress();
-        if ("mod".equalsIgnoreCase(p.clientSurface())) return "In Minecraft";
+        if ("idle".equals(st)) {
+            return hasSrv ? "Idle \u00b7 " + p.serverAddress() : MapleLanguage.tr("social.status.idle");
+        }
+        if ("dnd".equals(st)) {
+            return hasSrv ? "DND \u00b7 " + p.serverAddress() : MapleLanguage.tr("social.status.dnd");
+        }
+        if (hasSrv) return "Playing \u00b7 " + p.serverAddress();
+        if ("mod".equalsIgnoreCase(p.clientSurface())) return MapleLanguage.tr("social.status.inMenu");
         if ("launcher".equalsIgnoreCase(p.clientSurface())) return "In Launcher";
-        return "Online";
+        return MapleLanguage.tr("social.status.online");
     }
 
     private static String formatTimeShort(String iso) {

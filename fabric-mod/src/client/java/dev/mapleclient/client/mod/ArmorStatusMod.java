@@ -7,7 +7,8 @@ import dev.mapleclient.core.module.ModCategory;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.theme.MapleTheme;
-import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.core.text.TextStyle;
+import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.ui.Gfx;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -86,8 +87,9 @@ public final class ArmorStatusMod extends McHudMod {
         }
         g.renderItem(stack, x + 6, ry + 2);
         int tx = x + 28;
+        McCanvas canvas = McCanvas.of(g);
         if (!stack.isDamageableItem()) {
-            if (text(c)) MapleUi.smallText(g, mc.font, "—", tx, ry + 6, t.muted, sh);
+            if (text(c)) canvas.text("—", TextStyle.HUD, tx, ry + 6, t.muted, sh);
             return;
         }
         int max = stack.getMaxDamage(), left = max - stack.getDamageValue();
@@ -95,12 +97,12 @@ public final class ArmorStatusMod extends McHudMod {
         int color = on(c, "colorize") ? wear(fraction, t) : t.text;
         String display = opt(c, "display");
         if (display.equals("Both")) {
-            MapleUi.text(g, mc.font, Integer.toString(left), tx, ry + 3, color, sh);
-            MapleUi.smallText(g, mc.font, Math.round(fraction * 100) + "%", tx, ry + 12, t.muted, sh);
+            canvas.text(Integer.toString(left), TextStyle.HUD, tx, ry + 3, color, sh);
+            canvas.text(Math.round(fraction * 100) + "%", TextStyle.HUD, tx, ry + 12, t.muted, sh);
         } else if (display.equals("Number")) {
-            MapleUi.text(g, mc.font, Integer.toString(left), tx, ry + 5, color, sh);
+            canvas.text(Integer.toString(left), TextStyle.HUD, tx, ry + 5, color, sh);
         } else if (display.equals("Percentage")) {
-            MapleUi.text(g, mc.font, Math.round(fraction * 100) + "%", tx, ry + 5, color, sh);
+            canvas.text(Math.round(fraction * 100) + "%", TextStyle.HUD, tx, ry + 5, color, sh);
         }
         if (on(c, "bar")) bar(g, text(c) ? x + w - 26 : tx, ry + 8, 20, fraction, color, t);
     }
@@ -118,14 +120,17 @@ public final class ArmorStatusMod extends McHudMod {
         float fraction = max == 0 ? 1f : (float) left / max;
         int color = on(c, "colorize") ? wear(fraction, t) : t.text;
         int ty = cy + 18;
+        McCanvas canvas = McCanvas.of(g);
         String display = opt(c, "display");
         if (display.equals("Both")) {
-            MapleUi.centeredSmall(g, mc.font, Integer.toString(left), mid, ty, color);
-            MapleUi.centeredSmall(g, mc.font, Math.round(fraction * 100) + "%", mid, ty + 10, t.muted);
+            String leftText = Integer.toString(left);
+            String pctText = Math.round(fraction * 100) + "%";
+            canvas.text(leftText, TextStyle.HUD, mid - mc.font.width(leftText) / 2, ty, color, sh);
+            canvas.text(pctText, TextStyle.HUD, mid - mc.font.width(pctText) / 2, ty + 10, t.muted, sh);
             ty += 21;
         } else if (display.equals("Number") || display.equals("Percentage")) {
             String s = display.equals("Number") ? Integer.toString(left) : Math.round(fraction * 100) + "%";
-            MapleUi.centeredSmall(g, mc.font, s, mid, ty, color);
+            canvas.text(s, TextStyle.HUD, mid - mc.font.width(s) / 2, ty, color, sh);
             ty += 11;
         }
         if (on(c, "bar")) bar(g, mid - 12, ty + 1, 24, fraction, color, t);

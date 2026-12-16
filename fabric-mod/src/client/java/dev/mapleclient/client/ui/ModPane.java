@@ -36,10 +36,14 @@ public final class ModPane {
     private boolean twoCol;
     private int dividerX;
 
+    private final MapleModal.ConfirmDialog resetModal = new MapleModal.ConfirmDialog();
+
     public ModPane(MapleMod mod, Runnable editPosition, Runnable back) {
         this.mod = mod; this.editPosition = editPosition; this.back = back;
         this.settings = new SettingsPanel(mod);
     }
+
+    public boolean isModalOpen() { return resetModal.isOpen(); }
 
     public MapleMod mod() { return mod; }
     public boolean isListening() { return listening; }
@@ -177,7 +181,7 @@ public final class ModPane {
 
     /** Help text for whatever is under the pointer, or null. */
     public String tooltip(double mx, double my) {
-        if (!mod.available()) return null;
+        if (resetModal.isOpen() || !mod.available()) return null;
         if (keyBtn != null && keyBtn.contains(mx, my)) return "Click, then press the key that switches this module on or off in game. Backspace clears it.";
         if (enabledRow != null && enabledRow.contains(mx, my)) {
             return mod.isCoreProtected() ? "Core Maple identity module — required and always active." : "Turn this module on or off.";
@@ -188,9 +192,16 @@ public final class ModPane {
         return s == null ? null : s.hint();
     }
 
+    public void renderModal(GuiGraphics g, int screenW, int screenH, int mx, int my, MapleTheme t) {
+        if (resetModal.isOpen()) {
+            resetModal.render(g, Minecraft.getInstance().font, screenW, screenH, mx, my, t);
+        }
+    }
+
     // ---- input -------------------------------------------------------------------------------------------------------
 
     public boolean mouseClicked(double mx, double my, int button) {
+        if (resetModal.isOpen()) return resetModal.mouseClicked(mx, my, button);
         if (!contains(mx, my)) return false;
         focused = true;
         if (listening) { listening = false; return true; }
@@ -202,18 +213,29 @@ public final class ModPane {
             return true;
         }
         if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
-        if (resetBtn != null && resetBtn.contains(mx, my)) { settings.reset(); return true; }
+        if (resetBtn != null && resetBtn.contains(mx, my)) {
+            resetModal.open(
+                "Reset " + mod.name(),
+                "Restore all settings for " + mod.name() + " to their defaults?",
+                "Reset",
+                "Cancel",
+                Icons.SETTINGS,
+                settings::reset
+            );
+            return true;
+        }
         if (editBtn != null && editBtn.contains(mx, my)) { editPosition.run(); return true; }
         if (settings.dropdownOpen() || (settingsRect != null && settingsRect.contains(mx, my))) settings.mouseClicked(mx, my, button);
         return true;
     }
 
-    public boolean mouseDragged(double mx) { return settings.mouseDragged(mx); }
+    public boolean mouseDragged(double mx) { return !resetModal.isOpen() && settings.mouseDragged(mx); }
     public void mouseReleased() { settings.mouseReleased(); }
-    public boolean mouseScrolled(double mx, double my, double v) { return settings.mouseScrolled(mx, my, v); }
+    public boolean mouseScrolled(double mx, double my, double v) { return !resetModal.isOpen() && settings.mouseScrolled(mx, my, v); }
 
     /** Handles a key while the pane has focus or is waiting for a key to bind. Returns true if the key was used. */
     public boolean keyPressed(int key) {
+        if (resetModal.isOpen()) return resetModal.keyPressed(key);
         if (listening) {
             if (key == Keys.ESCAPE) listening = false;
             else {

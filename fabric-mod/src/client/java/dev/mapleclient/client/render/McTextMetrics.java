@@ -16,6 +16,7 @@ public final class McTextMetrics implements TextMetrics {
         switch (style) {
             case SMALL: return MapleUi.smallWidth(font, text);
             case HEADING: return MapleUi.headingWidth(font, text);
+            case HUD: return font.width(text);
             default: return MapleUi.bodyWidth(font, text);
         }
     }

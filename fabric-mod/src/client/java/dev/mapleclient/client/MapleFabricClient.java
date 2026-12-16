@@ -85,6 +85,12 @@ public final class MapleFabricClient implements ClientModInitializer {
             Component label = Component.literal("Maple  ·  Right Shift");
             Screens.getButtons(screen).add(MapleButton.of(x,y,buttonWidth,22,label,button -> client.setScreen(new MapleMenuScreen(screen))));
             dev.mapleclient.client.ui.TopNavBar.attach(screen, dev.mapleclient.client.ui.TopNavBar.Tab.MENU, null, Screens.getButtons(screen)::add);
+            ScreenEvents.beforeRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) ->
+                dev.mapleclient.client.ui.MapleTooltip.beginFrame(s));
+            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, tickDelta) ->
+                dev.mapleclient.client.ui.MapleTooltip.renderTracked(
+                    graphics, client.font, s.width, s.height,
+                    MapleTheme.current(MapleConfig.get(client.gameDirectory.toPath()))));
         });
 
         final int[] presenceTicks = {0};

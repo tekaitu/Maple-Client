@@ -88,19 +88,18 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             cfg.put("enabled.armor_status", "true");
         });
         context.waitTicks(5);
-        // Multiplayer states that need interaction: a selected personal row, the advertised partner row, a plain partner row.
+        // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
         context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
         context.waitTicks(20);
-        context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(10);
-        context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
-        context.getInput().pressKey(Keys.DOWN);
         context.getInput().pressKey(Keys.DOWN);
         context.waitTicks(10);
         context.takeScreenshot("multiplayer-selected-advertised-1280x720-gui2");
         context.getInput().pressKey(Keys.DOWN);
         context.waitTicks(10);
         context.takeScreenshot("multiplayer-selected-partner-1280x720-gui2");
+        context.getInput().pressKey(Keys.DOWN);
+        context.waitTicks(10);
+        context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
         // Non-default options, to prove the settings change what is drawn: armor as percentages, side by side, no background.
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
@@ -567,6 +566,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(3);
         context.takeScreenshot("hud-editor-customize-styled-1280x720-gui2");
         clickGui(context, onEditor(context, e -> e.customizeChipCentre(0)), 0);
+        context.waitTicks(3);
+        clickGui(context, onEditor(context, HudEditorScreen::confirmResetButtonCentre), 0);
         context.waitTicks(3);
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();

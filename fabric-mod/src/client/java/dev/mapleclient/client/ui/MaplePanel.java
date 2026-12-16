@@ -25,9 +25,9 @@ public final class MaplePanel {
 
     public static void translucentCard(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
         if (w <= 0 || h <= 0) return;
-        int fill = t.light
-            ? Gfx.withAlpha(t.panel, 0xCC)
-            : Gfx.withAlpha(t.panel | 0xFF000000, t.glass ? 0x62 : 0x90);
+        int fill = t.glass
+            ? (t.light ? Gfx.withAlpha(t.panel, 0xCC) : Gfx.withAlpha(t.panel | 0xFF000000, 0x62))
+            : (t.panel | 0xFF000000);
         Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x16000000 : 0x28000000);
         Gfx.fillRound(g, x, y, w, h, radius, fill);
         if (t.glass) MapleUi.glassSheen(g, x, y, w, h, radius, 0x12);

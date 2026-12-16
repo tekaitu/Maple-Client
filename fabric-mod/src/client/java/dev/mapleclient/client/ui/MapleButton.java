@@ -18,6 +18,7 @@ public final class MapleButton extends Button {
     private float hover, press, selectedBlend;
     private boolean selected;
     private boolean alertDot;
+    private String mapleTooltip;
     private final Anim.Clock clock = new Anim.Clock();
 
     private MapleButton(int x, int y, int w, int h, Component text, OnPress action, int iconKind, Style style) {
@@ -38,6 +39,7 @@ public final class MapleButton extends Button {
     public static MapleButton icon(int x, int y, int size, int iconKind, OnPress action) { return new MapleButton(x, y, size, size, Component.empty(), action, iconKind, Style.ICON); }
 
     public MapleButton withAlertDot(boolean showDot) { this.alertDot = showDot; return this; }
+    public MapleButton mapleTooltip(String tooltip) { this.mapleTooltip = tooltip; return this; }
 
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -93,6 +95,9 @@ public final class MapleButton extends Button {
         }
         if (alertDot) {
             Gfx.fillRound(g, x + w - 8, y + 3, 5, 5, 2.5f, 0xFFEF4444);
+        }
+        if (isHovered() && mapleTooltip != null && !mapleTooltip.isBlank()) {
+            MapleTooltip.track(this, mapleTooltip, mouseX, mouseY);
         }
     }
 }

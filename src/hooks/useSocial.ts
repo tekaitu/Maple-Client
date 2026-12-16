@@ -11,6 +11,7 @@ import type {
   SocialFriend,
   SocialFriendRequest,
   SocialPlayerCard,
+  SocialPresenceStatus,
   SocialPrivacySettings,
   SocialRelationship,
   SocialReport,
@@ -50,6 +51,7 @@ export interface UseSocialOptions {
 export interface SocialController {
   eligible: boolean;
   selfUuid: string | null;
+  selfStatus: SocialPresenceStatus;
   loading: boolean;
   error: string | null;
   friends: SocialFriend[];
@@ -68,6 +70,7 @@ export interface SocialController {
   attentionCount: number;
   busyAction: string | null;
   clearError: () => void;
+  setSelfStatus: (status: SocialPresenceStatus) => Promise<void>;
   refreshAll: () => Promise<void>;
   selectConversation: (conversationId: string | null) => Promise<void>;
   openConversationWith: (targetUuid: string) => Promise<DmConversation | null>;
@@ -131,6 +134,9 @@ export function useSocial({
   const [privacy, setPrivacy] = useState<SocialPrivacySettings | null>(null);
   const [limitMeta, setLimitMeta] = useState<FriendsLimitMeta | null>(null);
   const [lastErrorFriendLimit, setLastErrorFriendLimit] = useState(false);
+  const [selfStatus, setSelfStatusState] = useState<SocialPresenceStatus>("online");
+  const selfStatusRef = useRef<SocialPresenceStatus>("online");
+  selfStatusRef.current = selfStatus;
 
   const eventsCursorRef = useRef<string | null>(null);
   const activeConversationIdRef = useRef<string | null>(null);
@@ -467,6 +473,24 @@ export function useSocial({
     void refreshAll();
   }, [eligible, refreshAll, resetAll]);
 
+  const setSelfStatus = useCallback(
+    async (next: SocialPresenceStatus) => {
+      setSelfStatusState(next);
+      selfStatusRef.current = next;
+      if (!eligible) return;
+      try {
+        await api.mapleSocialPresenceHeartbeat({
+          status: next,
+          clientSurface: gameRunning ? "mod" : "launcher",
+          serverAddress: next === "offline" ? null : (gameRunning ? serverAddress : null),
+        });
+      } catch {
+        // Non-fatal; next heartbeat retries status update cleanly.
+      }
+    },
+    [eligible, gameRunning, serverAddress],
+  );
+
   // Presence heartbeat (45s + immediate surface/server transitions + visibility awareness).
   useEffect(() => {
     if (!eligible) return;
@@ -474,13 +498,14 @@ export function useSocial({
     const sendHeartbeat = () => {
       if (!alive) return;
       const hidden = typeof document !== "undefined" && document.hidden;
-      const status = hidden ? "away" : "online";
+      const preferred = selfStatusRef.current;
+      const status: SocialPresenceStatus = preferred === "online" && hidden ? "away" : preferred;
       const clientSurface = gameRunning ? "mod" : "launcher";
       void Promise.resolve(
         api.mapleSocialPresenceHeartbeat({
           status,
           clientSurface,
-          serverAddress: gameRunning ? serverAddress : null,
+          serverAddress: status === "offline" ? null : (gameRunning ? serverAddress : null),
         }),
       ).catch(() => {});
     };
@@ -808,6 +833,7 @@ export function useSocial({
   return {
     eligible,
     selfUuid,
+    selfStatus,
     loading,
     error,
     friends,
@@ -829,6 +855,7 @@ export function useSocial({
       setError(null);
       setLastErrorFriendLimit(false);
     },
+    setSelfStatus,
     refreshAll,
     selectConversation,
     openConversationWith,

@@ -62,7 +62,7 @@ public final class CoordinatesMod extends HudMod {
 
     @Override protected int baseWidth(ModContext m) {
         int w = 0;
-        for (String s : lines(m)) w = Math.max(w, m.text().width(s, TextStyle.BODY));
+        for (String s : lines(m)) w = Math.max(w, m.text().width(s, TextStyle.HUD));
         return w + 10;
     }
     @Override protected int baseHeight(ModContext m) { return lines(m).size() * 11 + 5; }
@@ -71,6 +71,6 @@ public final class CoordinatesMod extends HudMod {
         MapleConfig c = m.config();
         surface(canvas, x, y, baseWidth(m), baseHeight(m), 6, c, MapleTheme.current(c));
         int line = y + 3;
-        for (String s : lines(m)) { canvas.text(s, TextStyle.BODY, x + 5, line, textColor(c), shadowOn(c)); line += 11; }
+        for (String s : lines(m)) { canvas.text(s, TextStyle.HUD, x + 5, line, textColor(c), shadowOn(c)); line += 11; }
     }
 }

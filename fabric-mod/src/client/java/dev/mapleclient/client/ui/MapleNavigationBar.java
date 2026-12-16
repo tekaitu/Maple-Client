@@ -1,6 +1,7 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.theme.MapleTheme;
@@ -8,12 +9,25 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.PlayerSkin;
 
+import java.util.Locale;
+
 /**
  * Shared top-right Profile chip (Minecraft head avatar, Maple Role Leaf, username, presence dot)
  * matching Feather's right-cluster identity polish across the Main Menu and Social headers.
  */
 public final class MapleNavigationBar {
     private MapleNavigationBar() { }
+
+    public static int statusColor(String status, MapleTheme t) {
+        if (status == null) return t.statusOnline;
+        return switch (status.trim().toLowerCase(Locale.ROOT)) {
+            case "away" -> t.statusAway;
+            case "idle" -> t.statusIdle;
+            case "dnd", "do_not_disturb" -> t.statusDnd;
+            case "offline" -> t.statusOffline;
+            default -> t.statusOnline;
+        };
+    }
 
     public static void drawProfileChip(GuiGraphics g, Font font, MenuLayout.Rect rect, PlayerSkin skin, String username,
                                        boolean hovered, MapleTheme t) {
@@ -30,7 +44,7 @@ public final class MapleNavigationBar {
         int pad = Math.max(4, rect.h() / 5);
         int face = Math.max(10, rect.h() - 8);
         MaplePlatformState.Snapshot snap = MaplePlatformState.current();
-        int statusDot = snap.signedIn() ? t.statusOnline : 0;
+        int statusDot = snap.signedIn() ? statusColor(MapleSocialClient.selfStatus(), t) : 0;
         MapleAvatar.drawWithStatus(g, skin, username, rect.x() + pad - 1, rect.y() + (rect.h() - face) / 2, face, statusDot, t);
 
         int tx = rect.x() + pad - 1 + face + pad;

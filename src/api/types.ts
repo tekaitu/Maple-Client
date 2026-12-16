@@ -840,7 +840,7 @@ export interface InstallerOutcome {
   startMenuShortcut: boolean;
 }
 
-export type SocialPresenceStatus = "online" | "away" | "offline";
+export type SocialPresenceStatus = "online" | "away" | "idle" | "dnd" | "offline";
 export type SocialClientSurface = "launcher" | "mod" | "web";
 export type FriendRequestsPolicy = "everyone" | "friends_of_friends" | "nobody";
 export type PresencePolicy = "everyone" | "friends" | "nobody";

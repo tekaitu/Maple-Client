@@ -1,13 +1,18 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.client.mod.ModKeys;
+import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.ui.AppearancePage;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
+import dev.mapleclient.client.ui.KeybindsPage;
 import dev.mapleclient.client.ui.Look;
-import dev.mapleclient.client.ui.MapleBadgePill;
+import dev.mapleclient.client.ui.MapleAvatar;
 import dev.mapleclient.client.ui.MapleChrome;
+import dev.mapleclient.client.ui.MapleNavigationBar;
+import dev.mapleclient.client.ui.MapleNotificationIndicator;
+import dev.mapleclient.client.ui.MapleNotificationTray;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTooltip;
@@ -17,6 +22,7 @@ import dev.mapleclient.client.ui.ProfilesPage;
 import dev.mapleclient.client.ui.SettingsPanel;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.ClickGuiLayout;
 import dev.mapleclient.core.module.MapleMod;
@@ -31,43 +37,67 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
- * Redesigned Maple Mod Menu: unified single chrome header &amp; tab strip, spacious matte container,
- * horizontal category filter bar + search + favorites + quick utilities, and a responsive 1–4 column
- * Feather-style module card grid with clean vector icons, Gear settings buttons, and semantic Enabled/Disabled/Required pills.
+ * Unified OneConfig-inspired Maple Mod Menu:
+ * persistent opaque navigation sidebar (Mods, Profiles, Keybinds, Themes, Cosmetics, Preferences, Edit HUD,
+ * live player status footer + notification bell), top back/forward breadcrumb bar, category filters + search,
+ * 4-column mod showcase grid with solid status footer bars, and guarded Reset confirmation modals.
  */
 public final class MapleMenuScreen extends MapleScreen {
     private static final int CARD_GAP = 8;
+
+    private enum View { MODS, PROFILES, KEYBINDS, THEMES, PREFERENCES, MODULE }
+    private record NavEntry(View view, String moduleId) { }
 
     private record FilterPill(ModCategory category, String label, int x, int y, int w, int h) {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
+    private record SidebarAction(int id, String label, int icon, boolean active, ClickGuiLayout.Rect rect) {
+        boolean contains(double mx, double my) { return rect != null && rect.contains(mx, my); }
+    }
+
     private record Cell(MapleMod mod, int col, int y) { }
 
+    private static final int SB_EDIT_HUD = 0, SB_MODS = 1, SB_PROFILES = 2, SB_KEYBINDS = 3,
+        SB_THEMES = 4, SB_COSMETICS = 5, SB_PREFS = 6, SB_BELL = 7;
+
+    private View view = View.MODS;
+    private final List<NavEntry> history = new ArrayList<>();
+    private int historyIdx = -1;
+
     private ModCategory category; // null = All
-    private boolean favoritesOnly, profilesPage, appearancePage, dirty = true, cellsDirty = true, resizing;
+    private boolean favoritesOnly, dirty = true, cellsDirty = true, resizing;
     private String query = "";
     private EditBox search;
     private ClickGuiLayout layout;
     private MapleChrome chrome;
+    private MapleNotificationTray sidebarNotifications;
+    private Supplier<PlayerSkin> skinLookup;
+    private String playerName = "Player";
     private int prefW, prefH, contentH;
     private float scroll, scrollTarget;
     private final Anim.Clock clock = new Anim.Clock();
     private List<MapleMod> mods = List.of();
     private List<Cell> cells = List.of();
     private List<FilterPill> filterPills = List.of();
+    private final List<SidebarAction> sidebarActions = new ArrayList<>();
+    private ClickGuiLayout.Rect bellRect;
     private MapleMod selected;
     private ModPane pane;
     private final ProfilesPage profiles;
     private final AppearancePage appearance = new AppearancePage();
-    private String tooltip, pendingModule = "";
+    private final KeybindsPage keybindsPage = new KeybindsPage();
+    private String pendingModule = "";
+    private boolean pendingAppearance;
     private boolean profileMenu;
     private String toast = "";
     private long toastUntil;
@@ -77,31 +107,101 @@ public final class MapleMenuScreen extends MapleScreen {
     public MapleMenuScreen(Screen parent, boolean openProfiles) {
         super(Component.literal("Maple Mod Menu"), parent);
         MapleConfig cfg = config();
-        String view = cfg.getString("ui.menu.view", "ALL");
-        if (view.equals("FAVORITES")) favoritesOnly = true;
-        else for (ModCategory c : ModCategory.values()) if (c.name().equals(view)) category = c;
+        String viewCfg = cfg.getString("ui.menu.view", "ALL");
+        if (viewCfg.equals("FAVORITES")) favoritesOnly = true;
+        else for (ModCategory c : ModCategory.values()) if (c.name().equals(viewCfg)) category = c;
         prefW = cfg.getInt("ui.menu.w", 0);
         prefH = cfg.getInt("ui.menu.h", 0);
-        profiles = new ProfilesPage(Minecraft.getInstance());
-        profilesPage = openProfiles;
+        Minecraft mc = Minecraft.getInstance();
+        profiles = new ProfilesPage(mc);
+        playerName = mc.getUser() == null ? "Player" : mc.getUser().getName();
+        skinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        sidebarNotifications = new MapleNotificationTray(convId -> mc.setScreen(new SocialScreen(parent).withConversation(convId)));
+        if (openProfiles) {
+            this.view = View.PROFILES;
+            recordNav(View.PROFILES, "");
+        } else {
+            recordNav(View.MODS, "");
+        }
     }
 
     public MapleMenuScreen withProfileMenu() { profileMenu = true; return this; }
 
     private void toast(String text) { toast = text; toastUntil = Anim.now() + 3200; }
 
-    public MapleMenuScreen withModule(String id) { pendingModule = id; return this; }
+    public MapleMenuScreen withModule(String id) { pendingModule = id == null ? "" : id; return this; }
 
-    public MapleMenuScreen withAppearance() { appearancePage = true; profilesPage = false; return this; }
+    public MapleMenuScreen withAppearance() {
+        pendingAppearance = true;
+        view = View.THEMES;
+        appearance.setPreferencesMode(false);
+        return this;
+    }
 
     public boolean openChoiceForTest(String key) { return pane != null && pane.openChoiceForTest(key); }
 
     @Override protected Tab activeTab() { return null; }
 
     private MapleChrome.Section activeChromeSection() {
-        if (appearancePage) return MapleChrome.Section.APPEARANCE;
-        if (profilesPage) return MapleChrome.Section.PROFILES;
+        if (view == View.THEMES || view == View.PREFERENCES) return MapleChrome.Section.APPEARANCE;
+        if (view == View.PROFILES) return MapleChrome.Section.PROFILES;
         return MapleChrome.Section.MODS;
+    }
+
+    private void recordNav(View v, String modId) {
+        String id = modId == null ? "" : modId;
+        if (historyIdx >= 0 && historyIdx < history.size()) {
+            NavEntry cur = history.get(historyIdx);
+            if (cur.view() == v && cur.moduleId().equals(id)) return;
+        }
+        while (history.size() > historyIdx + 1) history.remove(history.size() - 1);
+        history.add(new NavEntry(v, id));
+        historyIdx = history.size() - 1;
+    }
+
+    private void navigateTo(View v, String modId, boolean record) {
+        SettingsPanel.closeOpenDropdown();
+        if (record) recordNav(v, modId);
+        if (v == View.MODULE) {
+            String id = modId == null ? "" : modId;
+            MapleMod m = ModRegistry.find(id).orElse(null);
+            if (m != null) {
+                selectInternal(m);
+                return;
+            }
+            v = View.MODS;
+        }
+        pane = null;
+        selected = null;
+        view = v;
+        if (v == View.PROFILES) {
+            profiles.refresh();
+        } else if (v == View.THEMES) {
+            appearance.setPreferencesMode(false);
+        } else if (v == View.PREFERENCES) {
+            appearance.setPreferencesMode(true);
+        } else if (v == View.KEYBINDS) {
+            keybindsPage.setQuery(query);
+        }
+        if (layout != null) {
+            layoutSubPages();
+            syncWidgets();
+        }
+    }
+
+    private boolean canGoBack() { return historyIdx > 0; }
+    private boolean canGoForward() { return historyIdx >= 0 && historyIdx + 1 < history.size(); }
+
+    private void goBack() {
+        if (!canGoBack()) return;
+        NavEntry entry = history.get(--historyIdx);
+        navigateTo(entry.view(), entry.moduleId(), false);
+    }
+
+    private void goForward() {
+        if (!canGoForward()) return;
+        NavEntry entry = history.get(++historyIdx);
+        navigateTo(entry.view(), entry.moduleId(), false);
     }
 
     @Override protected void init() {
@@ -111,12 +211,22 @@ public final class MapleMenuScreen extends MapleScreen {
         search.addFormatter((value, cursor) -> MapleUi.formatSearch(value));
         search.setHint(MapleUi.small("Search..."));
         search.setValue(query);
-        search.setResponder(v -> { query = v; dirty = true; cellsDirty = true; scrollTarget = 0; });
+        search.setResponder(v -> {
+            query = v;
+            dirty = true;
+            cellsDirty = true;
+            scrollTarget = 0;
+            keybindsPage.setQuery(v);
+        });
 
-        int reserve = MapleChrome.reserve(width, height);
+        int reserve = computeReserve();
         ClickGuiLayout prelim = new ClickGuiLayout(width, height, prefW, prefH, 0, reserve);
-        chrome = new MapleChrome(this, activeChromeSection(), parent, this::closeAll, this::switchSection);
-        chrome.attach(prelim.window.x(), prelim.window.w(), this::addRenderableWidget);
+        if (prelim.sidebar.w() <= 0) {
+            chrome = new MapleChrome(this, activeChromeSection(), parent, this::closeAll, this::switchSection);
+            chrome.attach(prelim.window.x(), prelim.window.w(), this::addRenderableWidget);
+        } else {
+            chrome = null;
+        }
 
         addRenderableWidget(search);
         addRenderableWidget(profiles.nameBox());
@@ -125,42 +235,112 @@ public final class MapleMenuScreen extends MapleScreen {
         if (!pendingModule.isEmpty()) {
             String id = pendingModule;
             pendingModule = "";
-            ModRegistry.find(id).ifPresent(this::select);
-        } else if (appearancePage) {
+            ModRegistry.find(id).ifPresent(m -> {
+                recordNav(View.MODULE, m.id());
+                selectInternal(m);
+            });
+        } else if (pendingAppearance) {
+            pendingAppearance = false;
             showAppearance();
-        } else if (profilesPage) {
+        } else if (view == View.PROFILES) {
             profiles.refresh();
-            profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h());
+            layoutSubPages();
+        } else if (view == View.THEMES || view == View.PREFERENCES) {
+            appearance.setPreferencesMode(view == View.PREFERENCES);
+            layoutSubPages();
+        } else if (view == View.KEYBINDS) {
+            keybindsPage.setQuery(query);
+            layoutSubPages();
         } else if (pane != null) {
-            select(pane.mod());
+            selectInternal(pane.mod());
         }
         syncWidgets();
     }
 
+    private int computeReserve() {
+        if (width < 540 || height < 210) return MapleChrome.reserve(width, height);
+        return 10;
+    }
+
     private void switchSection(MapleChrome.Section sec) {
-        SettingsPanel.closeOpenDropdown();
-        pane = null;
-        selected = null;
-        appearancePage = sec == MapleChrome.Section.APPEARANCE;
-        profilesPage = sec == MapleChrome.Section.PROFILES;
-        if (profilesPage) profiles.refresh();
-        rebuildWidgets();
+        if (sec == MapleChrome.Section.APPEARANCE) navigateTo(View.THEMES, "", true);
+        else if (sec == MapleChrome.Section.PROFILES) navigateTo(View.PROFILES, "", true);
+        else navigateTo(View.MODS, "", true);
+        if (chrome != null) rebuildWidgets();
+    }
+
+    private ClickGuiLayout.Rect subContentRect() {
+        int sy = layout.header.h() > 0 ? layout.header.bottom() + 6 : layout.content.y();
+        int sh = Math.max(40, layout.content.bottom() - sy);
+        return new ClickGuiLayout.Rect(layout.content.x(), sy, layout.content.w(), sh);
     }
 
     private void applyLayout() {
-        int reserve = MapleChrome.reserve(width, height);
+        int reserve = computeReserve();
         layout = new ClickGuiLayout(width, height, prefW, prefH, 0, reserve);
-        var s = layout.search;
+        positionSearchBox();
+        buildFilterPills();
+        buildSidebarActions();
+        layoutSubPages();
+        cellsDirty = true;
+    }
+
+    private void positionSearchBox() {
+        if (search == null || layout == null) return;
+        ClickGuiLayout.Rect s = activeSearchRect();
         search.setX(s.x() + 18);
         search.setHeight(9);
         search.setY(s.y() + (s.h() - 9) / 2);
         search.setWidth(Math.max(10, s.w() - 18 - 14));
+        search.setHint(MapleUi.small(view == View.KEYBINDS ? "Search keybinds..." : "Search..."));
+    }
 
-        buildFilterPills();
-        if (pane != null) layoutPane();
-        profiles.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h());
-        appearance.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h());
-        cellsDirty = true;
+    private ClickGuiLayout.Rect activeSearchRect() {
+        if (view == View.KEYBINDS && layout.header.h() > 0) {
+            int sw = Math.min(140, Math.max(76, layout.header.w() / 3));
+            int rightEdge = layout.closeButton.w() > 0 ? layout.closeButton.x() - 6 : layout.header.right();
+            int sx = Math.max(layout.forwardButton.right() + 70, rightEdge - sw);
+            return new ClickGuiLayout.Rect(sx, layout.header.y(), Math.max(40, rightEdge - sx), layout.header.h());
+        }
+        return layout.search;
+    }
+
+    private void layoutSubPages() {
+        ClickGuiLayout.Rect sub = subContentRect();
+        if (pane != null) pane.layout(font, sub.x(), sub.y(), sub.w(), sub.h(), true);
+        profiles.layout(font, sub.x(), sub.y(), sub.w(), sub.h());
+        appearance.layout(font, sub.x(), sub.y(), sub.w(), sub.h());
+        keybindsPage.layout(font, sub.x(), sub.y(), sub.w(), sub.h());
+    }
+
+    private void buildSidebarActions() {
+        sidebarActions.clear();
+        bellRect = null;
+        if (layout.sidebar.w() <= 0) return;
+
+        ClickGuiLayout.Rect sb = layout.sidebar;
+        int pad = 7;
+        int x = sb.x() + pad;
+        int w = Math.max(20, sb.w() - pad * 2);
+        int y = sb.y() + 36;
+
+        sidebarActions.add(new SidebarAction(SB_EDIT_HUD, "Edit HUD", Icons.HUD, false, new ClickGuiLayout.Rect(x, y, w, 20)));
+        y += 32; // space + MODS & OPTIONS header
+        sidebarActions.add(new SidebarAction(SB_MODS, "Mods", Icons.SETTINGS, view == View.MODS || view == View.MODULE, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 21;
+        sidebarActions.add(new SidebarAction(SB_PROFILES, "Profiles", Icons.LAYERS, view == View.PROFILES, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 21;
+        sidebarActions.add(new SidebarAction(SB_KEYBINDS, "Keybinds", Icons.KEY, view == View.KEYBINDS, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 31; // space + PERSONALIZATION header
+        sidebarActions.add(new SidebarAction(SB_THEMES, "Themes", Icons.DROPLET, view == View.THEMES, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 21;
+        sidebarActions.add(new SidebarAction(SB_COSMETICS, "Cosmetics", Icons.COSMETICS, false, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 21;
+        sidebarActions.add(new SidebarAction(SB_PREFS, "Preferences", Icons.TOOLS, view == View.PREFERENCES, new ClickGuiLayout.Rect(x, y, w, 19)));
+
+        int bellSize = 18;
+        int footerY = sb.bottom() - 26;
+        bellRect = new ClickGuiLayout.Rect(sb.right() - pad - bellSize, footerY + 3, bellSize, bellSize);
     }
 
     private void buildFilterPills() {
@@ -192,51 +372,58 @@ public final class MapleMenuScreen extends MapleScreen {
         return false;
     }
 
-    private void layoutPane() {
-        pane.layout(font, layout.pane.x(), layout.pane.y(), layout.pane.w(), layout.pane.h(), true);
-    }
-
     private void syncWidgets() {
-        boolean list = listVisible();
-        search.visible = list;
-        search.active = list;
+        boolean showSearch = view == View.MODS || (view == View.KEYBINDS && layout != null && layout.header.h() > 0);
+        if (search != null) {
+            search.visible = showSearch;
+            search.active = showSearch;
+            if (!showSearch && search.isFocused()) search.setFocused(false);
+            else positionSearchBox();
+        }
         var box = profiles.nameBox();
-        box.visible = profilesPage;
-        box.active = profilesPage;
-        if (!list && search.isFocused()) search.setFocused(false);
-        if (!profilesPage && box.isFocused()) box.setFocused(false);
+        boolean showProfileInput = view == View.PROFILES;
+        box.visible = showProfileInput;
+        box.active = showProfileInput;
+        if (!showProfileInput && box.isFocused()) box.setFocused(false);
     }
 
     private void select(MapleMod mod) {
+        recordNav(View.MODULE, mod.id());
+        selectInternal(mod);
+    }
+
+    private void selectInternal(MapleMod mod) {
         selected = mod;
-        profilesPage = false;
-        appearancePage = false;
+        view = View.MODULE;
         pane = new ModPane(mod, () -> minecraft.setScreen(new HudEditorScreen(this, mod.id())), this::closePane);
-        layoutPane();
+        layoutSubPages();
         syncWidgets();
     }
 
     public void showAppearance() {
-        pane = null;
-        selected = null;
-        profilesPage = false;
-        appearancePage = true;
-        appearance.layout(font, layout.content.x(), layout.content.y(), layout.content.w(), layout.content.h());
-        syncWidgets();
+        navigateTo(View.THEMES, "", true);
     }
 
     private void closePane() {
         SettingsPanel.closeOpenDropdown();
-        pane = null;
-        syncWidgets();
+        navigateTo(View.MODS, "", true);
     }
 
     private void openProfiles() {
-        switchSection(MapleChrome.Section.PROFILES);
+        navigateTo(View.PROFILES, "", true);
     }
 
-    private boolean listVisible() { return !profilesPage && !appearancePage && pane == null; }
+    private boolean listVisible() { return view == View.MODS && pane == null; }
     private boolean searching() { return !query.isBlank(); }
+
+    private boolean anyModalOpen() {
+        return (pane != null && pane.isModalOpen())
+            || ((view == View.THEMES || view == View.PREFERENCES) && appearance.isModalOpen())
+            || (view == View.KEYBINDS && keybindsPage.isModalOpen())
+            || (sidebarNotifications != null && sidebarNotifications.isOpen())
+            || (chrome != null && chrome.isNotificationsOpen())
+            || profileMenu;
+    }
 
     private void rebuild() {
         if (dirty) {
@@ -283,7 +470,7 @@ public final class MapleMenuScreen extends MapleScreen {
     // Card grid geometry
     private int cardH() {
         if (layout.window.h() < 230) return 68;
-        return layout.columns >= 3 ? 84 : 76;
+        return layout.columns >= 3 ? 82 : 74;
     }
 
     private int cellW() {
@@ -295,19 +482,18 @@ public final class MapleMenuScreen extends MapleScreen {
     private int cellX(Cell c) { return layout.list.x() + c.col() * (cellW() + CARD_GAP); }
     private int cellY(Cell c) { return layout.list.y() + c.y() - Math.round(scroll); }
 
-    private static ClickGuiLayout.Rect gearRect(int x, int y, int w, int h) {
-        int bh = 18;
-        return new ClickGuiLayout.Rect(x + 7, y + h - 7 - bh, bh, bh);
+    private static ClickGuiLayout.Rect cardFooterRect(int x, int y, int w, int h) {
+        int barH = h >= 76 ? 22 : 20;
+        return new ClickGuiLayout.Rect(x, y + h - barH, w, barH);
     }
 
-    private static ClickGuiLayout.Rect statusPillRect(int x, int y, int w, int h) {
-        int bh = 18;
-        int gx = x + 7 + bh + 5;
-        return new ClickGuiLayout.Rect(gx, y + h - 7 - bh, Math.max(36, x + w - 7 - gx), bh);
+    private static ClickGuiLayout.Rect gearRect(int x, int y, int w, int h) {
+        ClickGuiLayout.Rect bar = cardFooterRect(x, y, w, h);
+        return new ClickGuiLayout.Rect(bar.right() - bar.h(), bar.y(), bar.h(), bar.h());
     }
 
     private static ClickGuiLayout.Rect starRect(int x, int y, int w) {
-        return new ClickGuiLayout.Rect(x + w - 21, y + 6, 15, 15);
+        return new ClickGuiLayout.Rect(x + w - 19, y + 5, 14, 14);
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
@@ -320,38 +506,199 @@ public final class MapleMenuScreen extends MapleScreen {
         syncWidgets();
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
         scroll = Anim.approach(scroll, scrollTarget, dt, 16f);
-        tooltip = null;
 
         if (chrome != null) chrome.drawHeader(g, t);
 
         var w = layout.window;
         MaplePanel.floating(g, w.x(), w.y(), w.w(), w.h(), 10, t);
 
-        if (profilesPage) {
-            profiles.render(g, mx, my, t);
-            if (layout.content.contains(mx, my)) tooltip = profiles.tooltip(mx, my);
-        } else if (appearancePage) {
-            appearance.render(g, mx, my, t);
-            if (layout.content.contains(mx, my)) tooltip = appearance.tooltip(mx, my);
-        } else if (pane != null) {
-            pane.render(g, mx, my, dt, t);
-            if (pane.contains(mx, my)) tooltip = pane.tooltip(mx, my);
-        } else {
-            drawToolbar(g, mx, my, t);
-            drawGrid(g, mx, my, t);
+        if (layout.sidebar.w() > 0) {
+            drawSidebar(g, mx, my, t);
+        }
+        if (layout.header.h() > 0) {
+            drawTopHeader(g, mx, my, t);
         }
 
-        boolean gripHover = layout.grip.contains(mx, my) || resizing;
+        boolean suppressTips = anyModalOpen();
+        if (view == View.PROFILES) {
+            profiles.render(g, mx, my, t);
+            if (!suppressTips) {
+                String tip = profiles.tooltip(mx, my);
+                if (tip != null) MapleTooltip.track("prof:" + tip, tip, mx, my);
+            }
+        } else if (view == View.THEMES || view == View.PREFERENCES) {
+            appearance.render(g, mx, my, t);
+            if (!suppressTips) {
+                String tip = appearance.tooltip(mx, my);
+                if (tip != null) MapleTooltip.track(appearance.tooltipKey(mx, my), tip, mx, my);
+            }
+        } else if (view == View.KEYBINDS) {
+            keybindsPage.render(g, mx, my, t);
+            if (!suppressTips && keybindsPage.tooltip() != null) {
+                MapleTooltip.track(keybindsPage.tooltipKey(), keybindsPage.tooltip(), mx, my);
+            }
+        } else if (view == View.MODULE && pane != null) {
+            pane.render(g, mx, my, dt, t);
+            if (!suppressTips) {
+                String tip = pane.tooltip(mx, my);
+                if (tip != null) MapleTooltip.track("pane:" + tip, tip, mx, my);
+            }
+        } else {
+            drawToolbar(g, mx, my, t, suppressTips);
+            drawGrid(g, mx, my, t, suppressTips);
+        }
+
+        boolean gripHover = !suppressTips && (layout.grip.contains(mx, my) || resizing);
         int accentInk = t.light ? t.accent : t.accentLight;
         Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? accentInk : Gfx.scaleAlpha(t.muted, 0.55f));
-        if (gripHover && tooltip == null) tooltip = "Drag to resize. Double-click to reset.";
+        if (gripHover) MapleTooltip.track(layout.grip, "Drag to resize. Double-click to reset.", mx, my);
     }
 
-    private void drawToolbar(GuiGraphics g, int mx, int my, MapleTheme t) {
+    private void drawSidebar(GuiGraphics g, int mx, int my, MapleTheme t) {
+        ClickGuiLayout.Rect sb = layout.sidebar;
         int accentInk = t.light ? t.accent : t.accentLight;
+        Gfx.fillRound(g, sb.x(), sb.y(), sb.w(), sb.h(), 8, t.railBg);
+        Gfx.strokeRound(g, sb.x(), sb.y(), sb.w(), sb.h(), 8, 0.5f, t.border);
+
+        // Top brand
+        ClickGuiLayout.Rect b = layout.brand;
+        int markSize = 15;
+        MapleAssetTextures.drawMark(g, b.x(), b.y() + 3, markSize, markSize, accentInk);
+        MapleUi.headingText(g, font, "MAPLE CLIENT", b.x() + markSize + 6, b.y() + 6, t.text);
+
+        // Section headings aligned right above groups
+        int x = sb.x() + 8;
+        int firstNavY = sb.y() + 36 + 20 + 4;
+        MapleUi.smallText(g, font, "MODS & OPTIONS", x, firstNavY, t.muted, false);
+        MapleUi.smallText(g, font, "PERSONALIZATION", x, firstNavY + 8 + 63 + 4, t.muted, false);
+
+        boolean suppress = anyModalOpen();
+        for (SidebarAction a : sidebarActions) {
+            ClickGuiLayout.Rect r = a.rect();
+            boolean hover = !suppress && a.contains(mx, my);
+            if (a.id() == SB_EDIT_HUD) {
+                Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 6, hover ? t.cardHoverFill : t.subtleSurface);
+                Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), 6, 0.5f, hover ? accentInk : t.elevatedBorder);
+                Glyphs.draw(g, a.icon(), r.x() + 8, r.y() + 4, 11, hover ? accentInk : t.text);
+                MapleUi.text(g, font, a.label(), r.x() + 24, r.y() + (r.h() - MapleUi.LINE) / 2, t.text, false);
+                if (hover) MapleTooltip.track("sb:hud", "Open live HUD layout editor", mx, my);
+                continue;
+            }
+            int fill = a.active() ? t.accent : (hover ? t.cardHoverFill : 0x00000000);
+            int fg = a.active() ? t.onAccent : (hover ? t.text : t.muted);
+            if (fill != 0) Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 5, fill);
+            Glyphs.draw(g, a.icon(), r.x() + 7, r.y() + 4, 11, fg);
+            MapleUi.text(g, font, MapleUi.fitBody(font, a.label(), r.w() - 28), r.x() + 23, r.y() + (r.h() - MapleUi.LINE) / 2, fg, false);
+        }
+
+        // Bottom profile & bell footer
+        int footerTop = sb.bottom() - 31;
+        MaplePanel.divider(g, sb.x() + 6, footerTop, sb.w() - 12, t);
+        int py = sb.bottom() - 25;
+        MaplePlatformState.Snapshot snap = MaplePlatformState.current();
+        int statusDot = snap.signedIn() ? MapleNavigationBar.statusColor(MapleSocialClient.selfStatus(), t) : 0;
+        MapleAvatar.drawWithStatus(g, skinLookup != null ? skinLookup.get() : null, playerName, sb.x() + 7, py + 1, 18, statusDot, t);
+
+        int textMax = (bellRect != null ? bellRect.x() - 4 : sb.right() - 6) - (sb.x() + 30);
+        int nameX = sb.x() + 30;
+        if (snap.signedIn() && snap.verifiedPlayer()) {
+            MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), nameX, py + 1, 9);
+            nameX += 11;
+            textMax -= 11;
+        }
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, playerName, Math.max(16, textMax)), nameX, py + 2, t.text, false);
+        MapleUi.smallText(g, font, "Fabric", sb.x() + 30, py + 12, t.muted, false);
+
+        if (bellRect != null) {
+            boolean bellOpen = sidebarNotifications != null && sidebarNotifications.isOpen();
+            boolean bellHover = !suppress && bellRect.contains(mx, my);
+            if (bellOpen || bellHover) {
+                Gfx.fillRound(g, bellRect.x(), bellRect.y(), bellRect.w(), bellRect.h(), 5, bellOpen ? t.accentMuted : t.cardHoverFill);
+            }
+            Glyphs.draw(g, Icons.BELL, bellRect.x() + 3, bellRect.y() + 3, 12, bellOpen ? accentInk : (bellHover ? t.text : t.muted));
+            if (MapleNotificationIndicator.hasAlerts()) {
+                MapleNotificationIndicator.drawDot(g, bellRect.right() - 5, bellRect.y() + 2, 4, t);
+            }
+            if (bellHover) MapleTooltip.track(bellRect, "Notifications", mx, my);
+        }
+    }
+
+    private void drawTopHeader(GuiGraphics g, int mx, int my, MapleTheme t) {
+        boolean suppress = anyModalOpen();
+        ClickGuiLayout.Rect hdr = layout.header;
+        int accentInk = t.light ? t.accent : t.accentLight;
+
+        // Back button
+        ClickGuiLayout.Rect back = layout.backButton;
+        boolean backEn = canGoBack();
+        boolean backHov = !suppress && backEn && back.contains(mx, my);
+        Gfx.fillRound(g, back.x(), back.y(), back.w(), back.h(), 5, backHov ? t.cardHoverFill : t.cardSurface);
+        Gfx.strokeRound(g, back.x(), back.y(), back.w(), back.h(), 5, 0.5f, backHov ? t.elevatedBorder : t.border);
+        Glyphs.draw(g, Icons.BACK, back.x() + 5, back.y() + 5, 12, backEn ? (backHov ? t.text : t.muted) : Gfx.scaleAlpha(t.muted, 0.35f));
+        if (backHov) MapleTooltip.track(back, "Back", mx, my);
+
+        // Forward button
+        ClickGuiLayout.Rect fwd = layout.forwardButton;
+        boolean fwdEn = canGoForward();
+        boolean fwdHov = !suppress && fwdEn && fwd.contains(mx, my);
+        Gfx.fillRound(g, fwd.x(), fwd.y(), fwd.w(), fwd.h(), 5, fwdHov ? t.cardHoverFill : t.cardSurface);
+        Gfx.strokeRound(g, fwd.x(), fwd.y(), fwd.w(), fwd.h(), 5, 0.5f, fwdHov ? t.elevatedBorder : t.border);
+        drawForwardArrow(g, fwd, fwdEn ? (fwdHov ? t.text : t.muted) : Gfx.scaleAlpha(t.muted, 0.35f));
+        if (fwdHov) MapleTooltip.track(fwd, "Forward", mx, my);
+
+        String pageTitle = switch (view) {
+            case MODS -> "Mods";
+            case PROFILES -> "Profiles";
+            case KEYBINDS -> "Keybinds";
+            case THEMES -> "Themes";
+            case PREFERENCES -> "Preferences";
+            case MODULE -> pane != null ? "Mods  >  " + pane.mod().name() : "Mods";
+        };
+        int tx = fwd.right() + 10;
+        int maxTitleW = Math.max(40, (view == View.KEYBINDS ? activeSearchRect().x() : layout.closeButton.x()) - tx - 8);
+        MapleUi.headingText(g, font, MapleUi.fit(font, pageTitle, maxTitleW, MapleUi::heading), tx, hdr.y() + 6, t.text);
+
+        if (view == View.KEYBINDS && search != null) {
+            drawSearchBoxChrome(g, activeSearchRect(), mx, my, t, suppress);
+        }
+
+        // Close button
+        ClickGuiLayout.Rect close = layout.closeButton;
+        boolean closeHov = !suppress && close.contains(mx, my);
+        Gfx.fillRound(g, close.x(), close.y(), close.w(), close.h(), 5, closeHov ? t.danger : t.subtleSurface);
+        Gfx.strokeRound(g, close.x(), close.y(), close.w(), close.h(), 5, 0.5f, closeHov ? t.danger : t.border);
+        Glyphs.draw(g, Icons.CLOSE, close.x() + 5, close.y() + 5, 12, closeHov ? 0xFFFFFFFF : t.muted);
+        if (closeHov) MapleTooltip.track(close, "Close menu (Esc)", mx, my);
+    }
+
+    private void drawForwardArrow(GuiGraphics g, ClickGuiLayout.Rect fwd, int ink) {
+        int cx = fwd.centerX();
+        int cy = fwd.centerY();
+        McCanvas c = McCanvas.of(g);
+        c.fill(cx - 4, cy, cx + 4, cy + 1, ink);
+        c.fill(cx + 1, cy - 3, cx + 2, cy + 4, ink);
+        c.fill(cx + 2, cy - 2, cx + 3, cy + 3, ink);
+        c.fill(cx + 3, cy - 1, cx + 4, cy + 2, ink);
+    }
+
+    private void drawSearchBoxChrome(GuiGraphics g, ClickGuiLayout.Rect s, int mx, int my, MapleTheme t, boolean suppressTips) {
+        int accentInk = t.light ? t.accent : t.accentLight;
+        boolean focus = search != null && search.isFocused();
+        MapleUi.card(g, s.x(), s.y(), s.w(), s.h(), 5, focus ? Look.FIELD_HOVER : Look.FIELD, focus ? Gfx.withAlpha(accentInk, 0xC0) : t.border);
+        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? accentInk : t.muted);
+        if (searching()) {
+            var cr = clearRect();
+            boolean hover = !suppressTips && cr.contains(mx, my);
+            if (hover) Gfx.fillRound(g, cr.x(), cr.y(), cr.w(), cr.h(), cr.h() / 2f, t.cardHoverFill);
+            Glyphs.draw(g, Icons.CLOSE, cr.x() + 2, cr.y() + 2, 8, hover ? t.text : t.muted);
+            if (hover) MapleTooltip.track(cr, "Clear search", mx, my);
+        }
+    }
+
+    private void drawToolbar(GuiGraphics g, int mx, int my, MapleTheme t, boolean suppressTips) {
         for (FilterPill p : filterPills) {
             boolean active = !searching() && !favoritesOnly && p.category() == category;
-            boolean hover = p.contains(mx, my);
+            boolean hover = !suppressTips && p.contains(mx, my);
             int fill = active ? t.accent : (hover ? t.cardHoverFill : t.cardSurface);
             int border = active ? Gfx.withAlpha(0xFFFFFFFF, 0x30) : (hover ? t.elevatedBorder : t.border);
             int fg = active ? t.onAccent : (hover ? t.text : t.muted);
@@ -360,32 +707,23 @@ public final class MapleMenuScreen extends MapleScreen {
             MapleUi.centeredSmall(g, font, p.label(), p.x() + p.w() / 2, p.y() + (p.h() - 7) / 2, fg);
         }
 
-        var s = layout.search;
-        boolean focus = search != null && search.isFocused();
-        MapleUi.card(g, s.x(), s.y(), s.w(), s.h(), 5, focus ? Look.FIELD_HOVER : Look.FIELD, focus ? Gfx.withAlpha(accentInk, 0xC0) : t.border);
-        Glyphs.draw(g, Icons.SEARCH, s.x() + 6, s.y() + (s.h() - 10) / 2, 10, focus ? accentInk : t.muted);
-        if (searching()) {
-            var cr = clearRect();
-            boolean hover = cr.contains(mx, my);
-            if (hover) Gfx.fillRound(g, cr.x(), cr.y(), cr.w(), cr.h(), cr.h() / 2f, t.cardHoverFill);
-            Glyphs.draw(g, Icons.CLOSE, cr.x() + 2, cr.y() + 2, 8, hover ? t.text : t.muted);
-        }
+        drawSearchBoxChrome(g, layout.search, mx, my, t, suppressTips);
 
-        headerButton(g, layout.favoritesButton, Icons.STAR, null, mx, my, t, favoritesOnly ? "Show all modules" : "Favorites only", favoritesOnly);
+        headerButton(g, layout.favoritesButton, Icons.STAR, null, mx, my, t, favoritesOnly ? "Show all modules" : "Favorites only", favoritesOnly, suppressTips);
         String active = profiles.activeName();
         String pl = layout.profileLabel ? (active.isEmpty() ? "Profiles" : MapleUi.fitSmall(font, active, 42)) : null;
-        headerButton(g, layout.profileButton, Icons.LAYERS, pl, mx, my, t, "Profiles: switch or save setup", profileMenu);
-        headerButton(g, layout.shareButton, Icons.EXTERNAL, null, mx, my, t, "Copy profile share code", false);
-        headerButton(g, layout.hudButton, Icons.HUD, layout.hudLabel ? "HUD" : null, mx, my, t, "Open HUD Editor", false);
+        headerButton(g, layout.profileButton, Icons.LAYERS, pl, mx, my, t, "Profiles: switch or save setup", profileMenu, suppressTips);
+        headerButton(g, layout.shareButton, Icons.EXTERNAL, null, mx, my, t, "Copy profile share code", false, suppressTips);
+        headerButton(g, layout.hudButton, Icons.HUD, layout.hudLabel ? "HUD" : null, mx, my, t, "Open HUD Editor", false, suppressTips);
     }
 
     private ClickGuiLayout.Rect clearRect() {
-        var s = layout.search;
+        var s = activeSearchRect();
         return new ClickGuiLayout.Rect(s.right() - 14, s.y() + (s.h() - 12) / 2, 12, 12);
     }
 
-    private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, MapleTheme t, String tip, boolean activeState) {
-        boolean hover = r.contains(mx, my);
+    private void headerButton(GuiGraphics g, ClickGuiLayout.Rect r, int glyph, String label, int mx, int my, MapleTheme t, String tip, boolean activeState, boolean suppressTips) {
+        boolean hover = !suppressTips && r.contains(mx, my);
         int accentInk = t.light ? t.accent : t.accentLight;
         int fill = activeState ? t.accentMuted : (hover ? t.cardHoverFill : t.cardSurface);
         int border = activeState ? Gfx.withAlpha(t.accent, 0x90) : (hover ? t.elevatedBorder : t.border);
@@ -398,10 +736,10 @@ public final class MapleMenuScreen extends MapleScreen {
             Glyphs.draw(g, glyph, r.x() + 6, r.y() + (r.h() - 11) / 2, 11, ink);
             MapleUi.smallText(g, font, label, r.x() + 21, r.y() + (r.h() - 7) / 2, activeState ? t.text : ink, false);
         }
-        if (hover) tooltip = tip;
+        if (hover) MapleTooltip.track(r, tip, mx, my);
     }
 
-    private void drawGrid(GuiGraphics g, int mx, int my, MapleTheme t) {
+    private void drawGrid(GuiGraphics g, int mx, int my, MapleTheme t, boolean suppressTips) {
         var l = layout.list;
         McCanvas.of(g).pushClip(l.x(), l.y(), l.w(), l.h());
         int cw = cellW();
@@ -410,7 +748,7 @@ public final class MapleMenuScreen extends MapleScreen {
         for (Cell c : cells) {
             int y = cellY(c);
             if (y + ch < l.y() || y > l.bottom()) continue;
-            drawModuleCard(g, c.mod(), cellX(c), y, cw, ch, mx, my, cfg, t);
+            drawModuleCard(g, c.mod(), cellX(c), y, cw, ch, mx, my, cfg, t, suppressTips);
         }
         McCanvas.of(g).popClip();
         if (maxScroll() > 0) {
@@ -422,88 +760,80 @@ public final class MapleMenuScreen extends MapleScreen {
         }
     }
 
-    private void drawModuleCard(GuiGraphics g, MapleMod m, int x, int y, int cw, int ch, int mx, int my, MapleConfig cfg, MapleTheme t) {
+    private void drawModuleCard(GuiGraphics g, MapleMod m, int x, int y, int cw, int ch, int mx, int my, MapleConfig cfg, MapleTheme t, boolean suppressTips) {
         boolean avail = m.available();
         boolean on = m.enabled(cfg);
         boolean coreProtected = m.isCoreProtected();
         boolean sel = selected == m;
-        boolean hover = mx >= x && mx < x + cw && my >= y && my < y + ch && layout.list.contains(mx, my);
+        boolean hover = !suppressTips && mx >= x && mx < x + cw && my >= y && my < y + ch && layout.list.contains(mx, my);
         int accentInk = t.light ? t.accent : t.accentLight;
 
         int bg = hover ? t.cardHoverFill : t.cardSurface;
-        int border = sel ? accentInk : (hover ? t.elevatedBorder : (on && avail ? Gfx.withAlpha(t.good, 0x38) : t.border));
+        int border = sel ? accentInk : (hover ? t.elevatedBorder : (on && avail ? Gfx.withAlpha(t.accent, 0x55) : t.border));
         MapleUi.card(g, x, y, cw, ch, 7, bg, border);
 
-        // Title top-left
-        String fittedName = MapleUi.fitBody(font, m.name(), Math.max(30, cw - 30));
-        MapleUi.text(g, font, fittedName, x + 8, y + 8, avail ? t.text : t.muted, false);
-
-        // Top-right: Core shield OR Favorite star
+        // Top-right favorite star or core protection shield
         var sr = starRect(x, y, cw);
         boolean fav = m.favorite(cfg);
         boolean starHover = hover && sr.contains(mx, my);
         if (coreProtected) {
             Gfx.fillRound(g, sr.x(), sr.y(), sr.w(), sr.h(), 4, t.accentMuted);
-            Glyphs.draw(g, Icons.SHIELD, sr.x() + 2, sr.y() + 2, 11, accentInk);
-        } else {
-            int starCol = fav ? accentInk : (starHover ? t.text : Gfx.scaleAlpha(t.muted, hover ? 0.8f : 0.45f));
-            Glyphs.draw(g, Icons.STAR, sr.x() + 2, sr.y() + 2, 11, starCol);
+            Glyphs.draw(g, Icons.SHIELD, sr.x() + 1, sr.y() + 1, 11, accentInk);
+        } else if (fav || hover) {
+            int starCol = fav ? accentInk : (starHover ? t.text : Gfx.scaleAlpha(t.muted, 0.7f));
+            Glyphs.draw(g, Icons.STAR, sr.x() + 1, sr.y() + 1, 11, starCol);
         }
 
-        // Centered vector icon (large clean symbol without an orange square tile behind it)
-        int iconSize = ch >= 80 ? 26 : 22;
-        int iconY = y + 22 + Math.max(0, (ch - 52 - iconSize) / 2);
-        int iconInk = avail ? (on ? t.text : Gfx.mix(t.muted, t.text, 0.35f)) : Gfx.scaleAlpha(t.muted, 0.55f);
-        Glyphs.draw(g, m.icon(), x + (cw - iconSize) / 2, iconY, iconSize, iconInk);
+        // Upper showcase icon (clean OneConfig presentation)
+        ClickGuiLayout.Rect bar = cardFooterRect(x, y, cw, ch);
+        int upperH = bar.y() - y;
+        int iconSize = ch >= 78 ? 24 : 20;
+        int iconInk = avail ? (on ? t.text : Gfx.mix(t.muted, t.text, 0.4f)) : Gfx.scaleAlpha(t.muted, 0.55f);
+        Glyphs.draw(g, m.icon(), x + (cw - iconSize) / 2, y + (upperH - iconSize) / 2, iconSize, iconInk);
 
-        // Bottom row: Gear settings tile + Enabled/Disabled/Required/Planned pill button
-        var gr = gearRect(x, y, cw, ch);
-        var pr = statusPillRect(x, y, cw, ch);
+        // Solid footer bar + right gear action
+        ClickGuiLayout.Rect gr = gearRect(x, y, cw, ch);
         boolean gearHover = hover && gr.contains(mx, my);
-        boolean pillHover = hover && pr.contains(mx, my);
+        boolean barHover = hover && bar.contains(mx, my) && !gearHover;
 
-        Gfx.fillRound(g, gr.x(), gr.y(), gr.w(), gr.h(), 4.5f, gearHover ? t.cardHoverFill : t.subtleSurface);
-        Gfx.strokeRound(g, gr.x(), gr.y(), gr.w(), gr.h(), 4.5f, 0.5f, gearHover ? t.elevatedBorder : t.border);
-        Glyphs.draw(g, Icons.SETTINGS, gr.x() + 4, gr.y() + 4, 10, gearHover ? t.text : t.muted);
-
-        int pFill, pBorder, pText;
-        String pLabel;
-        if (coreProtected) {
-            pFill = pillHover ? Gfx.withAlpha(t.accent, 0x45) : t.accentMuted;
-            pBorder = Gfx.withAlpha(t.accent, 0x85);
-            pText = accentInk;
-            pLabel = "Required";
-        } else if (!avail) {
-            pFill = t.subtleSurface;
-            pBorder = t.border;
-            pText = t.muted;
-            pLabel = m.statusLabel();
-        } else if (on) {
-            pFill = pillHover ? Gfx.mix(t.goodBg, 0xFFFFFFFF, 0.10f) : t.goodBg;
-            pBorder = t.goodBorder;
-            pText = 0xFFFFFFFF;
-            pLabel = "Enabled";
+        int barFill;
+        int barFg;
+        if (!avail) {
+            barFill = t.subtleSurface;
+            barFg = t.muted;
+        } else if (on || coreProtected) {
+            barFill = barHover ? t.accentLight : t.accent;
+            barFg = t.onAccent;
         } else {
-            pFill = pillHover ? t.cardHoverFill : t.subtleSurface;
-            pBorder = pillHover ? t.elevatedBorder : t.border;
-            pText = pillHover ? t.text : t.muted;
-            pLabel = "Disabled";
+            barFill = barHover ? Gfx.mix(t.subtleSurface, t.cardHoverFill, 0.6f) : t.subtleSurface;
+            barFg = barHover ? t.text : t.muted;
         }
-        Gfx.fillRound(g, pr.x(), pr.y(), pr.w(), pr.h(), 4.5f, pFill);
-        Gfx.strokeRound(g, pr.x(), pr.y(), pr.w(), pr.h(), 4.5f, 0.5f, pBorder);
-        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, pLabel, pr.w() - 6), pr.x() + pr.w() / 2, pr.y() + (pr.h() - 7) / 2, pText);
+
+        McCanvas.of(g).pushClip(x, bar.y(), cw, bar.h());
+        Gfx.fillRound(g, x, y + 6, cw, ch - 6, 7, barFill);
+        McCanvas.of(g).popClip();
+        McCanvas.of(g).fill(x + 1, bar.y(), x + cw - 1, bar.y() + 1, Gfx.withAlpha(t.border, 0x60));
+
+        // Gear divider + icon inside bar
+        McCanvas.of(g).fill(gr.x(), bar.y() + 4, gr.x() + 1, bar.bottom() - 4, Gfx.withAlpha(barFg, 0x35));
+        if (gearHover) Gfx.fillRound(g, gr.x() + 2, gr.y() + 2, gr.w() - 4, gr.h() - 4, 4, Gfx.withAlpha(0xFFFFFFFF, 0x22));
+        Glyphs.draw(g, Icons.SETTINGS, gr.x() + (gr.w() - 10) / 2, gr.y() + (gr.h() - 10) / 2, 10, gearHover ? t.text : barFg);
+
+        String barLabel = avail ? m.name() : m.name() + " · " + m.statusLabel();
+        int textMax = gr.x() - x - 12;
+        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, barLabel, Math.max(24, textMax)),
+            x + (gr.x() - x) / 2, bar.y() + (bar.h() - 7) / 2, barFg);
 
         if (hover) {
             if (starHover) {
-                tooltip = coreProtected ? "Core Maple module — always active." : (fav ? "Remove from favorites" : "Add to favorites");
+                MapleTooltip.track("card:star:" + m.id(), coreProtected ? "Core Maple module — always active." : (fav ? "Remove from favorites" : "Add to favorites"), mx, my);
             } else if (gearHover) {
-                tooltip = "Configure " + m.name();
-            } else if (pillHover) {
-                if (coreProtected) tooltip = "Required Maple identity module. Click to view settings.";
-                else if (!avail) tooltip = m.statusLabel() + ": coming soon.";
-                else tooltip = on ? "Click to disable" : "Click to enable";
+                MapleTooltip.track("card:gear:" + m.id(), "Configure " + m.name(), mx, my);
+            } else if (barHover) {
+                String tip = coreProtected ? "Required Maple identity module." : (!avail ? m.statusLabel() + ": coming soon." : (on ? "Click to disable " + m.name() : "Click to enable " + m.name()));
+                MapleTooltip.track("card:bar:" + m.id(), tip, mx, my);
             } else if (!m.description().isEmpty()) {
-                tooltip = m.description();
+                MapleTooltip.track("card:desc:" + m.id(), m.description(), mx, my);
             }
         }
     }
@@ -568,7 +898,11 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     @Override protected void drawOverlay(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        if (profileMenu) { drawProfileMenu(g, mx, my, t); tooltip = null; }
+        if (profileMenu) drawProfileMenu(g, mx, my, t);
+        if (view == View.MODULE && pane != null) pane.renderModal(g, width, height, mx, my, t);
+        if (view == View.THEMES || view == View.PREFERENCES) appearance.renderModal(g, width, height, mx, my, t);
+        if (view == View.KEYBINDS) keybindsPage.renderModal(g, width, height, mx, my, t);
+
         long left = toastUntil - Anim.now();
         if (left > 0 && !toast.isEmpty()) {
             String text = MapleUi.fitSmall(font, toast, layout.window.w() - 40);
@@ -580,8 +914,8 @@ public final class MapleMenuScreen extends MapleScreen {
             MapleUi.centeredSmall(g, font, text, tx + tw / 2, ty + (th - MapleUi.LINE) / 2, Gfx.withAlpha(t.text, Math.round(255 * a)));
         }
         if (chrome != null) chrome.drawOverlay(g, mx, my, t);
-        if (tooltip != null && !tooltip.isEmpty()) {
-            MapleTooltip.draw(g, font, tooltip, mx, my, width, height, t);
+        if (sidebarNotifications != null && sidebarNotifications.isOpen()) {
+            sidebarNotifications.render(g, font, mx, my, t);
         }
     }
 
@@ -589,20 +923,59 @@ public final class MapleMenuScreen extends MapleScreen {
 
     @Override protected boolean onMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
+        if (sidebarNotifications != null && sidebarNotifications.isOpen()) {
+            if (sidebarNotifications.mouseClicked(mx, my, event.button())) return true;
+        }
         if (chrome != null && chrome.mouseClicked(mx, my, event.button())) return true;
+
+        if (view == View.MODULE && pane != null && pane.isModalOpen()) return pane.mouseClicked(mx, my, event.button());
+        if ((view == View.THEMES || view == View.PREFERENCES) && appearance.isModalOpen()) return appearance.mouseClicked(mx, my, event.button());
+        if (view == View.KEYBINDS && keybindsPage.isModalOpen()) return keybindsPage.mouseClicked(mx, my, event.button());
+
         if (pane != null && pane.isListening()) { pane.mouseClicked(mx, my, event.button()); return true; }
+        if (view == View.KEYBINDS && keybindsPage.isListening()) { keybindsPage.mouseClicked(mx, my, event.button()); return true; }
         if (profileMenu) { clickProfileMenu(mx, my); return true; }
         if (super.onMouseClicked(event, doubleClick)) return true;
         if (event.button() != 0 && event.button() != 1) return false;
-        if (search.isFocused() && !layout.search.contains(mx, my)) search.setFocused(false);
+        if (search.isFocused() && !activeSearchRect().contains(mx, my)) search.setFocused(false);
 
         if (layout.grip.contains(mx, my)) {
             if (doubleClick) { prefW = 0; prefH = 0; saveSize(); applyLayout(); } else resizing = true;
             return true;
         }
-        if (profilesPage) { profiles.nameBox().setFocused(false); return profiles.mouseClicked(mx, my); }
-        if (appearancePage) return appearance.mouseClicked(mx, my, event.button());
-        if (pane != null) return pane.mouseClicked(mx, my, event.button());
+
+        if (event.button() == 0 && layout.header.h() > 0) {
+            if (layout.closeButton.contains(mx, my)) { closeAll(); return true; }
+            if (canGoBack() && layout.backButton.contains(mx, my)) { goBack(); return true; }
+            if (canGoForward() && layout.forwardButton.contains(mx, my)) { goForward(); return true; }
+            if (view == View.KEYBINDS && searching() && clearRect().contains(mx, my)) { query = ""; search.setValue(""); return true; }
+        }
+
+        if (event.button() == 0 && layout.sidebar.w() > 0 && layout.sidebar.contains(mx, my)) {
+            if (bellRect != null && bellRect.contains(mx, my) && sidebarNotifications != null) {
+                sidebarNotifications.toggle(bellRect.right() + 180, Math.max(12, bellRect.y() - 226), width, height);
+                return true;
+            }
+            for (SidebarAction a : sidebarActions) {
+                if (!a.contains(mx, my)) continue;
+                switch (a.id()) {
+                    case SB_EDIT_HUD -> minecraft.setScreen(new HudEditorScreen(this, ""));
+                    case SB_MODS -> navigateTo(View.MODS, "", true);
+                    case SB_PROFILES -> navigateTo(View.PROFILES, "", true);
+                    case SB_KEYBINDS -> navigateTo(View.KEYBINDS, "", true);
+                    case SB_THEMES -> navigateTo(View.THEMES, "", true);
+                    case SB_COSMETICS -> minecraft.setScreen(new WardrobeScreen(this));
+                    case SB_PREFS -> navigateTo(View.PREFERENCES, "", true);
+                }
+                return true;
+            }
+            return true;
+        }
+
+        if (view == View.PROFILES) { profiles.nameBox().setFocused(false); return profiles.mouseClicked(mx, my); }
+        if (view == View.THEMES || view == View.PREFERENCES) return appearance.mouseClicked(mx, my, event.button());
+        if (view == View.KEYBINDS) return keybindsPage.mouseClicked(mx, my, event.button());
+        if (view == View.MODULE && pane != null) return pane.mouseClicked(mx, my, event.button());
 
         for (FilterPill p : filterPills) {
             if (p.contains(mx, my)) {
@@ -641,11 +1014,9 @@ public final class MapleMenuScreen extends MapleScreen {
                     dirty = true;
                 } else if (gearRect(x, y, cw, ch).contains(mx, my)) {
                     select(m);
-                } else if (statusPillRect(x, y, cw, ch).contains(mx, my)) {
+                } else if (cardFooterRect(x, y, cw, ch).contains(mx, my)) {
                     if (m.available() && !m.isCoreProtected()) m.setEnabled(cfg, !m.enabled(cfg));
                     else select(m);
-                } else if (event.button() == 1 || m.isCoreProtected() || !m.available()) {
-                    select(m);
                 } else {
                     select(m);
                 }
@@ -657,7 +1028,7 @@ public final class MapleMenuScreen extends MapleScreen {
 
     @Override protected boolean onMouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (resizing) {
-            int reserve = MapleChrome.reserve(width, height);
+            int reserve = computeReserve();
             prefW = (int) Math.round((event.x() - width / 2.0 + 6) * 2);
             prefH = (int) Math.round((event.y() - (height + reserve) / 2.0 + 6) * 2);
             applyLayout();
@@ -665,15 +1036,15 @@ public final class MapleMenuScreen extends MapleScreen {
             prefH = layout.window.h();
             return true;
         }
-        if (appearancePage && appearance.mouseDragged(event.x())) return true;
-        if (pane != null && pane.mouseDragged(event.x())) return true;
+        if ((view == View.THEMES || view == View.PREFERENCES) && appearance.mouseDragged(event.x())) return true;
+        if (view == View.MODULE && pane != null && pane.mouseDragged(event.x())) return true;
         return super.onMouseDragged(event, dx, dy);
     }
 
     @Override protected boolean onMouseReleased(MouseButtonEvent event) {
         if (resizing) { resizing = false; saveSize(); }
-        if (appearancePage) appearance.mouseReleased();
-        if (pane != null) pane.mouseReleased();
+        if (view == View.THEMES || view == View.PREFERENCES) appearance.mouseReleased();
+        if (view == View.MODULE && pane != null) pane.mouseReleased();
         return super.onMouseReleased(event);
     }
 
@@ -684,9 +1055,10 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     @Override protected boolean onMouseScrolled(double x, double y, double h, double v) {
-        if (profilesPage) return profiles.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
-        if (appearancePage) return appearance.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
-        if (pane != null) { if (pane.mouseScrolled(x, y, v)) return true; }
+        if (view == View.PROFILES) return profiles.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
+        if (view == View.THEMES || view == View.PREFERENCES) return appearance.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
+        if (view == View.KEYBINDS) return keybindsPage.mouseScrolled(x, y, v) || super.onMouseScrolled(x, y, h, v);
+        if (view == View.MODULE && pane != null) { if (pane.mouseScrolled(x, y, v)) return true; }
         else if (layout.list.contains(x, y)) {
             scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget - (float) (v * (cardH() + CARD_GAP) * 0.9)));
             return true;
@@ -696,11 +1068,21 @@ public final class MapleMenuScreen extends MapleScreen {
 
     @Override protected boolean onKeyPressed(KeyEvent event) {
         int key = event.key();
+        if (sidebarNotifications != null && sidebarNotifications.isOpen() && key == Keys.ESCAPE) {
+            sidebarNotifications.close();
+            return true;
+        }
         if (chrome != null && chrome.keyPressed(key)) return true;
+        if (view == View.MODULE && pane != null && pane.isModalOpen()) return pane.keyPressed(key);
+        if ((view == View.THEMES || view == View.PREFERENCES) && appearance.isModalOpen()) return appearance.keyPressed(key);
+        if (view == View.KEYBINDS && keybindsPage.isModalOpen()) return keybindsPage.keyPressed(key);
+
         if (pane != null && pane.isListening()) { pane.keyPressed(key); return true; }
+        if (view == View.KEYBINDS && keybindsPage.isListening()) { keybindsPage.keyPressed(key); return true; }
+
         var nameBox = profiles.nameBox();
-        if (profilesPage && nameBox.isFocused() && (key == Keys.ENTER || key == Keys.KP_ENTER)) { profiles.create(); return true; }
-        if (key == Keys.F && (event.modifiers() & Keys.MOD_CONTROL) != 0 && listVisible()) {
+        if (view == View.PROFILES && nameBox.isFocused() && (key == Keys.ENTER || key == Keys.KP_ENTER)) { profiles.create(); return true; }
+        if (key == Keys.F && (event.modifiers() & Keys.MOD_CONTROL) != 0 && (listVisible() || view == View.KEYBINDS)) {
             setFocused(search);
             search.setFocused(true);
             return true;
@@ -711,11 +1093,11 @@ public final class MapleMenuScreen extends MapleScreen {
             if (search.isFocused() && !query.isEmpty()) { search.setValue(""); return true; }
             if (typing) { search.setFocused(false); nameBox.setFocused(false); return true; }
             if (pane != null) { closePane(); return true; }
-            if (profilesPage) { switchSection(MapleChrome.Section.MODS); return true; }
-            if (appearancePage) { switchSection(MapleChrome.Section.MODS); return true; }
+            if (view != View.MODS) { navigateTo(View.MODS, "", true); return true; }
         }
         if (!typing) {
-            if (appearancePage && appearance.keyPressed(key)) return true;
+            if ((view == View.THEMES || view == View.PREFERENCES) && appearance.keyPressed(key)) return true;
+            if (view == View.KEYBINDS && keybindsPage.keyPressed(key)) return true;
             if (pane != null && pane.focused() && pane.keyPressed(key)) return true;
             if (listVisible() && (key == Keys.UP || key == Keys.DOWN)) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
             if (listVisible() && selected != null && key == Keys.ENTER && selected.available() && !selected.isCoreProtected()) {

@@ -6,6 +6,7 @@ import type {
   SocialFriend,
   SocialFriendRequest,
   SocialPresence,
+  SocialPresenceStatus,
 } from "../api/types";
 
 export const MAX_DM_BODY_CHARS = 1000;
@@ -106,7 +107,7 @@ export function isFriendLimitError(messageOrCode: string | null | undefined): bo
   );
 }
 
-export type PresenceBucket = "online" | "away" | "offline";
+export type PresenceBucket = SocialPresenceStatus;
 
 export interface PresenceDisplay {
   bucket: PresenceBucket;
@@ -119,6 +120,8 @@ export function normalizePresenceBucket(presence: Pick<SocialPresence, "status" 
   const status = presence.status.trim().toLowerCase();
   if (status === "online") return "online";
   if (status === "away") return "away";
+  if (status === "idle") return "idle";
+  if (status === "dnd" || status === "do_not_disturb") return "dnd";
   return "offline";
 }
 
@@ -139,8 +142,8 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
     const surfaceDetail =
       surface === "mod"
         ? server
-          ? `Away in Minecraft (${server})`
-          : "Away in Minecraft"
+          ? `Away · ${server}`
+          : "Away in Menu"
         : surface === "web"
           ? "Away on Web"
           : "Away in Launcher";
@@ -151,11 +154,41 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
     };
   }
 
+  if (bucket === "idle") {
+    const surfaceDetail =
+      surface === "mod"
+        ? server
+          ? `Idle · ${server}`
+          : "Idle in Menu"
+        : surface === "web"
+          ? "Idle on Web"
+          : "Idle in Launcher";
+    return {
+      bucket: "idle",
+      label: "Idle",
+      detail: surfaceDetail,
+    };
+  }
+
+  if (bucket === "dnd") {
+    const surfaceDetail =
+      surface === "mod"
+        ? server
+          ? `DND · ${server}`
+          : "Do Not Disturb"
+        : "Do Not Disturb";
+    return {
+      bucket: "dnd",
+      label: "Do Not Disturb",
+      detail: surfaceDetail,
+    };
+  }
+
   if (surface === "mod") {
     return {
       bucket: "online",
       label: "Online",
-      detail: server ? `Playing on ${server}` : "In Minecraft",
+      detail: server ? `Playing on ${server}` : "In Menu",
     };
   }
   if (surface === "web") {
@@ -175,7 +208,9 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
 const BUCKET_ORDER: Record<PresenceBucket, number> = {
   online: 0,
   away: 1,
-  offline: 2,
+  idle: 2,
+  dnd: 3,
+  offline: 4,
 };
 
 export function sortFriends(friends: readonly SocialFriend[]): SocialFriend[] {
@@ -191,6 +226,8 @@ export function sortFriends(friends: readonly SocialFriend[]): SocialFriend[] {
 export interface GroupedFriends {
   online: SocialFriend[];
   away: SocialFriend[];
+  idle: SocialFriend[];
+  dnd: SocialFriend[];
   offline: SocialFriend[];
 }
 
@@ -207,7 +244,7 @@ export function groupFriends(friends: readonly SocialFriend[], filterQuery = "")
     );
   });
 
-  const grouped: GroupedFriends = { online: [], away: [], offline: [] };
+  const grouped: GroupedFriends = { online: [], away: [], idle: [], dnd: [], offline: [] };
   for (const friend of sorted) {
     grouped[normalizePresenceBucket(friend.presence)].push(friend);
   }

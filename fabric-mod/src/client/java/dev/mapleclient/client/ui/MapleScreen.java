@@ -103,11 +103,15 @@ public abstract class MapleScreen extends Screen {
         dev.mapleclient.core.perf.PerfMeter.MENU.begin();
         Look.refresh(config());
         MapleTheme t = theme();
+        MapleTooltip.beginFrame(this);
         if (activeTab() != null) drawHeader(g, t);
         drawSurfaces(g, mx, my, delta, t);
         super.render(g, mx, my, delta);
         drawOverlay(g, mx, my, delta, t);
         if (chrome != null) chrome.drawOverlay(g, mx, my, t);
+        if (chrome == null || !chrome.isNotificationsOpen()) {
+            MapleTooltip.renderTracked(g, font, width, height, t);
+        }
         float open = Anim.easeOut((Anim.now() - openedAt) / 180f);
         if (open < 1f) McCanvas.of(g).fill(0, 0, width, height, Gfx.withAlpha(0xFF000000, Math.round((1f - open) * 90)));
         dev.mapleclient.core.perf.PerfMeter.MENU.end();
@@ -170,5 +174,7 @@ public abstract class MapleScreen extends Screen {
         return super.keyPressed(event);
     }
 
-    @Override public void onClose() { SettingsPanel.closeOpenDropdown(); McInput.INSTANCE.reset(); minecraft.setScreen(parent); }
+    @Override public void removed() { MapleTooltip.reset(); super.removed(); }
+
+    @Override public void onClose() { MapleTooltip.reset(); SettingsPanel.closeOpenDropdown(); McInput.INSTANCE.reset(); minecraft.setScreen(parent); }
 }

@@ -95,6 +95,6 @@ public final class KeystrokesMod extends HudMod {
         // The label turns dark when the lit key is light, so it stays readable on any pressed colour.
         int ink = Colors.mix(0xFFFFFFFF, luminance(pressed) > 0.55f ? 0xFF000000 : 0xFFFFFFFF, Math.min(1f, p * 1.2f));
         int color = ink;
-        g.text(label, TextStyle.SMALL, x + (w - m.text().width(label, TextStyle.SMALL)) / 2, y + (h - TextFit.LINE) / 2, color, shadowOn(c) && p < 0.5f);
+        g.text(label, TextStyle.HUD, x + (w - m.text().width(label, TextStyle.HUD)) / 2, y + (h - TextFit.LINE) / 2, color, shadowOn(c) && p < 0.5f);
     }
 }

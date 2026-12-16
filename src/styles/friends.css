@@ -29,6 +29,23 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fr-status-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.fr-status-control .select,
+.fr-status-control select {
+  border: 0;
+  background: transparent;
 }
 
 .fr-gate-card {
@@ -289,6 +306,14 @@
   background: var(--warn);
 }
 
+.fr-presence-dot.is-idle {
+  background: #facc15;
+}
+
+.fr-presence-dot.is-dnd {
+  background: var(--bad, #ef4444);
+}
+
 .fr-presence-dot.is-offline {
   background: var(--faint);
 }
@@ -372,6 +397,14 @@
 
 .fr-avatar-status.is-away {
   background: var(--warn);
+}
+
+.fr-avatar-status.is-idle {
+  background: #facc15;
+}
+
+.fr-avatar-status.is-dnd {
+  background: var(--bad, #ef4444);
 }
 
 .fr-avatar-status.is-offline {

@@ -9,7 +9,9 @@ import dev.mapleclient.client.ui.ColorField;
 import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MapleModal;
 import dev.mapleclient.client.ui.MapleScreen;
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.Gfx;
@@ -39,6 +41,7 @@ public final class ModSettingsScreen extends MapleScreen {
     private boolean wide;
     private int scroll, selected = -1;
     private Setting dragging;
+    private final MapleModal.ConfirmDialog resetModal = new MapleModal.ConfirmDialog();
 
     public ModSettingsScreen(Screen parent, MapleMod mod) {
         super(Component.literal(mod.name() + " settings"), parent);
@@ -70,7 +73,7 @@ public final class ModSettingsScreen extends MapleScreen {
             int bx = previewX;
             int y = py + ph - 18 - btnH;
             addRenderableWidget(MapleButton.primary(bx, y, PREVIEW_W, btnH, Component.literal("Back"), b -> onClose()));
-            addRenderableWidget(MapleButton.of(bx, y - btnH - 4, PREVIEW_W, btnH, Component.literal("Reset to defaults"), b -> reset()));
+            addRenderableWidget(MapleButton.of(bx, y - btnH - 4, PREVIEW_W, btnH, Component.literal("Reset to defaults"), b -> promptReset()));
             if (mod instanceof HudElement) addRenderableWidget(MapleButton.of(bx, y - (btnH + 4) * 2, PREVIEW_W, btnH, Component.literal("Edit position"), b -> minecraft.setScreen(new HudEditorScreen(this, mod.id()))));
             listBottom = py + ph - 18;
         } else {
@@ -78,11 +81,22 @@ public final class ModSettingsScreen extends MapleScreen {
             boolean hud = mod instanceof HudElement;
             int n = hud ? 3 : 2, gap = 4, w = (pw - 36 - gap * (n - 1)) / n, x = px + 18;
             if (hud) { addRenderableWidget(MapleButton.of(x, y, w, btnH, Component.literal("Position"), b -> minecraft.setScreen(new HudEditorScreen(this, mod.id())))); x += w + gap; }
-            addRenderableWidget(MapleButton.of(x, y, w, btnH, Component.literal("Reset"), b -> reset())); x += w + gap;
+            addRenderableWidget(MapleButton.of(x, y, w, btnH, Component.literal("Reset"), b -> promptReset())); x += w + gap;
             addRenderableWidget(MapleButton.primary(x, y, w, btnH, Component.literal("Back"), b -> onClose()));
             listBottom = y - 8;
         }
         scroll = Math.max(0, Math.min(scroll, maxScroll()));
+    }
+
+    private void promptReset() {
+        resetModal.open(
+            "Reset " + mod.name(),
+            "Restore all settings for " + mod.name() + " to their defaults?",
+            "Reset",
+            "Cancel",
+            Icons.SETTINGS,
+            this::reset
+        );
     }
 
     private void reset() { ModSettings.reset(config(), mod.id(), settings); }
@@ -126,6 +140,12 @@ public final class ModSettingsScreen extends MapleScreen {
         if (hintFor == null && selected >= 0) hintFor = rows.get(selected).setting();
         if (hintFor != null) MapleUi.smallText(g, font, MapleUi.fitSmall(font, hintFor.hint(), listRight - listX), listX, listBottom - 10, t.muted, false);
         if (wide) drawPreview(g, t);
+    }
+
+    @Override protected void drawOverlay(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
+        if (resetModal.isOpen()) {
+            resetModal.render(g, font, width, height, mx, my, t);
+        }
     }
 
     private void drawRow(GuiGraphics g, Setting s, int y, boolean sel, int mx, int my, MapleTheme t) {
@@ -211,6 +231,7 @@ public final class ModSettingsScreen extends MapleScreen {
     private Setting hoveredSetting(int mx, int my) { int i = rowAt(mx, my); return i < 0 ? null : rows.get(i).setting(); }
 
     @Override protected boolean onMouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (resetModal.isOpen()) return resetModal.mouseClicked(event.x(), event.y(), event.button());
         if (super.onMouseClicked(event, doubleClick)) return true;
         int i = rowAt(event.x(), event.y());
         if (i < 0 || rows.get(i).setting() == null) return false;
@@ -234,6 +255,7 @@ public final class ModSettingsScreen extends MapleScreen {
     }
 
     @Override protected boolean onMouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (resetModal.isOpen()) return true;
         if (dragging != null) { slideTo(dragging, event.x()); return true; }
         return super.onMouseDragged(event, dx, dy);
     }
@@ -241,11 +263,13 @@ public final class ModSettingsScreen extends MapleScreen {
     @Override protected boolean onMouseReleased(MouseButtonEvent event) { dragging = null; return super.onMouseReleased(event); }
 
     @Override protected boolean onMouseScrolled(double x, double y, double h, double v) {
+        if (resetModal.isOpen()) return true;
         if (x < listRight + 8) { scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) (v * ROW_H))); return true; }
         return super.onMouseScrolled(x, y, h, v);
     }
 
     @Override protected boolean onKeyPressed(KeyEvent event) {
+        if (resetModal.isOpen()) return resetModal.keyPressed(event.key());
         int key = event.key();
         if (key == Keys.UP || key == Keys.DOWN) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
         if (selected >= 0 && rows.get(selected).setting() != null) {

@@ -22,7 +22,7 @@ class MenuLayoutTest {
         assertNotNull(l.profile);
         assertNotNull(l.bell, "bell sits between profile chip and quick-action icons");
         assertTrue(l.profile.right() < l.bell.x() && l.bell.right() < l.icons[0].x());
-        assertTrue(l.quit.y() > l.buttons[4].bottom() + 10, "quit is clearly separated below the main buttons");
+        assertTrue(l.quit.right() <= l.buttons[4].x() - 12 && l.quit.bottom() >= 450 - 24, "quit is an unobtrusive bottom-left corner action away from Store");
     }
 
     @Test void nothingOverlapsOrLeavesTheScreenAtAnySize() {
@@ -39,7 +39,7 @@ class MenuLayoutTest {
             assertNull(l.menuCard, at + " unboxed stack");
             assertTrue(l.versionY + 9 <= h, at + " version text fits");
             for (int i = 1; i < l.buttons.length; i++) assertFalse(l.buttons[i].intersects(l.buttons[i - 1]), at + " buttons overlap");
-            assertFalse(l.quit.intersects(l.buttons[4]), at);
+            for (MenuLayout.Rect r : l.buttons) assertFalse(l.quit.intersects(r), at + " quit overlaps main button");
             assertTrue(l.logoMark.bottom() <= l.buttons[0].y(), at + " logo above the buttons");
             for (MenuLayout.Rect i : l.icons) for (MenuLayout.Rect b : l.buttons) assertFalse(i.intersects(b), at + " icon overlaps buttons");
             if (l.bell != null) {

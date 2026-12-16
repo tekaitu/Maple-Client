@@ -17,7 +17,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -136,9 +135,9 @@ public final class MapleChrome {
             TabTile tile = new TabTile(x, tabY, w, tabH, s, s == active, showActiveLabel && s == active, () -> openSection(s));
             if (disabled) {
                 tile.active = false;
-                tile.setTooltip(Tooltip.create(Component.literal("Leave the world to browse servers")));
+                tile.mapleTooltip = "Leave the world to browse servers";
             } else if (!(showActiveLabel && s == active)) {
-                tile.setTooltip(Tooltip.create(Component.literal(s.title)));
+                tile.mapleTooltip = s.title;
             }
             if (s == Section.SOCIAL && MapleNotificationIndicator.hasAlerts()) {
                 tile.alert = true;
@@ -240,6 +239,7 @@ public final class MapleChrome {
         private final boolean selected;
         private final boolean showLabel;
         boolean alert;
+        String mapleTooltip;
         private float hover;
         private final dev.mapleclient.core.anim.Anim.Clock clock = new dev.mapleclient.core.anim.Anim.Clock();
 
@@ -289,6 +289,9 @@ public final class MapleChrome {
             if (alert && !selected) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
             }
+            if (isHovered() && mapleTooltip != null && !mapleTooltip.isBlank()) {
+                MapleTooltip.track(this, mapleTooltip, mx, my);
+            }
         }
     }
 
@@ -298,7 +301,6 @@ public final class MapleChrome {
 
         CloseTile(int x, int y, int w, int h, Runnable action) {
             super(x, y, w, h, Component.literal("Close"), b -> action.run(), DEFAULT_NARRATION);
-            setTooltip(Tooltip.create(Component.literal("Close (Esc / Right Shift)")));
         }
 
         @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
@@ -312,6 +314,9 @@ public final class MapleChrome {
             Gfx.strokeRound(g, x, y, w, h, 6f, 0.5f, border);
             int is = Math.min(11, h - 10);
             Glyphs.draw(g, Icons.CLOSE, x + (w - is) / 2, y + (h - is) / 2, is, ink);
+            if (isHovered()) {
+                MapleTooltip.track(this, "Close (Esc / Right Shift)", mx, my);
+            }
         }
     }
 }

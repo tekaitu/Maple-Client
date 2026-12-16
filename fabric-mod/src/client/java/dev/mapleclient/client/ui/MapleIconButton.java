@@ -3,8 +3,6 @@ package dev.mapleclient.client.ui;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.network.chat.Component;
 
 /** Unified square icon button styling (top-right cluster, bell, close, back, quick actions). */
 public final class MapleIconButton {
@@ -13,7 +11,7 @@ public final class MapleIconButton {
     public static MapleButton widget(int x, int y, int size, int glyph, String tooltip, Button.OnPress action) {
         MapleButton btn = MapleButton.icon(x, y, size, glyph, action);
         if (tooltip != null && !tooltip.isEmpty()) {
-            btn.setTooltip(Tooltip.create(Component.literal(tooltip)));
+            btn.mapleTooltip(tooltip);
         }
         return btn;
     }

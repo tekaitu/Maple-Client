@@ -390,9 +390,6 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 </div>
                 <div className="studio-badge-row">
                   <span className="studio-badge">
-                    {assignedDefaultSkin.model === "classic" ? "Classic" : "Slim"} model
-                  </span>
-                  <span className="studio-badge">
                     {offlineMode ? "Random offline skin" : "Automatic default look"}
                   </span>
                 </div>
@@ -417,11 +414,10 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     legacy={false}
                     cape={null}
                     initialScale={11}
-                    label={`${selected.name}, ${MODEL_LABEL[stageModel]} model, preview`}
+                    label={`${selected.name}, preview`}
                   />
                 </div>
                 <div className="studio-badge-row">
-                  <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
                   <span className="studio-badge">Preview only</span>
                   {applied !== selected.id && (
                     <span className="studio-badge studio-badge-accent">Not applied yet</span>
@@ -455,13 +451,12 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     initialScale={11}
                     label={
                       showingLibrary && selected
-                        ? `${selected.name}, ${MODEL_LABEL[stageModel]} model, preview${chosenCape ? ", cape" : ""}`
-                        : `${appearance.name}, ${MODEL_LABEL[appearance.model]} model${chosenCape ? ", cape" : ""}`
+                        ? `${selected.name}, preview${chosenCape ? ", cape" : ""}`
+                        : `${appearance.name}${chosenCape ? ", cape" : ""}`
                     }
                   />
                 </div>
                 <div className="studio-badge-row">
-                  <span className="studio-badge">{MODEL_LABEL[stageModel]} model</span>
                   <span className="studio-badge">
                     {showingLibrary ? "Preview only" : chosenCape ? "Account cape" : "No cape"}
                   </span>
@@ -496,7 +491,6 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
           <section className="studio-panel" aria-label="Account appearance">
             <div className="studio-panel-head">
               <h2>Your account</h2>
-              {player && <Badge tone="info">{appearance ? MODEL_LABEL[accountModel] : "Loading"}</Badge>}
             </div>
             {player ? (
               <>
@@ -542,11 +536,11 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
             )}
           </section>
 
-          <section className="studio-panel" aria-label="Character model">
+          <section className="studio-panel" aria-label="Player profile">
             <div className="panel-top">
               <div>
                 <span className="section-kicker">PLAYER PROFILE</span>
-                <h2>Character model</h2>
+                <h2>Character preview</h2>
               </div>
               <span className={`connected-pill ${!player && !offlineMode ? "is-off" : ""}`}>
                 <i /> {player ? "Connected" : offlineMode ? "Offline" : "Signed out"}
@@ -569,7 +563,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 </strong>
                 <small>
                   {player
-                    ? "UUID synced with Microsoft"
+                    ? "Synced with Microsoft account"
                     : offlineMode
                       ? "Random offline skin assigned automatically"
                       : "Sign in with Microsoft to use a custom skin"}
@@ -749,7 +743,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 <div>
                   <p className="studio-selected-name">{selected.name}</p>
                   <p className="muted small">
-                    {MODEL_LABEL[selected.model]} · {sourceLabel(selected.source)}
+                    {sourceLabel(selected.source)}
                     {applied === selected.id ? " · currently applied" : ""}
                   </p>
                 </div>
@@ -820,7 +814,6 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                       </span>
                       <span className="studio-library-text">
                         <span className="studio-library-name">{s.name}</span>
-                        <span className="muted small">{MODEL_LABEL[s.model]}</span>
                       </span>
                       {applied === s.id && <Badge tone="good">In use</Badge>}
                     </button>

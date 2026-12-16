@@ -7,7 +7,6 @@ import dev.mapleclient.client.dashboard.ServerStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
 /** Square partner-server tile for the left strip: coloured monogram, live status dot, tooltip with players and ping. */
@@ -15,6 +14,7 @@ public final class PartnerTile extends Button {
     private final DashboardConfig.Partner partner;
     private float hover;
     private String tooltipKey = "";
+    private String mapleTooltip = "";
     private final Anim.Clock clock = new Anim.Clock();
 
     public PartnerTile(int x, int y, int size, DashboardConfig.Partner partner, OnPress action) {
@@ -40,7 +40,7 @@ public final class PartnerTile extends Button {
             case CHECKING -> "Checking status…";
         });
         sb.append('\n').append(partner.address());
-        setTooltip(Tooltip.create(Component.literal(sb.toString())));
+        mapleTooltip = sb.toString();
     }
 
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
@@ -66,6 +66,9 @@ public final class PartnerTile extends Button {
         int dx = x + w - d + 1, dy = y + h - d + 1;
         Gfx.fillRound(g, dx - 1, dy - 1, d + 2, d + 2, (d + 2) / 2f, 0xFF000000 | (t.panel & 0xFFFFFF));
         Gfx.fillRound(g, dx, dy, d, d, d / 2f, dot);
+        if (isHovered() && !mapleTooltip.isBlank()) {
+            MapleTooltip.track(this, mapleTooltip, mouseX, mouseY);
+        }
     }
 
     static String monogram(String name) {

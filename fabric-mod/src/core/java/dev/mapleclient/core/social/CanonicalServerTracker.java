@@ -44,6 +44,11 @@ public final class CanonicalServerTracker {
         return canonicalServer;
     }
 
+    /** Human-readable server location or "In Menu" when not connected to a multiplayer server. */
+    public synchronized String displayLocation() {
+        return canonicalServer != null && !canonicalServer.isEmpty() ? canonicalServer : "In Menu";
+    }
+
     public synchronized void reset() {
         canonicalServer = null;
         recognizedApex = null;

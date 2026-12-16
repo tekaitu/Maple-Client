@@ -24,10 +24,10 @@ public final class ClickGuiLayout {
         @Override public String toString() { return "Rect[x=" + x + ", y=" + y + ", w=" + w + ", h=" + h + "]"; }
     }
 
-    public static final int TOP_H = 0, PAD = 10, DEFAULT_W = 680, DEFAULT_H = 384, HEADER_H = 22;
+    public static final int TOP_H = 0, PAD = 10, DEFAULT_W = 736, DEFAULT_H = 408, HEADER_H = 22;
     public static final int MIN_W = 260, MIN_H = 170;
 
-    public final Rect window, topBar, brand, homeButton, closeButton, sidebar, content, filterBar,
+    public final Rect window, topBar, header, backButton, forwardButton, brand, homeButton, closeButton, sidebar, content, filterBar,
         search, favoritesButton, profileButton, shareButton, hudButton, list, pane, grip;
     /** Compact horizontal layout when window width is narrow. */
     public final boolean rail;
@@ -53,42 +53,53 @@ public final class ClickGuiLayout {
         window = new Rect(x, y, w, h);
 
         int pad = w < 340 ? 6 : PAD;
-        int cx = x + pad;
+        rail = w < 440;
+        boolean showSidebar = w >= 540 && h >= 210;
+        int sidebarW = showSidebar ? clamp(Math.round(w * 0.185f), 116, 134) : 0;
+        int sideGap = showSidebar ? 8 : 0;
+        sidebar = new Rect(x + pad, y + pad, sidebarW, Math.max(1, h - pad * 2));
+
+        int cx = x + pad + sidebarW + sideGap;
         int cy = y + pad;
-        int cw = Math.max(1, w - pad * 2);
+        int cw = Math.max(1, x + w - pad - cx);
         int ch = Math.max(1, h - pad * 2);
         content = new Rect(cx, cy, cw, ch);
         pane = content;
 
-        rail = w < 440;
-        // Legacy chrome rects are kept cleanly bounded inside window (MapleChrome handles outer tabs/close).
         topBar = new Rect(cx, cy, cw, 0);
-        sidebar = new Rect(cx, cy, 0, ch);
-        brand = new Rect(cx, cy, 0, 0);
+        brand = showSidebar ? new Rect(sidebar.x() + 8, sidebar.y() + 8, Math.max(16, sidebarW - 16), 22) : new Rect(cx, cy, 0, 0);
         homeButton = new Rect(cx + cw, cy, 0, 0);
-        closeButton = new Rect(cx + cw, cy, 0, 0);
 
-        // Top control strip: right cluster (HUD, Share, Profiles, Favorites, Search), left filter chips.
+        boolean hasTopRow = ch >= 168;
+        int topRowH = hasTopRow ? HEADER_H : 0;
+        int topRowGap = hasTopRow ? 6 : 0;
+        header = new Rect(cx, cy, cw, topRowH);
+        int navBtn = hasTopRow ? HEADER_H : 0;
+        backButton = new Rect(cx, cy, navBtn, topRowH);
+        forwardButton = new Rect(cx + navBtn + (hasTopRow ? 3 : 0), cy, navBtn, topRowH);
+        closeButton = new Rect(cx + cw - navBtn, cy, navBtn, topRowH);
+
+        // Control strip inside content below top navigation strip
+        int ctrlY = cy + topRowH + topRowGap;
         boolean twoLineHeader = cw < 420 && ch >= 140;
-        hudLabel = cw >= 540;
-        profileLabel = cw >= 620;
+        hudLabel = cw >= 480;
+        profileLabel = cw >= 540;
         int gap = 4;
-        int hy = cy;
         int hudW = hudLabel ? 56 : HEADER_H;
         int profW = profileLabel ? 70 : HEADER_H;
 
-        hudButton = new Rect(content.right() - hudW, hy, hudW, HEADER_H);
-        shareButton = new Rect(hudButton.x() - gap - HEADER_H, hy, HEADER_H, HEADER_H);
-        profileButton = new Rect(shareButton.x() - gap - profW, hy, profW, HEADER_H);
-        favoritesButton = new Rect(profileButton.x() - gap - HEADER_H, hy, HEADER_H, HEADER_H);
+        hudButton = new Rect(content.right() - hudW, ctrlY, hudW, HEADER_H);
+        shareButton = new Rect(hudButton.x() - gap - HEADER_H, ctrlY, HEADER_H, HEADER_H);
+        profileButton = new Rect(shareButton.x() - gap - profW, ctrlY, profW, HEADER_H);
+        favoritesButton = new Rect(profileButton.x() - gap - HEADER_H, ctrlY, HEADER_H, HEADER_H);
 
         int searchW = twoLineHeader
             ? Math.max(44, favoritesButton.x() - gap - cx)
             : clamp(Math.round(cw * 0.22f), 78, 132);
         int maxSearchX = Math.max(cx, favoritesButton.x() - gap - searchW);
-        search = new Rect(maxSearchX, hy, Math.max(40, favoritesButton.x() - gap - maxSearchX), HEADER_H);
+        search = new Rect(maxSearchX, ctrlY, Math.max(40, favoritesButton.x() - gap - maxSearchX), HEADER_H);
 
-        int filterY = twoLineHeader ? hy + HEADER_H + 6 : hy;
+        int filterY = twoLineHeader ? ctrlY + HEADER_H + 6 : ctrlY;
         int filterW = twoLineHeader ? cw : Math.max(0, search.x() - gap - cx);
         filterBar = new Rect(cx, filterY, filterW, HEADER_H);
 

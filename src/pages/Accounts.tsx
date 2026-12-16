@@ -200,9 +200,9 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
 
   return (
     <Card
-      title="Maple Account & Ecosystem (Optional)"
+      title="Maple Account"
       icon={<SparkIcon />}
-      description="Optional website session synced with mapleclient.net for support tickets, Shards, and Discord linking. Minecraft Friends, presence, cosmetics, and Maple+ already work directly with your signed-in Microsoft UUID."
+      description="Sync Shards, cosmetics, Discord linking, and Friends across Maple Client."
       action={
         <Badge tone={snap?.signedIn ? (plusActive ? "good" : "info") : "neutral"}>
           {snap?.signedIn ? (plusActive ? "Maple+" : "Connected") : "Not connected"}
@@ -218,8 +218,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
       {!snap?.signedIn ? (
         <div className="maple-account-signin">
           <p className="muted small">
-            Signing in with Microsoft automatically connects your Minecraft UUID to Maple Friends, cosmetics, and Maple+.
-            Sign in below only if you want optional website tools such as Shards or Discord linking.
+            Signing in with Microsoft automatically connects your account to Maple Friends, cosmetics, and Maple+.
+            Sign in below if you want to link your mapleclient.net session directly.
           </p>
           <div className="row">
             <Button
@@ -260,7 +260,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             <input
               type="text"
               aria-label="Maple launcher link code"
-              placeholder="Paste PKCE handoff code (if finishing manually)"
+              placeholder="Paste sign-in code (if finishing manually)"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
@@ -310,8 +310,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               </dd>
             </div>
             <div>
-              <dt>Minecraft Verification</dt>
-              <dd>{snap.minecraftVerified ? "Verified Java Edition profile" : "Not verified yet"}</dd>
+              <dt>Minecraft Profile</dt>
+              <dd>{snap.minecraftVerified ? "Connected to Java Edition" : "Needs Microsoft refresh"}</dd>
             </div>
             <div>
               <dt>Discord Account</dt>
@@ -329,7 +329,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             </Button>
             {!snap.minecraftVerified && msSignedIn && (
               <Button type="button" variant="primary" size="sm" loading={maple.busy} onClick={() => void maple.verifyMinecraft()}>
-                Verify Microsoft account
+                Refresh Microsoft link
               </Button>
             )}
             {!snap.discord.linked && (
@@ -410,7 +410,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                       <div className="account-list-text">
                         <strong>{sess.deviceLabel}</strong>
                         <span className="muted small">
-                          {sess.tokenScope} · seen {sess.lastSeenAtIso}
+                          Active session · {sess.lastSeenAtIso}
                         </span>
                       </div>
                       {sess.current && <Badge tone="good">This device</Badge>}
@@ -552,10 +552,10 @@ export function AccountsPage({
               </p>
             )}
             <p className="muted small" style={{ marginTop: 8 }}>
-              {signedIn ? t("playtime.identityVerified") : t("playtime.identityUnverified")}
+              {signedIn ? "Synced to your Microsoft account" : "Sign in with Microsoft to link your playtime across sessions."}
             </p>
             <p className="muted small" style={{ marginTop: 4 }}>
-              {t("playtime.syncStatusLocal")} · {t("playtime.syncContractPending")}
+              {t("playtime.syncStatusLocal")}
             </p>
           </Card>
 

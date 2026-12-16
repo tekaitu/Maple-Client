@@ -37,7 +37,7 @@ public final class CpsMod extends HudMod {
     @Override protected List<Setting> appearance() { return SIMPLE; }
     @Override protected int baseWidth(ModContext m) {
         String widest = on(m.config(), "right") ? "00 | 00" : "00";
-        return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "CPS", ""), widest), TextStyle.BODY) + 10;
+        return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "CPS", ""), widest), TextStyle.HUD) + 10;
     }
     @Override protected int baseHeight(ModContext m) { return 16; }
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */
@@ -59,6 +59,6 @@ public final class CpsMod extends HudMod {
     @Override protected void draw(Canvas canvas, int x, int y, float tick, ModContext m) {
         MapleConfig c = m.config();
         surface(canvas, x, y, baseWidth(m), 16, 6, c, MapleTheme.current(c));
-        canvas.text(text.get(opt(c, "format"), "CPS", "", value(m, System.currentTimeMillis())), TextStyle.BODY, x + 5, y + 3, textColor(c), shadowOn(c));
+        canvas.text(text.get(opt(c, "format"), "CPS", "", value(m, System.currentTimeMillis())), TextStyle.HUD, x + 5, y + 3, textColor(c), shadowOn(c));
     }
 }

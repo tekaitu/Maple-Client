@@ -739,10 +739,12 @@ fn validate_presence_status(raw: &str) -> Result<&'static str, MapleApiError> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "online" => Ok("online"),
         "away" => Ok("away"),
+        "idle" => Ok("idle"),
+        "dnd" | "do_not_disturb" => Ok("dnd"),
         "offline" => Ok("offline"),
         _ => Err(validation_err(
             "VALIDATION_ERROR",
-            "Presence status must be online, away, or offline.",
+            "Presence status must be online, away, idle, dnd, or offline.",
         )),
     }
 }
@@ -1460,6 +1462,14 @@ mod tests {
         );
         assert!(validate_server_address(Some("https://mapleclient.net/lobby")).is_err());
         assert!(validate_server_address(Some("play.mapleclient.net:0")).is_err());
+
+        assert_eq!(validate_presence_status("online").unwrap(), "online");
+        assert_eq!(validate_presence_status("away").unwrap(), "away");
+        assert_eq!(validate_presence_status("idle").unwrap(), "idle");
+        assert_eq!(validate_presence_status("dnd").unwrap(), "dnd");
+        assert_eq!(validate_presence_status("do_not_disturb").unwrap(), "dnd");
+        assert_eq!(validate_presence_status("offline").unwrap(), "offline");
+        assert!(validate_presence_status("invisible").is_err());
     }
 
     #[test]

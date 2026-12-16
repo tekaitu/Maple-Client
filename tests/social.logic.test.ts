@@ -72,7 +72,7 @@ describe("social domain logic", () => {
 
     expect(
       formatPresenceDisplay(presence("u1", { status: "online", clientSurface: "mod", serverAddress: null })),
-    ).toEqual({ bucket: "online", label: "Online", detail: "In Minecraft" });
+    ).toEqual({ bucket: "online", label: "Online", detail: "In Menu" });
 
     expect(
       formatPresenceDisplay(presence("u1", { status: "online", clientSurface: "launcher" })),
@@ -80,7 +80,15 @@ describe("social domain logic", () => {
 
     expect(
       formatPresenceDisplay(presence("u1", { status: "away", clientSurface: "mod", serverAddress: "eu.minemen.club" })),
-    ).toEqual({ bucket: "away", label: "Away", detail: "Away in Minecraft (eu.minemen.club)" });
+    ).toEqual({ bucket: "away", label: "Away", detail: "Away · eu.minemen.club" });
+
+    expect(
+      formatPresenceDisplay(presence("u1", { status: "idle", clientSurface: "mod", serverAddress: null })),
+    ).toEqual({ bucket: "idle", label: "Idle", detail: "Idle in Menu" });
+
+    expect(
+      formatPresenceDisplay(presence("u1", { status: "dnd", clientSurface: "launcher", serverAddress: null })),
+    ).toEqual({ bucket: "dnd", label: "Do Not Disturb", detail: "Do Not Disturb" });
 
     expect(normalizePresenceBucket(presence("u1", { status: "online", hidden: true }))).toBe("offline");
     expect(formatPresenceDisplay(presence("u1", { status: "online", hidden: true })).label).toBe("Offline");

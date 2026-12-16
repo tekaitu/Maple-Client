@@ -47,6 +47,7 @@ public final class Appearance {
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Maple, Dark, Colorful, Light, Graphite, Midnight, Glass).", "Maple", THEMES).group("Look"),
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
+        Setting.toggle("animations", "Animations", "Smooth, clean transitions and hover animations in Maple menus.", true).group("Look"),
         Setting.choice("textcolor", "Text colour", "The colour tone of text in menus.", "White", TEXTS).group("Look"),
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Menus are solid by default; lower lets more of the game show through.", 100, 15, 100, 5, "%").group("Transparency"),
@@ -89,16 +90,25 @@ public final class Appearance {
     static MapleTheme build(int theme, int accentBase, int text, int menuOpacity, int dim) {
         MapleTheme base = MapleTheme.DARK;
         int panelAlpha = Math.round(255f * menuOpacity / 100f * PANEL_ALPHA_SCALE[theme] / 100f);
-        int panel = Colors.withAlpha(0xFF000000 | PANEL[theme], panelAlpha);
-        int tint = TINT[theme];
+        int opaquePanel = 0xFF000000 | PANEL[theme];
+        int panel = Colors.withAlpha(opaquePanel, panelAlpha);
+        int tint = 0xFF000000 | TINT[theme];
         boolean glass = theme == GLASS;
         boolean light = theme == LIGHT;
-        int surface = light ? Colors.withAlpha(tint, 0x16) : Colors.withAlpha(tint, glass ? 0x16 : 0x1A);
-        int surfaceHover = light ? Colors.withAlpha(tint, 0x26) : Colors.withAlpha(tint, glass ? 0x30 : 0x2B);
-        int field = light ? 0xFFEAE3D7 : base.field;
-        int fieldHover = light ? 0xFFE1D8C9 : Colors.withAlpha(tint, 0x26);
-        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : (light ? 0xFA : 0xF2));
-        int border = Colors.withAlpha(tint, glass ? 0x3C : (light ? 0x33 : 0x1F)); // glass has a visible rim, light uses subtle espresso hairline
+        int surface = glass
+            ? Colors.withAlpha(TINT[theme], 0x16)
+            : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.08f : 0.10f), panelAlpha);
+        int surfaceHover = glass
+            ? Colors.withAlpha(TINT[theme], 0x30)
+            : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.14f : 0.17f), panelAlpha);
+        int field = glass
+            ? (light ? 0xFFEAE3D7 : 0x48000000)
+            : (light ? 0xFFEAE3D7 : Colors.withAlpha(Colors.mix(opaquePanel, 0xFF000000, 0.25f), panelAlpha));
+        int fieldHover = glass
+            ? Colors.withAlpha(TINT[theme], 0x26)
+            : (light ? 0xFFE1D8C9 : Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.15f), panelAlpha));
+        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : 0xFF);
+        int border = Colors.withAlpha(TINT[theme], glass ? 0x3C : (light ? 0x33 : 0x1F)); // glass has a visible rim, light uses subtle espresso hairline
         boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
         int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
         int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
@@ -111,6 +121,19 @@ public final class Appearance {
         return new MapleTheme(overlay, panel, surface, border, accentBase, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);
     }
 
+    /** Palette summary for Theme preview cards: {panelRgb, popupRgb, cardRgb, textRgb, isLight(0/1), isGlass(0/1)}. */
+    public static int[] previewColors(int themeIndex) {
+        int i = Math.max(0, Math.min(THEMES.length - 1, themeIndex));
+        boolean light = i == LIGHT;
+        boolean glass = i == GLASS;
+        int panelRgb = 0xFF000000 | PANEL[i];
+        int popupRgb = 0xFF000000 | POPUP[i];
+        int cardRgb = glass ? 0x80202630 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, 0xFF2B303A, 0.45f));
+        int textRgb = light ? 0xFF2D2822 : 0xFFE5E7EB;
+        return new int[] {panelRgb, popupRgb, cardRgb, textRgb, light ? 1 : 0, glass ? 1 : 0};
+    }
+
+    public static boolean animations(MapleConfig config) { return config == null || !"false".equals(get(config, "animations")); }
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
     public static boolean minecraftFont(MapleConfig config) { return config != null && get(config, "font").equals("Minecraft"); }
     public static boolean blurHudEditor(MapleConfig config) { return config != null && !get(config, "blur").equals(BLUR_OFF); }
