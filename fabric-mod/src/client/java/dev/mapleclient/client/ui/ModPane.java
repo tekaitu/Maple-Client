@@ -123,12 +123,20 @@ public final class ModPane {
         Gfx.fillRound(g, x + pad + 30, cy + 16, 4, 4, 2, dotCol);
         String sub = mod.category().label + (mod.isCoreProtected() ? " · Always active" : (mod.available() ? (on ? " · Enabled" : " · Disabled") : " · " + mod.statusLabel()));
         int subColor = mod.available() && on ? accentInk : t.muted;
-        MapleUi.smallText(g, font, sub, x + pad + 37, cy + 14, subColor, false);
+        int hdrRight = twoCol ? dividerX - x - pad - 4 : w - pad * 2;
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, Math.max(24, hdrRight - 36)), x + pad + 37, cy + 14, subColor, false);
         cy += 30;
         for (String line : descLines) { MapleUi.smallText(g, font, line, x + pad, cy, t.muted, false); cy += 10; }
         for (String line : noteLines) { MapleUi.smallText(g, font, line, x + pad, cy + 2, t.muted, false); cy += 10; }
         if (!mod.available()) {
-            MapleUi.smallText(g, font, mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "Requires Maple sign-in to activate." : "Not available yet.", x + pad, y + h - pad - 8, t.muted, false);
+            String unavail = mod.status() == dev.mapleclient.core.module.ModStatus.ON_HOLD ? "Requires Maple sign-in to activate." : "Not available yet.";
+            int lw = twoCol ? Math.min(190, (w - pad * 2) * 42 / 100) : (w - pad * 2);
+            List<String> uLines = MapleUi.wrapSmall(font, unavail, Math.max(40, lw), 2);
+            int uy = Math.max(cy + 6, y + h - pad - uLines.size() * 10);
+            for (String line : uLines) {
+                MapleUi.smallText(g, font, line, x + pad, uy, t.muted, false);
+                uy += 10;
+            }
             return;
         }
         if (previewRect != null) HudPreview.draw(g, (HudElement) mod, cfg, t, previewRect.x(), previewRect.y(), previewRect.w(), previewRect.h());

@@ -77,6 +77,17 @@ class ClickGuiLayoutTest {
         assertEquals(310, custom.window.h());
     }
 
+    @Test void sidebarAppearsOnlyWhenTallEnoughForNavigationAndFooter() {
+        var shortWide = new ClickGuiLayout(854, 480, 620, 220, 90);
+        assertEquals(0, shortWide.sidebar.w(), "short window hides sidebar instead of overlapping footer");
+
+        var tallWide = new ClickGuiLayout(854, 480, 620, 262, 90);
+        assertTrue(tallWide.sidebar.w() >= 116, "sidebar visible when window meets 262px height");
+        assertTrue(tallWide.sidebar.h() >= 242, "sidebar height leaves space for 7 actions and footer");
+        assertInside(tallWide.sidebar, tallWide.window, "sidebar inside window");
+        assertFalse(tallWide.sidebar.intersects(tallWide.content), "sidebar separate from content");
+    }
+
     @Test void rectCenterMatchesMidpoint() {
         ClickGuiLayout.Rect r = new ClickGuiLayout.Rect(12, 24, 46, 16);
         assertEquals(35, r.centerX());

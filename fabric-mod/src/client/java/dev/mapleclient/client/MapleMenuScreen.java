@@ -258,7 +258,7 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     private int computeReserve() {
-        if (width < 540 || height < 210) return MapleChrome.reserve(width, height);
+        if (width < 540 || height < 262) return MapleChrome.reserve(width, height);
         return 10;
     }
 
@@ -322,21 +322,21 @@ public final class MapleMenuScreen extends MapleScreen {
         int pad = 7;
         int x = sb.x() + pad;
         int w = Math.max(20, sb.w() - pad * 2);
-        int y = sb.y() + 36;
+        int y = sb.y() + 34;
 
         sidebarActions.add(new SidebarAction(SB_EDIT_HUD, "Edit HUD", Icons.HUD, false, new ClickGuiLayout.Rect(x, y, w, 20)));
-        y += 32; // space + MODS & OPTIONS header
-        sidebarActions.add(new SidebarAction(SB_MODS, "Mods", Icons.SETTINGS, view == View.MODS || view == View.MODULE, new ClickGuiLayout.Rect(x, y, w, 19)));
-        y += 21;
-        sidebarActions.add(new SidebarAction(SB_PROFILES, "Profiles", Icons.LAYERS, view == View.PROFILES, new ClickGuiLayout.Rect(x, y, w, 19)));
-        y += 21;
-        sidebarActions.add(new SidebarAction(SB_KEYBINDS, "Keybinds", Icons.KEY, view == View.KEYBINDS, new ClickGuiLayout.Rect(x, y, w, 19)));
-        y += 31; // space + PERSONALIZATION header
-        sidebarActions.add(new SidebarAction(SB_THEMES, "Themes", Icons.DROPLET, view == View.THEMES, new ClickGuiLayout.Rect(x, y, w, 19)));
-        y += 21;
-        sidebarActions.add(new SidebarAction(SB_COSMETICS, "Cosmetics", Icons.COSMETICS, false, new ClickGuiLayout.Rect(x, y, w, 19)));
-        y += 21;
-        sidebarActions.add(new SidebarAction(SB_PREFS, "Preferences", Icons.TOOLS, view == View.PREFERENCES, new ClickGuiLayout.Rect(x, y, w, 19)));
+        y += 38; // 20 (button) + 6 (gap) + 12 (MODS & OPTIONS heading)
+        sidebarActions.add(new SidebarAction(SB_MODS, "Mods", Icons.SETTINGS, view == View.MODS || view == View.MODULE, new ClickGuiLayout.Rect(x, y, w, 18)));
+        y += 20;
+        sidebarActions.add(new SidebarAction(SB_PROFILES, "Profiles", Icons.LAYERS, view == View.PROFILES, new ClickGuiLayout.Rect(x, y, w, 18)));
+        y += 20;
+        sidebarActions.add(new SidebarAction(SB_KEYBINDS, "Keybinds", Icons.KEY, view == View.KEYBINDS, new ClickGuiLayout.Rect(x, y, w, 18)));
+        y += 37; // 18 (button) + 7 (gap) + 12 (PERSONALIZATION heading)
+        sidebarActions.add(new SidebarAction(SB_THEMES, "Themes", Icons.DROPLET, view == View.THEMES, new ClickGuiLayout.Rect(x, y, w, 18)));
+        y += 20;
+        sidebarActions.add(new SidebarAction(SB_COSMETICS, "Cosmetics", Icons.COSMETICS, false, new ClickGuiLayout.Rect(x, y, w, 18)));
+        y += 20;
+        sidebarActions.add(new SidebarAction(SB_PREFS, "Preferences", Icons.TOOLS, view == View.PREFERENCES, new ClickGuiLayout.Rect(x, y, w, 18)));
 
         int bellSize = 18;
         int footerY = sb.bottom() - 26;
@@ -564,13 +564,15 @@ public final class MapleMenuScreen extends MapleScreen {
         ClickGuiLayout.Rect b = layout.brand;
         int markSize = 15;
         MapleAssetTextures.drawMark(g, b.x(), b.y() + 3, markSize, markSize, accentInk);
-        MapleUi.headingText(g, font, "MAPLE CLIENT", b.x() + markSize + 6, b.y() + 6, t.text);
+        MapleUi.headingText(g, font, MapleUi.fit(font, "MAPLE CLIENT", Math.max(24, b.w() - markSize - 6), MapleUi::heading), b.x() + markSize + 6, b.y() + 6, t.text);
 
-        // Section headings aligned right above groups
+        // Section headings aligned cleanly above nav groups with zero overlap
         int x = sb.x() + 8;
-        int firstNavY = sb.y() + 36 + 20 + 4;
-        MapleUi.smallText(g, font, "MODS & OPTIONS", x, firstNavY, t.muted, false);
-        MapleUi.smallText(g, font, "PERSONALIZATION", x, firstNavY + 8 + 63 + 4, t.muted, false);
+        int labelMaxW = Math.max(24, sb.w() - 16);
+        int hdr1Y = sb.y() + 60;
+        int hdr2Y = sb.y() + 137;
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "MODS & OPTIONS", labelMaxW), x, hdr1Y, t.muted, false);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "PERSONALIZATION", labelMaxW), x, hdr2Y, t.muted, false);
 
         boolean suppress = anyModalOpen();
         for (SidebarAction a : sidebarActions) {

@@ -56,7 +56,7 @@ public final class ClickGuiLayout {
 
         int pad = w < 340 ? 6 : PAD;
         rail = w < 440;
-        boolean showSidebar = w >= 540 && h >= 210;
+        boolean showSidebar = w >= 540 && h >= 262;
         int sidebarW = showSidebar ? clamp(Math.round(w * 0.185f), 116, 134) : 0;
         int sideGap = showSidebar ? 8 : 0;
         sidebar = new Rect(x + pad, y + pad, sidebarW, Math.max(1, h - pad * 2));

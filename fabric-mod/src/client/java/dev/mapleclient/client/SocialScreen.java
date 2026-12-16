@@ -665,8 +665,13 @@ public final class SocialScreen extends MapleScreen {
         if (all.isEmpty() && incoming.isEmpty()) {
             int iconSize = Math.min(40, Math.max(24, h / 4));
             MapleAssetTextures.drawEmptySocial(g, x + w / 2 - iconSize / 2, y + h / 2 - iconSize - 2, iconSize, iconSize);
-            MapleUi.centered(g, font, MapleLanguage.tr("social.emptyFriendsTitle"), x + w / 2, y + h / 2 + 4, t.text);
-            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.emptyFriendsBody"), x + w / 2, y + h / 2 + 18, t.muted);
+            MapleUi.centered(g, font, MapleUi.fitBody(font, MapleLanguage.tr("social.emptyFriendsTitle"), Math.max(40, w - 16)), x + w / 2, y + h / 2 + 4, t.text);
+            int by = y + h / 2 + 18;
+            for (String line : MapleUi.wrapSmall(font, MapleLanguage.tr("social.emptyFriendsBody"), Math.max(40, w - 16), 2)) {
+                if (by + 10 > y + h) break;
+                MapleUi.centeredSmall(g, font, line, x + w / 2, by, t.muted);
+                by += 11;
+            }
             return;
         }
         if (online.isEmpty() && offline.isEmpty() && !needle.isEmpty()) {
@@ -799,8 +804,14 @@ public final class SocialScreen extends MapleScreen {
             convs.add(c);
         }
         if (convs.isEmpty()) {
-            MapleUi.centered(g, font, needle.isEmpty() ? MapleLanguage.tr("social.emptyChats") : "No matching chats", x + w / 2, y + h / 2 - 10, t.text);
-            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.emptyChatsBody"), x + w / 2, y + h / 2 + 4, t.muted);
+            String emptyTitle = needle.isEmpty() ? MapleLanguage.tr("social.emptyChats") : "No matching chats";
+            MapleUi.centered(g, font, MapleUi.fitBody(font, emptyTitle, Math.max(40, w - 16)), x + w / 2, y + h / 2 - 10, t.text);
+            int by = y + h / 2 + 4;
+            for (String line : MapleUi.wrapSmall(font, MapleLanguage.tr("social.emptyChatsBody"), Math.max(40, w - 16), 2)) {
+                if (by + 10 > y + h) break;
+                MapleUi.centeredSmall(g, font, line, x + w / 2, by, t.muted);
+                by += 11;
+            }
             return;
         }
         sortConversations(convs);
@@ -964,7 +975,6 @@ public final class SocialScreen extends MapleScreen {
         for (String[] row : rows) {
             if (ry + 36 > y + h) break;
             MaplePanel.card(g, x, ry, w, 34, 6, t.cardFill, t.border, 0);
-            MapleUi.text(g, font, row[0], x + 8, ry + 11, t.text, false);
             String nice = switch (row[1]) {
                 case "everyone" -> "Everyone";
                 case "friends_of_friends" -> "Friends of friends";
@@ -972,12 +982,13 @@ public final class SocialScreen extends MapleScreen {
                 case "nobody" -> "Nobody";
                 default -> row[1];
             };
-            int pillW = Math.max(76, MapleUi.smallWidth(font, nice) + 16);
+            int pillW = Math.min(Math.max(70, MapleUi.smallWidth(font, nice) + 16), Math.max(60, w / 2));
             int pillX = x + w - pillW - 8;
+            MapleUi.text(g, font, MapleUi.fitBody(font, row[0], Math.max(24, pillX - x - 14)), x + 8, ry + 12, t.text, false);
             boolean hovered = mx >= pillX && mx < pillX + pillW && my >= ry + 8 && my < ry + 26;
             Gfx.fillRound(g, pillX, ry + 8, pillW, 18, 5, hovered ? t.cardSelected : t.accentGlow);
             Gfx.strokeRound(g, pillX, ry + 8, pillW, 18, 5, 0.5f, accentInk);
-            MapleUi.centeredSmall(g, font, nice, pillX + pillW / 2, ry + 13, accentInk);
+            MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, nice, Math.max(24, pillW - 8)), pillX + pillW / 2, ry + 13, accentInk);
             String kind = row[2];
             hitActions.add(new HitAction(pillX, ry + 8, pillW, 18, () -> cyclePrivacy(kind, p), null));
             ry += 38;
@@ -1044,10 +1055,14 @@ public final class SocialScreen extends MapleScreen {
         int msgW = layout.chatFeed.w();
 
         if (msgs.isEmpty()) {
-            MapleUi.centered(g, font, "Start of your private DM with " + peerName,
+            MapleUi.centered(g, font, MapleUi.fitBody(font, "Start of your private DM with " + peerName, Math.max(40, msgW - 12)),
                 msgX + msgW / 2, feedTopY + feedHeight / 2 - 8, t.text);
-            MapleUi.centeredSmall(g, font, "Type below to send an encrypted launcher-relayed DM",
-                msgX + msgW / 2, feedTopY + feedHeight / 2 + 6, t.muted);
+            int ey = feedTopY + feedHeight / 2 + 6;
+            for (String line : MapleUi.wrapSmall(font, "Type below to send an encrypted launcher-relayed DM", Math.max(40, msgW - 12), 2)) {
+                if (ey + 10 > feedTopY + feedHeight) break;
+                MapleUi.centeredSmall(g, font, line, msgX + msgW / 2, ey, t.muted);
+                ey += 11;
+            }
         } else {
             String selfUuid = MapleSocialClient.selfUuidNormalized();
             int totalH = 0;
@@ -1105,10 +1120,11 @@ public final class SocialScreen extends MapleScreen {
     }
 
     private void drawRecentSwitcherStrip(GuiGraphics g, int mx, int my, MapleTheme t) {
+        MenuLayout.Rect strip = layout.recentStrip;
+        if (strip == null || strip.h() <= 6) return;
         List<ConversationItem> convs = new ArrayList<>(MapleSocialClient.conversations());
         if (convs.isEmpty()) return;
         sortConversations(convs);
-        MenuLayout.Rect strip = layout.recentStrip;
         int x = strip.x();
         int shown = 0;
         for (ConversationItem c : convs) {

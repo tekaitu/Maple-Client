@@ -51,14 +51,28 @@ This document summarizes the cohesive in-game Fabric UI redesign, identity/namet
 
 ---
 
-## 6. Verification Scope (Local Container vs. GitHub Actions CI)
+## 6. UI Spacing, Scaling & Widget Quality Rework
+
+- **Sidebar & Navigation Bounds (`ClickGuiLayout`, `MapleMenuScreen`)**:
+  - Enforced minimum sidebar height (`h >= 262`) so short windows cleanly switch to top chrome instead of overlapping the bottom player footer, and aligned sidebar section headings (`MODS & OPTIONS`, `PERSONALIZATION`) with non-overlapping item heights and gaps.
+- **Title, Onboarding, Modals & Initialization (`MapleTitleScreen`, `MapleWelcomeScreen`, `ColorPickerScreen`, `ValueEntryScreen`, `MapleInitializationScreen`)**:
+  - Expanded `MapleTitleScreen` profile popover height (`popH = 190`) so all four profile actions fit comfortably, clamped `versionLine` width against the corner `Quit` button on tiny viewports, and fitted popover status/action labels.
+  - Made `MapleWelcomeScreen`, `ColorPickerScreen`, and `ValueEntryScreen` dynamically size to compact viewports/high GUI scales with wrapped body copy, fitted headers, and full SV gradient coverage.
+  - Updated `MapleInitializationScreen` to use theme-semantic accent/track tokens (`t.accent` / `t.accentLight`, `t.controlTrack`) and brand width clamping.
+- **Social, HUD Editor, Mod Pane, Profiles & Wardrobe (`SocialScreen`, `HudEditorScreen`, `ModPane`, `ProfilesPage`, `WardrobeScreen`)**:
+  - Guarded zero-height `recentStrip` when the wide conversation rail is active, fitted `drawPrivacyPanel` row and policy labels, and wrapped narrow empty-state notices across `SocialScreen`, `ModPane`, and `ProfilesPage`.
+  - Refined `HudEditorScreen` widgets popup padding/search centering, customize header baseline (`popY + 10`), and narrow `WardrobeScreen` button labels.
+  - Added JUnit bounds tests in `ClickGuiLayoutTest` and `SocialLayoutTest`.
+
+---
+
+## 7. Verification Scope (Local Container vs. GitHub Actions CI)
 
 | Check | Environment | Result | Notes |
 | --- | --- | --- | --- |
 | TypeScript (`npm run typecheck`) | Local container | Verified | Checked across React + Vite + tests |
-| Vitest (`npx vitest run`) | Local container | Verified | UI, platform, desktop features, notifications, Discord, friends tests |
+| Vitest (`npx vitest run`) | Local container | Verified | 38 test files, 381 tests passed |
 | Production Bundle & ESLint (`compile_applet` + `lint_applet`) | Local container | Verified | Full Vite build + ESLint validation |
-| Live Browser UI Audit (`playwright-cli` Chromium at `1440x900`) | Local container | Verified | Audited License, Setup Wizard, Play Dashboard, Settings, Friends, Notifications popover, Dark & Light themes (`0` console errors/warnings) |
-| Static Java 8 / Core Boundary / Balance Check (`python3`) | Local container | Verified | Audited all 191 Java files (81 `dev.mapleclient.core.*`) for balanced delimiters, package isolation, and strict Java 8 compliance |
-| Native Fabric Gradle Compile & Tests (`.github/workflows/fabric-ingame.yml`) | GitHub Actions CI | Pending CI run | JDK/Gradle is not installed in this container |
+| Static Java 8 / Core Boundary / Import & Syntax Check (`python3`) | Local container | Verified | Audited all 215 Java files (83 `dev.mapleclient.core.*`) for balanced delimiters, package isolation, unresolved `dev.mapleclient.*` imports, and strict Java 8 compliance |
+| Native Fabric Gradle Compile, JUnit & GameTest (`.github/workflows/fabric-ingame.yml`) | GitHub Actions CI | Pending CI run | JDK/Gradle is not installed in this container |
 | Native Rust Format, Compile, Tests & Tauri Build (`.github/workflows/build-windows.yml`) | GitHub Actions CI | Pending CI run | Cargo/MSVC toolchain is not installed in this container |

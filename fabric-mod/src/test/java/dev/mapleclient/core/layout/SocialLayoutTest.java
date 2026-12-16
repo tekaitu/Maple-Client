@@ -43,6 +43,13 @@ class SocialLayoutTest {
         }
         SocialLayout narrow = new SocialLayout(320, 200, 36, false);
         assertFalse(narrow.split);
+        assertTrue(narrow.recentStrip.h() > 6, "narrow single-pane shows recent switcher strip");
+    }
+
+    @Test void recentSwitcherStripCollapsesWhenThreadRailIsShown() {
+        SocialLayout desktop = new SocialLayout(800, 450, 56, false);
+        assertTrue(desktop.chatWindow.w() >= 340);
+        assertEquals(0, desktop.recentStrip.h(), "thread rail replaces switcher strip on wide chat pane");
     }
 
     @Test void clampedPopoverStaysInsideViewport() {

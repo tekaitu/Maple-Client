@@ -117,7 +117,14 @@ public final class ProfilesPage {
         }
         McCanvas.of(g).popClip();
         if (maxScroll() > 0) MapleUi.scrollbar(g, x + w - 3, listRect.y(), listRect.h(), scroll / (float) maxScroll(), listRect.h() / (float) (names.size() * ROW_H), t);
-        if (names.isEmpty()) MapleUi.centeredSmall(g, font, "No profiles yet. Type a name and press Create to save your current settings.", x + w / 2, listRect.y() + 12, t.muted);
+        if (names.isEmpty()) {
+            int ey = listRect.y() + 12;
+            for (String line : MapleUi.wrapSmall(font, "No profiles yet. Type a name and press Create to save your current settings.", Math.max(60, w - 24), 3)) {
+                if (ey + 10 > listRect.bottom()) break;
+                MapleUi.centeredSmall(g, font, line, x + w / 2, ey, t.muted);
+                ey += 11;
+            }
+        }
         if (!status.isEmpty()) MapleUi.smallText(g, font, MapleUi.fitSmall(font, status, w), x, y + h - 10, accentInk, false);
     }
 

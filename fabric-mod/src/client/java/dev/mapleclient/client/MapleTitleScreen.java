@@ -184,7 +184,12 @@ public final class MapleTitleScreen extends TitleScreen {
         drawLogo(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
 
-        MapleUi.centeredSmall(g, font, versionLine, width / 2, layout.versionY,
+        int maxVersionW = Math.max(40, width - 16);
+        if (layout.quit != null && layout.versionY + 9 > layout.quit.y() - 2) {
+            int safeHalf = Math.max(24, width / 2 - layout.quit.right() - 8);
+            maxVersionW = Math.min(maxVersionW, safeHalf * 2);
+        }
+        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), width / 2, layout.versionY,
             t.light ? 0xFFEAE5DC : Gfx.scaleAlpha(t.muted, 0.90f));
 
         boolean hoveredProfile = layout.profile != null && layout.profile.contains(mx, my);
@@ -205,7 +210,7 @@ public final class MapleTitleScreen extends TitleScreen {
     private void drawProfilePopover(GuiGraphics g, int mx, int my, MapleTheme t) {
         if (layout == null || layout.profile == null) return;
         int popW = Math.min(208, Math.max(168, width - 16));
-        int popH = 176;
+        int popH = 190;
         MenuLayout.Rect r = SocialLayout.clampedPopover(layout.profile.right() - popW, layout.profile.bottom() + 4, popW, popH, width, height);
         profilePopoverRect = r;
         MaplePanel.popup(g, r.x(), r.y(), r.w(), r.h(), 10, t);
@@ -222,8 +227,8 @@ public final class MapleTitleScreen extends TitleScreen {
             MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, headerY + 1, 11);
             tx += 14;
         }
-        MapleUi.headingText(g, font, MapleUi.fit(font, playerName, r.right() - 10 - tx, MapleUi::heading), tx, headerY + 1, t.text);
-        MapleUi.smallText(g, font, statusDisplayName(currentStatus), r.x() + 36, headerY + 12, selfDot, false);
+        MapleUi.headingText(g, font, MapleUi.fit(font, playerName, Math.max(24, r.right() - 10 - tx), MapleUi::heading), tx, headerY + 1, t.text);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, statusDisplayName(currentStatus), Math.max(24, r.right() - 10 - (r.x() + 36))), r.x() + 36, headerY + 12, selfDot, false);
 
         MaplePanel.divider(g, r.x() + 8, r.y() + 36, r.w() - 16, t);
 
@@ -246,7 +251,7 @@ public final class MapleTitleScreen extends TitleScreen {
             Gfx.fillRound(g, chip.x(), chip.y(), chip.w(), chip.h(), 4, active ? t.cardSelected : (hover ? t.cardHoverFill : t.subtleSurface));
             Gfx.strokeRound(g, chip.x(), chip.y(), chip.w(), chip.h(), 4, 0.5f, active ? dot : (hover ? t.elevatedBorder : t.border));
             Gfx.fillRound(g, chip.x() + 5, chip.y() + 5, 5, 5, 2.5f, dot);
-            MapleUi.smallText(g, font, STATUS_SHORT[i], chip.x() + 13, chip.y() + 4, active ? t.text : (hover ? t.text : t.muted), false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, STATUS_SHORT[i], Math.max(12, chip.w() - 16)), chip.x() + 13, chip.y() + 3, active ? t.text : (hover ? t.text : t.muted), false);
         }
 
         int div2Y = sy + 3 * 18 + 3;
@@ -256,12 +261,16 @@ public final class MapleTitleScreen extends TitleScreen {
         int[] actionIcons = { Icons.GLOBE, Icons.CHAT, Icons.CHAT, Icons.DROPLET };
         int ay = div2Y + 5;
         for (int i = 0; i < actionLabels.length; i++) {
+            if (ay + 16 > r.bottom() - 4) {
+                profileActionRects[i] = null;
+                continue;
+            }
             MenuLayout.Rect row = new MenuLayout.Rect(r.x() + 6, ay, r.w() - 12, 16);
             profileActionRects[i] = row;
             boolean hover = row.contains(mx, my);
             if (hover) Gfx.fillRound(g, row.x(), row.y(), row.w(), row.h(), 5, t.cardHoverFill);
             Glyphs.draw(g, actionIcons[i], row.x() + 6, row.y() + 3, 10, hover ? accentInk : t.muted);
-            MapleUi.smallText(g, font, actionLabels[i], row.x() + 21, row.y() + 4, hover ? t.text : t.muted, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, actionLabels[i], Math.max(20, row.w() - 26)), row.x() + 21, row.y() + 4, hover ? t.text : t.muted, false);
             ay += 17;
         }
     }

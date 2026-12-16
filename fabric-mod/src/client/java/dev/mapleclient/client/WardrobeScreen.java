@@ -63,7 +63,8 @@ public final class WardrobeScreen extends MapleScreen {
         addRenderableWidget(model);
         // under the scene: back to the front view, and the backdrop
         int by = sceneY + sceneH + 4;
-        addRenderableWidget(MapleButton.of(sceneX, by, sceneW / 2 - 2, 20, Component.literal("Reset view"), b -> rebuildWidgets()));
+        int resetW = sceneW / 2 - 2;
+        addRenderableWidget(MapleButton.of(sceneX, by, resetW, 20, Component.literal(resetW < 60 ? "Reset" : "Reset view"), b -> rebuildWidgets()));
         addRenderableWidget(MapleButton.of(sceneX + sceneW / 2 + 2, by, sceneW - sceneW / 2 - 2, 20, Component.literal(scene.label), b -> {
             scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length];
             rebuildWidgets();

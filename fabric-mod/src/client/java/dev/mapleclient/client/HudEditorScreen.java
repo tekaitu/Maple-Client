@@ -240,21 +240,21 @@ public final class HudEditorScreen extends MapleScreen {
         int rows = Math.max(1, listMatches().size());
         boolean dockLeft = hubX - 12 >= popW + 8;
         if (dockLeft) {
-            int maxRows = Math.max(1, (height - 24 - 56) / LIST_ROW);
+            int maxRows = Math.max(1, (height - 24 - 58) / LIST_ROW);
             listVisible = Math.min(rows, maxRows);
-            popH = 56 + listVisible * LIST_ROW;
+            popH = 58 + listVisible * LIST_ROW;
             popX = clamp(hubX - popW - 14, 8, width - popW - 8);
             popY = clamp((height - popH) / 2, 8, height - popH - 8);
         } else {
             popY = Math.min(quickY + quickSize + 6, Math.max(8, height - 120));
-            int maxRows = Math.max(1, (height - popY - 10 - 56) / LIST_ROW);
+            int maxRows = Math.max(1, (height - popY - 10 - 58) / LIST_ROW);
             listVisible = Math.min(rows, maxRows);
-            popH = 56 + listVisible * LIST_ROW;
+            popH = 58 + listVisible * LIST_ROW;
             popX = clamp((width - popW) / 2, 8, width - popW - 8);
         }
         listScroll = clamp(listScroll, 0, Math.max(0, rows - listVisible));
         search.setX(popX + POP_PAD + 18);
-        search.setY(popY + 31);
+        search.setY(popY + 33);
         search.setWidth(popW - POP_PAD * 2 - 18 - 8);
     }
 
@@ -394,7 +394,7 @@ public final class HudEditorScreen extends MapleScreen {
             }
         }
         if (!any) {
-            String emptyMsg = "All widgets removed — click Widgets below to add them back.";
+            String emptyMsg = MapleUi.fitSmall(font, "All widgets removed — click Widgets below to add them back.", Math.max(60, width - 32));
             int ew = MapleUi.smallWidth(font, emptyMsg) + 18;
             Gfx.fillRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, t.popup);
             Gfx.strokeRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, 0.5f, t.border);
@@ -503,7 +503,7 @@ public final class HudEditorScreen extends MapleScreen {
         MaplePanel.popup(g, popX, popY, popW, popH, 10, t);
         Gfx.fillRound(g, popX + 1, popY + 1, popW - 2, 28, 9, t.headerFill);
         MaplePanel.divider(g, popX + POP_PAD, popY + 29, popW - POP_PAD * 2, t);
-        MapleUi.headingText(g, font, MapleUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 84), popX + POP_PAD, popY + 12, accentInk);
+        MapleUi.headingText(g, font, MapleUi.fitSmall(font, e.label().toUpperCase(Locale.ROOT), popW - POP_PAD * 2 - 84), popX + POP_PAD, popY + 10, accentInk);
 
         boolean locked = HudLayout.isLocked(e, config());
         ClickGuiLayout.Rect lockR = customizeLockRect();
