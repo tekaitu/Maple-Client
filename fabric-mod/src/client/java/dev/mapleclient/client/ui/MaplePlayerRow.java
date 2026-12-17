@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 /**
- * Feather-inspired player list row: avatar + live status dot, pre-name Maple Role Leaf,
+ * Maple player list row: avatar + live status dot, pre-name Maple Role Leaf,
  * IGN, optional single separate role badge pill, presence detail line, and unread counter.
  */
 public final class MaplePlayerRow {

@@ -40,6 +40,7 @@ public final class MapleUi {
     }
 
     public static void dashboardBackdrop(GuiGraphics g, int width, int height, MapleTheme t) {
+        MapleAssetTextures.drawDashboardAmbient(g, width, height);
         backdrop(g, width, height, t);
     }
 

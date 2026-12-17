@@ -40,7 +40,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Feather-inspired live HUD layout editor:
+ * Maple's live HUD layout editor:
  * <ul>
  *   <li>Live world (optionally softly blurred) behind the widgets; vanilla HUD temporarily hidden.</li>
  *   <li>Compact centered floating hub: Maple mark + {@code MAPLE SETTINGS} button + quick square action tiles
@@ -263,7 +263,7 @@ public final class HudEditorScreen extends MapleScreen {
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
-        if (minecraft.level == null) { renderPanorama(g, delta); return; }
+        if (minecraft.level == null) { MapleAssetTextures.drawBackdrop(g, width, height); MapleUi.backdrop(g, width, height, theme()); return; }
         if (Appearance.blurHudEditor(config())) renderBlurredBackground(g);
         McCanvas.of(g).fill(0, 0, width, height, 0x22000000);
     }
@@ -275,7 +275,7 @@ public final class HudEditorScreen extends MapleScreen {
             search.setTextColorUneditable(t.muted);
         }
         drawCanvas(g, mx, my, t);
-        // Clean Feather-style centered Maple mark above the settings hub
+        // Centered Maple mark above the settings hub
         int markTint = t.light ? t.accent : 0xFFFFFFFF;
         MapleAssetTextures.drawMark(g, markX, markY, markW, markH, markTint);
         if (pop == Pop.LIST) drawList(g, mx, my, t);
@@ -341,9 +341,8 @@ public final class HudEditorScreen extends MapleScreen {
             e.render(canvas, x, y, 0, ClientModContext.INSTANCE);
 
             if (!e.enabled(cfg)) {
-                Gfx.fillRound(g, x, y, w, h, 4, 0x80000000);
-                String off = MapleUi.fitSmall(font, "Disabled", Math.max(8, w - 4));
-                MapleUi.centeredSmall(g, font, off, x + w / 2, y + (h - 8) / 2, 0xFFE6E6E6);
+                // Keep preview text legible and in place; a soft tint signals the off state without covering the widget label.
+                Gfx.fillRound(g, x, y, w, h, 4, 0x52000000);
             }
 
             if (sel || hov) {
@@ -400,12 +399,13 @@ public final class HudEditorScreen extends MapleScreen {
             Gfx.strokeRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, 0.5f, t.border);
             MapleUi.centeredSmall(g, font, emptyMsg, width / 2, Math.max(13, markY - 21), t.text);
         }
-        if (pop == Pop.NONE && !drag.active() && width >= 300) {
+        if (pop == Pop.NONE && !drag.active() && width >= 300 && height >= 240) {
             String hint = MapleUi.fitSmall(font, "Drag to move  ·  Arrow keys nudge  ·  Right-click for options", width - 160);
             int hw = MapleUi.smallWidth(font, hint) + 18;
-            Gfx.fillRound(g, (width - hw) / 2f, height - 24, hw, 16, 6, t.cardSurface);
-            Gfx.strokeRound(g, (width - hw) / 2f, height - 24, hw, 16, 6, 0.5f, t.border);
-            MapleUi.centeredSmall(g, font, hint, width / 2, height - 19, t.muted);
+            int hy = 56;
+            Gfx.fillRound(g, (width - hw) / 2f, hy, hw, 16, 6, t.cardSurface);
+            Gfx.strokeRound(g, (width - hw) / 2f, hy, hw, 16, 6, 0.5f, t.border);
+            MapleUi.centeredSmall(g, font, hint, width / 2, hy + 5, t.muted);
         }
     }
 

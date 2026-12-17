@@ -323,8 +323,8 @@ describe("Home", () => {
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
     const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
     expect(bgImg).not.toBeNull();
-    expect(bgImg?.getAttribute("src")).toBe(
-      "/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp",
+    expect(bgImg?.getAttribute("src")).toContain(
+      "/assets/maple-client/v1/backgrounds/main-menu-ambient.png",
     );
   });
 

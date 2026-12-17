@@ -4,7 +4,7 @@ import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Shared Feather-style sidebar list item with icon, active ember indicator strip, count badge, and hover state. */
+/** Shared Maple sidebar item with icon, active ember indicator, count badge, and hover state. */
 public final class MapleSidebar {
     private MapleSidebar() { }
 

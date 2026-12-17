@@ -111,6 +111,15 @@ public final class MenuButton extends Button {
             }
             return;
         }
+        if (kind == Kind.QUIT && w < 72 && glyph >= 0) {
+            // Keep the small corner action legible instead of squeezing "Quit" down to an ellipsis.
+            int s = Math.max(9, Math.min(16, h - 4));
+            Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
+            if (isHovered() && mapleTooltip != null && !mapleTooltip.isBlank()) {
+                MapleTooltip.track(this, mapleTooltip, mouseX, mouseY);
+            }
+            return;
+        }
         String label = getMessage().getString();
         String hoverTip = mapleTooltip;
         if (kind == Kind.LIST && glyph >= 0 && h < 24) {
@@ -129,7 +138,7 @@ public final class MenuButton extends Button {
         boolean bold = kind == Kind.PRIMARY || kind == Kind.QUIT;
         String fitted = bold ? MapleUi.fit(font, label, maxText, MapleUi::heading) : MapleUi.fitBody(font, label, maxText);
 
-        // Center [icon + 6px + label] together cleanly inside list/primary buttons for balanced Feather alignment.
+        // Center the icon and label together inside list and primary buttons.
         int textW = bold ? MapleUi.headingWidth(font, fitted) : MapleUi.bodyWidth(font, fitted);
         int contentW = (glyph >= 0 ? gs + 6 : 0) + textW;
         int startX = x + Math.max(pad, (w - contentW) / 2);

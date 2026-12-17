@@ -1,22 +1,23 @@
-# Fabric UI: before and after
+# Maple in-game UI captures
 
-Real screenshots from the Minecraft 1.21.11 client, taken by the `Fabric in-game check` workflow (Fabric client gametest under Xvfb, software OpenGL). Before = the Stage 2 UI as merged; after = this branch.
+Real screenshots from Minecraft 1.21.11's Fabric client game-test harness under software OpenGL. The harness photographs Maple screens at 854x480, 1280x720, and 1920x1080, with native Minecraft GUI Scale values 1 through 4.
+
+The before images show the previous Maple UI; the after images show the redesigned branch.
 
 | | Before | After |
 |---|---|---|
 | Title | ![](before/title.png) | ![](after/title.png) |
 | Mod menu | ![](before/menu.png) | ![](after/menu.png) |
 
-More after shots: [HUD editor](after/hud-editor.png), [light theme](after/menu-light.png), [small window, GUI scale 3](after/menu-small-gui3.png).
+More after shots: [HUD editor](after/hud-editor.png), [light theme](after/title-light.png), [small window, GUI scale 3](after/menu-small-gui3.png), [Multiplayer](after/multiplayer.png).
 
-## Feather-layout main menu and Multiplayer (real in-game screenshots)
+## Maple main menu and Multiplayer
 
-Captured by the Fabric client gametest on Minecraft 1.21.11 (Mesa software GL in CI), not generated previews.
-The partner entries are bundled *samples* shown as offline because CI has no network; see [DASHBOARD.md](DASHBOARD.md).
+These are captured from the real Minecraft client, not generated previews. The partner entries are bundled samples and appear offline when the client has no network; see [DASHBOARD.md](DASHBOARD.md).
 
-| Main menu, 1920x1080 GUI 2 | Main menu, 854x480 GUI 3 |
+| Main menu, 1920x1080 GUI 4 | Main menu, 854x480 GUI 3 |
 |---|---|
-| ![title](feather-layout-title-1920x1080-gui2.png) | ![title compact](feather-layout-title-854x480-gui3.png) |
+| ![title](maple-title-1920x1080-gui4.png) | ![title compact](maple-title-854x480-gui3.png) |
 
 | Multiplayer, 1280x720 GUI 2 | Add server form |
 |---|---|

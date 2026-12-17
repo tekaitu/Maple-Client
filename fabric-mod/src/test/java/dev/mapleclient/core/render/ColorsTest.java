@@ -14,7 +14,7 @@ class ColorsTest {
     }
 
     @Test void textOnTopOfAColourStaysReadable() {
-        assertEquals(0xFFFFFFFF, Colors.onColor(0xFFE25303), "white on the Maple orange");
+        assertEquals(0xFF14161A, Colors.onColor(0xFFE25303), "dark ink gives stronger contrast on the Maple orange");
         assertEquals(0xFF14161A, Colors.onColor(0xFFFFD000), "dark ink on a light yellow accent");
         assertEquals(0xFFFFFFFF, Colors.onColor(0xFF000000));
         assertEquals(0xFF14161A, Colors.onColor(0xFFFFFFFF));

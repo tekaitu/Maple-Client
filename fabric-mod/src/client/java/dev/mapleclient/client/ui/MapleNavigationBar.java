@@ -13,7 +13,7 @@ import java.util.Locale;
 
 /**
  * Shared top-right Profile chip (Minecraft head avatar, Maple Role Leaf, username, presence dot)
- * matching Feather's right-cluster identity polish across the Main Menu and Social headers.
+ * with a consistent right-side action cluster across the Main Menu and Social headers.
  */
 public final class MapleNavigationBar {
     private MapleNavigationBar() { }

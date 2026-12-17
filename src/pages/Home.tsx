@@ -11,6 +11,7 @@ import { formatAgo, readRecent } from "../core/recent";
 import type { PageId } from "../components/Navigation";
 import type { AppData } from "../hooks/useAppData";
 import { formatPlaytimeLocalized, useTranslation } from "../i18n";
+import mapleAmbientUrl from "../../assets/maple-client/v1/backgrounds/main-menu-ambient.png";
 
 /**
  * The Maple Client Home launch console, recent instances, quick join,
@@ -153,12 +154,12 @@ export function HomePage({
 
   return (
     <div className="home home-redesign">
-      {/* Autumn Shader Launch Console */}
+      {/* Maple Launch Console */}
       <section className="launch-console" aria-labelledby="hero-title">
         <div className="console-backdrop" aria-hidden="true">
           <img
             className="console-bg-img"
-            src="/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp"
+            src={mapleAmbientUrl}
             alt=""
             referrerPolicy="no-referrer"
             draggable={false}
@@ -336,14 +337,14 @@ export function HomePage({
                 <b>{taskPercent}%</b>
               </small>
             </div>
-            <button
+                        <button
               type="button"
               className="more-button"
               aria-label="Open diagnostics"
               title="Diagnostics"
               onClick={() => onNavigate("diagnostics")}
             >
-              •••
+              <FrontIcon name="more" size={18} />
             </button>
           </article>
         </div>

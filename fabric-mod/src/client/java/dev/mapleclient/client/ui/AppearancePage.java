@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Themes &amp; Appearance page of the Click GUI: visual wireframe theme preview cards matching OneConfig,
+ * The Themes &amp; Appearance page of the Click GUI: visual wireframe theme preview cards following Maple's design tokens,
  * live preview strip, Accent Color &amp; Animations controls, Typography/Opacity/Blur settings, and guarded Reset confirmation.
  */
 public final class AppearancePage {
@@ -136,7 +136,7 @@ public final class AppearancePage {
 
             int labelH = 12;
             int mx0 = cx + 4, my0 = cy + 4, mw = cardW - 8, mh = Math.max(18, cardH - labelH - 6);
-            // Miniature OneConfig wireframe preview matching Screenshot 3
+            // Miniature preview of Maple's menu surfaces and accent treatment.
             Gfx.fillRound(g, mx0, my0, mw, mh, 4, pv[0]);
             int sideW = Math.max(12, mw * 24 / 100);
             Gfx.fillRound(g, mx0, my0, sideW, mh, 4, pv[1]);

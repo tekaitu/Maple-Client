@@ -36,8 +36,9 @@ public final class ArmorStatusMod extends McHudMod {
     public ModCategory category() { return ModCategory.HUD; }
     @Override public int icon() { return dev.mapleclient.core.render.Icons.SHIELD; }
     @Override protected List<Setting> featureSettings() { return OWN; }
+    @Override public String defaultAnchor() { return "BOTTOM_RIGHT"; }
     @Override public int defaultX() { return 8; }
-    @Override public int defaultY(int screenHeight) { return 36; }
+    @Override public int defaultY(int screenHeight) { return Math.max(8, screenHeight - height() - 8); }
 
     private boolean horizontal(MapleConfig c) { return opt(c, "layout").equals("Horizontal"); }
     private boolean text(MapleConfig c) { return !opt(c, "display").equals("None"); }

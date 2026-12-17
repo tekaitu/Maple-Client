@@ -44,6 +44,7 @@ public final class KeystrokesMod extends HudMod {
         MapleConfig c = m.config();
         return KEY * 2 + GAP + (on(c, "mouse") ? GAP + 18 : 0) + (on(c, "space") ? GAP + 14 : 0);
     }
+    @Override public String defaultAnchor() { return "BOTTOM_LEFT"; }
     @Override public int defaultX() { return 8; }
     @Override public int defaultY(int screenHeight) { return Math.max(8, screenHeight - height() - 8); }
 

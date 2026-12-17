@@ -36,13 +36,13 @@ public final class Appearance {
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
     // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
-    private static final int[] PANEL = {0x14161A, 0x181B19, 0x141E19, 0xF7F4ED, 0x1E1E1E, 0x0D1530, 0x0F141B};
-    private static final int[] POPUP = {0x181A1F, 0x202421, 0x1B2822, 0xFFFDF9, 0x242424, 0x121B3A, 0x20252E};
-    private static final int[] TINT = {0xFFFFFF, 0xF3F5F4, 0xCBEAD7, 0x44372B, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
+    private static final int[] PANEL = {0x14161A, 0x181B19, 0x141E19, 0xF8F9FA, 0x1E1E1E, 0x0D1530, 0x0F141B};
+    private static final int[] POPUP = {0x181A1F, 0x202421, 0x1B2822, 0xFFFFFF, 0x242424, 0x121B3A, 0x20252E};
+    private static final int[] TINT = {0xFFFFFF, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
     private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 62}; // Glass is airier at the same opacity setting
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
     private static final int[] TEXT_COLOR = {0xFFFFFFFF, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
-    private static final int[] LIGHT_TEXT_COLOR = {0xFF2D2822, 0xFF3B2E22, 0xFF1F2937, 0xFF4A433C};
+    private static final int[] LIGHT_TEXT_COLOR = {0xFF222831, 0xFF344054, 0xFF1F2937, 0xFF4B5563};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Maple, Dark, Colorful, Light, Graphite, Midnight, Glass).", "Maple", THEMES).group("Look"),
@@ -102,19 +102,19 @@ public final class Appearance {
             ? Colors.withAlpha(TINT[theme], 0x30)
             : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.14f : 0.17f), panelAlpha);
         int field = glass
-            ? (light ? 0xFFEAE3D7 : 0x48000000)
-            : (light ? 0xFFEAE3D7 : Colors.withAlpha(Colors.mix(opaquePanel, 0xFF000000, 0.25f), panelAlpha));
+            ? (light ? 0xFFF0F2F5 : 0x48000000)
+            : (light ? 0xFFF0F2F5 : Colors.withAlpha(Colors.mix(opaquePanel, 0xFF000000, 0.25f), panelAlpha));
         int fieldHover = glass
             ? Colors.withAlpha(TINT[theme], 0x26)
-            : (light ? 0xFFE1D8C9 : Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.15f), panelAlpha));
+            : (light ? 0xFFE7EAF0 : Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.15f), panelAlpha));
         int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xDA : 0xFF);
-        int border = Colors.withAlpha(TINT[theme], glass ? 0x3C : (light ? 0x33 : 0x1F)); // glass has a visible rim, light uses subtle espresso hairline
+        int border = Colors.withAlpha(TINT[theme], glass ? 0x3C : (light ? 0x33 : 0x1F)); // glass has a visible rim; light uses a neutral slate hairline
         boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
         int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
         int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
         int textColor = light ? LIGHT_TEXT_COLOR[text] : TEXT_COLOR[text];
         int muted = light
-            ? (text == 0 ? 0xFF6E655B : Colors.mix(textColor, 0xFF8A8177, 0.45f))
+            ? (text == 0 ? 0xFF687383 : Colors.mix(textColor, 0xFF758092, 0.45f))
             : (text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
         int good = light ? 0xFF2F855A : (theme == 2 ? 0xFF79B48D : base.good);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));

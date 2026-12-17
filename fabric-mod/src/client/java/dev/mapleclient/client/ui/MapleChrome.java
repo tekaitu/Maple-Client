@@ -11,6 +11,7 @@ import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -27,7 +28,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Unified Feather-inspired screen chrome shared across all full Maple menus:
+ * Unified Maple screen chrome shared across all full Maple menus:
  * <ul>
  *   <li>Top bar: Maple mark + crisp uppercase section title on the left; player avatar chip, notification bell,
  *       Appearance shortcut, and HUD Editor shortcut on the right.</li>
@@ -37,7 +38,7 @@ import java.util.function.Supplier;
  */
 public final class MapleChrome {
     public enum Section {
-        MODS("MOD MENU", Icons.GRID),
+        MODS("MODS", Icons.GRID),
         APPEARANCE("APPEARANCE", Icons.DROPLET),
         PROFILES("PROFILES", Icons.LAYERS),
         WARDROBE("COSMETICS", Icons.COSMETICS),
@@ -176,12 +177,13 @@ public final class MapleChrome {
         int markY = headerY + (24 - markSize) / 2;
         MapleAssetTextures.drawMark(g, markX, markY, markSize, markSize, t.light ? t.accent : t.accentLight);
 
+        String headerTitle = Brand.NAME.toUpperCase(java.util.Locale.ROOT);
         int titleX = markX + markSize + 9;
         int titleY = headerY + (24 - MapleUi.LINE) / 2;
-        MapleUi.headingText(g, font, active.title, titleX, titleY, t.text);
+        MapleUi.headingText(g, font, headerTitle, titleX, titleY, t.text);
 
         // Subtle live local time pill beside title when roomy
-        int afterTitle = titleX + MapleUi.headingWidth(font, active.title) + 10;
+        int afterTitle = titleX + MapleUi.headingWidth(font, headerTitle) + 10;
         String timeStr = CLOCK_FMT.format(LocalTime.now());
         int timeW = MapleUi.smallWidth(font, timeStr) + 22;
         if (bellRect != null && afterTitle + timeW + 180 < bellRect.x()) {

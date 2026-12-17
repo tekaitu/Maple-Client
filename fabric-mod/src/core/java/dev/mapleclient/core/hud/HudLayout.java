@@ -67,8 +67,9 @@ public final class HudLayout {
     }
     /** Moves a widget back to its default place. */
     public static void resetPosition(HudElement e, MapleConfig c, int screenWidth, int screenHeight) {
-        c.put("hud.anchor." + e.id(), "TOP_LEFT");
-        e.setPosition(c, e.defaultX(), e.defaultY(screenHeight), screenWidth, screenHeight);
+        c.put("hud.anchor." + e.id(), e.defaultAnchor());
+        c.put("hud.x." + e.id(), Integer.toString(HudElement.clamp(e.defaultX(), 0, Math.max(0, screenWidth - e.width()))));
+        c.put("hud.y." + e.id(), Integer.toString(HudElement.clamp(e.defaultY(screenHeight), 0, Math.max(0, screenHeight - e.height()))));
     }
 
     /** Moves a widget by a whole number of GUI units, clamped to the screen; used by the arrow keys in the editor. */

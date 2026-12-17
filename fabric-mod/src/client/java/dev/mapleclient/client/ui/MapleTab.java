@@ -4,7 +4,7 @@ import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Unified Feather-inspired selectable tab / chip with crisp ember underline & optional alert dot. */
+/** Unified Maple selectable tab with crisp ember underline and optional alert dot. */
 public final class MapleTab {
     private MapleTab() { }
 

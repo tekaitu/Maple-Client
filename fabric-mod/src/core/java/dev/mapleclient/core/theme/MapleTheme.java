@@ -58,8 +58,8 @@ public final class MapleTheme {
         int railAlpha = glass ? Math.max(182, Math.min(246, panelAlpha + 26)) : panelAlpha;
         this.railBg = Colors.withAlpha(Colors.mix(opaquePanel, light ? 0xFFE8E2D7 : 0xFF0B0C0F, 0.30f), railAlpha);
         this.cardSelected = Colors.mix(surfaceHover, accent, light ? 0.16f : 0.22f);
-        this.elevatedBorder = light ? Colors.withAlpha(0xFF44372B, 0x34) : Colors.withAlpha(0xFFFFFFFF, glass ? 0x42 : 0x26);
-        this.divider = light ? 0x2244372B : 0x1EFFFFFF;
+        this.elevatedBorder = light ? Colors.withAlpha(0xFF475569, 0x34) : Colors.withAlpha(0xFFFFFFFF, glass ? 0x42 : 0x26);
+        this.divider = light ? 0x222F3B4C : 0x1EFFFFFF;
         this.accentMuted = glass ? Colors.withAlpha(accent, light ? 0x22 : 0x30) : Colors.mix(opaquePanel, accent, light ? 0.14f : 0.20f);
         this.badgeBg = glass ? Colors.withAlpha(accent, light ? 0x1E : 0x28) : Colors.mix(opaquePanel, accent, light ? 0.12f : 0.18f);
 
@@ -72,7 +72,7 @@ public final class MapleTheme {
             : Colors.withAlpha(Colors.mix(opaquePanel, cardTint, light ? 0.65f : 0.68f), panelAlpha);
         this.subtleSurface = glass
             ? (light ? 0x142D2822 : 0x14FFFFFF)
-            : Colors.withAlpha(Colors.mix(opaquePanel, light ? 0xFF2D2822 : 0xFF2E333E, light ? 0.08f : 0.35f), panelAlpha);
+            : Colors.withAlpha(Colors.mix(opaquePanel, light ? 0xFF1F2937 : 0xFF2E333E, light ? 0.08f : 0.35f), panelAlpha);
         this.goodBg = light ? 0xFF1F7A4D : 0xFF1E5631;
         this.goodBorder = Colors.withAlpha(good, light ? 0x70 : 0x80);
         this.dangerBg = glass ? (light ? 0x22C83C32 : 0x427F1D1D) : (light ? 0xFFFCE8E6 : 0xFF2D1619);
