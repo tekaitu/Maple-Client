@@ -12,8 +12,24 @@ public final class Colors {
         return 0.2126f * r + 0.7152f * g + 0.0722f * b;
     }
 
-    /** Text or icon colour that stays readable on top of {@code background}: near-black on light colours, white on dark ones. */
-    public static int onColor(int background) { return luminance(background) > 0.6f ? 0xFF14161A : 0xFFFFFFFF; }
+    /** Text or icon colour with the stronger WCAG contrast against {@code background}. */
+    public static int onColor(int background) {
+        double bg = relativeLuminance(background);
+        double dark = relativeLuminance(0xFF14161A);
+        double darkContrast = (bg + 0.05) / (dark + 0.05);
+        double whiteContrast = 1.05 / (bg + 0.05);
+        return darkContrast >= whiteContrast ? 0xFF14161A : 0xFFFFFFFF;
+    }
+
+    private static double relativeLuminance(int argb) {
+        double r = linear((argb >> 16) & 255), g = linear((argb >> 8) & 255), b = linear(argb & 255);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
+    private static double linear(int channel) {
+        double s = channel / 255.0;
+        return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    }
     public static int withAlpha(int argb, int a) { return (Math.max(0, Math.min(255, a)) << 24) | (argb & 0xFFFFFF); }
     public static int scaleAlpha(int argb, float f) { return withAlpha(argb, Math.round(alpha(argb) * f)); }
 

@@ -2,6 +2,7 @@ package dev.mapleclient.client;
 
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.MapleTooltip;
@@ -48,6 +49,11 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     @Override public void tick() {
         super.tick();
         syncPartners();
+    }
+
+    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        MapleAssetTextures.drawBackdrop(g, width, height);
+        dev.mapleclient.client.ui.MapleUi.backdrop(g, width, height, dev.mapleclient.client.ui.Look.CURRENT);
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {

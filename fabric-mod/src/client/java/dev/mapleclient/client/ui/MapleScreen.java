@@ -1,5 +1,6 @@
 package dev.mapleclient.client.ui;
 
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.render.McInput;
 import dev.mapleclient.core.anim.Anim;
@@ -14,7 +15,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Base for every Maple screen. Fixes render order cleanly (scenery -> chrome -> surfaces -> widgets -> overlays)
- * and delegates unified header + tab strip + notifications to {@link MapleChrome} when a screen declares an active tab.
+ * and delegates the shared header, tab strip and notifications to {@link MapleChrome} when a screen declares an active tab.
  */
 public abstract class MapleScreen extends Screen {
     protected final Screen parent;
@@ -31,7 +32,7 @@ public abstract class MapleScreen extends Screen {
     /** True when there is not much room; layouts drop optional elements instead of overlapping. */
     protected final boolean compact() { return width < 360 || height < 210; }
 
-    /** Main navigation tabs. Screens that return a tab get the unified Feather-inspired {@link MapleChrome}. */
+    /** Main navigation tabs. Screens that return a tab get the shared Maple {@link MapleChrome}. */
     public enum Tab { MODS, WARDROBE, HUD, HOME, FRIENDS }
     protected Tab activeTab() { return null; }
 
@@ -79,11 +80,10 @@ public abstract class MapleScreen extends Screen {
         drawScenery(g, delta, Appearance.blurMenus(config()));
     }
 
-    /** The shared scenery for Maple screens: panorama out of a world, otherwise the (optionally blurred) game with the themed dim. */
+    /** The shared Maple artwork out of a world, otherwise the live game with the themed dim. */
     protected final void drawScenery(GuiGraphics g, float delta, boolean blur) {
         if (minecraft.level == null) {
-            renderPanorama(g, delta);
-            if (blur) blurBehind(g);
+            MapleAssetTextures.drawBackdrop(g, width, height);
             MapleUi.backdrop(g, width, height, theme());
             return;
         }

@@ -22,7 +22,7 @@ export interface ThemeInfo {
   accent: string;
 }
 
-export const BRAND_ORANGE = "#e55416";
+export const BRAND_ORANGE = "#E25303";
 
 export const THEMES: readonly ThemeInfo[] = [
   {
@@ -30,21 +30,21 @@ export const THEMES: readonly ThemeInfo[] = [
     label: "Classic",
     blurb: "Deep botanical charcoal surfaces (#111312 / #181b19), warm cream ink, and Maple ember accents",
     swatch: ["#111312", "#181b19", "#202421"],
-    accent: "#ff641f",
+    accent: BRAND_ORANGE,
   },
   {
     id: "colorful",
     label: "Colorful",
     blurb: "Deep botanical surfaces with warm forest greens and Maple ember accents",
     swatch: ["#111312", "#25392f", "#202421"],
-    accent: "#ff641f",
+    accent: BRAND_ORANGE,
   },
   {
     id: "light",
     label: "Light",
-    blurb: "Warm parchment shell (#eae5dc / #f7f4ed), crisp ivory cards, and Maple ember accents",
-    swatch: ["#eae5dc", "#f7f4ed", "#fffdf9"],
-    accent: "#e55416",
+    blurb: "Clean neutral surfaces (#f1f3f5 / #f8f9fa), crisp white cards, and Maple ember accents",
+    swatch: ["#f1f3f5", "#f8f9fa", "#ffffff"],
+    accent: BRAND_ORANGE,
   },
 ];
 

@@ -1,7 +1,7 @@
 package dev.mapleclient.core.layout;
 
 /**
- * Geometry for the Feather-inspired Social &amp; Conversations interface (Pure Java 8).
+ * Geometry for the Maple Social &amp; Conversations interface (pure Java 8).
  * Desktop split docks Friends &amp; Identity cleanly on the right edge and places the floating
  * Conversations + Active Thread window in the center-left stage.
  */

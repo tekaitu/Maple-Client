@@ -56,11 +56,11 @@ describe("appearance", () => {
   });
 
   it("resolves theme accent hex for classic, colorful, and light", () => {
-    expect(getLauncherThemeAccent("classic")).toBe("#ff641f");
-    expect(getLauncherThemeAccent("colorful")).toBe("#ff641f");
-    expect(getLauncherThemeAccent("light")).toBe("#e55416");
+    expect(getLauncherThemeAccent("classic")).toBe("#E25303");
+    expect(getLauncherThemeAccent("colorful")).toBe("#E25303");
+    expect(getLauncherThemeAccent("light")).toBe("#E25303");
     setTheme("light");
-    expect(getLauncherThemeAccent()).toBe("#e55416");
+    expect(getLauncherThemeAccent()).toBe("#E25303");
   });
 
   it("forwards active launcher theme and accent in launch_game IPC args", async () => {
@@ -80,7 +80,7 @@ describe("appearance", () => {
       instanceId: "inst-1",
       server: null,
       theme: "colorful",
-      accent: "#ff641f",
+      accent: "#E25303",
     });
   });
 });

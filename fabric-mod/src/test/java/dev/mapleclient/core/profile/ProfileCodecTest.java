@@ -36,13 +36,13 @@ class ProfileCodecTest {
 
     @Test void onlyModuleKeysAreEverEncodedOrAccepted() {
         Map<String, String> m = sample();
-        m.put("ui.menu.w", "400");
+        m.put("ui.menu.view", "ALL");
         m.put("onboarding.complete", "true");
         m.put("favorite.fps", "true");
         m.put("enabled.fps/../x", "true");
         var p = ProfileCodec.decode(ProfileCodec.encode("x", m));
         assertEquals(sample(), new TreeMap<>(p.values()));
-        var parsed = ProfileCodec.fromText("name=a\nui.menu.w=3\nschema=9\nenabled.ping=true\n", "a");
+        var parsed = ProfileCodec.fromText("name=a\nui.menu.view=ALL\nschema=9\nenabled.ping=true\n", "a");
         assertEquals(Map.of("enabled.ping", "true"), parsed.values());
     }
 

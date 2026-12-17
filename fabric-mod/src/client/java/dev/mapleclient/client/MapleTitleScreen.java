@@ -42,7 +42,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Redesigned Maple Client main menu: darkened panorama with soft vignette, centered Maple mark + wordmark,
+ * Redesigned Maple Client main menu: original ambient art with a soft vignette, centered Maple mark + wordmark,
  * unboxed matte 5-button action stack, unobtrusive corner Quit button, anchored player Profile Popover
  * (with direct 5-status switcher), and top-right utility bar + notification tray.
  */
@@ -155,10 +155,10 @@ public final class MapleTitleScreen extends TitleScreen {
         addRenderableWidget(widget);
     }
 
-    /** Panorama behind a darkened cinematic scrim and soft vignette so unboxed buttons read cleanly across all 7 themes. */
+    /** Maple's original ambient artwork behind a cinematic scrim and soft vignette. */
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
-        renderPanorama(g, delta);
+        MapleAssetTextures.drawBackdrop(g, width, height);
         MapleTheme t = theme();
         int tintBase = t.light ? 0xFF1C1814 : 0xFF0A0B0E;
         var canvas = McCanvas.of(g);

@@ -117,6 +117,28 @@ class HudModelTest {
         assertEquals(8, e.y(c, 240));
     }
 
+    @Test void bottomCenteredDefaultAnchorIsResponsiveAndRestored() {
+        MapleConfig c = ctx.config();
+        HudElement e = new HudElement() {
+            @Override public String id() { return "center"; }
+            @Override public String label() { return "center"; }
+            @Override public int width() { return 40; }
+            @Override public int height() { return 16; }
+            @Override public String defaultAnchor() { return "BOTTOM_CENTER"; }
+            @Override public void render(dev.mapleclient.core.render.Canvas canvas, int x, int y, float tick, ModContext c) { }
+        };
+        assertEquals(193, e.x(c, 427));
+        assertEquals(216, e.y(c, 240));
+        assertEquals(136, e.y(c, 160), "a bottom anchor stays in view when Minecraft's logical viewport shrinks");
+        e.setPosition(c, 20, 30, 427, 240);
+        assertEquals(20, e.x(c, 427), "dragging an anchored widget makes its position explicit");
+        assertEquals(30, e.y(c, 240));
+        HudLayout.resetPosition(e, c, 427, 240);
+        assertEquals("BOTTOM_CENTER", c.getString("hud.anchor.center", ""));
+        assertEquals(193, e.x(c, 427));
+        assertEquals(216, e.y(c, 240));
+    }
+
     @Test void hitFindsTheTopmostActiveWidget() {
         MapleConfig c = ctx.config();
         HudElement under = box("under", 40, 16), over = box("over", 40, 16);

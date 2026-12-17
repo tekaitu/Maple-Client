@@ -248,7 +248,7 @@ button {
 }
 
 .nav-item.is-active {
-  color: #fff;
+  color: var(--on-accent);
   background: var(--maple);
   box-shadow: none;
 }
@@ -627,7 +627,7 @@ button {
 
 .mode-switch.mode-switch-compact button.is-on {
   background: var(--maple);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .account-button {
@@ -804,7 +804,7 @@ button {
   overflow: visible;
   border-radius: 24px;
   color: #fff;
-  background: linear-gradient(108deg, #21150f 0%, #3a2115 58%, #5b311c 100%);
+  background: linear-gradient(108deg, #141715 0%, #1b1d1b 58%, #241a14 100%);
   box-shadow: none;
 }
 
@@ -843,12 +843,12 @@ button {
   background:
     linear-gradient(
       96deg,
-      rgba(16, 10, 7, 0.86) 0%,
-      rgba(20, 13, 9, 0.72) 44%,
-      rgba(24, 15, 10, 0.34) 72%,
-      rgba(18, 11, 7, 0.18) 100%
+      rgba(17, 19, 18, 0.88) 0%,
+      rgba(17, 19, 18, 0.74) 44%,
+      rgba(17, 19, 18, 0.38) 72%,
+      rgba(17, 19, 18, 0.2) 100%
     ),
-    linear-gradient(180deg, rgba(16, 10, 7, 0.24) 0%, transparent 42%, rgba(14, 9, 6, 0.62) 100%);
+    linear-gradient(180deg, rgba(17, 19, 18, 0.22) 0%, transparent 42%, rgba(17, 19, 18, 0.68) 100%);
 }
 
 .console-copy {
@@ -862,7 +862,7 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #ffb86b;
+  color: var(--accent-soft-text);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.19em;
@@ -871,7 +871,7 @@ button {
 .console-copy .eyebrow span {
   width: 22px;
   height: 1px;
-  background: #ffb86b;
+  background: var(--maple);
 }
 
 .console-copy h1 {
@@ -928,7 +928,7 @@ button {
   padding: 0 22px;
   border: 0;
   border-radius: 13px;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--maple);
   box-shadow: none;
   font-size: 14px;
@@ -943,7 +943,7 @@ button {
   padding: 8px 20px 8px 10px;
   border: 0;
   border-radius: 14px;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--maple);
   box-shadow: none;
   text-align: left;
@@ -973,8 +973,8 @@ button {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: rgba(23, 17, 13, 0.14);
+  color: var(--on-accent);
 }
 
 .lp-go-tile svg {
@@ -995,14 +995,14 @@ button {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.84);
+  color: color-mix(in srgb, var(--on-accent) 76%, transparent);
 }
 
 .lp-go-title {
   margin-top: 2px;
   font-size: 13.5px;
   font-weight: 800;
-  color: #fff;
+  color: var(--on-accent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1042,7 +1042,7 @@ button {
 
 :root #root .launch-controls .play-panel .lp-go.lp-go-hero.is-launching:disabled {
   background: var(--maple-dark);
-  color: #fff;
+  color: var(--on-accent);
   border-color: transparent;
 }
 
@@ -3307,8 +3307,8 @@ button {
   border-radius: 13px;
   background:
     radial-gradient(54% 22% at 50% 63%, rgba(255, 255, 255, 0.56), transparent 72%),
-    radial-gradient(88% 42% at 50% 63%, rgba(45, 40, 34, 0.08), transparent 74%),
-    linear-gradient(180deg, var(--surface-soft) 0%, var(--surface-strong) 56%, color-mix(in srgb, var(--surface-strong) 84%, #2d2822) 100%);
+    radial-gradient(88% 42% at 50% 63%, rgba(35, 45, 58, 0.08), transparent 74%),
+    linear-gradient(180deg, var(--surface-soft) 0%, var(--surface-strong) 56%, color-mix(in srgb, var(--surface-strong) 84%, #222831) 100%);
 }
 
 :root #root .theme-dark .studio-stage {

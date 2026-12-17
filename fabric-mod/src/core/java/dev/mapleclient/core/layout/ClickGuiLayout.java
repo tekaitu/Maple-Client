@@ -1,11 +1,12 @@
 package dev.mapleclient.core.layout;
 
 /**
- * Geometry of the redesigned Maple Mod Menu window in GUI units (pure Java 8 arithmetic).
+ * Geometry of the Maple Mod Menu window in Minecraft GUI units (pure Java 8 arithmetic).
  *
- * <p>Spacious Feather-inspired layout: centered matte container beneath the unified Maple chrome,
+ * <p>Maple's spacious layout: centered matte container beneath the unified Maple chrome,
  * a horizontal top control bar (category filter strip on the left, search + favorites + utility actions on the right),
  * and a responsive 1–4 column module card grid (or full-pane module settings / profiles / appearance view).
+ * The shell has a fixed design size and adapts only to the viewport Minecraft supplies at its native GUI scale.
  */
 public final class ClickGuiLayout {
     public static final class Rect {
@@ -27,10 +28,9 @@ public final class ClickGuiLayout {
     }
 
     public static final int TOP_H = 0, PAD = 10, DEFAULT_W = 736, DEFAULT_H = 408, HEADER_H = 22;
-    public static final int MIN_W = 260, MIN_H = 170;
 
     public final Rect window, topBar, header, backButton, forwardButton, brand, homeButton, closeButton, sidebar, content, filterBar,
-        search, favoritesButton, profileButton, shareButton, hudButton, list, pane, grip;
+        search, favoritesButton, profileButton, shareButton, hudButton, list, pane;
     /** Compact horizontal layout when window width is narrow. */
     public final boolean rail;
     /** Header buttons show their labels (otherwise icons only). */
@@ -38,18 +38,14 @@ public final class ClickGuiLayout {
     /** Module grid columns: 1 to 4 depending on available content width. */
     public final int columns;
 
-    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW) {
-        this(sw, sh, prefW, prefH, brandW, 0);
-    }
-
     /** @param reserveTop GUI units kept free above the centered window (used for the unified Maple chrome). */
-    public ClickGuiLayout(int sw, int sh, int prefW, int prefH, int brandW, int reserveTop) {
+    public ClickGuiLayout(int sw, int sh, int reserveTop) {
         int margin = sw < 360 || sh < 210 ? 6 : 12;
         int top = Math.max(0, reserveTop);
         int maxW = Math.max(1, sw - margin * 2);
         int maxH = Math.max(1, sh - margin * 2 - top);
-        int w = prefW > 0 ? clamp(prefW, Math.min(MIN_W, maxW), maxW) : Math.min(maxW, DEFAULT_W);
-        int h = prefH > 0 ? clamp(prefH, Math.min(MIN_H, maxH), maxH) : Math.min(maxH, DEFAULT_H);
+        int w = Math.min(maxW, DEFAULT_W);
+        int h = Math.min(maxH, DEFAULT_H);
         int x = (sw - w) / 2;
         int y = top + margin + (maxH - h) / 2;
         window = new Rect(x, y, w, h);
@@ -113,7 +109,6 @@ public final class ClickGuiLayout {
         else if (cw >= 230) columns = 2;
         else columns = 1;
 
-        grip = new Rect(x + w - 12, y + h - 12, 12, 12);
     }
 
     public static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }

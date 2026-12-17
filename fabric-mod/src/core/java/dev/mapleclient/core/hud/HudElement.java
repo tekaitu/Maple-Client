@@ -26,22 +26,27 @@ public interface HudElement {
     /** Whether the widget is drawn on the HUD: switched on and not removed. */
     default boolean visible(MapleConfig config) { return enabled(config) && !removed(config); }
     default int x(MapleConfig config, int screenWidth) {
-        if (config.getString("hud.anchor." + id(), "TOP_LEFT").equals("TOP_RIGHT")) return Math.max(0, screenWidth - width() - 8);
+        String anchor = config.getString("hud.anchor." + id(), defaultAnchor());
+        if (anchor.equals("TOP_RIGHT") || anchor.equals("BOTTOM_RIGHT")) return Math.max(0, screenWidth - width() - 8);
+        if (anchor.equals("TOP_CENTER") || anchor.equals("BOTTOM_CENTER")) return Math.max(0, (screenWidth - width()) / 2);
         return clamp(config.getInt("hud.x." + id(), defaultX()), 0, Math.max(0, screenWidth - width()));
     }
 
     default int y(MapleConfig config, int screenHeight) {
+        if (config.getString("hud.anchor." + id(), defaultAnchor()).startsWith("BOTTOM_"))
+            return clamp(screenHeight - height() - 8, 0, Math.max(0, screenHeight - height()));
         return clamp(config.getInt("hud.y." + id(), defaultY(screenHeight)), 0, Math.max(0, screenHeight - height()));
     }
 
     /** Stores an explicit position. A widget that was pinned to the right edge becomes free-positioned, so the move takes effect. */
     default void setPosition(MapleConfig config, int x, int y, int screenWidth, int screenHeight) {
-        if (!config.getString("hud.anchor." + id(), "TOP_LEFT").equals("TOP_LEFT")) config.put("hud.anchor." + id(), "TOP_LEFT");
+        if (!config.getString("hud.anchor." + id(), defaultAnchor()).equals("TOP_LEFT")) config.put("hud.anchor." + id(), "TOP_LEFT");
         config.put("hud.x." + id(), Integer.toString(clamp(x, 0, Math.max(0, screenWidth - width()))));
         config.put("hud.y." + id(), Integer.toString(clamp(y, 0, Math.max(0, screenHeight - height()))));
     }
 
     /** Where the element sits until the player moves it. */
+    default String defaultAnchor() { return "TOP_LEFT"; }
     default int defaultX() { return 8; }
     default int defaultY(int screenHeight) { return 8; }
 

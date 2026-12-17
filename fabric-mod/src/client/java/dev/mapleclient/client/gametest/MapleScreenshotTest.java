@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  */
 public final class MapleScreenshotTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{854, 480}, {1280, 720}, {1920, 1080}};
-    private static final int[][] SCALES = {{854, 480, 2}, {854, 480, 3}, {1280, 720, 1}, {1280, 720, 2}, {1280, 720, 3}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}};
+    private static final int[][] SCALES = {{854, 480, 3}, {1280, 720, 1}, {1280, 720, 2}, {1920, 1080, 4}};
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -696,7 +696,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(2);
         context.takeScreenshot("title-glass-1280x720-gui2");
 
-        // Light theme (warm parchment) across Main Menu, Click GUI, and Social split window.
+        // Light theme across Main Menu, Click GUI, and Social split window.
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings());

@@ -54,7 +54,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Feather-inspired two-panel Social &amp; Conversations interface backed exclusively by {@link MapleSocialClient}
+ * Two-panel Maple Social &amp; Conversations interface backed by {@link MapleSocialClient}
  * ({@code /v1/social/*}). Renders a dedicated Friends &amp; Identity panel alongside a floating 1-to-1 DM
  * Conversations window, anchored Notification Tray, and right-click context actions.
  */

@@ -9,7 +9,7 @@ class ClickGuiLayoutTest {
 
     @Test void windowIsCentredAndInsideTheScreenAtAnySize() {
         for (int[] s : SIZES) {
-            var l = new ClickGuiLayout(s[0], s[1], 0, 0, 90);
+            var l = new ClickGuiLayout(s[0], s[1], 0);
             String at = s[0] + "x" + s[1];
             assertInside(l.window, s[0], s[1], at);
             assertEquals(s[0], l.window.x() * 2 + l.window.w(), 1, at + " centred horizontally");
@@ -18,24 +18,23 @@ class ClickGuiLayoutTest {
     }
 
     @Test void reservedTopSpaceStaysFreeAndTheWindowIsCentredInTheRest() {
-        for (int[] s : SIZES) for (int pw : new int[] {0, 900}) {
+        for (int[] s : SIZES) {
             int bar = 56;
             if (s[1] < 200) bar = 24;
-            var l = new ClickGuiLayout(s[0], s[1], pw, 0, 90, bar);
-            String at = s[0] + "x" + s[1] + " pref " + pw;
+            var l = new ClickGuiLayout(s[0], s[1], bar);
+            String at = s[0] + "x" + s[1];
             assertTrue(l.window.y() >= bar, at + " window starts below the bar");
             assertTrue(l.window.bottom() <= s[1], at + " window inside the screen");
             assertEquals(l.window.y() - bar, s[1] - l.window.bottom(), 1, at + " centred in the space below the bar");
-            assertEquals(new ClickGuiLayout(s[0], s[1], pw, 0, 90).window.x(), l.window.x(), at + " horizontal position unchanged");
+            assertEquals(new ClickGuiLayout(s[0], s[1], 0).window.x(), l.window.x(), at + " horizontal position unchanged");
         }
-        assertEquals(new ClickGuiLayout(854, 480, 0, 0, 90).window, new ClickGuiLayout(854, 480, 0, 0, 90, 0).window, "no reserve = old layout");
     }
 
     @Test void partsStayInsideTheWindowAndDoNotOverlap() {
-        for (int[] s : SIZES) for (int pw : new int[] {0, 360, 900}) {
-            var l = new ClickGuiLayout(s[0], s[1], pw, pw == 0 ? 0 : pw / 2, 90);
-            String at = s[0] + "x" + s[1] + " pref " + pw;
-            for (var r : new ClickGuiLayout.Rect[] {l.content, l.filterBar, l.list, l.pane, l.grip, l.search, l.favoritesButton, l.profileButton, l.shareButton, l.hudButton})
+        for (int[] s : SIZES) {
+            var l = new ClickGuiLayout(s[0], s[1], 0);
+            String at = s[0] + "x" + s[1];
+            for (var r : new ClickGuiLayout.Rect[] {l.content, l.filterBar, l.list, l.pane, l.search, l.favoritesButton, l.profileButton, l.shareButton, l.hudButton})
                 assertInside(r, l.window, at);
             assertFalse(l.search.intersects(l.favoritesButton), at + " search/favorites");
             assertFalse(l.favoritesButton.intersects(l.profileButton), at + " favorites/profile");
@@ -53,35 +52,37 @@ class ClickGuiLayoutTest {
     }
 
     @Test void layoutAdaptsColumnsToAvailableWidth() {
-        var wide = new ClickGuiLayout(854, 480, 0, 0, 90);
+        var wide = new ClickGuiLayout(854, 480, 0);
         assertTrue(!wide.rail && wide.hudLabel && wide.profileLabel);
         assertEquals(4, wide.columns);
         assertEquals(ClickGuiLayout.DEFAULT_W, wide.window.w());
 
-        var medium = new ClickGuiLayout(480, 270, 0, 0, 0);
+        var medium = new ClickGuiLayout(480, 270, 0);
         assertEquals(3, medium.columns);
 
-        var narrow = new ClickGuiLayout(320, 180, 0, 0, 0);
+        var narrow = new ClickGuiLayout(320, 180, 0);
         assertTrue(narrow.rail && !narrow.hudLabel && !narrow.profileLabel);
         assertEquals(2, narrow.columns);
     }
 
-    @Test void savedSizeIsClampedToTheScreenAndMinimums() {
-        var big = new ClickGuiLayout(480, 270, 5000, 5000, 90);
-        assertTrue(big.window.w() <= 480 - 12 && big.window.h() <= 270 - 12);
-        var small = new ClickGuiLayout(854, 480, 10, 10, 90);
-        assertEquals(ClickGuiLayout.MIN_W, small.window.w());
-        assertEquals(ClickGuiLayout.MIN_H, small.window.h());
-        var custom = new ClickGuiLayout(854, 480, 520, 310, 90);
-        assertEquals(520, custom.window.w());
-        assertEquals(310, custom.window.h());
+    @Test void fixedDesignSizeAdaptsOnlyWhenTheNativeViewportIsSmaller() {
+        var standard = new ClickGuiLayout(854, 480, 0);
+        assertEquals(ClickGuiLayout.DEFAULT_W, standard.window.w());
+        assertEquals(ClickGuiLayout.DEFAULT_H, standard.window.h());
+        var largeNativeViewport = new ClickGuiLayout(1920, 1080, 0);
+        assertEquals(ClickGuiLayout.DEFAULT_W, largeNativeViewport.window.w());
+        assertEquals(ClickGuiLayout.DEFAULT_H, largeNativeViewport.window.h());
+        var compact = new ClickGuiLayout(320, 180, 0);
+        assertEquals(308, compact.window.w());
+        assertEquals(168, compact.window.h());
+        assertInside(compact.window, 320, 180, "compact native viewport");
     }
 
     @Test void sidebarAppearsOnlyWhenTallEnoughForNavigationAndFooter() {
-        var shortWide = new ClickGuiLayout(854, 480, 620, 220, 90);
+        var shortWide = new ClickGuiLayout(854, 260, 0);
         assertEquals(0, shortWide.sidebar.w(), "short window hides sidebar instead of overlapping footer");
 
-        var tallWide = new ClickGuiLayout(854, 480, 620, 262, 90);
+        var tallWide = new ClickGuiLayout(854, 320, 0);
         assertTrue(tallWide.sidebar.w() >= 116, "sidebar visible when window meets 262px height");
         assertTrue(tallWide.sidebar.h() >= 242, "sidebar height leaves space for 7 actions and footer");
         assertInside(tallWide.sidebar, tallWide.window, "sidebar inside window");

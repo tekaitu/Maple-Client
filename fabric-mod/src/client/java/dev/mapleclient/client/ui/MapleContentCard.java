@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Bottom-right Feather spotlight/content card on {@code MapleTitleScreen}.
+ * Bottom-right Maple spotlight/content card on {@code MapleTitleScreen}.
  * Displays live {@link DashboardConfig} banners/featured/news/updates when available,
  * and falls back cleanly to the bundled local Maple Client card when offline or unconfigured.
  */

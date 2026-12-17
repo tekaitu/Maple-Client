@@ -29,6 +29,7 @@ import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModCategory;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -46,7 +47,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Unified OneConfig-inspired Maple Mod Menu:
+ * Unified Maple Mod Menu:
  * persistent opaque navigation sidebar (Mods, Profiles, Keybinds, Themes, Cosmetics, Preferences, Edit HUD,
  * live player status footer + notification bell), top back/forward breadcrumb bar, category filters + search,
  * 4-column mod showcase grid with solid status footer bars, and guarded Reset confirmation modals.
@@ -75,7 +76,7 @@ public final class MapleMenuScreen extends MapleScreen {
     private int historyIdx = -1;
 
     private ModCategory category; // null = All
-    private boolean favoritesOnly, dirty = true, cellsDirty = true, resizing;
+    private boolean favoritesOnly, dirty = true, cellsDirty = true;
     private String query = "";
     private EditBox search;
     private ClickGuiLayout layout;
@@ -83,7 +84,7 @@ public final class MapleMenuScreen extends MapleScreen {
     private MapleNotificationTray sidebarNotifications;
     private Supplier<PlayerSkin> skinLookup;
     private String playerName = "Player";
-    private int prefW, prefH, contentH;
+    private int contentH;
     private float scroll, scrollTarget;
     private final Anim.Clock clock = new Anim.Clock();
     private List<MapleMod> mods = List.of();
@@ -110,8 +111,6 @@ public final class MapleMenuScreen extends MapleScreen {
         String viewCfg = cfg.getString("ui.menu.view", "ALL");
         if (viewCfg.equals("FAVORITES")) favoritesOnly = true;
         else for (ModCategory c : ModCategory.values()) if (c.name().equals(viewCfg)) category = c;
-        prefW = cfg.getInt("ui.menu.w", 0);
-        prefH = cfg.getInt("ui.menu.h", 0);
         Minecraft mc = Minecraft.getInstance();
         profiles = new ProfilesPage(mc);
         playerName = mc.getUser() == null ? "Player" : mc.getUser().getName();
@@ -220,7 +219,7 @@ public final class MapleMenuScreen extends MapleScreen {
         });
 
         int reserve = computeReserve();
-        ClickGuiLayout prelim = new ClickGuiLayout(width, height, prefW, prefH, 0, reserve);
+        ClickGuiLayout prelim = new ClickGuiLayout(width, height, reserve);
         if (prelim.sidebar.w() <= 0) {
             chrome = new MapleChrome(this, activeChromeSection(), parent, this::closeAll, this::switchSection);
             chrome.attach(prelim.window.x(), prelim.window.w(), this::addRenderableWidget);
@@ -277,7 +276,7 @@ public final class MapleMenuScreen extends MapleScreen {
 
     private void applyLayout() {
         int reserve = computeReserve();
-        layout = new ClickGuiLayout(width, height, prefW, prefH, 0, reserve);
+        layout = new ClickGuiLayout(width, height, reserve);
         positionSearchBox();
         buildFilterPills();
         buildSidebarActions();
@@ -548,10 +547,6 @@ public final class MapleMenuScreen extends MapleScreen {
             drawGrid(g, mx, my, t, suppressTips);
         }
 
-        boolean gripHover = !suppressTips && (layout.grip.contains(mx, my) || resizing);
-        int accentInk = t.light ? t.accent : t.accentLight;
-        Glyphs.draw(g, Icons.GRIP, layout.grip.x() + 1, layout.grip.y() + 1, 10, gripHover ? accentInk : Gfx.scaleAlpha(t.muted, 0.55f));
-        if (gripHover) MapleTooltip.track(layout.grip, "Drag to resize. Double-click to reset.", mx, my);
     }
 
     private void drawSidebar(GuiGraphics g, int mx, int my, MapleTheme t) {
@@ -564,7 +559,7 @@ public final class MapleMenuScreen extends MapleScreen {
         ClickGuiLayout.Rect b = layout.brand;
         int markSize = 15;
         MapleAssetTextures.drawMark(g, b.x(), b.y() + 3, markSize, markSize, accentInk);
-        MapleUi.headingText(g, font, MapleUi.fit(font, "MAPLE CLIENT", Math.max(24, b.w() - markSize - 6), MapleUi::heading), b.x() + markSize + 6, b.y() + 6, t.text);
+        MapleUi.headingText(g, font, Brand.SHORT.toUpperCase(Locale.ROOT), b.x() + markSize + 6, b.y() + 6, t.text);
 
         // Section headings aligned cleanly above nav groups with zero overlap
         int x = sb.x() + 8;
@@ -786,7 +781,7 @@ public final class MapleMenuScreen extends MapleScreen {
             Glyphs.draw(g, Icons.STAR, sr.x() + 1, sr.y() + 1, 11, starCol);
         }
 
-        // Upper showcase icon (clean OneConfig presentation)
+        // Upper showcase icon.
         ClickGuiLayout.Rect bar = cardFooterRect(x, y, cw, ch);
         int upperH = bar.y() - y;
         int iconSize = ch >= 78 ? 24 : 20;
@@ -941,11 +936,6 @@ public final class MapleMenuScreen extends MapleScreen {
         if (event.button() != 0 && event.button() != 1) return false;
         if (search.isFocused() && !activeSearchRect().contains(mx, my)) search.setFocused(false);
 
-        if (layout.grip.contains(mx, my)) {
-            if (doubleClick) { prefW = 0; prefH = 0; saveSize(); applyLayout(); } else resizing = true;
-            return true;
-        }
-
         if (event.button() == 0 && layout.header.h() > 0) {
             if (layout.closeButton.contains(mx, my)) { closeAll(); return true; }
             if (canGoBack() && layout.backButton.contains(mx, my)) { goBack(); return true; }
@@ -1029,31 +1019,15 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     @Override protected boolean onMouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (resizing) {
-            int reserve = computeReserve();
-            prefW = (int) Math.round((event.x() - width / 2.0 + 6) * 2);
-            prefH = (int) Math.round((event.y() - (height + reserve) / 2.0 + 6) * 2);
-            applyLayout();
-            prefW = layout.window.w();
-            prefH = layout.window.h();
-            return true;
-        }
         if ((view == View.THEMES || view == View.PREFERENCES) && appearance.mouseDragged(event.x())) return true;
         if (view == View.MODULE && pane != null && pane.mouseDragged(event.x())) return true;
         return super.onMouseDragged(event, dx, dy);
     }
 
     @Override protected boolean onMouseReleased(MouseButtonEvent event) {
-        if (resizing) { resizing = false; saveSize(); }
         if (view == View.THEMES || view == View.PREFERENCES) appearance.mouseReleased();
         if (view == View.MODULE && pane != null) pane.mouseReleased();
         return super.onMouseReleased(event);
-    }
-
-    private void saveSize() {
-        MapleConfig cfg = config();
-        cfg.put("ui.menu.w", Integer.toString(prefW));
-        cfg.put("ui.menu.h", Integer.toString(prefH));
     }
 
     @Override protected boolean onMouseScrolled(double x, double y, double h, double v) {

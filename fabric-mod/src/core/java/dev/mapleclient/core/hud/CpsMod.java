@@ -42,8 +42,9 @@ public final class CpsMod extends HudMod {
     @Override protected int baseHeight(ModContext m) { return 16; }
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */
     @Override public boolean defaultEnabled() { return false; }
+    @Override public String defaultAnchor() { return "BOTTOM_CENTER"; }
     @Override public int defaultX() { return 8; }
-    @Override public int defaultY(int screenHeight) { return 28; }
+    @Override public int defaultY(int screenHeight) { return Math.max(8, screenHeight - height() - 8); }
 
     /** The text for the current counts; separated so tests can check it without drawing. */
     String value(ModContext m, long now) {

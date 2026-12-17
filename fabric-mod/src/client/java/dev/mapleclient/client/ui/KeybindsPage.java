@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Dedicated Keybinds page inside the OneConfig Mod Menu shell: lists every bindable Maple module,
+ * Dedicated Keybinds page inside the Maple Mod Menu shell: lists every bindable Maple module,
  * lets the player click to rebind or unbind its in-game toggle key, and filters cleanly alongside the header search.
  */
 public final class KeybindsPage {

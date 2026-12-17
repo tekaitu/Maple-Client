@@ -39,7 +39,8 @@ export type FrontIconName =
   | "plus"
   | "clock"
   | "server"
-  | "mods";
+  | "mods"
+  | "more";
 
 const paths: Record<FrontIconName, ReactNode> = {
   home: (
@@ -94,6 +95,13 @@ const paths: Record<FrontIconName, ReactNode> = {
     <path d="m12 3 1 3.2L16 7.5l-3 1.2-1 3.3-1.1-3.3-3-1.2 3-1.3ZM18.5 13l.7 2.1 2.1.8-2.1.8-.7 2.3-.7-2.3-2.1-.8 2.1-.8Z" />
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.1" />
+      <circle cx="12" cy="12" r="1.1" />
+      <circle cx="19" cy="12" r="1.1" />
+    </>
+  ),
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
   check: <path d="m5 12 4 4L19 6" />,
   moon: <path d="M20 15.2A8.5 8.5 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2Z" />,

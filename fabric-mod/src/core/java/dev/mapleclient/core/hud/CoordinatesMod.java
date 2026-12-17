@@ -35,7 +35,7 @@ public final class CoordinatesMod extends HudMod {
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */
     @Override public boolean defaultEnabled() { return false; }
     @Override public int defaultX() { return 8; }
-    @Override public int defaultY(int screenHeight) { return 48; }
+    @Override public int defaultY(int screenHeight) { return 28; }
 
     /** The lines to show: sample numbers in menus (no world), the real position in game. */
     List<String> lines(ModContext m) {

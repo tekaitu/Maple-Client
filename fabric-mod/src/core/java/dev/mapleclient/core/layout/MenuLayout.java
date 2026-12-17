@@ -38,9 +38,9 @@ public final class MenuLayout {
     public final Rect bell;             // notification bell between profile chip and quick-action icons
     public final boolean logoText;
     public final Rect[] icons = new Rect[ICONS];
-    public final Rect sidebar;          // removed in the clean Feather-inspired main menu (always null)
+    public final Rect sidebar;          // no sidebar on the Maple main menu (always null)
     public final Rect[] partnerTiles;   // empty
-    public final Rect banner;           // removed in the clean Feather-inspired main menu (always null)
+    public final Rect banner;           // no legacy banner on the Maple main menu (always null)
     public final Rect menuCard;         // unboxed centerpiece (always null)
 
     public MenuLayout(int width, int height, int partnerCount, int logoTextWidth, int nameWidth) {
