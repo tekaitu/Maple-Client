@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The Friends List and Cosmetics HUD bases: built and drawable, but on hold (never switchable, never on the HUD) until the platform is online. */
+/** Friends List HUD (released & live-backed) and Cosmetics HUD base (on hold until platform feed is live). */
 class OnHoldHudTest {
     private TestContext ctx;
     private final FriendsListMod friends = new FriendsListMod();
@@ -23,17 +23,22 @@ class OnHoldHudTest {
     @BeforeEach void setUp() { ModRegistry.reset(); HudElementRegistry.reset(); ctx = new TestContext(); ModRegistry.bind(ctx); }
     @AfterEach void tearDown() { SocialData.setFriends(null); SocialData.setCosmetics(null); ModRegistry.reset(); HudElementRegistry.reset(); }
 
-    @Test void bothAreOnHoldAndCanNeverBeSwitchedOn() {
-        for (dev.mapleclient.core.module.MapleMod m : new dev.mapleclient.core.module.MapleMod[] {friends, cosmetics}) {
-            assertEquals(ModStatus.ON_HOLD, m.status());
-            assertEquals("On hold", m.statusLabel());
-            assertFalse(m.available());
-            m.setEnabled(ctx.config(), true);
-            assertFalse(m.enabled(ctx.config()), m.id() + " stays off");
-            assertFalse(m.note().isEmpty(), "says what it waits for");
-        }
-        assertEquals(ModCategory.SOCIAL, friends.category());
+    @Test void cosmeticsStaysOnHoldWhileFriendsHudIsReleased() {
+        assertEquals(ModStatus.ON_HOLD, cosmetics.status());
+        assertEquals("On hold", cosmetics.statusLabel());
+        assertFalse(cosmetics.available());
+        cosmetics.setEnabled(ctx.config(), true);
+        assertFalse(cosmetics.enabled(ctx.config()), "cosmetics stays off");
+        assertFalse(cosmetics.note().isEmpty(), "says what it waits for");
         assertEquals(ModCategory.PLAYER, cosmetics.category());
+
+        assertEquals(ModStatus.AVAILABLE, friends.status());
+        assertTrue(friends.available());
+        assertEquals(ModCategory.HUD, friends.category());
+        friends.setEnabled(ctx.config(), false);
+        assertFalse(friends.enabled(ctx.config()));
+        friends.setEnabled(ctx.config(), true);
+        assertTrue(friends.enabled(ctx.config()));
     }
 
     @Test void withNoPlatformThereAreNoFriendsAndNoCosmeticsAndNothingIsInvented() {

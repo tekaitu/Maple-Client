@@ -165,7 +165,7 @@ public final class AppearancePage {
                     Gfx.fillRound(g, bx, by + mcH - barH, mcW, barH, 1.5f, (r == 0 || c != 1) ? pv[2] : Gfx.withAlpha(pv[3], 0x35));
                 }
             }
-            if ("Glass".equals(themeName)) {
+            if ("Glass".equals(themeName) || "Liquid Glass".equalsIgnoreCase(themeName)) {
                 MapleUi.glassSheen(g, mx0, my0, mw, mh, 4, 0x26);
             }
             Gfx.strokeRound(g, mx0, my0, mw, mh, 4, 0.5f, Gfx.withAlpha(pv[3], 0x35));

@@ -39,8 +39,8 @@ public final class MapleFabricClient implements ClientModInitializer {
         ModRegistry.register(new dev.mapleclient.core.hud.CoordinatesMod());
         ModRegistry.register(new dev.mapleclient.core.hud.PotionEffectsMod());
         for (var pvp : dev.mapleclient.client.mod.PvpHooks.modules()) ModRegistry.register(pvp);
-        // On hold: their HUD bases are built but wait for the Maple platform, so they are listed, cannot be switched on and are not on the HUD.
         ModRegistry.register(new dev.mapleclient.core.hud.FriendsListMod());
+        // On hold: waiting for full in-world 3D cosmetics overlay HUD bindings.
         ModRegistry.register(new dev.mapleclient.core.hud.CosmeticsMod());
         dev.mapleclient.core.module.PlannedCatalog.registerAll();
         dev.mapleclient.client.mod.ModKeys.registerAll();
@@ -54,7 +54,7 @@ public final class MapleFabricClient implements ClientModInitializer {
         AssetManager assets = AssetManager.get(Minecraft.getInstance().gameDirectory.toPath());
         assets.initialize();
         MapleKeyBindings.register();
-        for (String id : new String[] {"fps", "ping", "armor_status", "keystrokes", "cps", "coordinates", "potion_effects"})
+        for (String id : new String[] {"fps", "ping", "armor_status", "keystrokes", "cps", "coordinates", "potion_effects", "friends"})
             dev.mapleclient.core.hud.HudElementRegistry.register((dev.mapleclient.core.hud.HudElement) ModRegistry.find(id).orElseThrow());
         HudElementRegistry.attachElementAfter(
             VanillaHudElements.MISC_OVERLAYS,

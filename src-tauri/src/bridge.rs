@@ -46,6 +46,18 @@ pub enum ModTokenRefreshDecision {
 pub type ModTokenRefreshCallback =
     Arc<dyn Fn(Option<&str>) -> ModTokenRefreshDecision + Send + Sync>;
 
+#[derive(Debug, Clone)]
+pub enum CosmeticsBridgeAction {
+    List,
+    Equip { cosmetic_id: String, equipped: bool },
+}
+
+pub type CosmeticsBridgeResult =
+    Result<Vec<maple_auth::MapleCosmeticItem>, maple_auth::MapleApiError>;
+
+pub type CosmeticsBridgeCallback =
+    Arc<dyn Fn(CosmeticsBridgeAction) -> CosmeticsBridgeResult + Send + Sync>;
+
 pub struct BridgeHandle {
     pub url: String,
     pub port: u16,
@@ -225,6 +237,13 @@ struct VerifiedLookupBody {
 #[serde(rename_all = "camelCase")]
 struct ServerUpdateBody {
     server_address: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CosmeticEquipBody {
+    cosmetic_id: String,
+    equipped: bool,
 }
 
 #[derive(Deserialize)]
@@ -636,6 +655,7 @@ fn handle_client(
     mod_bootstrap_cache: &Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    on_cosmetics: Option<&CosmeticsBridgeCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -1026,6 +1046,95 @@ fn handle_client(
                 cb(normalized);
             }
             write_response(&mut stream, "200 OK", r#"{"ok":true}"#);
+        }
+        ("GET", "/v1/cosmetics") => {
+            let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
+            if !signed_in {
+                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                return;
+            }
+            let Some(cb) = on_cosmetics else {
+                let fallback = payload.read().map(|p| p.cosmetics.clone()).unwrap_or_default();
+                let json = serde_json::json!({ "cosmetics": fallback }).to_string();
+                write_response(&mut stream, "200 OK", &json);
+                return;
+            };
+            match cb(CosmeticsBridgeAction::List) {
+                Ok(items) => {
+                    let equipped_only: Vec<maple_auth::MapleCosmeticItem> =
+                        items.iter().filter(|c| c.equipped).cloned().collect();
+                    if let Ok(mut guard) = payload.write() {
+                        guard.cosmetics = equipped_only;
+                    }
+                    let json = serde_json::json!({ "cosmetics": items }).to_string();
+                    write_response(&mut stream, "200 OK", &json);
+                }
+                Err(err) => {
+                    if err.is_auth_failure() {
+                        clear_mod_token_and_fail_closed(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            Some(mod_bootstrap_cache),
+                            true,
+                        );
+                    }
+                    write_maple_api_error(&mut stream, &err);
+                }
+            }
+        }
+        ("PATCH", "/v1/cosmetics/equipped") => {
+            let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
+            if !signed_in {
+                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                return;
+            }
+            let req: CosmeticEquipBody = match serde_json::from_slice(&body) {
+                Ok(v) => v,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let clean_id = req.cosmetic_id.trim().to_string();
+            if clean_id.is_empty() || clean_id.len() > 128 {
+                write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_cosmetic_id"}"#);
+                return;
+            }
+            let Some(cb) = on_cosmetics else {
+                write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"cosmetics_unavailable"}"#,
+                );
+                return;
+            };
+            match cb(CosmeticsBridgeAction::Equip {
+                cosmetic_id: clean_id,
+                equipped: req.equipped,
+            }) {
+                Ok(items) => {
+                    let equipped_only: Vec<maple_auth::MapleCosmeticItem> =
+                        items.iter().filter(|c| c.equipped).cloned().collect();
+                    if let Ok(mut guard) = payload.write() {
+                        guard.cosmetics = equipped_only;
+                    }
+                    let json = serde_json::json!({ "ok": true, "cosmetics": items }).to_string();
+                    write_response(&mut stream, "200 OK", &json);
+                }
+                Err(err) => {
+                    if err.is_auth_failure() {
+                        clear_mod_token_and_fail_closed(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            Some(mod_bootstrap_cache),
+                            true,
+                        );
+                    }
+                    write_maple_api_error(&mut stream, &err);
+                }
+            }
         }
         ("GET", "/v1/social/players/search") => {
             let params = parse_query_params(raw_target);
@@ -1716,6 +1825,26 @@ pub fn start_with_callbacks(
     on_server_update: Option<ServerUpdateCallback>,
     on_mod_token_refresh: Option<ModTokenRefreshCallback>,
 ) -> Result<BridgeHandle, String> {
+    start_with_all_callbacks(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        on_server_update,
+        on_mod_token_refresh,
+        None,
+    )
+}
+
+pub fn start_with_all_callbacks(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_cosmetics: Option<CosmeticsBridgeCallback>,
+) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("Could not start local Maple IPC bridge: {e}"))?;
@@ -1764,6 +1893,7 @@ pub fn start_with_callbacks(
                     let boot_c = boot_cache_ref.clone();
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
+                    let cosmetics_cb_c = on_cosmetics.clone();
                     std::thread::spawn(move || {
                         let _guard = ActiveWorkerGuard(guard_counter);
                         handle_client(
@@ -1777,6 +1907,7 @@ pub fn start_with_callbacks(
                             &boot_c,
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
+                            cosmetics_cb_c.as_ref(),
                         );
                     });
                 }
@@ -2771,5 +2902,77 @@ mod tests {
 
         handle.stop();
         srv.join().unwrap();
+    }
+
+    #[test]
+    fn bridge_cosmetics_routes_fail_closed_and_update_equipped_items() {
+        let mut signed_out = sample_payload();
+        signed_out.signed_in = false;
+        let out_handle = start(signed_out, "https://mapleclient.net/api/v1".into(), None).unwrap();
+        let client = reqwest::blocking::Client::new();
+        let unauth = client
+            .get(format!("{}/v1/cosmetics", out_handle.url))
+            .bearer_auth(&out_handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(unauth.status().as_u16(), 401);
+        out_handle.stop();
+
+        let state = Arc::new(Mutex::new(sample_payload().cosmetics));
+        let state_cb = state.clone();
+        let cb: CosmeticsBridgeCallback = Arc::new(move |action| {
+            let mut items = state_cb.lock().unwrap();
+            match action {
+                CosmeticsBridgeAction::List => Ok(items.clone()),
+                CosmeticsBridgeAction::Equip {
+                    cosmetic_id,
+                    equipped,
+                } => {
+                    for item in items.iter_mut() {
+                        if item.id == cosmetic_id {
+                            item.equipped = equipped;
+                        }
+                    }
+                    Ok(items.clone())
+                }
+            }
+        });
+        let handle = start_with_all_callbacks(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            None,
+            None,
+            None,
+            None,
+            Some(cb),
+        )
+        .unwrap();
+
+        let list = client
+            .get(format!("{}/v1/cosmetics", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(list.status().as_u16(), 200);
+        let list_json: serde_json::Value = list.json().unwrap();
+        assert_eq!(list_json["cosmetics"][0]["equipped"], true);
+
+        let unequip = client
+            .patch(format!("{}/v1/cosmetics/equipped", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({ "cosmeticId": "cape-1", "equipped": false }))
+            .send()
+            .unwrap();
+        assert_eq!(unequip.status().as_u16(), 200);
+        let sess = client
+            .get(format!("{}/v1/session", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap()
+            .json::<ModIdentityPayload>()
+            .unwrap();
+        assert!(sess.cosmetics.is_empty());
+
+        handle.stop();
     }
 }

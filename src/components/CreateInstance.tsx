@@ -203,7 +203,7 @@ export function CreateInstanceDialog({
       setMrpackInfo(null);
       return;
     }
-    if (!name.trim()) setName(version ? `Minecraft ${version}` : "New instance");
+    if (!name.trim()) setName(version ? `Maple ${version}` : "Maple instance");
   };
 
   const inspectMrpack = async (file: File | undefined) => {

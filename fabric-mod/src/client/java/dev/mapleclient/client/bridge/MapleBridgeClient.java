@@ -44,6 +44,25 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@link MaplePlatformState}, and {@link SocialData} at their fail-closed defaults.
  */
 public final class MapleBridgeClient {
+    public record OwnedCosmetic(
+        String id,
+        String kind,
+        String name,
+        String textureUrl,
+        String modelFormat,
+        String assetVersion,
+        String modelUrl,
+        String modelSha256,
+        String textureSha256,
+        boolean equipped
+    ) {
+        public MaplePlatformState.Cosmetic toCosmetic() {
+            return new MaplePlatformState.Cosmetic(
+                id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+            );
+        }
+    }
+
     public record EquippedCosmetic(
         String id,
         String kind,
@@ -152,6 +171,7 @@ public final class MapleBridgeClient {
     private static final String ASSET_CHECKSUM_HEADER = "X-Maple-Asset-Sha256";
 
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
+    private static volatile List<OwnedCosmetic> ownedCosmetics = List.of();
     private static volatile boolean hasPolledSession = false;
     private static volatile int consecutiveFailures = 0;
     private static final ConcurrentHashMap<String, VerifiedCacheEntry> VERIFIED_CACHE = new ConcurrentHashMap<>();
@@ -289,6 +309,155 @@ public final class MapleBridgeClient {
 
     public static SessionSnapshot currentSession() {
         return current;
+    }
+
+    public static List<OwnedCosmetic> ownedCosmetics() {
+        return ownedCosmetics;
+    }
+
+    /** Fetches the authenticated player's owned Maple cosmetics catalog asynchronously via {@code GET /v1/cosmetics}. */
+    public static java.util.concurrent.CompletableFuture<List<OwnedCosmetic>> refreshOwnedCosmeticsAsync() {
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        ScheduledExecutorService exec = executor;
+        if (!current.signedIn() || url == null || token == null || client == null || exec == null || exec.isShutdown()) {
+            ownedCosmetics = List.of();
+            return java.util.concurrent.CompletableFuture.completedFuture(List.of());
+        }
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/v1/cosmetics"))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("Authorization", "Bearer " + token)
+                    .GET()
+                    .build();
+                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 401 || resp.statusCode() == 403) {
+                    clearSessionState();
+                    return List.<OwnedCosmetic>of();
+                }
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                    return ownedCosmetics;
+                }
+                JsonObject root = JsonParser.parseString(resp.body()).getAsJsonObject();
+                List<OwnedCosmetic> parsed = new ArrayList<>();
+                if (root.has("cosmetics") && root.get("cosmetics").isJsonArray()) {
+                    for (JsonElement el : root.getAsJsonArray("cosmetics")) {
+                        if (!el.isJsonObject()) continue;
+                        JsonObject obj = el.getAsJsonObject();
+                        String id = strField(obj, "id");
+                        if (id == null || id.isBlank()) continue;
+                        String kind = strField(obj, "kind");
+                        if (kind == null || kind.isBlank()) kind = strField(obj, "category");
+                        String name = strField(obj, "name");
+                        String tex = strField(obj, "textureUrl");
+                        String modelFormat = strField(obj, "modelFormat");
+                        String assetVersion = strField(obj, "assetVersion");
+                        String modelUrl = strField(obj, "modelUrl");
+                        String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
+                        String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
+                        boolean eq = boolField(obj, "equipped");
+                        parsed.add(new OwnedCosmetic(
+                            id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, eq
+                        ));
+                    }
+                }
+                ownedCosmetics = Collections.unmodifiableList(parsed);
+                notifySessionListeners();
+                return ownedCosmetics;
+            } catch (Exception e) {
+                CoreLog.warn("Failed to refresh owned cosmetics from launcher", e);
+                return ownedCosmetics;
+            }
+        }, exec);
+    }
+
+    /** Equips or unequips an owned Maple cosmetic via {@code PATCH /v1/cosmetics/equipped} and syncs live session state. */
+    public static java.util.concurrent.CompletableFuture<Boolean> setCosmeticEquippedAsync(String cosmeticId, boolean equipped) {
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        ScheduledExecutorService exec = executor;
+        if (!current.signedIn() || cosmeticId == null || cosmeticId.isBlank()
+            || url == null || token == null || client == null || exec == null || exec.isShutdown()) {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+        final String cleanId = cosmeticId.trim();
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject body = new JsonObject();
+                body.addProperty("cosmeticId", cleanId);
+                body.addProperty("equipped", equipped);
+                HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/v1/cosmetics/equipped"))
+                    .timeout(Duration.ofSeconds(5))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Content-Type", "application/json")
+                    .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
+                    .build();
+                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                if (resp.statusCode() == 401 || resp.statusCode() == 403) {
+                    clearSessionState();
+                    return false;
+                }
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                    return false;
+                }
+                refreshSession();
+                refreshOwnedCosmeticsAsync();
+                return true;
+            } catch (Exception e) {
+                CoreLog.warn("Failed to update equipped cosmetic", e);
+                return false;
+            }
+        }, exec);
+    }
+
+    /** Unequips every currently equipped Maple cosmetic via {@code PATCH /v1/cosmetics/equipped}. */
+    public static java.util.concurrent.CompletableFuture<Boolean> unequipAllCosmeticsAsync() {
+        List<MaplePlatformState.Cosmetic> active = MaplePlatformState.current().cosmetics();
+        if (active.isEmpty() || !current.signedIn()) {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+        List<String> ids = new ArrayList<>();
+        for (MaplePlatformState.Cosmetic c : active) {
+            if (c != null && c.id() != null && !c.id().isBlank()) ids.add(c.id());
+        }
+        if (ids.isEmpty()) {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        ScheduledExecutorService exec = executor;
+        if (url == null || token == null || client == null || exec == null || exec.isShutdown()) {
+            return java.util.concurrent.CompletableFuture.completedFuture(false);
+        }
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            boolean anyOk = false;
+            for (String id : ids) {
+                try {
+                    JsonObject body = new JsonObject();
+                    body.addProperty("cosmeticId", id);
+                    body.addProperty("equipped", false);
+                    HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/v1/cosmetics/equipped"))
+                        .timeout(Duration.ofSeconds(5))
+                        .header("Authorization", "Bearer " + token)
+                        .header("Content-Type", "application/json")
+                        .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
+                        .build();
+                    HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                    if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
+                        anyOk = true;
+                    }
+                } catch (Exception ignored) { }
+            }
+            if (anyOk) {
+                refreshSession();
+                refreshOwnedCosmeticsAsync();
+            }
+            return anyOk;
+        }, exec);
     }
 
     private static void pollSessionLoop() {
@@ -574,6 +743,7 @@ public final class MapleBridgeClient {
 
     private static void clearSessionState() {
         current = SessionSnapshot.OFFLINE;
+        ownedCosmetics = List.of();
         MaplePlatformState.clear();
         SocialData.setCosmetics(null);
         MapleSocialClient.onSessionUpdated(false, null);

@@ -588,6 +588,103 @@ class MapleBridgeClientTest {
         assertTrue(reqRes.error().isFriendLimitReached());
     }
 
+    @Test
+    void cosmeticsCatalogEquipUnequipAndFailClosedClearing() throws Exception {
+        String bridgeSecret = "test-cosmetics-secret";
+        AtomicBoolean signedIn = new AtomicBoolean(true);
+        AtomicBoolean cloakEquipped = new AtomicBoolean(false);
+        AtomicBoolean wingsEquipped = new AtomicBoolean(true);
+
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> {
+            if (!checkBearer(exchange, bridgeSecret)) {
+                sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
+                return;
+            }
+            if (!signedIn.get()) {
+                sendJson(exchange, 200, "{\"signedIn\":false,\"badges\":[],\"cosmetics\":[]}");
+                return;
+            }
+            StringBuilder cosJson = new StringBuilder("[");
+            boolean first = true;
+            if (cloakEquipped.get()) {
+                cosJson.append("{\"id\":\"cos-cloak\",\"kind\":\"cape\",\"name\":\"Maple Cloak\",\"equipped\":true}");
+                first = false;
+            }
+            if (wingsEquipped.get()) {
+                if (!first) cosJson.append(",");
+                cosJson.append("{\"id\":\"cos-wings\",\"kind\":\"wings\",\"name\":\"Ember Wings\",\"equipped\":true}");
+            }
+            cosJson.append("]");
+            sendJson(exchange, 200, "{"
+                + "\"signedIn\":true,"
+                + "\"accountId\":\"acct-cos\","
+                + "\"username\":\"MaplePlayer\","
+                + "\"minecraftUuid\":\"" + SELF_ID + "\","
+                + "\"verifiedPlayer\":true,"
+                + "\"maplePlus\":true,"
+                + "\"badges\":[],"
+                + "\"cosmetics\":" + cosJson
+                + "}");
+        });
+        server.createContext("/v1/cosmetics/equipped", exchange -> {
+            if (!checkBearer(exchange, bridgeSecret)) {
+                sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
+                return;
+            }
+            if (!"PATCH".equals(exchange.getRequestMethod())) {
+                sendJson(exchange, 405, "{\"error\":\"method\"}");
+                return;
+            }
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            boolean eq = body.contains("\"equipped\":true");
+            if (body.contains("cos-cloak")) cloakEquipped.set(eq);
+            if (body.contains("cos-wings")) wingsEquipped.set(eq);
+            sendJson(exchange, 200, "{\"ok\":true}");
+        });
+        server.createContext("/v1/cosmetics", exchange -> {
+            if (!checkBearer(exchange, bridgeSecret)) {
+                sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
+                return;
+            }
+            sendJson(exchange, 200, "{\"cosmetics\":["
+                + "{\"id\":\"cos-cloak\",\"kind\":\"cape\",\"name\":\"Maple Cloak\",\"equipped\":" + cloakEquipped.get() + "},"
+                + "{\"id\":\"cos-wings\",\"kind\":\"wings\",\"name\":\"Ember Wings\",\"equipped\":" + wingsEquipped.get() + "}"
+                + "]}");
+        });
+        server.createContext("/v1/social/friends/requests", exchange -> sendJson(exchange, 200, "{\"incoming\":[],\"outgoing\":[]}"));
+        server.createContext("/v1/social/friends", exchange -> sendJson(exchange, 200, "{\"friends\":[]}"));
+        server.createContext("/v1/social/conversations", exchange -> sendJson(exchange, 200, "{\"conversations\":[]}"));
+        server.createContext("/v1/social/blocks", exchange -> sendJson(exchange, 200, "{\"blocks\":[]}"));
+        server.createContext("/v1/social/privacy", exchange -> sendJson(exchange, 200, "{\"settings\":{\"friendRequestsPolicy\":\"everyone\",\"presencePolicy\":\"friends\",\"dmPolicy\":\"friends\"}}"));
+        server.createContext("/v1/social/presence/heartbeat", exchange -> sendJson(exchange, 200, "{\"presence\":{\"status\":\"online\"}}"));
+        server.createContext("/v1/social/events", exchange -> sendJson(exchange, 200, "{\"events\":[],\"hasMore\":false}"));
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), bridgeSecret);
+        awaitCondition(3000, MapleSocialClient::isSignedIn);
+
+        var list = MapleBridgeClient.refreshOwnedCosmeticsAsync().get(3, TimeUnit.SECONDS);
+        assertEquals(2, list.size());
+        assertEquals("cos-cloak", list.get(0).id());
+        assertFalse(list.get(0).equipped());
+        assertTrue(list.get(1).equipped());
+
+        assertTrue(MapleBridgeClient.setCosmeticEquippedAsync("cos-cloak", true).get(3, TimeUnit.SECONDS));
+        awaitCondition(3000, () -> MaplePlatformState.current().cosmetics().stream().anyMatch(c -> "cos-cloak".equals(c.id())));
+        awaitCondition(3000, () -> MapleBridgeClient.ownedCosmetics().stream().anyMatch(c -> "cos-cloak".equals(c.id()) && c.equipped()));
+
+        assertTrue(MapleBridgeClient.unequipAllCosmeticsAsync().get(3, TimeUnit.SECONDS));
+        awaitCondition(3000, () -> MaplePlatformState.current().cosmetics().isEmpty());
+
+        // Sign out / fail-closed must clear ownedCosmetics as well.
+        signedIn.set(false);
+        MapleBridgeClient.refreshSession();
+        assertFalse(MapleSocialClient.isSignedIn());
+        assertTrue(MapleBridgeClient.ownedCosmetics().isEmpty());
+    }
+
+
     private static String sha256Hex(byte[] bytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
         StringBuilder sb = new StringBuilder(digest.length * 2);

@@ -200,4 +200,22 @@ class AppearanceTest {
         assertEquals(MapleTheme.DARK.accent, Appearance.theme(c).accent);
         assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
     }
+
+    @Test void liquidGlassAndPrimaryCardsAndAliasesWorkCleanly() {
+        MapleConfig c = config();
+        set(c, "theme", "Liquid Glass");
+        assertTrue(Appearance.glass(c) && Appearance.theme(c).glass);
+        assertEquals("Liquid Glass", Appearance.currentThemeName(c));
+
+        set(c, "theme", "Maple");
+        assertEquals("Default", Appearance.currentThemeName(c));
+        assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+
+        Appearance.syncFromLauncher(c, "liquid_glass", "#7C3AED");
+        assertTrue(Appearance.theme(c).glass);
+        assertEquals(0xFF7C3AED, Appearance.theme(c).accent);
+
+        assertEquals(4, Appearance.PRIMARY_THEMES.length);
+        assertEquals(6, Appearance.ACCENT_PRESETS.length);
+    }
 }

@@ -1890,13 +1890,38 @@ async fn launch_game(
             }
         }
     });
-    let bridge_env = match bridge::start_with_callbacks(
+    let cosmetics_app = app.clone();
+    let cosmetics_api_base = maple_auth::api_base();
+    let cosmetics_cb: bridge::CosmeticsBridgeCallback = Arc::new(move |action| {
+        let maple_state = cosmetics_app.state::<maple_auth::MapleAuthState>();
+        let store = maple_store_for_app(&cosmetics_app);
+        let base = cosmetics_api_base.clone();
+        let snap = match action {
+            bridge::CosmeticsBridgeAction::List => {
+                maple_auth::execute_with_refresh(&maple_state, &base, &store, |sess| {
+                    maple_auth::refresh_cosmetics_err(&base, sess)
+                })?
+            }
+            bridge::CosmeticsBridgeAction::Equip {
+                cosmetic_id,
+                equipped,
+            } => maple_auth::execute_with_refresh(&maple_state, &base, &store, |sess| {
+                maple_auth::equip_cosmetic_err(&base, sess, &cosmetic_id, equipped)
+            })?,
+        };
+        let items = snap.cosmetics.clone();
+        maple_state.update_snapshot(snap);
+        push_bridge_update(&cosmetics_app);
+        Ok(items)
+    });
+    let bridge_env = match bridge::start_with_all_callbacks(
         mod_payload,
         maple_auth::api_base(),
         maple_mod_token,
         maple_mod_exp,
         Some(server_cb),
         Some(mod_refresh_cb),
+        Some(cosmetics_cb),
     ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
@@ -4180,6 +4205,10 @@ mod tests {
         assert_eq!(
             normalize_launcher_theme_env(Some("light"), Some("#12345")),
             (Some("light".to_string()), None)
+        );
+        assert_eq!(
+            normalize_launcher_theme_env(Some("liquid_glass"), Some("#E25303")),
+            (Some("liquid_glass".to_string()), Some("#E25303".to_string()))
         );
     }
 }

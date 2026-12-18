@@ -297,13 +297,24 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.client.mod.PvpHooks.CROSSHAIR));
         context.waitTicks(8);
         context.takeScreenshot("crosshair-settings-1280x720-gui2");
-        // Wardrobe (the player's real skin and the game's own layer options) and Social (honest about the platform), solid panels, under the nav bar.
+        // Wardrobe (Default theme + 3D player skin + 3-column layout) and Social screen.
         context.setScreen(() -> new WardrobeScreen(null));
         context.waitTicks(20);
-        context.takeScreenshot("wardrobe-1280x720-gui2");
+        context.takeScreenshot("wardrobe-default-1280x720-gui2");
         context.setScreen(() -> new SocialScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("social-1280x720-gui2");
+        // Transparent HUD + Friends HUD positioning preview (sample HUD + temporary friends source, cleanly restored).
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.social.SocialData.setFriends(() -> java.util.List.of(
+                new dev.mapleclient.core.social.FriendEntry("notniko", dev.mapleclient.core.social.FriendEntry.Presence.ONLINE, ""),
+                new dev.mapleclient.core.social.FriendEntry("voidtek", dev.mapleclient.core.social.FriendEntry.Presence.IN_GAME, "Hypixel")
+            ));
+        });
+        context.setScreen(HudPreview::new);
+        context.waitTicks(10);
+        context.takeScreenshot("hud-transparent-friends-1280x720-gui2");
+        context.runOnClient(mc -> dev.mapleclient.core.social.SocialData.setFriends(null));
         // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
         context.setScreen(() -> new MapleMenuScreen(null).withModule("fps"));
         context.waitTicks(8);
@@ -366,6 +377,23 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
     }
 
+    /** Renders all active default HUD elements (including Friends HUD at BOTTOM_RIGHT and transparent HUD modules) at real screen positions. */
+    private static final class HudPreview extends Screen {
+        HudPreview() { super(net.minecraft.network.chat.Component.literal("hud-preview")); }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fillGradient(0, 0, width, height / 2, 0xFF4B7BB6, 0xFF83AEDB);
+            g.fillGradient(0, height / 2, width, height, 0xFF3E6C36, 0xFF234222);
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            var canvas = dev.mapleclient.client.render.McCanvas.of(g);
+            for (var e : dev.mapleclient.core.hud.HudElementRegistry.all()) {
+                if (e.visible(cfg)) {
+                    e.render(canvas, e.x(cfg, width), e.y(cfg, height), 0f, ctx);
+                }
+            }
+        }
+    }
+
     /** Phase 2 integration checks on the real 1.21.11 game: Core input events, ModContext and the Core HUD model. */
     private static void verifyArchitecture(ClientGameTestContext context) {
         context.runOnClient(mc -> {
@@ -378,6 +406,21 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             var input = dev.mapleclient.client.render.McInput.INSTANCE;
             check("input polling: nothing held", !input.isKeyDown(Keys.SPACE) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.LEFT)
                 && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.RIGHT) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.MIDDLE) && input.modifiers() == 0);
+            check("ClientBrandRetriever reports MapleClient without legacy brand",
+                net.minecraft.client.ClientBrandRetriever.getClientModName().startsWith("MapleClient:v")
+                    && !net.minecraft.client.ClientBrandRetriever.getClientModName().contains("Lunar"));
+            check("Friends HUD element is registered and available",
+                dev.mapleclient.core.hud.HudElementRegistry.find("friends")
+                    .map(e -> ((dev.mapleclient.core.module.MapleMod) e).available())
+                    .orElse(false));
+            var friendsHud = dev.mapleclient.core.hud.HudElementRegistry.find("friends").orElseThrow();
+            var armorHud = dev.mapleclient.core.hud.HudElementRegistry.find("armor_status").orElseThrow();
+            check("Friends HUD sits at bottom-right cleanly without overlapping ArmorStatus",
+                friendsHud.x(cfg, 640) >= 420 && friendsHud.y(cfg, 360) >= 200
+                    && (friendsHud.y(cfg, 360) >= armorHud.y(cfg, 360) + armorHud.height()
+                        || armorHud.y(cfg, 360) >= friendsHud.y(cfg, 360) + friendsHud.height()
+                        || friendsHud.x(cfg, 640) >= armorHud.x(cfg, 640) + armorHud.width()
+                        || armorHud.x(cfg, 640) >= friendsHud.x(cfg, 640) + friendsHud.width()));
             var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
             fps.setPosition(cfg, 100, 60, ctx.screenWidth(), ctx.screenHeight());
             dev.mapleclient.core.hud.HudLayout.remove(fps, cfg);
@@ -681,6 +724,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Glass blurs behind menus by default", dev.mapleclient.core.theme.Appearance.blurMenus(cfg));
         });
         context.takeScreenshot("appearance-glass-1280x720-gui2");
+        context.setScreen(() -> new WardrobeScreen(null));
+        context.waitTicks(12);
+        context.takeScreenshot("wardrobe-glass-1280x720-gui2");
         context.setScreen(() -> new MapleMenuScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("menu-glass-1280x720-gui2");

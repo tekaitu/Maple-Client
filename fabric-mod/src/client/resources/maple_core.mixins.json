@@ -14,7 +14,8 @@
     "GuiMixin",
     "HumanoidArmorLayerMixin",
     "EquipmentLayerRendererMixin",
-    "EntityHitboxDebugRendererMixin"
+    "EntityHitboxDebugRendererMixin",
+    "ClientBrandRetrieverMixin"
   ],
   "injectors": {
     "defaultRequire": 0

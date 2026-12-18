@@ -145,6 +145,9 @@ public final class TopNavBar {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             int fill = Gfx.mix(0x00FFFFFF, selected ? t.cardHover : t.cardFill, Math.max(hover, selectedBlend * 0.85f));
             Gfx.fillRound(g, x, y + 1, w, h - 2, 5, fill);
+            if (t.glass && (hover > 0.05f || selectedBlend > 0.05f)) {
+                MapleUi.glassSheen(g, x, y + 1, w, h - 2, 5, 0x16);
+            }
             if (selectedBlend > 0.05f) {
                 Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.accent, 0x80), selectedBlend));
                 Gfx.fillRound(g, x + 7, y + h - 3, w - 14, 2, 1, Gfx.scaleAlpha(t.accentLight, selectedBlend));

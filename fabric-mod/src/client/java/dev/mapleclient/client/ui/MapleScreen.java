@@ -43,7 +43,7 @@ public abstract class MapleScreen extends Screen {
         Tab active = activeTab();
         boolean small = compact();
         margin = small ? 6 : 12;
-        int stageW = Math.min(width - margin * 2, 760);
+        int stageW = Math.min(width - margin * 2, 780);
         int stageX = (width - stageW) / 2;
         contentX = stageX;
         contentW = stageW;
@@ -60,7 +60,7 @@ public abstract class MapleScreen extends Screen {
         chrome = new MapleChrome(this, section, parent, this::closeAll, null);
         chrome.attach(stageX, stageW, this::addRenderableWidget);
         headerBottom = chrome.tabBottom();
-        contentY = headerBottom + (small ? 6 : 10);
+        contentY = headerBottom + (small ? 5 : 8);
     }
 
     protected final MapleChrome chrome() { return chrome; }
