@@ -90,7 +90,6 @@ public final class Setting {
                 if (choices.contains(raw)) return raw;
                 String aliased = aliases.get(raw.trim().toLowerCase(java.util.Locale.ROOT));
                 if (aliased != null && choices.contains(aliased)) return aliased;
-                for (String c : choices) if (c.equalsIgnoreCase(raw.trim())) return c;
                 return def;
             }
             case COLOR: { int rgb = ColorValue.parse(raw, key.equals("bgcolor")); return rgb < 0 ? def : ColorValue.hex(rgb); }
