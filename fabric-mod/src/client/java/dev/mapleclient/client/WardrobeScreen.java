@@ -595,7 +595,7 @@ public final class WardrobeScreen extends MapleScreen {
             CosmeticCardItem item = cards.get(i);
             boolean selected = item.key().equals(selectedKey);
             boolean hover = gridRect.contains(mx, my) && cr.contains(mx, my);
-            drawCosmeticCard(g, cr, item, selected, item.equipped(), hover, t, accentInk);
+            drawCosmeticCard(g, cr, item, selected, item.equipped(), hover, mx, my, t, accentInk);
         }
         McCanvas.of(g).popClip();
 
@@ -648,7 +648,7 @@ public final class WardrobeScreen extends MapleScreen {
 
     private void drawCosmeticCard(
         GuiGraphics g, MenuLayout.Rect cr, CosmeticCardItem item,
-        boolean selected, boolean equipped, boolean hover, MapleTheme t, int accentInk
+        boolean selected, boolean equipped, boolean hover, int mx, int my, MapleTheme t, int accentInk
     ) {
         int fill = selected ? t.cardSelected : (hover ? t.cardHoverFill : t.cardSurface);
         int border = selected ? t.accent : (equipped ? Gfx.withAlpha(t.accent, 0x90) : (hover ? t.elevatedBorder : t.border));
