@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.bridge.MapleBridgeClient;
 import dev.mapleclient.core.cosmetics.BbModel;
 import dev.mapleclient.core.cosmetics.BbModelParser;
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.log.CoreLog;
@@ -58,8 +59,21 @@ public final class MapleCosmeticManager {
         BbModel model,
         Identifier textureId,
         int textureWidth,
-        int textureHeight
-    ) { }
+        int textureHeight,
+        SpriteSheetSpec animation
+    ) {
+        public RenderableCosmetic(
+            String id,
+            String kind,
+            String name,
+            BbModel model,
+            Identifier textureId,
+            int textureWidth,
+            int textureHeight
+        ) {
+            this(id, kind, name, model, textureId, textureWidth, textureHeight, null);
+        }
+    }
 
     record AssetKey(
         String id,
@@ -69,7 +83,8 @@ public final class MapleCosmeticManager {
         String modelUrl,
         String modelSha256,
         String textureUrl,
-        String textureSha256
+        String textureSha256,
+        SpriteSheetSpec animation
     ) {
         static AssetKey from(MaplePlatformState.Cosmetic cosmetic) {
             return new AssetKey(
@@ -80,7 +95,8 @@ public final class MapleCosmeticManager {
                 cosmetic.modelUrl(),
                 cosmetic.modelSha256(),
                 cosmetic.textureUrl(),
-                cosmetic.textureSha256()
+                cosmetic.textureSha256(),
+                cosmetic.animation()
             );
         }
     }
@@ -94,7 +110,7 @@ public final class MapleCosmeticManager {
 
     private record FailedEntry(long retryAfterMs, String reason) { }
 
-    private static final int MAX_COSMETIC_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_COSMETIC_BYTES = SpriteSheetSpec.MAX_ASSET_BYTES;
     private static final long TRANSIENT_BACKOFF_MS = 30_000L;
     private static final long PERMANENT_BACKOFF_MS = 300_000L;
     private static final AtomicInteger THREAD_SEQ = new AtomicInteger(0);
@@ -181,7 +197,7 @@ public final class MapleCosmeticManager {
         List<RenderableCosmetic> ready = new ArrayList<>(equipped.size());
         long now = System.currentTimeMillis();
         for (MaplePlatformState.Cosmetic item : equipped) {
-            if (!isEligible3dCosmetic(item, snap.approvedCdnHosts())) {
+            if (!isEligibleCosmetic(item, snap.approvedCdnHosts())) {
                 continue;
             }
             AssetKey key = AssetKey.from(item);
@@ -197,6 +213,28 @@ public final class MapleCosmeticManager {
             scheduleLoad(item, key);
         }
         return ready.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(ready);
+    }
+
+    /** Returns the ready rendered cape cosmetic for a verified player, if any. */
+    public static RenderableCosmetic capeForPlayer(UUID playerUuid) {
+        for (RenderableCosmetic item : cosmeticsForPlayer(playerUuid)) {
+            if (item != null && isCapeKind(item.kind())) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /** Looks up a ready uploaded cosmetic directly (used by Wardrobe cards for live cape previews). */
+    public static RenderableCosmetic readyCosmetic(MaplePlatformState.Cosmetic cosmetic) {
+        if (cosmetic == null) return null;
+        return RESOLVED.get(AssetKey.from(cosmetic));
+    }
+
+    private static boolean isCapeKind(String kind) {
+        if (kind == null) return false;
+        String k = kind.trim().toLowerCase(Locale.ROOT);
+        return "cape".equals(k) || "capes".equals(k) || "cloak".equals(k) || "cloaks".equals(k);
     }
 
     /** Called asynchronously from MapleBridgeClient listeners whenever session or player lookup state changes. */
@@ -239,13 +277,13 @@ public final class MapleCosmeticManager {
         Set<AssetKey> activeKeys = new HashSet<>();
         if (snap.verifiedPlayer()) {
             for (MaplePlatformState.Cosmetic c : snap.cosmetics()) {
-                if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
+                if (isEligibleCosmetic(c, snap.approvedCdnHosts())) {
                     activeKeys.add(AssetKey.from(c));
                 }
             }
         }
         for (MaplePlatformState.Cosmetic c : MaplePlatformState.allVerifiedPlayerCosmetics()) {
-            if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
+            if (isEligibleCosmetic(c, snap.approvedCdnHosts())) {
                 activeKeys.add(AssetKey.from(c));
             }
         }
@@ -267,7 +305,7 @@ public final class MapleCosmeticManager {
         long now = System.currentTimeMillis();
         if (snap.verifiedPlayer()) {
             for (MaplePlatformState.Cosmetic c : snap.cosmetics()) {
-                if (isEligible3dCosmetic(c, snap.approvedCdnHosts())) {
+                if (isEligibleCosmetic(c, snap.approvedCdnHosts())) {
                     AssetKey key = AssetKey.from(c);
                     if (!RESOLVED.containsKey(key)) {
                         FailedEntry failure = FAILED.get(key);
@@ -321,10 +359,23 @@ public final class MapleCosmeticManager {
         if (cosmetic.modelFormat() == null || !"bbmodel".equalsIgnoreCase(cosmetic.modelFormat())) {
             return false;
         }
-        if (isApprovedOrTestUrl(cosmetic.modelUrl(), approvedCdnHosts)) {
-            return true;
+        return isApprovedOrTestUrl(cosmetic.modelUrl(), approvedCdnHosts);
+    }
+
+    static boolean isEligibleCapeCosmetic(MaplePlatformState.Cosmetic cosmetic, List<String> approvedCdnHosts) {
+        if (cosmetic == null || !cosmetic.isCape()) return false;
+        if (cosmetic.modelFormat() != null && "bbmodel".equalsIgnoreCase(cosmetic.modelFormat())) {
+            return false;
         }
-        return false;
+        if (SpriteSheetSpec.isGifUrl(cosmetic.textureUrl())) {
+            return false;
+        }
+        return isApprovedOrTestUrl(cosmetic.textureUrl(), approvedCdnHosts);
+    }
+
+    static boolean isEligibleCosmetic(MaplePlatformState.Cosmetic cosmetic, List<String> approvedCdnHosts) {
+        return isEligible3dCosmetic(cosmetic, approvedCdnHosts)
+            || isEligibleCapeCosmetic(cosmetic, approvedCdnHosts);
     }
 
     private static boolean isApprovedOrTestUrl(String url, List<String> approvedCdnHosts) {
@@ -364,28 +415,33 @@ public final class MapleCosmeticManager {
             return;
         }
 
-        // 1. Load & SHA-256 verify .bbmodel JSON bytes (from verified disk cache or verified HTTPS).
-        byte[] modelBytes = readVerifiedDiskCache(key.modelSha256(), ".bbmodel");
-        if (modelBytes == null) {
-            MapleBridgeClient.AssetDownloadResult modelRes = allowLoopbackForTesting
-                ? fetchTestingAsset(key.modelUrl(), key.modelSha256(), true)
-                : MapleBridgeClient.fetchVerifiedAsset(key.modelUrl(), key.modelSha256(), true);
-            if (modelRes.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || modelRes.asset() == null) {
-                recordFailure(key, modelRes.error(), false);
+        boolean standaloneCape = isEligibleCapeCosmetic(cosmetic, snap.approvedCdnHosts());
+        BbModel parsedModel;
+        if (standaloneCape) {
+            parsedModel = BbModel.createStandaloneCape(cosmetic.name());
+        } else {
+            // 1. Load & SHA-256 verify .bbmodel JSON bytes (from verified disk cache or verified HTTPS).
+            byte[] modelBytes = readVerifiedDiskCache(key.modelSha256(), ".bbmodel");
+            if (modelBytes == null) {
+                MapleBridgeClient.AssetDownloadResult modelRes = allowLoopbackForTesting
+                    ? fetchTestingAsset(key.modelUrl(), key.modelSha256(), true)
+                    : MapleBridgeClient.fetchVerifiedAsset(key.modelUrl(), key.modelSha256(), true);
+                if (modelRes.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || modelRes.asset() == null) {
+                    recordFailure(key, modelRes.error(), false);
+                    return;
+                }
+                modelBytes = modelRes.asset().bytes();
+                writeVerifiedDiskCache(modelRes.asset().sha256Hex(), ".bbmodel", modelBytes);
+            }
+
+            try {
+                parsedModel = BbModelParser.parse(modelBytes, cosmetic.kind());
+            } catch (RuntimeException e) {
+                CoreLog.warn("Rejected invalid cosmetic .bbmodel for " + cosmetic.id(), e);
+                deleteCorruptDiskCache(key.modelSha256(), ".bbmodel");
+                recordFailure(key, "invalid bbmodel: " + e.getMessage(), true);
                 return;
             }
-            modelBytes = modelRes.asset().bytes();
-            writeVerifiedDiskCache(modelRes.asset().sha256Hex(), ".bbmodel", modelBytes);
-        }
-
-        BbModel parsedModel;
-        try {
-            parsedModel = BbModelParser.parse(modelBytes, cosmetic.kind());
-        } catch (RuntimeException e) {
-            CoreLog.warn("Rejected invalid cosmetic .bbmodel for " + cosmetic.id(), e);
-            deleteCorruptDiskCache(key.modelSha256(), ".bbmodel");
-            recordFailure(key, "invalid bbmodel: " + e.getMessage(), true);
-            return;
         }
 
         // 2. Load & verify texture bytes (preferring verified external textureUrl; falling back to embedded PNG).
@@ -393,6 +449,10 @@ public final class MapleCosmeticManager {
         if (key.textureUrl() != null && !key.textureUrl().isBlank()) {
             if (!isApprovedOrTestUrl(key.textureUrl(), snap.approvedCdnHosts())) {
                 recordFailure(key, "unapproved texture URL", true);
+                return;
+            }
+            if (SpriteSheetSpec.isGifUrl(key.textureUrl())) {
+                recordFailure(key, "GIF textures are not supported", true);
                 return;
             }
             pngBytes = readVerifiedDiskCache(key.textureSha256(), ".png");
@@ -407,13 +467,22 @@ public final class MapleCosmeticManager {
                 pngBytes = texRes.asset().bytes();
                 writeVerifiedDiskCache(texRes.asset().sha256Hex(), ".png", pngBytes);
             }
-        } else if (parsedModel.embeddedPng() != null) {
+        } else if (!standaloneCape && parsedModel.embeddedPng() != null) {
             pngBytes = parsedModel.embeddedPng();
         }
 
-        if (!BbModelParser.hasPngSignature(pngBytes)) {
+        // Validate strict PNG signature, IHDR metadata, container safety (no GIF/WebP/APNG),
+        // and exact static or sprite-sheet frame geometry before uploading to GPU.
+        try {
+            if (standaloneCape) {
+                SpriteSheetSpec.validateCapePng(pngBytes, key.animation());
+            } else {
+                SpriteSheetSpec.validatePngHeader(pngBytes);
+            }
+        } catch (IllegalArgumentException e) {
+            CoreLog.warn("Rejected invalid cosmetic PNG for " + cosmetic.id() + ": " + e.getMessage());
             deleteCorruptDiskCache(key.textureSha256(), ".png");
-            recordFailure(key, "missing or invalid PNG texture", true);
+            recordFailure(key, e.getMessage(), true);
             return;
         }
 
@@ -438,7 +507,8 @@ public final class MapleCosmeticManager {
                 parsedModel,
                 uploaded.textureId(),
                 uploaded.width(),
-                uploaded.height()
+                uploaded.height(),
+                key.animation()
             );
             RenderableCosmetic prev = RESOLVED.put(key, resolved);
             if (prev != null && prev.textureId() != null && !prev.textureId().equals(uploaded.textureId())) {
@@ -565,11 +635,17 @@ public final class MapleCosmeticManager {
         List<String> approvedCdnHosts
     ) {
         if (cosmetic == null) return "Unavailable";
-        if (!isEligible3dCosmetic(cosmetic, approvedCdnHosts)) {
+        boolean isCape = isEligibleCapeCosmetic(cosmetic, approvedCdnHosts);
+        if (!isEligible3dCosmetic(cosmetic, approvedCdnHosts) && !isCape) {
             return "Verified";
         }
         AssetKey key = AssetKey.from(cosmetic);
         if (RESOLVED.containsKey(key)) {
+            if (isCape) {
+                return cosmetic.animation() != null && cosmetic.animation().isAnimated()
+                    ? "Animated Ready"
+                    : "Cape Ready";
+            }
             return "3D Ready";
         }
         if (IN_FLIGHT.contains(key)) {

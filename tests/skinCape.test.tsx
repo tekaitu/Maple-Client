@@ -63,4 +63,64 @@ describe("cape", () => {
     const outwardFace = faces.find((el) => el.style.transform.includes("rotateY(180deg)"));
     expect(outwardFace?.style.backgroundPosition).toBe("-4px -4px");
   });
+
+  it("renders animated vertical and horizontal sprite sheets without squashing and blocks GIF capes", () => {
+    const { container: vert } = render(
+      <SkinFigure
+        skin={CAPE}
+        model="classic"
+        view="back"
+        scale={4}
+        cape="https://cdn.mapleclient.net/capes/aurora.png"
+        capeAnimation={{
+          format: "sprite_sheet",
+          layout: "vertical",
+          frameWidth: 64,
+          frameHeight: 32,
+          frameCount: 4,
+          fps: 10,
+          playbackOrder: "forward",
+          loop: true,
+        }}
+        label="Animated vertical cape"
+      />,
+    );
+    const vertFaces = Array.from(vert.querySelectorAll(".skin-cape")) as HTMLElement[];
+    expect(vertFaces.length).toBe(6);
+    expect(vertFaces[0]?.style.backgroundSize).toBe("256px 512px");
+    expect(vertFaces[0]?.getAttribute("data-cape-frame")).toBe("0");
+
+    const { container: horiz } = render(
+      <SkinFigure
+        skin={CAPE}
+        model="classic"
+        view="back"
+        scale={4}
+        cape="https://cdn.mapleclient.net/capes/ember.png"
+        capeAnimation={{
+          format: "sprite_sheet",
+          layout: "horizontal",
+          frameWidth: 64,
+          frameHeight: 32,
+          frameCount: 4,
+          fps: 8,
+        }}
+        label="Animated horizontal cape"
+      />,
+    );
+    const horizFaces = Array.from(horiz.querySelectorAll(".skin-cape")) as HTMLElement[];
+    expect(horizFaces[0]?.style.backgroundSize).toBe("1024px 128px");
+
+    const { container: gif } = render(
+      <SkinFigure
+        skin={CAPE}
+        model="classic"
+        view="back"
+        scale={4}
+        cape="https://cdn.mapleclient.net/capes/bad.gif"
+        label="GIF blocked"
+      />,
+    );
+    expect(gif.querySelector(".skin-cape")).toBeNull();
+  });
 });

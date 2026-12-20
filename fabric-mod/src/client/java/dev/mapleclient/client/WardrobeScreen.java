@@ -16,6 +16,7 @@ import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.render.Icons;
@@ -68,8 +69,24 @@ public final class WardrobeScreen extends MapleScreen {
         MaplePlatformState.Cosmetic cosmetic,
         Identifier capeTexture,
         int capeTexW,
-        int capeTexH
-    ) { }
+        int capeTexH,
+        SpriteSheetSpec capeAnimation
+    ) {
+        CosmeticCardItem(
+            String key,
+            CardKind kind,
+            String title,
+            String subtitle,
+            boolean equipped,
+            boolean available,
+            MaplePlatformState.Cosmetic cosmetic,
+            Identifier capeTexture,
+            int capeTexW,
+            int capeTexH
+        ) {
+            this(key, kind, title, subtitle, equipped, available, cosmetic, capeTexture, capeTexW, capeTexH, null);
+        }
+    }
 
     private static final String[] CATEGORIES = { "Capes", "Wings", "Hats", "Pets", "Emotes" };
     private static final int[] CATEGORY_ICONS = {
@@ -358,9 +375,16 @@ public final class WardrobeScreen extends MapleScreen {
             boolean eq = isEquippedInSession(item.id(), snap);
             if (eq) anyCatEquipped = true;
             String sub = eq ? "Equipped" : MapleCosmeticManager.cosmeticStatusLabel(item, snap.approvedCdnHosts());
+            MapleCosmeticManager.RenderableCosmetic ready = item.isCape()
+                ? MapleCosmeticManager.readyCosmetic(item)
+                : null;
+            Identifier tex = ready != null ? ready.textureId() : null;
+            int tw = ready != null ? ready.textureWidth() : 0;
+            int th = ready != null ? ready.textureHeight() : 0;
+            SpriteSheetSpec anim = ready != null ? ready.animation() : item.animation();
             matched.add(new CosmeticCardItem(
                 "maple:" + item.id(), CardKind.MAPLE_COSMETIC, name, sub,
-                eq, true, item, null, 0, 0
+                eq, true, item, tex, tw, th, anim
             ));
         }
 
@@ -660,11 +684,19 @@ public final class WardrobeScreen extends MapleScreen {
         int iconAreaH = cr.h() - 16;
         if (item.capeTexture() != null && item.capeTexW() > 0 && item.capeTexH() > 0) {
             int tw = item.capeTexW(), th = item.capeTexH();
-            int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
+            SpriteSheetSpec anim = item.capeAnimation();
+            int cols = anim != null ? anim.columns() : 1;
+            int rows = anim != null ? anim.rows() : 1;
+            int frameIdx = anim != null && anim.isAnimated() ? anim.frameIndexAt(System.currentTimeMillis()) : 0;
+            int col = frameIdx % cols;
+            int row = frameIdx / cols;
+            int fw = tw / cols;
+            int fh = th / rows;
+            int f = fw % 46 == 0 && fh % 22 == 0 && fw != 64 ? fw / 46 : Math.max(1, fw / 64);
             int ch = Math.max(18, Math.min(34, iconAreaH - 6));
             int cw = Math.max(12, Math.round(ch * 10f / 16f));
             Gfx.region(g, item.capeTexture(), cr.x() + (cr.w() - cw) / 2, cr.y() + (iconAreaH - ch) / 2 + 2,
-                cw, ch, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
+                cw, ch, col * fw + f, row * fh + f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
         } else if (item.kind() == CardKind.NONE) {
             int r = Math.min(20, iconAreaH - 12);
             int cx = cr.x() + (cr.w() - r) / 2;
@@ -776,27 +808,47 @@ public final class WardrobeScreen extends MapleScreen {
     }
 
     private void drawCapeThumb(GuiGraphics g, MapleTheme t) {
-        CapeSource source = effectiveCape();
-        if (source == null) return;
-        PlayerSkin s = skin.get();
-        Identifier capeTex;
-        int tw, th;
-        if (source == CapeSource.MINECRAFT) {
-            if (s == null || s.cape() == null) return;
-            capeTex = s.cape().texturePath();
-            tw = 64;
-            th = 32;
-        } else {
-            capeTex = OptifineCapes.texture();
-            tw = OptifineCapes.width();
-            th = OptifineCapes.height();
+        Identifier capeTex = null;
+        int tw = 0, th = 0;
+        SpriteSheetSpec anim = null;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            MapleCosmeticManager.RenderableCosmetic mapleCape = MapleCosmeticManager.capeForPlayer(mc.player.getUUID());
+            if (mapleCape != null && mapleCape.textureId() != null) {
+                capeTex = mapleCape.textureId();
+                tw = mapleCape.textureWidth();
+                th = mapleCape.textureHeight();
+                anim = mapleCape.animation();
+            }
         }
-        int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
+        if (capeTex == null) {
+            CapeSource source = effectiveCape();
+            if (source == null) return;
+            PlayerSkin s = skin.get();
+            if (source == CapeSource.MINECRAFT) {
+                if (s == null || s.cape() == null) return;
+                capeTex = s.cape().texturePath();
+                tw = 64;
+                th = 32;
+            } else {
+                capeTex = OptifineCapes.texture();
+                tw = OptifineCapes.width();
+                th = OptifineCapes.height();
+            }
+        }
+        int cols = anim != null ? anim.columns() : 1;
+        int rows = anim != null ? anim.rows() : 1;
+        int frameIdx = anim != null && anim.isAnimated() ? anim.frameIndexAt(System.currentTimeMillis()) : 0;
+        int col = frameIdx % cols;
+        int row = frameIdx / cols;
+        int fw = tw / cols;
+        int fh = th / rows;
+        int f = fw % 46 == 0 && fh % 22 == 0 && fw != 64 ? fw / 46 : Math.max(1, fw / 64);
         int u = Math.max(1, Math.min(2, (sceneRect.h() - 30) / 48));
         int x = sceneRect.right() - 10 * u - 4;
         int y = sceneRect.y() + 4;
         Gfx.fillRound(g, x - 3, y - 3, 10 * u + 6, 16 * u + 14, 4, 0x66000000);
-        Gfx.region(g, capeTex, x, y, 10 * u, 16 * u, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
+        Gfx.region(g, capeTex, x, y, 10 * u, 16 * u, col * fw + f, row * fh + f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
         MapleUi.centeredSmall(g, font, "Cape", x + 5 * u, y + 16 * u + 2, t.muted);
     }
 

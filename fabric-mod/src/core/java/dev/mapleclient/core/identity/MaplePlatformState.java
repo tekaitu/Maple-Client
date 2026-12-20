@@ -1,5 +1,6 @@
 package dev.mapleclient.core.identity;
 
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
@@ -31,9 +32,10 @@ public final class MaplePlatformState {
         private final String modelUrl;
         private final String modelSha256;
         private final String textureSha256;
+        private final SpriteSheetSpec animation;
 
         public Cosmetic(String id, String kind, String name, String textureUrl) {
-            this(id, kind, name, textureUrl, null, null, null, null, null);
+            this(id, kind, name, textureUrl, null, null, null, null, null, null);
         }
 
         public Cosmetic(
@@ -47,6 +49,21 @@ public final class MaplePlatformState {
             String modelSha256,
             String textureSha256
         ) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, null);
+        }
+
+        public Cosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256,
+            SpriteSheetSpec animation
+        ) {
             this.id = id;
             this.kind = kind;
             this.name = name;
@@ -56,6 +73,7 @@ public final class MaplePlatformState {
             this.modelUrl = trimToNull(modelUrl);
             this.modelSha256 = normalizeSha256Hex(modelSha256);
             this.textureSha256 = normalizeSha256Hex(textureSha256);
+            this.animation = animation;
         }
 
         public String id() { return id; }
@@ -67,12 +85,30 @@ public final class MaplePlatformState {
         public String modelUrl() { return modelUrl; }
         public String modelSha256() { return modelSha256; }
         public String textureSha256() { return textureSha256; }
+        public SpriteSheetSpec animation() { return animation; }
+
+        public boolean isCape() {
+            return matchesCategory("capes");
+        }
 
         public boolean hasVerified3dModel(List<String> approvedCdnHosts) {
             if (modelFormat == null || !"bbmodel".equalsIgnoreCase(modelFormat)) {
                 return false;
             }
             return isApprovedAssetUrl(modelUrl, approvedCdnHosts);
+        }
+
+        public boolean hasVerifiedStandaloneCape(List<String> approvedCdnHosts) {
+            if (!isCape()) {
+                return false;
+            }
+            if (modelFormat != null && "bbmodel".equalsIgnoreCase(modelFormat)) {
+                return false;
+            }
+            if (SpriteSheetSpec.isGifUrl(textureUrl)) {
+                return false;
+            }
+            return isApprovedAssetUrl(textureUrl, approvedCdnHosts);
         }
 
         public boolean matchesCategory(String categoryLabel) {

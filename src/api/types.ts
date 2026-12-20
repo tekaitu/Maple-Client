@@ -672,6 +672,22 @@ export interface MapleEntitlement {
   badge: string;
 }
 
+export interface MapleCosmeticAnimation {
+  format?: string | null;
+  layout?: "vertical" | "horizontal" | "grid" | string | null;
+  frameWidth?: number | null;
+  frameHeight?: number | null;
+  frameCount?: number | null;
+  columns?: number | null;
+  rows?: number | null;
+  fps?: number | null;
+  frameTimeMs?: number | null;
+  playbackOrder?: "forward" | "reverse" | "ping_pong" | string | null;
+  frames?: number[] | null;
+  loop?: boolean | null;
+  animated?: boolean | null;
+}
+
 export interface MapleCosmeticItem {
   id: string;
   cosmeticId?: string | null;
@@ -686,6 +702,8 @@ export interface MapleCosmeticItem {
   modelSha256?: string | null;
   textureSha256?: string | null;
   grantedAtIso?: string | null;
+  animation?: MapleCosmeticAnimation | null;
+  metadata?: { animation?: MapleCosmeticAnimation | null; [key: string]: unknown } | null;
 }
 
 export interface ModBootstrapPayload {

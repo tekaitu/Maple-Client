@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
@@ -54,11 +55,27 @@ public final class MapleBridgeClient {
         String modelUrl,
         String modelSha256,
         String textureSha256,
-        boolean equipped
+        boolean equipped,
+        SpriteSheetSpec animation
     ) {
+        public OwnedCosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256,
+            boolean equipped
+        ) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, equipped, null);
+        }
+
         public MaplePlatformState.Cosmetic toCosmetic() {
             return new MaplePlatformState.Cosmetic(
-                id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+                id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
             );
         }
     }
@@ -72,10 +89,25 @@ public final class MapleBridgeClient {
         String assetVersion,
         String modelUrl,
         String modelSha256,
-        String textureSha256
+        String textureSha256,
+        SpriteSheetSpec animation
     ) {
         public EquippedCosmetic(String id, String kind, String name, String textureUrl) {
-            this(id, kind, name, textureUrl, null, null, null, null, null);
+            this(id, kind, name, textureUrl, null, null, null, null, null, null);
+        }
+
+        public EquippedCosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256
+        ) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, null);
         }
     }
 
@@ -167,7 +199,7 @@ public final class MapleBridgeClient {
     private static final long NEGATIVE_TTL_MS = 20_000L;
     private static final int FAIL_CLOSED_THRESHOLD = 3;
     private static final int MAX_LOOKUP_BATCH = 50;
-    private static final int MAX_COSMETIC_ASSET_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_COSMETIC_ASSET_BYTES = SpriteSheetSpec.MAX_ASSET_BYTES;
     private static final String ASSET_CHECKSUM_HEADER = "X-Maple-Asset-Sha256";
 
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
@@ -358,8 +390,9 @@ public final class MapleBridgeClient {
                         String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
                         String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
                         boolean eq = boolField(obj, "equipped");
+                        SpriteSheetSpec animation = parseAnimationSpec(obj);
                         parsed.add(new OwnedCosmetic(
-                            id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, eq
+                            id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, eq, animation
                         ));
                     }
                 }
@@ -723,14 +756,80 @@ public final class MapleBridgeClient {
             String modelUrl = strField(obj, "modelUrl");
             String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
             String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
+            SpriteSheetSpec animation = parseAnimationSpec(obj);
             if (cosmetics != null) {
                 cosmetics.add(new EquippedCosmetic(
-                    id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+                    id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
                 ));
             }
             coreCosmetics.add(new MaplePlatformState.Cosmetic(
-                id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256
+                id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
             ));
+        }
+    }
+
+    private static SpriteSheetSpec parseAnimationSpec(JsonObject cosmeticObj) {
+        if (cosmeticObj == null) return null;
+        JsonObject animObj = null;
+        if (cosmeticObj.has("animation") && cosmeticObj.get("animation").isJsonObject()) {
+            animObj = cosmeticObj.getAsJsonObject("animation");
+        } else if (cosmeticObj.has("metadata") && cosmeticObj.get("metadata").isJsonObject()) {
+            JsonObject meta = cosmeticObj.getAsJsonObject("metadata");
+            if (meta.has("animation") && meta.get("animation").isJsonObject()) {
+                animObj = meta.getAsJsonObject("animation");
+            }
+        }
+        if (animObj == null) return null;
+        String format = strField(animObj, "format");
+        String layout = strField(animObj, "layout");
+        boolean animatedFlag = boolField(animObj, "animated");
+        int frameWidth = intField(animObj, "frameWidth");
+        int frameHeight = intField(animObj, "frameHeight");
+        int frameCount = intField(animObj, "frameCount");
+        int columns = intField(animObj, "columns");
+        int rows = intField(animObj, "rows");
+        double fps = doubleField(animObj, "fps");
+        double frameTimeMs = doubleField(animObj, "frameTimeMs");
+        String playbackOrder = strField(animObj, "playbackOrder");
+        Boolean loop = animObj.has("loop") && animObj.get("loop").isJsonPrimitive()
+            ? animObj.get("loop").getAsBoolean()
+            : null;
+        int[] explicitFrames = null;
+        if (animObj.has("frames") && animObj.get("frames").isJsonArray()) {
+            JsonArray fa = animObj.getAsJsonArray("frames");
+            if (!fa.isEmpty() && fa.size() <= SpriteSheetSpec.MAX_SEQUENCE_LENGTH) {
+                explicitFrames = new int[fa.size()];
+                for (int i = 0; i < fa.size(); i++) {
+                    JsonElement fe = fa.get(i);
+                    if (!fe.isJsonPrimitive() || !fe.getAsJsonPrimitive().isNumber()) {
+                        explicitFrames = null;
+                        break;
+                    }
+                    explicitFrames[i] = fe.getAsInt();
+                }
+            }
+        }
+        return SpriteSheetSpec.fromFields(
+            format, layout, animatedFlag, frameWidth, frameHeight, frameCount,
+            columns, rows, fps, frameTimeMs, playbackOrder, explicitFrames, loop
+        );
+    }
+
+    private static int intField(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || !obj.get(key).isJsonPrimitive()) return 0;
+        try {
+            return obj.get(key).getAsInt();
+        } catch (Exception ignored) {
+            return 0;
+        }
+    }
+
+    private static double doubleField(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key) || !obj.get(key).isJsonPrimitive()) return 0.0;
+        try {
+            return obj.get(key).getAsDouble();
+        } catch (Exception ignored) {
+            return 0.0;
         }
     }
 

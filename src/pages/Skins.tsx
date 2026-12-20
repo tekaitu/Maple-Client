@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
-import type { OwnedCape, SkinEntry, SkinModel } from "../api/types";
+import type { MapleCosmeticAnimation, OwnedCape, SkinEntry, SkinModel } from "../api/types";
+import { extractCapeAnimationSpec, inspectCapeDataUrl, isGifTextureReference } from "../core/capeFormat";
 import { Button } from "../components/Button";
 import {
   PlusIcon,
@@ -166,18 +167,47 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
         ? "Steve"
         : "Alex";
 
-  // Every cape this account can show: the full library when Minecraft lists
-  // it, otherwise the one cape the session profile reports as equipped.
-  const ownedCapes: OwnedCape[] =
+  // Every cape this account can preview: verified Maple PNG capes take precedence
+  // when equipped, alongside the account's own Mojang capes.
+  const mapleCapes: Array<OwnedCape & { source: "maple"; animation: MapleCosmeticAnimation | null }> = useMemo(() => {
+    const items = data.maple?.snapshot?.signedIn ? data.maple.snapshot.cosmetics : [];
+    const out: Array<OwnedCape & { source: "maple"; animation: MapleCosmeticAnimation | null }> = [];
+    for (const cos of items) {
+      const k = cos.kind.trim().toLowerCase();
+      if (k !== "cape" && k !== "capes" && k !== "cloak" && k !== "cloaks") continue;
+      if (!cos.textureUrl || isGifTextureReference(cos.textureUrl)) continue;
+      out.push({
+        id: `maple:${cos.id}`,
+        alias: cos.name || cos.id,
+        active: cos.equipped,
+        cape: cos.textureUrl,
+        source: "maple",
+        animation: extractCapeAnimationSpec(cos),
+      });
+    }
+    return out;
+  }, [data.maple?.snapshot?.signedIn, data.maple?.snapshot?.cosmetics]);
+
+  const mojangCapes: OwnedCape[] =
     capes && capes.length > 0
       ? capes
       : appearance?.cape
         ? [{ id: "account", alias: "Minecraft cape", active: true, cape: appearance.cape }]
         : [];
-  const chosenCape =
+
+  type PreviewableCape = OwnedCape & { source?: "maple" | "mojang"; animation?: MapleCosmeticAnimation | null };
+  const ownedCapes: PreviewableCape[] = [
+    ...mapleCapes,
+    ...mojangCapes.map((c) => ({ ...c, source: "mojang" as const, animation: null })),
+  ];
+  const chosenCape: PreviewableCape | null =
     capeId === "none"
       ? null
-      : (ownedCapes.find((c) => c.id === capeId) ?? ownedCapes.find((c) => c.active) ?? ownedCapes[0] ?? null);
+      : (ownedCapes.find((c) => c.id === capeId) ??
+        mapleCapes.find((c) => c.active) ??
+        mojangCapes.find((c) => c.active) ??
+        ownedCapes[0] ??
+        null);
 
   const run = async (work: () => Promise<SkinEntry | void>, done: (r: SkinEntry | void) => string) => {
     setBusy(true);
@@ -449,6 +479,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                     model={stageModel}
                     legacy={showingLibrary ? false : (appearance.legacy ?? false)}
                     cape={chosenCape?.cape ?? null}
+                    capeAnimation={chosenCape?.animation ?? null}
                     initialScale={11}
                     label={
                       showingLibrary && selected
@@ -459,7 +490,15 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 </div>
                 <div className="studio-badge-row">
                   <span className="studio-badge">
-                    {showingLibrary ? "Preview only" : chosenCape ? "Account cape" : "No cape"}
+                    {showingLibrary
+                      ? "Preview only"
+                      : chosenCape
+                        ? chosenCape.source === "maple"
+                          ? chosenCape.animation
+                            ? "Animated Maple cape"
+                            : "Maple cape"
+                          : "Account cape"
+                        : "No cape"}
                   </span>
                   {showingLibrary && applied !== selected?.id && (
                     <span className="studio-badge studio-badge-accent">Not applied yet</span>
@@ -626,9 +665,17 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                         onClick={() => setCapeId(cape.id)}
                       >
                         <span className="cape-art" aria-hidden="true">
-                          {cape.cape ? (
-                            <span className="cape-art-crop" style={{ backgroundImage: `url(${cape.cape})` }} />
-                          ) : (
+                          {cape.cape ? (() => {
+                            const meta = inspectCapeDataUrl(cape.cape, cape.animation);
+                            const cropStyle = meta.animated
+                              ? {
+                                  backgroundImage: `url(${cape.cape})`,
+                                  backgroundSize: `${192 * meta.columns}px ${96 * meta.rows}px`,
+                                  backgroundPosition: "-3px -3px",
+                                }
+                              : { backgroundImage: `url(${cape.cape})` };
+                            return <span className="cape-art-crop" style={cropStyle} />;
+                          })() : (
                             <ShirtIcon />
                           )}
                         </span>
@@ -671,8 +718,8 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
               </>
             )}
             <p className="muted small">
-              Maple capes are not available yet. When the Maple platform confirms ownership of one, it will appear in
-              this list and only then can it be equipped.
+              Owned Maple PNG capes (static and animated sprite sheets) appear here automatically when synced with your
+              Maple account.
             </p>
           </section>
 

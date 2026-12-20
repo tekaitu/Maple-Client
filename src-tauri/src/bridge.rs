@@ -1981,6 +1981,8 @@ mod tests {
                 model_sha256: None,
                 texture_sha256: None,
                 granted_at_iso: None,
+                animation: None,
+                metadata: None,
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
             token_scope: Some("mod:read".to_string()),

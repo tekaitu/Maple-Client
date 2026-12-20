@@ -2,6 +2,7 @@ package dev.mapleclient.client.cosmetics;
 
 import com.sun.net.httpserver.HttpServer;
 import dev.mapleclient.core.cosmetics.BbModel;
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.AfterEach;
@@ -230,6 +231,113 @@ class MapleCosmeticManagerTest {
         assertFalse(MapleCosmeticManager.isEligible3dCosmetic(untrustedHost, List.of("cdn.mapleclient.net")));
     }
 
+    @Test
+    void loadsStandaloneStaticAndAnimatedPngCapesAndRejectsInvalidCapes(@TempDir Path tempDir) throws Exception {
+        byte[] staticCapePng = makePng(64, 32);
+        byte[] animCapePng = makePng(64, 128);
+        byte[] badCapePng = makePng(46, 22);
+        String staticSha = sha256Hex(staticCapePng);
+        String animSha = sha256Hex(animCapePng);
+        String badSha = sha256Hex(badCapePng);
+
+        AtomicInteger staticHits = new AtomicInteger(0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/static_cape.png", ex -> {
+            staticHits.incrementAndGet();
+            sendBytes(ex, 200, "image/png", staticSha, staticCapePng);
+        });
+        server.createContext("/anim_cape.png", ex ->
+            sendBytes(ex, 200, "image/png", animSha, animCapePng)
+        );
+        server.createContext("/bad_cape.png", ex ->
+            sendBytes(ex, 200, "image/png", badSha, badCapePng)
+        );
+        server.start();
+
+        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
+
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        SpriteSheetSpec animSpec = SpriteSheetSpec.fromFields(
+            "sprite_sheet", "vertical", true, 64, 32, 4, 0, 0, 10, 0, "ping_pong", null, Boolean.TRUE
+        );
+        MaplePlatformState.Cosmetic staticCape = new MaplePlatformState.Cosmetic(
+            "cape-static", "cape", "Autumn Cape", baseUrl + "/static_cape.png",
+            "png", "v1", null, null, staticSha, null
+        );
+        MaplePlatformState.Cosmetic animCape = new MaplePlatformState.Cosmetic(
+            "cape-anim", "cloaks", "Aurora Cape", baseUrl + "/anim_cape.png",
+            "sprite_sheet", "v2", null, null, animSha, animSpec
+        );
+        MaplePlatformState.Cosmetic badSizeCape = new MaplePlatformState.Cosmetic(
+            "cape-badsize", "cape", "OptiFine Bad", baseUrl + "/bad_cape.png",
+            "png", "v1", null, null, badSha, null
+        );
+        MaplePlatformState.Cosmetic gifCape = new MaplePlatformState.Cosmetic(
+            "cape-gif", "cape", "Bad GIF", baseUrl + "/bad.gif",
+            "png", "v1", null, null, null, null
+        );
+        MaplePlatformState.Cosmetic mismatchCape = new MaplePlatformState.Cosmetic(
+            "cape-mismatch", "cape", "Mismatch", baseUrl + "/static_cape.png",
+            "sprite_sheet", "v1", null, null, staticSha, animSpec
+        );
+
+        assertFalse(MapleCosmeticManager.isEligibleCapeCosmetic(gifCape, List.of("cdn.mapleclient.net")));
+        assertTrue(MapleCosmeticManager.isEligibleCapeCosmetic(staticCape, List.of("cdn.mapleclient.net")));
+        assertTrue(MapleCosmeticManager.isEligibleCapeCosmetic(animCape, List.of("cdn.mapleclient.net")));
+
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(staticCape, animCape, badSizeCape, gifCape, mismatchCape)));
+        MapleCosmeticManager.onSessionStateChanged();
+
+        awaitCondition(3000, () ->
+            MapleCosmeticManager.readyCosmetic(staticCape) != null
+                && MapleCosmeticManager.readyCosmetic(animCape) != null
+                && MapleCosmeticManager.isFailed(badSizeCape)
+                && MapleCosmeticManager.isFailed(mismatchCape)
+        );
+        MapleCosmeticManager.RenderableCosmetic rStatic = MapleCosmeticManager.readyCosmetic(staticCape);
+        MapleCosmeticManager.RenderableCosmetic rAnim = MapleCosmeticManager.readyCosmetic(animCape);
+        assertEquals(64, rStatic.textureWidth());
+        assertEquals(32, rStatic.textureHeight());
+        assertEquals(64, rAnim.textureWidth());
+        assertEquals(128, rAnim.textureHeight());
+        assertNotNull(rAnim.animation());
+        assertEquals(4, rAnim.animation().frameCount());
+        assertEquals("Cape Ready", MapleCosmeticManager.cosmeticStatusLabel(staticCape, List.of()));
+        assertEquals("Animated Ready", MapleCosmeticManager.cosmeticStatusLabel(animCape, List.of()));
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(OFFLINE_V3_ID).isEmpty());
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(UNVERIFIED_ID).isEmpty());
+
+        // Disk cache reuse for standalone cape PNGs
+        int hitsBefore = staticHits.get();
+        MaplePlatformState.clear();
+        MapleCosmeticManager.onSessionStateChanged();
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(staticCape)));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> MapleCosmeticManager.readyCosmetic(staticCape) != null);
+        assertEquals(hitsBefore, staticHits.get());
+    }
+
+    private static byte[] makePng(int width, int height) {
+        byte[] out = new byte[8 + 25 + 12];
+        byte[] sig = new byte[] { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        System.arraycopy(sig, 0, out, 0, 8);
+        out[11] = 13;
+        out[12] = 'I'; out[13] = 'H'; out[14] = 'D'; out[15] = 'R';
+        out[16] = (byte) ((width >>> 24) & 0xFF);
+        out[17] = (byte) ((width >>> 16) & 0xFF);
+        out[18] = (byte) ((width >>> 8) & 0xFF);
+        out[19] = (byte) (width & 0xFF);
+        out[20] = (byte) ((height >>> 24) & 0xFF);
+        out[21] = (byte) ((height >>> 16) & 0xFF);
+        out[22] = (byte) ((height >>> 8) & 0xFF);
+        out[23] = (byte) (height & 0xFF);
+        out[24] = 8;
+        out[25] = 6;
+        out[37] = 'I'; out[38] = 'E'; out[39] = 'N'; out[40] = 'D';
+        return out;
+    }
+
     private static MaplePlatformState.Snapshot signedInSnapshot(List<MaplePlatformState.Cosmetic> cosmetics) {
         return new MaplePlatformState.Snapshot(
             true,
@@ -314,7 +422,12 @@ class MapleCosmeticManagerTest {
         public MapleCosmeticManager.UploadedTexture upload(String cosmeticId, String keyHash, byte[] pngBytes) {
             Identifier id = Identifier.fromNamespaceAndPath("maple_core", "test/" + cosmeticId + "/" + keyHash);
             active.add(id);
-            return new MapleCosmeticManager.UploadedTexture(id, 16, 16);
+            int w = 16, h = 16;
+            if (pngBytes != null && pngBytes.length >= 24) {
+                w = ((pngBytes[16] & 0xFF) << 24) | ((pngBytes[17] & 0xFF) << 16) | ((pngBytes[18] & 0xFF) << 8) | (pngBytes[19] & 0xFF);
+                h = ((pngBytes[20] & 0xFF) << 24) | ((pngBytes[21] & 0xFF) << 16) | ((pngBytes[22] & 0xFF) << 8) | (pngBytes[23] & 0xFF);
+            }
+            return new MapleCosmeticManager.UploadedTexture(id, w, h);
         }
 
         @Override
