@@ -7,7 +7,6 @@ import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
 import { SetupWizard } from "./components/SetupWizard";
 import { GameDialog } from "./components/GameDialog";
-import { FooterBar } from "./components/FooterBar";
 import { Header, Sidebar, type PageId } from "./components/Navigation";
 import { resetSetupState, shouldAutoOpenSetup } from "./core/setup";
 import { LICENSE_VERSION } from "./content/license";
@@ -167,6 +166,7 @@ function AppWorkspace({ data }: { data: AppData }) {
     navigate(target.page, target.section);
   };
 
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const openAccount = () => setAccountOpen(true);
   // The Accounts page already shows the account, so the account button does not also open the panel there.
   const toggleAccount = () => (page === "accounts" ? undefined : setAccountOpen((v) => !v));
@@ -389,6 +389,7 @@ function AppWorkspace({ data }: { data: AppData }) {
             onAccountToggle={toggleAccount}
             onNotificationTarget={handleNotificationTarget}
             accountOpen={accountOpen}
+            accountButtonRef={accountButtonRef}
             player={identity}
           />
           <div className="workspace-col">
@@ -418,7 +419,6 @@ function AppWorkspace({ data }: { data: AppData }) {
               </div>
             </div>
             <UpdateNotice />
-            <FooterBar data={data} onNavigate={navigate} />
           </div>
         </section>
       </div>
@@ -479,6 +479,7 @@ function AppWorkspace({ data }: { data: AppData }) {
       <AccountDrawer
         open={accountOpen}
         account={data.account}
+        anchorRef={accountButtonRef}
         onClose={() => setAccountOpen(false)}
         onManage={() => navigate("accounts")}
       />

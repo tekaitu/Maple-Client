@@ -11,6 +11,7 @@ import {
   WarningIcon,
 } from "../components/Icons";
 import { SkinViewer } from "../components/SkinViewer";
+import { SkinLoadoutsPanel } from "../components/SkinLoadoutsPanel";
 import { SkinHead } from "../components/SkinHead";
 import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
@@ -931,6 +932,16 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
           </section>
         </aside>
       </div>
+
+      <SkinLoadoutsPanel
+        skins={skins ?? []}
+        selectedSkin={selected}
+        ownedCosmetics={data.maple?.snapshot?.cosmetics ?? []}
+        onSelectSkin={(id) => {
+          setSelectedId(id);
+          setPreview("library");
+        }}
+      />
     </div>
   );
 }

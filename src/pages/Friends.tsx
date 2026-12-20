@@ -30,6 +30,7 @@ import {
 } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { SkinHead } from "../components/SkinHead";
+import { FriendsEcosystemPanel } from "../components/FriendsEcosystemPanel";
 import { Banner } from "../components/ui";
 import { resolveMapleIdentityPresentation } from "../core/mapleIdentity";
 import {
@@ -101,8 +102,27 @@ function MaplePlayerName({
   );
 }
 
-function PresenceDot({ bucket }: { bucket: PresenceBucket }) {
-  return <span className={`fr-presence-dot is-${bucket}`} aria-hidden="true" />;
+function compactPresenceDetail(detail?: string | null): string | null {
+  if (!detail) return null;
+  const trimmed = detail.trim();
+  if (!trimmed) return null;
+  if (/^Playing on\s+/i.test(trimmed)) return trimmed;
+  const afterDot = trimmed.match(/^(?:Away|Idle|DND|Online)\s*·\s*(.+)$/i);
+  if (afterDot) return afterDot[1].trim();
+  return null;
+}
+
+const BUCKET_LABEL: Record<PresenceBucket, string> = {
+  online: "Online",
+  away: "Away",
+  idle: "Idle",
+  dnd: "Do Not Disturb",
+  offline: "Offline",
+};
+
+function PresenceDot({ bucket, label }: { bucket: PresenceBucket; label?: string }) {
+  const tip = label ?? BUCKET_LABEL[bucket];
+  return <span className={`fr-presence-dot is-${bucket}`} role="img" aria-label={tip} title={tip} />;
 }
 
 function FriendsEmpty({
@@ -639,9 +659,14 @@ export function FriendsPage({
                       uuid={friend.player.minecraftUuid}
                       name={friend.player.username}
                       skinUrl={friend.player.skinUrl ?? undefined}
-                      size={36}
+                      size={40}
                     />
-                    <span className={`fr-avatar-status is-${p.bucket}`} aria-hidden="true" />
+                    <span
+                      className={`fr-avatar-status is-${p.bucket}`}
+                      role="img"
+                      aria-label={p.detail}
+                      title={p.detail}
+                    />
                   </div>
                   <div className="fr-friend-copy">
                     <div className="fr-friend-top">
@@ -650,7 +675,9 @@ export function FriendsPage({
                         <span className="fr-unread-count mono">{convForFriend.unreadCount}</span>
                       )}
                     </div>
-                    <span className="fr-presence-text">{p.detail}</span>
+                    {compactPresenceDetail(p.detail) && (
+                      <span className="fr-presence-text">{compactPresenceDetail(p.detail)}</span>
+                    )}
                   </div>
                 </button>
                 <div className="fr-friend-actions">
@@ -686,24 +713,13 @@ export function FriendsPage({
       })()
     : null;
 
-  const limitPct =
-    !social.limitState.isUnlimited && social.limitState.limit
-      ? Math.min(100, Math.round((social.limitState.count / social.limitState.limit) * 100))
-      : 0;
-
   return (
     <div className="page fr-page">
       <div className="page-head fr-head">
         <div>
           <h1>{t("friends.pageTitle")}</h1>
           <p className="muted">
-            {social.limitState.isUnlimited
-              ? t("friends.limit.unlimitedLabel", { count: social.friends.length })
-              : t("friends.limit.freeCountOfMax", {
-                  count: social.limitState.count,
-                  limit: social.limitState.limit ?? 100,
-                })}{" "}
-            · {onlineCount} active
+            {social.friends.length} {social.friends.length === 1 ? "friend" : "friends"} · {onlineCount} active
             {social.unreadCount > 0 ? ` · ${social.unreadCount} unread` : ""}
           </p>
         </div>
@@ -737,76 +753,9 @@ export function FriendsPage({
         </div>
       </div>
 
-      <section
-        className={`fr-limit-card ${social.limitState.atLimit || social.lastErrorFriendLimit ? "is-limit" : ""}`.trim()}
-        aria-label={t("friends.limit.meterLabel")}
-      >
-        <div className="fr-limit-copy">
-          <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <strong>{t("friends.limit.meterLabel")}:</strong>
-            <span className="mono">
-              {social.limitState.isUnlimited
-                ? t("friends.limit.unlimitedLabel", { count: social.limitState.count })
-                : t("friends.limit.freeCountOfMax", {
-                    count: social.limitState.count,
-                    limit: social.limitState.limit ?? 100,
-                  })}
-            </span>
-          </div>
-          {!social.limitState.isUnlimited && (
-            <div className="fr-limit-meter" aria-hidden="true">
-              <div className="fr-limit-fill" style={{ width: `${limitPct}%` }} />
-            </div>
-          )}
-          <small className="muted">{t("friends.limit.upgradeHint")}</small>
-        </div>
-        {!social.limitState.isUnlimited && (
-          <Button
-            variant={social.limitState.atLimit || social.lastErrorFriendLimit ? "primary" : "secondary"}
-            size="sm"
-            onClick={() => void api.openWebsite().catch(() => {})}
-          >
-            {t("friends.limit.upgradeCta")}
-          </Button>
-        )}
-      </section>
-
-      {(social.limitState.atLimit || social.lastErrorFriendLimit) && (
-        <Banner
-          tone="warn"
-          title={t("friends.limit.reachedTitle")}
-          actions={
-            <Button variant="primary" size="sm" onClick={() => void api.openWebsite().catch(() => {})}>
-              {t("friends.limit.upgradeCta")}
-            </Button>
-          }
-        >
-          <span>
-            {social.lastErrorFriendLimit ? t("friends.limit.backendRejectedNotice") : t("friends.limit.reachedBody")}
-          </span>
-        </Banner>
-      )}
-
-      {!social.limitState.isUnlimited && social.limitState.nearLimit && !social.limitState.atLimit && (
-        <Banner
-          tone="info"
-          title={t("friends.limit.nearLimitTitle", {
-            count: social.limitState.count,
-            limit: social.limitState.limit ?? 100,
-          })}
-          actions={
-            <Button variant="secondary" size="sm" onClick={() => void api.openWebsite().catch(() => {})}>
-              {t("friends.limit.upgradeCta")}
-            </Button>
-          }
-        >
-          <span>{t("friends.limit.nearLimitBody")}</span>
-        </Banner>
-      )}
-
       {social.error && (
         <Banner tone="bad" title={t("common.unknownError")}>
-          <span>{social.lastErrorFriendLimit ? t("errors.friendLimitReached") : social.error}</span>
+          <span>{social.error}</span>
           <Button variant="ghost" size="sm" onClick={social.clearError}>
             {t("common.close")}
           </Button>
@@ -1043,20 +992,27 @@ export function FriendsPage({
                         uuid={activeConversation.peer.minecraftUuid}
                         name={activeConversation.peer.username}
                         skinUrl={activeConversation.peer.skinUrl ?? undefined}
-                        size={40}
+                        size={44}
                       />
                       <span
                         className={`fr-avatar-status is-${activePresence?.bucket ?? "offline"}`}
-                        aria-hidden="true"
+                        role="img"
+                        aria-label={activePresence?.detail ?? "Offline"}
+                        title={activePresence?.detail ?? "Offline"}
                       />
                     </div>
                     <div>
                       <div className="fr-thread-name-row">
                         <MaplePlayerName player={activeConversation.peer} heading="h2" />
-                        <span className="fr-thread-status">
-                          <PresenceDot bucket={activePresence?.bucket ?? "offline"} />
-                          {activePresence?.detail ?? "Offline"}
-                        </span>
+                        {compactPresenceDetail(activePresence?.detail) && (
+                          <span className="fr-thread-status">
+                            <PresenceDot
+                              bucket={activePresence?.bucket ?? "offline"}
+                              label={activePresence?.detail ?? "Offline"}
+                            />
+                            {compactPresenceDetail(activePresence?.detail)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1304,8 +1260,10 @@ export function FriendsPage({
                       <div>
                         <MaplePlayerName player={player} heading="h3" />
                         <span className="fr-row-status">
-                          <PresenceDot bucket={presDisplay.bucket} />
-                          <span>{presDisplay.detail}</span>
+                          <PresenceDot bucket={presDisplay.bucket} label={presDisplay.detail} />
+                          {compactPresenceDetail(presDisplay.detail) && (
+                            <span>{compactPresenceDetail(presDisplay.detail)}</span>
+                          )}
                         </span>
                       </div>
                     </div>
@@ -1664,8 +1622,11 @@ export function FriendsPage({
               <div className="fr-profile-details">
                 {inspectedPlayer.presenceDetail && (
                   <p className="fr-thread-status">
-                    <PresenceDot bucket={inspectedPlayer.bucket ?? "offline"} />
-                    {inspectedPlayer.presenceDetail}
+                    <PresenceDot
+                      bucket={inspectedPlayer.bucket ?? "offline"}
+                      label={inspectedPlayer.presenceDetail}
+                    />
+                    {compactPresenceDetail(inspectedPlayer.presenceDetail)}
                   </p>
                 )}
                 {inspectedPlayer.sinceIso && (
@@ -1870,6 +1831,8 @@ export function FriendsPage({
           onClose={() => setRowMenu(null)}
         />
       )}
+
+      <FriendsEcosystemPanel friends={social.friends} blocked={social.blocks} />
     </div>
   );
 }

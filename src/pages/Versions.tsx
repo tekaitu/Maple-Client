@@ -7,6 +7,7 @@ import { InstallDialog } from "../components/InstallDialog";
 import { InstanceCard } from "../components/InstanceCard";
 import { InstanceEditor } from "../components/InstanceEditor";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
+import { InstanceLibraryTools } from "../components/InstanceLibraryTools";
 import { Select } from "../components/Select";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import {
@@ -101,6 +102,17 @@ export function VersionsPage({
   const fabricAllowed = supportsFabric(version);
   const instances = data.instances.status === "ready" ? data.instances.data : [];
   const loaded = data.instances.status === "ready";
+  const instancesLoading = data.instances.status === "loading";
+  const missingOwnership =
+    data.account.state.phase === "signedIn" && data.account.state.profile.ownsMinecraft === false;
+  const installedVersionIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!missingOwnership) {
+      for (const inst of instances) ids.add(inst.minecraft);
+      if (game.status?.installed && game.status.minecraft) ids.add(game.status.minecraft);
+    }
+    return ids;
+  }, [instances, game.status?.installed, game.status?.minecraft, missingOwnership]);
 
   useEffect(() => {
     let alive = true;
@@ -175,7 +187,7 @@ export function VersionsPage({
     return grouped.groups
       .filter((group) => {
         if (familyFilter === "installed") {
-          return group.versions.some((v) => instances.some((i) => i.minecraft === v.id));
+          return !missingOwnership && group.versions.some((v) => installedVersionIds.has(v.id));
         }
         if (familyFilter === "modern") {
           return typeof group.family.minor === "number" && group.family.minor >= 16;
@@ -187,12 +199,14 @@ export function VersionsPage({
       })
       .map((group) => ({
         ...group,
-        versions: q
-          ? group.versions.filter((v) => v.id.toLowerCase().includes(q) || group.family.title.toLowerCase().includes(q))
-          : group.versions,
+        versions: group.versions.filter((v) => {
+          if (familyFilter === "installed" && !installedVersionIds.has(v.id)) return false;
+          if (!q) return true;
+          return v.id.toLowerCase().includes(q) || group.family.title.toLowerCase().includes(q);
+        }),
       }))
       .filter((group) => group.versions.length > 0);
-  }, [grouped.groups, text, familyFilter, instances]);
+  }, [grouped.groups, text, familyFilter, installedVersionIds, missingOwnership]);
 
   const current = grouped.groups.find((g) => g.family.key === familyOf(version).key) ?? null;
   const currentFamily = current?.family ?? familyOf(version);
@@ -466,14 +480,55 @@ export function VersionsPage({
             </div>
           )}
 
-          {catalog && shown.length === 0 && (
+          {catalog && familyFilter === "installed" && instancesLoading && (
+            <Skeleton label="Loading installed versions" lines={3} />
+          )}
+
+          {catalog && !(familyFilter === "installed" && instancesLoading) && shown.length === 0 && (
             <div className="empty empty-big">
               <CubeIcon />
-              <h2>No versions match</h2>
-              <p className="muted">Try another search.</p>
-              <button type="button" className="btn" onClick={() => setText("")}>
-                Clear the search
-              </button>
+              {familyFilter === "installed" && missingOwnership ? (
+                <>
+                  <h2>No entitled Minecraft versions</h2>
+                  <p className="muted">
+                    This Microsoft account does not own Minecraft: Java Edition. Switch accounts or browse available
+                    versions.
+                  </p>
+                  <div className="row">
+                    <button type="button" className="btn btn-primary" onClick={onOpenAccount}>
+                      Switch account
+                    </button>
+                    <button type="button" className="btn" onClick={() => setFamilyFilter("all")}>
+                      Browse all versions
+                    </button>
+                  </div>
+                </>
+              ) : familyFilter === "installed" && !text.trim() ? (
+                <>
+                  <h2>No versions installed yet</h2>
+                  <p className="muted">
+                    Only Minecraft versions you have installed appear here. Install a version to get started.
+                  </p>
+                  <button type="button" className="btn btn-primary" onClick={() => setFamilyFilter("all")}>
+                    Browse all versions
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h2>{familyFilter === "installed" ? "No installed versions match" : "No versions match"}</h2>
+                  <p className="muted">Try another search.</p>
+                  <div className="row">
+                    <button type="button" className="btn" onClick={() => setText("")}>
+                      Clear the search
+                    </button>
+                    {familyFilter === "installed" && (
+                      <button type="button" className="btn" onClick={() => setFamilyFilter("all")}>
+                        Browse all versions
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -481,7 +536,7 @@ export function VersionsPage({
             <div className="vx-grid">
               {shown.map(({ family, versions }) => {
                 const active = family.key === familyOf(version).key;
-                const installedInFamily = versions.filter((v) => instances.some((i) => i.minecraft === v.id)).length;
+                const installedInFamily = versions.filter((v) => installedVersionIds.has(v.id)).length;
                 const opened = openedFamilies.includes(family.key);
                 const chips = opened ? versions : versions.slice(0, CHIPS_SHOWN);
                 return (
@@ -521,7 +576,7 @@ export function VersionsPage({
                           type="button"
                           className={`vx-chip mono ${v.id === version ? "is-on" : ""}`.trim()}
                           aria-pressed={v.id === version}
-                          title={instances.some((i) => i.minecraft === v.id) ? `${v.id} · installed` : v.id}
+                          title={installedVersionIds.has(v.id) ? `${v.id} · installed` : v.id}
                           onClick={() => selection.setVersion(v.id)}
                         >
                           {v.id}
@@ -563,7 +618,11 @@ export function VersionsPage({
                     ? instances.length === 0
                       ? "Nothing is installed yet. Every version above becomes an instance once its files download."
                       : `${instances.length} ${instances.length === 1 ? "instance" : "instances"} on this PC, each with its own mods, worlds and settings.`
-                    : "The instance list is available in the desktop app."}
+                    : instancesLoading
+                      ? "Loading installed instances…"
+                      : data.instances.status === "error"
+                        ? "Could not load your instances right now."
+                        : "The instance list is available in the desktop app."}
                 </p>
               </div>
               <div className="vx-instances-actions">
@@ -827,6 +886,8 @@ export function VersionsPage({
           </div>
         </aside>
       </div>
+
+      <InstanceLibraryTools data={data} onEditInstance={(id) => setEditing(id)} />
 
       {installing && (
         <InstallDialog version={installing} data={data} onClose={() => setInstalling(null)} onNavigate={onNavigate} />

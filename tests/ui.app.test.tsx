@@ -38,9 +38,11 @@ function playButton() {
   return found;
 }
 
-/** About lives in the footer (and in Settings). */
-function goToAbout() {
-  fireEvent.click(screen.getAllByRole("button", { name: "About" })[0]!);
+/** About is reached from Settings > Info now that the bottom footer bar is removed. */
+async function goToAbout() {
+  goTo("Settings");
+  fireEvent.click(await screen.findByRole("tab", { name: "Info" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open About" }));
 }
 
 /** Diagnostics is reached from Settings. */
@@ -324,8 +326,9 @@ describe("Home", () => {
     const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
     expect(bgImg).not.toBeNull();
     expect(bgImg?.getAttribute("src")).toContain(
-      "/assets/maple-client/v1/backgrounds/main-menu-ambient.png",
+      "/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp",
     );
+    expect(document.querySelector(".footbar")).toBeNull();
   });
 
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
@@ -372,33 +375,35 @@ describe("Home", () => {
     await settled();
   });
 
-  it("re-scans Java from Settings and opens Discord from the footer", async () => {
+  it("re-scans Java and opens Discord from Settings without a bottom footer bar", async () => {
     render(<App />);
     await settled();
-    fireEvent.click(screen.getByRole("button", { name: "Discord" }));
-    expect(mocked.openCommunity).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".footbar")).toBeNull();
     goTo("Settings");
     fireEvent.click(await screen.findByRole("button", { name: "Re-scan Java" }));
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole("tab", { name: "Discord" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Discord" }));
+    expect(mocked.openCommunity).toHaveBeenCalledTimes(1);
   });
 
-  it("opens About from the footer", async () => {
+  it("opens About from Settings > Info", async () => {
     render(<App />);
-    goToAbout();
+    await goToAbout();
     expect(await screen.findByRole("heading", { level: 1, name: "About" })).toBeTruthy();
     expect(screen.getByText(/NOT AN OFFICIAL MINECRAFT PRODUCT/)).toBeTruthy();
     await settled();
   });
 
-  it("warns in the footer only when Java is a problem", async () => {
+  it("does not render a bottom footer bar regardless of Java status", async () => {
     render(<App />);
     await settled();
-    expect(screen.queryByRole("button", { name: /Java needs attention/ })).toBeNull();
+    expect(document.querySelector(".footbar")).toBeNull();
     cleanup();
     mocked.detectJava.mockResolvedValue({ installs: [], candidatesChecked: 2 });
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: /Java needs attention/ }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Diagnostics" })).toBeTruthy();
+    await settled();
+    expect(document.querySelector(".footbar")).toBeNull();
   });
 
   it("shows empty, then real notifications, in the bell", async () => {
@@ -904,10 +909,10 @@ describe("Settings layout", () => {
     expect(window.localStorage.getItem("unlimited.username")).toBe("Alex");
   });
 
-  it("keeps updates inside the launcher instead of sending people to a repository", async () => {
+  it("explains in-place updates clearly inside Settings", async () => {
     render(<App />);
     await goToSettings("Updates");
-    expect(await screen.findByText(/Maple Client is distributed privately/)).toBeTruthy();
+    expect(await screen.findByText(/update your existing Maple Client installation in place/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /GitHub/i })).toBeNull();
     expect(mocked.openGithub).not.toHaveBeenCalled();
   });
@@ -1427,7 +1432,7 @@ describe("License", () => {
   it("can be read again from About", async () => {
     render(<App />);
     expect(screen.queryByRole("dialog", { name: "Maple Client license" })).toBeNull();
-    goToAbout();
+    await goToAbout();
     fireEvent.click(await screen.findByRole("button", { name: "Read the license" }));
     const dialog = await screen.findByRole("dialog", { name: "Maple Client license" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
@@ -1541,7 +1546,7 @@ describe("Library", () => {
     goTo("Library");
     expect(await screen.findByRole("heading", { level: 2, name: "PvP" })).toBeTruthy();
     expect(screen.getAllByText(/3 mods/).length).toBeGreaterThan(0);
-    expect(screen.getByText("Building")).toBeTruthy();
+    expect(screen.getAllByText("Building").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Open folder for Building" }));
     await waitFor(() => expect(mocked.openInstanceFolder).toHaveBeenCalledWith("b"));
     const rows = screen.getAllByRole("article");
@@ -2203,7 +2208,7 @@ describe("Skins page", () => {
 describe("About page", () => {
   it("keeps the client version in Settings Info while showing the tagline and community link on About", async () => {
     render(<App />);
-    goToAbout();
+    await goToAbout();
     await screen.findByText("Your world, your way.");
     expect(screen.queryByText(/Version 0\.1\.0/)).toBeNull();
     expect(screen.getByText(/no GitHub page to visit/i)).toBeTruthy();
@@ -2218,7 +2223,7 @@ describe("About page", () => {
 
   it("opens the license from About", async () => {
     render(<App />);
-    goToAbout();
+    await goToAbout();
     fireEvent.click(await screen.findByRole("button", { name: "Read the license" }));
     expect(await screen.findByRole("dialog", { name: "Maple Client license" })).toBeTruthy();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
@@ -2227,10 +2232,82 @@ describe("About page", () => {
   it("shows an error when a link cannot be opened", async () => {
     mocked.openCommunity.mockRejectedValue(new Error("no browser"));
     render(<App />);
-    goToAbout();
+    await goToAbout();
     fireEvent.click(await screen.findByRole("button", { name: "Open Discord" }));
     expect(await screen.findByText("no browser")).toBeTruthy();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
+  });
+});
+
+describe("Versions Installed filter", () => {
+  it("shows only actually installed versions and hides uninstalled chips from the same family", async () => {
+    mocked.listVersionCatalog.mockResolvedValue([
+      { id: "1.21.11", kind: "release", released: "2025-12-02T10:00:00+00:00", supported: true, javaMajor: 21 },
+      { id: "1.21.4", kind: "release", released: "2024-12-03T10:00:00+00:00", supported: true, javaMajor: 21 },
+      { id: "1.20.4", kind: "release", released: "2023-12-07T10:00:00+00:00", supported: true, javaMajor: 17 },
+    ]);
+    mocked.gameStatus.mockResolvedValue({
+      installed: false,
+      minecraft: "1.21.11",
+      loader: "0.17.0",
+      gameDir: "C:\\game",
+      running: false,
+    });
+    mocked.listInstanceViews.mockResolvedValue([
+      {
+        id: "inst-1214",
+        name: "Survival 1.21.4",
+        minecraft: "1.21.4",
+        loader: "fabric",
+        loaderVersion: "0.16.9",
+        javaPath: null,
+        memoryMb: 4096,
+        jvmArgs: "",
+        width: null,
+        height: null,
+        fullscreen: false,
+        icon: "grass",
+        group: null,
+        createdAt: 1,
+        lastPlayed: 2,
+        playtimeMs: 0,
+        sessions: 0,
+        serverAddress: null,
+        gameDir: "C:\\game\\instances\\inst-1214",
+        modCount: 0,
+        disabledModCount: 0,
+        defaultInstance: false,
+        optifine: null,
+      } as unknown as import("../src/api/types").InstanceView,
+    ]);
+    render(<App />);
+    goTo("Versions");
+    fireEvent.click(await screen.findByRole("radio", { name: "Installed" }));
+    const grid = document.querySelector(".vx-grid");
+    expect(grid).not.toBeNull();
+    expect(within(grid as HTMLElement).getByRole("button", { name: "1.21.4" })).toBeTruthy();
+    expect(within(grid as HTMLElement).queryByRole("button", { name: "1.21.11" })).toBeNull();
+    expect(within(grid as HTMLElement).queryByRole("button", { name: "1.20.4" })).toBeNull();
+  });
+
+  it("shows a dedicated empty state when nothing is installed", async () => {
+    mocked.listVersionCatalog.mockResolvedValue([
+      { id: "1.21.11", kind: "release", released: "2025-12-02T10:00:00+00:00", supported: true, javaMajor: 21 },
+    ]);
+    mocked.listInstanceViews.mockResolvedValue([]);
+    mocked.gameStatus.mockResolvedValue({
+      installed: false,
+      minecraft: "1.21.11",
+      loader: "0.17.0",
+      gameDir: "C:\\game",
+      running: false,
+    });
+    render(<App />);
+    goTo("Versions");
+    fireEvent.click(await screen.findByRole("radio", { name: "Installed" }));
+    expect(await screen.findByRole("heading", { name: "No versions installed yet" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Browse all versions" }));
+    expect(await screen.findByRole("button", { name: "1.21.11" })).toBeTruthy();
   });
 });
 

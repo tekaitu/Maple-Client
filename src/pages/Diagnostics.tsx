@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CopyIcon, DiagnosticsIcon, DownloadIcon, FolderIcon, JavaIcon, MemoryIcon } from "../components/Icons";
+import { DiagnosticsEcosystemPanel } from "../components/DiagnosticsEcosystemPanel";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
@@ -293,6 +294,7 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
       <JavaCard data={data} />
       <SettingsCard data={data} />
       <ReportCard data={data} />
+      <DiagnosticsEcosystemPanel data={data} />
     </div>
   );
 }

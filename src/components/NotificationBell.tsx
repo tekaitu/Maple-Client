@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  NOTIFICATION_CATEGORY_LABELS,
   clearNotifications,
   countByImportance,
   markAllRead,
   markNotificationRead,
+  setNotificationCategoryEnabled,
+  useNotificationPreferences,
   useNotifications,
   type AppNotification,
+  type NotificationCategory,
   type NotificationTarget,
 } from "../core/notifications";
 import { formatAgo } from "../core/recent";
@@ -19,8 +23,9 @@ import {
 import { useTranslation } from "../i18n";
 
 type NotificationFilter = "all" | "important" | "routine";
+const ALL_CATEGORIES = Object.keys(NOTIFICATION_CATEGORY_LABELS) as NotificationCategory[];
 
-/** The bell in the top bar: separates important vs routine notifications and navigates directly on click. */
+/** The Maple Notification Center: importance tabs, category filters, and per-category preferences. */
 export function NotificationBell({
   onSelectTarget,
 }: {
@@ -29,8 +34,11 @@ export function NotificationBell({
   const { t, isRtl, dir } = useTranslation();
   const layerId = useMemo(() => nextFloatingLayerId("bell"), []);
   const items = useNotifications();
+  const prefs = useNotificationPreferences();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState<NotificationCategory | "all">("all");
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const [place, setPlace] = useState<{ top: number; left?: number; right?: number; maxHeight: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -40,10 +48,13 @@ export function NotificationBell({
   const unread = counts.unreadImportant + counts.unreadRoutine;
 
   const filteredItems = useMemo(() => {
-    if (filter === "important") return items.filter((i) => i.importance === "important");
-    if (filter === "routine") return items.filter((i) => i.importance === "routine");
-    return items;
-  }, [items, filter]);
+    return items.filter((i) => {
+      if (filter === "important" && i.importance !== "important") return false;
+      if (filter === "routine" && i.importance !== "routine") return false;
+      if (categoryFilter !== "all" && i.category !== categoryFilter) return false;
+      return true;
+    });
+  }, [items, filter, categoryFilter]);
 
   useEffect(() => {
     if (!open) return;
@@ -56,9 +67,9 @@ export function NotificationBell({
       if (!rect) return;
       const margin = 12;
       const top = Math.min(Math.max(margin, rect.bottom + 10), Math.max(margin, window.innerHeight - 240));
-      const maxHeight = Math.max(200, Math.min(460, window.innerHeight - top - margin));
+      const maxHeight = Math.max(200, Math.min(520, window.innerHeight - top - margin));
       if (isRtl) {
-        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - 360 - margin));
+        const left = Math.max(margin, Math.min(rect.left, window.innerWidth - 380 - margin));
         setPlace({ top, left, maxHeight });
       } else {
         const right = Math.max(margin, window.innerWidth - rect.right);
@@ -143,6 +154,9 @@ export function NotificationBell({
                 {unread > 0 ? ` (${unread})` : ""}
               </strong>
               <div className="bell-head-actions">
+                <button type="button" className="link-inline" onClick={() => setPrefsOpen((v) => !v)}>
+                  {prefsOpen ? "Done" : "Prefs"}
+                </button>
                 {unread > 0 && (
                   <button type="button" className="link-inline" onClick={markAllRead}>
                     {t("notifications.markRead")}
@@ -156,74 +170,109 @@ export function NotificationBell({
               </div>
             </div>
 
-            <div className="bell-tabs" role="tablist" aria-label={t("notifications.title")}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === "all"}
-                className={`bell-tab ${filter === "all" ? "is-active" : ""}`.trim()}
-                onClick={() => setFilter("all")}
-              >
-                <span>{t("notifications.tabAll")}</span>
-                <small className="mono">{counts.all}</small>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === "important"}
-                className={`bell-tab ${filter === "important" ? "is-active" : ""}`.trim()}
-                onClick={() => setFilter("important")}
-              >
-                <span>{t("notifications.tabImportant")}</span>
-                <small className="mono">{counts.important}</small>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === "routine"}
-                className={`bell-tab ${filter === "routine" ? "is-active" : ""}`.trim()}
-                onClick={() => setFilter("routine")}
-              >
-                <span>{t("notifications.tabRoutine")}</span>
-                <small className="mono">{counts.routine}</small>
-              </button>
-            </div>
-
-            {filteredItems.length === 0 ? (
-              <p className="bell-empty">
-                {filter === "important"
-                  ? t("notifications.emptyImportant")
-                  : filter === "routine"
-                    ? t("notifications.emptyRoutine")
-                    : t("notifications.emptyAll")}
-              </p>
-            ) : (
-              <ul className="bell-list">
-                {filteredItems.map((n) => (
-                  <li key={n.id} className={`bell-item bell-${n.tone} ${n.read ? "is-read" : "is-unread"}`.trim()}>
-                    <button
-                      type="button"
-                      className="bell-item-btn"
-                      onClick={() => handleActivate(n)}
-                    >
-                      <span className="bell-tone" aria-hidden="true" />
-                      <div className="bell-item-copy">
-                        <div className="row" style={{ gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                          <p className="bell-title" style={{ margin: 0 }}>{n.title}</p>
-                          <span className={`bell-importance-chip is-${n.importance}`}>
-                            {n.importance === "important"
-                              ? t("notifications.importantBadge")
-                              : t("notifications.routineBadge")}
-                          </span>
-                        </div>
-                        {n.body && <p className="bell-body">{n.body}</p>}
-                        <p className="bell-time">{formatAgo(n.at)}</p>
-                      </div>
-                      {!n.read && <span className="bell-item-unread" aria-label={t("notifications.unreadLabel")} />}
-                    </button>
-                  </li>
+            {prefsOpen ? (
+              <div className="eco-notif-prefs" aria-label="Notification category preferences">
+                <p className="muted small">Choose which notification categories show up in Maple. Critical errors always show.</p>
+                {ALL_CATEGORIES.map((cat) => (
+                  <label key={cat} className="eco-pref-toggle">
+                    <span>{NOTIFICATION_CATEGORY_LABELS[cat]}</span>
+                    <input
+                      type="checkbox"
+                      checked={prefs[cat] !== false}
+                      onChange={(e) => setNotificationCategoryEnabled(cat, e.target.checked)}
+                    />
+                  </label>
                 ))}
-              </ul>
+              </div>
+            ) : (
+              <>
+                <div className="bell-tabs" role="tablist" aria-label={t("notifications.title")}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === "all"}
+                    className={`bell-tab ${filter === "all" ? "is-active" : ""}`.trim()}
+                    onClick={() => setFilter("all")}
+                  >
+                    <span>{t("notifications.tabAll")}</span>
+                    <small className="mono">{counts.all}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === "important"}
+                    className={`bell-tab ${filter === "important" ? "is-active" : ""}`.trim()}
+                    onClick={() => setFilter("important")}
+                  >
+                    <span>{t("notifications.tabImportant")}</span>
+                    <small className="mono">{counts.important}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === "routine"}
+                    className={`bell-tab ${filter === "routine" ? "is-active" : ""}`.trim()}
+                    onClick={() => setFilter("routine")}
+                  >
+                    <span>{t("notifications.tabRoutine")}</span>
+                    <small className="mono">{counts.routine}</small>
+                  </button>
+                </div>
+
+                <div className="eco-cat-bar" role="group" aria-label="Filter notifications by category">
+                  <button
+                    type="button"
+                    className={`eco-cat-btn ${categoryFilter === "all" ? "is-active" : ""}`.trim()}
+                    onClick={() => setCategoryFilter("all")}
+                  >
+                    All
+                  </button>
+                  {ALL_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`eco-cat-btn ${categoryFilter === cat ? "is-active" : ""}`.trim()}
+                      onClick={() => setCategoryFilter(cat)}
+                    >
+                      {NOTIFICATION_CATEGORY_LABELS[cat]}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredItems.length === 0 ? (
+                  <p className="bell-empty">
+                    {filter === "important"
+                      ? t("notifications.emptyImportant")
+                      : filter === "routine"
+                        ? t("notifications.emptyRoutine")
+                        : t("notifications.emptyAll")}
+                  </p>
+                ) : (
+                  <ul className="bell-list">
+                    {filteredItems.map((n) => (
+                      <li key={n.id} className={`bell-item bell-${n.tone} ${n.read ? "is-read" : "is-unread"}`.trim()}>
+                        <button type="button" className="bell-item-btn" onClick={() => handleActivate(n)}>
+                          <span className="bell-tone" aria-hidden="true" />
+                          <div className="bell-item-copy">
+                            <div className="row" style={{ gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                              <p className="bell-title" style={{ margin: 0 }}>{n.title}</p>
+                              <span className={`bell-importance-chip is-${n.importance}`}>
+                                {n.importance === "important"
+                                  ? t("notifications.importantBadge")
+                                  : t("notifications.routineBadge")}
+                              </span>
+                              <span className="eco-cat-tag">{NOTIFICATION_CATEGORY_LABELS[n.category]}</span>
+                            </div>
+                            {n.body && <p className="bell-body">{n.body}</p>}
+                            <p className="bell-time">{formatAgo(n.at)}</p>
+                          </div>
+                          {!n.read && <span className="bell-item-unread" aria-label={t("notifications.unreadLabel")} />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>,
           document.body,
