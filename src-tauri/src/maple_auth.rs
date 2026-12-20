@@ -700,6 +700,7 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
         }
         _ => None,
     };
+    let animated = frame_count > 1 || frames.as_ref().map(|v| v.len() > 1).unwrap_or(false);
     Some(CapeAnimationSpec {
         format: Some("sprite_sheet".to_string()),
         layout: Some(layout.to_string()),
@@ -713,7 +714,7 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
         playback_order: Some(playback_order.to_string()),
         frames,
         loop_anim: Some(spec.loop_anim.unwrap_or(true)),
-        animated: Some(frame_count > 1 || frames.as_ref().map(|v| v.len() > 1).unwrap_or(false)),
+        animated: Some(animated),
     })
 }
 
