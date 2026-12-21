@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { analyzeCrashText } from "../core/diagnosticsTools";
 import { requiredJava } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
+import { useTranslation } from "../i18n";
 import { Badge, Banner } from "./ui";
 
 type NetworkCheckResult = {
@@ -20,8 +21,9 @@ const PROBE_ENDPOINTS: { label: string; endpoint: string }[] = [
 ];
 
 export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
+  const { t } = useTranslation();
   const [crashInput, setCrashInput] = useState("");
-  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "err">("idle");
 
   // Repair state
   const [repairBusy, setRepairBusy] = useState(false);
@@ -41,6 +43,18 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
     [crashInput, selected?.minecraft, data.selection.version],
   );
 
+  useEffect(() => {
+    if (!repairConfirmOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !repairBusy) {
+        e.preventDefault();
+        setRepairConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [repairConfirmOpen, repairBusy]);
+
   const handleCopyAnalysis = () => {
     const summary = [
       `Maple Crash Analysis — ${analysis.title} (${analysis.code})`,
@@ -54,10 +68,13 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
       .join("\n");
     void Promise.resolve(navigator.clipboard?.writeText(summary))
       .then(() => {
-        setCopiedSummary(true);
-        window.setTimeout(() => setCopiedSummary(false), 1800);
+        setCopyState("ok");
+        window.setTimeout(() => setCopyState("idle"), 1800);
       })
-      .catch(() => {});
+      .catch(() => {
+        setCopyState("err");
+        window.setTimeout(() => setCopyState("idle"), 2400);
+      });
   };
 
   const handleRepairInstance = async () => {
@@ -70,8 +87,8 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
         tone: res.status === "installed" ? "good" : "bad",
         text:
           res.status === "installed"
-            ? `Verified and repaired game files for “${selected.name}”. Worlds and mods were left untouched.`
-            : res.message ?? "Repair could not finish.",
+            ? t("ecosystem.diagnostics.repairSuccessText", { name: selected.name })
+            : res.message ?? t("ecosystem.diagnostics.repairFailed"),
       });
     } catch (e) {
       setRepairNotice({ tone: "bad", text: errorMessage(e) });
@@ -88,7 +105,7 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
         ...p,
         status: "checking",
         latencyMs: null,
-        detail: "Checking reachability…",
+        detail: `${t("ecosystem.diagnostics.statusChecking")}…`,
       })),
     );
     const updated: NetworkCheckResult[] = [];
@@ -101,14 +118,14 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
           ...probe,
           status: "ok",
           latencyMs: ms,
-          detail: "Reachable from this launcher environment",
+          detail: "HTTPS reachable",
         });
       } catch (e) {
         updated.push({
           ...probe,
           status: "error",
           latencyMs: null,
-          detail: e instanceof Error ? e.message : "Request blocked or offline",
+          detail: e instanceof Error ? e.message : "Blocked or offline",
         });
       }
       setNetResults([...updated]);
@@ -141,15 +158,15 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
 
   return (
     <div className="eco-diag-stack">
-      <section className="eco-panel" aria-label="Smart instance health and repair">
+      <section className="eco-panel" aria-label={t("ecosystem.diagnostics.healthTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">RELIABILITY</span>
-            <h2 className="eco-panel-title">Smart Health &amp; Safe Repair</h2>
+            <span className="section-kicker">{t("ecosystem.diagnostics.reliabilityKicker")}</span>
+            <h2 className="eco-panel-title">{t("ecosystem.diagnostics.healthTitle")}</h2>
           </div>
           {selected && !repairConfirmOpen && (
             <button type="button" className="btn btn-primary btn-small" onClick={() => setRepairConfirmOpen(true)}>
-              Repair “{selected.name}”
+              {t("ecosystem.diagnostics.repairBtn", { name: selected.name })}
             </button>
           )}
         </div>
@@ -161,54 +178,68 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
                 <strong>{check.label}</strong>
                 <p className="muted small">{check.detail}</p>
               </div>
-              <Badge tone={check.ok ? "good" : "warn"}>{check.ok ? "Healthy" : "Check"}</Badge>
+              <Badge tone={check.ok ? "good" : "warn"}>
+                {check.ok ? t("ecosystem.diagnostics.healthy") : t("ecosystem.diagnostics.check")}
+              </Badge>
             </li>
           ))}
         </ul>
 
         {repairConfirmOpen && selected && (
-          <div className="eco-confirm-box" role="alertdialog" aria-label="Confirm instance repair">
-            <p className="small">
-              Maple will re-verify core game files and libraries for <strong>{selected.name}</strong>. Your worlds, screenshots, settings, and active mods will not be deleted.
+          <div className="eco-confirm-box" role="alertdialog" aria-label={t("ecosystem.diagnostics.confirmRepair")}>
+            <p className="small" style={{ margin: 0 }}>
+              {t("ecosystem.diagnostics.repairConfirm", { name: selected.name })}
             </p>
             <div className="row" style={{ gap: 8 }}>
               <button type="button" className="btn btn-primary btn-small" disabled={repairBusy} onClick={() => void handleRepairInstance()}>
-                {repairBusy ? "Repairing…" : "Confirm repair"}
+                {repairBusy ? t("ecosystem.diagnostics.repairing") : t("ecosystem.diagnostics.confirmRepair")}
               </button>
               <button type="button" className="btn btn-small" disabled={repairBusy} onClick={() => setRepairConfirmOpen(false)}>
-                Cancel
+                {t("ecosystem.common.cancel")}
               </button>
             </div>
           </div>
         )}
 
         {repairNotice && (
-          <Banner tone={repairNotice.tone} title={repairNotice.tone === "good" ? "Repair complete" : "Repair failed"}>
+          <Banner
+            tone={repairNotice.tone}
+            title={repairNotice.tone === "good" ? t("ecosystem.diagnostics.repairComplete") : t("ecosystem.diagnostics.repairFailed")}
+          >
             {repairNotice.text}
           </Banner>
         )}
       </section>
 
-      <section className="eco-panel" aria-label="Crash report analyzer">
+      <section className="eco-panel" aria-label={t("ecosystem.diagnostics.crashTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">TROUBLESHOOTING</span>
-            <h2 className="eco-panel-title">Crash Report Analyzer</h2>
+            <span className="section-kicker">{t("ecosystem.diagnostics.troubleshootingKicker")}</span>
+            <h2 className="eco-panel-title">{t("ecosystem.diagnostics.crashTitle")}</h2>
           </div>
           {crashInput.trim() && (
-            <button type="button" className="btn btn-small" onClick={handleCopyAnalysis}>
-              {copiedSummary ? "Copied!" : "Copy analysis"}
-            </button>
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className="btn btn-small" onClick={handleCopyAnalysis}>
+                {copyState === "ok"
+                  ? t("ecosystem.common.copied")
+                  : copyState === "err"
+                    ? t("ecosystem.common.copyFailed")
+                    : t("ecosystem.diagnostics.copyAnalysis")}
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => setCrashInput("")}>
+                {t("ecosystem.common.clear")}
+              </button>
+            </div>
           )}
         </div>
 
         <textarea
           className="input mono eco-textarea"
           rows={5}
-          placeholder="Paste a Minecraft crash report or latest.log excerpt to identify OOM, Java mismatch, missing Fabric API, Mixin errors, or GPU issues…"
+          placeholder={t("ecosystem.diagnostics.crashPlaceholder")}
           value={crashInput}
           onChange={(e) => setCrashInput(e.target.value)}
-          aria-label="Crash report input"
+          aria-label={t("ecosystem.diagnostics.crashTitle")}
         />
 
         {crashInput.trim() && (
@@ -216,13 +247,14 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
             <div className="eco-snap-head">
               <strong>{analysis.title}</strong>
               <Badge tone={analysis.severity === "critical" ? "bad" : analysis.severity === "warning" ? "warn" : "neutral"}>
-                {analysis.confidence} confidence
+                {t("ecosystem.diagnostics.confidenceSuffix", { level: analysis.confidence })}
               </Badge>
             </div>
-            <p className="muted small">{analysis.explanation}</p>
+            <p className="muted small" style={{ margin: 0 }}>{analysis.explanation}</p>
             {analysis.implicatedMods.length > 0 && (
-              <p className="small">
-                <strong>Implicated mods/files:</strong> <span className="mono">{analysis.implicatedMods.join(", ")}</span>
+              <p className="small" style={{ margin: 0 }}>
+                <strong>{t("ecosystem.diagnostics.implicatedMods")}</strong>{" "}
+                <span className="mono">{analysis.implicatedMods.join(", ")}</span>
               </p>
             )}
             <ul className="eco-step-list">
@@ -234,20 +266,18 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
         )}
       </section>
 
-      <section className="eco-panel" aria-label="Network diagnostics">
+      <section className="eco-panel" aria-label={t("ecosystem.diagnostics.networkTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">CONNECTIVITY</span>
-            <h2 className="eco-panel-title">Network Diagnostics</h2>
+            <span className="section-kicker">{t("ecosystem.diagnostics.connectivityKicker")}</span>
+            <h2 className="eco-panel-title">{t("ecosystem.diagnostics.networkTitle")}</h2>
           </div>
           <button type="button" className="btn btn-primary btn-small" disabled={netRunning} onClick={() => void handleRunNetworkCheck()}>
-            {netRunning ? "Testing…" : "Run network check"}
+            {netRunning ? t("ecosystem.diagnostics.testing") : t("ecosystem.diagnostics.runNetworkCheck")}
           </button>
         </div>
 
-        <p className="muted small">
-          Tests HTTPS reachability to Mojang, Modrinth, and Maple endpoints from this environment. Low-level TCP/ICMP ping and DNS resolver inspection require the desktop Rust backend.
-        </p>
+        <p className="muted small" style={{ margin: 0 }}>{t("ecosystem.diagnostics.networkHelp")}</p>
 
         {netResults.length > 0 && (
           <ul className="eco-issue-list">
@@ -258,7 +288,11 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
                   <p className="muted small mono">{res.detail}</p>
                 </div>
                 <Badge tone={res.status === "ok" ? "good" : res.status === "checking" ? "info" : "bad"}>
-                  {res.status === "ok" ? `${res.latencyMs ?? 0} ms` : res.status}
+                  {res.status === "ok"
+                    ? `${res.latencyMs ?? 0} ms`
+                    : res.status === "checking"
+                      ? t("ecosystem.diagnostics.statusChecking")
+                      : t("ecosystem.diagnostics.statusError")}
                 </Badge>
               </li>
             ))}

@@ -23,6 +23,7 @@ import {
 } from "../core/playPresets";
 import { buildGamingInsights, evaluateMilestones, useGamingSessions } from "../core/insights";
 import { useInstanceSnapshots } from "../core/snapshots";
+import { readRecentServers, subscribeRecentServers } from "../core/servers";
 import { useSharedSessions } from "../core/socialActivity";
 import type { PageId } from "../components/Navigation";
 import type { AppData } from "../hooks/useAppData";
@@ -39,10 +40,12 @@ export function HomePage({
   data,
   onNavigate,
   onOpenAccount,
+  friendCount = 0,
 }: {
   data: AppData;
   onNavigate: (page: PageId, section?: string) => void;
   onOpenAccount: () => void;
+  friendCount?: number;
 }) {
   const { t, lang } = useTranslation();
   const { selection, game } = data;
@@ -54,6 +57,12 @@ export function HomePage({
   const snapshots = useInstanceSnapshots();
   const sharedSessions = useSharedSessions();
 
+  const [hasRecentServers, setHasRecentServers] = useState(() => readRecentServers().length > 0);
+  useEffect(() => {
+    setHasRecentServers(readRecentServers().length > 0);
+    return subscribeRecentServers(() => setHasRecentServers(readRecentServers().length > 0));
+  }, []);
+
   const [layoutEditorOpen, setLayoutEditorOpen] = useState(false);
   const [downloadsOpen, setDownloadsOpen] = useState(false);
   const [presetDraftOpen, setPresetDraftOpen] = useState(false);
@@ -61,6 +70,7 @@ export function HomePage({
   const [presetCategory, setPresetCategory] = useState<PresetCategory>("pvp");
   const [presetRam, setPresetRam] = useState("");
   const [presetHint, setPresetHint] = useState<string | null>(null);
+  const [confirmDeletePresetId, setConfirmDeletePresetId] = useState<string | null>(null);
 
   const playtime = useMemo(
     () => summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null),
@@ -88,14 +98,24 @@ export function HomePage({
       evaluateMilestones({
         instances,
         totalPlayMs: Math.max(playtime.totalMs, insights.totalMs),
-        friendCount: 0,
+        friendCount,
         ownedCosmeticCount: ownedCosmetics,
         snapshotCount: snapshots.length,
         sharedSessionCount: sharedSessions.length,
       }),
-    [instances, playtime.totalMs, insights.totalMs, ownedCosmetics, snapshots.length, sharedSessions.length],
+    [instances, playtime.totalMs, insights.totalMs, friendCount, ownedCosmetics, snapshots.length, sharedSessions.length],
   );
   const earnedMilestones = milestones.filter((m) => m.earned).length;
+
+  const categoryLabel = (cat: PresetCategory): string => {
+    switch (cat) {
+      case "pvp": return t("ecosystem.home.categoryPvp");
+      case "survival": return t("ecosystem.home.categorySurvival");
+      case "performance": return t("ecosystem.home.categoryPerformance");
+      case "recording": return t("ecosystem.home.categoryRecording");
+      default: return t("ecosystem.home.categoryCustom");
+    }
+  };
 
   const { instanceMap, instanceOptions, selectedDropdownValue } = useMemo(() => {
     const orderedInstances = sortInstances(instances, "recent");
@@ -149,7 +169,7 @@ export function HomePage({
   const handleCreatePreset = () => {
     const targetInstance = instance ?? recent[0] ?? instances[0];
     if (!targetInstance) {
-      setPresetHint("Create or select an instance first.");
+      setPresetHint(t("ecosystem.home.presetNeedInstance"));
       return;
     }
     const ramMb = presetRam.trim() ? Number(presetRam) : null;
@@ -174,9 +194,9 @@ export function HomePage({
     if (resolved.instance) {
       selection.selectInstance(resolved.instance);
       markPresetUsed(found.id);
-      setPresetHint(`Loaded “${found.name}” (${resolved.summary}). Press Play to launch.`);
+      setPresetHint(t("ecosystem.home.presetLoaded", { name: found.name, summary: resolved.summary }));
     } else {
-      setPresetHint(`The instance linked to “${found.name}” is no longer available.`);
+      setPresetHint(t("ecosystem.home.presetMissingInstance", { name: found.name }));
     }
   };
 
@@ -314,72 +334,84 @@ export function HomePage({
 
       case "playPresets":
         return (
-          <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label="Play presets">
+          <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label={t("ecosystem.home.playPresetsTitle")}>
             <div className="panel-top">
               <div>
-                <span className="section-kicker">PLAY PRESETS</span>
-                <h3>Quick launch setups</h3>
+                <span className="section-kicker">{t("ecosystem.home.playPresetsKicker")}</span>
+                <h3>{t("ecosystem.home.playPresetsTitle")}</h3>
               </div>
               <button
                 type="button"
                 className="ghost-button"
-                onClick={() => setPresetDraftOpen((v) => !v)}
+                onClick={() => {
+                  setPresetDraftOpen((v) => !v);
+                  setConfirmDeletePresetId(null);
+                }}
               >
-                {presetDraftOpen ? "Cancel" : "+ New preset"}
+                {presetDraftOpen ? t("ecosystem.common.cancel") : t("ecosystem.home.newPreset")}
               </button>
             </div>
             {presetDraftOpen && (
-              <div className="eco-preset-form">
+              <form
+                className="eco-preset-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleCreatePreset();
+                }}
+              >
                 <input
                   type="text"
                   className="input"
-                  placeholder="Preset name (e.g. Ranked PvP)"
+                  placeholder={t("ecosystem.home.presetNamePlaceholder")}
                   value={presetName}
                   maxLength={48}
                   onChange={(e) => setPresetName(e.target.value)}
                 />
-                <div className="row" style={{ gap: 8 }}>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <select
                     className="input"
                     value={presetCategory}
                     onChange={(e) => setPresetCategory(e.target.value as PresetCategory)}
-                    aria-label="Preset category"
+                    aria-label={t("ecosystem.home.playPresetsKicker")}
                   >
                     {(Object.keys(PRESET_CATEGORY_LABEL) as PresetCategory[]).map((cat) => (
                       <option key={cat} value={cat}>
-                        {PRESET_CATEGORY_LABEL[cat]}
+                        {categoryLabel(cat)}
                       </option>
                     ))}
                   </select>
                   <input
                     type="number"
                     className="input"
-                    placeholder="RAM MB (optional)"
+                    placeholder={t("ecosystem.home.presetRamPlaceholder")}
                     value={presetRam}
                     min={512}
                     max={65536}
                     onChange={(e) => setPresetRam(e.target.value)}
                   />
                   <Button
+                    type="submit"
                     variant="primary"
                     size="sm"
                     disabled={!presetName.trim()}
-                    onClick={handleCreatePreset}
                   >
-                    Save
+                    {t("ecosystem.common.save")}
                   </Button>
                 </div>
-              </div>
+              </form>
             )}
-            {presetHint && <p className="muted small eco-hint-line">{presetHint}</p>}
+            {presetHint && <p className="muted small eco-hint-line" role="status">{presetHint}</p>}
             {playPresets.length === 0 ? (
-              <p className="muted small">
-                Save custom PvP, Survival, Performance, or Recording setups referencing your real instances.
-              </p>
+              <div className="eco-empty">
+                <p className="muted small" style={{ margin: 0 }}>
+                  {t("ecosystem.home.presetEmpty")}
+                </p>
+              </div>
             ) : (
               <ul className="eco-preset-list">
                 {playPresets.slice(0, 4).map((preset) => {
                   const resolved = resolvePresetForInstance(preset, instances);
+                  const confirming = confirmDeletePresetId === preset.id;
                   return (
                     <li key={preset.id} className="eco-preset-row">
                       <button
@@ -389,17 +421,40 @@ export function HomePage({
                       >
                         <strong>{preset.name}</strong>
                         <span className="muted small">
-                          {PRESET_CATEGORY_LABEL[preset.category]} · {resolved.instance ? resolved.instance.name : "Missing instance"} · {resolved.summary}
+                          {categoryLabel(preset.category)} · {resolved.instance ? resolved.instance.name : t("ecosystem.common.none")} · {resolved.summary}
                         </span>
                       </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={`Delete preset ${preset.name}`}
-                        onClick={() => deletePlayPreset(preset.id)}
-                      >
-                        ×
-                      </button>
+                      {confirming ? (
+                        <div className="row" style={{ gap: 4, flex: "none" }}>
+                          <button
+                            type="button"
+                            className="btn btn-small btn-primary"
+                            onClick={() => {
+                              deletePlayPreset(preset.id);
+                              setConfirmDeletePresetId(null);
+                            }}
+                          >
+                            {t("ecosystem.common.delete")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            onClick={() => setConfirmDeletePresetId(null)}
+                          >
+                            {t("ecosystem.common.cancel")}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label={`${t("ecosystem.common.delete")} ${preset.name}`}
+                          title={t("ecosystem.common.delete")}
+                          onClick={() => setConfirmDeletePresetId(preset.id)}
+                        >
+                          ×
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -410,27 +465,28 @@ export function HomePage({
 
       case "quickJoin":
         return (
-          <section key={id} className={`panel quick-join-panel ${wideClass}`.trim()} aria-label="Quick join">
+          <section key={id} className={`panel quick-join-panel ${wideClass}`.trim()} aria-label={t("ecosystem.home.quickJoinKicker")}>
             <div className="panel-top">
               <div>
-                <span className="section-kicker">QUICK JOIN</span>
-                <h3 id="quick-title">{instance ? instance.name : "Your next world"}</h3>
+                <span className="section-kicker">{t("ecosystem.home.quickJoinKicker")}</span>
+                <h3 id="quick-title">{instance ? instance.name : t("ecosystem.home.quickJoinEmptyTitle")}</h3>
                 <p className="muted small">
                   {instance
                     ? `Minecraft ${instance.minecraft} · ${instance.loader === "fabric" ? "Fabric" : "Vanilla"} · ${
                         instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
                       }`
-                    : "Pick an instance in the Library or install a version."}
+                    : t("ecosystem.home.quickJoinEmptyDesc")}
                 </p>
               </div>
               <button type="button" className="ghost-button" onClick={() => onNavigate(instance ? "library" : "versions")}>
-                {instance ? "Manage instances" : "Browse versions"}
+                {instance ? t("ecosystem.home.manageInstances") : t("ecosystem.home.browseVersions")}
               </button>
             </div>
           </section>
         );
 
       case "recentServer":
+        if (!hasRecentServers) return null;
         return (
           <div key={id} className={wideClass}>
             <RecentServerCard data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} />
@@ -444,7 +500,7 @@ export function HomePage({
               <FrontIcon name="download" size={21} />
             </div>
             <div className="download-copy">
-              <span className="section-kicker">BACKGROUND TASK</span>
+              <span className="section-kicker">{t("ecosystem.home.backgroundTaskKicker")}</span>
               <h3>{taskTitle}</h3>
               <div className="progress">
                 <span style={{ width: `${taskPercent}%` }} />
@@ -459,15 +515,15 @@ export function HomePage({
                 type="button"
                 className="ghost-button"
                 onClick={() => setDownloadsOpen(true)}
-                aria-label="Open download center"
+                aria-label={t("ecosystem.downloads.title")}
               >
-                Queue
+                {t("ecosystem.home.queueBtn")}
               </button>
               <button
                 type="button"
                 className="more-button"
-                aria-label="Open diagnostics"
-                title="Diagnostics"
+                aria-label={t("diagnostics.title")}
+                title={t("diagnostics.title")}
                 onClick={() => onNavigate("diagnostics")}
               >
                 <FrontIcon name="more" size={18} />
@@ -478,10 +534,10 @@ export function HomePage({
 
       case "insights":
         return (
-          <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label="Gaming insights and milestones">
+          <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label={t("ecosystem.home.insightsKicker")}>
             <div className="panel-top">
               <div>
-                <span className="section-kicker">INSIGHTS &amp; MILESTONES</span>
+                <span className="section-kicker">{t("ecosystem.home.insightsKicker")}</span>
                 <h3>{formatPlaytimeLocalized(Math.max(playtime.totalMs, insights.totalMs), lang)}</h3>
               </div>
               <span className="eco-milestone-count mono">
@@ -490,15 +546,15 @@ export function HomePage({
             </div>
             <div className="eco-insight-stats">
               <div>
-                <span className="muted small">Sessions logged</span>
+                <span className="muted small">{t("ecosystem.home.sessionsLogged")}</span>
                 <strong className="mono">{insights.sessionCount}</strong>
               </div>
               <div>
-                <span className="muted small">Top version</span>
+                <span className="muted small">{t("ecosystem.home.topVersion")}</span>
                 <strong className="mono">{insights.versionBreakdown[0]?.version ?? "—"}</strong>
               </div>
               <div>
-                <span className="muted small">Snapshots saved</span>
+                <span className="muted small">{t("ecosystem.home.snapshotsSaved")}</span>
                 <strong className="mono">{snapshots.length}</strong>
               </div>
             </div>
@@ -574,7 +630,7 @@ export function HomePage({
               ·
             </span>
             <button type="button" className="link-inline" onClick={() => setLayoutEditorOpen(true)}>
-              Customize Home
+              {t("ecosystem.home.customizeHome")}
             </button>
             <span className="dot-sep" aria-hidden="true">
               ·

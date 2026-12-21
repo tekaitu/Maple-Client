@@ -393,6 +393,7 @@ export function FriendsPage({
       <div className="page fr-page">
         <div className="page-head">
           <div>
+            <span className="section-kicker">SOCIAL</span>
             <h1>{t("friends.pageTitle")}</h1>
             <p className="muted">{t("friends.pageSubtitle")}</p>
           </div>
@@ -717,9 +718,19 @@ export function FriendsPage({
     <div className="page fr-page">
       <div className="page-head fr-head">
         <div>
+          <span className="section-kicker">SOCIAL</span>
           <h1>{t("friends.pageTitle")}</h1>
           <p className="muted">
-            {social.friends.length} {social.friends.length === 1 ? "friend" : "friends"} · {onlineCount} active
+            {social.limitState.isUnlimited
+              ? t("friends.limit.unlimitedLabel", { count: social.limitState.count })
+              : social.limitState.limit
+                ? t("friends.limit.freeCountOfMax", {
+                    count: social.limitState.count,
+                    limit: social.limitState.limit,
+                  })
+                : `${social.friends.length} ${social.friends.length === 1 ? "friend" : "friends"}`}
+            {" · "}
+            {onlineCount} active
             {social.unreadCount > 0 ? ` · ${social.unreadCount} unread` : ""}
           </p>
         </div>
@@ -754,10 +765,50 @@ export function FriendsPage({
       </div>
 
       {social.error && (
-        <Banner tone="bad" title={t("common.unknownError")}>
-          <span>{social.error}</span>
+        <Banner tone="bad" title={social.lastErrorFriendLimit ? t("friends.limit.reachedTitle") : t("common.unknownError")}>
+          <span>
+            {social.lastErrorFriendLimit
+              ? t("friends.limit.backendRejectedNotice")
+              : social.error}
+          </span>
+          {social.lastErrorFriendLimit && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void api.openWebsite().catch(() => {})}
+            >
+              {t("friends.limit.upgradeCta")}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={social.clearError}>
             {t("common.close")}
+          </Button>
+        </Banner>
+      )}
+
+      {!social.limitState.isUnlimited && (social.limitState.atLimit || social.limitState.nearLimit) && (
+        <Banner
+          tone={social.limitState.atLimit ? "bad" : "warn"}
+          title={
+            social.limitState.atLimit
+              ? t("friends.limit.reachedTitle")
+              : t("friends.limit.nearLimitTitle", {
+                  count: social.limitState.count,
+                  limit: social.limitState.limit ?? 100,
+                })
+          }
+        >
+          <span>
+            {social.limitState.atLimit
+              ? t("friends.limit.reachedBody")
+              : t("friends.limit.nearLimitBody")}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void api.openWebsite().catch(() => {})}
+          >
+            {t("friends.limit.upgradeCta")}
           </Button>
         </Banner>
       )}

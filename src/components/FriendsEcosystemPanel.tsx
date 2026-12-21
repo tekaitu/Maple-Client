@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { SocialBlockEntry, SocialFriend } from "../api/types";
 import { markMilestoneFlag } from "../core/insights";
 import { formatAgo } from "../core/recent";
@@ -9,6 +9,7 @@ import {
   useSharedSessions,
   visibleActivityFeed,
 } from "../core/socialActivity";
+import { useTranslation } from "../i18n";
 
 export function FriendsEcosystemPanel({
   friends,
@@ -17,8 +18,10 @@ export function FriendsEcosystemPanel({
   friends: SocialFriend[];
   blocked: SocialBlockEntry[];
 }) {
+  const { t } = useTranslation();
   const rawFeed = useFriendActivityFeed();
   const sharedSessions = useSharedSessions();
+  const [confirmClear, setConfirmClear] = useState(false);
   const blockedSet = useMemo(() => new Set(blocked.map((b) => b.blockedUuid)), [blocked]);
 
   useEffect(() => {
@@ -31,26 +34,41 @@ export function FriendsEcosystemPanel({
   const feed = useMemo(() => visibleActivityFeed(rawFeed, blockedSet), [rawFeed, blockedSet]);
 
   return (
-    <section className="eco-panel" aria-label="Friends activity and shared sessions">
+    <section className="eco-panel" aria-label={t("ecosystem.friends.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">SOCIAL ACTIVITY</span>
-          <h2 className="eco-panel-title">Activity Feed &amp; Shared Sessions</h2>
+          <span className="section-kicker">{t("ecosystem.friends.kicker")}</span>
+          <h2 className="eco-panel-title">{t("ecosystem.friends.title")}</h2>
         </div>
-        {feed.length > 0 && (
-          <button type="button" className="btn btn-small" onClick={clearActivityFeed}>
-            Clear feed
-          </button>
-        )}
+        {feed.length > 0 &&
+          (confirmClear ? (
+            <div className="row" style={{ gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-small btn-primary"
+                onClick={() => {
+                  clearActivityFeed();
+                  setConfirmClear(false);
+                }}
+              >
+                {t("ecosystem.common.confirm")}
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => setConfirmClear(false)}>
+                {t("ecosystem.common.cancel")}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-small" onClick={() => setConfirmClear(true)}>
+              {t("ecosystem.friends.clearFeed")}
+            </button>
+          ))}
       </div>
 
       <div className="eco-share-grid">
         <div className="eco-share-box">
-          <h3>Live Activity Feed</h3>
+          <h3>{t("ecosystem.friends.liveFeed")}</h3>
           {feed.length === 0 ? (
-            <p className="muted small">
-              Live status changes and server activity from friends appear here automatically. Hidden players and blocked accounts are excluded.
-            </p>
+            <p className="muted small">{t("ecosystem.friends.feedEmpty")}</p>
           ) : (
             <ul className="eco-issue-list">
               {feed.slice(0, 8).map((ev) => (
@@ -67,11 +85,9 @@ export function FriendsEcosystemPanel({
         </div>
 
         <div className="eco-share-box">
-          <h3>Shared Gaming Sessions</h3>
+          <h3>{t("ecosystem.friends.sharedSessions")}</h3>
           {sharedSessions.length === 0 ? (
-            <p className="muted small">
-              Sessions played alongside friends on the same server are recorded here automatically.
-            </p>
+            <p className="muted small">{t("ecosystem.friends.sharedEmpty")}</p>
           ) : (
             <ul className="eco-issue-list">
               {sharedSessions.slice(0, 6).map((s) => (
@@ -88,9 +104,7 @@ export function FriendsEcosystemPanel({
         </div>
       </div>
 
-      <p className="muted small eco-infra-note">
-        Party invites and Maple Voice Rooms require dedicated Website WebSocket / WebRTC signaling infrastructure and are not simulated offline.
-      </p>
+      <p className="muted small eco-infra-note">{t("ecosystem.friends.infraNote")}</p>
     </section>
   );
 }

@@ -7,6 +7,7 @@ import {
   useCosmeticLoadouts,
   useFavoriteSkins,
 } from "../core/cosmeticLoadouts";
+import { useTranslation } from "../i18n";
 import { Badge } from "./ui";
 
 export function SkinLoadoutsPanel({
@@ -20,11 +21,14 @@ export function SkinLoadoutsPanel({
   ownedCosmetics: MapleCosmeticItem[];
   onSelectSkin: (skinId: string) => void;
 }) {
+  const { t } = useTranslation();
   const favIds = useFavoriteSkins();
   const loadouts = useCosmeticLoadouts();
   const [name, setName] = useState("");
   const [selectedCosmeticIds, setSelectedCosmeticIds] = useState<string[]>([]);
   const [onlyFavs, setOnlyFavs] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const visibleSkins = onlyFavs ? skins.filter((s) => favIds.includes(s.id)) : skins;
 
@@ -35,10 +39,11 @@ export function SkinLoadoutsPanel({
   };
 
   const handleSaveLoadout = () => {
-    if (!name.trim()) return;
-    createCosmeticLoadout(
+    const clean = name.trim();
+    if (!clean) return;
+    const saved = createCosmeticLoadout(
       {
-        name,
+        name: clean,
         skinId: selectedSkin?.id ?? null,
         capeId: null,
         cosmeticIds: selectedCosmeticIds,
@@ -47,14 +52,17 @@ export function SkinLoadoutsPanel({
     );
     setName("");
     setSelectedCosmeticIds([]);
+    if (saved) {
+      setSavedNotice(t("ecosystem.skins.loadoutSaved", { name: saved.name }));
+    }
   };
 
   return (
-    <section className="eco-panel" aria-label="Skin favorites and cosmetic loadouts">
+    <section className="eco-panel" aria-label={t("ecosystem.skins.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">CHARACTER STUDIO</span>
-          <h2 className="eco-panel-title">Favorites &amp; Cosmetic Loadouts</h2>
+          <span className="section-kicker">{t("ecosystem.skins.kicker")}</span>
+          <h2 className="eco-panel-title">{t("ecosystem.skins.title")}</h2>
         </div>
         <button
           type="button"
@@ -62,16 +70,18 @@ export function SkinLoadoutsPanel({
           aria-pressed={onlyFavs}
           onClick={() => setOnlyFavs((v) => !v)}
         >
-          {onlyFavs ? "★ Showing favorites" : `☆ Favorites (${favIds.length})`}
+          {onlyFavs
+            ? t("ecosystem.skins.showingFavs")
+            : t("ecosystem.skins.favoritesCount", { count: favIds.length })}
         </button>
       </div>
 
       <div className="eco-share-grid">
         <div className="eco-share-box">
-          <h3>Saved Skin Favorites</h3>
+          <h3>{t("ecosystem.skins.savedFavorites")}</h3>
           {visibleSkins.length === 0 ? (
             <p className="muted small">
-              {onlyFavs ? "No favorite skins pinned yet." : "Add skins to your library to pin favorites here."}
+              {onlyFavs ? t("ecosystem.skins.favsEmpty") : t("ecosystem.skins.libraryEmpty")}
             </p>
           ) : (
             <ul className="eco-issue-list">
@@ -103,23 +113,32 @@ export function SkinLoadoutsPanel({
         </div>
 
         <div className="eco-share-box">
-          <h3>Cosmetic Loadouts</h3>
-          <p className="muted small">
-            Combine your selected skin with server-verified Maple cosmetics you own. Unowned items are never unlocked locally.
-          </p>
-          <div className="eco-toolbar">
+          <h3>{t("ecosystem.skins.loadoutsTitle")}</h3>
+          <p className="muted small">{t("ecosystem.skins.loadoutsHelp")}</p>
+          <form
+            className="eco-toolbar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSaveLoadout();
+            }}
+          >
             <input
               type="text"
               className="input"
-              placeholder="Loadout name (e.g. Tournament)"
+              placeholder={t("ecosystem.skins.loadoutPlaceholder")}
               maxLength={40}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <button type="button" className="btn btn-primary btn-small" disabled={!name.trim()} onClick={handleSaveLoadout}>
-              Save loadout
+            <button type="submit" className="btn btn-primary btn-small" disabled={!name.trim()}>
+              {t("ecosystem.skins.saveLoadout")}
             </button>
-          </div>
+          </form>
+          {savedNotice && (
+            <p className="eco-inline-notice" role="status">
+              {savedNotice}
+            </p>
+          )}
           {ownedCosmetics.length > 0 && (
             <div className="eco-accent-row">
               {ownedCosmetics.map((cos) => {
@@ -139,30 +158,51 @@ export function SkinLoadoutsPanel({
             </div>
           )}
           {loadouts.length === 0 ? (
-            <p className="muted small">No saved loadouts yet.</p>
+            <p className="muted small">{t("ecosystem.skins.loadoutsEmpty")}</p>
           ) : (
             <ul className="eco-issue-list">
               {loadouts.map((lo) => {
                 const skin = lo.skinId ? skins.find((s) => s.id === lo.skinId) : null;
+                const confirming = confirmDeleteId === lo.id;
                 return (
                   <li key={lo.id} className="eco-issue-row">
                     <div>
                       <strong>{lo.name}</strong>
                       <p className="muted small">
-                        Skin: {skin ? skin.name : "Account default"} ·{" "}
-                        {lo.cosmeticIds.length} owned cosmetic{lo.cosmeticIds.length === 1 ? "" : "s"}
+                        {t("ecosystem.skins.skinLabel")}: {skin ? skin.name : t("ecosystem.skins.accountDefault")} ·{" "}
+                        {t("ecosystem.skins.ownedCosmeticsCount", { count: lo.cosmeticIds.length })}
                       </p>
                     </div>
-                    <div className="row" style={{ gap: 6 }}>
+                    <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                       {skin && (
                         <button type="button" className="btn btn-small" onClick={() => onSelectSkin(skin.id)}>
-                          Preview
+                          {t("ecosystem.skins.preview")}
                         </button>
                       )}
-                      <Badge tone="good">Verified</Badge>
-                      <button type="button" className="btn btn-small" onClick={() => deleteCosmeticLoadout(lo.id)}>
-                        Delete
-                      </button>
+                      <span title={t("ecosystem.skins.verifiedHint")}>
+                        <Badge tone="good">{t("ecosystem.skins.verified")}</Badge>
+                      </span>
+                      {confirming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-small btn-primary"
+                            onClick={() => {
+                              deleteCosmeticLoadout(lo.id);
+                              setConfirmDeleteId(null);
+                            }}
+                          >
+                            {t("ecosystem.common.confirmDelete")}
+                          </button>
+                          <button type="button" className="btn btn-small" onClick={() => setConfirmDeleteId(null)}>
+                            {t("ecosystem.common.cancel")}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="btn btn-small" onClick={() => setConfirmDeleteId(lo.id)}>
+                          {t("ecosystem.common.delete")}
+                        </button>
+                      )}
                     </div>
                   </li>
                 );

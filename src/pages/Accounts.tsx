@@ -521,26 +521,26 @@ export function AccountsPage({
 
         <aside className="accounts-side" aria-label="Account information">
           <Card title={t("accounts.playtimeCardTitle")} icon={<ClockIcon />} description={t("playtime.totalAcrossGames")}>
-            <dl className="account-details">
-              <div>
-                <dt>{t("playtime.totalLabel")}</dt>
-                <dd>{formatPlaytimeLocalized(playtime.totalMs, lang)}</dd>
+            <div className="playtime-summary-grid">
+              <div className="playtime-stat-box">
+                <small>{t("playtime.totalLabel")}</small>
+                <strong className="mono">{formatPlaytimeLocalized(playtime.totalMs, lang)}</strong>
               </div>
               {data.selection.instance && (
-                <div>
-                  <dt>{t("playtime.thisInstanceLabel")} ({data.selection.instance.name})</dt>
-                  <dd>{formatPlaytime(data.selection.instance.playTimeMs ?? 0)}</dd>
+                <div className="playtime-stat-box">
+                  <small>{t("playtime.thisInstanceLabel")} ({data.selection.instance.name})</small>
+                  <strong className="mono">{formatPlaytime(data.selection.instance.playTimeMs ?? 0)}</strong>
                 </div>
               )}
-              <div>
-                <dt>{t("playtime.sessionsLabel", { count: playtime.totalSessions })}</dt>
-                <dd>{playtime.totalSessions}</dd>
+              <div className="playtime-stat-box">
+                <small>{t("playtime.sessionsLabel", { count: playtime.totalSessions })}</small>
+                <strong className="mono">{playtime.totalSessions}</strong>
               </div>
-              <div>
-                <dt>Active instances</dt>
-                <dd>{playtime.activeInstances}</dd>
+              <div className="playtime-stat-box">
+                <small>Active instances</small>
+                <strong className="mono">{playtime.activeInstances}</strong>
               </div>
-            </dl>
+            </div>
             {playtime.archivedMs > 0 && (
               <p className="muted small" style={{ marginTop: 8 }}>
                 {t("playtime.archivedHint", { duration: formatPlaytime(playtime.archivedMs) })}

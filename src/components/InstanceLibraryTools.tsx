@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { InstanceView } from "../api/types";
 import {
@@ -21,6 +21,7 @@ import {
   type InstanceSnapshot,
 } from "../core/snapshots";
 import type { AppData } from "../hooks/useAppData";
+import { useTranslation } from "../i18n";
 import { Badge, Banner } from "./ui";
 
 type ToolsTab = "dashboard" | "metadata" | "snapshots" | "share";
@@ -32,6 +33,7 @@ export function InstanceLibraryTools({
   data: AppData;
   onEditInstance: (id: string) => void;
 }) {
+  const { t } = useTranslation();
   const instances = data.instances.status === "ready" ? data.instances.data : [];
   const selected = data.selection.instance;
   const metaMap = useInstanceMetaMap();
@@ -52,14 +54,40 @@ export function InstanceLibraryTools({
   // Snapshot form
   const [snapLabel, setSnapLabel] = useState("");
   const [diffSnapId, setDiffSnapId] = useState<string | null>(null);
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [confirmDeleteSnapId, setConfirmDeleteSnapId] = useState<string | null>(null);
   const [snapNotice, setSnapNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
   // Share code form
   const [generatedCode, setGeneratedCode] = useState("");
   const [importInput, setImportInput] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
-  const [copyDone, setCopyDone] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "ok" | "err">("idle");
   const [importing, setImporting] = useState(false);
+
+  const loadMetaIntoDraft = (inst: InstanceView | null) => {
+    if (!inst) {
+      setDescDraft("");
+      setTagsDraft("");
+      setNotesDraft("");
+      setMetaSaved(null);
+      return;
+    }
+    const m = getInstanceMeta(inst.id);
+    setDescDraft(m.description);
+    setTagsDraft(m.tags.join(", "));
+    setNotesDraft(m.notes);
+    setMetaSaved(null);
+  };
+
+  // Sync draft automatically when switching the active instance.
+  useEffect(() => {
+    loadMetaIntoDraft(selected);
+    setGeneratedCode("");
+    setCopyState("idle");
+    setConfirmRestoreId(null);
+    setConfirmDeleteSnapId(null);
+  }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const allTags = useMemo(() => collectAllTags(metaMap), [metaMap]);
 
@@ -86,15 +114,6 @@ export function InstanceLibraryTools({
     return parseShareCode(importInput);
   }, [importInput]);
 
-  const loadMetaIntoDraft = (inst: InstanceView | null) => {
-    if (!inst) return;
-    const m = getInstanceMeta(inst.id);
-    setDescDraft(m.description);
-    setTagsDraft(m.tags.join(", "));
-    setNotesDraft(m.notes);
-    setMetaSaved(null);
-  };
-
   const handleSaveMeta = () => {
     if (!selected) return;
     const tags = tagsDraft
@@ -106,7 +125,7 @@ export function InstanceLibraryTools({
       tags,
       notes: notesDraft,
     });
-    setMetaSaved(`Saved details for “${selected.name}”.`);
+    setMetaSaved(t("ecosystem.library.metaSaved", { name: selected.name }));
   };
 
   const handleCreateSnapshot = () => {
@@ -114,21 +133,29 @@ export function InstanceLibraryTools({
     const m = metaMap[selected.id];
     const snap = createInstanceSnapshot(
       selected,
-      snapLabel.trim() || `Before changes (${new Date().toLocaleDateString()})`,
+      snapLabel.trim() || `${selected.name} (${new Date().toLocaleDateString()})`,
       { tags: m?.tags, description: m?.description },
     );
     setSnapLabel("");
-    setSnapNotice({ tone: "good", text: `Created snapshot “${snap.label}” (${snap.sizeBytes} bytes, hash ${snap.integrityHash.slice(0, 8)}).` });
+    setSnapNotice({
+      tone: "good",
+      text: t("ecosystem.library.snapshotCreated", {
+        label: snap.label,
+        size: snap.sizeBytes,
+        hash: snap.integrityHash.slice(0, 8),
+      }),
+    });
   };
 
   const handleRestoreSnapshot = async (snap: InstanceSnapshot) => {
     const target = instances.find((i) => i.id === snap.instanceId);
+    setConfirmRestoreId(null);
     if (!target) {
-      setSnapNotice({ tone: "bad", text: "The original instance for this snapshot no longer exists." });
+      setSnapNotice({ tone: "bad", text: t("ecosystem.library.snapshotMissingTarget") });
       return;
     }
     if (!verifySnapshotIntegrity(snap)) {
-      setSnapNotice({ tone: "bad", text: "Snapshot integrity check failed — restore cancelled to protect your instance." });
+      setSnapNotice({ tone: "bad", text: t("ecosystem.library.snapshotBadHash") });
       return;
     }
     try {
@@ -153,7 +180,7 @@ export function InstanceLibraryTools({
       data.reloadInstances();
       setSnapNotice({
         tone: "good",
-        text: `Restored configuration from “${snap.label}”. Worlds and mod files were not deleted.`,
+        text: t("ecosystem.library.snapshotRestored", { label: snap.label }),
       });
     } catch (e) {
       setSnapNotice({ tone: "bad", text: errorMessage(e) });
@@ -165,14 +192,14 @@ export function InstanceLibraryTools({
     const m = metaMap[selected.id];
     const code = generateShareCode(selected, { tags: m?.tags, description: m?.description });
     setGeneratedCode(code);
-    setCopyDone(false);
+    setCopyState("idle");
   };
 
   const handleCopyShare = () => {
     if (!generatedCode) return;
     void Promise.resolve(navigator.clipboard?.writeText(generatedCode))
-      .then(() => setCopyDone(true))
-      .catch(() => {});
+      .then(() => setCopyState("ok"))
+      .catch(() => setCopyState("err"));
   };
 
   const handleImportShare = async () => {
@@ -202,7 +229,7 @@ export function InstanceLibraryTools({
       data.reloadInstances();
       data.selection.selectInstance(created);
       setImportInput("");
-      setSnapNotice({ tone: "good", text: `Imported “${created.name}” from verified share code.` });
+      setSnapNotice({ tone: "good", text: t("ecosystem.library.importedNotice", { name: created.name }) });
     } catch (e) {
       setImportError(errorMessage(e));
     } finally {
@@ -211,19 +238,19 @@ export function InstanceLibraryTools({
   };
 
   return (
-    <section className="eco-panel" aria-label="Instance ecosystem tools">
+    <section className="eco-panel" aria-label={t("ecosystem.library.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">LIBRARY WORKSPACE</span>
-          <h2 className="eco-panel-title">Dashboard, Profiles, Snapshots &amp; Share Codes</h2>
+          <span className="section-kicker">{t("ecosystem.library.kicker")}</span>
+          <h2 className="eco-panel-title">{t("ecosystem.library.title")}</h2>
         </div>
-        <div className="seg" role="tablist" aria-label="Library tool views">
+        <div className="seg" role="tablist" aria-label={t("ecosystem.library.title")}>
           {(
             [
-              ["dashboard", "Dashboard"],
-              ["metadata", "Profile & Theme"],
-              ["snapshots", `Snapshots (${snapshots.length})`],
-              ["share", "Share Codes"],
+              ["dashboard", t("ecosystem.library.tabDashboard")],
+              ["metadata", t("ecosystem.library.tabMetadata")],
+              ["snapshots", t("ecosystem.library.tabSnapshots", { count: snapshots.length })],
+              ["share", t("ecosystem.library.tabShare")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -244,7 +271,7 @@ export function InstanceLibraryTools({
       </div>
 
       {snapNotice && (
-        <Banner tone={snapNotice.tone} title={snapNotice.tone === "good" ? "Updated" : "Action stopped"}>
+        <Banner tone={snapNotice.tone} title={snapNotice.tone === "good" ? t("ecosystem.common.done") : t("ecosystem.common.cancel")}>
           {snapNotice.text}
         </Banner>
       )}
@@ -255,18 +282,18 @@ export function InstanceLibraryTools({
             <input
               type="search"
               className="input"
-              placeholder="Filter instances by name, version, tag…"
+              placeholder={t("ecosystem.library.filterPlaceholder")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             {allTags.length > 0 && (
               <select
                 className="input"
-                aria-label="Filter by tag"
+                aria-label={t("ecosystem.library.allTags")}
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
               >
-                <option value="">All tags</option>
+                <option value="">{t("ecosystem.library.allTags")}</option>
                 {allTags.map((tag) => (
                   <option key={tag} value={tag}>
                     #{tag}
@@ -280,24 +307,24 @@ export function InstanceLibraryTools({
               onClick={() => setOnlyFavs((v) => !v)}
               aria-pressed={onlyFavs}
             >
-              {onlyFavs ? "★ Favorites only" : "☆ Favorites"}
+              {onlyFavs ? t("ecosystem.library.favoritesOnly") : t("ecosystem.library.favorites")}
             </button>
           </div>
 
           {filteredInstances.length === 0 ? (
-            <p className="muted small">No instances match your current filter.</p>
+            <p className="muted small">{t("ecosystem.library.noMatches")}</p>
           ) : (
             <div className="eco-table-wrap">
               <table className="eco-table">
                 <thead>
                   <tr>
-                    <th>Instance</th>
-                    <th>Version</th>
-                    <th>Loader</th>
-                    <th>Mods</th>
-                    <th>Playtime</th>
-                    <th>Last played</th>
-                    <th>Actions</th>
+                    <th>{t("ecosystem.library.colInstance")}</th>
+                    <th>{t("ecosystem.library.colVersion")}</th>
+                    <th>{t("ecosystem.library.colLoader")}</th>
+                    <th>{t("ecosystem.library.colMods")}</th>
+                    <th>{t("ecosystem.library.colPlaytime")}</th>
+                    <th>{t("ecosystem.library.colLastPlayed")}</th>
+                    <th>{t("ecosystem.library.colActions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -346,14 +373,14 @@ export function InstanceLibraryTools({
                               className="btn btn-small"
                               onClick={() => data.selection.selectInstance(inst)}
                             >
-                              {isCurrent ? "Selected" : "Select"}
+                              {isCurrent ? t("ecosystem.library.selected") : t("ecosystem.library.select")}
                             </button>
                             <button
                               type="button"
                               className="btn btn-small"
                               onClick={() => onEditInstance(inst.id)}
                             >
-                              Edit
+                              {t("ecosystem.library.edit")}
                             </button>
                           </div>
                         </td>
@@ -370,18 +397,24 @@ export function InstanceLibraryTools({
       {tab === "metadata" && (
         <div className="eco-tab-body">
           {!selected ? (
-            <p className="muted small">Select an instance first to customize its profile, tags, notes, and contextual Home accent.</p>
+            <p className="muted small">{t("ecosystem.library.selectInstanceMeta")}</p>
           ) : (
-            <div className="eco-meta-form">
+            <form
+              className="eco-meta-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSaveMeta();
+              }}
+            >
               <div className="eco-field">
                 <label className="eco-field-label" htmlFor="eco-meta-desc">
-                  Description for “{selected.name}”
+                  {t("ecosystem.library.metaDescLabel", { name: selected.name })}
                 </label>
                 <input
                   id="eco-meta-desc"
                   type="text"
                   className="input"
-                  placeholder="Short summary shown on the Home console"
+                  placeholder={t("ecosystem.library.metaDescPlaceholder")}
                   maxLength={180}
                   value={descDraft}
                   onChange={(e) => setDescDraft(e.target.value)}
@@ -389,33 +422,33 @@ export function InstanceLibraryTools({
               </div>
               <div className="eco-field">
                 <label className="eco-field-label" htmlFor="eco-meta-tags">
-                  Tags (comma separated)
+                  {t("ecosystem.library.metaTagsLabel")}
                 </label>
                 <input
                   id="eco-meta-tags"
                   type="text"
                   className="input"
-                  placeholder="pvp, survival, smp, recording"
+                  placeholder={t("ecosystem.library.metaTagsPlaceholder")}
                   value={tagsDraft}
                   onChange={(e) => setTagsDraft(e.target.value)}
                 />
               </div>
               <div className="eco-field">
                 <label className="eco-field-label" htmlFor="eco-meta-notes">
-                  Notes
+                  {t("ecosystem.library.metaNotesLabel")}
                 </label>
                 <textarea
                   id="eco-meta-notes"
                   className="input eco-textarea"
                   rows={3}
                   maxLength={800}
-                  placeholder="Server IPs, mod notes, shader reminders…"
+                  placeholder={t("ecosystem.library.metaNotesPlaceholder")}
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                 />
               </div>
               <div className="eco-field">
-                <span className="eco-field-label">Contextual Home Accent (this instance only)</span>
+                <span className="eco-field-label">{t("ecosystem.library.metaAccentLabel")}</span>
                 <div className="eco-accent-row">
                   {CONTEXTUAL_ACCENTS.map((accent) => {
                     const active = activeMeta.accentHex === accent.hex;
@@ -438,82 +471,147 @@ export function InstanceLibraryTools({
                   })}
                 </div>
               </div>
-              <div className="row" style={{ gap: 10, alignItems: "center" }}>
-                <button type="button" className="btn btn-primary" onClick={handleSaveMeta}>
-                  Save profile details
+              <div className="row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button type="submit" className="btn btn-primary">
+                  {t("ecosystem.library.saveProfile")}
                 </button>
-                {metaSaved && <span className="muted small">{metaSaved}</span>}
+                {metaSaved && (
+                  <span className="eco-inline-notice" role="status">
+                    {metaSaved}
+                  </span>
+                )}
               </div>
-            </div>
+            </form>
           )}
         </div>
       )}
 
       {tab === "snapshots" && (
         <div className="eco-tab-body">
-          <div className="eco-toolbar">
+          <form
+            className="eco-toolbar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleCreateSnapshot();
+            }}
+          >
             <input
               type="text"
               className="input"
-              placeholder={selected ? `Snapshot label for “${selected.name}”` : "Select an instance to create a snapshot"}
+              placeholder={
+                selected
+                  ? t("ecosystem.library.snapshotPlaceholder", { name: selected.name })
+                  : t("ecosystem.library.snapshotNeedInstance")
+              }
               value={snapLabel}
               disabled={!selected}
               onChange={(e) => setSnapLabel(e.target.value)}
             />
-            <button type="button" className="btn btn-primary" disabled={!selected} onClick={handleCreateSnapshot}>
-              Create snapshot
+            <button type="submit" className="btn btn-primary" disabled={!selected}>
+              {t("ecosystem.library.createSnapshot")}
             </button>
-          </div>
-          <p className="muted small">
-            Snapshots store a checksummed backup of instance settings (Minecraft version, loader, RAM, JVM flags, tags, and mod count metadata). Worlds and mod files are never deleted on restore.
-          </p>
+          </form>
+          <p className="muted small">{t("ecosystem.library.snapshotHelp")}</p>
           {instanceSnapshots.length === 0 ? (
-            <p className="muted small">No snapshots saved yet.</p>
+            <p className="muted small">{t("ecosystem.library.noSnapshots")}</p>
           ) : (
             <ul className="eco-snap-list">
               {instanceSnapshots.map((snap) => {
                 const target = instances.find((i) => i.id === snap.instanceId);
                 const valid = verifySnapshotIntegrity(snap);
                 const diffs = target && diffSnapId === snap.id ? diffSnapshotAgainstInstance(snap, target) : null;
+                const confirmingRestore = confirmRestoreId === snap.id;
+                const confirmingDelete = confirmDeleteSnapId === snap.id;
                 return (
                   <li key={snap.id} className="eco-snap-card">
                     <div className="eco-snap-head">
                       <div>
                         <strong>{snap.label}</strong>
                         <p className="muted small mono">
-                          {snap.payload.minecraft} ({snap.payload.loader}) · {snap.sizeBytes} B · hash {snap.integrityHash.slice(0, 8)} ·{" "}
-                          {valid ? "Integrity OK" : "Checksum mismatch"}
+                          {snap.payload.minecraft} ({snap.payload.loader}) · {snap.sizeBytes} B · {snap.integrityHash.slice(0, 8)} ·{" "}
+                          {valid ? t("ecosystem.library.integrityOk") : t("ecosystem.library.integrityBad")}
                         </p>
                       </div>
-                      <div className="row" style={{ gap: 6 }}>
+                      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                         <button
                           type="button"
                           className="btn btn-small"
                           onClick={() => setDiffSnapId(diffSnapId === snap.id ? null : snap.id)}
                         >
-                          {diffSnapId === snap.id ? "Hide diff" : "Compare"}
+                          {diffSnapId === snap.id ? t("ecosystem.library.hideDiff") : t("ecosystem.library.compare")}
                         </button>
                         <button
                           type="button"
                           className="btn btn-small btn-primary"
                           disabled={!target || !valid}
-                          onClick={() => void handleRestoreSnapshot(snap)}
+                          onClick={() => {
+                            setConfirmRestoreId(snap.id);
+                            setConfirmDeleteSnapId(null);
+                          }}
                         >
-                          Restore config
+                          {t("ecosystem.library.restoreConfig")}
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-small"
-                          onClick={() => deleteInstanceSnapshot(snap.id)}
-                        >
-                          Delete
-                        </button>
+                        {confirmingDelete ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-small btn-primary"
+                              onClick={() => {
+                                deleteInstanceSnapshot(snap.id);
+                                setConfirmDeleteSnapId(null);
+                              }}
+                            >
+                              {t("ecosystem.common.confirmDelete")}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-small"
+                              onClick={() => setConfirmDeleteSnapId(null)}
+                            >
+                              {t("ecosystem.common.cancel")}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            onClick={() => {
+                              setConfirmDeleteSnapId(snap.id);
+                              setConfirmRestoreId(null);
+                            }}
+                          >
+                            {t("ecosystem.common.delete")}
+                          </button>
+                        )}
                       </div>
                     </div>
+                    {confirmingRestore && target && (
+                      <div className="eco-confirm-box" role="alertdialog" aria-label={t("ecosystem.library.restoreConfig")}>
+                        <p className="small" style={{ margin: 0 }}>
+                          {t("ecosystem.library.restoreConfirmText", { label: snap.label, name: target.name })}
+                        </p>
+                        <div className="row" style={{ gap: 8 }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-small"
+                            onClick={() => void handleRestoreSnapshot(snap)}
+                          >
+                            {t("ecosystem.library.confirmRestore")}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-small"
+                            onClick={() => setConfirmRestoreId(null)}
+                          >
+                            {t("ecosystem.common.cancel")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {diffs && (
                       <div className="eco-diff-box">
                         {diffs.length === 0 ? (
-                          <span className="muted small">No differences from current instance configuration.</span>
+                          <span className="muted small">{t("ecosystem.library.noDiff")}</span>
                         ) : (
                           <ul className="eco-diff-list">
                             {diffs.map((d) => (
@@ -536,27 +634,29 @@ export function InstanceLibraryTools({
       {tab === "share" && (
         <div className="eco-tab-body eco-share-grid">
           <div className="eco-share-box">
-            <h3>Export Share Code</h3>
-            <p className="muted small">
-              Share a checksum-verified <code className="mono">MAPLE1:</code> instance preset with friends. Contains configuration metadata only — never credentials, worlds, or scripts.
-            </p>
+            <h3>{t("ecosystem.library.exportTitle")}</h3>
+            <p className="muted small">{t("ecosystem.library.exportHelp")}</p>
             <button type="button" className="btn btn-primary" disabled={!selected} onClick={handleGenerateShare}>
-              {selected ? `Generate for “${selected.name}”` : "Select an instance first"}
+              {selected
+                ? t("ecosystem.library.generateFor", { name: selected.name })
+                : t("ecosystem.library.snapshotNeedInstance")}
             </button>
             {generatedCode && (
               <div className="eco-code-out">
-                <textarea className="input mono" rows={3} readOnly value={generatedCode} aria-label="Generated share code" />
+                <textarea className="input mono" rows={3} readOnly value={generatedCode} aria-label={t("ecosystem.library.exportTitle")} />
                 <button type="button" className="btn btn-small" onClick={handleCopyShare}>
-                  {copyDone ? "Copied!" : "Copy share code"}
+                  {copyState === "ok"
+                    ? t("ecosystem.common.copied")
+                    : copyState === "err"
+                      ? t("ecosystem.common.copyFailed")
+                      : t("ecosystem.library.copyCode")}
                 </button>
               </div>
             )}
           </div>
           <div className="eco-share-box">
-            <h3>Import Share Code</h3>
-            <p className="muted small">
-              Paste a <code className="mono">MAPLE1:</code> code to verify integrity and preview settings before creating an instance.
-            </p>
+            <h3>{t("ecosystem.library.importTitle")}</h3>
+            <p className="muted small">{t("ecosystem.library.importHelp")}</p>
             <textarea
               className="input mono"
               rows={3}
@@ -566,30 +666,32 @@ export function InstanceLibraryTools({
                 setImportInput(e.target.value);
                 setImportError(null);
               }}
-              aria-label="Paste share code"
+              aria-label={t("ecosystem.library.importTitle")}
             />
             {parsedShare && !parsedShare.ok && (
-              <p className="muted small" style={{ color: "#f87171" }}>{parsedShare.error}</p>
+              <p className="eco-error-text small">{parsedShare.error}</p>
             )}
             {parsedShare?.ok && (
               <div className="eco-share-preview">
-                <p className="small">
+                <p className="small" style={{ margin: 0 }}>
                   <strong>{parsedShare.payload.label}</strong> · Minecraft{" "}
                   <span className="mono">{parsedShare.payload.minecraft}</span> ·{" "}
                   {parsedShare.payload.loader} · {parsedShare.payload.memoryMb} MB RAM
                 </p>
-                <p className="muted small mono">Integrity verified ({parsedShare.hash.slice(0, 8)})</p>
+                <p className="muted small mono" style={{ margin: 0 }}>
+                  {t("ecosystem.library.integrityVerified", { hash: parsedShare.hash.slice(0, 8) })}
+                </p>
                 <button
                   type="button"
                   className="btn btn-primary btn-small"
                   disabled={importing}
                   onClick={() => void handleImportShare()}
                 >
-                  {importing ? "Creating instance…" : "Create instance from code"}
+                  {importing ? t("ecosystem.library.creatingInstance") : t("ecosystem.library.createFromCode")}
                 </button>
               </div>
             )}
-            {importError && <p className="muted small" style={{ color: "#f87171" }}>{importError}</p>}
+            {importError && <p className="eco-error-text small">{importError}</p>}
           </div>
         </div>
       )}

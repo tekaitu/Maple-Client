@@ -74,10 +74,10 @@
 .vx-card-main {
   position: relative;
   display: grid;
-  place-items: center;
+  place-items: start center;
   width: 100%;
   aspect-ratio: 16 / 9;
-  padding: 0;
+  padding: 16px 12px 52px;
   border: 0;
   background: none;
   color: #fff;
@@ -106,15 +106,16 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(8, 6, 5, 0.14) 0%, rgba(8, 6, 5, 0.28) 45%, rgba(8, 6, 5, 0.78) 100%);
+  background: linear-gradient(180deg, rgba(8, 6, 5, 0.62) 0%, rgba(8, 6, 5, 0.44) 48%, rgba(8, 6, 5, 0.88) 100%);
 }
 .vx-card-title {
   position: relative;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
   font-weight: 750;
-  letter-spacing: -0.035em;
-  text-shadow: 0 8px 30px rgba(0, 0, 0, 0.75);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 6px 24px rgba(0, 0, 0, 0.9);
 }
 .vx-card-installed {
   position: absolute;

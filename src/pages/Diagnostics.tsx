@@ -279,6 +279,7 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
   return (
     <div className="page">
       <header className="page-head">
+        <span className="section-kicker">SYSTEM</span>
         <h1>{t("diagnostics.title")}</h1>
         <p className="muted">
           {insideTauri() ? t("diagnostics.runtimeLive") : t("diagnostics.runtimePreview")}

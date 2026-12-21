@@ -23,12 +23,6 @@ button {
   cursor: pointer;
 }
 
-:root *,
-:root *::before,
-:root *::after {
-  corner-shape: round;
-}
-
 /* ---------------------------------------------------------------- outer shell (full-bleed widget) */
 .app-shell {
   position: fixed;
@@ -164,9 +158,9 @@ button {
 .brand-copy span {
   margin-top: 4px;
   color: var(--faint);
-  font-size: 7px;
+  font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.22em;
 }
 
 .collapse-button {
@@ -203,9 +197,9 @@ button {
 .nav-caption {
   margin: 0 13px 10px;
   color: var(--faint);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
 }
 
 .nav-caption--second {
@@ -272,13 +266,13 @@ button {
   border-radius: 6px;
   color: var(--maple);
   background: rgba(229, 84, 22, 0.12);
-  font-size: 9px;
+  font-size: 10px;
   font-style: normal;
 }
 
 .nav-item.is-active em {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.18);
+  color: var(--on-accent);
+  background: rgba(23, 17, 13, 0.16);
 }
 
 .sidebar-bottom {
@@ -355,7 +349,7 @@ button {
 }
 
 .sidebar-maple-btn:hover .maple-plus-leaf {
-  transform: scale(1.24) rotate(-3deg);
+  transform: scale(1.06);
 }
 
 .sidebar-maple-btn:active {
@@ -400,7 +394,7 @@ button {
 }
 
 .client-version strong {
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -408,7 +402,7 @@ button {
 .client-version small {
   margin-top: 2px;
   color: var(--faint);
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .status-dot {
@@ -515,9 +509,9 @@ button {
 
 .page-title span {
   color: var(--faint);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
 }
 
 .page-title strong {
@@ -676,7 +670,7 @@ button {
 .account-button .account-copy small {
   margin-top: 2px;
   color: var(--faint);
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 600;
 }
 
@@ -863,9 +857,9 @@ button {
   align-items: center;
   gap: 8px;
   color: var(--accent-soft-text);
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.19em;
+  letter-spacing: 0.16em;
 }
 
 .console-copy .eyebrow span {
@@ -876,8 +870,8 @@ button {
 
 .console-copy h1 {
   margin: 12px 0 8px;
-  font: 600 clamp(34px, 3.8vw, 50px)/1.04 var(--font-display);
-  letter-spacing: -0.04em;
+  font: 600 clamp(34px, 3.8vw, 50px)/1.06 var(--font-display);
+  letter-spacing: -0.025em;
   color: #fff;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
 }
@@ -991,11 +985,11 @@ button {
 }
 
 .lp-go-kicker {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--on-accent) 76%, transparent);
+  color: color-mix(in srgb, var(--on-accent) 78%, transparent);
 }
 
 .lp-go-title {
@@ -1102,9 +1096,9 @@ button {
   display: block;
   margin: 0 0 6px 2px;
   color: var(--faint);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
 }
 
 .launch-console .select-label {
@@ -1315,14 +1309,21 @@ button {
   flex-wrap: wrap;
   gap: 20px;
   color: rgba(255, 255, 255, 0.78);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .console-meta span {
-  display: flex;
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 5px;
+  line-height: 1.4;
+}
+
+.console-meta svg,
+.console-meta i {
+  flex: none;
 }
 
 .console-meta i {
@@ -1345,9 +1346,9 @@ button {
 .section-kicker {
   display: block;
   color: var(--faint);
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -1424,9 +1425,9 @@ button {
 .java-pill {
   padding: 5px 9px;
   border-radius: 7px;
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -1637,7 +1638,7 @@ button {
   margin-top: 7px;
   display: block;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .instances-panel {
@@ -1736,7 +1737,7 @@ button {
 .instance-row small {
   margin-top: 3px;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .instance-row em {
@@ -1744,10 +1745,10 @@ button {
   border-radius: 6px;
   color: var(--green);
   background: rgba(102, 138, 107, 0.13);
-  font-size: 8.5px;
+  font-size: 10px;
   font-style: normal;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 
 .instance-icon {
@@ -1840,7 +1841,7 @@ button {
   display: flex;
   justify-content: space-between;
   color: var(--faint);
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .download-copy small b {
@@ -2431,7 +2432,7 @@ button {
 :root #root .seg > button.seg-on,
 :root #root .create-instance .seg > button.seg-on {
   background: var(--maple);
-  color: #fff;
+  color: var(--on-accent);
   border: 0;
   box-shadow: none;
 }
@@ -2705,7 +2706,7 @@ button {
 :root .vp-panel .ui-btn-primary,
 :root .vp-panel .btn-primary {
   background: var(--maple);
-  color: #fff;
+  color: var(--on-accent);
   border: 1px solid transparent;
   border-radius: 11px;
   font-weight: 700;
@@ -2715,17 +2716,17 @@ button {
 
 :root #root .btn.btn-signin .signin-text strong,
 :root .acct-layer .btn.btn-signin .signin-text strong {
-  color: #fff;
+  color: var(--on-accent);
 }
 
 :root #root .btn.btn-signin .signin-text small,
 :root .acct-layer .btn.btn-signin .signin-text small {
-  color: rgba(255, 255, 255, 0.86);
+  color: color-mix(in srgb, var(--on-accent) 78%, transparent);
 }
 
 :root #root .btn.btn-signin .signin-icons,
 :root .acct-layer .btn.btn-signin .signin-icons {
-  border-right: 1px solid rgba(255, 255, 255, 0.24);
+  border-right: 1px solid rgba(23, 17, 13, 0.22);
 }
 
 :root #root .ui-btn-primary:hover:not(:disabled),
@@ -2742,8 +2743,8 @@ button {
 :root[data-theme="light"] .acct-layer .btn.btn-signin:hover:not(:disabled),
 :root .vp-panel .ui-btn-primary:hover:not(:disabled),
 :root .vp-panel .btn-primary:hover:not(:disabled) {
-  background: var(--maple-dark);
-  color: #fff;
+  background: var(--accent-bright);
+  color: var(--on-accent);
   border-color: transparent;
   box-shadow: none;
   filter: none;
@@ -3051,7 +3052,7 @@ button {
 
 :root #root .mod-results .mod-card .btn-primary:not(:disabled) {
   background: var(--maple);
-  color: #fff;
+  color: var(--on-accent);
   border-color: transparent;
 }
 
@@ -3857,7 +3858,7 @@ button {
 :root #root .skin-viewer-btn.is-on,
 :root #root .skin-viewer-pose-btn.is-on {
   background: var(--maple);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 :root #root .skin-viewer-hint {
@@ -5174,12 +5175,15 @@ button {
 }
 
 .cmdk-list {
-  max-height: min(360px, 52vh);
+  max-height: min(378px, 52vh);
   overflow-y: auto;
-  padding: 6px;
+  scroll-padding-block: 8px;
+  padding: 6px 6px 14px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
 }
 
 .cmdk-item {
@@ -5685,7 +5689,7 @@ button {
 .eco-table th,
 .eco-table td {
   padding: 10px 12px;
-  text-align: left;
+  text-align: start;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -5841,13 +5845,13 @@ button {
 .eco-diff-box {
   padding: 8px 10px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.22);
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 
 .eco-diff-list {
   margin: 0;
-  padding-left: 16px;
+  padding-inline-start: 16px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -5889,7 +5893,7 @@ button {
 .eco-preset-btn {
   flex: 1 1 auto;
   min-width: 0;
-  text-align: left;
+  text-align: start;
   border: 0;
   background: transparent;
   color: inherit;
@@ -5951,17 +5955,17 @@ button {
 .eco-modal {
   max-width: 680px;
   width: min(680px, calc(100vw - 24px));
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - 36px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .eco-modal-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .eco-layout-row {
@@ -5969,8 +5973,8 @@ button {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 8px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface-soft, rgba(255, 255, 255, 0.02));
@@ -6001,8 +6005,8 @@ button {
 }
 
 .eco-season-btn {
-  text-align: left;
-  padding: 10px 12px;
+  text-align: start;
+  padding: 9px 11px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface-soft, rgba(255, 255, 255, 0.02));
@@ -6013,9 +6017,46 @@ button {
   cursor: pointer;
 }
 
+.eco-season-btn--full {
+  grid-column: 1 / -1;
+}
+
 .eco-season-btn.is-selected {
   border-color: var(--maple);
   background: color-mix(in srgb, var(--maple) 12%, transparent);
+}
+
+.eco-inline-notice {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--maple) 45%, var(--line));
+  background: color-mix(in srgb, var(--maple) 10%, transparent);
+}
+
+.eco-good-text {
+  margin: 0;
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.theme-dark .eco-good-text,
+:root[data-theme="dark"] .eco-good-text {
+  color: #4ade80;
+}
+
+.eco-error-text {
+  margin: 0;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.theme-dark .eco-error-text,
+:root[data-theme="dark"] .eco-error-text {
+  color: #f87171;
 }
 
 .eco-saved-layout-row {
@@ -6075,9 +6116,27 @@ button {
 }
 
 .eco-cat-btn.is-active {
-  color: #fff;
+  color: var(--ink);
   border-color: var(--maple);
-  background: color-mix(in srgb, var(--maple) 22%, transparent);
+  background: color-mix(in srgb, var(--maple) 18%, transparent);
+}
+
+.theme-dark .eco-cat-btn.is-active,
+:root[data-theme="dark"] .eco-cat-btn.is-active {
+  color: #fff;
+  background: color-mix(in srgb, var(--maple) 24%, transparent);
+}
+
+.bell-empty-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.bell-empty-wrap .bell-empty {
+  padding-bottom: 0;
 }
 
 .eco-cat-tag {
@@ -6086,6 +6145,24 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
+}
+
+.eco-status-tag.is-done {
+  color: #16a34a;
+}
+
+.theme-dark .eco-status-tag.is-done,
+:root[data-theme="dark"] .eco-status-tag.is-done {
+  color: #4ade80;
+}
+
+.eco-status-tag.is-failed {
+  color: #dc2626;
+}
+
+.theme-dark .eco-status-tag.is-failed,
+:root[data-theme="dark"] .eco-status-tag.is-failed {
+  color: #f87171;
 }
 
 .eco-notif-prefs {
@@ -6112,7 +6189,7 @@ button {
 
 .eco-step-list {
   margin: 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -6122,6 +6199,13 @@ button {
   margin: 0;
   padding-top: 8px;
   border-top: 1px solid var(--line);
+}
+
+:root[data-reduce-motion="true"] .seasonal-overlay,
+:root[data-reduce-motion="true"] .eco-modal,
+:root[data-reduce-motion="true"] .eco-panel * {
+  transition: none !important;
+  animation: none !important;
 }
 
 @media (max-width: 900px) {
@@ -6134,11 +6218,30 @@ button {
   .eco-insight-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .eco-season-btn--full {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .console-links {
+    column-gap: 14px;
+    row-gap: 6px;
+  }
+  .console-links .dot-sep {
+    display: none;
+  }
 }
 
 @media (max-width: 520px) {
   .eco-insight-stats {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .eco-panel {
+    padding: 14px;
+  }
+  .bell-panel {
+    width: min(360px, calc(100vw - 20px));
   }
 }
 

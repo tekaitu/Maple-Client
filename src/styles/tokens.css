@@ -78,8 +78,8 @@
   --scrim: rgba(11, 13, 12, 0.72);
 
   /* Typography */
-  --font: "Manrope", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
-  --font-display: "Space Grotesk", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font: "Manrope", "Noto Sans Arabic", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Noto Sans Arabic", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Canonical Motion */

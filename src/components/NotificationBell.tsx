@@ -47,6 +47,18 @@ export function NotificationBell({
   const counts = useMemo(() => countByImportance(items), [items]);
   const unread = counts.unreadImportant + counts.unreadRoutine;
 
+  const categoryLabel = (cat: NotificationCategory): string => {
+    switch (cat) {
+      case "friends": return t("ecosystem.notifications.catFriends");
+      case "messages": return t("ecosystem.notifications.catMessages");
+      case "downloads": return t("ecosystem.notifications.catDownloads");
+      case "updates": return t("ecosystem.notifications.catUpdates");
+      case "cosmetics": return t("ecosystem.notifications.catCosmetics");
+      case "announcements": return t("ecosystem.notifications.catAnnouncements");
+      case "system": return t("ecosystem.notifications.catSystem");
+    }
+  };
+
   const filteredItems = useMemo(() => {
     return items.filter((i) => {
       if (filter === "important" && i.importance !== "important") return false;
@@ -155,7 +167,7 @@ export function NotificationBell({
               </strong>
               <div className="bell-head-actions">
                 <button type="button" className="link-inline" onClick={() => setPrefsOpen((v) => !v)}>
-                  {prefsOpen ? "Done" : "Prefs"}
+                  {prefsOpen ? t("ecosystem.common.done") : t("ecosystem.notifications.prefs")}
                 </button>
                 {unread > 0 && (
                   <button type="button" className="link-inline" onClick={markAllRead}>
@@ -171,11 +183,11 @@ export function NotificationBell({
             </div>
 
             {prefsOpen ? (
-              <div className="eco-notif-prefs" aria-label="Notification category preferences">
-                <p className="muted small">Choose which notification categories show up in Maple. Critical errors always show.</p>
+              <div className="eco-notif-prefs" aria-label={t("ecosystem.notifications.prefs")}>
+                <p className="muted small" style={{ margin: 0 }}>{t("ecosystem.notifications.prefsHelp")}</p>
                 {ALL_CATEGORIES.map((cat) => (
                   <label key={cat} className="eco-pref-toggle">
-                    <span>{NOTIFICATION_CATEGORY_LABELS[cat]}</span>
+                    <span>{categoryLabel(cat)}</span>
                     <input
                       type="checkbox"
                       checked={prefs[cat] !== false}
@@ -219,13 +231,13 @@ export function NotificationBell({
                   </button>
                 </div>
 
-                <div className="eco-cat-bar" role="group" aria-label="Filter notifications by category">
+                <div className="eco-cat-bar" role="group" aria-label={t("notifications.title")}>
                   <button
                     type="button"
                     className={`eco-cat-btn ${categoryFilter === "all" ? "is-active" : ""}`.trim()}
                     onClick={() => setCategoryFilter("all")}
                   >
-                    All
+                    {t("ecosystem.common.all")}
                   </button>
                   {ALL_CATEGORIES.map((cat) => (
                     <button
@@ -234,19 +246,30 @@ export function NotificationBell({
                       className={`eco-cat-btn ${categoryFilter === cat ? "is-active" : ""}`.trim()}
                       onClick={() => setCategoryFilter(cat)}
                     >
-                      {NOTIFICATION_CATEGORY_LABELS[cat]}
+                      {categoryLabel(cat)}
                     </button>
                   ))}
                 </div>
 
                 {filteredItems.length === 0 ? (
-                  <p className="bell-empty">
-                    {filter === "important"
-                      ? t("notifications.emptyImportant")
-                      : filter === "routine"
-                        ? t("notifications.emptyRoutine")
-                        : t("notifications.emptyAll")}
-                  </p>
+                  <div className="bell-empty-wrap">
+                    <p className="bell-empty">
+                      {filter === "important"
+                        ? t("notifications.emptyImportant")
+                        : filter === "routine"
+                          ? t("notifications.emptyRoutine")
+                          : t("notifications.emptyAll")}
+                    </p>
+                    {categoryFilter !== "all" && (
+                      <button
+                        type="button"
+                        className="link-inline"
+                        onClick={() => setCategoryFilter("all")}
+                      >
+                        {t("ecosystem.notifications.clearCategoryFilter")}
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <ul className="bell-list">
                     {filteredItems.map((n) => (
@@ -261,7 +284,7 @@ export function NotificationBell({
                                   ? t("notifications.importantBadge")
                                   : t("notifications.routineBadge")}
                               </span>
-                              <span className="eco-cat-tag">{NOTIFICATION_CATEGORY_LABELS[n.category]}</span>
+                              <span className="eco-cat-tag">{categoryLabel(n.category)}</span>
                             </div>
                             {n.body && <p className="bell-body">{n.body}</p>}
                             <p className="bell-time">{formatAgo(n.at)}</p>

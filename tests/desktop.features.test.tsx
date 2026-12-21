@@ -199,7 +199,7 @@ describe("Desktop app functionality", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
 
     const dialog = await screen.findByRole("dialog", { name: "Quick jump" });
-    const input = within(dialog).getByLabelText("Search pages, instances, and settings");
+    const input = within(dialog).getByLabelText("Search instances, presets, servers, snapshots, settings, actions…");
     fireEvent.change(input, { target: { value: "Diagnostics" } });
 
     expect(within(dialog).getByRole("option", { name: /Diagnostics/ })).toBeTruthy();
@@ -389,10 +389,11 @@ describe("Desktop app functionality", () => {
     render(<App />);
     await settled();
 
-    // About is reached from Settings > Info now that the bottom footer bar is removed.
-    goTo("Settings");
-    fireEvent.click(await screen.findByRole("tab", { name: "Info" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open About" }));
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "Quick jump" });
+    const paletteInput = within(dialog).getByLabelText("Search instances, presets, servers, snapshots, settings, actions…");
+    fireEvent.change(paletteInput, { target: { value: "About" } });
+    fireEvent.keyDown(window, { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: "Open Diagnostics" }));
 
     const downloadBtn = await screen.findByRole("button", { name: "Download .txt" });

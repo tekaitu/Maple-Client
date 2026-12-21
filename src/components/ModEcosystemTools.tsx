@@ -8,6 +8,7 @@ import {
   usePackProfiles,
 } from "../core/diagnosticsTools";
 import { formatFileSize } from "../core/mods";
+import { useTranslation } from "../i18n";
 import { Badge } from "./ui";
 
 type ModToolTab = "compat" | "packs" | "updates" | "storage";
@@ -23,6 +24,7 @@ export function ModEcosystemTools({
   updates: Record<string, ModVersion>;
   javaMajor: number | null;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<ModToolTab>("compat");
   const packProfiles = usePackProfiles();
 
@@ -30,6 +32,7 @@ export function ModEcosystemTools({
   const [profileName, setProfileName] = useState("");
   const [resourceInput, setResourceInput] = useState("");
   const [shaderInput, setShaderInput] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const compatIssues = useMemo(
     () => inspectInstalledModsCompatibility(instance, installed, javaMajor),
@@ -73,19 +76,19 @@ export function ModEcosystemTools({
   };
 
   return (
-    <section className="eco-panel" aria-label="Mod compatibility and planning tools">
+    <section className="eco-panel" aria-label={t("ecosystem.mods.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">MOD ECOSYSTEM</span>
-          <h2 className="eco-panel-title">Compatibility, Pack Profiles, Update Planner &amp; Storage</h2>
+          <span className="section-kicker">{t("ecosystem.mods.kicker")}</span>
+          <h2 className="eco-panel-title">{t("ecosystem.mods.title")}</h2>
         </div>
-        <div className="seg" role="tablist" aria-label="Mod ecosystem tools">
+        <div className="seg" role="tablist" aria-label={t("ecosystem.mods.title")}>
           {(
             [
-              ["compat", `Compatibility (${compatIssues.length})`],
-              ["packs", `Pack Profiles (${instanceProfiles.length})`],
-              ["updates", `Update Plan (${updatePlan.length})`],
-              ["storage", "Storage"],
+              ["compat", t("ecosystem.mods.tabCompat", { count: compatIssues.length })],
+              ["packs", t("ecosystem.mods.tabPacks", { count: instanceProfiles.length })],
+              ["updates", t("ecosystem.mods.tabUpdates", { count: updatePlan.length })],
+              ["storage", t("ecosystem.mods.tabStorage")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -105,10 +108,10 @@ export function ModEcosystemTools({
       {tab === "compat" && (
         <div className="eco-tab-body">
           {!instance ? (
-            <p className="muted small">Select an instance to inspect Java, loader, duplicate mod, and Fabric API compatibility.</p>
+            <p className="muted small">{t("ecosystem.mods.compatEmpty")}</p>
           ) : compatIssues.length === 0 ? (
-            <p className="small" style={{ color: "#4ade80" }}>
-              No metadata conflicts detected for “{instance.name}” ({installed.length} installed mods checked).
+            <p className="eco-good-text small">
+              {t("ecosystem.mods.compatClean", { name: instance.name, count: installed.length })}
             </p>
           ) : (
             <ul className="eco-issue-list">
@@ -130,59 +133,80 @@ export function ModEcosystemTools({
 
       {tab === "packs" && (
         <div className="eco-tab-body">
-          <div className="eco-toolbar">
+          <form
+            className="eco-toolbar"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSavePackProfile();
+            }}
+          >
             <input
               type="text"
               className="input"
-              placeholder="Profile name (e.g. Vibrant Shaders)"
+              placeholder={t("ecosystem.mods.packNamePlaceholder")}
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
             />
             <input
               type="text"
               className="input"
-              placeholder="Resource packs (comma separated)"
+              placeholder={t("ecosystem.mods.packResourcesPlaceholder")}
               value={resourceInput}
               onChange={(e) => setResourceInput(e.target.value)}
             />
             <input
               type="text"
               className="input"
-              placeholder="Shader pack (optional)"
+              placeholder={t("ecosystem.mods.packShaderPlaceholder")}
               value={shaderInput}
               onChange={(e) => setShaderInput(e.target.value)}
             />
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!instance || !profileName.trim()}
-              onClick={handleSavePackProfile}
-            >
-              Save profile
+            <button type="submit" className="btn btn-primary" disabled={!instance || !profileName.trim()}>
+              {t("ecosystem.mods.saveProfile")}
             </button>
-          </div>
+          </form>
           {instanceProfiles.length === 0 ? (
-            <p className="muted small">
-              Save named combinations of resource packs and shaders for quick switching per instance.
-            </p>
+            <p className="muted small">{t("ecosystem.mods.packsEmpty")}</p>
           ) : (
             <ul className="eco-snap-list">
-              {instanceProfiles.map((p) => (
-                <li key={p.id} className="eco-snap-card">
-                  <div className="eco-snap-head">
-                    <div>
-                      <strong>{p.name}</strong>
-                      <p className="muted small">
-                        Resource packs: {p.resourcePacks.length > 0 ? p.resourcePacks.join(", ") : "Default"} · Shader:{" "}
-                        {p.shaderPack ?? "None"}
-                      </p>
+              {instanceProfiles.map((p) => {
+                const confirming = confirmDeleteId === p.id;
+                return (
+                  <li key={p.id} className="eco-snap-card">
+                    <div className="eco-snap-head">
+                      <div>
+                        <strong>{p.name}</strong>
+                        <p className="muted small">
+                          {t("ecosystem.mods.resourcePacksLabel")}:{" "}
+                          {p.resourcePacks.length > 0 ? p.resourcePacks.join(", ") : t("ecosystem.mods.defaultLabel")} ·{" "}
+                          {t("ecosystem.mods.shaderLabel")}: {p.shaderPack ?? t("ecosystem.common.none")}
+                        </p>
+                      </div>
+                      {confirming ? (
+                        <div className="row" style={{ gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-small btn-primary"
+                            onClick={() => {
+                              deletePackProfile(p.id);
+                              setConfirmDeleteId(null);
+                            }}
+                          >
+                            {t("ecosystem.common.confirmDelete")}
+                          </button>
+                          <button type="button" className="btn btn-small" onClick={() => setConfirmDeleteId(null)}>
+                            {t("ecosystem.common.cancel")}
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" className="btn btn-small" onClick={() => setConfirmDeleteId(p.id)}>
+                          {t("ecosystem.common.delete")}
+                        </button>
+                      )}
                     </div>
-                    <button type="button" className="btn btn-small" onClick={() => deletePackProfile(p.id)}>
-                      Delete
-                    </button>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -191,9 +215,7 @@ export function ModEcosystemTools({
       {tab === "updates" && (
         <div className="eco-tab-body">
           {updatePlan.length === 0 ? (
-            <p className="muted small">
-              Run &ldquo;Check for updates&rdquo; above to build a review-first update plan for mods, Java runtime, and launcher components.
-            </p>
+            <p className="muted small">{t("ecosystem.mods.updatesEmpty")}</p>
           ) : (
             <ul className="eco-issue-list">
               {updatePlan.map((item) => (
@@ -205,7 +227,7 @@ export function ModEcosystemTools({
                     </p>
                   </div>
                   <Badge tone={item.risk === "medium" ? "warn" : "good"}>
-                    {item.risk} risk
+                    {item.risk === "medium" ? t("ecosystem.mods.riskMedium") : t("ecosystem.mods.riskLow")}
                   </Badge>
                 </li>
               ))}
@@ -218,21 +240,19 @@ export function ModEcosystemTools({
         <div className="eco-tab-body">
           <div className="eco-insight-stats">
             <div>
-              <span className="muted small">Installed mods size</span>
-              <strong className="mono">{totalModBytes > 0 ? formatFileSize(totalModBytes) : "Not reported"}</strong>
+              <span className="muted small">{t("ecosystem.mods.storageModsSize")}</span>
+              <strong className="mono">{totalModBytes > 0 ? formatFileSize(totalModBytes) : t("ecosystem.mods.notReported")}</strong>
             </div>
             <div>
-              <span className="muted small">Total mod files</span>
+              <span className="muted small">{t("ecosystem.mods.storageTotalFiles")}</span>
               <strong className="mono">{installed.length}</strong>
             </div>
             <div>
-              <span className="muted small">Disabled mods</span>
+              <span className="muted small">{t("ecosystem.mods.storageDisabled")}</span>
               <strong className="mono">{disabledCount}</strong>
             </div>
           </div>
-          <p className="muted small">
-            Maple never deletes worlds, saves, or active mods automatically. Full per-folder disk scanning for Minecraft assets, caches, and logs requires the desktop Tauri filesystem command.
-          </p>
+          <p className="muted small">{t("ecosystem.mods.storageNote")}</p>
         </div>
       )}
     </section>

@@ -51,6 +51,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const playPresets = usePlayPresets();
   const snapshots = useInstanceSnapshots();
@@ -71,7 +72,7 @@ export function CommandPalette({
     const pages: PaletteItem[] = [
       {
         id: "page-home",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("nav.home"),
         subtitle: t("home.heroSubtitle"),
         keywords: "home launch play presets insights",
@@ -190,9 +191,9 @@ export function CommandPalette({
       const resolved = resolvePresetForInstance(preset, instances);
       return {
         id: `preset-${preset.id}`,
-        group: "Presets",
+        group: t("ecosystem.palette.groupPresets"),
         title: preset.name,
-        subtitle: `${PRESET_CATEGORY_LABEL[preset.category]} · ${resolved.instance ? resolved.instance.name : "Missing instance"} · ${resolved.summary}`,
+        subtitle: `${PRESET_CATEGORY_LABEL[preset.category]} · ${resolved.instance ? resolved.instance.name : t("ecosystem.common.none")} · ${resolved.summary}`,
         keywords: `preset launch play ${preset.category}`,
         icon: <PlayArrowIcon />,
         run: () => {
@@ -207,7 +208,7 @@ export function CommandPalette({
 
     const serverItems: PaletteItem[] = visibleServers().map((sv) => ({
       id: `sv-${sv.address}`,
-      group: "Servers",
+      group: t("ecosystem.palette.groupServers"),
       title: sv.name,
       subtitle: sv.address,
       keywords: `server multiplayer join ${sv.address}`,
@@ -217,7 +218,7 @@ export function CommandPalette({
 
     const snapshotItems: PaletteItem[] = snapshots.slice(0, 8).map((snap) => ({
       id: `snap-${snap.id}`,
-      group: "Snapshots",
+      group: t("ecosystem.palette.groupSnapshots"),
       title: snap.label,
       subtitle: `${snap.payload.minecraft} (${snap.payload.loader}) · hash ${snap.integrityHash.slice(0, 8)}`,
       keywords: `snapshot backup restore ${snap.payload.minecraft}`,
@@ -252,7 +253,7 @@ export function CommandPalette({
     const actions: PaletteItem[] = [
       {
         id: "action-rescan-java",
-        group: "Quick Actions",
+        group: t("ecosystem.palette.groupActions"),
         title: t("settings.general.rescanJava"),
         subtitle: t("diagnostics.subtitle"),
         keywords: "java scan detect refresh",
@@ -264,34 +265,34 @@ export function CommandPalette({
       },
       {
         id: "action-crash-analyzer",
-        group: "Quick Actions",
-        title: "Open Crash Report Analyzer",
-        subtitle: "Paste or inspect logs for plain-English fixes",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.crashAnalyzerAction"),
+        subtitle: t("ecosystem.palette.crashAnalyzerDesc"),
         keywords: "crash analyzer log error repair diagnose",
         icon: <DiagnosticsIcon />,
         run: () => onNavigate("diagnostics"),
       },
       {
         id: "action-switch-account",
-        group: "Quick Actions",
-        title: "Switch Account",
-        subtitle: "Manage signed-in Microsoft accounts or offline play",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.switchAccountAction"),
+        subtitle: t("ecosystem.palette.switchAccountDesc"),
         keywords: "account switch login sign out",
         icon: <UserIcon />,
         run: () => onNavigate("accounts"),
       },
       {
         id: "action-open-cosmetics",
-        group: "Quick Actions",
-        title: "Open Skin Studio & Loadouts",
-        subtitle: "Preview skins, favorites, capes, and owned cosmetics",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.openCosmeticsAction"),
+        subtitle: t("ecosystem.palette.openCosmeticsDesc"),
         keywords: "skin cosmetic cape loadout studio",
         icon: <ShirtIcon />,
         run: () => onNavigate("skins"),
       },
       {
         id: "action-check-updates",
-        group: "Quick Actions",
+        group: t("ecosystem.palette.groupActions"),
         title: t("settings.tabs.updates"),
         subtitle: t("settings.title"),
         keywords: "update check release",
@@ -326,6 +327,12 @@ export function CommandPalette({
   useEffect(() => {
     setActiveIndex((idx) => (filtered.length === 0 ? 0 : Math.min(idx, filtered.length - 1)));
   }, [filtered.length]);
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const activeEl = listRef.current.querySelector<HTMLElement>(".cmdk-item.is-active");
+    activeEl?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, filtered.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -366,8 +373,8 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
-            aria-label={t("dialogs.commandPalettePlaceholder")}
-            placeholder="Search instances, presets, servers, snapshots, settings, actions…"
+            aria-label={t("ecosystem.palette.placeholder")}
+            placeholder={t("ecosystem.palette.placeholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -390,7 +397,7 @@ export function CommandPalette({
           <kbd className="cmdk-kbd">Esc</kbd>
         </div>
 
-        <div className="cmdk-list" role="listbox" aria-label={t("dialogs.commandPaletteTitle")}>
+        <div ref={listRef} className="cmdk-list" role="listbox" aria-label={t("dialogs.commandPaletteTitle")}>
           {filtered.length === 0 ? (
             <div className="cmdk-empty">
               <p className="muted small">{t("dialogs.commandPaletteEmpty")}</p>
@@ -427,15 +434,19 @@ export function CommandPalette({
 
         <footer className="cmdk-foot">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> navigate
+            <kbd>↑</kbd> <kbd>↓</kbd> {t("ecosystem.palette.navHint")}
           </span>
           <span>
-            <kbd>Enter</kbd> open
+            <kbd>Enter</kbd> {t("ecosystem.palette.openHint")}
           </span>
           <span>
-            <kbd>Ctrl</kbd>+<kbd>K</kbd> toggle
+            <kbd>Ctrl</kbd>+<kbd>K</kbd> {t("ecosystem.palette.toggleHint")}
           </span>
-          <span>{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
+          <span>
+            {filtered.length === 1
+              ? t("ecosystem.palette.resultsOne")
+              : t("ecosystem.palette.resultsMany", { count: filtered.length })}
+          </span>
         </footer>
       </div>
     </div>,
