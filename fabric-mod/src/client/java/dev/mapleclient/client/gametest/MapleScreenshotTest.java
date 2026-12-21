@@ -219,6 +219,34 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
             check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
             check("Custom Crosshair native-sprite hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$nativeCrosshair"));
+            check("HUD overlay hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$renderHud"));
+            check("Lifecycle hooks are merged into Minecraft", hasHook("net.minecraft.client.Minecraft", "maple$onTick") && hasHook("net.minecraft.client.Minecraft", "maple$onStop") && hasHook("net.minecraft.client.Minecraft", "maple$replaceTitleScreen"));
+            check("Pause screen hooks are merged into PauseScreen", hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseInit") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseBeforeRender") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseAfterRender"));
+            check("Options key mapping hook is merged into Options", hasHook("net.minecraft.client.Options", "maple$appendKeyMappings"));
+            check("Client brand hook is merged into ClientBrandRetriever", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
+            check("AbstractSelectionListAccessor is mixed into AbstractSelectionList", dev.mapleclient.client.mixin.AbstractSelectionListAccessor.class.isAssignableFrom(net.minecraft.client.gui.components.AbstractSelectionList.class));
+            check("RuntimeEnvironment identifies Fabric and MC version", dev.mapleclient.core.runtime.RuntimeEnvironment.isFabric() && !"?".equals(dev.mapleclient.core.runtime.RuntimeEnvironment.minecraftVersion()));
+            check("ClientBrandRetriever includes ,fabric suffix", net.minecraft.client.ClientBrandRetriever.getClientModName().endsWith(",fabric"));
+            check("Maple tick hook has executed", dev.mapleclient.core.runtime.HookRegistry.hasRun(dev.mapleclient.core.runtime.HookId.TICK));
+            java.util.Set<String> seenKeys = new java.util.HashSet<>();
+            int duplicateKeys = 0;
+            for (var km : mc.options.keyMappings) {
+                if (km != null && !seenKeys.add(km.getName())) duplicateKeys++;
+            }
+            check("Options.keyMappings contains Maple open_gui, zoom, and toggle.fps with zero duplicates",
+                duplicateKeys == 0 && seenKeys.contains("key.maple.open_gui") && seenKeys.contains("key.maple.zoom") && seenKeys.contains("key.maple.toggle.fps"));
+            Screen prevScreen = mc.screen;
+            try {
+                var pause = new net.minecraft.client.gui.screens.PauseScreen(true);
+                mc.setScreen(pause);
+                boolean hasMaplePauseBtn = pause.children().stream().anyMatch(c ->
+                    c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().contains("Maple"));
+                check("PauseScreenMixin attaches the Maple button onto PauseScreen", hasMaplePauseBtn);
+                mc.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(pause, mc.options));
+                check("KeyBindsScreen opens cleanly with Maple custom key categories", mc.screen instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen);
+            } finally {
+                mc.setScreen(prevScreen);
+            }
             check("Custom Crosshair starts on the game's own (Native) shape", dev.mapleclient.core.pvp.CrosshairMod.isNative(cfg));
             check("the game has a hitbox display Maple can drive", dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc) != null);
             check("hitboxes start hidden", Boolean.FALSE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc)));

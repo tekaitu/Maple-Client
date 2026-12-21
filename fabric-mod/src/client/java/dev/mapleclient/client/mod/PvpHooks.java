@@ -13,9 +13,10 @@ import dev.mapleclient.core.pvp.LowFireMod;
 import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import dev.mapleclient.client.runtime.MapleClientBootstrap;
+import dev.mapleclient.client.runtime.MapleKeyRegistry;
+import dev.mapleclient.core.runtime.HookId;
+import dev.mapleclient.core.runtime.HookRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -65,9 +66,9 @@ public final class PvpHooks {
 
     /** Registers the zoom key and the tick that applies option-based modules. Call once at client start, after the modules are registered. */
     public static void register() {
-        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.maple.zoom", InputConstants.Type.KEYSYM, 67 /* GLFW_KEY_C */, ModKeys.CATEGORY));
-        ClientTickEvents.END_CLIENT_TICK.register(client -> apply(client));
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> releaseAll(client));
+        zoomKey = MapleKeyRegistry.register(new KeyMapping("key.maple.zoom", InputConstants.Type.KEYSYM, 67 /* GLFW_KEY_C */, ModKeys.CATEGORY));
+        MapleKeyRegistry.onClientTick(PvpHooks::apply);
+        MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
     }
 
     // ---- hooks used by the mixins ----------------------------------------------------------------------------------------
@@ -75,6 +76,7 @@ public final class PvpHooks {
     /** The field of view after zoom. Cheap when the module is off. */
     public static float applyZoom(float fov) {
         HookHealth.zoomRan = true;
+        HookRegistry.recordRan(HookId.ZOOM_FOV);
         if (!on(ZOOM)) { if (ZOOM.state.active()) ZOOM.state.reset(); return fov; }
         Minecraft mc = Minecraft.getInstance();
         boolean held = testHoldZoom || (zoomKey != null && zoomKey.isDown() && mc.screen == null);
@@ -149,6 +151,7 @@ public final class PvpHooks {
     /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */
     public static boolean drawCrosshair(GuiGraphics g) {
         HookHealth.crosshairRan = true;
+        HookRegistry.recordRan(HookId.CROSSHAIR);
         if (!on(CROSSHAIR) || CrosshairMod.isNative(cfg())) return false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return false;

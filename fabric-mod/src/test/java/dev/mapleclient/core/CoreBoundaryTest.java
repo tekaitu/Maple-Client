@@ -84,4 +84,42 @@ class CoreBoundaryTest {
         int code = javac.run(null, log, log, args.toArray(new String[0]));
         assertEquals(0, code, "Core does not compile alone at Java 8:\n" + new String(log.toByteArray(), StandardCharsets.UTF_8));
     }
+
+    private static Path moduleRoot() {
+        return coreRoot().getParent().getParent().getParent();
+    }
+
+    /** Only the thin Fabric compatibility shim and Fabric client gametest may import net.fabricmc.* in client sources. */
+    @Test void onlyFabricShimAndGameTestReferenceFabric() throws IOException {
+        Path clientRoot = moduleRoot().resolve("src/client/java");
+        assertTrue(Files.isDirectory(clientRoot), "src/client/java not found at " + clientRoot);
+        List<String> allowedExact = List.of(
+            "dev/mapleclient/client/MapleFabricClient.java",
+            "dev/mapleclient/client/FabricRuntimeEnv.java"
+        );
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> s = Files.walk(clientRoot)) {
+            List<Path> files = s.filter(f -> f.toString().endsWith(".java")).sorted().collect(Collectors.toList());
+            for (Path f : files) {
+                String rel = clientRoot.relativize(f).toString().replace('\\', '/');
+                if (allowedExact.contains(rel) || rel.startsWith("dev/mapleclient/client/gametest/")) continue;
+                for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                    String code = line.trim();
+                    if (code.startsWith("//") || code.startsWith("*") || code.startsWith("/*")) continue;
+                    if (code.contains("net.fabricmc")) violations.add(rel + ": " + code);
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(), "Only MapleFabricClient, FabricRuntimeEnv, and gametest/ may reference net.fabricmc:\n"
+            + String.join("\n", violations));
+    }
+
+    /** Ensures fabric.mod.json does not re-introduce an access widener or hard fabric-api runtime dependency. */
+    @Test void fabricManifestStaysIndependentOfFabricApiAndAccessWidener() throws IOException {
+        Path manifest = moduleRoot().resolve("src/main/resources/fabric.mod.json");
+        assertTrue(Files.isRegularFile(manifest), "fabric.mod.json not found at " + manifest);
+        String text = Files.readString(manifest, StandardCharsets.UTF_8);
+        assertFalse(text.contains("\"accessWidener\""), "fabric.mod.json must not declare accessWidener");
+        assertFalse(text.contains("\"fabric-api\""), "fabric.mod.json must not require fabric-api at runtime");
+    }
 }

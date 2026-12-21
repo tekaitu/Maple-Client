@@ -1,0 +1,52 @@
+package dev.mapleclient.client;
+
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import net.fabricmc.loader.api.FabricLoader;
+
+/**
+ * Fabric Loader implementation of {@link RuntimeEnvironment.Provider}.
+ *
+ * <p>This is the only production class (outside {@link MapleFabricClient}) permitted to import
+ * {@code net.fabricmc.loader.*}, keeping Fabric completely isolated from Maple Core, UI, services, and screens.
+ */
+final class FabricRuntimeEnv implements RuntimeEnvironment.Provider {
+    static final FabricRuntimeEnv INSTANCE = new FabricRuntimeEnv();
+
+    private FabricRuntimeEnv() { }
+
+    @Override
+    public String loaderName() {
+        return "fabric";
+    }
+
+    @Override
+    public String coreVersion() {
+        String v = modVersion("maple_core");
+        if ("?".equals(v)) v = modVersion("cirrus_fabric");
+        return v;
+    }
+
+    @Override
+    public String minecraftVersion() {
+        return modVersion("minecraft");
+    }
+
+    @Override
+    public String brandSuffix() {
+        return ",fabric";
+    }
+
+    @Override
+    public String modVersion(String id) {
+        if (id == null || id.isBlank()) return "?";
+        return FabricLoader.getInstance()
+            .getModContainer(id)
+            .map(c -> c.getMetadata().getVersion().getFriendlyString())
+            .orElse("?");
+    }
+
+    @Override
+    public int installedModCount() {
+        return FabricLoader.getInstance().getAllMods().size();
+    }
+}

@@ -18,7 +18,6 @@ repositories {
 
 loom {
     splitEnvironmentSourceSets()
-    accessWidenerPath = file("src/main/resources/maple_core.accesswidener")
 
     mods {
         "maple_core" {
@@ -55,6 +54,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // Retained solely for fabricApi.configureTests / MapleScreenshotTest (runClientGameTest); NOT a runtime dependency in fabric.mod.json.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     testImplementation sourceSets.client.output
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'

@@ -15,7 +15,11 @@
     "HumanoidArmorLayerMixin",
     "EquipmentLayerRendererMixin",
     "EntityHitboxDebugRendererMixin",
-    "ClientBrandRetrieverMixin"
+    "ClientBrandRetrieverMixin",
+    "MinecraftMixin",
+    "PauseScreenMixin",
+    "OptionsMixin",
+    "AbstractSelectionListAccessor"
   ],
   "injectors": {
     "defaultRequire": 0

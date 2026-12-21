@@ -18,7 +18,7 @@ import dev.mapleclient.core.layout.SocialLayout;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -101,11 +101,7 @@ public final class MapleChrome {
         this.playerName = mc.getUser() == null ? "Player" : mc.getUser().getName();
         this.skinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         this.notifications = new MapleNotificationTray(convId -> mc.setScreen(new SocialScreen(rootParent).withConversation(convId)));
-        this.modVersion = FabricLoader.getInstance()
-            .getModContainer("maple_core")
-            .map(c -> c.getMetadata().getVersion().getFriendlyString())
-            .filter(v -> v != null && !v.isBlank() && !"${version}".equals(v))
-            .orElse("1.2.0");
+        this.modVersion = RuntimeEnvironment.coreVersion();
     }
 
     public static int reserve(int sw, int sh) {
