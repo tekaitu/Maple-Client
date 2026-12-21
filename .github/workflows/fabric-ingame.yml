@@ -196,23 +196,25 @@ jobs:
               manifest = json.loads(zf.read("fabric.mod.json").decode("utf-8"))
               assert "accessWidener" not in manifest, f"fabric.mod.json declares accessWidener: {manifest}"
               assert "fabric-api" not in manifest.get("depends", {}), f"fabric.mod.json depends on fabric-api: {manifest.get('depends')}"
+              assert "fabric-client-gametest" not in manifest.get("entrypoints", {}), f"production fabric.mod.json declares fabric-client-gametest: {manifest.get('entrypoints')}"
+              bad_gt = [n for n in zf.namelist() if n.startswith("dev/mapleclient/client/gametest/") or "MapleScreenshotTest" in n]
+              assert not bad_gt, f"GameTest classes packaged in production jar: {bad_gt}"
               mixins = json.loads(zf.read("maple_core.mixins.json").decode("utf-8"))
               for m in mixins.get("client", []):
                   entry = f"dev/mapleclient/client/mixin/{m}.class"
                   assert entry in zf.namelist(), f"Missing mixin class in jar: {entry}"
-              print(f"Manifest OK (no accessWidener, no fabric-api). All {len(mixins.get('client', []))} mixin classes present.")
+              print(f"Manifest OK (no accessWidener, no fabric-api, no gametest). All {len(mixins.get('client', []))} mixin classes present.")
               with tempfile.TemporaryDirectory() as tmp:
                   zf.extractall(tmp)
                   bad_api = []
                   bad_loader = []
+                  bad_mixin = []
                   for root, _, files in os.walk(tmp):
                       for fn in files:
                           if not fn.endswith(".class"):
                               continue
                           full = os.path.join(root, fn)
                           rel = os.path.relpath(full, tmp).replace("\\", "/")
-                          if rel.startswith("dev/mapleclient/client/gametest/"):
-                              continue
                           cp_dump = subprocess.check_output(["javap", "-p", "-v", full], text=True, stderr=subprocess.DEVNULL)
                           if "net/fabricmc/fabric/" in cp_dump:
                               bad_api.append(rel)
@@ -221,9 +223,12 @@ jobs:
                               "dev/mapleclient/client/FabricRuntimeEnv.class",
                           ):
                               bad_loader.append(rel)
+                          if "org/spongepowered/" in cp_dump and not rel.startswith("dev/mapleclient/client/mixin/"):
+                              bad_mixin.append(rel)
                   assert not bad_api, f"Production classes reference net/fabricmc/fabric/: {bad_api}"
                   assert not bad_loader, f"Non-shim classes reference net/fabricmc/loader/: {bad_loader}"
-                  print("Bytecode isolation OK: zero net/fabricmc/fabric/ refs outside gametest, loader isolated to shim.")
+                  assert not bad_mixin, f"Non-mixin classes reference org/spongepowered/: {bad_mixin}"
+                  print("Bytecode isolation OK: zero net/fabricmc/fabric/ refs, loader isolated to shim, mixin isolated to mixin/.")
           PY
           echo "#### mixin classes in the jar: does any still mention development names?"
           T=$(mktemp -d); unzip -q "$J" 'dev/mapleclient/client/mixin/*' -d "$T"
