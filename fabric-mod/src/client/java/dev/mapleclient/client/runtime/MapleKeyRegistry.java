@@ -1,6 +1,8 @@
 package dev.mapleclient.client.runtime;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.mapleclient.core.runtime.HookId;
+import dev.mapleclient.core.runtime.HookRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -124,7 +126,14 @@ public final class MapleKeyRegistry {
                 newlyAdded.put("key_" + km.getName(), km);
             }
         }
-        mc.options.keyMappings = updated;
+        if (!(mc.options instanceof MapleOptionsAccess optionsAccess)) {
+            if (HookRegistry.recordSkipped(HookId.KEY_REGISTRY, "OptionsMixin not applied")) {
+                LOG.warn("OptionsMixin was not applied; Maple key mappings could not be attached to Options.keyMappings.");
+            }
+            return;
+        }
+        optionsAccess.maple$setKeyMappings(updated);
+        HookRegistry.recordRan(HookId.KEY_REGISTRY);
         applySavedBindings(mc.gameDirectory == null ? null : mc.gameDirectory.toPath().resolve("options.txt"), newlyAdded);
         KeyMapping.resetMapping();
     }

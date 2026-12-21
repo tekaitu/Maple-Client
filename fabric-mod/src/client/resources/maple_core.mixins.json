@@ -19,7 +19,7 @@
     "MinecraftMixin",
     "PauseScreenMixin",
     "OptionsMixin",
-    "AbstractSelectionListAccessor"
+    "ServerSelectionListMixin"
   ],
   "injectors": {
     "defaultRequire": 0

@@ -223,8 +223,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Lifecycle hooks are merged into Minecraft", hasHook("net.minecraft.client.Minecraft", "maple$onTick") && hasHook("net.minecraft.client.Minecraft", "maple$onStop") && hasHook("net.minecraft.client.Minecraft", "maple$replaceTitleScreen"));
             check("Pause screen hooks are merged into PauseScreen", hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseInit") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseBeforeRender") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseAfterRender"));
             check("Options key mapping hook is merged into Options", hasHook("net.minecraft.client.Options", "maple$appendKeyMappings"));
+            check("Options implements MapleOptionsAccess", dev.mapleclient.client.runtime.MapleOptionsAccess.class.isAssignableFrom(net.minecraft.client.Options.class));
             check("Client brand hook is merged into ClientBrandRetriever", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
-            check("AbstractSelectionListAccessor is mixed into AbstractSelectionList", dev.mapleclient.client.mixin.AbstractSelectionListAccessor.class.isAssignableFrom(net.minecraft.client.gui.components.AbstractSelectionList.class));
+            check("ServerSelectionList implements MapleServerListAccess", dev.mapleclient.client.runtime.MapleServerListAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.class));
             check("RuntimeEnvironment identifies Fabric and MC version", dev.mapleclient.core.runtime.RuntimeEnvironment.isFabric() && !"?".equals(dev.mapleclient.core.runtime.RuntimeEnvironment.minecraftVersion()));
             check("ClientBrandRetriever includes ,fabric suffix", net.minecraft.client.ClientBrandRetriever.getClientModName().endsWith(",fabric"));
             check("Maple tick hook has executed", dev.mapleclient.core.runtime.HookRegistry.hasRun(dev.mapleclient.core.runtime.HookId.TICK));

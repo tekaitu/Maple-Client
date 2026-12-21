@@ -13,10 +13,10 @@ import net.minecraft.client.gui.GuiGraphics;
 import java.util.List;
 
 /** Draws every widget that is on the HUD each frame. Allocation-free: registry snapshot, cached config, shared canvas. */
-final class MapleHudSettings {
+public final class MapleHudSettings {
     private MapleHudSettings() {}
 
-    static void render(GuiGraphics g) {
+    public static void render(GuiGraphics g) {
         // The HUD editor draws the widgets itself (with selection frames); drawing them here too would double every one.
         if (Minecraft.getInstance().screen instanceof HudEditorScreen) return;
         ClientModContext ctx = ClientModContext.INSTANCE;
