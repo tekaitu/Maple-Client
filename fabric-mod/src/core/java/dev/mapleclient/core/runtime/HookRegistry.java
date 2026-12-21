@@ -77,11 +77,13 @@ public final class HookRegistry {
     public static boolean recordSkipped(HookId id, String reason) {
         if (id == null) return false;
         Entry e = ENTRIES.get(id);
-        e.state = State.SKIPPED_TRANSFORM;
-        e.detail = reason == null ? "target signature not matched" : reason;
-        if (e.reported) return false;
-        e.reported = true;
-        return true;
+        synchronized (e) {
+            if (e.reported) return false;
+            e.state = State.SKIPPED_TRANSFORM;
+            e.detail = reason == null ? "target signature not matched" : reason;
+            e.reported = true;
+            return true;
+        }
     }
 
     /**
@@ -91,13 +93,15 @@ public final class HookRegistry {
     public static boolean recordFailure(HookId id, Throwable error) {
         if (id == null) return false;
         Entry e = ENTRIES.get(id);
-        e.state = State.FAILED_RUNTIME;
-        String msg = error == null ? "unknown error" : (error.getClass().getSimpleName()
-            + (error.getMessage() == null ? "" : ": " + error.getMessage()));
-        e.detail = msg;
-        if (e.reported) return false;
-        e.reported = true;
-        return true;
+        synchronized (e) {
+            if (e.reported) return false;
+            e.state = State.FAILED_RUNTIME;
+            String msg = error == null ? "unknown error" : (error.getClass().getSimpleName()
+                + (error.getMessage() == null ? "" : ": " + error.getMessage()));
+            e.detail = msg;
+            e.reported = true;
+            return true;
+        }
     }
 
     /** Explicitly disables a hook (e.g. safe mode or user override). */
