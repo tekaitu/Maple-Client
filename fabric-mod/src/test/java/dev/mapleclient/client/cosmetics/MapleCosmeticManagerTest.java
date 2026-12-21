@@ -236,9 +236,14 @@ class MapleCosmeticManagerTest {
         byte[] staticCapePng = makePng(64, 32);
         byte[] animCapePng = makePng(64, 128);
         byte[] badCapePng = makePng(46, 22);
+        // Valid PNG, but not the 64x128 the four-frame vertical sprite sheet below declares. It gets its own bytes (and
+        // so its own cache file): the manager removes a rejected texture's cache entry by hash, which would otherwise
+        // also remove the static cape's entry and defeat the disk-cache reuse check at the end of this test.
+        byte[] mismatchCapePng = makePng(64, 64);
         String staticSha = sha256Hex(staticCapePng);
         String animSha = sha256Hex(animCapePng);
         String badSha = sha256Hex(badCapePng);
+        String mismatchSha = sha256Hex(mismatchCapePng);
 
         AtomicInteger staticHits = new AtomicInteger(0);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -251,6 +256,9 @@ class MapleCosmeticManagerTest {
         );
         server.createContext("/bad_cape.png", ex ->
             sendBytes(ex, 200, "image/png", badSha, badCapePng)
+        );
+        server.createContext("/mismatch_cape.png", ex ->
+            sendBytes(ex, 200, "image/png", mismatchSha, mismatchCapePng)
         );
         server.start();
 
@@ -278,8 +286,8 @@ class MapleCosmeticManagerTest {
             "png", "v1", null, null, null, null
         );
         MaplePlatformState.Cosmetic mismatchCape = new MaplePlatformState.Cosmetic(
-            "cape-mismatch", "cape", "Mismatch", baseUrl + "/static_cape.png",
-            "sprite_sheet", "v1", null, null, staticSha, animSpec
+            "cape-mismatch", "cape", "Mismatch", baseUrl + "/mismatch_cape.png",
+            "sprite_sheet", "v1", null, null, mismatchSha, animSpec
         );
 
         assertFalse(MapleCosmeticManager.isEligibleCapeCosmetic(gifCape, List.of("cdn.mapleclient.net")));

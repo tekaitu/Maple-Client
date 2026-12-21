@@ -411,8 +411,9 @@ describe("Maple website platform launcher integration", () => {
 
     goTo("Skins");
     expect((await screen.findAllByText("Autumn Cape")).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("Frost Wings")).toBeTruthy();
-    expect(screen.getByText("Ember Cloak")).toBeTruthy();
+    // Cosmetics are listed in the library and also offered as loadout choices, so each name can appear more than once.
+    expect(screen.getAllByText("Frost Wings").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Ember Cloak").length).toBeGreaterThanOrEqual(1);
   });
 
   it("Scenario A2: supports 1-click Microsoft account token exchange when Microsoft session is signed in", async () => {

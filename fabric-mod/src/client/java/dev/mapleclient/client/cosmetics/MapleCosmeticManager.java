@@ -480,7 +480,7 @@ public final class MapleCosmeticManager {
                 SpriteSheetSpec.validatePngHeader(pngBytes);
             }
         } catch (IllegalArgumentException e) {
-            CoreLog.warn("Rejected invalid cosmetic PNG for " + cosmetic.id() + ": " + e.getMessage());
+            CoreLog.warn("Rejected invalid cosmetic PNG for " + cosmetic.id() + ": " + e.getMessage(), e);
             deleteCorruptDiskCache(key.textureSha256(), ".png");
             recordFailure(key, e.getMessage(), true);
             return;

@@ -389,7 +389,10 @@ describe("Desktop app functionality", () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "About" })[0]!);
+    // About is reached from Settings > Info now that the bottom footer bar is removed.
+    goTo("Settings");
+    fireEvent.click(await screen.findByRole("tab", { name: "Info" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open About" }));
     fireEvent.click(await screen.findByRole("button", { name: "Open Diagnostics" }));
 
     const downloadBtn = await screen.findByRole("button", { name: "Download .txt" });

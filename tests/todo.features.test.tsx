@@ -349,15 +349,14 @@ describe("Complete To-Do UI integrations", () => {
     await settled();
 
     expect(screen.getByText(/Total playtime/)).toBeTruthy();
-    expect(screen.getByText(/3h/)).toBeTruthy();
-    expect(screen.getByText(/This instance: 45m/)).toBeTruthy();
+    expect(screen.getByText(/3h 0m.*This instance: 45m/)).toBeTruthy();
 
     await goToAccounts();
     await waitFor(() => expect(screen.getByText("Across all games and instances")).toBeTruthy());
     expect(screen.getByText("Recovered unrecorded playtime from an interrupted session.")).toBeTruthy();
   });
 
-  it("shows friend limits, Maple+ upgrade prompts, and never blocks friend requests locally", async () => {
+  it("leaves friend limits to the server and never blocks friend requests locally", async () => {
     mocked.mapleRestoreAccount.mockResolvedValue(SIGNED_IN_MAPLE);
     mocked.mapleAccountStatus.mockResolvedValue(SIGNED_IN_MAPLE);
     mocked.mapleSocialListFriends.mockResolvedValue({
@@ -376,8 +375,11 @@ describe("Complete To-Do UI integrations", () => {
     await settled();
 
     goTo("Friends");
-    await waitFor(() => expect(screen.getAllByText(/95 \/ 100 friends/).length).toBeGreaterThan(0));
-    expect(screen.getByText("Approaching free friend limit (95 / 100)")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/95 friends/)).toBeTruthy());
+    // The capacity meter and Maple+ upgrade prompts are removed from the Friends screen; the server enforces the limit.
+    expect(document.querySelector(".fr-limit-card")).toBeNull();
+    expect(screen.queryByText(/\/ 100/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
 
     // Verify Find -> Send request stays enabled and delegates enforcement to backend
     fireEvent.click(screen.getByRole("tab", { name: "Find players" }));
@@ -389,14 +391,9 @@ describe("Complete To-Do UI integrations", () => {
 
     await waitFor(() => {
       expect(mocked.mapleSocialSendRequest).toHaveBeenCalledWith("Notch");
-      expect(
-        screen.getByText(/The server rejected this friend request because your account reached the free friend limit/),
-      ).toBeTruthy();
+      expect(screen.getByText(/FRIEND_LIMIT_REACHED/)).toBeTruthy();
     });
-
-    const upgradeBtns = screen.getAllByRole("button", { name: "Upgrade to Maple+" });
-    fireEvent.click(upgradeBtns[0]!);
-    expect(mocked.openWebsite).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
 
     cleanup();
     const maplePlusAccount = {
@@ -417,7 +414,7 @@ describe("Complete To-Do UI integrations", () => {
     render(<App />);
     await settled();
     goTo("Friends");
-    await waitFor(() => expect(screen.getAllByText(/105 friends · Unlimited with Maple\+/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByText(/105 friends/)).toBeTruthy());
     expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
   });
 
