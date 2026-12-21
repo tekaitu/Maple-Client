@@ -48,7 +48,7 @@
 :root #root .boot .logo-mark { width: 88px; height: 88px; }
 body {
   font-size: 14.5px;
-  letter-spacing: -0.011em;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   background: var(--bg);
 }
