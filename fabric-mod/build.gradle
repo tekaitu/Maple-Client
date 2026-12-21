@@ -126,9 +126,8 @@ tasks.register('verifyClientWithoutFabric', JavaCompile) {
     source = fileTree('src/core/java') { include '**/*.java' } +
              fileTree('src/services/java') { include '**/*.java' } +
              fileTree('src/client/java') { include '**/*.java' }
-    classpath = files(provider {
-        sourceSets.client.compileClasspath.files.findAll { File f -> !isLoaderOrMixinJar(f) }
-    })
+    dependsOn tasks.named('compileJava'), tasks.named('processResources')
+    classpath = sourceSets.client.compileClasspath.filter { File f -> !isLoaderOrMixinJar(f) }
     destinationDirectory = layout.buildDirectory.dir('verification/client-no-fabric')
     options.release = 21
     options.compilerArgs += ['-proc:none', '-implicit:none']
