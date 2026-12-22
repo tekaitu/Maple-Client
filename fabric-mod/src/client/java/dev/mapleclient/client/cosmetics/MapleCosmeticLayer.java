@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.mapleclient.core.cosmetics.BbModel;
+import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -56,6 +57,10 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
                 continue;
             }
             RenderType renderType = RenderTypes.entityTranslucent(cosmetic.textureId());
+            SpriteSheetSpec anim = cosmetic.animation();
+            float[] uvWindow = (anim != null && anim.isAnimated())
+                ? anim.uvWindowAt((long) (state.ageInTicks * 50.0f))
+                : null;
             for (BbModel.Group rootGroup : cosmetic.model().rootGroups()) {
                 submitRootEntry(
                     poseStack,
@@ -66,7 +71,8 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
                     state,
                     parentModel,
                     cosmetic,
-                    rootGroup
+                    rootGroup,
+                    uvWindow
                 );
             }
         }
@@ -81,7 +87,8 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
         AvatarRenderState state,
         M parentModel,
         MapleCosmeticManager.RenderableCosmetic cosmetic,
-        BbModel.Group group
+        BbModel.Group group,
+        float[] uvWindow
     ) {
         if (!group.visible()) {
             return;
@@ -92,7 +99,7 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
             && !group.children().isEmpty()
             && group.rotXDeg() == 0f && group.rotYDeg() == 0f && group.rotZDeg() == 0f) {
             for (BbModel.Group child : group.children()) {
-                submitRootEntry(poseStack, collector, renderType, packedLight, packedOverlay, state, parentModel, cosmetic, child);
+                submitRootEntry(poseStack, collector, renderType, packedLight, packedOverlay, state, parentModel, cosmetic, child, uvWindow);
             }
             return;
         }
@@ -109,7 +116,8 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
             group,
             anchor.pivotX(),
             anchor.pivotY(),
-            anchor.pivotZ()
+            anchor.pivotZ(),
+            uvWindow
         );
         poseStack.popPose();
     }
@@ -177,7 +185,8 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
         BbModel.Group group,
         float parentBbOriginX,
         float parentBbOriginY,
-        float parentBbOriginZ
+        float parentBbOriginZ,
+        float[] uvWindow
     ) {
         if (!group.visible()) {
             return;
@@ -208,7 +217,7 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
 
             final List<BbModel.CubeQuad> quads = cube.quads();
             collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) ->
-                emitQuads(pose, consumer, quads, packedLight, packedOverlay)
+                emitQuads(pose, consumer, quads, packedLight, packedOverlay, uvWindow)
             );
             poseStack.popPose();
         }
@@ -223,7 +232,8 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
                 child,
                 group.originX(),
                 group.originY(),
-                group.originZ()
+                group.originZ(),
+                uvWindow
             );
         }
 
@@ -246,16 +256,23 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
         VertexConsumer consumer,
         List<BbModel.CubeQuad> quads,
         int packedLight,
-        int packedOverlay
+        int packedOverlay,
+        float[] uvWindow
     ) {
+        float uOff = uvWindow != null ? uvWindow[0] : 0f;
+        float vOff = uvWindow != null ? uvWindow[1] : 0f;
+        float uScale = uvWindow != null ? uvWindow[2] : 1f;
+        float vScale = uvWindow != null ? uvWindow[3] : 1f;
         for (BbModel.CubeQuad quad : quads) {
             float nx = quad.normalX();
             float ny = quad.normalY();
             float nz = quad.normalZ();
             for (int i = 0; i < 4; i++) {
+                float u = uOff + quad.u(i) * uScale;
+                float v = vOff + quad.v(i) * vScale;
                 consumer.addVertex(pose, quad.x(i), quad.y(i), quad.z(i))
                     .setColor(255, 255, 255, 255)
-                    .setUv(quad.u(i), quad.v(i))
+                    .setUv(u, v)
                     .setOverlay(packedOverlay)
                     .setLight(packedLight)
                     .setNormal(pose, nx, ny, nz);

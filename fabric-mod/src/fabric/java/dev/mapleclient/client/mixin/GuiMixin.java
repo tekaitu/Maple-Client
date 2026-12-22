@@ -1,6 +1,7 @@
 package dev.mapleclient.client.mixin;
 
 import dev.mapleclient.client.mod.PvpHooks;
+import dev.mapleclient.client.runtime.MapleHooks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
@@ -13,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Custom Crosshair. The Native shape restyles the game's own crosshair sprite where the game draws it; the other shapes replace the
- * vanilla crosshair with a drawn one while the player is in first person.
+ * Custom Crosshair and Maple HUD overlay pass. The Native shape restyles the game's own crosshair sprite where the game draws it;
+ * the other shapes replace the vanilla crosshair with a drawn one while the player is in first person.
  */
 @Mixin(Gui.class)
 public abstract class GuiMixin {
@@ -27,5 +28,10 @@ public abstract class GuiMixin {
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$customCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (PvpHooks.drawCrosshair(graphics)) ci.cancel();
+    }
+
+    @Inject(method = "render", at = @At("TAIL"), require = 0)
+    private void maple$renderHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        MapleHooks.onHudRender(graphics);
     }
 }

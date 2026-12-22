@@ -17,41 +17,54 @@ public final class Setting {
     private final String key, label, hint, group, def;
     private final Kind kind;
     private final List<String> choices;
+    private final java.util.Map<String, String> aliases;
     private final int min, max, step;
     private final String unit;
     private final String requiresKey, requiresValue;
 
-    private Setting(String key, String label, String hint, String group, Kind kind, String def, List<String> choices, int min, int max, int step, String unit, String requiresKey, String requiresValue) {
+    private Setting(String key, String label, String hint, String group, Kind kind, String def, List<String> choices, java.util.Map<String, String> aliases, int min, int max, int step, String unit, String requiresKey, String requiresValue) {
         this.key = key; this.label = label; this.hint = hint; this.group = group; this.kind = kind; this.def = def;
-        this.choices = choices; this.min = min; this.max = max; this.step = step; this.unit = unit;
+        this.choices = choices; this.aliases = aliases; this.min = min; this.max = max; this.step = step; this.unit = unit;
         this.requiresKey = requiresKey; this.requiresValue = requiresValue;
     }
 
     public static Setting toggle(String key, String label, String hint, boolean def) {
-        return new Setting(key, label, hint, "Options", Kind.TOGGLE, Boolean.toString(def), Collections.unmodifiableList(Arrays.asList("false", "true")), 0, 1, 1, "", null, null);
+        return new Setting(key, label, hint, "Options", Kind.TOGGLE, Boolean.toString(def), Collections.unmodifiableList(Arrays.asList("false", "true")), Collections.<String, String>emptyMap(), 0, 1, 1, "", null, null);
     }
 
     public static Setting choice(String key, String label, String hint, String def, String... choices) {
         List<String> list = Collections.unmodifiableList(Arrays.asList(choices.clone()));
         if (!list.contains(def)) throw new IllegalArgumentException("default '" + def + "' is not one of " + list);
-        return new Setting(key, label, hint, "Options", Kind.CHOICE, def, list, 0, list.size() - 1, 1, "", null, null);
+        return new Setting(key, label, hint, "Options", Kind.CHOICE, def, list, Collections.<String, String>emptyMap(), 0, list.size() - 1, 1, "", null, null);
     }
 
     /** A free colour, stored as {@code #RRGGBB}. {@code def} must be such a value. */
     public static Setting color(String key, String label, String hint, String def) {
         if (ColorValue.parse(def) < 0 || def.charAt(0) != '#') throw new IllegalArgumentException("default '" + def + "' is not a #RRGGBB colour");
-        return new Setting(key, label, hint, "Options", Kind.COLOR, def.toUpperCase(java.util.Locale.ROOT), Collections.<String>emptyList(), 0, 0, 1, "", null, null);
+        return new Setting(key, label, hint, "Options", Kind.COLOR, def.toUpperCase(java.util.Locale.ROOT), Collections.<String>emptyList(), Collections.<String, String>emptyMap(), 0, 0, 1, "", null, null);
     }
 
     public static Setting slider(String key, String label, String hint, int def, int min, int max, int step, String unit) {
         if (min >= max || step <= 0 || def < min || def > max) throw new IllegalArgumentException("bad slider range for " + key);
-        return new Setting(key, label, hint, "Options", Kind.SLIDER, Integer.toString(def), Collections.<String>emptyList(), min, max, step, unit, null, null);
+        return new Setting(key, label, hint, "Options", Kind.SLIDER, Integer.toString(def), Collections.<String>emptyList(), Collections.<String, String>emptyMap(), min, max, step, unit, null, null);
     }
 
-    public Setting group(String name) { return new Setting(key, label, hint, name, kind, def, choices, min, max, step, unit, requiresKey, requiresValue); }
+    public Setting group(String name) { return new Setting(key, label, hint, name, kind, def, choices, aliases, min, max, step, unit, requiresKey, requiresValue); }
+
+    /** Registers legacy choice names (old -> current) so renamed presets keep loading cleanly. Pure Java 8 compatible. */
+    public Setting withAliases(String... oldToNewPairs) {
+        if (oldToNewPairs == null || oldToNewPairs.length == 0) return this;
+        java.util.Map<String, String> map = new java.util.HashMap<String, String>(aliases);
+        for (int i = 0; i + 1 < oldToNewPairs.length; i += 2) {
+            if (oldToNewPairs[i] != null && oldToNewPairs[i + 1] != null && choices.contains(oldToNewPairs[i + 1])) {
+                map.put(oldToNewPairs[i].toLowerCase(java.util.Locale.ROOT), oldToNewPairs[i + 1]);
+            }
+        }
+        return new Setting(key, label, hint, group, kind, def, choices, Collections.unmodifiableMap(map), min, max, step, unit, requiresKey, requiresValue);
+    }
 
     /** Enabled only while the option {@code otherKey} (same feature) has {@code value}; a value starting with "!" means "has any other value". */
-    public Setting requires(String otherKey, String value) { return new Setting(key, label, hint, group, kind, def, choices, min, max, step, unit, otherKey, value); }
+    public Setting requires(String otherKey, String value) { return new Setting(key, label, hint, group, kind, def, choices, aliases, min, max, step, unit, otherKey, value); }
 
     public String key() { return key; }
     /** The unit shown after a slider value ("%", "px", ""); never null. */
@@ -73,7 +86,12 @@ public final class Setting {
         if (raw == null) return def;
         switch (kind) {
             case TOGGLE: return raw.equalsIgnoreCase("true") ? "true" : raw.equalsIgnoreCase("false") ? "false" : def;
-            case CHOICE: return choices.contains(raw) ? raw : def;
+            case CHOICE: {
+                if (choices.contains(raw)) return raw;
+                String aliased = aliases.get(raw.trim().toLowerCase(java.util.Locale.ROOT));
+                if (aliased != null && choices.contains(aliased)) return aliased;
+                return def;
+            }
             case COLOR: { int rgb = ColorValue.parse(raw, key.equals("bgcolor")); return rgb < 0 ? def : ColorValue.hex(rgb); }
             default:
                 try {

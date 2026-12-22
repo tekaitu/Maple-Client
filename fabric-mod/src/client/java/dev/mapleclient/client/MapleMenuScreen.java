@@ -30,6 +30,7 @@ import dev.mapleclient.core.module.ModCategory;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Brand;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -50,10 +51,10 @@ import java.util.function.Supplier;
  * Unified Maple Mod Menu:
  * persistent opaque navigation sidebar (Mods, Profiles, Keybinds, Themes, Cosmetics, Preferences, Edit HUD,
  * live player status footer + notification bell), top back/forward breadcrumb bar, category filters + search,
- * 4-column mod showcase grid with solid status footer bars, and guarded Reset confirmation modals.
+ * responsive three-column mod grid with restrained enabled states, and guarded Reset confirmation modals.
  */
 public final class MapleMenuScreen extends MapleScreen {
-    private static final int CARD_GAP = 8;
+    private static final int CARD_GAP = MapleDesignTokens.SPACE_2;
 
     private enum View { MODS, PROFILES, KEYBINDS, THEMES, PREFERENCES, MODULE }
     private record NavEntry(View view, String moduleId) { }
@@ -581,10 +582,11 @@ public final class MapleMenuScreen extends MapleScreen {
                 if (hover) MapleTooltip.track("sb:hud", "Open live HUD layout editor", mx, my);
                 continue;
             }
-            int fill = a.active() ? t.accent : (hover ? t.cardHoverFill : 0x00000000);
-            int fg = a.active() ? t.onAccent : (hover ? t.text : t.muted);
+            int fill = a.active() ? t.cardSelected : (hover ? t.cardHoverFill : 0x00000000);
+            int fg = a.active() || hover ? t.text : t.muted;
             if (fill != 0) Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), 5, fill);
-            Glyphs.draw(g, a.icon(), r.x() + 7, r.y() + 4, 11, fg);
+            if (a.active()) Gfx.fillRound(g, r.x(), r.y() + 4, 2, r.h() - 8, 1, t.accent);
+            Glyphs.draw(g, a.icon(), r.x() + 7, r.y() + 4, 11, a.active() ? accentInk : fg);
             MapleUi.text(g, font, MapleUi.fitBody(font, a.label(), r.w() - 28), r.x() + 23, r.y() + (r.h() - MapleUi.LINE) / 2, fg, false);
         }
 
@@ -696,12 +698,13 @@ public final class MapleMenuScreen extends MapleScreen {
         for (FilterPill p : filterPills) {
             boolean active = !searching() && !favoritesOnly && p.category() == category;
             boolean hover = !suppressTips && p.contains(mx, my);
-            int fill = active ? t.accent : (hover ? t.cardHoverFill : t.cardSurface);
-            int border = active ? Gfx.withAlpha(0xFFFFFFFF, 0x30) : (hover ? t.elevatedBorder : t.border);
-            int fg = active ? t.onAccent : (hover ? t.text : t.muted);
+            int fill = active ? t.cardSelected : (hover ? t.cardHoverFill : t.cardSurface);
+            int border = active ? Gfx.withAlpha(t.accent, 0x68) : (hover ? t.elevatedBorder : t.border);
+            int fg = active || hover ? t.text : t.muted;
             Gfx.fillRound(g, p.x(), p.y(), p.w(), p.h(), 5, fill);
             Gfx.strokeRound(g, p.x(), p.y(), p.w(), p.h(), 5, 0.5f, border);
             MapleUi.centeredSmall(g, font, p.label(), p.x() + p.w() / 2, p.y() + (p.h() - 7) / 2, fg);
+            if (active) Gfx.fillRound(g, p.x() + Math.max(4, (p.w() - 12) / 2), p.y() + p.h() - 3, Math.min(12, p.w() - 8), 2, 1, t.accent);
         }
 
         drawSearchBoxChrome(g, layout.search, mx, my, t, suppressTips);
@@ -766,8 +769,8 @@ public final class MapleMenuScreen extends MapleScreen {
         int accentInk = t.light ? t.accent : t.accentLight;
 
         int bg = hover ? t.cardHoverFill : t.cardSurface;
-        int border = sel ? accentInk : (hover ? t.elevatedBorder : (on && avail ? Gfx.withAlpha(t.accent, 0x55) : t.border));
-        MapleUi.card(g, x, y, cw, ch, 7, bg, border);
+        int border = sel ? accentInk : (hover ? t.elevatedBorder : (on && avail ? Gfx.withAlpha(t.good, 0x70) : t.border));
+        MapleUi.card(g, x, y, cw, ch, MapleDesignTokens.RADIUS_CARD, bg, border);
 
         // Top-right favorite star or core protection shield
         var sr = starRect(x, y, cw);
@@ -785,7 +788,7 @@ public final class MapleMenuScreen extends MapleScreen {
         ClickGuiLayout.Rect bar = cardFooterRect(x, y, cw, ch);
         int upperH = bar.y() - y;
         int iconSize = ch >= 78 ? 24 : 20;
-        int iconInk = avail ? (on ? t.text : Gfx.mix(t.muted, t.text, 0.4f)) : Gfx.scaleAlpha(t.muted, 0.55f);
+        int iconInk = avail ? (on ? t.good : Gfx.mix(t.muted, t.text, 0.4f)) : Gfx.scaleAlpha(t.muted, 0.55f);
         Glyphs.draw(g, m.icon(), x + (cw - iconSize) / 2, y + (upperH - iconSize) / 2, iconSize, iconInk);
 
         // Solid footer bar + right gear action
@@ -799,8 +802,8 @@ public final class MapleMenuScreen extends MapleScreen {
             barFill = t.subtleSurface;
             barFg = t.muted;
         } else if (on || coreProtected) {
-            barFill = barHover ? t.accentLight : t.accent;
-            barFg = t.onAccent;
+            barFill = barHover ? t.cardHoverFill : t.cardSelected;
+            barFg = t.text;
         } else {
             barFill = barHover ? Gfx.mix(t.subtleSurface, t.cardHoverFill, 0.6f) : t.subtleSurface;
             barFg = barHover ? t.text : t.muted;
@@ -808,6 +811,9 @@ public final class MapleMenuScreen extends MapleScreen {
 
         McCanvas.of(g).pushClip(x, bar.y(), cw, bar.h());
         Gfx.fillRound(g, x, y + 6, cw, ch - 6, 7, barFill);
+        if (avail && (on || coreProtected)) {
+            Gfx.fillRound(g, x + 8, bar.y() + (bar.h() - 3) / 2, 3, 3, 1.5f, t.accent);
+        }
         McCanvas.of(g).popClip();
         McCanvas.of(g).fill(x + 1, bar.y(), x + cw - 1, bar.y() + 1, Gfx.withAlpha(t.border, 0x60));
 

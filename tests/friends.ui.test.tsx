@@ -342,11 +342,15 @@ describe("Friends & Chat page", () => {
     goToFriends();
     expect(await screen.findByRole("heading", { level: 1, name: "Friends" })).toBeTruthy();
     expect(await screen.findByText("Playing on play.hypixel.net")).toBeTruthy();
-    expect(screen.getByText("Away in Launcher")).toBeTruthy();
+    // Redundant status-only text labels are replaced by accessible colored status dots.
+    expect(screen.queryByText("Away in Launcher")).toBeNull();
+    expect(screen.getByRole("img", { name: "Away in Launcher" })).toBeTruthy();
     expect(screen.queryByText("Creator Partner")).toBeNull();
     expect(screen.queryByText("Member")).toBeNull();
     expect(document.querySelectorAll(".fr-maple-icon").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Maple\+/).length).toBeGreaterThan(0);
+    // Capacity meter / Maple+ upgrade clutter is removed from the Friends screen.
+    expect(document.querySelector(".fr-limit-card")).toBeNull();
+    expect(screen.queryByText(/\/ 100/)).toBeNull();
   });
 
   it("opens chat, loads older messages, sends a DM with clientNonce, and marks read", async () => {

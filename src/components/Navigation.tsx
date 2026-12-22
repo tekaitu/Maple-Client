@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { api } from "../api/client";
 import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
@@ -222,6 +223,7 @@ interface HeaderProps {
   onAccountToggle: () => void;
   onNotificationTarget?: (target: NotificationTarget) => void;
   accountOpen: boolean;
+  accountButtonRef?: RefObject<HTMLButtonElement>;
   player: { name: string; id: string | null; offline?: boolean } | null;
 }
 
@@ -231,6 +233,7 @@ export function Header({
   onAccountToggle,
   onNotificationTarget,
   accountOpen,
+  accountButtonRef,
   player,
 }: HeaderProps) {
   const { t } = useTranslation();
@@ -295,6 +298,7 @@ export function Header({
         <NotificationBell onSelectTarget={onNotificationTarget} />
 
         <button
+          ref={accountButtonRef}
           type="button"
           className="account-button hdr-account"
           aria-label={t("header.account")}

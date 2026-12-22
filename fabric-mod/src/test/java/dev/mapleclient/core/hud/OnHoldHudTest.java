@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Social HUD availability and the still-gated cosmetic HUD. */
+/** Friends List HUD (released & live-backed) and Cosmetics HUD base (on hold until platform feed is live). */
 class OnHoldHudTest {
     private TestContext ctx;
     private final FriendsListMod friends = new FriendsListMod();
@@ -23,21 +23,22 @@ class OnHoldHudTest {
     @BeforeEach void setUp() { ModRegistry.reset(); HudElementRegistry.reset(); ctx = new TestContext(); ModRegistry.bind(ctx); }
     @AfterEach void tearDown() { SocialData.setFriends(null); SocialData.setCosmetics(null); ModRegistry.reset(); HudElementRegistry.reset(); }
 
-    @Test void friendsHudIsAvailableAndCosmeticsHudRemainsGated() {
-        assertEquals(ModStatus.AVAILABLE, friends.status());
-        assertTrue(friends.available());
-        friends.setEnabled(ctx.config(), true);
-        assertTrue(friends.enabled(ctx.config()));
-        assertFalse(friends.note().isEmpty());
-
+    @Test void cosmeticsStaysOnHoldWhileFriendsHudIsReleased() {
         assertEquals(ModStatus.ON_HOLD, cosmetics.status());
         assertEquals("On hold", cosmetics.statusLabel());
         assertFalse(cosmetics.available());
         cosmetics.setEnabled(ctx.config(), true);
-        assertFalse(cosmetics.enabled(ctx.config()), "Cosmetics HUD stays gated");
+        assertFalse(cosmetics.enabled(ctx.config()), "cosmetics stays off");
         assertFalse(cosmetics.note().isEmpty(), "says what it waits for");
-        assertEquals(ModCategory.SOCIAL, friends.category());
         assertEquals(ModCategory.PLAYER, cosmetics.category());
+
+        assertEquals(ModStatus.AVAILABLE, friends.status());
+        assertTrue(friends.available());
+        assertEquals(ModCategory.HUD, friends.category());
+        friends.setEnabled(ctx.config(), false);
+        assertFalse(friends.enabled(ctx.config()));
+        friends.setEnabled(ctx.config(), true);
+        assertTrue(friends.enabled(ctx.config()));
     }
 
     @Test void withNoPlatformThereAreNoFriendsAndNoCosmeticsAndNothingIsInvented() {
@@ -61,7 +62,6 @@ class OnHoldHudTest {
         List<FriendEntry> rows = friends.rows(ctx.config());
         assertEquals(3, rows.size(), "offline friends are hidden by default");
         assertEquals("On1", rows.get(0).name());
-        dev.mapleclient.core.settings.ModSettings.set(ctx.config(), "friends", dev.mapleclient.core.settings.ModSettings.find(friends.settings(), "maxrows"), "5");
         dev.mapleclient.core.settings.ModSettings.set(ctx.config(), "friends", dev.mapleclient.core.settings.ModSettings.find(friends.settings(), "offline"), "true");
         assertEquals(4, friends.rows(ctx.config()).size());
         assertEquals("Off1", friends.rows(ctx.config()).get(3).name(), "offline ones come last");

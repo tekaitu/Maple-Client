@@ -85,7 +85,8 @@
   margin-right: auto;
 }
 
-[dir="rtl"] .fr-avatar-status {
+[dir="rtl"] .fr-avatar-status,
+[dir="rtl"] .acct-presence-dot {
   right: auto;
   left: -2px;
 }
@@ -103,83 +104,6 @@
 [dir="rtl"] input[type="number"] {
   direction: ltr;
   unicode-bidi: isolate;
-}
-
-/* ----------------------------------------------------------------
-   Friends Limit Meter & Maple+ Upgrade Card
-   ---------------------------------------------------------------- */
-.fr-limit-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-card-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-}
-
-.fr-limit-card.is-warn {
-  border-color: rgba(245, 158, 11, 0.45);
-}
-
-.fr-limit-card.is-full {
-  border-color: rgba(239, 68, 68, 0.55);
-  background: rgba(239, 68, 68, 0.08);
-}
-
-.fr-limit-card.is-unlimited {
-  border-color: rgba(229, 84, 22, 0.42);
-  background: var(--accent-soft);
-}
-
-.fr-limit-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.fr-limit-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.fr-limit-bar {
-  height: 6px;
-  width: 100%;
-  border-radius: 999px;
-  background: var(--surface-strong);
-  overflow: hidden;
-}
-
-.fr-limit-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--maple);
-  transition: width 0.25s var(--ease);
-}
-
-.fr-limit-card.is-warn .fr-limit-fill {
-  background: var(--warn);
-}
-
-.fr-limit-card.is-full .fr-limit-fill {
-  background: var(--bad);
-}
-
-.fr-limit-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--muted);
 }
 
 /* ----------------------------------------------------------------
@@ -339,8 +263,8 @@
    ---------------------------------------------------------------- */
 .playtime-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
 }
 
 .playtime-stat-box {

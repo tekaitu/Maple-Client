@@ -53,6 +53,11 @@ const ALLOWED_API_HOSTS: &[&str] = &[
     "cdn.mapleclient.net",
 ];
 pub(crate) const MAX_BODY: u64 = 2 * 1024 * 1024;
+pub const MAX_COSMETIC_ASSET_BYTES: u64 = 8 * 1024 * 1024;
+pub const MAX_CAPE_DIMENSION: u32 = 8192;
+pub const MAX_CAPE_PIXELS: u64 = 8_388_608;
+pub const MAX_CAPE_FRAMES: u32 = 128;
+pub const MAX_CAPE_SEQUENCE_LENGTH: usize = 512;
 const ACCESS_EXPIRY_LEEWAY_SECS: u64 = 30;
 const MOD_EXPIRY_LEEWAY_SECS: u64 = 60;
 const DEFAULT_MOD_TOKEN_TTL_SECS: u64 = 15 * 60;
@@ -313,6 +318,37 @@ impl Default for MapleEntitlement {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct CapeAnimationSpec {
+    #[serde(default)]
+    pub format: Option<String>,
+    #[serde(default)]
+    pub layout: Option<String>,
+    #[serde(default)]
+    pub frame_width: Option<u32>,
+    #[serde(default)]
+    pub frame_height: Option<u32>,
+    #[serde(default)]
+    pub frame_count: Option<u32>,
+    #[serde(default)]
+    pub columns: Option<u32>,
+    #[serde(default)]
+    pub rows: Option<u32>,
+    #[serde(default)]
+    pub fps: Option<f64>,
+    #[serde(default)]
+    pub frame_time_ms: Option<f64>,
+    #[serde(default)]
+    pub playback_order: Option<String>,
+    #[serde(default)]
+    pub frames: Option<Vec<u32>>,
+    #[serde(rename = "loop", default)]
+    pub loop_anim: Option<bool>,
+    #[serde(default)]
+    pub animated: Option<bool>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct MapleCosmeticItem {
     #[serde(default)]
     pub id: String,
@@ -339,6 +375,10 @@ pub struct MapleCosmeticItem {
     pub texture_sha256: Option<String>,
     #[serde(default)]
     pub granted_at_iso: Option<String>,
+    #[serde(default)]
+    pub animation: Option<CapeAnimationSpec>,
+    #[serde(default)]
+    pub metadata: Option<serde_json::Value>,
 }
 
 pub fn normalize_sha256_hex(raw: &str) -> Option<String> {
@@ -411,6 +451,273 @@ pub fn verify_cosmetic_asset_sha256(
     Ok(actual)
 }
 
+pub fn is_allowed_cape_frame_size(width: u32, height: u32) -> bool {
+    matches!((width, height), (64, 32) | (128, 64) | (256, 128))
+}
+
+fn is_gif_url(raw: &str) -> bool {
+    let lower = raw.trim().to_ascii_lowercase();
+    if lower.starts_with("data:image/gif") {
+        return true;
+    }
+    let path = lower
+        .split('?')
+        .next()
+        .unwrap_or(&lower)
+        .split('#')
+        .next()
+        .unwrap_or(&lower);
+    path.ends_with(".gif")
+}
+
+fn contains_apng_actl(bytes: &[u8]) -> bool {
+    let mut offset = 8usize;
+    while offset.saturating_add(8) <= bytes.len() {
+        let len = u32::from_be_bytes([
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+            bytes[offset + 3],
+        ]) as usize;
+        let chunk_type = &bytes[offset + 4..offset + 8];
+        if chunk_type == b"acTL" {
+            return true;
+        }
+        if chunk_type == b"IDAT" || chunk_type == b"IEND" {
+            return false;
+        }
+        let next = match offset.checked_add(12).and_then(|v| v.checked_add(len)) {
+            Some(v) if v > offset && v <= bytes.len() => v,
+            _ => return false,
+        };
+        offset = next;
+    }
+    false
+}
+
+/// Validates PNG signature, IHDR metadata, container safety (rejecting GIF/WebP/APNG),
+/// and exact frame/sprite-sheet geometry for static and animated Maple capes.
+pub fn validate_cape_png_bytes(
+    bytes: &[u8],
+    animation: Option<&CapeAnimationSpec>,
+) -> Result<(u32, u32), MapleApiError> {
+    let fail = |msg: &str| {
+        MapleApiError::new(MapleApiErrorKind::ValidationFailed, None, msg.to_string())
+    };
+    if bytes.is_empty() {
+        return Err(fail("Cape PNG file is empty."));
+    }
+    if (bytes.len() as u64) > MAX_COSMETIC_ASSET_BYTES {
+        return Err(fail("Cape PNG exceeds the 8 MiB size limit."));
+    }
+    if bytes.len() >= 6 && (&bytes[..6] == b"GIF87a" || &bytes[..6] == b"GIF89a") {
+        return Err(fail(
+            "GIF files are not supported. Upload a static PNG or PNG sprite sheet.",
+        ));
+    }
+    if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return Err(fail(
+            "WebP files are not supported. Upload a static PNG or PNG sprite sheet.",
+        ));
+    }
+    const PNG_SIG: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    if bytes.len() < 29 || bytes[..8] != PNG_SIG {
+        return Err(fail("Invalid PNG signature."));
+    }
+    let ihdr_len = u32::from_be_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
+    if &bytes[12..16] != b"IHDR" || ihdr_len != 13 {
+        return Err(fail("Malformed PNG IHDR chunk."));
+    }
+    let width = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let height = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+    let bit_depth = bytes[24];
+    let color_type = bytes[25];
+    if width < 1 || height < 1 || width > MAX_CAPE_DIMENSION || height > MAX_CAPE_DIMENSION {
+        return Err(fail("PNG dimensions exceed the 8192px safety limit."));
+    }
+    if (width as u64) * (height as u64) > MAX_CAPE_PIXELS {
+        return Err(fail("PNG pixel count exceeds the 8 MP safety limit."));
+    }
+    if !matches!(bit_depth, 1 | 2 | 4 | 8 | 16) || !matches!(color_type, 0 | 2 | 3 | 4 | 6) {
+        return Err(fail("Unsupported PNG bit depth or color format."));
+    }
+    if contains_apng_actl(bytes) {
+        return Err(fail(
+            "APNG files are not supported. Use a PNG sprite sheet with frame metadata.",
+        ));
+    }
+
+    let is_sprite = animation
+        .map(|a| {
+            a.format
+                .as_deref()
+                .map(|f| f.eq_ignore_ascii_case("sprite_sheet"))
+                .unwrap_or(false)
+                || a.animated.unwrap_or(false)
+                || a.frame_count.unwrap_or(0) > 1
+        })
+        .unwrap_or(false);
+
+    if !is_sprite {
+        if !is_allowed_cape_frame_size(width, height) {
+            return Err(fail(
+                "Static cape PNG must be 64x32, 128x64, or 256x128.",
+            ));
+        }
+        return Ok((width, height));
+    }
+
+    let spec = animation.unwrap();
+    let layout = spec
+        .layout
+        .as_deref()
+        .unwrap_or("vertical")
+        .trim()
+        .to_ascii_lowercase();
+    let frame_w = spec
+        .frame_width
+        .unwrap_or(if layout == "vertical" { width } else { 0 });
+    let frame_h = spec
+        .frame_height
+        .unwrap_or(if layout == "horizontal" { height } else { 0 });
+    if !is_allowed_cape_frame_size(frame_w, frame_h) {
+        return Err(fail(
+            "Sprite sheet frame dimensions must be 64x32, 128x64, or 256x128.",
+        ));
+    }
+    let frame_count = spec.frame_count.unwrap_or(0);
+    if !(1..=MAX_CAPE_FRAMES).contains(&frame_count) {
+        return Err(fail("Sprite sheet frameCount must be between 1 and 128."));
+    }
+    match layout.as_str() {
+        "horizontal" => {
+            if height != frame_h || width != frame_w.saturating_mul(frame_count) {
+                return Err(fail(
+                    "Horizontal sprite sheet dimensions do not match frameWidth * frameCount x frameHeight.",
+                ));
+            }
+        }
+        "grid" => {
+            let cols = spec.columns.unwrap_or(0);
+            let rows = spec.rows.unwrap_or(0);
+            if cols < 1 || rows < 1 || cols.saturating_mul(rows) < frame_count {
+                return Err(fail(
+                    "Grid sprite sheet columns * rows must cover frameCount.",
+                ));
+            }
+            if width != frame_w.saturating_mul(cols) || height != frame_h.saturating_mul(rows) {
+                return Err(fail(
+                    "Grid sprite sheet dimensions do not match frameWidth * columns x frameHeight * rows.",
+                ));
+            }
+        }
+        _ => {
+            if width != frame_w || height != frame_h.saturating_mul(frame_count) {
+                return Err(fail(
+                    "Vertical sprite sheet dimensions do not match frameWidth x frameHeight * frameCount.",
+                ));
+            }
+        }
+    }
+    Ok((width, height))
+}
+
+fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimationSpec> {
+    let spec = raw?;
+    let is_sprite = spec
+        .format
+        .as_deref()
+        .map(|f| f.trim().eq_ignore_ascii_case("sprite_sheet"))
+        .unwrap_or(false)
+        || spec.animated.unwrap_or(false)
+        || spec.frame_count.unwrap_or(0) > 1;
+    if !is_sprite {
+        return None;
+    }
+    let layout = match spec
+        .layout
+        .as_deref()
+        .unwrap_or("vertical")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "horizontal" => "horizontal",
+        "grid" => "grid",
+        _ => "vertical",
+    };
+    let frame_count = spec.frame_count.unwrap_or(0);
+    if !(1..=MAX_CAPE_FRAMES).contains(&frame_count) {
+        return None;
+    }
+    let (frame_width, frame_height) = match (spec.frame_width, spec.frame_height) {
+        (Some(w), Some(h)) if is_allowed_cape_frame_size(w, h) => (Some(w), Some(h)),
+        (None, None) => (None, None),
+        _ => return None,
+    };
+    let (columns, rows) = if layout == "grid" {
+        let c = spec.columns.unwrap_or(0);
+        let r = spec.rows.unwrap_or(0);
+        if c < 1 || r < 1 || c.saturating_mul(r) < frame_count {
+            return None;
+        }
+        (Some(c), Some(r))
+    } else if layout == "horizontal" {
+        (Some(frame_count), Some(1))
+    } else {
+        (Some(1), Some(frame_count))
+    };
+    let fps = spec
+        .fps
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .or_else(|| {
+            spec.frame_time_ms
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .map(|ms| 1000.0 / ms)
+        })
+        .map(|v| v.round().clamp(1.0, 60.0))
+        .unwrap_or(10.0);
+    let playback_order = match spec
+        .playback_order
+        .as_deref()
+        .unwrap_or("forward")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "reverse" => "reverse",
+        "ping_pong" | "ping-pong" | "pingpong" => "ping_pong",
+        _ => "forward",
+    };
+    let frames = match spec.frames {
+        Some(list) if !list.is_empty() => {
+            if list.len() > MAX_CAPE_SEQUENCE_LENGTH
+                || list.iter().any(|&idx| idx >= frame_count)
+            {
+                return None;
+            }
+            Some(list)
+        }
+        _ => None,
+    };
+    let animated = frame_count > 1 || frames.as_ref().map(|v| v.len() > 1).unwrap_or(false);
+    Some(CapeAnimationSpec {
+        format: Some("sprite_sheet".to_string()),
+        layout: Some(layout.to_string()),
+        frame_width,
+        frame_height,
+        frame_count: Some(frame_count),
+        columns,
+        rows,
+        fps: Some(fps),
+        frame_time_ms: None,
+        playback_order: Some(playback_order.to_string()),
+        frames,
+        loop_anim: Some(spec.loop_anim.unwrap_or(true)),
+        animated: Some(animated),
+    })
+}
+
 fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
     if c.id.trim().is_empty() {
         if let Some(ref cid) = c.cosmetic_id {
@@ -426,7 +733,12 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
         .model_format
         .as_deref()
         .map(str::trim)
-        .filter(|s| s.eq_ignore_ascii_case("bbmodel"))
+        .filter(|s| {
+            s.eq_ignore_ascii_case("bbmodel")
+                || s.eq_ignore_ascii_case("png")
+                || s.eq_ignore_ascii_case("cape")
+                || s.eq_ignore_ascii_case("sprite_sheet")
+        })
         .map(|s| s.to_ascii_lowercase());
     c.asset_version = c
         .asset_version
@@ -460,8 +772,17 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
     } else {
         c.texture_url
             .as_deref()
+            .filter(|u| !is_gif_url(u))
             .and_then(|u| validate_cosmetic_asset_url(u, None))
     };
+
+    let raw_anim = c.animation.take().or_else(|| {
+        c.metadata
+            .as_ref()
+            .and_then(|m| m.get("animation"))
+            .and_then(|v| serde_json::from_value::<CapeAnimationSpec>(v.clone()).ok())
+    });
+    c.animation = normalize_cape_animation(raw_anim);
     c
 }
 
@@ -1053,10 +1374,6 @@ pub struct ModIdentityPayload {
     pub equipped_badge: Option<MapleBadgeInfo>,
     #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
-    /// Full account inventory for the local wardrobe. The mod still receives `cosmetics` as the
-    /// equipped-only render list so remote avatar rendering stays least-privilege and compatible.
-    #[serde(default)]
-    pub owned_cosmetics: Vec<MapleCosmeticItem>,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub verified_uuids: Vec<String>,
     #[serde(default)]
@@ -1584,11 +1901,6 @@ pub fn build_mod_payload_at(
             equipped_badge_id,
             equipped_badge,
             badges,
-            owned_cosmetics: if snap.signed_in {
-                snap.cosmetics.clone()
-            } else {
-                Vec::new()
-            },
             cosmetics: if snap.signed_in {
                 snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect()
             } else {
@@ -1619,7 +1931,6 @@ pub fn build_mod_payload_at(
         equipped_badge_id: None,
         equipped_badge: None,
         badges: Vec::new(),
-        owned_cosmetics: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
         token_scope: None,
@@ -3036,13 +3347,22 @@ pub fn fetch_verified_cosmetic_asset(
         }
     }
     let mut bytes = Vec::new();
-    res.take(MAX_BODY).read_to_end(&mut bytes).map_err(|e| {
-        MapleApiError::new(
-            MapleApiErrorKind::InvalidResponse,
+    res.take(MAX_COSMETIC_ASSET_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                Some(status),
+                format!("Could not read cosmetic asset bytes: {e}"),
+            )
+        })?;
+    if (bytes.len() as u64) > MAX_COSMETIC_ASSET_BYTES {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
             Some(status),
-            format!("Could not read cosmetic asset bytes: {e}"),
-        )
-    })?;
+            "Cosmetic asset exceeds the 8 MiB size limit.",
+        ));
+    }
     verify_cosmetic_asset_sha256(&bytes, expected_sha256)?;
     Ok(Some((bytes, etag)))
 }
@@ -3402,6 +3722,8 @@ mod tests {
                     model_sha256: None,
                     texture_sha256: None,
                     granted_at_iso: None,
+                    animation: None,
+                    metadata: None,
                 },
                 MapleCosmeticItem {
                     id: "maple-wings-frost".to_string(),
@@ -3417,6 +3739,8 @@ mod tests {
                     model_sha256: None,
                     texture_sha256: None,
                     granted_at_iso: None,
+                    animation: None,
+                    metadata: None,
                 },
             ],
             synced_settings: None,
@@ -4339,6 +4663,8 @@ mod tests {
             model_sha256: Some("short-bad-sha".to_string()),
             texture_sha256: None,
             granted_at_iso: None,
+            animation: None,
+            metadata: None,
         });
         assert!(untrusted.texture_url.is_none());
         assert!(untrusted.model_sha256.is_none());
@@ -4514,25 +4840,81 @@ mod tests {
     }
 
     #[test]
-    fn mod_payload_separates_owned_cosmetics_from_equipped_render_cosmetics() {
-        let session = MapleSession {
-            access_token: "mpl_la_secret".to_string(),
-            refresh_token: None,
-            mod_token: None,
-            mod_token_expires_at_epoch: None,
-            expires_at_epoch: None,
-            refresh_expires_at_epoch: None,
-            snapshot: sample_snapshot(),
-        };
+    fn cape_animation_normalization_and_png_validation_rejects_gif_and_bad_dims() {
+        fn make_png(w: u32, h: u32) -> Vec<u8> {
+            let mut out = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+            out.extend_from_slice(&13u32.to_be_bytes());
+            out.extend_from_slice(b"IHDR");
+            out.extend_from_slice(&w.to_be_bytes());
+            out.extend_from_slice(&h.to_be_bytes());
+            out.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+            out
+        }
 
-        let payload = build_mod_payload_at(Some(&session), None, 1_700_000_000);
-        assert_eq!(payload.owned_cosmetics.len(), 2);
-        assert!(payload
-            .owned_cosmetics
-            .iter()
-            .any(|item| item.id == "maple-wings-frost" && !item.equipped));
-        assert_eq!(payload.cosmetics.len(), 1);
-        assert_eq!(payload.cosmetics[0].id, "maple-cape-autumn");
-        assert!(payload.cosmetics[0].equipped);
+        // Static capes
+        assert!(validate_cape_png_bytes(&make_png(64, 32), None).is_ok());
+        assert!(validate_cape_png_bytes(&make_png(128, 64), None).is_ok());
+        assert!(validate_cape_png_bytes(&make_png(256, 128), None).is_ok());
+        assert!(validate_cape_png_bytes(&make_png(46, 22), None).is_err());
+        assert!(validate_cape_png_bytes(b"GIF89a......", None).is_err());
+
+        // Animated vertical sprite sheet
+        let anim = CapeAnimationSpec {
+            format: Some("sprite_sheet".to_string()),
+            layout: Some("vertical".to_string()),
+            frame_width: Some(64),
+            frame_height: Some(32),
+            frame_count: Some(4),
+            columns: None,
+            rows: None,
+            fps: Some(12.0),
+            frame_time_ms: None,
+            playback_order: Some("ping_pong".to_string()),
+            frames: None,
+            loop_anim: Some(true),
+            animated: Some(true),
+        };
+        assert!(validate_cape_png_bytes(&make_png(64, 128), Some(&anim)).is_ok());
+        assert!(validate_cape_png_bytes(&make_png(64, 96), Some(&anim)).is_err());
+
+        // normalize_cosmetic_item preserves metadata.animation and rejects .gif URLs
+        let item = normalize_cosmetic_item(MapleCosmeticItem {
+            id: "cape-anim".to_string(),
+            cosmetic_id: None,
+            kind: "cape".to_string(),
+            name: "Aurora".to_string(),
+            cosmetic_name: None,
+            equipped: true,
+            texture_url: Some("https://cdn.mapleclient.net/aurora.png".to_string()),
+            model_format: Some("png".to_string()),
+            asset_version: Some("v2".to_string()),
+            model_url: None,
+            model_sha256: None,
+            texture_sha256: None,
+            granted_at_iso: None,
+            animation: None,
+            metadata: Some(serde_json::json!({
+                "animation": {
+                    "format": "sprite_sheet",
+                    "layout": "vertical",
+                    "frameWidth": 64,
+                    "frameHeight": 32,
+                    "frameCount": 4,
+                    "fps": 12,
+                    "playbackOrder": "ping_pong",
+                    "loop": true
+                }
+            })),
+        });
+        assert_eq!(item.model_format.as_deref(), Some("png"));
+        assert!(item.texture_url.is_some());
+        assert_eq!(item.animation.as_ref().and_then(|a| a.frame_count), Some(4));
+        assert_eq!(item.animation.as_ref().and_then(|a| a.playback_order.as_deref()), Some("ping_pong"));
+
+        let gif_item = normalize_cosmetic_item(MapleCosmeticItem {
+            texture_url: Some("https://cdn.mapleclient.net/bad.gif".to_string()),
+            ..item
+        });
+        assert!(gif_item.texture_url.is_none());
     }
 }

@@ -39,6 +39,12 @@ class AppearanceTest {
         assertFalse(Appearance.blurMenus(config()));
     }
 
+    @Test void solidMapleThemesLeadTheAppearanceSelector() {
+        assertArrayEquals(new String[] {"Default", "Dark", "Colorful", "Light"}, Appearance.PRIMARY_THEMES);
+        assertTrue(java.util.Arrays.asList(Appearance.THEMES).contains("Liquid Glass"),
+            "the optional glass theme stays available to existing users");
+    }
+
     @Test void anOldNamedAccentKeepsItsColour() {
         MapleConfig c = config();
         set(c, "accent", "Ocean");
@@ -123,7 +129,7 @@ class AppearanceTest {
         Appearance.syncFromLauncher(c, "dark", "#FF641F");
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
-        assertEquals(0x181B19, dark.panel & 0xFFFFFF);
+        assertEquals(0x161A17, dark.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "classic", "#FF641F");
         MapleTheme classic = Appearance.theme(c);
         assertEquals(MapleTheme.DARK.panel & 0xFFFFFF, classic.panel & 0xFFFFFF);
@@ -199,5 +205,23 @@ class AppearanceTest {
         ModSettings.reset(c, Appearance.ID, Appearance.settings());
         assertEquals(MapleTheme.DARK.accent, Appearance.theme(c).accent);
         assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+    }
+
+    @Test void liquidGlassAndPrimaryCardsAndAliasesWorkCleanly() {
+        MapleConfig c = config();
+        set(c, "theme", "Liquid Glass");
+        assertTrue(Appearance.glass(c) && Appearance.theme(c).glass);
+        assertEquals("Liquid Glass", Appearance.currentThemeName(c));
+
+        set(c, "theme", "Maple");
+        assertEquals("Default", Appearance.currentThemeName(c));
+        assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+
+        Appearance.syncFromLauncher(c, "liquid_glass", "#7C3AED");
+        assertTrue(Appearance.theme(c).glass);
+        assertEquals(0xFF7C3AED, Appearance.theme(c).accent);
+
+        assertEquals(4, Appearance.PRIMARY_THEMES.length);
+        assertEquals(6, Appearance.ACCENT_PRESETS.length);
     }
 }

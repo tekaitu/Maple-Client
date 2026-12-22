@@ -1,13 +1,11 @@
 package dev.mapleclient.client.mod;
 
-import dev.mapleclient.core.module.ModRegistry;
-import dev.mapleclient.core.module.MapleMod;
-
-import dev.mapleclient.core.input.Keys;
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.mapleclient.client.runtime.MapleKeyRegistry;
 import dev.mapleclient.core.config.MapleConfig;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import dev.mapleclient.core.input.Keys;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.module.ModRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -21,21 +19,28 @@ import java.util.Map;
  * Add a "key.maple.toggle.<id>" entry to the language file so vanilla Controls shows a readable name.
  */
 public final class ModKeys {
-    static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("maple_core", "modules"));
+    static final KeyMapping.Category CATEGORY = MapleKeyRegistry.registerCategory(Identifier.fromNamespaceAndPath("maple_core", "modules"));
     private static final Map<String, KeyMapping> KEYS = new LinkedHashMap<>();
+
     private ModKeys() { }
 
     /** Call once at client start, after every module is registered. */
     public static void registerAll() {
         for (MapleMod mod : ModRegistry.all()) {
             if (!mod.available()) continue;
-            KEYS.put(mod.id(), KeyBindingHelper.registerKeyBinding(new KeyMapping("key.maple.toggle." + mod.id(), InputConstants.Type.KEYSYM, Keys.UNKNOWN, CATEGORY)));
+            KEYS.put(mod.id(), MapleKeyRegistry.register(
+                new KeyMapping("key.maple.toggle." + mod.id(), InputConstants.Type.KEYSYM, Keys.UNKNOWN, CATEGORY)
+            ));
         }
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+        MapleKeyRegistry.onClientTick(client -> {
             MapleConfig cfg = MapleConfig.get(client.gameDirectory.toPath());
-            for (Map.Entry<String, KeyMapping> e : KEYS.entrySet())
-                while (e.getValue().consumeClick())
-                    if (client.screen == null) ModRegistry.find(e.getKey()).ifPresent(m -> m.setEnabled(cfg, !m.enabled(cfg)));
+            for (Map.Entry<String, KeyMapping> e : KEYS.entrySet()) {
+                while (e.getValue().consumeClick()) {
+                    if (client.screen == null) {
+                        ModRegistry.find(e.getKey()).ifPresent(m -> m.setEnabled(cfg, !m.enabled(cfg)));
+                    }
+                }
+            }
         });
     }
 

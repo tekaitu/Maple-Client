@@ -25,7 +25,7 @@ import dev.mapleclient.core.layout.SocialLayout;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
-import net.fabricmc.loader.api.FabricLoader;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -78,8 +78,9 @@ public final class MapleTitleScreen extends TitleScreen {
         if (skin == null) skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         playerName = mc.getUser().getName();
         String coreVer = modVersion("maple_core");
-        if ("?".equals(coreVer)) coreVer = modVersion("cirrus_fabric");
-        versionLine = Brand.SHORT + " " + coreVer + "  ·  Minecraft " + modVersion("minecraft");
+        if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = modVersion("cirrus_fabric");
+        if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = RuntimeEnvironment.coreVersion();
+        versionLine = Brand.SHORT + " " + coreVer + "  ·  Minecraft " + RuntimeEnvironment.minecraftVersion();
 
         var snap = MaplePlatformState.current();
         boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
@@ -147,7 +148,7 @@ public final class MapleTitleScreen extends TitleScreen {
     }
 
     private static String modVersion(String id) {
-        return FabricLoader.getInstance().getModContainer(id).map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
+        return RuntimeEnvironment.modVersion(id);
     }
 
     private void add(AbstractWidget widget) {

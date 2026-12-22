@@ -5,9 +5,6 @@ import dev.mapleclient.core.render.CornerMask;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -17,16 +14,7 @@ public final class CornerTextures {
     private static final int MAX_RADIUS = 64;
     private static final int MAX_CACHE_SIZE = 64;
     private static final Map<Integer, Identifier> CACHE = new LinkedHashMap<>(16, 0.75f, true);
-    private static boolean lifecycleRegistered;
     private CornerTextures() { }
-
-    public static void registerLifecycle() {
-        if (lifecycleRegistered) return;
-        lifecycleRegistered = true;
-        Identifier id = Identifier.fromNamespaceAndPath("maple_core", "corner_texture_cache");
-        ResourceManagerReloadListener listener = manager -> clearAll(Minecraft.getInstance());
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(id, listener);
-    }
 
     static Identifier get(int r, int t) {
         r = Math.max(1, Math.min(MAX_RADIUS, r));

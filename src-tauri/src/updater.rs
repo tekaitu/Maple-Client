@@ -197,9 +197,8 @@ pub fn from_release_json(json: &str, current: &str) -> Result<UpdateCheck, Strin
     let page = value
         .get("html_url")
         .and_then(|u| u.as_str())
-        .and_then(|u| Url::parse(u).ok())
-        .filter(host_allowed)
-        .map(|u| u.to_string());
+        .filter(|u| allowed_page(u))
+        .map(str::to_string);
     let notes = value
         .get("body")
         .and_then(|b| b.as_str())
@@ -221,7 +220,7 @@ pub fn from_release_json(json: &str, current: &str) -> Result<UpdateCheck, Strin
         // Signed installs are not configured in this build (see the docs).
         install_ready: false,
         install_message:
-            "Automatic installation needs a signed Maple release. This build can open the official release page instead."
+            "Open the official release page to download the latest installer. Running it updates your existing Maple Client installation in place while keeping your accounts, settings, and instances."
                 .to_string(),
     })
 }
@@ -445,6 +444,10 @@ mod tests {
         let json = serde_json::json!({"tag_name": "v9.0.0", "html_url": "http://evil.example.com/x"});
         let check = from_release_json(&json.to_string(), "0.3.3").unwrap();
         assert_eq!(check.page_url, None);
+
+        let wrong_repo = serde_json::json!({"tag_name": "v9.0.0", "html_url": "https://github.com/other/repo/releases/tag/v9.0.0"});
+        let check_wrong = from_release_json(&wrong_repo.to_string(), "0.3.3").unwrap();
+        assert_eq!(check_wrong.page_url, None);
     }
 
     #[test]

@@ -1396,8 +1396,8 @@ function SettingsForm({
           new build replaces it.
         </p>
         <p className="muted small">
-          Maple Client is distributed privately. Updates arrive through the launcher itself; there is no repository page
-          to visit and no source download to install.
+          New releases update your existing Maple Client installation in place. When an update is available, you can
+          open the official release page directly from the check panel above to download the installer.
         </p>
       </Card>
             </>

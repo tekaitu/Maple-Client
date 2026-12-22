@@ -2,6 +2,24 @@ import { useSyncExternalStore } from "react";
 
 export type NoticeTone = "info" | "good" | "warn" | "bad";
 export type NotificationImportance = "important" | "routine";
+export type NotificationCategory =
+  | "friends"
+  | "messages"
+  | "downloads"
+  | "updates"
+  | "cosmetics"
+  | "announcements"
+  | "system";
+
+export const NOTIFICATION_CATEGORY_LABELS: Record<NotificationCategory, string> = {
+  friends: "Friends",
+  messages: "Messages",
+  downloads: "Downloads",
+  updates: "Updates",
+  cosmetics: "Cosmetics",
+  announcements: "Announcements",
+  system: "System",
+};
 
 export type NotificationTarget =
   | {
@@ -11,7 +29,7 @@ export type NotificationTarget =
       peerUuid?: string;
     }
   | {
-      page: "accounts" | "diagnostics" | "versions" | "home" | "settings";
+      page: "accounts" | "diagnostics" | "versions" | "home" | "settings" | "skins" | "mods";
       section?: string;
     };
 
@@ -21,6 +39,7 @@ export interface AppNotification {
   body?: string;
   tone: NoticeTone;
   importance: NotificationImportance;
+  category: NotificationCategory;
   at: number;
   read: boolean;
   target?: NotificationTarget;
@@ -28,8 +47,27 @@ export interface AppNotification {
 }
 
 const KEY = "cirrus.notifications";
+const PREFS_KEY = "maple.notificationPrefs.v1";
 const MAX = 30;
 const DEDUPE_WINDOW_MS = 10_000;
+
+export function inferNotificationCategory(input: {
+  title?: string;
+  target?: NotificationTarget;
+  dedupeKey?: string;
+  category?: NotificationCategory;
+}): NotificationCategory {
+  if (input.category) return input.category;
+  const dk = (input.dedupeKey ?? "").toLowerCase();
+  const title = (input.title ?? "").toLowerCase();
+  if (dk.startsWith("dm:") || input.target?.page === "friends" && input.target.conversationId) return "messages";
+  if (dk.startsWith("friend") || input.target?.page === "friends") return "friends";
+  if (dk.startsWith("update") || title.includes("update available")) return "updates";
+  if (dk.startsWith("dl:") || title.includes("download") || title.includes("installed") || title.includes("modpack")) return "downloads";
+  if (dk.startsWith("cosmetic") || input.target?.page === "skins" || title.includes("skin") || title.includes("cape")) return "cosmetics";
+  if (dk.startsWith("announce") || title.includes("announcement")) return "announcements";
+  return "system";
+}
 
 export function inferNotificationImportance(input: {
   tone?: NoticeTone;
@@ -86,6 +124,12 @@ function load(): AppNotification[] {
           target: item.target,
           dedupeKey: item.dedupeKey,
         }),
+        category: inferNotificationCategory({
+          title: item.title,
+          target: item.target,
+          dedupeKey: item.dedupeKey,
+          category: item.category,
+        }),
         at: typeof item.at === "number" ? item.at : Date.now(),
         read: Boolean(item.read),
         target: item.target,
@@ -136,9 +180,19 @@ export function notify(n: {
   body?: string;
   tone?: NoticeTone;
   importance?: NotificationImportance;
+  category?: NotificationCategory;
   target?: NotificationTarget;
   dedupeKey?: string;
 }): void {
+  const category = inferNotificationCategory({
+    title: n.title,
+    target: n.target,
+    dedupeKey: n.dedupeKey,
+    category: n.category,
+  });
+  if (isCategoryMuted(category) && n.tone !== "bad") {
+    return;
+  }
   const at = Date.now();
   const id = `${at}-${Math.random().toString(36).slice(2, 7)}`;
   const tone = n.tone ?? "info";
@@ -162,6 +216,7 @@ export function notify(n: {
       body: n.body,
       tone,
       importance,
+      category,
       at,
       target: n.target ?? existingDuplicate.target,
       dedupeKey: dedupeKey ?? existingDuplicate.dedupeKey,
@@ -171,7 +226,7 @@ export function notify(n: {
   }
 
   commit([
-    { id, title: n.title, body: n.body, tone, importance, at, read: false, target: n.target, dedupeKey },
+    { id, title: n.title, body: n.body, tone, importance, category, at, read: false, target: n.target, dedupeKey },
     ...items,
   ]);
   const filteredToasts = dedupeKey ? toasts.filter((t) => t.dedupeKey !== dedupeKey) : toasts;
@@ -267,4 +322,59 @@ export function countByImportance(list: readonly AppNotification[]): {
     unreadImportant,
     unreadRoutine,
   };
+}
+
+export type NotificationPreferences = Record<NotificationCategory, boolean>;
+
+const DEFAULT_PREFS: NotificationPreferences = {
+  friends: true,
+  messages: true,
+  downloads: true,
+  updates: true,
+  cosmetics: true,
+  announcements: true,
+  system: true,
+};
+
+function loadPrefs(): NotificationPreferences {
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw) as Partial<NotificationPreferences>;
+    return { ...DEFAULT_PREFS, ...parsed };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+let prefs: NotificationPreferences = loadPrefs();
+const prefListeners = new Set<() => void>();
+
+export function getNotificationPreferences(): NotificationPreferences {
+  return prefs;
+}
+
+export function isCategoryMuted(category: NotificationCategory): boolean {
+  return prefs[category] === false;
+}
+
+export function setNotificationCategoryEnabled(category: NotificationCategory, enabled: boolean): void {
+  prefs = { ...prefs, [category]: enabled };
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* ignore */
+  }
+  prefListeners.forEach((l) => l());
+}
+
+export function useNotificationPreferences(): NotificationPreferences {
+  return useSyncExternalStore(
+    (cb) => {
+      prefListeners.add(cb);
+      return () => prefListeners.delete(cb);
+    },
+    getNotificationPreferences,
+    () => DEFAULT_PREFS,
+  );
 }

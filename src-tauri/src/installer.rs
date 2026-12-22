@@ -20,6 +20,21 @@ use tauri::{AppHandle, Emitter};
 pub const INSTALLER_PROGRESS_EVENT: &str = "installer-progress";
 pub const UNINSTALL_FEEDBACK_URL: &str = "https://mapleclient.net/feedback/uninstall";
 pub const UNINSTALL_REGISTRY_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MapleClient";
+const LEGACY_UNINSTALL_REGISTRY_KEYS: &[&str] = &[
+    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\CirrusClient",
+    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\UnlimitedFPS",
+];
+const LEGACY_EXECUTABLE_NAMES: &[&str] = &[
+    "Cirrus Client.exe",
+    "Unlimited FPS.exe",
+    "maple-client.exe",
+];
+const LEGACY_INSTALL_DIR_NAMES: &[&str] = &[
+    "MapleClient",
+    "Cirrus Client",
+    "CirrusClient",
+    "Unlimited FPS",
+];
 
 /// Payload embedded by `build.rs` when `MAPLE_INSTALLER_PAYLOAD` is set during CI release builds.
 const EMBEDDED_PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/maple-client-payload.exe"));
@@ -449,7 +464,11 @@ pub fn validate_directory_path(raw: &str) -> DirectoryValidation {
 }
 
 fn read_existing_manifest(dir: &Path) -> (bool, Option<String>) {
-    let exe_exists = dir.join(executable_file_name()).is_file();
+    let canonical = executable_file_name();
+    let exe_exists = dir.join(canonical).is_file()
+        || LEGACY_EXECUTABLE_NAMES
+            .iter()
+            .any(|name| dir.join(name).is_file());
     let manifest_path = dir.join("maple-install.json");
     if let Ok(raw) = fs::read_to_string(&manifest_path) {
         if let Ok(parsed) = serde_json::from_str::<InstallManifest>(&raw) {
@@ -457,6 +476,54 @@ fn read_existing_manifest(dir: &Path) -> (bool, Option<String>) {
         }
     }
     (exe_exists, None)
+}
+
+fn detect_existing_install_dir() -> PathBuf {
+    if let Some(reg_dir) = query_windows_install_location() {
+        if reg_dir.is_dir() && read_existing_manifest(&reg_dir).0 {
+            return reg_dir;
+        }
+    }
+    let default_dir = default_install_dir();
+    if default_dir.is_dir() && read_existing_manifest(&default_dir).0 {
+        return default_dir;
+    }
+    if let Some(parent) = default_dir.parent() {
+        for legacy_name in LEGACY_INSTALL_DIR_NAMES {
+            let candidate = parent.join(legacy_name);
+            if candidate != default_dir && candidate.is_dir() && read_existing_manifest(&candidate).0 {
+                return candidate;
+            }
+        }
+    }
+    default_dir
+}
+
+fn cleanup_obsolete_install_files(install_dir: &Path, canonical_exe: &str) {
+    for legacy in LEGACY_EXECUTABLE_NAMES {
+        if *legacy != canonical_exe {
+            let path = install_dir.join(legacy);
+            if path.is_file() {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+    let old_backup = install_dir.join(format!("{canonical_exe}.old"));
+    if old_backup.is_file() {
+        let _ = fs::remove_file(old_backup);
+    }
+    if let Ok(entries) = fs::read_dir(install_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() {
+                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                    if name.ends_with(".maple-tmp") {
+                        let _ = fs::remove_file(path);
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn resolve_payload_info() -> (&'static str, u64) {
@@ -486,7 +553,7 @@ pub fn inspect_install(target_dir: Option<&str>) -> InstallerInspection {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| default_dir.clone());
+        .unwrap_or_else(detect_existing_install_dir);
     let chosen_str = chosen.display().to_string();
     let validation = validate_directory_path(&chosen_str);
     let (source, payload_bytes) = resolve_payload_info();
@@ -711,6 +778,14 @@ fn register_windows_uninstall(
     reg_add_sz("URLInfoAbout", "https://mapleclient.net")?;
     reg_add_dword("NoModify", "1")?;
     reg_add_dword("NoRepair", "1")?;
+
+    // Clean up legacy Apps & Features entries so upgrades never leave duplicate listings.
+    for legacy_key in LEGACY_UNINSTALL_REGISTRY_KEYS {
+        let _ = std::process::Command::new("reg")
+            .args(["delete", legacy_key, "/f"])
+            .creation_flags(0x0800_0000)
+            .status();
+    }
     Ok(())
 }
 
@@ -727,20 +802,24 @@ fn register_windows_uninstall(
 #[cfg(windows)]
 fn query_windows_install_location() -> Option<PathBuf> {
     use std::os::windows::process::CommandExt;
-    let out = std::process::Command::new("reg")
-        .args(["query", UNINSTALL_REGISTRY_KEY, "/v", "InstallLocation"])
-        .creation_flags(0x0800_0000)
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&out.stdout);
-    for line in text.lines() {
-        if let Some(idx) = line.find("REG_SZ") {
-            let val = line[idx + "REG_SZ".len()..].trim();
-            if !val.is_empty() {
-                return Some(PathBuf::from(val));
+    for key in std::iter::once(UNINSTALL_REGISTRY_KEY).chain(LEGACY_UNINSTALL_REGISTRY_KEYS.iter().copied()) {
+        let Ok(out) = std::process::Command::new("reg")
+            .args(["query", key, "/v", "InstallLocation"])
+            .creation_flags(0x0800_0000)
+            .output()
+        else {
+            continue;
+        };
+        if !out.status.success() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&out.stdout);
+        for line in text.lines() {
+            if let Some(idx) = line.find("REG_SZ") {
+                let val = line[idx + "REG_SZ".len()..].trim();
+                if !val.is_empty() {
+                    return Some(PathBuf::from(val));
+                }
             }
         }
     }
@@ -954,9 +1033,22 @@ pub fn run_install_with_payload(
 
     let digest = format!("{:x}", hasher.finalize());
 
+    // Verify staged payload size before touching any existing executable.
+    match fs::metadata(&temp_exe) {
+        Ok(m) if m.is_file() && m.len() == total_bytes => {}
+        Ok(_) => {
+            rollback(&temp_exe, &created_root);
+            return failed("Verification failed: staged file size did not match payload.".to_string());
+        }
+        Err(e) => {
+            rollback(&temp_exe, &created_root);
+            return failed(format!("Verification failed: staged file is missing ({e})."));
+        }
+    }
+
     // Ensure previous executable can be replaced cleanly if upgrading; on Windows a running binary cannot be overwritten.
-    if final_exe.exists() {
-        let backup_exe = install_dir.join(format!("{exe_name}.old"));
+    let backup_exe = install_dir.join(format!("{exe_name}.old"));
+    let had_backup = if final_exe.exists() {
         let _ = fs::remove_file(&backup_exe);
         if let Err(e) = fs::rename(&final_exe, &backup_exe) {
             rollback(&temp_exe, &created_root);
@@ -970,21 +1062,32 @@ pub fn run_install_with_payload(
             rollback(&temp_exe, &created_root);
             return failed(format!("Could not finalize executable: {e}"));
         }
-        let _ = fs::remove_file(&backup_exe);
-    } else if let Err(e) = fs::rename(&temp_exe, &final_exe) {
-        rollback(&temp_exe, &created_root);
-        return failed(format!("Could not finalize executable: {e}"));
-    }
+        true
+    } else {
+        if let Err(e) = fs::rename(&temp_exe, &final_exe) {
+            rollback(&temp_exe, &created_root);
+            return failed(format!("Could not finalize executable: {e}"));
+        }
+        false
+    };
 
     let final_meta = match fs::metadata(&final_exe) {
         Ok(m) if m.is_file() && m.len() == total_bytes => m,
         Ok(_) => {
+            if had_backup {
+                let _ = fs::rename(&backup_exe, &final_exe);
+            }
             return failed("Verification failed: installed file size did not match payload.".to_string());
         }
         Err(e) => {
+            if had_backup {
+                let _ = fs::rename(&backup_exe, &final_exe);
+            }
             return failed(format!("Verification failed: installed file is missing ({e})."));
         }
     };
+
+    cleanup_obsolete_install_files(&install_dir, exe_name);
 
     #[cfg(unix)]
     {
@@ -1017,7 +1120,11 @@ pub fn run_install_with_payload(
         bytes: final_meta.len(),
     };
     if let Ok(json) = serde_json::to_string_pretty(&manifest) {
-        let _ = fs::write(install_dir.join("maple-install.json"), json);
+        let manifest_path = install_dir.join("maple-install.json");
+        let manifest_tmp = install_dir.join("maple-install.json.maple-tmp");
+        if fs::write(&manifest_tmp, json).is_ok() {
+            let _ = fs::rename(&manifest_tmp, &manifest_path);
+        }
     }
 
     let _ = register_windows_uninstall(
@@ -1304,5 +1411,33 @@ mod tests {
         let outcome = run_install_with_payload(None, &options, &cancel, Some(vec![1u8; 4096]));
         assert_eq!(outcome.status, "cancelled");
         assert!(!target.exists());
+    }
+
+    #[test]
+    fn upgrade_cleans_obsolete_legacy_binaries_without_touching_user_files() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let target = tmp.path().join("MapleClient");
+        fs::create_dir_all(&target).unwrap();
+        let legacy_exe = target.join("Cirrus Client.exe");
+        let stale_tmp = target.join("old-build.maple-tmp");
+        let user_file = target.join("notes.txt");
+        fs::write(&legacy_exe, b"old-cirrus").unwrap();
+        fs::write(&stale_tmp, b"partial").unwrap();
+        fs::write(&user_file, b"keep-user-data").unwrap();
+
+        assert!(read_existing_manifest(&target).0, "legacy executable should be detected as an existing install");
+
+        let options = InstallerOptions {
+            install_dir: target.display().to_string(),
+            create_desktop_shortcut: false,
+            create_start_menu_shortcut: false,
+        };
+        let cancel = Arc::new(AtomicBool::new(false));
+        let outcome = run_install_with_payload(None, &options, &cancel, Some(vec![0x42u8; 2048]));
+        assert_eq!(outcome.status, "installed", "{:?}", outcome.message);
+        assert!(outcome.upgraded);
+        assert!(!legacy_exe.exists(), "obsolete legacy binary should be removed after verified upgrade");
+        assert!(!stale_tmp.exists(), "stale temp artifact should be removed");
+        assert_eq!(fs::read_to_string(&user_file).unwrap(), "keep-user-data");
     }
 }

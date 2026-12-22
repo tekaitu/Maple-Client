@@ -240,7 +240,7 @@ pub fn default_for(info: &InstallInfo) -> InstanceConfig {
         loader: loader_id(info.loader.is_some()).to_string(),
         loader_version: info.loader.clone(),
         name: format!(
-            "Minecraft {}{}",
+            "Maple {}{}",
             info.minecraft,
             if info.loader.is_some() { " Fabric" } else { "" }
         ),
@@ -265,7 +265,7 @@ fn sanitise(mut cfg: InstanceConfig) -> Option<InstanceConfig> {
         return None;
     }
     if cfg.name.trim().is_empty() || cfg.name.chars().count() > 40 || cfg.name.chars().any(char::is_control) {
-        cfg.name = format!("Minecraft {}", cfg.minecraft);
+        cfg.name = format!("Maple {}", cfg.minecraft);
     }
     if cfg.icon > 7 {
         cfg.icon %= 8;
@@ -807,7 +807,7 @@ mod tests {
         let cfg = default_for(&info("1.20.6", Some("0.16.9")));
         assert_eq!(cfg.loader, "fabric");
         assert_eq!(cfg.loader_version.as_deref(), Some("0.16.9"));
-        assert_eq!(cfg.name, "Minecraft 1.20.6 Fabric");
+        assert_eq!(cfg.name, "Maple 1.20.6 Fabric");
         let vanilla = default_for(&info("1.8.9", None));
         assert_eq!(vanilla.loader_version, None);
         assert_eq!(vanilla.loader, "vanilla");

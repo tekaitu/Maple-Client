@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { CommandPalette } from "./components/CommandPalette";
@@ -7,24 +7,15 @@ import { LicenseDialog } from "./components/LicenseDialog";
 import { SignInDialog } from "./components/SignInDialog";
 import { SetupWizard } from "./components/SetupWizard";
 import { GameDialog } from "./components/GameDialog";
-import { FooterBar } from "./components/FooterBar";
 import { Header, Sidebar, type PageId } from "./components/Navigation";
 import { resetSetupState, shouldAutoOpenSetup } from "./core/setup";
 import { LICENSE_VERSION } from "./content/license";
 import { api } from "./api/client";
 import { useAppData, type AppData } from "./hooks/useAppData";
 import { useTheme } from "./hooks/useTheme";
-import { DiagnosticsPage } from "./pages/Diagnostics";
 import { HomePage } from "./pages/Home";
-import { AboutPage } from "./pages/About";
-import { AccountsPage } from "./pages/Accounts";
-import { ModsPage } from "./pages/Mods";
-import { SkinsPage } from "./pages/Skins";
 import { ServersPage } from "./pages/Servers";
-import { FriendsPage } from "./pages/Friends";
-import { VersionsPage } from "./pages/Versions";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { SettingsPage } from "./pages/Settings";
 import { pageForShortcut } from "./core/shortcuts";
 import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
@@ -39,9 +30,28 @@ import {
 } from "./core/serverRecognition";
 import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
-import { I18nProvider, normalizeLanguage, useTranslation, type AppLanguage } from "./i18n";
+import { recordDownloadJob } from "./core/downloads";
+import { recordGamingSession } from "./core/insights";
+import { I18nProvider, LANGUAGE_STORAGE_KEY, normalizeLanguage, useTranslation, type AppLanguage } from "./i18n";
 
 const COMPACT_KEY = "maple.sidebarCompact";
+
+const AboutPage = lazy(() => import("./pages/About").then((module) => ({ default: module.AboutPage })));
+const AccountsPage = lazy(() => import("./pages/Accounts").then((module) => ({ default: module.AccountsPage })));
+const DiagnosticsPage = lazy(() => import("./pages/Diagnostics").then((module) => ({ default: module.DiagnosticsPage })));
+const FriendsPage = lazy(() => import("./pages/Friends").then((module) => ({ default: module.FriendsPage })));
+const ModsPage = lazy(() => import("./pages/Mods").then((module) => ({ default: module.ModsPage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
+const SkinsPage = lazy(() => import("./pages/Skins").then((module) => ({ default: module.SkinsPage })));
+const VersionsPage = lazy(() => import("./pages/Versions").then((module) => ({ default: module.VersionsPage })));
+
+function PageLoading() {
+  return (
+    <div className="page-loading" role="status" aria-label="Loading page">
+      <span className="page-loading__spinner" aria-hidden="true" />
+    </div>
+  );
+}
 
 function readCompact(): boolean {
   try {
@@ -62,7 +72,16 @@ export default function App() {
     ? normalizeLanguage(data.maple.snapshot.syncedSettings.language)
     : null;
 
-  const effectiveInitialLanguage = savedLanguage ?? syncedLanguage;
+  const storedLanguage: AppLanguage | null = (() => {
+    try {
+      const raw = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+      return raw ? normalizeLanguage(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const effectiveInitialLanguage = storedLanguage ?? savedLanguage ?? syncedLanguage;
 
   const handleLanguageChange = useCallback(
     (next: AppLanguage) => {
@@ -167,6 +186,7 @@ function AppWorkspace({ data }: { data: AppData }) {
     navigate(target.page, target.section);
   };
 
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const openAccount = () => setAccountOpen(true);
   // The Accounts page already shows the account, so the account button does not also open the panel there.
   const toggleAccount = () => (page === "accounts" ? undefined : setAccountOpen((v) => !v));
@@ -246,18 +266,40 @@ function AppWorkspace({ data }: { data: AppData }) {
   const runPhase = data.game.run.phase;
 
   const prevRun = useRef(runPhase);
+  const sessionStartRef = useRef<{ at: number; instanceId: string | null; instanceName: string; minecraft: string; loader: string } | null>(null);
   const runState = data.game.run;
   useEffect(() => {
     if (prevRun.current === runPhase) return;
+    const wasRunning = prevRun.current === "running";
     prevRun.current = runPhase;
     if (runPhase === "running") {
+      const startedAt = Date.now();
+      sessionStartRef.current = {
+        at: startedAt,
+        instanceId: data.selection.instance?.id ?? null,
+        instanceName: data.game.launched?.instanceName ?? data.selection.instance?.name ?? data.selection.version,
+        minecraft: data.game.launched?.version ?? data.selection.version,
+        loader: data.game.launched?.loader ?? data.selection.loader,
+      };
       writeRecent({
         version: data.selection.version,
         loader: data.selection.loader,
         profile: null,
-        at: Date.now(),
+        at: startedAt,
       });
     } else if (runPhase === "ended") {
+      if (wasRunning && sessionStartRef.current) {
+        const s = sessionStartRef.current;
+        sessionStartRef.current = null;
+        recordGamingSession({
+          instanceId: s.instanceId,
+          instanceName: s.instanceName,
+          minecraft: s.minecraft,
+          loader: s.loader,
+          startedAt: s.at,
+          endedAt: Date.now(),
+        });
+      }
       if (runState.phase === "ended" && runState.crash) {
         notify({
           title: t("notifications.crashedTitle"),
@@ -269,6 +311,7 @@ function AppWorkspace({ data }: { data: AppData }) {
         });
       }
     } else if (runPhase === "error" && runState.phase === "error") {
+      sessionStartRef.current = null;
       notify({
         title: t("notifications.launchErrorTitle"),
         body: runState.message,
@@ -283,20 +326,106 @@ function AppWorkspace({ data }: { data: AppData }) {
 
   const instPhase = data.game.installer.phase;
   const prevInst = useRef(instPhase);
+  const gameInstallStartRef = useRef<number>(0);
   useEffect(() => {
     if (prevInst.current === instPhase) return;
+    const prev = prevInst.current;
     prevInst.current = instPhase;
-    if (instPhase === "error") {
-      notify({
-        title: t("notifications.installErrorTitle"),
-        tone: "bad",
-        importance: "important",
-        dedupeKey: "mc-install-error",
-        target: { page: "versions" },
-      });
+    if (instPhase === "running") {
+      gameInstallStartRef.current = Date.now();
+    } else if (prev === "running") {
+      const startedAt = gameInstallStartRef.current || Date.now();
+      const label = `Minecraft ${data.selection.version} (${data.selection.loader})`;
+      if (instPhase === "error") {
+        const errMsg = data.game.installer.phase === "error" ? data.game.installer.message : null;
+        recordDownloadJob({
+          kind: "game",
+          title: label,
+          detail: "Game files installation",
+          status: "failed",
+          percent: null,
+          error: errMsg,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+        notify({
+          title: t("notifications.installErrorTitle"),
+          tone: "bad",
+          importance: "important",
+          dedupeKey: "mc-install-error",
+          target: { page: "versions" },
+        });
+      } else if (instPhase === "cancelled") {
+        recordDownloadJob({
+          kind: "game",
+          title: label,
+          detail: "Cancelled by user",
+          status: "cancelled",
+          percent: null,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+      } else if (instPhase === "idle") {
+        recordDownloadJob({
+          kind: "game",
+          title: label,
+          detail: "Verified & installed",
+          status: "done",
+          percent: 100,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instPhase]);
+
+  const javaInstPhase = data.installer.state.phase;
+  const prevJavaInst = useRef(javaInstPhase);
+  const javaInstallStartRef = useRef<number>(0);
+  useEffect(() => {
+    if (prevJavaInst.current === javaInstPhase) return;
+    const prev = prevJavaInst.current;
+    prevJavaInst.current = javaInstPhase;
+    if (javaInstPhase === "running") {
+      javaInstallStartRef.current = Date.now();
+    } else if (prev === "running") {
+      const startedAt = javaInstallStartRef.current || Date.now();
+      if (javaInstPhase === "error") {
+        const errMsg = data.installer.state.phase === "error" ? data.installer.state.message : null;
+        recordDownloadJob({
+          kind: "java",
+          title: "Java Runtime",
+          detail: "Runtime installation",
+          status: "failed",
+          percent: null,
+          error: errMsg,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+      } else if (javaInstPhase === "cancelled") {
+        recordDownloadJob({
+          kind: "java",
+          title: "Java Runtime",
+          detail: "Cancelled by user",
+          status: "cancelled",
+          percent: null,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+      } else if (javaInstPhase === "done") {
+        recordDownloadJob({
+          kind: "java",
+          title: "Java Runtime",
+          detail: "Verified & installed",
+          status: "done",
+          percent: 100,
+          startedAt,
+          finishedAt: Date.now(),
+        });
+      }
+    }
+  }, [javaInstPhase, data.installer.state]);
 
   const [discordOn, setDiscordOn] = useState(readDiscordEnabled);
   const toggleDiscord = () =>
@@ -389,36 +518,45 @@ function AppWorkspace({ data }: { data: AppData }) {
             onAccountToggle={toggleAccount}
             onNotificationTarget={handleNotificationTarget}
             accountOpen={accountOpen}
+            accountButtonRef={accountButtonRef}
             player={identity}
           />
           <div className="workspace-col">
             <div className="content">
               <div key={page} className="page-enter">
-                {page === "home" && <HomePage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-                {(page === "versions" || page === "library") && (
-                  <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
-                )}
-                {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
-                {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
-                {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
-                {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-                {page === "friends" && (
-                  <FriendsPage
-                    social={social}
-                    maple={data.maple}
-                    account={data.account}
-                    pendingTarget={socialTarget}
-                    onConsumeTarget={() => setSocialTarget(null)}
-                    onNavigate={navigate}
-                  />
-                )}
-                {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
-                {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
-                {page === "diagnostics" && <DiagnosticsPage data={data} />}
+                <Suspense fallback={<PageLoading />}>
+                  {page === "home" && (
+                    <HomePage
+                      data={data}
+                      onNavigate={navigate}
+                      onOpenAccount={openAccount}
+                      friendCount={social.friends.length}
+                    />
+                  )}
+                  {(page === "versions" || page === "library") && (
+                    <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
+                  )}
+                  {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
+                  {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
+                  {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
+                  {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                  {page === "friends" && (
+                    <FriendsPage
+                      social={social}
+                      maple={data.maple}
+                      account={data.account}
+                      pendingTarget={socialTarget}
+                      onConsumeTarget={() => setSocialTarget(null)}
+                      onNavigate={navigate}
+                    />
+                  )}
+                  {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
+                  {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
+                  {page === "diagnostics" && <DiagnosticsPage data={data} />}
+                </Suspense>
               </div>
             </div>
             <UpdateNotice />
-            <FooterBar data={data} onNavigate={navigate} />
           </div>
         </section>
       </div>
@@ -432,19 +570,21 @@ function AppWorkspace({ data }: { data: AppData }) {
           }}
         >
           <div className="settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")}>
-            <SettingsPage
-              data={data}
-              section={settingsSection}
-              onNavigate={navigate}
-              onClose={() => setSettingsOpen(false)}
-              onOpenSetup={() => {
-                resetSetupState();
-                setSetupRerun(true);
-                setSettingsOpen(false);
-                setSetupOpen(true);
-              }}
-              discord={{ enabled: discordOn, onToggle: toggleDiscord }}
-            />
+            <Suspense fallback={<PageLoading />}>
+              <SettingsPage
+                data={data}
+                section={settingsSection}
+                onNavigate={navigate}
+                onClose={() => setSettingsOpen(false)}
+                onOpenSetup={() => {
+                  resetSetupState();
+                  setSetupRerun(true);
+                  setSettingsOpen(false);
+                  setSetupOpen(true);
+                }}
+                discord={{ enabled: discordOn, onToggle: toggleDiscord }}
+              />
+            </Suspense>
           </div>
         </div>
       )}
@@ -479,6 +619,7 @@ function AppWorkspace({ data }: { data: AppData }) {
       <AccountDrawer
         open={accountOpen}
         account={data.account}
+        anchorRef={accountButtonRef}
         onClose={() => setAccountOpen(false)}
         onManage={() => navigate("accounts")}
       />

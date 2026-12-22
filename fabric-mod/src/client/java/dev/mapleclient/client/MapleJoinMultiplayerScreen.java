@@ -3,10 +3,13 @@ package dev.mapleclient.client;
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.runtime.MapleServerListAccess;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.core.runtime.HookId;
+import dev.mapleclient.core.runtime.HookRegistry;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.render.Icons;
 import net.minecraft.client.Minecraft;
@@ -147,15 +150,20 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         }
         if (cfg == applied && list == appliedList && (atTop || cfg.partners().isEmpty())) return;
 
+        if (!(list instanceof MapleServerListAccess listAccess)) {
+            HookRegistry.recordSkipped(HookId.SERVER_LIST_ACCESS, "ServerSelectionListMixin not applied");
+            return;
+        }
+        HookRegistry.recordRan(HookId.SERVER_LIST_ACCESS);
         ServerSelectionList.Entry prevSelected = list.getSelected();
         for (PartnerEntry e : partnerEntries) {
-            if (list.children().contains(e)) list.removeEntry(e);
+            if (list.children().contains(e)) listAccess.maple$removeEntry(e);
         }
         partnerEntries.clear();
 
         List<ServerSelectionList.Entry> personal = new ArrayList<>(list.children());
         for (ServerSelectionList.Entry entry : personal) {
-            list.removeEntry(entry);
+            listAccess.maple$removeEntry(entry);
         }
 
         DashboardConfig.Advertised ad = cfg.advertised();
@@ -163,10 +171,10 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
             boolean advertised = ad != null && ad.partnerId().equals(p.id());
             PartnerEntry e = new PartnerEntry(list, this, p, advertised, advertised && ad.startButton() ? ad.label() : "");
             partnerEntries.add(e);
-            list.addEntry(e);
+            listAccess.maple$addEntry(e);
         }
         for (ServerSelectionList.Entry entry : personal) {
-            list.addEntry(entry);
+            listAccess.maple$addEntry(entry);
         }
         if (prevSelected != null && list.children().contains(prevSelected)) {
             list.setSelected(prevSelected);

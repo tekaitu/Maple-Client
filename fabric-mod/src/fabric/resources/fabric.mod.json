@@ -7,7 +7,6 @@
   "authors": ["Maple Client"],
   "license": "All-Rights-Reserved",
   "environment": "client",
-  "accessWidener": "maple_core.accesswidener",
   "mixins": [{ "config": "maple_core.mixins.json", "environment": "client" }],
   "entrypoints": {
     "client": ["dev.mapleclient.client.MapleFabricClient"]
@@ -15,7 +14,6 @@
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~1.21.11",
-    "java": ">=21",
-    "fabric-api": "*"
+    "java": ">=21"
   }
 }

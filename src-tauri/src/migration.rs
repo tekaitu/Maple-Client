@@ -29,18 +29,31 @@ pub fn migrate_legacy_layout(app_data_dir: &Path, app_config_dir: &Path, game_ro
     if let Some(roaming) = app_data_dir.parent() {
         let legacy_dir = roaming.join("com.limitedfps.app");
         if legacy_dir.is_dir() && legacy_dir != app_data_dir {
-            copy_if_missing(&legacy_dir.join("settings.json"), &app_config_dir.join("settings.json"));
-            copy_if_missing(&legacy_dir.join("accounts.json"), &app_config_dir.join("accounts.json"));
-            copy_if_missing(&legacy_dir.join("skins.json"), &app_config_dir.join("skins.json"));
+            for file in [
+                "settings.json",
+                "accounts.json",
+                "skins.json",
+                "instances.json",
+                "unlimited-instances.json",
+                "servers.json",
+                "playtime.json",
+            ] {
+                copy_if_missing(&legacy_dir.join(file), &app_config_dir.join(file));
+            }
         }
     }
 
-    // Cleanly remove obsolete legacy Cirrus core jar from default instances if present.
+    // Cleanly remove obsolete legacy Cirrus core jar and stale temp files from instances if present.
     let instances_dir = game_root.join("instances");
     if let Ok(entries) = fs::read_dir(instances_dir) {
         for entry in entries.flatten() {
             let mods_dir = entry.path().join("mods");
-            for stale in ["cirrus-client-fabric.jar", "cirrus-client-fabric.jar.disabled"] {
+            for stale in [
+                "cirrus-client-fabric.jar",
+                "cirrus-client-fabric.jar.disabled",
+                "cirrus-client-fabric.jar.old",
+                "maple-core.jar.tmp",
+            ] {
                 let p = mods_dir.join(stale);
                 if p.is_file() {
                     let _ = fs::remove_file(p);

@@ -349,7 +349,7 @@ describe("Complete To-Do UI integrations", () => {
     await settled();
 
     expect(screen.getByText(/Total playtime/)).toBeTruthy();
-    expect(screen.getByText(/3h/)).toBeTruthy();
+    expect(screen.getAllByText(/3h/).length).toBeGreaterThan(0);
     expect(screen.getByText(/This instance: 45m/)).toBeTruthy();
 
     await goToAccounts();

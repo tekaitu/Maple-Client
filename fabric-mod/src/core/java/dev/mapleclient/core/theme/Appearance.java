@@ -25,9 +25,13 @@ public final class Appearance {
 
     public static final String ID = "appearance";
     private static final int LIGHT = 3; // index of "Light" in THEMES
-    private static final int GLASS = 6; // index of "Glass" in THEMES
+    private static final int GLASS = 6; // index of "Liquid Glass" in THEMES
 
-    public static final String[] THEMES = {"Maple", "Dark", "Colorful", "Light", "Graphite", "Midnight", "Glass"};
+    public static final String[] THEMES = {"Default", "Dark", "Colorful", "Light", "Graphite", "Midnight", "Liquid Glass"};
+    /** Primary themes shown first in the Appearance selector; the optional glass theme remains available below. */
+    public static final String[] PRIMARY_THEMES = {"Default", "Dark", "Colorful", "Light"};
+    /** Preset accent swatch colours matching the Wardrobe circular colour selector. */
+    public static final int[] ACCENT_PRESETS = {Brand.MAIN, 0xFFDC2626, 0xFFDB2777, 0xFF7C3AED, 0xFF2563EB, 0xFF16A34A};
     /** The old named accents; only understood so a saved choice keeps its colour. The accent is a free colour now. */
     private static final String[] OLD_ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
     public static final String[] TEXTS = {"White", "Warm", "Cool", "Soft"};
@@ -37,26 +41,64 @@ public final class Appearance {
 
     // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
     // Maple's base surfaces use a warm, mineral charcoal rather than neutral black. Other palettes stay distinct and readable.
-    private static final int[] PANEL = {0x191715, 0x181B19, 0x142019, 0xF7F5F1, 0x202120, 0x10172B, 0x10161E};
-    private static final int[] POPUP = {0x24201D, 0x202421, 0x1B2822, 0xFFFFFF, 0x292B29, 0x151E3D, 0x202932};
-    private static final int[] TINT = {0xFFF7EE, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
+    private static final int[] PANEL = {MapleDesignTokens.MAPLE_FOREST & 0xFFFFFF, 0x161A17, 0x142019, 0xF7F5F1, 0x202120, 0x10172B, 0x10161E};
+    private static final int[] POPUP = {MapleDesignTokens.MAPLE_FOREST_SURFACE & 0xFFFFFF, 0x202421, 0x1B2822, 0xFFFFFF, 0x292B29, 0x151E3D, 0x202932};
+    private static final int[] TINT = {MapleDesignTokens.MAPLE_BONE, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
     private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 86}; // Glass stays layered and readable over gameplay
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
-    private static final int[] TEXT_COLOR = {0xFFFFF8F1, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
+    private static final int[] TEXT_COLOR = {MapleDesignTokens.MAPLE_BONE, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
     private static final int[] LIGHT_TEXT_COLOR = {0xFF222831, 0xFF344054, 0xFF1F2937, 0xFF4B5563};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-        Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Maple, Dark, Colorful, Light, Graphite, Midnight, Glass).", "Maple", THEMES).group("Look"),
+        Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Liquid Glass, Default, Dark, Light, Colorful, Graphite, Midnight).", "Default", THEMES)
+            .withAliases("Maple", "Default", "Classic", "Default", "Glass", "Liquid Glass", "liquid_glass", "Liquid Glass", "liquid glass", "Liquid Glass")
+            .group("Look"),
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
         Setting.toggle("animations", "Animations", "Smooth, clean transitions and hover animations in Maple menus.", true).group("Look"),
         Setting.choice("textcolor", "Text colour", "The colour tone of text in menus.", "White", TEXTS).group("Look"),
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Menus are solid by default; lower lets more of the game show through.", 100, 15, 100, 5, "%").group("Transparency"),
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
-        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. The Glass theme blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background")));
+        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. Liquid Glass blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background")));
 
     /** The Appearance options, in display order. */
     public static List<Setting> settings() { return SETTINGS; }
+
+    /** Index of a theme name inside {@link #THEMES} (supports legacy aliases "Maple" -> "Default" and "Glass" -> "Liquid Glass"). */
+    public static int themeIndex(String name) {
+        if (name == null) return 0;
+        String clean = name.trim();
+        if ("Maple".equalsIgnoreCase(clean) || "Classic".equalsIgnoreCase(clean)) return 0;
+        if ("Glass".equalsIgnoreCase(clean) || "Liquid Glass".equalsIgnoreCase(clean) || "liquid_glass".equalsIgnoreCase(clean)) return GLASS;
+        for (int i = 0; i < THEMES.length; i++) if (THEMES[i].equalsIgnoreCase(clean)) return i;
+        return 0;
+    }
+
+    /** Normalized theme label for display/storage. */
+    public static String currentThemeName(MapleConfig config) {
+        return config == null ? THEMES[0] : get(config, "theme");
+    }
+
+    /** Updates the current theme cleanly and invalidates the cache. */
+    public static void setTheme(MapleConfig config, String themeName) {
+        if (config == null || themeName == null) return;
+        ModSettings.set(config, ID, ModSettings.find(SETTINGS, "theme"), themeName);
+        cached = null;
+        cachedKey = null;
+    }
+
+    /** Updates the current accent hex cleanly and invalidates the cache. */
+    public static void setAccent(MapleConfig config, int argb) {
+        if (config == null) return;
+        ModSettings.set(config, ID, ModSettings.find(SETTINGS, "accent"), ColorValue.hex(argb));
+        cached = null;
+        cachedKey = null;
+    }
+
+    /** Active accent ARGB integer from config. */
+    public static int currentAccent(MapleConfig config) {
+        return config == null ? Brand.MAIN : (0xFF000000 | ColorValue.parse(get(config, "accent")));
+    }
 
     /** RGB of an old named accent ("Ocean"), or -1. */
     public static int legacyAccentRgb(String name) {
@@ -81,7 +123,7 @@ public final class Appearance {
         String k = key(config);
         MapleTheme t = cached;
         if (t != null && k.equals(cachedKey)) return t;
-        t = build(index(THEMES, get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
+        t = build(themeIndex(get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
             Integer.parseInt(get(config, "menuopacity")), Integer.parseInt(get(config, "dim")));
         cached = t;
         cachedKey = k;
@@ -129,7 +171,7 @@ public final class Appearance {
         boolean glass = i == GLASS;
         int panelRgb = 0xFF000000 | PANEL[i];
         int popupRgb = 0xFF000000 | POPUP[i];
-        int cardRgb = glass ? 0x80202630 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, 0xFF2B303A, 0.45f));
+        int cardRgb = glass ? 0x8A232B38 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, MapleDesignTokens.MAPLE_FOREST_SURFACE, 0.45f));
         int textRgb = light ? 0xFF2D2822 : 0xFFE5E7EB;
         return new int[] {panelRgb, popupRgb, cardRgb, textRgb, light ? 1 : 0, glass ? 1 : 0};
     }
@@ -138,13 +180,13 @@ public final class Appearance {
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
     public static boolean minecraftFont(MapleConfig config) { return config != null && get(config, "font").equals("Minecraft"); }
     public static boolean blurHudEditor(MapleConfig config) { return config != null && !get(config, "blur").equals(BLUR_OFF); }
-    /** Menus blur the game behind them when asked to ("All menus"), and by default with the Glass theme unless blur is Off. */
+    /** Menus blur the game behind them when asked to ("All menus"), and by default with Liquid Glass unless blur is Off. */
     public static boolean blurMenus(MapleConfig config) {
         if (config == null) return false;
         String blur = get(config, "blur");
         return blur.equals(BLUR_ALL) || (glass(config) && !blur.equals(BLUR_OFF));
     }
-    public static boolean glass(MapleConfig config) { return config != null && index(THEMES, get(config, "theme")) == GLASS; }
+    public static boolean glass(MapleConfig config) { return config != null && themeIndex(get(config, "theme")) == GLASS; }
 
     /**
      * Synchronizes theme and accent color supplied by the Maple Launcher when starting Minecraft.
@@ -162,9 +204,9 @@ public final class Appearance {
             else if ("light".equals(normTheme)) mappedTheme = "Light";
             else if ("graphite".equals(normTheme)) mappedTheme = "Graphite";
             else if ("midnight".equals(normTheme)) mappedTheme = "Midnight";
-            else if ("glass".equals(normTheme)) mappedTheme = "Glass";
-            else if ("classic".equals(normTheme) || "maple".equals(normTheme)) mappedTheme = "Maple";
-            else mappedTheme = "Maple";
+            else if ("glass".equals(normTheme) || "liquid_glass".equals(normTheme) || "liquid glass".equals(normTheme)) mappedTheme = "Liquid Glass";
+            else if ("default".equals(normTheme) || "classic".equals(normTheme) || "maple".equals(normTheme)) mappedTheme = "Default";
+            else mappedTheme = "Default";
         }
         String rawAccent = launcherAccent == null ? "" : launcherAccent.trim();
         String mappedAccent = rawAccent.isEmpty() ? "" : ColorValue.hex(ColorValue.parse(rawAccent));

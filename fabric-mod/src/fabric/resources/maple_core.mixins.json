@@ -15,7 +15,11 @@
     "GuiMixin",
     "HumanoidArmorLayerMixin",
     "EquipmentLayerRendererMixin",
-    "EntityHitboxDebugRendererMixin"
+    "EntityHitboxDebugRendererMixin",
+    "MinecraftMixin",
+    "PauseScreenMixin",
+    "OptionsMixin",
+    "ServerSelectionListMixin"
   ],
   "injectors": {
     "defaultRequire": 0

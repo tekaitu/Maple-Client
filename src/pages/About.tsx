@@ -68,10 +68,17 @@ export function AboutPage({
 
         <Card title={t("settings.tabs.updates")} icon={<DownloadIcon />} description={t("settings.tabs.updates")}>
           <p className="muted small">{MAPLE_ABOUT.updateSummary}</p>
-          <button type="button" className="btn" onClick={() => open(() => api.openCommunity())}>
-            <BrandIcon name="discord" />
-            {t("settings.general.joinDiscord")}
-          </button>
+          {onNavigate ? (
+            <button type="button" className="btn" onClick={() => onNavigate("settings", "updates")}>
+              <DownloadIcon />
+              {t("settings.tabs.updates")}
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => open(() => api.openCommunity())}>
+              <BrandIcon name="discord" />
+              {t("settings.general.joinDiscord")}
+            </button>
+          )}
         </Card>
 
         <Card title={t("settings.general.communityTitle")} icon={<SparkIcon />} description={t("settings.general.communityDescription")}>

@@ -19,7 +19,7 @@ import { Banner, Badge } from "./ui";
 import { INSTANCE_ICONS, iconLabel, supportsFabric } from "../core/instances";
 import { InstanceIconBadge } from "./InstanceIconBadge";
 import { VersionArt } from "./VersionCard";
-import { readImageFile } from "../core/instanceIcons";
+import { readImageFile, writeInstanceIcon } from "../core/instanceIcons";
 import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
 import type { MrpackInspection } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
@@ -203,7 +203,7 @@ export function CreateInstanceDialog({
       setMrpackInfo(null);
       return;
     }
-    if (!name.trim()) setName(version ? `Minecraft ${version}` : "New instance");
+    if (!name.trim()) setName(version ? `Maple ${version}` : "Maple instance");
   };
 
   const inspectMrpack = async (file: File | undefined) => {
@@ -270,7 +270,6 @@ export function CreateInstanceDialog({
       try {
         const result = await api.installMrpack(mrpackFile.name, mrpackData, clean, icon);
         if (photo) {
-          const { writeInstanceIcon } = await import("../core/instanceIcons");
           writeInstanceIcon(result.instance.id, photo);
         }
         onCreated(result.instance);
@@ -303,7 +302,6 @@ export function CreateInstanceDialog({
         clonedFrom: null,
       });
       if (photo) {
-        const { writeInstanceIcon } = await import("../core/instanceIcons");
         writeInstanceIcon(saved.id, photo);
       }
       onCreated(saved);

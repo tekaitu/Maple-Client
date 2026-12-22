@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CopyIcon, DiagnosticsIcon, DownloadIcon, FolderIcon, JavaIcon, MemoryIcon } from "../components/Icons";
+import { DiagnosticsEcosystemPanel } from "../components/DiagnosticsEcosystemPanel";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
@@ -278,6 +279,7 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
   return (
     <div className="page">
       <header className="page-head">
+        <span className="section-kicker">SYSTEM</span>
         <h1>{t("diagnostics.title")}</h1>
         <p className="muted">
           {insideTauri() ? t("diagnostics.runtimeLive") : t("diagnostics.runtimePreview")}
@@ -293,6 +295,7 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
       <JavaCard data={data} />
       <SettingsCard data={data} />
       <ReportCard data={data} />
+      <DiagnosticsEcosystemPanel data={data} />
     </div>
   );
 }

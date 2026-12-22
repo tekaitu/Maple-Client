@@ -29,6 +29,7 @@ import "./styles/front-design.css";
 import "./styles/setup.css";
 import "./styles/friends.css";
 import "./styles/rtl.css";
+import "./styles/maple-identity.css";
 
 initTheme();
 initWindowFrame();

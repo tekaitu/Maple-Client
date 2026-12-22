@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { SkinModel as Model } from "../api/types";
+import type { MapleCosmeticAnimation, SkinModel as Model } from "../api/types";
+import { inspectCapeDataUrl, isGifTextureReference, resolveCapeFrame } from "../core/capeFormat";
 import { FACE_SHADE, faceRect, groupSkinParts, partSize, type SkinPart } from "../core/skinGeometry";
 
 /** The still views the figure can be put in, plus the slow turn. */
@@ -153,10 +154,39 @@ const CAPE_FACES: Array<{
   { name: "bottom", u: 11, v: 0, w: CAPE_W, h: CAPE_D },
 ];
 
-function Cape({ texture, s }: { texture: string; s: number }) {
+function Cape({
+  texture,
+  s,
+  animation = null,
+  noMotion = false,
+}: {
+  texture: string;
+  s: number;
+  animation?: MapleCosmeticAnimation | null;
+  noMotion?: boolean;
+}) {
+  const gifBlocked = isGifTextureReference(texture);
+  const meta = useMemo(() => (gifBlocked ? null : inspectCapeDataUrl(texture, animation)), [gifBlocked, texture, animation]);
+  const [elapsedMs, setElapsedMs] = useState(0);
+
+  useEffect(() => {
+    setElapsedMs(0);
+    if (!meta || !meta.animated || meta.frameCount <= 1 || noMotion) return;
+    const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const intervalMs = Math.max(16, Math.round(1000 / Math.max(1, meta.fps)));
+    const id = window.setInterval(() => {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      setElapsedMs(Math.max(0, now - start));
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [meta, noMotion]);
+
+  if (gifBlocked || !meta) return null;
+
+  const frame = resolveCapeFrame(meta, elapsedMs, noMotion, s);
   const sheet = {
     backgroundImage: `url(${texture})`,
-    backgroundSize: `${64 * s}px ${32 * s}px`,
+    backgroundSize: frame.bgSizeCss,
     backgroundRepeat: "no-repeat",
   };
   const place = (face: (typeof CAPE_FACES)[number]) => {
@@ -165,8 +195,8 @@ function Cape({ texture, s }: { texture: string; s: number }) {
       ...sheet,
       width: face.w * s,
       height: face.h * s,
-      backgroundSize: `${64 * s}px ${32 * s}px`,
-      backgroundPosition: `-${face.u * s}px -${face.v * s}px`,
+      backgroundSize: frame.bgSizeCss,
+      backgroundPosition: `-${frame.bgPosXRatio + face.u * s}px -${frame.bgPosYRatio + face.v * s}px`,
       filter: brightnessFilter(FACE_SHADE[face.name] ?? 0),
       left: "50%" as const,
       top: "50%" as const,
@@ -196,7 +226,12 @@ function Cape({ texture, s }: { texture: string; s: number }) {
       <span className="skin-cape-sway">
         <span className="skin-cape-box" style={{ width: CAPE_W * s, height: CAPE_H * s }}>
           {CAPE_FACES.map((face) => (
-            <span key={face.name} className="skin-cape" style={place(face)} />
+            <span
+              key={face.name}
+              className="skin-cape"
+              data-cape-frame={meta.animated ? String(frame.frameIndex) : undefined}
+              style={place(face)}
+            />
           ))}
         </span>
       </span>
@@ -219,6 +254,7 @@ export function SkinFigure({
   label,
   draggable = false,
   cape = null,
+  capeAnimation = null,
   autoRotate = false,
   resetToken = 0,
   className = "",
@@ -235,8 +271,10 @@ export function SkinFigure({
   label: string;
   /** Let the player turn the figure by dragging it. */
   draggable?: boolean;
-  /** A cape texture (64 x 32) to hang on the figure. */
+  /** A cape texture (64 x 32 static PNG, HD 2:1 PNG, or PNG sprite sheet) to hang on the figure. */
   cape?: string | null;
+  /** Optional sprite-sheet animation metadata for animated Maple capes. */
+  capeAnimation?: MapleCosmeticAnimation | null;
   /** Turn the figure on its own, smoothly, without a per-frame loop. */
   autoRotate?: boolean;
   /** Change this number to put the camera back to the view. */
@@ -396,7 +434,9 @@ export function SkinFigure({
                     className="skin-limb-offset"
                     style={{ transform: `translate3d(${-px}px, ${-py}px, ${-pz}px)` }}
                   >
-                    {group.id === "body" && cape && <Cape texture={cape} s={scale} />}
+                    {group.id === "body" && cape && (
+                      <Cape texture={cape} s={scale} animation={capeAnimation} noMotion={noMotion} />
+                    )}
                     {group.parts.map((part) => (
                       <Box key={part.id} part={part} skin={skin} s={scale} />
                     ))}

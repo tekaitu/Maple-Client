@@ -391,6 +391,53 @@ public final class BbModel {
         this.embeddedPng = embeddedPng;
     }
 
+    /**
+     * Builds a standard Minecraft {@code 10 x 16 x 1} standalone cape mesh anchored at {@link BoneAnchor#CAPE}
+     * using Mojang's normalized logical {@code 64 x 32} UV layout (scaling automatically to HD 2:1 PNGs and
+     * sprite-sheet UV windows).
+     */
+    public static BbModel createStandaloneCape(String name) {
+        Map<FaceDirection, FaceUv> faces = new EnumMap<FaceDirection, FaceUv>(FaceDirection.class);
+        faces.put(FaceDirection.SOUTH, new FaceUv(1f / 64f, 1f / 32f, 11f / 64f, 17f / 32f, 0, true));
+        faces.put(FaceDirection.NORTH, new FaceUv(12f / 64f, 1f / 32f, 22f / 64f, 17f / 32f, 0, true));
+        faces.put(FaceDirection.WEST, new FaceUv(0f / 64f, 1f / 32f, 1f / 64f, 17f / 32f, 0, true));
+        faces.put(FaceDirection.EAST, new FaceUv(11f / 64f, 1f / 32f, 12f / 64f, 17f / 32f, 0, true));
+        faces.put(FaceDirection.UP, new FaceUv(1f / 64f, 0f / 32f, 11f / 64f, 1f / 32f, 0, true));
+        faces.put(FaceDirection.DOWN, new FaceUv(11f / 64f, 0f / 32f, 21f / 64f, 1f / 32f, 0, true));
+
+        Cube capeCube = new Cube(
+            "maple-standalone-cape-cube",
+            "cape",
+            -5f, 8f, 2f,
+            5f, 24f, 3f,
+            0f,
+            0f, 24f, 2f,
+            0f, 0f, 0f,
+            true,
+            faces
+        );
+        Group capeGroup = new Group(
+            "maple-standalone-cape-group",
+            "cape",
+            BoneAnchor.CAPE,
+            true,
+            0f, 24f, 2f,
+            0f, 0f, 0f,
+            true,
+            Collections.singletonList(capeCube),
+            Collections.<Group>emptyList()
+        );
+        return new BbModel(
+            name == null ? "Maple Cape" : name,
+            64,
+            32,
+            false,
+            Collections.singletonList(capeGroup),
+            1,
+            null
+        );
+    }
+
     public String name() { return name; }
     public int resolutionWidth() { return resolutionWidth; }
     public int resolutionHeight() { return resolutionHeight; }

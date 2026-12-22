@@ -1890,53 +1890,38 @@ async fn launch_game(
             }
         }
     });
-    let equip_app = app.clone();
-    let equip_lang = launcher_lang.clone();
-    let equip_api_base = maple_auth::api_base();
-    let equip_cb: bridge::CosmeticEquipCallback = Arc::new(move |cosmetic_id, equipped| {
-        let maple_state = equip_app.state::<maple_auth::MapleAuthState>();
-        let store = maple_store_for_app(&equip_app);
-        let updated = maple_auth::execute_with_refresh(&maple_state, &equip_api_base, &store, |session| {
-            maple_auth::equip_cosmetic_err(&equip_api_base, session, cosmetic_id, equipped)
-        })
-        .map_err(String::from)?;
-        maple_state.update_snapshot(updated);
-        let refreshed = maple_state.session.lock().ok().and_then(|guard| guard.clone());
-        let current_profile = equip_app
-            .try_state::<AuthState>()
-            .and_then(|state| state.session.lock().ok().and_then(|g| g.as_ref().map(|v| v.profile.clone())));
-        let mut next = maple_auth::build_mod_payload(refreshed.as_ref(), current_profile.as_ref());
-        next.language = Some(equip_lang.clone());
-        Ok(next)
-    });
     let cosmetics_app = app.clone();
-    let cosmetics_lang = launcher_lang.clone();
     let cosmetics_api_base = maple_auth::api_base();
-    let cosmetics_refresh_cb: bridge::CosmeticRefreshCallback = Arc::new(move || {
+    let cosmetics_cb: bridge::CosmeticsBridgeCallback = Arc::new(move |action| {
         let maple_state = cosmetics_app.state::<maple_auth::MapleAuthState>();
         let store = maple_store_for_app(&cosmetics_app);
-        let updated = maple_auth::execute_with_refresh(&maple_state, &cosmetics_api_base, &store, |session| {
-            maple_auth::refresh_cosmetics_err(&cosmetics_api_base, session)
-        })
-        .map_err(String::from)?;
-        maple_state.update_snapshot(updated);
-        let refreshed = maple_state.session.lock().ok().and_then(|guard| guard.clone());
-        let current_profile = cosmetics_app
-            .try_state::<AuthState>()
-            .and_then(|state| state.session.lock().ok().and_then(|g| g.as_ref().map(|v| v.profile.clone())));
-        let mut next = maple_auth::build_mod_payload(refreshed.as_ref(), current_profile.as_ref());
-        next.language = Some(cosmetics_lang.clone());
-        Ok(next)
+        let base = cosmetics_api_base.clone();
+        let snap = match action {
+            bridge::CosmeticsBridgeAction::List => {
+                maple_auth::execute_with_refresh(&maple_state, &base, &store, |sess| {
+                    maple_auth::refresh_cosmetics_err(&base, sess)
+                })?
+            }
+            bridge::CosmeticsBridgeAction::Equip {
+                cosmetic_id,
+                equipped,
+            } => maple_auth::execute_with_refresh(&maple_state, &base, &store, |sess| {
+                maple_auth::equip_cosmetic_err(&base, sess, &cosmetic_id, equipped)
+            })?,
+        };
+        let items = snap.cosmetics.clone();
+        maple_state.update_snapshot(snap);
+        push_bridge_update(&cosmetics_app);
+        Ok(items)
     });
-    let bridge_env = match bridge::start_with_cosmetic_actions_callback(
+    let bridge_env = match bridge::start_with_all_callbacks(
         mod_payload,
         maple_auth::api_base(),
         maple_mod_token,
         maple_mod_exp,
         Some(server_cb),
         Some(mod_refresh_cb),
-        Some(equip_cb),
-        Some(cosmetics_refresh_cb),
+        Some(cosmetics_cb),
     ) {
         Ok(handle) => {
             let pair = (handle.url.clone(), handle.token.clone());
@@ -4220,6 +4205,10 @@ mod tests {
         assert_eq!(
             normalize_launcher_theme_env(Some("light"), Some("#12345")),
             (Some("light".to_string()), None)
+        );
+        assert_eq!(
+            normalize_launcher_theme_env(Some("liquid_glass"), Some("#E25303")),
+            (Some("liquid_glass".to_string()), Some("#E25303".to_string()))
         );
     }
 }

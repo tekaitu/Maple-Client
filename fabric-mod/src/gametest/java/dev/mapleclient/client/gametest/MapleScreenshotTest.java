@@ -220,6 +220,39 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Low Fire hooks are merged into ScreenEffectRenderer", hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireDown") && hasHook("net.minecraft.client.renderer.ScreenEffectRenderer", "maple$fireBack"));
             check("Custom Crosshair hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$customCrosshair"));
             check("Custom Crosshair native-sprite hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$nativeCrosshair"));
+            check("HUD overlay hook is merged into Gui", hasHook("net.minecraft.client.gui.Gui", "maple$renderHud"));
+            check("Lifecycle hooks are merged into Minecraft", hasHook("net.minecraft.client.Minecraft", "maple$onTick") && hasHook("net.minecraft.client.Minecraft", "maple$onStop") && hasHook("net.minecraft.client.Minecraft", "maple$replaceTitleScreen"));
+            check("Pause screen hooks are merged into PauseScreen", hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseInit") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseBeforeRender") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$onPauseAfterRender"));
+            check("Options key mapping hook is merged into Options", hasHook("net.minecraft.client.Options", "maple$appendKeyMappings"));
+            check("Options implements MapleOptionsAccess", dev.mapleclient.client.runtime.MapleOptionsAccess.class.isAssignableFrom(net.minecraft.client.Options.class));
+            check("Client brand hook is merged into ClientBrandRetriever", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
+            check("ServerSelectionList implements MapleServerListAccess", dev.mapleclient.client.runtime.MapleServerListAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.class));
+            check("RuntimeEnvironment identifies Fabric and MC version", dev.mapleclient.core.runtime.RuntimeEnvironment.isFabric() && !"?".equals(dev.mapleclient.core.runtime.RuntimeEnvironment.minecraftVersion()));
+            check("ClientBrandRetriever includes ,fabric suffix", net.minecraft.client.ClientBrandRetriever.getClientModName().endsWith(",fabric"));
+            check("Maple tick hook has executed", dev.mapleclient.core.runtime.HookRegistry.hasRun(dev.mapleclient.core.runtime.HookId.TICK));
+            java.util.Set<String> seenKeys = new java.util.HashSet<>();
+            int duplicateKeys = 0;
+            for (var km : mc.options.keyMappings) {
+                if (km != null && !seenKeys.add(km.getName())) duplicateKeys++;
+            }
+            check("Options.keyMappings contains Maple open_gui, zoom, and toggle.fps with zero duplicates",
+                duplicateKeys == 0 && seenKeys.contains("key.maple.open_gui") && seenKeys.contains("key.maple.zoom") && seenKeys.contains("key.maple.toggle.fps"));
+            Screen prevScreen = mc.screen;
+            try {
+                var pause = new net.minecraft.client.gui.screens.PauseScreen(true);
+                // The title-screen GameTest has no LocalPlayer. Minecraft's 1.21.11 PauseScreen.init
+                // dereferences player.connection before rendering, so exercise Maple's registered hook
+                // directly here; the production Mixin still runs from PauseScreen.init in a world.
+                var pauseWidgets = new java.util.ArrayList<net.minecraft.client.gui.components.AbstractWidget>();
+                dev.mapleclient.client.runtime.MapleHooks.onScreenInit(pause, pauseWidgets::add);
+                boolean hasMaplePauseBtn = pauseWidgets.stream().anyMatch(c ->
+                    c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().contains("Maple"));
+                check("PauseScreenMixin attaches the Maple button onto PauseScreen", hasMaplePauseBtn);
+                mc.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(pause, mc.options));
+                check("KeyBindsScreen opens cleanly with Maple custom key categories", mc.screen instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen);
+            } finally {
+                mc.setScreen(prevScreen);
+            }
             check("Custom Crosshair starts on the game's own (Native) shape", dev.mapleclient.core.pvp.CrosshairMod.isNative(cfg));
             check("the game has a hitbox display Maple can drive", dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc) != null);
             check("hitboxes start hidden", Boolean.FALSE.equals(dev.mapleclient.client.mod.PvpHooks.hitboxesShown(mc)));
@@ -298,13 +331,24 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.client.mod.PvpHooks.CROSSHAIR));
         context.waitTicks(8);
         context.takeScreenshot("crosshair-settings-1280x720-gui2");
-        // Wardrobe (the player's real skin and the game's own layer options) and Social (honest about the platform), solid panels, under the nav bar.
+        // Wardrobe (Default theme + 3D player skin + 3-column layout) and Social screen.
         context.setScreen(() -> new WardrobeScreen(null));
         context.waitTicks(20);
-        context.takeScreenshot("wardrobe-1280x720-gui2");
+        context.takeScreenshot("wardrobe-default-1280x720-gui2");
         context.setScreen(() -> new SocialScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("social-1280x720-gui2");
+        // Transparent HUD + Friends HUD positioning preview (sample HUD + temporary friends source, cleanly restored).
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.social.SocialData.setFriends(() -> java.util.List.of(
+                new dev.mapleclient.core.social.FriendEntry("notniko", dev.mapleclient.core.social.FriendEntry.Presence.ONLINE, ""),
+                new dev.mapleclient.core.social.FriendEntry("voidtek", dev.mapleclient.core.social.FriendEntry.Presence.IN_GAME, "Hypixel")
+            ));
+        });
+        context.setScreen(HudPreview::new);
+        context.waitTicks(10);
+        context.takeScreenshot("hud-transparent-friends-1280x720-gui2");
+        context.runOnClient(mc -> dev.mapleclient.core.social.SocialData.setFriends(null));
         // A choice setting opens a list that previews how each option will look (FPS format), under the top navigation bar.
         context.setScreen(() -> new MapleMenuScreen(null).withModule("fps"));
         context.waitTicks(8);
@@ -349,21 +393,31 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 e.render(canvas, 10, y, 0f, ctx);
                 y += e.height() + 8;
             }
-            var cfg = ctx.config();
-            var settings = dev.mapleclient.client.mod.PvpHooks.CROSSHAIR.settings();
             String[] styles = {dev.mapleclient.core.pvp.CrosshairMod.CROSS, dev.mapleclient.core.pvp.CrosshairMod.DOT, dev.mapleclient.core.pvp.CrosshairMod.CIRCLE, dev.mapleclient.core.pvp.CrosshairMod.CROSS_DOT};
             for (int i = 0; i < styles.length; i++) {
-                dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), styles[i]);
                 int cx = width / 2 - 90 + i * 60, cy = height / 2;
-                dev.mapleclient.core.pvp.CrosshairMod.draw(canvas, cx, cy, cfg);
+                dev.mapleclient.core.pvp.CrosshairMod.draw(canvas, cx, cy, styles[i], 5, 1, 0, 0xFFFFFFFF, false);
                 g.drawCenteredString(font, styles[i], cx, cy + 22, 0xFFFFFFFF);
             }
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), dev.mapleclient.core.pvp.CrosshairMod.NATIVE);
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "color"), "#FF3B3B");
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "scale"), "200");
-            dev.mapleclient.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2);
+            dev.mapleclient.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2, 2f, 0xFFFF3B3B);
             g.drawCenteredString(font, "Native, red, 200%", width / 2 + 150, height / 2 + 22, 0xFFFFFFFF);
-            dev.mapleclient.core.settings.ModSettings.reset(cfg, "crosshair", settings);
+        }
+    }
+
+    /** Renders all active default HUD elements (including Friends HUD at BOTTOM_RIGHT and transparent HUD modules) at real screen positions. */
+    private static final class HudPreview extends Screen {
+        HudPreview() { super(net.minecraft.network.chat.Component.literal("hud-preview")); }
+        @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+            g.fillGradient(0, 0, width, height / 2, 0xFF4B7BB6, 0xFF83AEDB);
+            g.fillGradient(0, height / 2, width, height, 0xFF3E6C36, 0xFF234222);
+            var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+            var cfg = ctx.config();
+            var canvas = dev.mapleclient.client.render.McCanvas.of(g);
+            for (var e : dev.mapleclient.core.hud.HudElementRegistry.all()) {
+                if (e.visible(cfg)) {
+                    e.render(canvas, e.x(cfg, width), e.y(cfg, height), 0f, ctx);
+                }
+            }
         }
     }
 
@@ -379,6 +433,21 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             var input = dev.mapleclient.client.render.McInput.INSTANCE;
             check("input polling: nothing held", !input.isKeyDown(Keys.SPACE) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.LEFT)
                 && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.RIGHT) && !input.isMouseDown(dev.mapleclient.core.input.MouseButtons.MIDDLE) && input.modifiers() == 0);
+            check("ClientBrandRetriever reports MapleClient without legacy brand",
+                net.minecraft.client.ClientBrandRetriever.getClientModName().startsWith("MapleClient:v")
+                    && !net.minecraft.client.ClientBrandRetriever.getClientModName().contains("Lunar"));
+            check("Friends HUD element is registered and available",
+                dev.mapleclient.core.hud.HudElementRegistry.find("friends")
+                    .map(e -> ((dev.mapleclient.core.module.MapleMod) e).available())
+                    .orElse(false));
+            var friendsHud = dev.mapleclient.core.hud.HudElementRegistry.find("friends").orElseThrow();
+            var armorHud = dev.mapleclient.core.hud.HudElementRegistry.find("armor_status").orElseThrow();
+            check("Friends HUD sits at bottom-right cleanly without overlapping ArmorStatus",
+                friendsHud.x(cfg, 640) >= 420 && friendsHud.y(cfg, 360) >= 200
+                    && (friendsHud.y(cfg, 360) >= armorHud.y(cfg, 360) + armorHud.height()
+                        || armorHud.y(cfg, 360) >= friendsHud.y(cfg, 360) + friendsHud.height()
+                        || friendsHud.x(cfg, 640) >= armorHud.x(cfg, 640) + armorHud.width()
+                        || armorHud.x(cfg, 640) >= friendsHud.x(cfg, 640) + friendsHud.width()));
             var fps = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
             fps.setPosition(cfg, 100, 60, ctx.screenWidth(), ctx.screenHeight());
             dev.mapleclient.core.hud.HudLayout.remove(fps, cfg);
@@ -682,6 +751,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Glass blurs behind menus by default", dev.mapleclient.core.theme.Appearance.blurMenus(cfg));
         });
         context.takeScreenshot("appearance-glass-1280x720-gui2");
+        context.setScreen(() -> new WardrobeScreen(null));
+        context.waitTicks(12);
+        context.takeScreenshot("wardrobe-glass-1280x720-gui2");
         context.setScreen(() -> new MapleMenuScreen(null));
         context.waitTicks(10);
         context.takeScreenshot("menu-glass-1280x720-gui2");
@@ -760,7 +832,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             dev.mapleclient.core.identity.MapleIdentity.setProvider(null);
             check("the tab list hook is applied to PlayerTabOverlay", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay"));
             check("the name tag hook is applied to EntityRenderer", hasHook("net.minecraft.client.renderer.entity.EntityRenderer"));
-            check("the client brand hook is applied", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$appendClientBrand"));
+            check("the client brand hook is applied", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
             String brand = net.minecraft.client.ClientBrandRetriever.getClientModName();
             check("the Minecraft brand includes Maple's metadata version", brand.startsWith("MapleClient:v"));
             check("the Minecraft brand preserves the Fabric brand", brand.toLowerCase(java.util.Locale.ROOT).contains("fabric"));

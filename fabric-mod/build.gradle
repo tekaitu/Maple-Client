@@ -18,7 +18,6 @@ repositories {
 
 loom {
     splitEnvironmentSourceSets()
-    accessWidenerPath = file("src/main/resources/maple_core.accesswidener")
 
     mods {
         "maple_core" {
@@ -28,22 +27,12 @@ loom {
     }
 }
 
-// Maple Core: pure Java (no Minecraft, loader or graphics library) in its own source folder. It ships with the client while
-// CoreBoundaryTest compiles it at the Java 21 boundary using an empty classpath.
-sourceSets {
-    client {
-        java.srcDir 'src/core/java'
-    }
-    test {
-        compileClasspath += sourceSets.client.compileClasspath
-        runtimeClasspath += sourceSets.client.runtimeClasspath
-    }
-}
-
+// Configure isolated GameTests BEFORE dependencies so modGametestImplementation exists.
+// Fabric API lives strictly in the gametest source set and is never on the production client classpath.
 fabricApi {
     configureTests {
         createSourceSet = true
-        modId = "maple_core_gametest"
+        modId = "maple_core_test"
         enableGameTests = false
         enableClientGameTests = true
         eula = true
@@ -51,21 +40,48 @@ fabricApi {
     }
 }
 
-// Game tests are a separate Fabric mod. They can exercise the client implementation without shipping test entrypoints/classes.
-sourceSets.gametest {
-    compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
-}
-
-tasks.named("processGametestResources") {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") { expand "version": project.version }
+// Source-set layout:
+// - src/core/java:     Pure Java 21 (no Minecraft, loader, Gson, SLF4J, or graphics library)
+// - src/services/java: Pure Java 21 + Gson (no Minecraft, loader, Mixin, SLF4J, or graphics library)
+// - src/client/java:   Loader-independent Minecraft 1.21.11 adapter, UI, screens, and runtime hooks
+// - src/fabric/java:   Thin Fabric Loader shim (MapleFabricClient, FabricRuntimeEnv) and 16 Mixins
+// - src/gametest/java: Fabric API client game tests (isolated mod maple_core_test; excluded from remapJar)
+sourceSets {
+    core {
+        java.srcDir 'src/core/java'
+    }
+    services {
+        java.srcDir 'src/services/java'
+    }
+    client {
+        java.srcDir 'src/core/java'
+        java.srcDir 'src/services/java'
+        java.srcDir 'src/fabric/java'
+        resources.srcDir 'src/fabric/resources'
+    }
+    gametest {
+        compileClasspath += sourceSets.client.compileClasspath
+        runtimeClasspath += sourceSets.client.runtimeClasspath
+    }
+    test {
+        compileClasspath += sourceSets.client.compileClasspath
+        runtimeClasspath += sourceSets.client.runtimeClasspath
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Services depend explicitly on Core and Gson only (zero Minecraft, Fabric, or Mixin).
+    servicesImplementation sourceSets.core.output
+    servicesCompileOnly "com.google.code.gson:gson:${project.gson_version}"
+
+    // Fabric API is strictly test-only for the isolated gametest source set.
+    gametestImplementation sourceSets.client.output
+    modGametestImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
     testImplementation sourceSets.client.output
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -73,7 +89,7 @@ dependencies {
 
 test { useJUnitPlatform() }
 
-processResources {
+tasks.withType(ProcessResources).configureEach {
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
         expand "version": project.version
@@ -82,6 +98,151 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
+}
+
+tasks.named('compileCoreJava', JavaCompile) {
+    options.release = 21
+    options.compilerArgs += ['-proc:none', '-implicit:none']
+}
+
+tasks.register('verifyServicesIndependent') {
+    group = 'verification'
+    description = 'Proves src/services/java compiles independently with only Core and Gson.'
+    dependsOn tasks.named('compileCoreJava'), tasks.named('compileServicesJava')
+}
+
+def isLoaderOrMixinJar = { File f ->
+    String name = f.name.toLowerCase(java.util.Locale.ROOT)
+    name.startsWith('fabric-loader') ||
+        name.startsWith('fabric-api') ||
+        name.startsWith('fabric-') ||
+        name.startsWith('sponge-mixin') ||
+        name.startsWith('mixinextras')
+}
+
+tasks.register('verifyClientWithoutFabric', JavaCompile) {
+    group = 'verification'
+    description = 'Proves Core, Services, and shared client code compile without Fabric Loader, Fabric API, or Mixin.'
+    source = fileTree('src/core/java') { include '**/*.java' } +
+             fileTree('src/services/java') { include '**/*.java' } +
+             fileTree('src/client/java') { include '**/*.java' }
+    dependsOn tasks.named('compileJava'), tasks.named('processResources')
+    classpath = sourceSets.client.compileClasspath.filter { File f -> !isLoaderOrMixinJar(f) }
+    destinationDirectory = layout.buildDirectory.dir('verification/client-no-fabric')
+    options.release = 21
+    options.compilerArgs += ['-proc:none', '-implicit:none']
+    doFirst {
+        def stripped = sourceSets.client.compileClasspath.files.findAll(isLoaderOrMixinJar).collect { it.name }.sort()
+        if (stripped.isEmpty()) {
+            throw new GradleException('verifyClientWithoutFabric expected Fabric Loader / Mixin jars to be stripped from client compileClasspath, but none were found.')
+        }
+        logger.lifecycle("verifyClientWithoutFabric: stripped ${stripped.size()} loader/mixin jars: ${stripped}")
+    }
+}
+
+tasks.register('verifyRemapJarIsolation') {
+    group = 'verification'
+    description = 'Verifies production remapJar excludes GameTests, accessWidener, Fabric API bytecode, and keeps Loader/Mixin isolated.'
+    dependsOn tasks.named('remapJar')
+    doLast {
+        def jarFile = tasks.named('remapJar').get().archiveFile.get().asFile
+        if (!jarFile.isFile()) {
+            throw new GradleException("Production remapJar not found: ${jarFile}")
+        }
+        def javap = org.gradle.internal.jvm.Jvm.current().getExecutable('javap').absolutePath
+        def tmpDir = layout.buildDirectory.dir('tmp/verifyRemapJarIsolation').get().asFile
+        if (tmpDir.exists()) tmpDir.deleteDir()
+        tmpDir.mkdirs()
+
+        def zip = new java.util.zip.ZipFile(jarFile)
+        try {
+            def entries = zip.entries().collect { it.name }
+            def badAw = entries.findAll { it.toLowerCase(java.util.Locale.ROOT).contains('accesswidener') }
+            if (!badAw.isEmpty()) {
+                throw new GradleException("accessWidener packaged in production jar: ${badAw}")
+            }
+            def badGameTest = entries.findAll { it.startsWith('dev/mapleclient/client/gametest/') || it.contains('MapleScreenshotTest') }
+            if (!badGameTest.isEmpty()) {
+                throw new GradleException("GameTest classes packaged in production jar: ${badGameTest}")
+            }
+
+            def manifestEntry = zip.getEntry('fabric.mod.json')
+            if (manifestEntry == null) {
+                throw new GradleException('Missing fabric.mod.json in production jar')
+            }
+            def manifest = new groovy.json.JsonSlurper().parse(zip.getInputStream(manifestEntry))
+            if (manifest.containsKey('accessWidener')) {
+                throw new GradleException("Production fabric.mod.json declares accessWidener: ${manifest}")
+            }
+            if (manifest.depends?.containsKey('fabric-api')) {
+                throw new GradleException("Production fabric.mod.json depends on fabric-api: ${manifest.depends}")
+            }
+            if (manifest.entrypoints?.containsKey('fabric-client-gametest')) {
+                throw new GradleException("Production fabric.mod.json declares fabric-client-gametest: ${manifest.entrypoints}")
+            }
+
+            def mixinEntry = zip.getEntry('maple_core.mixins.json')
+            if (mixinEntry == null) {
+                throw new GradleException('Missing maple_core.mixins.json in production jar')
+            }
+            def mixinCfg = new groovy.json.JsonSlurper().parse(zip.getInputStream(mixinEntry))
+            for (String m : (mixinCfg.client ?: [])) {
+                String clsPath = "dev/mapleclient/client/mixin/${m}.class"
+                if (!entries.contains(clsPath)) {
+                    throw new GradleException("Missing mixin class in production jar: ${clsPath}")
+                }
+            }
+
+            def badApi = []
+            def badLoader = []
+            def badMixin = []
+            for (String entryName : entries) {
+                if (!entryName.endsWith('.class')) continue
+                def outFile = new File(tmpDir, entryName)
+                outFile.parentFile.mkdirs()
+                outFile.withOutputStream { os -> zip.getInputStream(zip.getEntry(entryName)).transferTo(os) }
+
+                def proc = new ProcessBuilder(javap, '-p', '-v', outFile.absolutePath)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                def dump = proc.inputStream.getText('UTF-8')
+                if (proc.waitFor() != 0) {
+                    throw new GradleException("javap failed on ${entryName}")
+                }
+                if (dump.contains('net/fabricmc/fabric/')) {
+                    badApi << entryName
+                }
+                if (dump.contains('net/fabricmc/loader/') && !(entryName in [
+                    'dev/mapleclient/client/MapleFabricClient.class',
+                    'dev/mapleclient/client/FabricRuntimeEnv.class'
+                ])) {
+                    badLoader << entryName
+                }
+                if (dump.contains('org/spongepowered/') && !entryName.startsWith('dev/mapleclient/client/mixin/')) {
+                    badMixin << entryName
+                }
+            }
+            if (!badApi.isEmpty()) {
+                throw new GradleException("Production classes reference net/fabricmc/fabric/: ${badApi}")
+            }
+            if (!badLoader.isEmpty()) {
+                throw new GradleException("Non-shim classes reference net/fabricmc/loader/: ${badLoader}")
+            }
+            if (!badMixin.isEmpty()) {
+                throw new GradleException("Non-mixin classes reference org/spongepowered/: ${badMixin}")
+            }
+            logger.lifecycle("verifyRemapJarIsolation OK: ${jarFile.name} clean (no GameTest, no accessWidener, no Fabric API, Loader/Mixin isolated).")
+        } finally {
+            zip.close()
+            tmpDir.deleteDir()
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyServicesIndependent'),
+              tasks.named('verifyClientWithoutFabric'),
+              tasks.named('verifyRemapJarIsolation')
 }
 
 java {

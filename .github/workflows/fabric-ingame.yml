@@ -3,7 +3,11 @@ name: Fabric in-game check
 # Runs the real Minecraft 1.21.11 client with the Maple Core mod on a virtual display and publishes the screenshots.
 on:
   push:
-    branches: [fabric-ui-rendering, "feat/premium-maple-gui"]
+    branches: [fabric-ui-rendering, main, "feat/premium-maple-gui"]
+  pull_request:
+    paths:
+      - 'fabric-mod/**'
+      - '.github/workflows/fabric-ingame.yml'
   workflow_dispatch:
     inputs:
       world_tests:
@@ -68,7 +72,7 @@ jobs:
           echo "#### Util/Platform/Screenshot"
           for c in net.minecraft.Util net.minecraft.util.Util net.minecraft.client.Screenshot net.minecraft.client.player.AbstractClientPlayer net.minecraft.client.resources.PlayerSkin net.minecraft.client.gui.components.PlayerFaceRenderer net.minecraft.client.User net.minecraft.client.gui.screens.inventory.InventoryScreen; do show "$MC" "$c"; done 2>&1 | grep -E "####|openUri|openPath|openFile|getPlatform|OS\b|saveScreenshot|grab|drawPlayerFace|draw\(|getSkin|skin|getName|getPlayerUuid|getSessionId|renderEntityInInventory|Screenshot" | cut -c1-220
           echo "#### INPUT API"
-          for c in net.minecraft.client.MouseHandler net.minecraft.client.KeyboardHandler com.mojang.blaze3d.platform.InputConstants com.mojang.blaze3d.platform.Window net.minecraft.client.input.InputWithModifiers net.minecraft.client.input.MouseButtonInfo net.minecraft.client.input.CharacterEvent net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.components.events.ContainerEventHandler net.minecraft.client.KeyMapping; do show "$MC" "$c"; done 2>&1 | grep -vE 'lambda\$|access\$' | cut -c1-220
+          for c in net.minecraft.client.MouseHandler net.minecraft.client.KeyboardHandler com.mojang.blaze3d.platform.InputConstants com.mojang.blaze3d.platform.Window net.minecraft.client.input.InputWithModifiers net.minecraft.client.input.MouseButtonInfo net.minecraft.client.input.CharacterEvent net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.components.events.ContainerEventHandler net.minecraft.client.KeyMapping 'net.minecraft.client.KeyMapping$Category' net.minecraft.client.Options; do show "$MC" "$c"; done 2>&1 | grep -vE 'lambda\$|access\$' | cut -c1-220
           echo "#### ClientGameTestContext"
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext 2>&1 | cut -c1-200
           javap -public -cp "$GT" net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotCommonOptions 2>&1 | cut -c1-200
@@ -130,8 +134,9 @@ jobs:
         run: |
           set +e
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
-          game_status=$?
-          echo "GameTest exit: $game_status"
+          GAME_EXIT=$?
+          echo "GAME_EXIT=$GAME_EXIT" >> "$GITHUB_ENV"
+          echo "exit: $GAME_EXIT"
           wc -l "$RUNNER_TEMP/game.log"
           echo "---- game output (errors and Maple lines)"
           grep -nE "ERROR|FATAL|Exception|Caused by|maple|Maple|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
@@ -142,7 +147,6 @@ jobs:
           echo "---- last 40 lines"
           tail -40 "$RUNNER_TEMP/game.log" | cut -c1-260
           find . -name '*.png' -path '*screenshots*' | head -80
-          exit "$game_status"
       - name: Check the armour tint hooks reached the game's bytecode
         if: always()
         continue-on-error: true
@@ -169,9 +173,8 @@ jobs:
           [ -n "$F" ] && javap -c -p "$F" | awk '/ showHitboxes\(/{f=1} f&&/invoke|maple|ldc|bipush|sipush|iconst|^$/{print} f&&/^$/{exit}' | cut -c1-220
           echo "#### unmet injections reported by the Mixin log"
           grep -h -i "expected .* invocation\|maple\$" fabric-mod/build/run/clientGameTest/logs/latest.log 2>/dev/null | head -20
-      - name: Check the mod as built for the real game (names translated)
+      - name: Check the mod as built for the real game (names translated & Fabric API independence)
         if: always()
-        continue-on-error: true
         run: |
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain remapJar --no-daemon -q
           J=$(ls build/libs/maple-client-fabric-*.jar | grep -v sources | head -1)
@@ -181,17 +184,174 @@ jobs:
           unzip -p "$J" maple_core.mixins.json
           echo "#### refmap inside the jar"
           for r in $(unzip -Z1 "$J" | grep -i refmap); do unzip -p "$J" "$r" | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d,indent=1))" | cut -c1-330; done
+          echo "#### strict manifest & bytecode independence checks"
+          if unzip -Z1 "$J" | grep -qi "accesswidener"; then
+            echo "ERROR: accessWidener must not be packaged in $J"
+            exit 1
+          fi
+          python3 - "$J" <<'PY'
+          import json, subprocess, sys, tempfile, zipfile, os
+          jar_path = sys.argv[1]
+          with zipfile.ZipFile(jar_path) as zf:
+              manifest = json.loads(zf.read("fabric.mod.json").decode("utf-8"))
+              assert "accessWidener" not in manifest, f"fabric.mod.json declares accessWidener: {manifest}"
+              assert "fabric-api" not in manifest.get("depends", {}), f"fabric.mod.json depends on fabric-api: {manifest.get('depends')}"
+              assert "fabric-client-gametest" not in manifest.get("entrypoints", {}), f"production fabric.mod.json declares fabric-client-gametest: {manifest.get('entrypoints')}"
+              bad_gt = [n for n in zf.namelist() if n.startswith("dev/mapleclient/client/gametest/") or "MapleScreenshotTest" in n]
+              assert not bad_gt, f"GameTest classes packaged in production jar: {bad_gt}"
+              mixins = json.loads(zf.read("maple_core.mixins.json").decode("utf-8"))
+              for m in mixins.get("client", []):
+                  entry = f"dev/mapleclient/client/mixin/{m}.class"
+                  assert entry in zf.namelist(), f"Missing mixin class in jar: {entry}"
+              print(f"Manifest OK (no accessWidener, no fabric-api, no gametest). All {len(mixins.get('client', []))} mixin classes present.")
+              with tempfile.TemporaryDirectory() as tmp:
+                  zf.extractall(tmp)
+                  bad_api = []
+                  bad_loader = []
+                  bad_mixin = []
+                  for root, _, files in os.walk(tmp):
+                      for fn in files:
+                          if not fn.endswith(".class"):
+                              continue
+                          full = os.path.join(root, fn)
+                          rel = os.path.relpath(full, tmp).replace("\\", "/")
+                          cp_dump = subprocess.check_output(["javap", "-p", "-v", full], text=True, stderr=subprocess.DEVNULL)
+                          if "net/fabricmc/fabric/" in cp_dump:
+                              bad_api.append(rel)
+                          if "net/fabricmc/loader/" in cp_dump and rel not in (
+                              "dev/mapleclient/client/MapleFabricClient.class",
+                              "dev/mapleclient/client/FabricRuntimeEnv.class",
+                          ):
+                              bad_loader.append(rel)
+                          if "org/spongepowered/" in cp_dump and not rel.startswith("dev/mapleclient/client/mixin/"):
+                              bad_mixin.append(rel)
+                  assert not bad_api, f"Production classes reference net/fabricmc/fabric/: {bad_api}"
+                  assert not bad_loader, f"Non-shim classes reference net/fabricmc/loader/: {bad_loader}"
+                  assert not bad_mixin, f"Non-mixin classes reference org/spongepowered/: {bad_mixin}"
+                  print("Bytecode isolation OK: zero net/fabricmc/fabric/ refs, loader isolated to shim, mixin isolated to mixin/.")
+          PY
           echo "#### mixin classes in the jar: does any still mention development names?"
           T=$(mktemp -d); unzip -q "$J" 'dev/mapleclient/client/mixin/*' -d "$T"
           for f in "$T"/dev/mapleclient/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
-      - name: Upload in-game screenshots and logs
+      - name: Smoke-test launching without Fabric API
+        if: always()
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "4.6"
+          MESA_GLSL_VERSION_OVERRIDE: "460"
+        run: |
+          set -euo pipefail
+          NOFAB="$RUNNER_TEMP/nofabric"
+          mkdir -p "$NOFAB/run/mods"
+          # Ensure Gradle has generated Loom's client launch arguments.
+          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain configureClientLaunch --no-daemon -q
+          ARGFILE=$(find .gradle/loom-cache build/loom-cache -name 'runClient' -o -name 'client.args' 2>/dev/null | head -1 || true)
+          if [ -z "$ARGFILE" ]; then
+            echo "WARNING: Loom client argfile not found; inspecting available cache files:"
+            find .gradle/loom-cache build/loom-cache -maxdepth 3 2>/dev/null | head -40 || true
+            exit 1
+          fi
+          echo "#### Base Loom argfile: $ARGFILE"
+          # Rewrite classpath & fabric launch properties excluding all fabric-api modules so Maple runs alone on Fabric Loader.
+          python3 - "$ARGFILE" "$NOFAB" <<'PY'
+          import os, re, shlex, sys
+          argfile, outdir = sys.argv[1], sys.argv[2]
+          raw = open(argfile, encoding="utf-8").read()
+          def is_fabric_api(entry):
+              low = entry.replace("\\", "/").lower()
+              base = os.path.basename(low)
+              return (
+                  "net.fabricmc.fabric-api" in low
+                  or base.startswith("fabric-api-")
+                  or bool(re.match(r"^fabric-[a-z0-9-]+-v\d+-", base))
+              )
+          def filter_paths(val):
+              kept = []
+              for p in val.split(os.pathsep):
+                  if not p:
+                      continue
+                  if is_fabric_api(p):
+                      stripped.append(os.path.basename(p))
+                  else:
+                      kept.append(p)
+              return os.pathsep.join(kept)
+          stripped = []
+          out = []
+          tokens = shlex.split(raw)
+          i = 0
+          while i < len(tokens):
+              tok = tokens[i]
+              if tok in ("-cp", "-classpath") and i + 1 < len(tokens):
+                  out.append(tok)
+                  out.append(filter_paths(tokens[i + 1]))
+                  i += 2
+                  continue
+              if tok.startswith("-Dfabric.addMods="):
+                  val = tok.split("=", 1)[1]
+                  out.append("-Dfabric.addMods=" + filter_paths(val))
+                  i += 1
+                  continue
+              if tok.startswith("-Dfabric.dli.config="):
+                  cfg_path = tok.split("=", 1)[1]
+                  if os.path.isfile(cfg_path):
+                      cfg_text = open(cfg_path, encoding="utf-8").read()
+                      cfg_lines = [cl for cl in cfg_text.splitlines() if not is_fabric_api(cl)]
+                      new_cfg = os.path.join(outdir, "launch.cfg")
+                      open(new_cfg, "w", encoding="utf-8").write("\n".join(cfg_lines) + "\n")
+                      out.append(f"-Dfabric.dli.config={new_cfg}")
+                      i += 1
+                      continue
+              if tok == "net.fabricmc.devlaunchinjector.Main":
+                  i += 1
+                  continue
+              if not tok.startswith("-"):
+                  # Skip any trailing main class / game args inherited from Loom's argfile.
+                  i += 1
+                  continue
+              out.append(tok)
+              i += 1
+          # Quote args safely for Java @argfile syntax.
+          def quote_arg(a):
+              return '"' + a.replace("\\", "\\\\").replace('"', '\\"') + '"' if any(ch.isspace() for ch in a) else a
+          open(os.path.join(outdir, "java.args"), "w", encoding="utf-8").write("\n".join(quote_arg(a) for a in out) + "\n")
+          print(f"Stripped {len(stripped)} Fabric API entries:", sorted(set(stripped))[:20])
+          PY
+          set +e
+          xvfb-run -a timeout 120s java "@$NOFAB/java.args" net.fabricmc.devlaunchinjector.Main --gameDir "$NOFAB/run" --width 854 --height 480 --username MapleSmokeTest > "$RUNNER_TEMP/nofabric.log" 2>&1
+          RC=$?
+          set -e
+          echo "No-Fabric-API process exit code: $RC (124 = clean timeout while running)"
+          tail -60 "$RUNNER_TEMP/nofabric.log" | cut -c1-260
+          grep -nE "Maple Core .* initialized|ERROR|FATAL|NoClassDefFoundError|ClassNotFoundException|MixinApplyError|accessWidener|fabric-api" "$RUNNER_TEMP/nofabric.log" | head -60 || true
+          if ! grep -qE "Maple Core .* initialized on fabric" "$RUNNER_TEMP/nofabric.log"; then
+            echo "ERROR: Maple Core did not initialize without Fabric API!"
+            exit 1
+          fi
+          if grep -qE "NoClassDefFoundError.*net[./]fabricmc[./]fabric|ClassNotFoundException.*net[./]fabricmc[./]fabric|MixinApplyError|accessWidener|Could not find required mod: fabric-api" "$RUNNER_TEMP/nofabric.log"; then
+            echo "ERROR: Fabric API or Mixin failure detected in no-Fabric-API launch!"
+            exit 1
+          fi
+          if [ "$RC" -ne 0 ] && [ "$RC" -ne 124 ] && [ "$RC" -ne 143 ]; then
+            echo "ERROR: Client exited unexpectedly without Fabric API (code $RC)!"
+            exit 1
+          fi
+          echo "No-Fabric-API smoke test PASSED."
+      - name: Upload logs and screenshots artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: maple-ingame-screenshots-${{ github.run_number }}
+          name: maple-ingame-results-${{ github.run_number }}
           path: |
-            fabric-mod/build/run/**/screenshots/**/*.png
-            fabric-mod/run/**/screenshots/**/*.png
-            fabric-mod/build/run/clientGameTest/logs/*.log
+            ${{ runner.temp }}/game.log
+            ${{ runner.temp }}/nofabric.log
+            build/run/clientGameTest/logs
+            build/run/clientGameTest/screenshots
           if-no-files-found: warn
-          retention-days: 14
+      - name: Enforce runClientGameTest result
+        if: always()
+        run: |
+          if [ "${GAME_EXIT:-1}" -ne 0 ]; then
+            echo "ERROR: runClientGameTest exited with code ${GAME_EXIT:-unknown}"
+            exit 1
+          fi
+          echo "runClientGameTest PASSED."

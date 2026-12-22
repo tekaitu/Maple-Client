@@ -7,10 +7,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
@@ -26,6 +25,7 @@ import java.util.Map;
 public final class MapleAssetTextures {
     private static final String NS = "maple_core";
     private static final int MAX_SERVER_ICONS = 64;
+    private static final int MAX_SERVER_ICON_BYTES = 64 * 1024;
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
         Map.entry("maple-mark", "external/icons/maple-mark.png"),
         Map.entry("maple-icons", "external/icons/ui-symbols.png"),
@@ -45,23 +45,33 @@ public final class MapleAssetTextures {
     private static boolean lifecycleRegistered;
     private MapleAssetTextures() { }
 
-    /** Registers cleanup for pack reloads; downloaded images are re-read after the texture manager is refreshed. */
+    /** Registers cleanup with Minecraft's resource manager, without depending on Fabric API. */
     public static void registerLifecycle() {
         if (lifecycleRegistered) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+        if (!client.isSameThread()) {
+            client.execute(MapleAssetTextures::registerLifecycle);
+            return;
+        }
+        ResourceManager resourceManager = client.getResourceManager();
+        if (!(resourceManager instanceof ReloadableResourceManager reloadable)) {
+            LoggerFactory.getLogger("Maple Assets").warn("Minecraft resource manager does not support reload listeners; dynamic Maple assets will use bundled resources.");
+            return;
+        }
         lifecycleRegistered = true;
-        Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic_asset_lifecycle");
         ResourceManagerReloadListener listener = manager -> {
-            Minecraft client = Minecraft.getInstance();
             releaseAll(client);
             dev.mapleclient.client.render.CornerTextures.clearAll(client);
             AssetManager assets = currentAssets;
             if (assets != null) load(assets);
         };
-        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(id, listener);
+        reloadable.registerReloadListener(listener);
     }
 
     public static void load(AssetManager assets) {
         currentAssets = assets;
+        registerLifecycle();
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
         if (!client.isSameThread()) { client.execute(() -> load(assets)); return; }
@@ -71,6 +81,10 @@ public final class MapleAssetTextures {
             if (path == null) continue;
             try (InputStream input = Files.newInputStream(path)) {
                 NativeImage image = NativeImage.read(input);
+                if (image.getWidth() > 4096 || image.getHeight() > 4096) {
+                    image.close();
+                    throw new IllegalArgumentException("Maple visual asset exceeds 4096 x 4096 pixels");
+                }
                 Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic-assets/" + entry.getKey());
                 client.getTextureManager().register(id, new DynamicTexture(() -> "Maple " + entry.getKey(), image));
                 TEXTURES.put(entry.getKey(), id);
@@ -110,13 +124,13 @@ public final class MapleAssetTextures {
     /** Registers or fetches a decoded PNG favicon from Minecraft's {@code servers.dat}, or returns null safely on invalid data. */
     public static Identifier serverIcon(String address, byte[] iconBytes) {
         String key = serverIconKey(address, iconBytes);
-        if (key == null) return null;
+        if (key == null || iconBytes.length > MAX_SERVER_ICON_BYTES) return null;
         Identifier cached = SERVER_ICONS.get(key);
         if (cached != null) return cached;
         Minecraft client = Minecraft.getInstance();
         if (client == null || !client.isSameThread()) return null;
         try (NativeImage image = NativeImage.read(new ByteArrayInputStream(iconBytes))) {
-            if (image.getWidth() <= 0 || image.getHeight() <= 0) return null;
+            if (image.getWidth() != 64 || image.getHeight() != 64) return null;
             NativeImage copy = new NativeImage(image.getWidth(), image.getHeight(), false);
             copy.copyFrom(image);
             Identifier id = Identifier.fromNamespaceAndPath(NS, key);

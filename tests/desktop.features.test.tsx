@@ -199,7 +199,7 @@ describe("Desktop app functionality", () => {
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
 
     const dialog = await screen.findByRole("dialog", { name: "Quick jump" });
-    const input = within(dialog).getByLabelText("Search pages, instances, and settings");
+    const input = within(dialog).getByLabelText("Search instances, presets, servers, snapshots, settings, actions…");
     fireEvent.change(input, { target: { value: "Diagnostics" } });
 
     expect(within(dialog).getByRole("option", { name: /Diagnostics/ })).toBeTruthy();
@@ -383,13 +383,18 @@ describe("Desktop app functionality", () => {
   it("downloads diagnostics report text and navigates from About tools", async () => {
     const createObjectURL = vi.fn(() => "blob:report");
     const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+    const URLConstructor = globalThis.URL;
+    vi.stubGlobal("URL", Object.assign(class extends URLConstructor {}, { createObjectURL, revokeObjectURL }));
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<App />);
     await settled();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "About" })[0]!);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "Quick jump" });
+    const paletteInput = within(dialog).getByLabelText("Search instances, presets, servers, snapshots, settings, actions…");
+    fireEvent.change(paletteInput, { target: { value: "About" } });
+    fireEvent.keyDown(window, { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: "Open Diagnostics" }));
 
     const downloadBtn = await screen.findByRole("button", { name: "Download .txt" });

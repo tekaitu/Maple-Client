@@ -21,6 +21,7 @@ import {
   WarningIcon,
 } from "../components/Icons";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
+import { ModEcosystemTools } from "../components/ModEcosystemTools";
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
 import { Pagination } from "../components/Pagination";
@@ -1278,6 +1279,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           const target = typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : null;
           return target ? createPortal(dialog, target) : dialog;
         })()}
+
+      {view === "manage" && (
+        <ModEcosystemTools
+          instance={selection.instance}
+          installed={installed}
+          updates={updates}
+          javaMajor={data.java.status === "ready" ? data.java.data.selected?.major ?? null : null}
+        />
+      )}
     </div>
   );
 }

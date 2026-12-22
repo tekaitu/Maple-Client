@@ -31,29 +31,44 @@ public final class MapleNavigationBar {
 
     public static void drawProfileChip(GuiGraphics g, Font font, MenuLayout.Rect rect, PlayerSkin skin, String username,
                                        boolean hovered, MapleTheme t) {
+        drawProfileChip(g, font, rect, skin, username, hovered, false, t);
+    }
+
+    public static void drawProfileChip(GuiGraphics g, Font font, MenuLayout.Rect rect, PlayerSkin skin, String username,
+                                       boolean hovered, boolean showChevron, MapleTheme t) {
         if (rect == null) return;
-        float radius = Math.min(rect.h() * 0.28f, 8f);
+        float radius = Math.min(rect.h() * 0.34f, 8f);
         int fill = t.light
             ? (hovered ? t.popup : Gfx.withAlpha(t.panel, 0xEA))
-            : (hovered ? Gfx.mix(t.railBg, t.accentGlow, 0.32f) : t.railBg);
+            : (hovered ? Gfx.mix(t.cardSurface, t.cardHoverFill, 0.7f) : t.cardSurface);
         int accentInk = t.light ? t.accent : t.accentLight;
         Gfx.fillRound(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, fill);
-        if (t.glass) MapleUi.glassSheen(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, 0x14);
-        Gfx.strokeRound(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, 0.5f, hovered ? Gfx.withAlpha(accentInk, 0xCC) : t.elevatedBorder);
+        if (t.glass) MapleUi.glassSheen(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, 0x16);
+        Gfx.strokeRound(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, 0.5f, hovered ? Gfx.withAlpha(accentInk, 0xD0) : t.elevatedBorder);
 
         int pad = Math.max(4, rect.h() / 5);
-        int face = Math.max(10, rect.h() - 8);
+        int face = Math.max(10, rect.h() - 7);
         MaplePlatformState.Snapshot snap = MaplePlatformState.current();
         int statusDot = snap.signedIn() ? statusColor(MapleSocialClient.selfStatus(), t) : 0;
         MapleAvatar.drawWithStatus(g, skin, username, rect.x() + pad - 1, rect.y() + (rect.h() - face) / 2, face, statusDot, t);
 
         int tx = rect.x() + pad - 1 + face + pad;
         if (snap.signedIn() && snap.verifiedPlayer()) {
-            int leaf = 12;
+            int leaf = 11;
             MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, rect.y() + (rect.h() - leaf) / 2, leaf);
-            tx += 16;
+            tx += 14;
         }
-        String fitted = MapleUi.fitBody(font, username == null ? "Player" : username, Math.max(16, rect.right() - pad - tx));
+        int chevronReserve = showChevron ? 12 : 0;
+        String fitted = MapleUi.fitBody(font, username == null ? "Player" : username, Math.max(16, rect.right() - pad - chevronReserve - tx));
         MapleUi.text(g, font, fitted, tx, rect.y() + (rect.h() - MapleUi.LINE) / 2, t.text, false);
+        if (showChevron) {
+            int cx = rect.right() - pad - 5;
+            int cy = rect.y() + rect.h() / 2 - 1;
+            int ink = hovered ? t.text : t.muted;
+            dev.mapleclient.client.render.McCanvas c = dev.mapleclient.client.render.McCanvas.of(g);
+            c.fill(cx, cy, cx + 5, cy + 1, ink);
+            c.fill(cx + 1, cy + 1, cx + 4, cy + 2, ink);
+            c.fill(cx + 2, cy + 2, cx + 3, cy + 3, ink);
+        }
     }
 }

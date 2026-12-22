@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { InstanceView } from "../api/types";
+import { visibleServers } from "../core/servers";
+import { PRESET_CATEGORY_LABEL, markPresetUsed, resolvePresetForInstance, usePlayPresets } from "../core/playPresets";
+import { useInstanceSnapshots } from "../core/snapshots";
+import { useInstanceMetaMap } from "../core/instanceMeta";
 import type { PageId } from "./Navigation";
 import {
   CloseIcon,
@@ -10,6 +14,7 @@ import {
   InfoIcon,
   LibraryIcon,
   ModsIcon,
+  PlayArrowIcon,
   SearchIcon,
   ServerIcon,
   SettingsIcon,
@@ -46,6 +51,11 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const playPresets = usePlayPresets();
+  const snapshots = useInstanceSnapshots();
+  const metaMap = useInstanceMetaMap();
 
   useEffect(() => {
     if (!open) return;
@@ -62,10 +72,10 @@ export function CommandPalette({
     const pages: PaletteItem[] = [
       {
         id: "page-home",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("nav.home"),
         subtitle: t("home.heroSubtitle"),
-        keywords: "home launch play",
+        keywords: "home launch play presets insights",
         icon: <HomeIcon />,
         run: () => onNavigate("home"),
       },
@@ -74,7 +84,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("versions.title"),
         subtitle: t("versions.subtitle"),
-        keywords: "versions library instances fabric vanilla optifine",
+        keywords: "versions library instances fabric vanilla optifine snapshots share codes",
         icon: <CubeIcon />,
         run: () => onNavigate("versions"),
       },
@@ -83,7 +93,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("mods.manageTitle"),
         subtitle: t("mods.subtitle"),
-        keywords: "mods modpacks installed",
+        keywords: "mods modpacks installed compatibility updates storage",
         icon: <ModsIcon />,
         run: () => onNavigate("mods"),
       },
@@ -110,7 +120,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("friends.pageTitle"),
         subtitle: t("friends.pageSubtitle"),
-        keywords: "friends chat dm messages requests social online",
+        keywords: "friends chat dm messages requests social online activity",
         icon: <UsersIcon />,
         run: () => onNavigate("friends"),
       },
@@ -119,7 +129,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("skins.title"),
         subtitle: t("skins.subtitle"),
-        keywords: "skins capes 3d character",
+        keywords: "skins capes cosmetics loadouts favorites 3d character",
         icon: <ShirtIcon />,
         run: () => onNavigate("skins"),
       },
@@ -128,7 +138,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("accounts.title"),
         subtitle: t("accounts.subtitle"),
-        keywords: "accounts microsoft login uuid offline",
+        keywords: "accounts microsoft login switch uuid offline",
         icon: <UserIcon />,
         run: () => onNavigate("accounts"),
       },
@@ -137,7 +147,7 @@ export function CommandPalette({
         group: "Pages",
         title: t("diagnostics.title"),
         subtitle: t("diagnostics.subtitle"),
-        keywords: "diagnostics system cpu ram java report",
+        keywords: "diagnostics system cpu ram java crash report repair network",
         icon: <DiagnosticsIcon />,
         run: () => onNavigate("diagnostics"),
       },
@@ -161,9 +171,64 @@ export function CommandPalette({
       },
     ];
 
+    const instanceItems: PaletteItem[] = instances.map((inst) => {
+      const m = metaMap[inst.id];
+      return {
+        id: `inst-${inst.id}`,
+        group: t("nav.library"),
+        title: `${inst.name}${m?.favorite ? " ★" : ""}`,
+        subtitle: `${inst.minecraft} · ${inst.loader === "fabric" ? "Fabric" : "Vanilla"} · ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
+        keywords: `instance switch select ${inst.minecraft} ${inst.loader} ${(m?.tags ?? []).join(" ")}`,
+        icon: <LibraryIcon />,
+        run: () => {
+          data.selection.selectInstance(inst);
+          onNavigate("home");
+        },
+      };
+    });
+
+    const presetItems: PaletteItem[] = playPresets.map((preset) => {
+      const resolved = resolvePresetForInstance(preset, instances);
+      return {
+        id: `preset-${preset.id}`,
+        group: t("ecosystem.palette.groupPresets"),
+        title: preset.name,
+        subtitle: `${PRESET_CATEGORY_LABEL[preset.category]} · ${resolved.instance ? resolved.instance.name : t("ecosystem.common.none")} · ${resolved.summary}`,
+        keywords: `preset launch play ${preset.category}`,
+        icon: <PlayArrowIcon />,
+        run: () => {
+          if (resolved.instance) {
+            data.selection.selectInstance(resolved.instance);
+            markPresetUsed(preset.id);
+          }
+          onNavigate("home");
+        },
+      };
+    });
+
+    const serverItems: PaletteItem[] = visibleServers().map((sv) => ({
+      id: `sv-${sv.address}`,
+      group: t("ecosystem.palette.groupServers"),
+      title: sv.name,
+      subtitle: sv.address,
+      keywords: `server multiplayer join ${sv.address}`,
+      icon: <ServerIcon />,
+      run: () => onNavigate("servers"),
+    }));
+
+    const snapshotItems: PaletteItem[] = snapshots.slice(0, 8).map((snap) => ({
+      id: `snap-${snap.id}`,
+      group: t("ecosystem.palette.groupSnapshots"),
+      title: snap.label,
+      subtitle: `${snap.payload.minecraft} (${snap.payload.loader}) · hash ${snap.integrityHash.slice(0, 8)}`,
+      keywords: `snapshot backup restore ${snap.payload.minecraft}`,
+      icon: <CubeIcon />,
+      run: () => onNavigate("versions"),
+    }));
+
     const settingsTabs: Array<{ id: string; title: string; subtitle: string; keywords: string }> = [
       { id: "general", title: `${t("settings.title")}: ${t("settings.tabs.general")}`, subtitle: t("settings.general.languageDescription"), keywords: "general language community" },
-      { id: "appearance", title: `${t("settings.title")}: ${t("settings.tabs.appearance")}`, subtitle: t("settings.appearance.description"), keywords: "theme dark light colorful motion" },
+      { id: "appearance", title: `${t("settings.title")}: ${t("settings.tabs.appearance")}`, subtitle: t("settings.appearance.description"), keywords: "theme dark light colorful motion seasonal" },
       { id: "minecraft", title: `${t("settings.title")}: ${t("settings.tabs.minecraft")}`, subtitle: "Minecraft version & Fabric", keywords: "version loader default" },
       { id: "memory", title: `${t("settings.title")}: ${t("settings.tabs.memory")}`, subtitle: "RAM", keywords: "ram memory mb gb" },
       { id: "performance", title: `${t("settings.title")}: ${t("settings.tabs.performance")}`, subtitle: "Java & JVM", keywords: "java jdk jvm flags gc" },
@@ -185,23 +250,10 @@ export function CommandPalette({
       run: () => onNavigate("settings", s.id),
     }));
 
-    const instanceItems: PaletteItem[] = instances.map((inst) => ({
-      id: `inst-${inst.id}`,
-      group: t("nav.library"),
-      title: inst.name,
-      subtitle: `${inst.minecraft} · ${inst.loader === "fabric" ? "Fabric" : "Vanilla"} · ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
-      keywords: `instance switch select ${inst.minecraft} ${inst.loader}`,
-      icon: <LibraryIcon />,
-      run: () => {
-        data.selection.selectInstance(inst);
-        onNavigate("home");
-      },
-    }));
-
     const actions: PaletteItem[] = [
       {
         id: "action-rescan-java",
-        group: "Actions",
+        group: t("ecosystem.palette.groupActions"),
         title: t("settings.general.rescanJava"),
         subtitle: t("diagnostics.subtitle"),
         keywords: "java scan detect refresh",
@@ -212,8 +264,35 @@ export function CommandPalette({
         },
       },
       {
+        id: "action-crash-analyzer",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.crashAnalyzerAction"),
+        subtitle: t("ecosystem.palette.crashAnalyzerDesc"),
+        keywords: "crash analyzer log error repair diagnose",
+        icon: <DiagnosticsIcon />,
+        run: () => onNavigate("diagnostics"),
+      },
+      {
+        id: "action-switch-account",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.switchAccountAction"),
+        subtitle: t("ecosystem.palette.switchAccountDesc"),
+        keywords: "account switch login sign out",
+        icon: <UserIcon />,
+        run: () => onNavigate("accounts"),
+      },
+      {
+        id: "action-open-cosmetics",
+        group: t("ecosystem.palette.groupActions"),
+        title: t("ecosystem.palette.openCosmeticsAction"),
+        subtitle: t("ecosystem.palette.openCosmeticsDesc"),
+        keywords: "skin cosmetic cape loadout studio",
+        icon: <ShirtIcon />,
+        run: () => onNavigate("skins"),
+      },
+      {
         id: "action-check-updates",
-        group: "Actions",
+        group: t("ecosystem.palette.groupActions"),
         title: t("settings.tabs.updates"),
         subtitle: t("settings.title"),
         keywords: "update check release",
@@ -222,16 +301,25 @@ export function CommandPalette({
       },
     ];
 
-    return [...pages, ...instanceItems, ...settingsItems, ...actions];
-  }, [data, instances, onNavigate, t]);
+    return [
+      ...actions,
+      ...instanceItems,
+      ...presetItems,
+      ...serverItems,
+      ...pages,
+      ...snapshotItems,
+      ...settingsItems,
+    ];
+  }, [data, instances, metaMap, onNavigate, playPresets, snapshots, t]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 14);
+    if (!q) return items.slice(0, 16);
     return items.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
         item.subtitle.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
         item.keywords.toLowerCase().includes(q),
     );
   }, [items, query]);
@@ -239,6 +327,12 @@ export function CommandPalette({
   useEffect(() => {
     setActiveIndex((idx) => (filtered.length === 0 ? 0 : Math.min(idx, filtered.length - 1)));
   }, [filtered.length]);
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const activeEl = listRef.current.querySelector<HTMLElement>(".cmdk-item.is-active");
+    activeEl?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex, filtered.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -279,8 +373,8 @@ export function CommandPalette({
           <input
             ref={inputRef}
             type="text"
-            aria-label={t("dialogs.commandPalettePlaceholder")}
-            placeholder={t("dialogs.commandPalettePlaceholder")}
+            aria-label={t("ecosystem.palette.placeholder")}
+            placeholder={t("ecosystem.palette.placeholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -303,7 +397,7 @@ export function CommandPalette({
           <kbd className="cmdk-kbd">Esc</kbd>
         </div>
 
-        <div className="cmdk-list" role="listbox" aria-label={t("dialogs.commandPaletteTitle")}>
+        <div ref={listRef} className="cmdk-list" role="listbox" aria-label={t("dialogs.commandPaletteTitle")}>
           {filtered.length === 0 ? (
             <div className="cmdk-empty">
               <p className="muted small">{t("dialogs.commandPaletteEmpty")}</p>
@@ -340,13 +434,18 @@ export function CommandPalette({
 
         <footer className="cmdk-foot">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd>
+            <kbd>↑</kbd> <kbd>↓</kbd> {t("ecosystem.palette.navHint")}
           </span>
           <span>
-            <kbd>Enter</kbd>
+            <kbd>Enter</kbd> {t("ecosystem.palette.openHint")}
           </span>
           <span>
-            <kbd>Ctrl</kbd>+<kbd>K</kbd>
+            <kbd>Ctrl</kbd>+<kbd>K</kbd> {t("ecosystem.palette.toggleHint")}
+          </span>
+          <span>
+            {filtered.length === 1
+              ? t("ecosystem.palette.resultsOne")
+              : t("ecosystem.palette.resultsMany", { count: filtered.length })}
           </span>
         </footer>
       </div>

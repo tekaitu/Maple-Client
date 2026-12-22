@@ -10,10 +10,11 @@ import {
   SIDE_FROST_ROWS,
   type FrostPixel,
 } from "../core/frostPixels";
+import { useSeasonalExperience } from "../core/seasonal";
 
 /**
- * Temporary seasonal Christmas window-edge frost overlay.
- * Toggle `SEASONAL_CHRISTMAS_FROST` to `false` after the holidays to disable cleanly.
+ * Legacy constant kept for backwards compatibility; runtime visibility is now
+ * controlled by the user's seasonal experience preference in `src/core/seasonal.ts`.
  */
 export const SEASONAL_CHRISTMAS_FROST = true;
 
@@ -48,12 +49,7 @@ function SideFrostStrip({ side }: { side: "left" | "right" | "top" | "bottom" })
       aria-hidden="true"
     >
       <defs>
-        <pattern
-          id={patternId}
-          width={tileW}
-          height={tileH}
-          patternUnits="userSpaceOnUse"
-        >
+        <pattern id={patternId} width={tileW} height={tileH} patternUnits="userSpaceOnUse">
           <FrostPixelRects pixels={pixels} />
         </pattern>
       </defs>
@@ -78,7 +74,18 @@ function CornerFrostSvg({ corner }: { corner: "tl" | "tr" | "bl" | "br" }) {
 }
 
 export function ChristmasFrost() {
-  if (!SEASONAL_CHRISTMAS_FROST) return null;
+  const { activeSeason } = useSeasonalExperience();
+
+  if (activeSeason === "none") return null;
+
+  if (activeSeason === "halloween") {
+    return <div className="seasonal-overlay seasonal-overlay--halloween" aria-hidden="true" />;
+  }
+
+  if (activeSeason === "summer") {
+    return <div className="seasonal-overlay seasonal-overlay--summer" aria-hidden="true" />;
+  }
+
   return (
     <div className="christmas-frost" aria-hidden="true">
       <div className="christmas-frost-edge">
