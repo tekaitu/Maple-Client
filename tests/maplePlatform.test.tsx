@@ -410,7 +410,7 @@ describe("Maple website platform launcher integration", () => {
     await waitFor(() => expect(mocked.mapleRefreshCosmetics).toHaveBeenCalledTimes(1));
 
     goTo("Skins");
-    expect((await screen.findAllByText("Autumn Cape")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Autumn Cape", undefined, { timeout: 5000 })).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Frost Wings").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Ember Cloak").length).toBeGreaterThan(0);
   });

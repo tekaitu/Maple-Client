@@ -3,15 +3,15 @@ name: Fabric in-game check
 # Runs the real Minecraft 1.21.11 client with the Maple Core mod on a virtual display and publishes the screenshots.
 on:
   push:
-    branches: [fabric-ui-rendering, main, "feat/premium-maple-gui"]
+    branches: [fabric-ui-rendering, main, "feat/premium-maple-gui", "codex/**"]
   pull_request:
     paths:
-      - 'fabric-mod/**'
-      - '.github/workflows/fabric-ingame.yml'
+      - "fabric-mod/**"
+      - ".github/workflows/fabric-ingame.yml"
   workflow_dispatch:
     inputs:
       world_tests:
-        description: 'Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags). Slow on the software-GL runner and may time out.'
+        description: "Also load a test world and check in-world rendering (hit tint on armour, hitboxes, name tags). Slow on the software-GL runner and may time out."
         type: boolean
         default: false
 
@@ -25,15 +25,15 @@ jobs:
       run:
         working-directory: fabric-mod
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
       - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
-          build-root-directory: fabric-mod
+          cache-provider: basic
       - name: Install a virtual display and software OpenGL
         working-directory: .
         run: |
@@ -241,109 +241,42 @@ jobs:
           MESA_GLSL_VERSION_OVERRIDE: "460"
         run: |
           set -euo pipefail
-          NOFAB="$RUNNER_TEMP/nofabric"
-          mkdir -p "$NOFAB/run/mods"
-          # Ensure Gradle has generated Loom's client launch arguments.
-          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain configureClientLaunch --no-daemon -q
-          ARGFILE=$(find .gradle/loom-cache build/loom-cache -name 'runClient' -o -name 'client.args' 2>/dev/null | head -1 || true)
-          if [ -z "$ARGFILE" ]; then
-            echo "WARNING: Loom client argfile not found; inspecting available cache files:"
-            find .gradle/loom-cache build/loom-cache -maxdepth 3 2>/dev/null | head -40 || true
-            exit 1
-          fi
-          echo "#### Base Loom argfile: $ARGFILE"
-          # Rewrite classpath & fabric launch properties excluding all fabric-api modules so Maple runs alone on Fabric Loader.
-          python3 - "$ARGFILE" "$NOFAB" <<'PY'
-          import os, re, shlex, sys
-          argfile, outdir = sys.argv[1], sys.argv[2]
-          raw = open(argfile, encoding="utf-8").read()
-          def is_fabric_api(entry):
-              low = entry.replace("\\", "/").lower()
-              base = os.path.basename(low)
-              return (
-                  "net.fabricmc.fabric-api" in low
-                  or base.startswith("fabric-api-")
-                  or bool(re.match(r"^fabric-[a-z0-9-]+-v\d+-", base))
-              )
-          def filter_paths(val):
-              kept = []
-              for p in val.split(os.pathsep):
-                  if not p:
-                      continue
-                  if is_fabric_api(p):
-                      stripped.append(os.path.basename(p))
-                  else:
-                      kept.append(p)
-              return os.pathsep.join(kept)
-          stripped = []
-          out = []
-          tokens = shlex.split(raw)
-          i = 0
-          while i < len(tokens):
-              tok = tokens[i]
-              if tok in ("-cp", "-classpath") and i + 1 < len(tokens):
-                  out.append(tok)
-                  out.append(filter_paths(tokens[i + 1]))
-                  i += 2
-                  continue
-              if tok.startswith("-Dfabric.addMods="):
-                  val = tok.split("=", 1)[1]
-                  out.append("-Dfabric.addMods=" + filter_paths(val))
-                  i += 1
-                  continue
-              if tok.startswith("-Dfabric.dli.config="):
-                  cfg_path = tok.split("=", 1)[1]
-                  if os.path.isfile(cfg_path):
-                      cfg_text = open(cfg_path, encoding="utf-8").read()
-                      cfg_lines = [cl for cl in cfg_text.splitlines() if not is_fabric_api(cl)]
-                      new_cfg = os.path.join(outdir, "launch.cfg")
-                      open(new_cfg, "w", encoding="utf-8").write("\n".join(cfg_lines) + "\n")
-                      out.append(f"-Dfabric.dli.config={new_cfg}")
-                      i += 1
-                      continue
-              if tok == "net.fabricmc.devlaunchinjector.Main":
-                  i += 1
-                  continue
-              if not tok.startswith("-"):
-                  # Skip any trailing main class / game args inherited from Loom's argfile.
-                  i += 1
-                  continue
-              out.append(tok)
-              i += 1
-          # Quote args safely for Java @argfile syntax.
-          def quote_arg(a):
-              return '"' + a.replace("\\", "\\\\").replace('"', '\\"') + '"' if any(ch.isspace() for ch in a) else a
-          open(os.path.join(outdir, "java.args"), "w", encoding="utf-8").write("\n".join(quote_arg(a) for a in out) + "\n")
-          print(f"Stripped {len(stripped)} Fabric API entries:", sorted(set(stripped))[:20])
-          PY
+          java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain verifyClientRuntimeWithoutFabricApi --no-daemon
           set +e
-          xvfb-run -a timeout 120s java "@$NOFAB/java.args" net.fabricmc.devlaunchinjector.Main --gameDir "$NOFAB/run" --width 854 --height 480 --username MapleSmokeTest > "$RUNNER_TEMP/nofabric.log" 2>&1
+          xvfb-run -a timeout --signal=TERM --kill-after=15s 120s java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClient --no-daemon --info > "$RUNNER_TEMP/nofabric.log" 2>&1
           RC=$?
           set -e
-          echo "No-Fabric-API process exit code: $RC (124 = clean timeout while running)"
+          echo "No-Fabric-API process exit code: $RC (124/137/143 = clean timeout while running)"
           tail -60 "$RUNNER_TEMP/nofabric.log" | cut -c1-260
-          grep -nE "Maple Core .* initialized|ERROR|FATAL|NoClassDefFoundError|ClassNotFoundException|MixinApplyError|accessWidener|fabric-api" "$RUNNER_TEMP/nofabric.log" | head -60 || true
-          if ! grep -qE "Maple Core .* initialized on fabric" "$RUNNER_TEMP/nofabric.log"; then
+          GAME_LOG="run/logs/latest.log"
+          LOGS=("$RUNNER_TEMP/nofabric.log")
+          if [ -f "$GAME_LOG" ]; then
+            tail -60 "$GAME_LOG" | cut -c1-260
+            LOGS+=("$GAME_LOG")
+          fi
+          if ! grep -qE "Maple Core .* initialized on fabric" "${LOGS[@]}"; then
             echo "ERROR: Maple Core did not initialize without Fabric API!"
             exit 1
           fi
-          if grep -qE "NoClassDefFoundError.*net[./]fabricmc[./]fabric|ClassNotFoundException.*net[./]fabricmc[./]fabric|MixinApplyError|accessWidener|Could not find required mod: fabric-api" "$RUNNER_TEMP/nofabric.log"; then
+          if grep -qE "NoClassDefFoundError.*net[./]fabricmc[./]fabric|ClassNotFoundException.*net[./]fabricmc[./]fabric|MixinApplyError|accessWidener|Could not find required mod: fabric-api" "${LOGS[@]}"; then
             echo "ERROR: Fabric API or Mixin failure detected in no-Fabric-API launch!"
             exit 1
           fi
-          if [ "$RC" -ne 0 ] && [ "$RC" -ne 124 ] && [ "$RC" -ne 143 ]; then
+          if [ "$RC" -ne 0 ] && [ "$RC" -ne 124 ] && [ "$RC" -ne 137 ] && [ "$RC" -ne 143 ]; then
             echo "ERROR: Client exited unexpectedly without Fabric API (code $RC)!"
             exit 1
           fi
           echo "No-Fabric-API smoke test PASSED."
+
       - name: Upload logs and screenshots artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: maple-ingame-results-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/game.log
             ${{ runner.temp }}/nofabric.log
+            run/logs
             build/run/clientGameTest/logs
             build/run/clientGameTest/screenshots
           if-no-files-found: warn

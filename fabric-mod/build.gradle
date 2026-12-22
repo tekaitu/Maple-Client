@@ -140,6 +140,26 @@ tasks.register('verifyClientWithoutFabric', JavaCompile) {
     }
 }
 
+tasks.register('verifyClientRuntimeWithoutFabricApi') {
+    group = 'verification'
+    description = 'Verifies the standard runClient launch classpath does not contain Fabric API modules.'
+    doLast {
+        def runClient = tasks.named('runClient').get()
+        def isFabricApiJar = { File file ->
+            String name = file.name.toLowerCase(java.util.Locale.ROOT)
+            String path = file.absolutePath.toLowerCase(java.util.Locale.ROOT).replace('\\', '/')
+            path.contains('/net.fabricmc.fabric-api/') ||
+                name.startsWith('fabric-api-') ||
+                (name ==~ /^fabric-[a-z0-9-]+-v[0-9]+-.*[.]jar$/)
+        }
+        def apiJars = runClient.classpath.files.findAll(isFabricApiJar).collect { it.absolutePath }.sort()
+        if (!apiJars.isEmpty()) {
+            throw new GradleException("runClient runtime classpath contains Fabric API modules: ${apiJars}")
+        }
+        logger.lifecycle("verifyClientRuntimeWithoutFabricApi OK: ${runClient.classpath.files.size()} runtime entries contain no Fabric API modules.")
+    }
+}
+
 tasks.register('verifyRemapJarIsolation') {
     group = 'verification'
     description = 'Verifies production remapJar excludes GameTests, accessWidener, Fabric API bytecode, and keeps Loader/Mixin isolated.'
@@ -242,6 +262,7 @@ tasks.register('verifyRemapJarIsolation') {
 tasks.named('check') {
     dependsOn tasks.named('verifyServicesIndependent'),
               tasks.named('verifyClientWithoutFabric'),
+              tasks.named('verifyClientRuntimeWithoutFabricApi'),
               tasks.named('verifyRemapJarIsolation')
 }
 

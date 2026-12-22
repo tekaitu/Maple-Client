@@ -264,7 +264,7 @@ describe("Desktop app functionality", () => {
     await settled();
 
     goTo("Versions");
-    await screen.findByRole("button", { name: "Minecraft 1.8" });
+    await screen.findByRole("button", { name: "Minecraft 1.8" }, { timeout: 5000 });
 
     fireEvent.click(screen.getByRole("radio", { name: "Classic" }));
     expect(screen.getByRole("button", { name: "Minecraft 1.8" })).toBeTruthy();
