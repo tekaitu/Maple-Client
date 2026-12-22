@@ -41,7 +41,7 @@ fabricApi {
 }
 
 // Source-set layout:
-// - src/core/java:     Pure Java 8 (no Minecraft, loader, Gson, SLF4J, or graphics library)
+// - src/core/java:     Pure Java 21 (no Minecraft, loader, Gson, SLF4J, or graphics library)
 // - src/services/java: Pure Java 21 + Gson (no Minecraft, loader, Mixin, SLF4J, or graphics library)
 // - src/client/java:   Loader-independent Minecraft 1.21.11 adapter, UI, screens, and runtime hooks
 // - src/fabric/java:   Thin Fabric Loader shim (MapleFabricClient, FabricRuntimeEnv) and 16 Mixins
@@ -101,8 +101,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('compileCoreJava', JavaCompile) {
-    options.release = 8
-    options.compilerArgs += ['-proc:none', '-Xlint:-options', '-implicit:none']
+    options.release = 21
+    options.compilerArgs += ['-proc:none', '-implicit:none']
 }
 
 tasks.register('verifyServicesIndependent') {

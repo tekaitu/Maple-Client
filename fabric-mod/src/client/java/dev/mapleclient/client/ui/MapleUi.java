@@ -54,26 +54,21 @@ public final class MapleUi {
     }
 
     /**
-     * The Glass look on a surface: light falling on glass, as a band across the top that fades out smoothly (a few thin strips with
-     * falling alpha, so there is no hard edge), plus a thin bright line along the top edge. Only translucent fills and one line, so it
-     * stays cheap. {@code strength} is the brightest strip's alpha (0 to 255).
+     * A small, bounded glass reflection: a crisp upper rim, two softly fading bands and one edge highlight. The screen's configured
+     * vanilla blur supplies the material behind the surface; this method only adds a handful of fills per surface, never a full-screen
+     * copy or blur pass. {@code strength} is the brightest highlight alpha (0 to 255).
      */
     public static void glassSheen(GuiGraphics g, int x, int y, int w, int h, float radius, int strength) {
         if (w < 8 || h < 8) return;
         int inset = Math.max(3, Math.round(radius));
-        int reach = Math.min(Math.round(h * 0.4f), 56);
-        int strips = Math.max(2, Math.min(10, reach / 3));
-        int step = Math.max(1, reach / strips);
+        int reach = Math.min(Math.round(h * 0.25f), 26);
         var c = McCanvas.of(g);
-        for (int i = 0; i < strips; i++) {
-            float fade = 1f - (float) i / strips;
-            int a = Math.round(strength * fade * fade);
-            if (a <= 0) break;
-            int ins = inset + i * step;
-            if (x + ins >= x + w - ins) break;
-            c.fill(x + ins, y + 1 + i * step, x + w - ins, y + 1 + (i + 1) * step, Gfx.withAlpha(0xFFFFFFFF, a));
-        }
+        if (x + inset >= x + w - inset || reach < 3) return;
         c.fill(x + inset, y + 1, x + w - inset, y + 2, Gfx.withAlpha(0xFFFFFFFF, Math.min(255, strength * 3)));
+        int band = Math.max(1, reach / 3);
+        c.fill(x + inset, y + 3, x + w - inset, y + 3 + band, Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.42f)));
+        c.fill(x + inset + 2, y + 4 + band, x + w - inset - 2, Math.min(y + h - 2, y + 4 + band * 2), Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.16f)));
+        c.fill(x + w - 2, y + inset, x + w - 1, y + h - inset, Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.24f)));
     }
 
     /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body. */

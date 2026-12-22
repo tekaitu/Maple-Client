@@ -1,0 +1,432 @@
+/*
+ * Maple Client visual system
+ * Forest mineral surfaces, warm readable type, restrained ember actions, and the official leaf mark.
+ * This layer defines the shared product language; page styles keep their own useful compositions.
+ */
+
+:root {
+  --font: "Plus Jakarta Sans Variable", "Inter", "Noto Sans Arabic", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Inter", "Noto Sans Arabic", system-ui, sans-serif;
+  --launch-surface: #172019;
+  --launch-ink: #f3f1e9;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+.sidebar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sidebar) 88%, var(--maple-forest)), var(--sidebar) 42%);
+  border-right-color: color-mix(in srgb, var(--line) 82%, transparent);
+}
+
+.brand-row {
+  margin-bottom: 12px;
+}
+
+.brand-copy strong {
+  letter-spacing: 0.18em;
+}
+
+.brand-copy span {
+  color: var(--muted);
+  letter-spacing: 0.24em;
+}
+
+.nav-caption {
+  margin: 18px 8px 7px;
+  color: var(--faint);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.nav-item {
+  min-height: 38px;
+  padding-inline: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-soft);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.nav-item svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.nav-item:hover:not(.is-active) {
+  color: var(--ink);
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+
+.nav-item.is-active {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--green) 24%, var(--border));
+  background: color-mix(in srgb, var(--maple-forest-raised) 84%, transparent);
+}
+
+.nav-item.is-active::before {
+  left: -1px;
+  width: 3px;
+  height: 16px;
+  border-radius: 0 2px 2px 0;
+  background: var(--maple-leaf);
+  box-shadow: none;
+}
+
+.nav-item.is-active svg {
+  color: var(--accent-bright);
+}
+
+.client-version {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.client-version .status-dot {
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 13%, transparent);
+}
+
+.workspace {
+  background: var(--shell);
+}
+
+.content {
+  scrollbar-color: color-mix(in srgb, var(--muted) 44%, transparent) transparent;
+}
+
+.page-loading {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+}
+
+.page-loading__spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid color-mix(in srgb, var(--green) 24%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: maple-page-loading 800ms linear infinite;
+}
+
+@keyframes maple-page-loading {
+  to { transform: rotate(360deg); }
+}
+
+.page-head h1,
+.section-header h2,
+.panel-top h2,
+.panel-top h3 {
+  letter-spacing: -0.035em;
+}
+
+.launch-console {
+  min-height: 344px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+  padding: clamp(28px, 3.4vw, 48px);
+  border: 1px solid color-mix(in srgb, var(--green) 15%, var(--border));
+  border-radius: 16px;
+  background: var(--launch-surface);
+  box-shadow: inset 3px 0 var(--maple-leaf);
+}
+
+.launch-console::before {
+  border: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--maple-bone) 9%, transparent);
+}
+
+.launch-console::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: clamp(18px, 4vw, 54px);
+  width: clamp(132px, 17vw, 220px);
+  aspect-ratio: 1;
+  background: url("../assets/brand/maple-mark.png") center / contain no-repeat;
+  opacity: 0.13;
+  transform: translateY(-48%) rotate(7deg);
+  pointer-events: none;
+}
+
+.console-bg-img {
+  object-position: 70% 48%;
+  filter: saturate(0.78) contrast(1.04);
+}
+
+.console-backdrop::after {
+  background:
+    linear-gradient(90deg, var(--launch-surface) 0%, color-mix(in srgb, var(--launch-surface) 96%, transparent) 32%, color-mix(in srgb, var(--launch-surface) 72%, transparent) 60%, color-mix(in srgb, var(--launch-surface) 12%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--launch-surface) 24%, transparent), transparent 48%, color-mix(in srgb, var(--launch-surface) 74%, transparent));
+}
+
+.console-copy {
+  max-width: 610px;
+  padding-bottom: 30px;
+}
+
+.console-copy .eyebrow {
+  color: #e8a27d;
+  letter-spacing: 0.15em;
+}
+
+.console-copy .eyebrow span {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.console-copy h1 {
+  margin-top: 15px;
+  font-size: clamp(34px, 3.6vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  text-shadow: none;
+}
+
+.console-version-line {
+  color: color-mix(in srgb, var(--launch-ink) 90%, transparent);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.console-copy > p.console-desc {
+  max-width: 430px;
+  color: color-mix(in srgb, var(--launch-ink) 72%, transparent);
+}
+
+.launch-controls {
+  margin-top: 20px;
+  gap: 10px;
+}
+
+:root #root .launch-controls .play-panel .lp-go.lp-go-hero,
+:root[data-theme="light"] #root .launch-controls .play-panel .lp-go.lp-go-hero {
+  min-width: 218px;
+  height: 54px;
+  border-radius: 9px;
+  background: var(--maple-leaf);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.18);
+  transition: background-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.lp-go-tile {
+  border-radius: 7px;
+  background: rgba(28, 25, 18, 0.22);
+}
+
+.launch-controls .play-panel .lp-go.lp-go-hero:hover:not(:disabled) {
+  background: #ef681f;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.22);
+}
+
+.launch-console .select-trigger {
+  min-width: 205px;
+  height: 54px;
+  border-radius: 9px;
+  border-color: rgba(235, 242, 235, 0.18);
+  color: var(--launch-ink);
+  background: rgba(17, 24, 19, 0.9);
+  backdrop-filter: none;
+}
+
+.launch-console .select-trigger:hover,
+.launch-console .custom-select.is-open .select-trigger {
+  border-color: rgba(235, 242, 235, 0.34);
+  background: rgba(17, 24, 19, 0.98);
+}
+
+.console-links {
+  gap: 8px;
+  font-size: 11px;
+}
+
+.console-links .link-inline {
+  color: rgba(243, 241, 233, 0.72);
+  font-weight: 600;
+  text-decoration: none;
+  text-decoration-color: transparent;
+  transition: color 140ms ease;
+}
+
+.console-links .link-inline:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: var(--accent-bright);
+}
+
+.console-meta {
+  left: clamp(28px, 3.4vw, 48px);
+  right: clamp(28px, 3.4vw, 48px);
+  gap: 20px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(243, 241, 233, 0.13);
+  color: rgba(243, 241, 233, 0.72);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.console-meta i {
+  background: #8fb895;
+  box-shadow: none;
+}
+
+.eco-home-grid {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.panel,
+.eco-panel {
+  border-color: var(--line);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--surface) 96%, var(--maple-forest));
+  box-shadow: none;
+}
+
+.panel {
+  padding: 18px;
+}
+
+.panel-top {
+  margin-bottom: 8px;
+}
+
+.section-kicker {
+  color: var(--muted);
+  letter-spacing: 0.13em;
+}
+
+.instance-row-card {
+  border-radius: 9px;
+}
+
+.instance-row {
+  min-height: 54px;
+  border-radius: 9px;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+
+.instance-row.is-current {
+  border-color: color-mix(in srgb, var(--green) 28%, var(--line));
+  background: color-mix(in srgb, var(--maple-forest-raised) 78%, transparent);
+}
+
+.ghost-button,
+.square-button,
+.icon-btn,
+.custom-select .select-trigger,
+.input,
+.select-menu {
+  border-radius: var(--radius-control);
+}
+
+.ghost-button {
+  background: color-mix(in srgb, var(--surface-soft) 92%, transparent);
+}
+
+.select-menu {
+  backdrop-filter: none;
+}
+
+.sidebar-maple-btn {
+  border-radius: 9px;
+}
+
+.settings-modal,
+.mod-versions-modal,
+.eco-modal,
+.account-drawer,
+.dialog-panel {
+  border-radius: var(--radius-window);
+  backdrop-filter: none;
+}
+
+.settings-modal-backdrop,
+.modal-backdrop {
+  backdrop-filter: none;
+}
+
+@media (max-width: 960px) {
+  .launch-console {
+    grid-template-columns: 1fr;
+    min-height: 0;
+    padding-bottom: 30px;
+  }
+
+  .console-copy {
+    max-width: 540px;
+    padding-bottom: 34px;
+  }
+
+  .launch-console::after {
+    right: 24px;
+    width: clamp(110px, 24vw, 170px);
+    opacity: 0.1;
+  }
+}
+
+@media (max-width: 560px) {
+  .launch-console {
+    padding: 22px 18px 20px;
+    border-radius: 12px;
+  }
+
+  .console-copy {
+    padding-bottom: 0;
+  }
+
+  .console-copy h1 {
+    font-size: clamp(30px, 9vw, 38px);
+  }
+
+  .console-meta {
+    gap: 8px 14px;
+    padding-top: 10px;
+  }
+
+  .launch-console::after {
+    top: 28px;
+    right: 16px;
+    width: 74px;
+    transform: none;
+    opacity: 0.12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

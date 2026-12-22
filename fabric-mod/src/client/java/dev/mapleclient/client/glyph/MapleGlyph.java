@@ -4,6 +4,7 @@ import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.identity.MapleRank;
+import dev.mapleclient.core.theme.Brand;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
@@ -23,8 +24,11 @@ public final class MapleGlyph {
     private MapleGlyph() { }
 
     private static final FontDescription FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("maple_core", "maple_glyph"));
+    private static final FontDescription BRAND_FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("maple_core", "maple_brand"));
     /** Default regular leaf private-use character. */
     public static final String CHARACTER = "\uE000";
+    /** Maple's original brand mark; permanent identity for the local Maple client. */
+    public static final String BRAND_CHARACTER = "\uE00A";
 
     /**
      * Returns the default Maple leaf prefix component.
@@ -44,6 +48,14 @@ public final class MapleGlyph {
         return Component.empty()
                 .append(Component.literal(String.valueOf(resolved.glyphChar())).withStyle(leaf))
                 .append(Component.literal(" ").withStyle(leaf));
+    }
+
+    /** The small, transparent Maple brand glyph used to identify the local Maple client. */
+    public static Component brandPrefix() {
+        Style mark = Style.EMPTY.withFont(BRAND_FONT).withColor(Brand.MAIN);
+        return Component.empty()
+                .append(Component.literal(BRAND_CHARACTER).withStyle(mark))
+                .append(Component.literal(" ").withStyle(mark));
     }
 
     /**
@@ -74,6 +86,10 @@ public final class MapleGlyph {
         return false;
     }
 
+    private static boolean hasBrandPrefix(Component name) {
+        return name != null && name.getString() != null && name.getString().startsWith(BRAND_CHARACTER);
+    }
+
     private static boolean isLocalPlayer(UUID playerId) {
         try {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
@@ -84,22 +100,19 @@ public final class MapleGlyph {
     }
 
     /**
-     * Decorates {@code name} as {@code [Maple Role Icon] PlayerName [0 or 1 Equipped Badge]} when
-     * {@code playerId} is a verified Maple player (never for offline/unverified players, including local).
-     * Idempotent so applying across both EntityRenderer and AvatarRenderer never duplicates glyphs.
-     * Preserves original team formatting/prefixes/suffixes inside {@code name}.
+     * Local players get the permanent Maple brand mark independent of account rank; other verified accounts keep their role glyph.
+     * Idempotent across renderer hooks and preserves the server's complete component tree, prefixes, suffixes, and formatting.
      */
     public static Component decorate(Component name, UUID playerId) {
         if (name == null || playerId == null) return name;
-        if (playerId.version() == 3 || !MapleIdentity.isVerified(playerId)) return name;
-        if (hasMapleGlyphPrefix(name)) return name;
-
         boolean local = isLocalPlayer(playerId);
+        if (!local && (playerId.version() == 3 || !MapleIdentity.isVerified(playerId))) return name;
+        if (local ? hasBrandPrefix(name) : hasMapleGlyphPrefix(name)) return name;
         MapleRank rank = local ? MaplePlatformState.rankForLocal() : MaplePlatformState.rankFor(playerId);
         MapleBadge equippedBadge = MaplePlatformState.equippedBadgeFor(playerId);
 
         MutableComponent decorated = Component.empty()
-                .append(prefix(rank))
+                .append(local ? brandPrefix() : prefix(rank))
                 .append(name);
         Component suffix = badgeSuffix(equippedBadge);
         if (suffix != null) {

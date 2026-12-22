@@ -378,4 +378,3 @@ export function useNotificationPreferences(): NotificationPreferences {
     () => DEFAULT_PREFS,
   );
 }
-

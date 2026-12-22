@@ -80,6 +80,16 @@ class MapleBridgeClientTest {
                     + "}");
             }
         });
+        server.createContext("/v1/cosmetics", exchange -> {
+            if (!checkBearer(exchange, bridgeSecret)) {
+                sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
+                return;
+            }
+            sendJson(exchange, 200, "{\"cosmetics\":["
+                + "{\"id\":\"cape-1\",\"kind\":\"cloaks\",\"name\":\"Autumn Cape\",\"equipped\":true},"
+                + "{\"id\":\"wings-2\",\"kind\":\"wings\",\"name\":\"Amber Wings\",\"equipped\":false}]}"
+            );
+        });
         server.createContext("/v1/verified-players", exchange -> {
             if (!checkBearer(exchange, bridgeSecret)) {
                 sendJson(exchange, 401, "{\"error\":\"unauthorized\"}");
@@ -104,6 +114,10 @@ class MapleBridgeClientTest {
         assertEquals(dev.mapleclient.core.identity.MapleRank.DEVELOPMENT, MaplePlatformState.rankForLocal());
         assertNull(MaplePlatformState.equippedBadgeFor(SELF_ID));
         assertEquals(1, SocialData.equippedCosmetics().size());
+        var ownedCosmetics = MapleBridgeClient.refreshOwnedCosmeticsAsync().get(3, TimeUnit.SECONDS);
+        assertEquals(2, ownedCosmetics.size());
+        assertTrue(ownedCosmetics.get(0).equipped());
+        assertFalse(ownedCosmetics.get(1).equipped());
 
         // Non-blocking lookup triggers background batch for BUDDY_A and BUDDY_B without blocking caller.
         long startNs = System.nanoTime();
@@ -131,6 +145,7 @@ class MapleBridgeClientTest {
         assertFalse(MapleIdentity.isVerified(BUDDY_A));
         assertNull(MaplePlatformState.verifiedPlayer(BUDDY_A));
         assertTrue(SocialData.equippedCosmetics().isEmpty());
+        assertTrue(MapleBridgeClient.ownedCosmetics().isEmpty(), "sign-out clears the local inventory");
     }
 
     @Test
@@ -157,6 +172,26 @@ class MapleBridgeClientTest {
 
         assertFalse(MapleIdentity.isVerified(BUDDY_A));
         awaitCondition(3000, () -> !MapleBridgeClient.currentSession().signedIn());
+        assertFalse(MaplePlatformState.current().verifiedPlayer());
+    }
+
+    @Test
+    void oversizedBridgeResponsesAreRejectedBeforeSessionStateChanges() throws Exception {
+        byte[] oversized = ("{\"signedIn\":true,\"username\":\"must-not-be-read\"}" + " ".repeat(1024 * 1024))
+            .getBytes(StandardCharsets.UTF_8);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/session", exchange -> {
+            exchange.sendResponseHeaders(200, oversized.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(oversized);
+            }
+        });
+        server.start();
+
+        MapleBridgeClient.startWithEndpoint("http://127.0.0.1:" + server.getAddress().getPort(), "test-secret");
+        MapleBridgeClient.refreshSession();
+
+        assertFalse(MapleBridgeClient.currentSession().signedIn());
         assertFalse(MaplePlatformState.current().verifiedPlayer());
     }
 

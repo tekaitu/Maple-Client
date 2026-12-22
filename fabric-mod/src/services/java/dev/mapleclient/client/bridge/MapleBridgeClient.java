@@ -14,6 +14,8 @@ import dev.mapleclient.core.log.CoreLog;
 import dev.mapleclient.core.social.CanonicalServerTracker;
 import dev.mapleclient.core.social.SocialData;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -199,17 +201,29 @@ public final class MapleBridgeClient {
     private static final long NEGATIVE_TTL_MS = 20_000L;
     private static final int FAIL_CLOSED_THRESHOLD = 3;
     private static final int MAX_LOOKUP_BATCH = 50;
+    private static final int MAX_PENDING_LOOKUPS = 4096;
+    private static final int MAX_VERIFIED_CACHE_ENTRIES = 2048;
+    private static final int MAX_BRIDGE_RESPONSE_BYTES = 1024 * 1024;
     private static final int MAX_COSMETIC_ASSET_BYTES = SpriteSheetSpec.MAX_ASSET_BYTES;
+    private static final int MAX_CACHED_ASSETS = 64;
+    private static final long MAX_ASSET_CACHE_BYTES = 16L * 1024 * 1024;
     private static final String ASSET_CHECKSUM_HEADER = "X-Maple-Asset-Sha256";
+    private static final HttpClient SHARED_HTTP = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(2))
+        .followRedirects(HttpClient.Redirect.NEVER)
+        .build();
 
     private static volatile SessionSnapshot current = SessionSnapshot.OFFLINE;
     private static volatile List<OwnedCosmetic> ownedCosmetics = List.of();
     private static volatile boolean hasPolledSession = false;
     private static volatile int consecutiveFailures = 0;
     private static final ConcurrentHashMap<String, VerifiedCacheEntry> VERIFIED_CACHE = new ConcurrentHashMap<>();
-    private static final ConcurrentHashMap<String, CachedAsset> ASSET_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, CachedAsset> ASSET_CACHE = new LinkedHashMap<>(16, 0.75f, true);
+    private static long assetCacheBytes;
     private static final Set<String> LOOKUP_IN_FLIGHT = ConcurrentHashMap.newKeySet();
     private static final ConcurrentLinkedQueue<String> PENDING_UUIDS = new ConcurrentLinkedQueue<>();
+    private static final Object PENDING_UUIDS_LOCK = new Object();
+    private static int pendingLookupCount;
     private static final AtomicBoolean BATCH_FLUSH_SCHEDULED = new AtomicBoolean(false);
     private static volatile String bridgeUrl;
     private static volatile String bridgeToken;
@@ -256,15 +270,13 @@ public final class MapleBridgeClient {
         hasPolledSession = false;
         VERIFIED_CACHE.clear();
         LOOKUP_IN_FLIGHT.clear();
-        PENDING_UUIDS.clear();
+        clearPendingLookups();
         BATCH_FLUSH_SCHEDULED.set(false);
         synchronized (SERVER_REPORT_LOCK) {
             SERVER_TRACKER.reset();
             lastReportedServer = null;
         }
-        http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(2))
-            .build();
+        http = SHARED_HTTP;
 
         MapleIdentity.setProvider(uuid -> {
             if (uuid == null) return false;
@@ -319,7 +331,7 @@ public final class MapleBridgeClient {
         consecutiveFailures = 0;
         hasPolledSession = false;
         LOOKUP_IN_FLIGHT.clear();
-        PENDING_UUIDS.clear();
+        clearPendingLookups();
         BATCH_FLUSH_SCHEDULED.set(false);
         synchronized (SERVER_REPORT_LOCK) {
             SERVER_TRACKER.reset();
@@ -334,6 +346,62 @@ public final class MapleBridgeClient {
     static String bridgeToken() { return bridgeToken; }
     static HttpClient httpClient() { return http; }
     static ScheduledExecutorService executor() { return executor; }
+
+    private static CachedAsset cachedAsset(String url) {
+        synchronized (ASSET_CACHE) {
+            return ASSET_CACHE.get(url);
+        }
+    }
+
+    private static void cacheAsset(String url, CachedAsset asset) {
+        synchronized (ASSET_CACHE) {
+            CachedAsset previous = ASSET_CACHE.remove(url);
+            if (previous != null) assetCacheBytes -= previous.bytes().length;
+            long size = asset.bytes().length;
+            if (size > MAX_ASSET_CACHE_BYTES) return;
+            ASSET_CACHE.put(url, asset);
+            assetCacheBytes += size;
+            var entries = ASSET_CACHE.entrySet().iterator();
+            while ((ASSET_CACHE.size() > MAX_CACHED_ASSETS || assetCacheBytes > MAX_ASSET_CACHE_BYTES) && entries.hasNext()) {
+                CachedAsset evicted = entries.next().getValue();
+                assetCacheBytes -= evicted.bytes().length;
+                entries.remove();
+            }
+        }
+    }
+
+    private static void clearAssetCache() {
+        synchronized (ASSET_CACHE) {
+            ASSET_CACHE.clear();
+            assetCacheBytes = 0;
+        }
+    }
+
+    private static void cacheVerified(String uuid, VerifiedCacheEntry entry) {
+        if (uuid == null || uuid.isEmpty()) return;
+        synchronized (VERIFIED_CACHE) {
+            VERIFIED_CACHE.put(uuid, entry);
+            long now = System.currentTimeMillis();
+            VERIFIED_CACHE.entrySet().removeIf(cached -> cached.getValue().expiresAtMs() <= now);
+            var keys = VERIFIED_CACHE.keySet().iterator();
+            while (VERIFIED_CACHE.size() > MAX_VERIFIED_CACHE_ENTRIES && keys.hasNext()) {
+                VERIFIED_CACHE.remove(keys.next());
+            }
+        }
+    }
+
+    private record BoundedResponse(int statusCode, String body) { }
+
+    private static BoundedResponse sendBounded(HttpClient client, HttpRequest request) throws IOException, InterruptedException {
+        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream body = response.body()) {
+            byte[] bytes = readBounded(body, MAX_BRIDGE_RESPONSE_BYTES);
+            if (bytes.length > MAX_BRIDGE_RESPONSE_BYTES) {
+                throw new IOException("Maple bridge response exceeded the 1 MiB limit.");
+            }
+            return new BoundedResponse(response.statusCode(), new String(bytes, StandardCharsets.UTF_8));
+        }
+    }
 
     static void handleSocialUnauthorized() {
         clearSessionState();
@@ -364,7 +432,7 @@ public final class MapleBridgeClient {
                     .header("Authorization", "Bearer " + token)
                     .GET()
                     .build();
-                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                BoundedResponse resp = sendBounded(client, req);
                 if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                     clearSessionState();
                     return List.<OwnedCosmetic>of();
@@ -428,7 +496,7 @@ public final class MapleBridgeClient {
                     .header("Content-Type", "application/json")
                     .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
                     .build();
-                HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                BoundedResponse resp = sendBounded(client, req);
                 if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                     clearSessionState();
                     return false;
@@ -479,7 +547,7 @@ public final class MapleBridgeClient {
                         .header("Content-Type", "application/json")
                         .method("PATCH", HttpRequest.BodyPublishers.ofString(body.toString()))
                         .build();
-                    HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+                    BoundedResponse resp = sendBounded(client, req);
                     if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                         anyOk = true;
                     }
@@ -511,7 +579,7 @@ public final class MapleBridgeClient {
                 .header("Authorization", "Bearer " + bridgeToken)
                 .GET()
                 .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            BoundedResponse resp = sendBounded(http, req);
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                 consecutiveFailures++;
                 clearSessionState();
@@ -588,12 +656,12 @@ public final class MapleBridgeClient {
             if (root.has("verifiedUuids") && root.get("verifiedUuids").isJsonArray()) {
                 for (JsonElement el : root.getAsJsonArray("verifiedUuids")) {
                     if (el.isJsonPrimitive()) {
-                        VERIFIED_CACHE.put(normalizeUuid(el.getAsString()), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                        cacheVerified(normalizeUuid(el.getAsString()), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
                     }
                 }
             }
             if (verified && mcUuid != null && !mcUuid.isBlank()) {
-                VERIFIED_CACHE.put(normalizeUuid(mcUuid), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                cacheVerified(normalizeUuid(mcUuid), new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
             }
 
             consecutiveFailures = 0;
@@ -847,7 +915,7 @@ public final class MapleBridgeClient {
         SocialData.setCosmetics(null);
         MapleSocialClient.onSessionUpdated(false, null);
         VERIFIED_CACHE.clear();
-        ASSET_CACHE.clear();
+        clearAssetCache();
         notifySessionListeners();
     }
 
@@ -861,7 +929,14 @@ public final class MapleBridgeClient {
         if (bridgeUrl == null || bridgeToken == null || http == null || exec == null || exec.isShutdown()) return;
         String key = normalizeUuid(rawUuid);
         if (key.isEmpty() || !LOOKUP_IN_FLIGHT.add(key)) return;
-        PENDING_UUIDS.add(rawUuid);
+        synchronized (PENDING_UUIDS_LOCK) {
+            if (pendingLookupCount >= MAX_PENDING_LOOKUPS) {
+                LOOKUP_IN_FLIGHT.remove(key);
+                return;
+            }
+            PENDING_UUIDS.add(rawUuid);
+            pendingLookupCount++;
+        }
         if (BATCH_FLUSH_SCHEDULED.compareAndSet(false, true)) {
             exec.execute(MapleBridgeClient::flushPendingLookups);
         }
@@ -873,7 +948,7 @@ public final class MapleBridgeClient {
         String token = bridgeToken;
         HttpClient client = http;
         if (url == null || token == null || client == null) {
-            PENDING_UUIDS.clear();
+            clearPendingLookups();
             LOOKUP_IN_FLIGHT.clear();
             return;
         }
@@ -881,7 +956,7 @@ public final class MapleBridgeClient {
         List<String> batchRaw = new ArrayList<>();
         List<String> batchKeys = new ArrayList<>();
         while (batchRaw.size() < MAX_LOOKUP_BATCH) {
-            String next = PENDING_UUIDS.poll();
+            String next = pollPendingLookup();
             if (next == null) break;
             String key = normalizeUuid(next);
             if (!key.isEmpty()) {
@@ -907,12 +982,12 @@ public final class MapleBridgeClient {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                 .build();
-            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+            BoundedResponse resp = sendBounded(client, req);
             long now = System.currentTimeMillis();
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
                 clearSessionState();
                 for (String key : batchKeys) {
-                    VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                    cacheVerified(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
                 }
             } else if (resp.statusCode() == 200) {
                 Set<String> foundKeys = ConcurrentHashMap.newKeySet();
@@ -958,7 +1033,7 @@ public final class MapleBridgeClient {
                 }
                 for (String verifiedKey : foundKeys) {
                     if (!verifiedKey.isEmpty()) {
-                        VERIFIED_CACHE.put(verifiedKey, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
+                        cacheVerified(verifiedKey, new VerifiedCacheEntry(true, now + VERIFIED_TTL_MS));
                     }
                 }
                 if (!foundKeys.isEmpty()) {
@@ -966,18 +1041,18 @@ public final class MapleBridgeClient {
                 }
                 for (String key : batchKeys) {
                     if (!foundKeys.contains(key)) {
-                        VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                        cacheVerified(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
                     }
                 }
             } else {
                 for (String key : batchKeys) {
-                    VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
+                    cacheVerified(key, new VerifiedCacheEntry(false, now + NEGATIVE_TTL_MS));
                 }
             }
         } catch (Exception ignored) {
             long negExp = System.currentTimeMillis() + NEGATIVE_TTL_MS;
             for (String key : batchKeys) {
-                VERIFIED_CACHE.put(key, new VerifiedCacheEntry(false, negExp));
+                cacheVerified(key, new VerifiedCacheEntry(false, negExp));
             }
         } finally {
             for (String key : batchKeys) {
@@ -988,6 +1063,21 @@ public final class MapleBridgeClient {
                 && BATCH_FLUSH_SCHEDULED.compareAndSet(false, true)) {
                 exec.execute(MapleBridgeClient::flushPendingLookups);
             }
+        }
+    }
+
+    private static String pollPendingLookup() {
+        synchronized (PENDING_UUIDS_LOCK) {
+            String next = PENDING_UUIDS.poll();
+            if (next != null) pendingLookupCount--;
+            return next;
+        }
+    }
+
+    private static void clearPendingLookups() {
+        synchronized (PENDING_UUIDS_LOCK) {
+            PENDING_UUIDS.clear();
+            pendingLookupCount = 0;
         }
     }
 
@@ -1038,7 +1128,7 @@ public final class MapleBridgeClient {
     }
 
     public static CachedAsset getCachedAsset(String url) {
-        return url == null ? null : ASSET_CACHE.get(url);
+        return url == null ? null : cachedAsset(url);
     }
 
     /**
@@ -1082,8 +1172,8 @@ public final class MapleBridgeClient {
             }
         }
 
-        HttpClient client = http != null ? http : HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        CachedAsset existing = ASSET_CACHE.get(trimmedUrl);
+        HttpClient client = http != null ? http : SHARED_HTTP;
+        CachedAsset existing = cachedAsset(trimmedUrl);
         try {
             HttpRequest.Builder reqBuilder = HttpRequest.newBuilder(URI.create(trimmedUrl))
                 .timeout(Duration.ofSeconds(4))
@@ -1091,48 +1181,54 @@ public final class MapleBridgeClient {
             if (existing != null && existing.etag() != null && !existing.etag().isBlank()) {
                 reqBuilder.header("If-None-Match", existing.etag());
             }
-            HttpResponse<byte[]> resp = client.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofByteArray());
-            if (resp.statusCode() == 304 && existing != null) {
-                return new AssetDownloadResult(AssetDownloadStatus.NOT_MODIFIED, existing, null);
-            }
-            if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                return new AssetDownloadResult(
-                    AssetDownloadStatus.REJECTED, null, "HTTP " + resp.statusCode() + " fetching cosmetic asset"
-                );
-            }
-            byte[] bytes = resp.body();
-            if (bytes == null || bytes.length > MAX_COSMETIC_ASSET_BYTES) {
-                return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Cosmetic asset size limit exceeded.");
-            }
-            String actualSha = sha256Hex(bytes);
-            String headerSha = resp.headers().firstValue(ASSET_CHECKSUM_HEADER).orElse(null);
-            if (headerSha != null && !headerSha.isBlank()) {
-                String normalizedHeader = MaplePlatformState.normalizeSha256Hex(headerSha);
-                if (normalizedHeader == null || !normalizedHeader.equals(actualSha)) {
+            HttpResponse<InputStream> resp = client.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = resp.body()) {
+                if (resp.statusCode() == 304 && existing != null) {
+                    return new AssetDownloadResult(AssetDownloadStatus.NOT_MODIFIED, existing, null);
+                }
+                if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                     return new AssetDownloadResult(
-                        AssetDownloadStatus.REJECTED, null, "X-Maple-Asset-Sha256 header mismatch."
+                        AssetDownloadStatus.REJECTED, null, "HTTP " + resp.statusCode() + " fetching cosmetic asset"
                     );
                 }
-            }
-            if (normalizedExpected != null && !normalizedExpected.equals(actualSha)) {
-                return new AssetDownloadResult(
-                    AssetDownloadStatus.REJECTED, null, "Cosmetic asset SHA-256 mismatch."
-                );
-            }
-            if (requireJson) {
-                JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
-                if (!parsed.isJsonObject()) {
-                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Invalid .bbmodel JSON object.");
+                byte[] bytes = readBounded(body, MAX_COSMETIC_ASSET_BYTES);
+                if (bytes.length > MAX_COSMETIC_ASSET_BYTES) {
+                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Cosmetic asset size limit exceeded.");
                 }
+                String actualSha = sha256Hex(bytes);
+                String headerSha = resp.headers().firstValue(ASSET_CHECKSUM_HEADER).orElse(null);
+                if (headerSha != null && !headerSha.isBlank()) {
+                    String normalizedHeader = MaplePlatformState.normalizeSha256Hex(headerSha);
+                    if (normalizedHeader == null || !normalizedHeader.equals(actualSha)) {
+                        return new AssetDownloadResult(
+                            AssetDownloadStatus.REJECTED, null, "X-Maple-Asset-Sha256 header mismatch."
+                        );
+                    }
+                }
+                if (normalizedExpected != null && !normalizedExpected.equals(actualSha)) {
+                    return new AssetDownloadResult(
+                        AssetDownloadStatus.REJECTED, null, "Cosmetic asset SHA-256 mismatch."
+                    );
+                }
+                if (requireJson) {
+                    JsonElement parsed = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8));
+                    if (!parsed.isJsonObject()) {
+                        return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Invalid .bbmodel JSON object.");
+                    }
+                }
+                String etag = resp.headers().firstValue("ETag").orElse(null);
+                String contentType = resp.headers().firstValue("Content-Type").orElse(null);
+                CachedAsset cached = new CachedAsset(bytes, actualSha, etag, contentType);
+                cacheAsset(trimmedUrl, cached);
+                return new AssetDownloadResult(AssetDownloadStatus.MODIFIED, cached, null);
             }
-            String etag = resp.headers().firstValue("ETag").orElse(null);
-            String contentType = resp.headers().firstValue("Content-Type").orElse(null);
-            CachedAsset cached = new CachedAsset(bytes, actualSha, etag, contentType);
-            ASSET_CACHE.put(trimmedUrl, cached);
-            return new AssetDownloadResult(AssetDownloadStatus.MODIFIED, cached, null);
         } catch (Exception e) {
             return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, e.getMessage());
         }
+    }
+
+    private static byte[] readBounded(InputStream input, int maxBytes) throws IOException {
+        return input.readNBytes(maxBytes + 1);
     }
 
     private static String sha256Hex(byte[] bytes) throws Exception {

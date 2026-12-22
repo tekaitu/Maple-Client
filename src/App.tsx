@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { CommandPalette } from "./components/CommandPalette";
@@ -13,17 +13,9 @@ import { LICENSE_VERSION } from "./content/license";
 import { api } from "./api/client";
 import { useAppData, type AppData } from "./hooks/useAppData";
 import { useTheme } from "./hooks/useTheme";
-import { DiagnosticsPage } from "./pages/Diagnostics";
 import { HomePage } from "./pages/Home";
-import { AboutPage } from "./pages/About";
-import { AccountsPage } from "./pages/Accounts";
-import { ModsPage } from "./pages/Mods";
-import { SkinsPage } from "./pages/Skins";
 import { ServersPage } from "./pages/Servers";
-import { FriendsPage } from "./pages/Friends";
-import { VersionsPage } from "./pages/Versions";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { SettingsPage } from "./pages/Settings";
 import { pageForShortcut } from "./core/shortcuts";
 import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
@@ -43,6 +35,23 @@ import { recordGamingSession } from "./core/insights";
 import { I18nProvider, LANGUAGE_STORAGE_KEY, normalizeLanguage, useTranslation, type AppLanguage } from "./i18n";
 
 const COMPACT_KEY = "maple.sidebarCompact";
+
+const AboutPage = lazy(() => import("./pages/About").then((module) => ({ default: module.AboutPage })));
+const AccountsPage = lazy(() => import("./pages/Accounts").then((module) => ({ default: module.AccountsPage })));
+const DiagnosticsPage = lazy(() => import("./pages/Diagnostics").then((module) => ({ default: module.DiagnosticsPage })));
+const FriendsPage = lazy(() => import("./pages/Friends").then((module) => ({ default: module.FriendsPage })));
+const ModsPage = lazy(() => import("./pages/Mods").then((module) => ({ default: module.ModsPage })));
+const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
+const SkinsPage = lazy(() => import("./pages/Skins").then((module) => ({ default: module.SkinsPage })));
+const VersionsPage = lazy(() => import("./pages/Versions").then((module) => ({ default: module.VersionsPage })));
+
+function PageLoading() {
+  return (
+    <div className="page-loading" role="status" aria-label="Loading page">
+      <span className="page-loading__spinner" aria-hidden="true" />
+    </div>
+  );
+}
 
 function readCompact(): boolean {
   try {
@@ -515,34 +524,36 @@ function AppWorkspace({ data }: { data: AppData }) {
           <div className="workspace-col">
             <div className="content">
               <div key={page} className="page-enter">
-                {page === "home" && (
-                  <HomePage
-                    data={data}
-                    onNavigate={navigate}
-                    onOpenAccount={openAccount}
-                    friendCount={social.friends.length}
-                  />
-                )}
-                {(page === "versions" || page === "library") && (
-                  <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
-                )}
-                {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
-                {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
-                {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
-                {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
-                {page === "friends" && (
-                  <FriendsPage
-                    social={social}
-                    maple={data.maple}
-                    account={data.account}
-                    pendingTarget={socialTarget}
-                    onConsumeTarget={() => setSocialTarget(null)}
-                    onNavigate={navigate}
-                  />
-                )}
-                {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
-                {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
-                {page === "diagnostics" && <DiagnosticsPage data={data} />}
+                <Suspense fallback={<PageLoading />}>
+                  {page === "home" && (
+                    <HomePage
+                      data={data}
+                      onNavigate={navigate}
+                      onOpenAccount={openAccount}
+                      friendCount={social.friends.length}
+                    />
+                  )}
+                  {(page === "versions" || page === "library") && (
+                    <VersionsPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />
+                  )}
+                  {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
+                  {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
+                  {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
+                  {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                  {page === "friends" && (
+                    <FriendsPage
+                      social={social}
+                      maple={data.maple}
+                      account={data.account}
+                      pendingTarget={socialTarget}
+                      onConsumeTarget={() => setSocialTarget(null)}
+                      onNavigate={navigate}
+                    />
+                  )}
+                  {page === "accounts" && <AccountsPage data={data} onNavigate={navigate} />}
+                  {page === "about" && <AboutPage data={data} onLicense={() => setLicenseOpen(true)} onNavigate={navigate} />}
+                  {page === "diagnostics" && <DiagnosticsPage data={data} />}
+                </Suspense>
               </div>
             </div>
             <UpdateNotice />
@@ -559,19 +570,21 @@ function AppWorkspace({ data }: { data: AppData }) {
           }}
         >
           <div className="settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")}>
-            <SettingsPage
-              data={data}
-              section={settingsSection}
-              onNavigate={navigate}
-              onClose={() => setSettingsOpen(false)}
-              onOpenSetup={() => {
-                resetSetupState();
-                setSetupRerun(true);
-                setSettingsOpen(false);
-                setSetupOpen(true);
-              }}
-              discord={{ enabled: discordOn, onToggle: toggleDiscord }}
-            />
+            <Suspense fallback={<PageLoading />}>
+              <SettingsPage
+                data={data}
+                section={settingsSection}
+                onNavigate={navigate}
+                onClose={() => setSettingsOpen(false)}
+                onOpenSetup={() => {
+                  resetSetupState();
+                  setSetupRerun(true);
+                  setSettingsOpen(false);
+                  setSetupOpen(true);
+                }}
+                discord={{ enabled: discordOn, onToggle: toggleDiscord }}
+              />
+            </Suspense>
           </div>
         </div>
       )}

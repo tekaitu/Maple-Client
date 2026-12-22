@@ -54,11 +54,11 @@ class ClickGuiLayoutTest {
     @Test void layoutAdaptsColumnsToAvailableWidth() {
         var wide = new ClickGuiLayout(854, 480, 0);
         assertTrue(!wide.rail && wide.hudLabel && wide.profileLabel);
-        assertEquals(4, wide.columns);
+        assertEquals(3, wide.columns, "wide mod cards remain large enough for names and controls");
         assertEquals(ClickGuiLayout.DEFAULT_W, wide.window.w());
 
         var medium = new ClickGuiLayout(480, 270, 0);
-        assertEquals(3, medium.columns);
+        assertEquals(2, medium.columns);
 
         var narrow = new ClickGuiLayout(320, 180, 0);
         assertTrue(narrow.rail && !narrow.hudLabel && !narrow.profileLabel);

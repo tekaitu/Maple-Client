@@ -28,8 +28,8 @@ public final class Appearance {
     private static final int GLASS = 6; // index of "Liquid Glass" in THEMES
 
     public static final String[] THEMES = {"Default", "Dark", "Colorful", "Light", "Graphite", "Midnight", "Liquid Glass"};
-    /** Primary 2x2 visual theme cards shown in the Wardrobe & Appearance selector. */
-    public static final String[] PRIMARY_THEMES = {"Liquid Glass", "Default", "Dark", "Light"};
+    /** Primary themes shown first in the Appearance selector; the optional glass theme remains available below. */
+    public static final String[] PRIMARY_THEMES = {"Default", "Dark", "Colorful", "Light"};
     /** Preset accent swatch colours matching the Wardrobe circular colour selector. */
     public static final int[] ACCENT_PRESETS = {Brand.MAIN, 0xFFDC2626, 0xFFDB2777, 0xFF7C3AED, 0xFF2563EB, 0xFF16A34A};
     /** The old named accents; only understood so a saved choice keeps its colour. The accent is a free colour now. */
@@ -40,12 +40,13 @@ public final class Appearance {
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
     // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
-    private static final int[] PANEL = {0x14161A, 0x181B19, 0x141E19, 0xF8F9FA, 0x1E1E1E, 0x0D1530, 0x10141C};
-    private static final int[] POPUP = {0x181A1F, 0x202421, 0x1B2822, 0xFFFFFF, 0x242424, 0x121B3A, 0x19202B};
-    private static final int[] TINT = {0xFFFFFF, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xFFFFFF};
-    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 56}; // Liquid Glass is frosted and translucent at the same opacity setting
+    // Maple's base surfaces use a warm, mineral charcoal rather than neutral black. Other palettes stay distinct and readable.
+    private static final int[] PANEL = {MapleDesignTokens.MAPLE_FOREST & 0xFFFFFF, 0x161A17, 0x142019, 0xF7F5F1, 0x202120, 0x10172B, 0x10161E};
+    private static final int[] POPUP = {MapleDesignTokens.MAPLE_FOREST_SURFACE & 0xFFFFFF, 0x202421, 0x1B2822, 0xFFFFFF, 0x292B29, 0x151E3D, 0x202932};
+    private static final int[] TINT = {MapleDesignTokens.MAPLE_BONE, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
+    private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 86}; // Glass stays layered and readable over gameplay
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
-    private static final int[] TEXT_COLOR = {0xFFFFFFFF, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
+    private static final int[] TEXT_COLOR = {MapleDesignTokens.MAPLE_BONE, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
     private static final int[] LIGHT_TEXT_COLOR = {0xFF222831, 0xFF344054, 0xFF1F2937, 0xFF4B5563};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
@@ -138,19 +139,19 @@ public final class Appearance {
         boolean glass = theme == GLASS;
         boolean light = theme == LIGHT;
         int surface = glass
-            ? Colors.withAlpha(TINT[theme], 0x1D)
+            ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.22f), 0xC2)
             : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.08f : 0.10f), panelAlpha);
         int surfaceHover = glass
-            ? Colors.withAlpha(TINT[theme], 0x34)
+            ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.32f), 0xD8)
             : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.14f : 0.17f), panelAlpha);
         int field = glass
-            ? (light ? 0xFFF0F2F5 : 0x560C1018)
+            ? (light ? 0xFFF0F2F5 : 0xB51C2530)
             : (light ? 0xFFF0F2F5 : Colors.withAlpha(Colors.mix(opaquePanel, 0xFF000000, 0.25f), panelAlpha));
         int fieldHover = glass
-            ? Colors.withAlpha(TINT[theme], 0x2B)
+            ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.28f), 0xD0)
             : (light ? 0xFFE7EAF0 : Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.15f), panelAlpha));
-        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xE6 : 0xFF);
-        int border = Colors.withAlpha(TINT[theme], glass ? 0x48 : (light ? 0x33 : 0x1F)); // Liquid Glass gets a crisp specular rim
+        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xF0 : 0xFF);
+        int border = Colors.withAlpha(TINT[theme], glass ? 0x58 : (light ? 0x33 : 0x1F)); // glass has a visible rim; light uses a neutral slate hairline
         boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
         int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
         int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
@@ -170,7 +171,7 @@ public final class Appearance {
         boolean glass = i == GLASS;
         int panelRgb = 0xFF000000 | PANEL[i];
         int popupRgb = 0xFF000000 | POPUP[i];
-        int cardRgb = glass ? 0x8A232B38 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, 0xFF2B303A, 0.45f));
+        int cardRgb = glass ? 0x8A232B38 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, MapleDesignTokens.MAPLE_FOREST_SURFACE, 0.45f));
         int textRgb = light ? 0xFF2D2822 : 0xFFE5E7EB;
         return new int[] {panelRgb, popupRgb, cardRgb, textRgb, light ? 1 : 0, glass ? 1 : 0};
     }

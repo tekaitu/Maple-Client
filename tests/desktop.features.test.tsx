@@ -383,7 +383,8 @@ describe("Desktop app functionality", () => {
   it("downloads diagnostics report text and navigates from About tools", async () => {
     const createObjectURL = vi.fn(() => "blob:report");
     const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+    const URLConstructor = globalThis.URL;
+    vi.stubGlobal("URL", Object.assign(class extends URLConstructor {}, { createObjectURL, revokeObjectURL }));
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<App />);

@@ -39,6 +39,12 @@ class AppearanceTest {
         assertFalse(Appearance.blurMenus(config()));
     }
 
+    @Test void solidMapleThemesLeadTheAppearanceSelector() {
+        assertArrayEquals(new String[] {"Default", "Dark", "Colorful", "Light"}, Appearance.PRIMARY_THEMES);
+        assertTrue(java.util.Arrays.asList(Appearance.THEMES).contains("Liquid Glass"),
+            "the optional glass theme stays available to existing users");
+    }
+
     @Test void anOldNamedAccentKeepsItsColour() {
         MapleConfig c = config();
         set(c, "accent", "Ocean");
@@ -119,11 +125,11 @@ class AppearanceTest {
         MapleTheme colorful = Appearance.theme(c);
         assertFalse(colorful.light);
         assertEquals(0xFFFF641F, colorful.accent);
-        assertEquals(0x141E19, colorful.panel & 0xFFFFFF);
+        assertEquals(0x142019, colorful.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "dark", "#FF641F");
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
-        assertEquals(0x181B19, dark.panel & 0xFFFFFF);
+        assertEquals(0x161A17, dark.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "classic", "#FF641F");
         MapleTheme classic = Appearance.theme(c);
         assertEquals(MapleTheme.DARK.panel & 0xFFFFFF, classic.panel & 0xFFFFFF);
@@ -131,7 +137,7 @@ class AppearanceTest {
         Appearance.syncFromLauncher(c, "glass", "#2E8BE6");
         assertTrue(Appearance.theme(c).glass);
         Appearance.syncFromLauncher(c, "midnight", "#2E8BE6");
-        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+        assertEquals(0x10172B, Appearance.theme(c).panel & 0xFFFFFF);
     }
 
     @Test void emptyLauncherSyncLeavesInGameAppearanceUntouched() {
@@ -140,7 +146,7 @@ class AppearanceTest {
         set(c, "accent", "#12AB9F");
         Appearance.syncFromLauncher(c, null, null);
         Appearance.syncFromLauncher(c, "  ", "");
-        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+        assertEquals(0x10172B, Appearance.theme(c).panel & 0xFFFFFF);
         assertEquals(0xFF12AB9F, Appearance.theme(c).accent);
         assertEquals("", c.getString("appearance.lastLauncherKey", ""));
     }

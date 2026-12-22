@@ -23,7 +23,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Java (to build the Maple Client Fabric mod)
         uses: actions/setup-java@v4
@@ -60,9 +60,9 @@ jobs:
         with:
           workspaces: "src-tauri -> target"
 
-      # No package-lock.json is committed yet. Once it is, switch this to `npm ci`.
+      # The committed package lock keeps the Windows launcher build reproducible.
       - name: Install JavaScript dependencies
-        run: npm install
+        run: npm ci
 
       - name: Type-check
         run: npm run typecheck
@@ -202,8 +202,78 @@ jobs:
             echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
             sleep 10
           done
+      - name: Verify production bytecode and GameTest isolation
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $jar = Resolve-Path "build/libs/maple-client-fabric-0.1.0.jar"
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($jar)
+          try {
+            $classes = @($archive.Entries | Where-Object { $_.FullName.EndsWith(".class") })
+            if ($classes.Count -eq 0) { throw "Production jar contains no classes" }
+            foreach ($entry in $classes) {
+              if ($entry.FullName -match "(^|/)gametest/|MapleScreenshotTest") { throw "GameTest class shipped in production jar: $($entry.FullName)" }
+              $stream = $entry.Open()
+              try {
+                $header = New-Object byte[] 8
+                if ($stream.Read($header, 0, 8) -ne 8) { throw "Incomplete class header: $($entry.FullName)" }
+                $major = ($header[6] -shl 8) -bor $header[7]
+                if ($major -ne 65) { throw "Expected Java 21 class version 65; found $major in $($entry.FullName)" }
+              } finally { $stream.Dispose() }
+            }
+            "Verified $($classes.Count) Java 21 classes and no GameTest classes in the production jar."
+          } finally { $archive.Dispose() }
       - uses: actions/upload-artifact@v4
         with:
           name: maple-client-fabric-mod
           path: fabric-mod/build/libs/maple-client-fabric-0.1.0.jar
           if-no-files-found: error
+
+  java-25-experimental:
+    name: Experimental Java 25 Fabric compatibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: fabric-mod
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+      - name: Install JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v4
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: fabric-mod
+      - name: Install a virtual display and software OpenGL
+        working-directory: .
+        run: |
+          sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 update -q
+          sudo apt-get -o Acquire::Retries=4 -o Acquire::http::Timeout=25 install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libgl1 libxrandr2 libxxf86vm1 libxcursor1 libxi6 libopenal1
+      - name: Compile and test the Java 21-targeted Fabric build on Java 25
+        run: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain test build --no-daemon
+      - name: Launch the real client and run GUI GameTests on Java 25
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MESA_GL_VERSION_OVERRIDE: "4.6"
+          MESA_GLSL_VERSION_OVERRIDE: "460"
+          JAVA_TOOL_OPTIONS: -Dmaple.worldTests=false
+        run: |
+          set -o pipefail
+          xvfb-run -a timeout --signal=TERM --kill-after=30s 900s java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info 2>&1 | tee "$RUNNER_TEMP/java25-game.log"
+      - name: Upload Java 25 GameTest screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-java25-gametest-${{ github.run_number }}
+          path: |
+            fabric-mod/build/run/clientGameTest/screenshots
+            fabric-mod/build/run/clientGameTest/logs
+            ${{ runner.temp }}/java25-game.log
+          if-no-files-found: warn
+          retention-days: 14

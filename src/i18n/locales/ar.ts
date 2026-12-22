@@ -871,4 +871,3 @@ export const ar: TranslationCatalog = {
     },
   },
 };
-

@@ -1,0 +1,15 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "maple_core:font/maple_brand.png",
+      "ascent": 10,
+      "height": 12,
+      "chars": ["\uE00A"]
+    },
+    {
+      "type": "space",
+      "advances": { " ": 1 }
+    }
+  ]
+}

@@ -54,11 +54,12 @@ public final class CrosshairMod implements MapleMod {
 
     /** Draws a custom-shaped crosshair centred on (cx, cy) in GUI units. */
     public static void draw(Canvas g, int cx, int cy, MapleConfig c) {
-        String style = opt(c, "style");
+        draw(g, cx, cy, opt(c, "style"), num(c, "size"), num(c, "thickness"), num(c, "gap"), argb(c), "true".equals(opt(c, "outline")));
+    }
+
+    /** Draws a crosshair preview from explicit values without changing or persisting the player's settings. */
+    public static void draw(Canvas g, int cx, int cy, String style, int size, int t, int gap, int color, boolean outline) {
         if (NATIVE.equals(style)) style = CROSS;   // a canvas cannot draw the game's own sprite; callers handle Native themselves
-        int size = num(c, "size"), t = num(c, "thickness"), gap = num(c, "gap");
-        int color = argb(c);
-        boolean outline = "true".equals(opt(c, "outline"));
         int half = t / 2;
         int left = cx - half, top = cy - half;
         if (CIRCLE.equals(style)) {

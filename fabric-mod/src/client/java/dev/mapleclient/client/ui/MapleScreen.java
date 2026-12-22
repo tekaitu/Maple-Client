@@ -7,6 +7,7 @@ import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,8 +43,8 @@ public abstract class MapleScreen extends Screen {
     protected final void buildHeader() {
         Tab active = activeTab();
         boolean small = compact();
-        margin = small ? 6 : 12;
-        int stageW = Math.min(width - margin * 2, 780);
+        margin = small ? MapleDesignTokens.PAGE_MARGIN_COMPACT : MapleDesignTokens.PAGE_MARGIN;
+        int stageW = Math.min(width - margin * 2, MapleDesignTokens.CONTENT_MAX_WIDTH);
         int stageX = (width - stageW) / 2;
         contentX = stageX;
         contentW = stageW;

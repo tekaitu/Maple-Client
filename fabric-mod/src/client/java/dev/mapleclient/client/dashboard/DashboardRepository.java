@@ -31,6 +31,8 @@ public final class DashboardRepository {
     private static final Logger LOG = LoggerFactory.getLogger("Maple Client");
     public static final String FALLBACK_RESOURCE = "/assets/maple_core/dashboard/default-dashboard.json";
     private static final Duration TIMEOUT = Duration.ofSeconds(6);
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(TIMEOUT)
+        .followRedirects(HttpClient.Redirect.NEVER).build();
 
     private final Path cacheFile;
     private final AtomicReference<DashboardConfig> current = new AtomicReference<>();
@@ -67,14 +69,13 @@ public final class DashboardRepository {
     }
 
     /** Fetches {@code url} in the background, validates it, caches it and swaps it in. A failure keeps the current data. */
-    public CompletableFuture<Boolean> refresh(String url) {
+    public synchronized CompletableFuture<Boolean> refresh(String url) {
         String checked = DashboardParser.httpsOrEmpty(url);
         if (checked.isEmpty() || refreshing) return CompletableFuture.completedFuture(false);
         refreshing = true;
         HttpRequest request = HttpRequest.newBuilder(URI.create(checked)).timeout(TIMEOUT).header("Accept", "application/json")
             .header("User-Agent", "Maple-Client-Fabric").GET().build();
-        HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NORMAL).build();
-        return client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(response -> {
+        return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApply(response -> {
             try (InputStream in = response.body()) {
                 if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
                 byte[] bytes = in.readNBytes(DashboardParser.MAX_BYTES + 1);

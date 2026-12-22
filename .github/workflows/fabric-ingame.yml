@@ -3,7 +3,7 @@ name: Fabric in-game check
 # Runs the real Minecraft 1.21.11 client with the Maple Core mod on a virtual display and publishes the screenshots.
 on:
   push:
-    branches: [fabric-ui-rendering, main]
+    branches: [fabric-ui-rendering, main, "feat/premium-maple-gui"]
   pull_request:
     paths:
       - 'fabric-mod/**'
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: fabric-mod
@@ -340,31 +340,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fabric-ingame-results
+          name: maple-ingame-results-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/game.log
             ${{ runner.temp }}/nofabric.log
-            fabric-mod/build/run/clientGameTest/logs
-            fabric-mod/build/run/clientGameTest/screenshots
+            build/run/clientGameTest/logs
+            build/run/clientGameTest/screenshots
           if-no-files-found: warn
-      - name: Publish screenshots to the ingame-shots branch
-        if: always() && github.event_name != 'pull_request'
-        working-directory: .
-        run: |
-          mkdir -p "$RUNNER_TEMP/shots"
-          find fabric-mod/build/run -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/shots/" \; || true
-          find fabric-mod/run -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/shots/" \; || true
-          ls "$RUNNER_TEMP/shots" | head -80
-          cp -r fabric-mod/build/run/clientGameTest/logs "$RUNNER_TEMP/shots/logs" 2>/dev/null || true
-          git config user.name "github-actions"
-          git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan ingame-shots
-          git rm -rf --quiet . || true
-          git clean -fdxq
-          cp -r "$RUNNER_TEMP/shots/." .
-          git add -A
-          git commit -q -m "In-game screenshots for ${GITHUB_SHA}" || echo "nothing to commit"
-          git push -f origin ingame-shots
       - name: Enforce runClientGameTest result
         if: always()
         run: |

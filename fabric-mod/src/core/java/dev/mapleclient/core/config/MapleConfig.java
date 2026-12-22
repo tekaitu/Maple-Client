@@ -36,7 +36,7 @@ public final class MapleConfig {
         catch (NumberFormatException ignored) { return fallback; }
     }
     public String getString(String key, String fallback) { return values.getProperty(key, fallback); }
-    public void put(String key, String value) { values.setProperty(key, value); save(); }
+    public synchronized void put(String key, String value) { values.setProperty(key, value); save(); }
 
     /** A copy of every setting whose key passes the filter. */
     public synchronized java.util.Map<String, String> snapshot(java.util.function.Predicate<String> keys) {
@@ -70,14 +70,17 @@ public final class MapleConfig {
             if (version > VERSION) { CoreLog.warn("Maple settings were created by a newer version; using safe defaults.", null); values.clear(); }
         } catch (IOException | NumberFormatException e) { CoreLog.warn("Could not load Maple settings; using defaults.", e); values.clear(); }
     }
-    private void save() {
+    private synchronized void save() {
         values.setProperty("schema", Integer.toString(VERSION));
         Path temp = file.resolveSibling("settings.properties.tmp");
         try {
             Files.createDirectories(file.getParent());
             try (OutputStream out = Files.newOutputStream(temp)) { values.store(out, "Maple Client settings"); }
             try { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-            catch (AtomicMoveNotSupportedException e) { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException | AccessDeniedException e) {
+                // Some Windows providers reject atomic replacement while the destination is briefly held by a scanner.
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) { CoreLog.warn("Could not save Maple settings.", e); }
     }
 }

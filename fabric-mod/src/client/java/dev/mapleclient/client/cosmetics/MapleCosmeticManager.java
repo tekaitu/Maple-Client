@@ -162,6 +162,16 @@ public final class MapleCosmeticManager {
         initialized = false;
     }
 
+    /** Releases cosmetic textures and stops the worker pool as the client exits. */
+    public static synchronized void shutdown() {
+        clear();
+        if (workerPool != null) {
+            workerPool.shutdownNow();
+            workerPool = null;
+        }
+        initialized = false;
+    }
+
     private static synchronized ExecutorService ensurePool() {
         if (workerPool == null || workerPool.isShutdown()) {
             workerPool = Executors.newFixedThreadPool(2, r -> {

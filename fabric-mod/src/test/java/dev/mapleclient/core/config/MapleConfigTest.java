@@ -1,8 +1,17 @@
 package dev.mapleclient.core.config;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,5 +60,45 @@ class MapleConfigTest {
         Files.writeString(game.resolve("config/maple-client/settings.properties"), "schema=1\nenabled.fps=true\n");
         assertTrue(MapleConfig.get(game).getBoolean("enabled.fps", false), "the Maple folder wins");
         assertTrue(Files.exists(game.resolve("config/cirrus-client/settings.properties")), "the old file is left alone");
+    }
+
+    @Test void concurrentSettingsWritesKeepTheAtomicConfigFileValid() throws Exception {
+        Path game = temp.resolve("concurrent");
+        MapleConfig config = MapleConfig.get(game);
+        int workers = 8;
+        int writesPerWorker = 4;
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        List<Future<?>> writes = new ArrayList<>();
+        try {
+            for (int worker = 0; worker < workers; worker++) {
+                int id = worker;
+                writes.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    for (int index = 0; index < writesPerWorker; index++) {
+                        config.put("test." + id + "." + index, "value-" + id + "-" + index);
+                    }
+                    return null;
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "all concurrent writers started");
+            start.countDown();
+            for (Future<?> write : writes) write.get(10, TimeUnit.SECONDS);
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+
+        Path file = game.resolve("config/maple-client/settings.properties");
+        Properties persisted = new Properties();
+        try (InputStream in = Files.newInputStream(file)) { persisted.load(in); }
+        for (int worker = 0; worker < workers; worker++) {
+            for (int index = 0; index < writesPerWorker; index++) {
+                String key = "test." + worker + "." + index;
+                assertEquals("value-" + worker + "-" + index, persisted.getProperty(key), key);
+            }
+        }
     }
 }

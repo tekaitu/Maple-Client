@@ -1,8 +1,10 @@
 package dev.mapleclient.client.runtime;
 
 import dev.mapleclient.client.asset.AssetManager;
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.bridge.MapleBridgeClient;
 import dev.mapleclient.client.cosmetics.MapleCosmeticManager;
+import dev.mapleclient.client.cosmetics.OptifineCapes;
 import dev.mapleclient.client.mod.ArmorStatusMod;
 import dev.mapleclient.client.mod.ClientModContext;
 import dev.mapleclient.client.mod.ModKeys;
@@ -54,6 +56,14 @@ public final class MapleClientBootstrap {
         }
         RuntimeEnvironment.bind(env);
         CoreLog.setSink((message, error) -> LOG.warn(message, error));
+
+        MapleAssetTextures.registerLifecycle();
+        onShutdown(() -> {
+            MapleCosmeticManager.shutdown();
+            OptifineCapes.reset();
+            MapleAssetTextures.clear();
+            AssetManager.shutdown();
+        });
 
         MapleBridgeClient.startFromEnv();
         onShutdown(MapleBridgeClient::shutdownOnExit);

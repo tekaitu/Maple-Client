@@ -1,11 +1,13 @@
 package dev.mapleclient.core.layout;
 
+import dev.mapleclient.core.theme.MapleDesignTokens;
+
 /**
- * Geometry of the Maple Mod Menu window in Minecraft GUI units (pure Java 8 arithmetic).
+ * Geometry of the Maple Mod Menu window in Minecraft GUI units (pure Java arithmetic).
  *
  * <p>Maple's spacious layout: centered matte container beneath the unified Maple chrome,
  * a horizontal top control bar (category filter strip on the left, search + favorites + utility actions on the right),
- * and a responsive 1–4 column module card grid (or full-pane module settings / profiles / appearance view).
+ * and a responsive 1–3 column module card grid (or full-pane module settings / profiles / appearance view).
  * The shell has a fixed design size and adapts only to the viewport Minecraft supplies at its native GUI scale.
  */
 public final class ClickGuiLayout {
@@ -27,7 +29,9 @@ public final class ClickGuiLayout {
         @Override public String toString() { return "Rect[x=" + x + ", y=" + y + ", w=" + w + ", h=" + h + "]"; }
     }
 
-    public static final int TOP_H = 0, PAD = 10, DEFAULT_W = 736, DEFAULT_H = 408, HEADER_H = 22;
+    public static final int TOP_H = 0, PAD = MapleDesignTokens.MENU_WINDOW_PAD,
+        DEFAULT_W = MapleDesignTokens.MENU_WINDOW_WIDTH, DEFAULT_H = MapleDesignTokens.MENU_WINDOW_HEIGHT,
+        HEADER_H = MapleDesignTokens.HEADER_HEIGHT_COMPACT;
 
     public final Rect window, topBar, header, backButton, forwardButton, brand, homeButton, closeButton, sidebar, content, filterBar,
         search, favoritesButton, profileButton, shareButton, hudButton, list, pane;
@@ -35,7 +39,7 @@ public final class ClickGuiLayout {
     public final boolean rail;
     /** Header buttons show their labels (otherwise icons only). */
     public final boolean hudLabel, profileLabel;
-    /** Module grid columns: 1 to 4 depending on available content width. */
+    /** Module grid columns: one to three, keeping cards readable at the native Minecraft GUI scale. */
     public final int columns;
 
     /** @param reserveTop GUI units kept free above the centered window (used for the unified Maple chrome). */
@@ -104,8 +108,7 @@ public final class ClickGuiLayout {
         int listTop = filterY + HEADER_H + 8;
         list = new Rect(cx, listTop, cw, Math.max(1, content.bottom() - listTop));
 
-        if (cw >= 520) columns = 4;
-        else if (cw >= 350) columns = 3;
+        if (cw >= 520) columns = 3;
         else if (cw >= 230) columns = 2;
         else columns = 1;
 

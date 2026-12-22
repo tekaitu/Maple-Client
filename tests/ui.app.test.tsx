@@ -2867,7 +2867,7 @@ describe("Maple Core settings and unified Maple account", () => {
     );
 
     unmount();
-    expect(mocked.discordClearPresence).toHaveBeenCalled();
+    await waitFor(() => expect(mocked.discordClearPresence).toHaveBeenCalled());
   });
 
   it("falls back to Maple logo cleanly and stays usable when skin lookup or Discord IPC fails", async () => {

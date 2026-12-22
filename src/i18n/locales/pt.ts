@@ -873,4 +873,3 @@ export const pt: TranslationCatalog = {
     },
   },
 };
-

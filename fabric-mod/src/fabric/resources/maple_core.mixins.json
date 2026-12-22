@@ -4,6 +4,7 @@
   "package": "dev.mapleclient.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ClientBrandRetrieverMixin",
     "PlayerTabOverlayMixin",
     "EntityRendererMixin",
     "AvatarRendererMixin",
@@ -15,7 +16,6 @@
     "HumanoidArmorLayerMixin",
     "EquipmentLayerRendererMixin",
     "EntityHitboxDebugRendererMixin",
-    "ClientBrandRetrieverMixin",
     "MinecraftMixin",
     "PauseScreenMixin",
     "OptionsMixin",

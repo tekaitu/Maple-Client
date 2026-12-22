@@ -857,4 +857,3 @@ export interface TranslationCatalog {
     };
   };
 }
-

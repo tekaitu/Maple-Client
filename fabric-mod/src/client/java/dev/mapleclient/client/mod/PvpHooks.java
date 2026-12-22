@@ -144,8 +144,13 @@ public final class PvpHooks {
     /** The native crosshair as the settings preview shows it (plain colour: the preview has no scene to invert). */
     public static void drawNativePreview(GuiGraphics g, int cx, int cy) {
         MapleConfig c = cfg();
-        int s = Math.max(1, Math.round(15 * CrosshairMod.nativeScale(c)));
-        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CROSSHAIR_SPRITE, cx - s / 2, cy - s / 2, s, s, CrosshairMod.argb(c));
+        drawNativePreview(g, cx, cy, CrosshairMod.nativeScale(c), CrosshairMod.argb(c));
+    }
+
+    /** The native crosshair with explicit values, used by previews that must not mutate player settings. */
+    public static void drawNativePreview(GuiGraphics g, int cx, int cy, float scale, int color) {
+        int s = Math.max(1, Math.round(15 * scale));
+        g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CROSSHAIR_SPRITE, cx - s / 2, cy - s / 2, s, s, color);
     }
 
     /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */

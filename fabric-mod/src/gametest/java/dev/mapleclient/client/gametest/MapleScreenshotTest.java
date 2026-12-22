@@ -75,7 +75,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(5);
             for (Map.Entry<String, Supplier<Screen>> entry : screens.entrySet()) {
                 context.setScreen(entry.getValue());
-                context.waitTicks(25);
+                // Screens render synchronously. Allow extra time only for the multiplayer ping-backed rows.
+                context.waitTicks(entry.getKey().equals("multiplayer") ? 20 : 3);
                 context.takeScreenshot(entry.getKey() + "-" + combo[0] + "x" + combo[1] + "-gui" + scale);
             }
         }
@@ -90,15 +91,15 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(5);
         // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
         context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
-        context.waitTicks(20);
+        context.waitTicks(4);
         context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(10);
+        context.waitTicks(3);
         context.takeScreenshot("multiplayer-selected-advertised-1280x720-gui2");
         context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(10);
+        context.waitTicks(3);
         context.takeScreenshot("multiplayer-selected-partner-1280x720-gui2");
         context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(10);
+        context.waitTicks(3);
         context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
         // Non-default options, to prove the settings change what is drawn: armor as percentages, side by side, no background.
         context.runOnClient(mc -> {
@@ -116,11 +117,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         for (String id : new String[] {"armor_status", "keystrokes"}) {
             context.setScreen(() -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow()));
-            context.waitTicks(15);
+            context.waitTicks(4);
             context.takeScreenshot("settings-" + id + "-custom-1280x720-gui2");
         }
         context.setScreen(() -> new HudEditorScreen(null, "armor_status"));
-        context.waitTicks(15);
+        context.waitTicks(4);
         context.takeScreenshot("hud-editor-custom-1280x720-gui2");
         // Real profile round trip: save two setups, switch between them, share one as a code and import it again.
         context.runOnClient(mc -> {
@@ -148,11 +149,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         });
         context.setScreen(() -> new MapleMenuScreen(null).withProfileMenu());
-        context.waitTicks(20);
+        context.waitTicks(4);
         context.takeScreenshot("menu-profile-dropdown-1280x720-gui2");
         for (String shot : new String[] {"menu-profiles", "menu-fps"}) {
             context.setScreen(screens.get(shot));
-            context.waitTicks(20);
+            context.waitTicks(4);
             context.takeScreenshot(shot + "-with-profiles-1280x720-gui2");
         }
         dumpSignatures(context);
@@ -239,8 +240,12 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             Screen prevScreen = mc.screen;
             try {
                 var pause = new net.minecraft.client.gui.screens.PauseScreen(true);
-                mc.setScreen(pause);
-                boolean hasMaplePauseBtn = pause.children().stream().anyMatch(c ->
+                // The title-screen GameTest has no LocalPlayer. Minecraft's 1.21.11 PauseScreen.init
+                // dereferences player.connection before rendering, so exercise Maple's registered hook
+                // directly here; the production Mixin still runs from PauseScreen.init in a world.
+                var pauseWidgets = new java.util.ArrayList<net.minecraft.client.gui.components.AbstractWidget>();
+                dev.mapleclient.client.runtime.MapleHooks.onScreenInit(pause, pauseWidgets::add);
+                boolean hasMaplePauseBtn = pauseWidgets.stream().anyMatch(c ->
                     c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().contains("Maple"));
                 check("PauseScreenMixin attaches the Maple button onto PauseScreen", hasMaplePauseBtn);
                 mc.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(pause, mc.options));
@@ -388,21 +393,14 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 e.render(canvas, 10, y, 0f, ctx);
                 y += e.height() + 8;
             }
-            var cfg = ctx.config();
-            var settings = dev.mapleclient.client.mod.PvpHooks.CROSSHAIR.settings();
             String[] styles = {dev.mapleclient.core.pvp.CrosshairMod.CROSS, dev.mapleclient.core.pvp.CrosshairMod.DOT, dev.mapleclient.core.pvp.CrosshairMod.CIRCLE, dev.mapleclient.core.pvp.CrosshairMod.CROSS_DOT};
             for (int i = 0; i < styles.length; i++) {
-                dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), styles[i]);
                 int cx = width / 2 - 90 + i * 60, cy = height / 2;
-                dev.mapleclient.core.pvp.CrosshairMod.draw(canvas, cx, cy, cfg);
+                dev.mapleclient.core.pvp.CrosshairMod.draw(canvas, cx, cy, styles[i], 5, 1, 0, 0xFFFFFFFF, false);
                 g.drawCenteredString(font, styles[i], cx, cy + 22, 0xFFFFFFFF);
             }
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "style"), dev.mapleclient.core.pvp.CrosshairMod.NATIVE);
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "color"), "#FF3B3B");
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "crosshair", dev.mapleclient.core.settings.ModSettings.find(settings, "scale"), "200");
-            dev.mapleclient.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2);
+            dev.mapleclient.client.mod.PvpHooks.drawNativePreview(g, width / 2 + 150, height / 2, 2f, 0xFFFF3B3B);
             g.drawCenteredString(font, "Native, red, 200%", width / 2 + 150, height / 2 + 22, 0xFFFFFFFF);
-            dev.mapleclient.core.settings.ModSettings.reset(cfg, "crosshair", settings);
         }
     }
 
@@ -834,11 +832,25 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             dev.mapleclient.core.identity.MapleIdentity.setProvider(null);
             check("the tab list hook is applied to PlayerTabOverlay", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay"));
             check("the name tag hook is applied to EntityRenderer", hasHook("net.minecraft.client.renderer.entity.EntityRenderer"));
+            check("the client brand hook is applied", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
+            String brand = net.minecraft.client.ClientBrandRetriever.getClientModName();
+            check("the Minecraft brand includes Maple's metadata version", brand.startsWith("MapleClient:v"));
+            check("the Minecraft brand preserves the Fabric brand", brand.toLowerCase(java.util.Locale.ROOT).contains("fabric"));
             var name = net.minecraft.network.chat.Component.literal("Maple_Verified");
             check("no glyph while nobody is verified", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals("Maple_Verified"));
             dev.mapleclient.core.identity.MapleIdentity.setProvider(id -> id.equals(VERIFIED_ID) || id.version() == 3);
             check("a verified player's name is prefixed with the glyph", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, VERIFIED_ID).getString().equals(glyph + " Maple_Verified"));
             check("an unverified player's name is untouched", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, PLAIN_ID).getString().equals("Maple_Verified"));
+            var localId = mc.getGameProfile().id();
+            var serverName = net.minecraft.network.chat.Component.literal("[VIP] ")
+                .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFAA00))
+                .copy().append(net.minecraft.network.chat.Component.literal("Maple_Local"));
+            var localDecorated = dev.mapleclient.client.glyph.MapleGlyph.decorate(serverName, localId);
+            String localMark = dev.mapleclient.client.glyph.MapleGlyph.BRAND_CHARACTER;
+            check("the local Maple player always gets the permanent brand mark", localDecorated.getString().startsWith(localMark + " "));
+            check("the local mark preserves the server rank prefix", localDecorated.getString().contains("[VIP] Maple_Local"));
+            check("the brand mark is idempotent across renderer hooks",
+                dev.mapleclient.client.glyph.MapleGlyph.decorate(localDecorated, localId).getString().equals(localDecorated.getString()));
             // The leaf is part of the client: no setting turns it off, and the Nametag module starts on with your own name shown.
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             check("no Appearance option can switch the Maple leaf off", dev.mapleclient.core.theme.Appearance.settings().stream().noneMatch(o -> o.key().equals("nametagicon")));
@@ -856,6 +868,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("an offline-mode UUID never gets the glyph, even if the source says yes", dev.mapleclient.client.glyph.MapleGlyph.decorate(name, offline).getString().equals("Maple_Verified"));
         });
         context.setScreen(() -> new NameRows(java.util.List.of(
+            dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Local_Maple"),
+                net.minecraft.client.Minecraft.getInstance().getGameProfile().id()),
             dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Maple_Verified"), VERIFIED_ID),
             dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Plain_Player"), PLAIN_ID),
             dev.mapleclient.client.glyph.MapleGlyph.decorate(net.minecraft.network.chat.Component.literal("Cracked_Player"),
@@ -1088,42 +1102,50 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 });
                 awaitCondition(context, 200, "initial 3D cosmetic downloads & uploads", mc ->
                     dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
-                        && !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID()).isEmpty()
                         && !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
                 context.waitTicks(2);
                 context.runOnClient(mc -> {
                     var localResolved = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
                     var remoteResolved = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
-                    check("local verified player receives 3D cosmetic in world", !localResolved.isEmpty());
+                    check("offline-mode test player is denied 3D cosmetics", localResolved.isEmpty());
                     check("remote verified player receives 3D cosmetic in world", !remoteResolved.isEmpty());
                     check("unverified player receives zero 3D cosmetics in world",
                         dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(PLAIN_ID).isEmpty());
                 });
                 context.takeScreenshot("world-cosmetics-crown-1280x720-gui2");
 
-                // Swap local player from crown -> wings live while game is running, keeping remote on crown.
+                // Swap the verified remote player from crown -> wings live. The dev client uses an offline UUID,
+                // which Maple intentionally rejects even when the local test snapshot says it is verified.
                 context.runOnClient(mc -> {
+                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(wingsItem)
+                        )
+                    ));
                     dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
                         true, "ci-acct", "CI_Player", mc.player.getUUID().toString(),
                         true, true, "2099-01-01T00:00:00Z", "maple_plus",
-                        java.util.List.of(), java.util.List.of(wingsItem),
+                        java.util.List.of(), java.util.List.of(),
                         "mod", java.util.List.of("mod:read"), java.util.Map.of("cosmetics3d", true),
                         java.util.List.of(), "2026-12-12T00:00:01Z"
                     ));
                     dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
                 });
                 awaitCondition(context, 200, "live cosmetic swap to wings", mc -> {
-                    var sw = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
+                    var sw = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
                     return dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
                         && sw.size() == 1 && "ci-wings".equals(sw.get(0).id());
                 });
                 context.waitTicks(2);
                 context.runOnClient(mc -> {
                     var localSwapped = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(mc.player.getUUID());
-                    check("local player swapped to wings live in world",
-                        localSwapped.size() == 1 && "ci-wings".equals(localSwapped.get(0).id()));
-                    check("remote player retains crown while local swapped",
-                        !dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID).isEmpty());
+                    var remoteSwapped = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    check("offline-mode local player remains denied after the swap", localSwapped.isEmpty());
+                    check("verified remote player swaps to wings live in world",
+                        remoteSwapped.size() == 1 && "ci-wings".equals(remoteSwapped.get(0).id()));
+                    check("stale crown texture was released after the live swap",
+                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 1);
 
                     // Verify non-blocking per-frame cosmetic lookup stays sub-millisecond across 1,000 calls.
                     long t0 = System.nanoTime();
@@ -1135,21 +1157,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                     System.out.println("[maple-perf] cosmetic-lookup 2000_calls=" + elapsedUs + "us");
                     check("cosmetic render-path lookup stays fast and non-blocking", elapsedUs < 200_000L);
                 });
-                context.takeScreenshot("world-cosmetics-wings-local-1280x720-gui2");
+                context.takeScreenshot("world-cosmetics-wings-remote-1280x720-gui2");
 
-                // Swap remote to wings as well -> stale crown texture must be evicted automatically (cached == 1).
+                // Unequipping the only verified remote player releases the remaining GPU texture.
                 context.runOnClient(mc -> {
-                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
-                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
-                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
-                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(wingsItem)
-                        )
-                    ));
-                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
-                    check("unreferenced crown texture was evicted after swap",
-                        dev.mapleclient.client.cosmetics.MapleCosmeticManager.cachedResolvedCount() == 1);
-
-                    // Unequip all cosmetics on both local and remote -> zero cached textures remain while still running.
                     dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
                         dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
                         new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(

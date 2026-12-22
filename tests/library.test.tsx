@@ -331,9 +331,9 @@ describe("character viewer", () => {
   it("does not trigger hurt animation when the character is dragged to rotate", () => {
     const { container } = render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="SteveDrag" />);
     const stage = screen.getByRole("img", { name: "SteveDrag" });
-    fireEvent(stage, new MouseEvent("pointerdown", { bubbles: true, clientX: 100, clientY: 100 }));
-    fireEvent(stage, new MouseEvent("pointermove", { bubbles: true, clientX: 140, clientY: 100 }));
-    fireEvent(stage, new MouseEvent("pointerup", { bubbles: true, clientX: 140, clientY: 100 }));
+    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(stage, { clientX: 140, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(stage, { clientX: 140, clientY: 100, pointerId: 1 });
     expect(container.querySelector(".skin-center.is-damaged")).toBeNull();
   });
 });
