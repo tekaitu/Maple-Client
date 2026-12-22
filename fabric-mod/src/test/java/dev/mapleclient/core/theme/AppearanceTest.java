@@ -119,7 +119,7 @@ class AppearanceTest {
         MapleTheme colorful = Appearance.theme(c);
         assertFalse(colorful.light);
         assertEquals(0xFFFF641F, colorful.accent);
-        assertEquals(0x141E19, colorful.panel & 0xFFFFFF);
+        assertEquals(0x142019, colorful.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "dark", "#FF641F");
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
@@ -131,7 +131,7 @@ class AppearanceTest {
         Appearance.syncFromLauncher(c, "glass", "#2E8BE6");
         assertTrue(Appearance.theme(c).glass);
         Appearance.syncFromLauncher(c, "midnight", "#2E8BE6");
-        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+        assertEquals(0x10172B, Appearance.theme(c).panel & 0xFFFFFF);
     }
 
     @Test void emptyLauncherSyncLeavesInGameAppearanceUntouched() {
@@ -140,7 +140,7 @@ class AppearanceTest {
         set(c, "accent", "#12AB9F");
         Appearance.syncFromLauncher(c, null, null);
         Appearance.syncFromLauncher(c, "  ", "");
-        assertEquals(0x0D1530, Appearance.theme(c).panel & 0xFFFFFF);
+        assertEquals(0x10172B, Appearance.theme(c).panel & 0xFFFFFF);
         assertEquals(0xFF12AB9F, Appearance.theme(c).accent);
         assertEquals("", c.getString("appearance.lastLauncherKey", ""));
     }

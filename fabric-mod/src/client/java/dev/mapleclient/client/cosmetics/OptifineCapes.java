@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,6 +29,8 @@ public final class OptifineCapes {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final int MAX_BYTES = 262_144;
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("maple_core", "optifine_cape");
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+        .followRedirects(HttpClient.Redirect.NEVER).build();
 
     private static volatile State state = State.OFF;
     private static volatile String requested = "";
@@ -45,12 +49,21 @@ public final class OptifineCapes {
         state = State.LOADING;
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://s.optifine.net/capes/" + name + ".png"))
                 .timeout(Duration.ofSeconds(6)).header("User-Agent", "Maple-Client").GET().build();
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build()
-                .sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
-                .whenComplete((response, error) -> {
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+                .thenApply(response -> {
+                    if (response.statusCode() != 200) {
+                        try { response.body().close(); } catch (IOException ignored) { }
+                        return null;
+                    }
+                    try (InputStream input = response.body()) {
+                        byte[] bytes = input.readNBytes(MAX_BYTES + 1);
+                        return bytes.length <= MAX_BYTES ? bytes : null;
+                    } catch (IOException ignored) {
+                        return null;
+                    }
+                }).whenComplete((body, error) -> {
                     if (!name.equals(requested)) return;
-                    byte[] body = response == null ? null : response.body();
-                    if (error != null || response.statusCode() != 200 || body == null || body.length == 0 || body.length > MAX_BYTES) { state = State.NONE; return; }
+                    if (error != null || body == null || body.length == 0) { state = State.NONE; return; }
                     Minecraft.getInstance().execute(() -> {
                         try {
                             NativeImage image = NativeImage.read(new ByteArrayInputStream(body));
@@ -65,5 +78,15 @@ public final class OptifineCapes {
     }
 
     /** Back to "not asked" (the player switched the lookup off). The picture is dropped with the next lookup. */
-    public static synchronized void reset() { requested = ""; state = State.OFF; }
+    public static synchronized void reset() {
+        requested = "";
+        state = State.OFF;
+        width = 0;
+        height = 0;
+        Minecraft client = Minecraft.getInstance();
+        if (client != null) {
+            Runnable release = () -> client.getTextureManager().release(TEXTURE);
+            if (client.isSameThread()) release.run(); else client.execute(release);
+        }
+    }
 }

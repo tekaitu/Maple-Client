@@ -18,14 +18,13 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * The friends list as a HUD widget. ON HOLD: the drawing and the options are built, but friends come from the Maple platform, which is
- * not online yet, so the module cannot be switched on, is not placed on the HUD and shows no friends (see {@link SocialData}).
- * To release it: return AVAILABLE from {@link #status()}, register it with the HUD, and install a {@code SocialData.Friends} source.
+ * The compact friends list as an independent HUD widget. It reads the live Maple social feed through {@link SocialData}; its own
+ * visibility toggle and row options do not depend on any other HUD element.
  */
 public final class FriendsListMod extends HudMod {
     private static final int ROW = 11, PAD = 5, MIN_WIDTH = 96;
     private static final List<Setting> OWN = Collections.unmodifiableList(Arrays.asList(
-        Setting.slider("maxrows", "Friends shown", "How many friends fit on the list before it stops.", 5, 3, 10, 1, "").group("List"),
+        Setting.slider("maxrows", "Friends shown", "How many friends fit on the list before it stops.", 3, 1, 8, 1, "").group("List"),
         Setting.toggle("offline", "Show offline friends", "Also list friends who are not online, below the ones who are.", false).group("List"),
         Setting.toggle("dots", "Status dots", "A coloured dot before each name: online, in a game, away.", true).group("List")));
 
@@ -34,8 +33,8 @@ public final class FriendsListMod extends HudMod {
     public String description() { return "Shows which of your friends are online, right on your screen."; }
     public ModCategory category() { return ModCategory.SOCIAL; }
     @Override public int icon() { return Icons.MULTIPLAYER; }
-    @Override public ModStatus status() { return ModStatus.ON_HOLD; }
-    @Override public String note() { return "The HUD is built and waiting for the Maple platform. Friends and chat live there, so this stays off for now."; }
+    @Override public ModStatus status() { return ModStatus.AVAILABLE; }
+    @Override public String note() { return "Compact, independently configurable friend presence."; }
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
     @Override public int defaultX() { return 8; }

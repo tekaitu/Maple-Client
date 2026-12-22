@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The architecture boundary. Maple Core (src/core/java, package dev.mapleclient.core) must not know Minecraft, a loader, a graphics or
- * windowing library, a logging library or the 1.21.11 client code, and must stay buildable at the Java 8 level so it can later be
- * shared with Minecraft 1.8.9. These checks fail the build if someone breaks that.
+ * windowing library, a logging library or the 1.21.11 client code. Core targets the same Java 21 baseline as the current Minecraft
+ * adapter; legacy runtimes will need a dedicated compatibility boundary. These checks fail the build if someone breaks that.
  */
 class CoreBoundaryTest {
     private static final List<String> FORBIDDEN = List.of(
@@ -71,17 +71,26 @@ class CoreBoundaryTest {
         assertTrue(violations.isEmpty(), "Core must stay free of Minecraft and loader code:\n" + String.join("\n", violations));
     }
 
-    /** Compiles all of Core alone (empty classpath) at Java 8 level: proves both independence and Java 8 compatibility. */
-    @Test void coreCompilesAloneAtJava8() throws IOException {
+    /** Compiles Core alone (empty classpath) for Java 21 and checks every emitted class is version 65. */
+    @Test void coreCompilesAloneAtJava21() throws IOException {
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         assertNotNull(javac, "tests must run on a JDK");
-        Path out = Files.createTempDirectory("core-java8");
+        Path out = Files.createTempDirectory("core-java21");
         Path emptyClasspath = Files.createTempDirectory("empty-classpath");
-        List<String> args = new ArrayList<>(List.of("--release", "8", "-proc:none", "-Xlint:-options", "-implicit:none",
+        List<String> args = new ArrayList<>(List.of("--release", "21", "-proc:none", "-implicit:none",
             "-classpath", emptyClasspath.toString(), "-d", out.toString()));
         for (Path f : sources()) args.add(f.toString());
         ByteArrayOutputStream log = new ByteArrayOutputStream();
         int code = javac.run(null, log, log, args.toArray(new String[0]));
-        assertEquals(0, code, "Core does not compile alone at Java 8:\n" + new String(log.toByteArray(), StandardCharsets.UTF_8));
+        assertEquals(0, code, "Core does not compile alone at Java 21:\n" + new String(log.toByteArray(), StandardCharsets.UTF_8));
+        try (Stream<Path> classes = Files.walk(out)) {
+            List<Path> files = classes.filter(path -> path.toString().endsWith(".class")).toList();
+            assertFalse(files.isEmpty(), "Core compilation produced no class files");
+            for (Path file : files) {
+                byte[] header = Files.readAllBytes(file);
+                int major = ((header[6] & 0xff) << 8) | (header[7] & 0xff);
+                assertEquals(65, major, file + " must have Java 21 class-file version 65");
+            }
+        }
     }
 }

@@ -9,8 +9,8 @@ import dev.mapleclient.core.render.Colors;
  */
 public final class MapleTheme {
     public static final MapleTheme DARK = new MapleTheme(
-        0x58000000, 0xFF14161A, Colors.mix(0xFF14161A, 0xFFFFFFFF, 0.10f), 0x1FFFFFFF, Brand.MAIN, Brand.LIGHT, Brand.DARK,
-        0xFFFFFFFF, 0xFFB0B5BE, 0xFF2FA86E, Colors.mix(0xFF14161A, 0xFFFFFFFF, 0.17f), Colors.mix(0xFF14161A, 0xFF000000, 0.25f), Colors.mix(0xFF14161A, 0xFFFFFFFF, 0.15f), 0xFF181A1F);
+        0x58000000, 0xFF191715, Colors.mix(0xFF191715, 0xFFFFF7EE, 0.10f), 0x24FFFFFF, Brand.MAIN, Brand.LIGHT, Brand.DARK,
+        0xFFFFF8F1, 0xFFB9B1A9, 0xFF2FA86E, Colors.mix(0xFF191715, 0xFFFFF7EE, 0.17f), Colors.mix(0xFF191715, 0xFF000000, 0.20f), Colors.mix(0xFF191715, 0xFFFFF7EE, 0.13f), 0xFF24201D);
 
     public final int overlay, panel, surface, border, accent, cyan, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup;
     public final int accentLight;
@@ -23,7 +23,7 @@ public final class MapleTheme {
     public final int statusOnline, statusAway, statusIdle, statusDnd, statusPlaying, statusOffline;
     /** Semantic control and feedback tokens that adapt to light and dark surfaces. */
     public final int controlTrack, danger, warning, onAccent;
-    /** True for the Glass theme: surfaces get a soft top sheen and a brighter rim, and menus blur the game behind them. */
+    /** True for the Glass theme: surfaces get layered tint, a soft reflection and a brighter rim over Minecraft's menu blur. */
     public final boolean glass;
     /** True for light themes (warm parchment): inks stay dark and shadows/tracks invert cleanly. */
     public final boolean light;
@@ -65,13 +65,13 @@ public final class MapleTheme {
 
         int cardTint = light ? 0xFFFFFFFF : 0xFF232730;
         this.cardSurface = glass
-            ? Colors.withAlpha(Colors.mix(opaquePanel, cardTint, 0.16f), 0x8E)
+            ? Colors.withAlpha(Colors.mix(opaquePanel, cardTint, 0.28f), 0xD0)
             : Colors.withAlpha(Colors.mix(opaquePanel, cardTint, light ? 0.42f : 0.42f), panelAlpha);
         this.cardHoverFill = glass
-            ? Colors.withAlpha(Colors.mix(opaquePanel, cardTint, 0.28f), 0xAA)
+            ? Colors.withAlpha(Colors.mix(opaquePanel, cardTint, 0.38f), 0xE2)
             : Colors.withAlpha(Colors.mix(opaquePanel, cardTint, light ? 0.65f : 0.68f), panelAlpha);
         this.subtleSurface = glass
-            ? (light ? 0x142D2822 : 0x14FFFFFF)
+            ? (light ? 0x282D2822 : 0x26FFFFFF)
             : Colors.withAlpha(Colors.mix(opaquePanel, light ? 0xFF1F2937 : 0xFF2E333E, light ? 0.08f : 0.35f), panelAlpha);
         this.goodBg = light ? 0xFF1F7A4D : 0xFF1E5631;
         this.goodBorder = Colors.withAlpha(good, light ? 0x70 : 0x80);

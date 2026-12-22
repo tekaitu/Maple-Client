@@ -27,8 +27,16 @@ public final class MapleFabricClient implements ClientModInitializer {
         final org.slf4j.Logger coreLog = org.slf4j.LoggerFactory.getLogger("Maple Client");
         dev.mapleclient.core.log.CoreLog.setSink((message, error) -> coreLog.warn(message, error));
         dev.mapleclient.client.bridge.MapleBridgeClient.startFromEnv();
+        dev.mapleclient.client.asset.MapleAssetTextures.registerLifecycle();
+        dev.mapleclient.client.render.CornerTextures.registerLifecycle();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
-            .register(client -> dev.mapleclient.client.bridge.MapleBridgeClient.shutdownOnExit());
+            .register(client -> {
+                dev.mapleclient.client.cosmetics.MapleCosmeticManager.shutdown();
+                dev.mapleclient.client.cosmetics.OptifineCapes.reset();
+                dev.mapleclient.client.asset.MapleAssetTextures.clear();
+                dev.mapleclient.client.asset.AssetManager.shutdown();
+                dev.mapleclient.client.bridge.MapleBridgeClient.shutdownOnExit();
+            });
         dev.mapleclient.client.cosmetics.MapleCosmeticManager.initialize(Minecraft.getInstance().gameDirectory.toPath());
         ModRegistry.bind(dev.mapleclient.client.mod.ClientModContext.INSTANCE);
         ModRegistry.register(new dev.mapleclient.core.hud.FpsMod());
@@ -39,7 +47,7 @@ public final class MapleFabricClient implements ClientModInitializer {
         ModRegistry.register(new dev.mapleclient.core.hud.CoordinatesMod());
         ModRegistry.register(new dev.mapleclient.core.hud.PotionEffectsMod());
         for (var pvp : dev.mapleclient.client.mod.PvpHooks.modules()) ModRegistry.register(pvp);
-        // On hold: their HUD bases are built but wait for the Maple platform, so they are listed, cannot be switched on and are not on the HUD.
+        // The social feed is bridged by the launcher; Friends has its own compact, opt-in HUD element.
         ModRegistry.register(new dev.mapleclient.core.hud.FriendsListMod());
         ModRegistry.register(new dev.mapleclient.core.hud.CosmeticsMod());
         dev.mapleclient.core.module.PlannedCatalog.registerAll();
@@ -54,7 +62,7 @@ public final class MapleFabricClient implements ClientModInitializer {
         AssetManager assets = AssetManager.get(Minecraft.getInstance().gameDirectory.toPath());
         assets.initialize();
         MapleKeyBindings.register();
-        for (String id : new String[] {"fps", "ping", "armor_status", "keystrokes", "cps", "coordinates", "potion_effects"})
+        for (String id : new String[] {"fps", "ping", "armor_status", "keystrokes", "cps", "coordinates", "potion_effects", "friends"})
             dev.mapleclient.core.hud.HudElementRegistry.register((dev.mapleclient.core.hud.HudElement) ModRegistry.find(id).orElseThrow());
         HudElementRegistry.attachElementAfter(
             VanillaHudElements.MISC_OVERLAYS,

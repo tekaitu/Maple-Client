@@ -48,6 +48,8 @@ public final class McCanvas implements Canvas {
 
     @Override public void cornerMask(int r, int t, int qx, int qy, int x, int y, int argb) {
         PerfCounters.masks++;
+        r = Math.max(1, Math.min(64, r));
+        t = Math.max(0, Math.min(r, t));
         Identifier tex = CornerTextures.get(r, t);
         int size = r * 2;
         g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, (float) (qx * r), (float) (qy * r), r, r, r, r, size, size, argb);

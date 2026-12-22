@@ -7,6 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
@@ -37,9 +41,27 @@ public final class MapleAssetTextures {
     );
     private static final Map<String, Identifier> TEXTURES = new LinkedHashMap<>();
     private static final Map<String, Identifier> SERVER_ICONS = new LinkedHashMap<>(32, 0.75f, true);
+    private static volatile AssetManager currentAssets;
+    private static boolean lifecycleRegistered;
     private MapleAssetTextures() { }
 
+    /** Registers cleanup for pack reloads; downloaded images are re-read after the texture manager is refreshed. */
+    public static void registerLifecycle() {
+        if (lifecycleRegistered) return;
+        lifecycleRegistered = true;
+        Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic_asset_lifecycle");
+        ResourceManagerReloadListener listener = manager -> {
+            Minecraft client = Minecraft.getInstance();
+            releaseAll(client);
+            dev.mapleclient.client.render.CornerTextures.clearAll(client);
+            AssetManager assets = currentAssets;
+            if (assets != null) load(assets);
+        };
+        ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloader(id, listener);
+    }
+
     public static void load(AssetManager assets) {
+        currentAssets = assets;
         Minecraft client = Minecraft.getInstance();
         if (client == null) return;
         if (!client.isSameThread()) { client.execute(() -> load(assets)); return; }
@@ -101,13 +123,35 @@ public final class MapleAssetTextures {
             client.getTextureManager().register(id, new DynamicTexture(() -> "Maple server icon", copy));
             if (SERVER_ICONS.size() >= MAX_SERVER_ICONS) {
                 var oldest = SERVER_ICONS.entrySet().iterator();
-                if (oldest.hasNext()) oldest.remove();
+                if (oldest.hasNext()) {
+                    Identifier evicted = oldest.next().getValue();
+                    oldest.remove();
+                    client.getTextureManager().release(evicted);
+                }
             }
             SERVER_ICONS.put(key, id);
             return id;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Releases all Maple-owned dynamic textures. Must be called on Minecraft's render thread. */
+    public static void clear() {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
+        if (!client.isSameThread()) { client.execute(MapleAssetTextures::clear); return; }
+        releaseAll(client);
+        dev.mapleclient.client.render.CornerTextures.clearAll(client);
+        currentAssets = null;
+    }
+
+    private static void releaseAll(Minecraft client) {
+        if (client == null) return;
+        for (Identifier id : TEXTURES.values()) client.getTextureManager().release(id);
+        for (Identifier id : SERVER_ICONS.values()) client.getTextureManager().release(id);
+        TEXTURES.clear();
+        SERVER_ICONS.clear();
     }
 
     /** The bundled Maple leaf mark (always available; not part of the downloadable asset set). */
@@ -150,6 +194,21 @@ public final class MapleAssetTextures {
 
     public static void drawMark(GuiGraphics g, int x, int y, int width, int height, int color) {
         Gfx.region(g, mark(), x, y, width, height, 0, 0, 256, 256, 256, 256, color);
+    }
+
+    /** One of Maple's original 64px vector-style UI glyphs, used consistently for wardrobe categories. */
+    public static void drawWardrobeIcon(GuiGraphics g, int category, int x, int y, int size, int color) {
+        int[] glyphs = {
+            dev.mapleclient.core.render.Icons.COSMETICS,
+            dev.mapleclient.core.render.Icons.SPARKLES,
+            dev.mapleclient.core.render.Icons.CUBE,
+            dev.mapleclient.core.render.Icons.HEART,
+            dev.mapleclient.core.render.Icons.CHAT
+        };
+        int glyph = glyphs[Math.floorMod(category, glyphs.length)];
+        Identifier sheet = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs.png");
+        int cell = 64;
+        Gfx.region(g, sheet, x, y, size, size, (glyph % 8) * cell, (glyph / 8) * cell, cell, cell, 512, 512, color);
     }
 
     public static void drawRankLeaf(GuiGraphics g, MapleRank rank, int x, int y, int size) {

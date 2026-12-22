@@ -1053,6 +1053,10 @@ pub struct ModIdentityPayload {
     pub equipped_badge: Option<MapleBadgeInfo>,
     #[serde(default)]
     pub badges: Vec<MapleBadgeInfo>,
+    /// Full account inventory for the local wardrobe. The mod still receives `cosmetics` as the
+    /// equipped-only render list so remote avatar rendering stays least-privilege and compatible.
+    #[serde(default)]
+    pub owned_cosmetics: Vec<MapleCosmeticItem>,
     pub cosmetics: Vec<MapleCosmeticItem>,
     pub verified_uuids: Vec<String>,
     #[serde(default)]
@@ -1580,6 +1584,11 @@ pub fn build_mod_payload_at(
             equipped_badge_id,
             equipped_badge,
             badges,
+            owned_cosmetics: if snap.signed_in {
+                snap.cosmetics.clone()
+            } else {
+                Vec::new()
+            },
             cosmetics: if snap.signed_in {
                 snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect()
             } else {
@@ -1610,6 +1619,7 @@ pub fn build_mod_payload_at(
         equipped_badge_id: None,
         equipped_badge: None,
         badges: Vec::new(),
+        owned_cosmetics: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
         token_scope: None,
@@ -4501,5 +4511,28 @@ mod tests {
         assert_eq!(payload.role.as_deref(), Some("partner"));
         assert!(payload.equipped_badge.is_none());
         assert!(payload.equipped_badge_id.is_none());
+    }
+
+    #[test]
+    fn mod_payload_separates_owned_cosmetics_from_equipped_render_cosmetics() {
+        let session = MapleSession {
+            access_token: "mpl_la_secret".to_string(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            refresh_expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        };
+
+        let payload = build_mod_payload_at(Some(&session), None, 1_700_000_000);
+        assert_eq!(payload.owned_cosmetics.len(), 2);
+        assert!(payload
+            .owned_cosmetics
+            .iter()
+            .any(|item| item.id == "maple-wings-frost" && !item.equipped));
+        assert_eq!(payload.cosmetics.len(), 1);
+        assert_eq!(payload.cosmetics[0].id, "maple-cape-autumn");
+        assert!(payload.cosmetics[0].equipped);
     }
 }

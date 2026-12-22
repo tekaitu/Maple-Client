@@ -19,6 +19,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
@@ -40,14 +41,15 @@ public final class AssetManager {
     private static final Set<String> FORBIDDEN_EXTENSIONS = Set.of(".jar", ".class", ".exe", ".dll", ".so", ".bat", ".cmd", ".ps1", ".sh", ".zip", ".7z", ".rar", ".js", ".py");
 
     private static final AtomicReference<AssetManager> INSTANCE = new AtomicReference<>();
+    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
+        .followRedirects(HttpClient.Redirect.NEVER).build();
     private final Path root;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "Maple asset downloads");
         thread.setDaemon(true);
         return thread;
     });
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4))
-        .followRedirects(HttpClient.Redirect.NEVER).build();
+    private volatile boolean closed;
     private volatile Snapshot snapshot = new Snapshot(State.STARTING, "Preparing", 0, 0, "Checking local assets");
     private volatile CompletableFuture<Void> initialization;
 
@@ -55,19 +57,33 @@ public final class AssetManager {
         this.root = gameDirectory.toAbsolutePath().normalize().resolve("maple").resolve("assets");
     }
 
-    public static AssetManager get(Path gameDirectory) {
+    public static synchronized AssetManager get(Path gameDirectory) {
         Path normalized = gameDirectory.toAbsolutePath().normalize();
         AssetManager current = INSTANCE.get();
         if (current != null && current.root.equals(normalized.resolve("maple").resolve("assets"))) return current;
         AssetManager created = new AssetManager(normalized);
-        if (INSTANCE.compareAndSet(current, created)) return created;
-        return get(normalized);
+        AssetManager replaced = INSTANCE.getAndSet(created);
+        if (replaced != null) replaced.close();
+        return created;
+    }
+
+    /** Stops the process-wide manager and its worker when Minecraft shuts down or changes game directory. */
+    public static synchronized void shutdown() {
+        AssetManager manager = INSTANCE.getAndSet(null);
+        if (manager != null) manager.close();
+    }
+
+    private synchronized void close() {
+        if (closed) return;
+        closed = true;
+        executor.shutdownNow();
     }
 
     public Path root() { return root; }
     public Snapshot snapshot() { return snapshot; }
     public CompletableFuture<Void> initialize() {
         synchronized (this) {
+            if (closed) return CompletableFuture.failedFuture(new IllegalStateException("Asset manager is closed"));
             if (initialization == null) initialization = CompletableFuture.runAsync(this::initializeOnWorker, executor);
             return initialization;
         }
@@ -173,7 +189,7 @@ public final class AssetManager {
         if (!isTrustedUri(uri)) throw new IOException("Untrusted asset URL");
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(6))
             .header("User-Agent", "Maple-Client-Fabric/1").GET().build();
-        HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() != 200) {
             response.body().close();
             throw new IOException("Asset server returned HTTP " + response.statusCode());
@@ -236,7 +252,7 @@ public final class AssetManager {
     private boolean validInstalled(Path path, Asset asset) {
         try {
             if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) != asset.size) return false;
-            try (InputStream input = Files.newInputStream(path)) { return sha256(input.readAllBytes()).equals(asset.sha256); }
+            try (InputStream input = Files.newInputStream(path)) { return sha256(input).equals(asset.sha256); }
         } catch (IOException e) { return false; }
     }
 
@@ -296,6 +312,17 @@ public final class AssetManager {
     private static String sha256(byte[] data) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)); }
         catch (Exception impossible) { throw new IllegalStateException("SHA-256 unavailable", impossible); }
+    }
+
+    /** Hashes an installed asset without retaining a second full-file copy in heap memory. */
+    static String sha256(InputStream input) throws IOException {
+        final MessageDigest digest;
+        try { digest = MessageDigest.getInstance("SHA-256"); }
+        catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException("SHA-256 unavailable", impossible); }
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+        return HexFormat.of().formatHex(digest.digest());
     }
     private record Asset(String id, String path, String version, String url, String sha256, long size, boolean required) { }
     public enum State { STARTING, DOWNLOADING, READY, OFFLINE }

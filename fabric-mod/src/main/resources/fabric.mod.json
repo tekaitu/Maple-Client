@@ -10,8 +10,7 @@
   "accessWidener": "maple_core.accesswidener",
   "mixins": [{ "config": "maple_core.mixins.json", "environment": "client" }],
   "entrypoints": {
-    "client": ["dev.mapleclient.client.MapleFabricClient"],
-    "fabric-client-gametest": ["dev.mapleclient.client.gametest.MapleScreenshotTest"]
+    "client": ["dev.mapleclient.client.MapleFabricClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

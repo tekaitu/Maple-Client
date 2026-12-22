@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "maple_core_gametest",
+  "version": "${version}",
+  "name": "Maple Client Game Tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.mapleclient.client.gametest.MapleScreenshotTest"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*",
+    "maple_core": "*"
+  }
+}

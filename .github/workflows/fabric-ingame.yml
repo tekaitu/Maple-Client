@@ -3,7 +3,7 @@ name: Fabric in-game check
 # Runs the real Minecraft 1.21.11 client with the Maple Core mod on a virtual display and publishes the screenshots.
 on:
   push:
-    branches: [fabric-ui-rendering]
+    branches: [fabric-ui-rendering, "feat/premium-maple-gui"]
   workflow_dispatch:
     inputs:
       world_tests:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: fabric-mod
@@ -130,7 +130,8 @@ jobs:
         run: |
           set +e
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
-          echo "exit: $?"
+          game_status=$?
+          echo "GameTest exit: $game_status"
           wc -l "$RUNNER_TEMP/game.log"
           echo "---- game output (errors and Maple lines)"
           grep -nE "ERROR|FATAL|Exception|Caused by|maple|Maple|cirrus|Cirrus|GLFW|OpenGL|Renderer|gametest|Screenshot|screenshot" "$RUNNER_TEMP/game.log" | grep -v "^\S*\s*at " | cut -c1-260 | head -120
@@ -141,6 +142,7 @@ jobs:
           echo "---- last 40 lines"
           tail -40 "$RUNNER_TEMP/game.log" | cut -c1-260
           find . -name '*.png' -path '*screenshots*' | head -80
+          exit "$game_status"
       - name: Check the armour tint hooks reached the game's bytecode
         if: always()
         continue-on-error: true
@@ -182,21 +184,14 @@ jobs:
           echo "#### mixin classes in the jar: does any still mention development names?"
           T=$(mktemp -d); unzip -q "$J" 'dev/mapleclient/client/mixin/*' -d "$T"
           for f in "$T"/dev/mapleclient/client/mixin/*.class; do echo "-- $(basename "$f")"; javap -p -v "$f" | grep -E "Utf8 .*(net/minecraft|class_[0-9]+|method_[0-9]+)" | cut -c1-220 | head -12; done
-      - name: Publish screenshots to the ingame-shots branch
+      - name: Upload in-game screenshots and logs
         if: always()
-        working-directory: .
-        run: |
-          mkdir -p "$RUNNER_TEMP/shots"
-          find fabric-mod/build/run -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/shots/" \; || true
-          find fabric-mod/run -path '*screenshots*' -name '*.png' -exec cp {} "$RUNNER_TEMP/shots/" \; || true
-          ls "$RUNNER_TEMP/shots" | head -80
-          cp -r fabric-mod/build/run/clientGameTest/logs "$RUNNER_TEMP/shots/logs" 2>/dev/null || true
-          git config user.name "github-actions"
-          git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan ingame-shots
-          git rm -rf --quiet . || true
-          git clean -fdxq
-          cp -r "$RUNNER_TEMP/shots/." .
-          git add -A
-          git commit -q -m "In-game screenshots for ${GITHUB_SHA}" || echo "nothing to commit"
-          git push -f origin ingame-shots
+        uses: actions/upload-artifact@v4
+        with:
+          name: maple-ingame-screenshots-${{ github.run_number }}
+          path: |
+            fabric-mod/build/run/**/screenshots/**/*.png
+            fabric-mod/run/**/screenshots/**/*.png
+            fabric-mod/build/run/clientGameTest/logs/*.log
+          if-no-files-found: warn
+          retention-days: 14

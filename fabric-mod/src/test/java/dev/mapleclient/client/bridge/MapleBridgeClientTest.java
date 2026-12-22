@@ -66,6 +66,7 @@ class MapleBridgeClientTest {
                     + "\"role\":\"developer\","
                     + "\"badges\":[{\"id\":\"developer\",\"label\":\"Developer\",\"category\":\"staff\",\"colorToken\":\"blue\",\"priority\":40,\"equipped\":true}],"
                     + "\"cosmetics\":[{\"id\":\"cape-1\",\"kind\":\"cloaks\",\"name\":\"Autumn Cape\",\"equipped\":true}],"
+                    + "\"ownedCosmetics\":[{\"id\":\"cape-1\",\"kind\":\"cloaks\",\"name\":\"Autumn Cape\",\"equipped\":true},{\"id\":\"wings-2\",\"kind\":\"wings\",\"name\":\"Amber Wings\",\"equipped\":false}],"
                     + "\"verifiedUuids\":[\"" + SELF_ID + "\"]"
                     + "}");
             } else {
@@ -104,6 +105,9 @@ class MapleBridgeClientTest {
         assertEquals(dev.mapleclient.core.identity.MapleRank.DEVELOPMENT, MaplePlatformState.rankForLocal());
         assertNull(MaplePlatformState.equippedBadgeFor(SELF_ID));
         assertEquals(1, SocialData.equippedCosmetics().size());
+        assertEquals(2, MaplePlatformState.current().ownedCosmetics().size());
+        assertTrue(MaplePlatformState.current().ownedCosmetics().get(0).equipped());
+        assertFalse(MaplePlatformState.current().ownedCosmetics().get(1).equipped());
 
         // Non-blocking lookup triggers background batch for BUDDY_A and BUDDY_B without blocking caller.
         long startNs = System.nanoTime();
@@ -131,6 +135,7 @@ class MapleBridgeClientTest {
         assertFalse(MapleIdentity.isVerified(BUDDY_A));
         assertNull(MaplePlatformState.verifiedPlayer(BUDDY_A));
         assertTrue(SocialData.equippedCosmetics().isEmpty());
+        assertTrue(MaplePlatformState.current().ownedCosmetics().isEmpty(), "sign-out clears the local inventory");
     }
 
     @Test

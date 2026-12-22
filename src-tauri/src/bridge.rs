@@ -7,6 +7,8 @@
 //!   `MAPLE_BRIDGE_TOKEN`), never command-line arguments and never written to launch logs.
 //! * Stores ONLY a least-privilege read-only `mpl_md_` mod token (`mod:read` scope);
 //!   full launcher access (`mpl_la_`) and refresh (`mpl_lr_`) tokens NEVER enter the bridge.
+//! * Account-backed wardrobe refresh/equip requests invoke narrow callbacks in the launcher;
+//!   credentials remain in Rust and only the resulting cosmetic payload returns to the game.
 //! * Rejects cross-origin browser requests (`Origin` / `Referer` / `OPTIONS` / non-loopback `Host`)
 //!   to defend against localhost CSRF and DNS rebinding attacks.
 //! * Automatically stops when the game session ends, on sign-out, or when the user clicks Stop.
@@ -45,6 +47,11 @@ pub enum ModTokenRefreshDecision {
 
 pub type ModTokenRefreshCallback =
     Arc<dyn Fn(Option<&str>) -> ModTokenRefreshDecision + Send + Sync>;
+/// A narrow callback for a player-initiated wardrobe equip change. Credentials stay inside the
+/// launcher process; the Fabric client only sends an item id and desired state over its private IPC.
+pub type CosmeticEquipCallback =
+    Arc<dyn Fn(&str, bool) -> Result<ModIdentityPayload, String> + Send + Sync>;
+pub type CosmeticRefreshCallback = Arc<dyn Fn() -> Result<ModIdentityPayload, String> + Send + Sync>;
 
 pub struct BridgeHandle {
     pub url: String,
@@ -440,6 +447,7 @@ fn fail_closed_payload(prev: Option<&ModIdentityPayload>) -> ModIdentityPayload 
         equipped_badge_id: None,
         equipped_badge: None,
         badges: Vec::new(),
+        owned_cosmetics: Vec::new(),
         cosmetics: Vec::new(),
         verified_uuids: Vec::new(),
         token_scope: None,
@@ -636,6 +644,8 @@ fn handle_client(
     mod_bootstrap_cache: &Arc<RwLock<Option<maple_auth::CachedModBootstrap>>>,
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
+    on_cosmetic_equip: Option<&CosmeticEquipCallback>,
+    on_cosmetic_refresh: Option<&CosmeticRefreshCallback>,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -743,6 +753,84 @@ fn handle_client(
                 .and_then(|p| serde_json::to_string(&*p).ok())
                 .unwrap_or_else(|| "{}".to_string());
             write_response(&mut stream, "200 OK", &json);
+        }
+        ("POST", "/v1/cosmetics/equip") => {
+            let Some(callback) = on_cosmetic_equip else {
+                write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"cosmetic_actions_unavailable"}"#,
+                );
+                return;
+            };
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct EquipBody {
+                id: String,
+                equipped: bool,
+            }
+            let request: EquipBody = match serde_json::from_slice(&body) {
+                Ok(value) => value,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let cosmetic_id = request.id.trim();
+            if cosmetic_id.is_empty()
+                || cosmetic_id.len() > 128
+                || cosmetic_id.chars().any(char::is_control)
+            {
+                write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_cosmetic_id"}"#);
+                return;
+            }
+            // The launcher callback may refresh an expired account token and contact the API.
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(20)));
+            match callback(cosmetic_id, request.equipped) {
+                Ok(next) => {
+                    if let Ok(mut guard) = payload.write() {
+                        *guard = next;
+                    }
+                    let json = payload
+                        .read()
+                        .ok()
+                        .and_then(|p| serde_json::to_string(&*p).ok())
+                        .unwrap_or_else(|| "{}".to_string());
+                    write_response(&mut stream, "200 OK", &json);
+                }
+                Err(message) => {
+                    let json = serde_json::json!({"error": message}).to_string();
+                    write_response(&mut stream, "409 Conflict", &json);
+                }
+            }
+        }
+        ("POST", "/v1/cosmetics/refresh") => {
+            let Some(callback) = on_cosmetic_refresh else {
+                write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"cosmetic_refresh_unavailable"}"#,
+                );
+                return;
+            };
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(20)));
+            match callback() {
+                Ok(next) => {
+                    if let Ok(mut guard) = payload.write() {
+                        *guard = next;
+                    }
+                    let json = payload
+                        .read()
+                        .ok()
+                        .and_then(|p| serde_json::to_string(&*p).ok())
+                        .unwrap_or_else(|| "{}".to_string());
+                    write_response(&mut stream, "200 OK", &json);
+                }
+                Err(message) => {
+                    let json = serde_json::json!({"error": message}).to_string();
+                    write_response(&mut stream, "409 Conflict", &json);
+                }
+            }
         }
         ("GET", "/v1/bootstrap") => {
             let live_mod_token = resolve_mod_token(
@@ -1698,14 +1786,7 @@ pub fn start_with_server_callback(
     mod_token: Option<String>,
     on_server_update: Option<ServerUpdateCallback>,
 ) -> Result<BridgeHandle, String> {
-    start_with_callbacks(
-        initial_payload,
-        backend_base,
-        mod_token,
-        None,
-        on_server_update,
-        None,
-    )
+    start_with_callbacks(initial_payload, backend_base, mod_token, None, on_server_update, None)
 }
 
 pub fn start_with_callbacks(
@@ -1715,6 +1796,49 @@ pub fn start_with_callbacks(
     mod_token_expires_at: Option<u64>,
     on_server_update: Option<ServerUpdateCallback>,
     on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+) -> Result<BridgeHandle, String> {
+    start_with_cosmetic_actions_callback(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        on_server_update,
+        on_mod_token_refresh,
+        None,
+        None,
+    )
+}
+
+pub fn start_with_cosmetic_equip_callback(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_cosmetic_equip: Option<CosmeticEquipCallback>,
+) -> Result<BridgeHandle, String> {
+    start_with_cosmetic_actions_callback(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        on_server_update,
+        on_mod_token_refresh,
+        on_cosmetic_equip,
+        None,
+    )
+}
+
+pub fn start_with_cosmetic_actions_callback(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_cosmetic_equip: Option<CosmeticEquipCallback>,
+    on_cosmetic_refresh: Option<CosmeticRefreshCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -1764,6 +1888,8 @@ pub fn start_with_callbacks(
                     let boot_c = boot_cache_ref.clone();
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
+                    let equip_cb_c = on_cosmetic_equip.clone();
+                    let cosmetic_refresh_cb_c = on_cosmetic_refresh.clone();
                     std::thread::spawn(move || {
                         let _guard = ActiveWorkerGuard(guard_counter);
                         handle_client(
@@ -1777,6 +1903,8 @@ pub fn start_with_callbacks(
                             &boot_c,
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
+                            equip_cb_c.as_ref(),
+                            cosmetic_refresh_cb_c.as_ref(),
                         );
                     });
                 }
@@ -1835,6 +1963,21 @@ mod tests {
                 source: Some("system_role".to_string()),
                 equipped: true,
                 expires_at_iso: None,
+            }],
+            owned_cosmetics: vec![MapleCosmeticItem {
+                id: "cape-1".to_string(),
+                cosmetic_id: Some("cape-1".to_string()),
+                kind: "cloaks".to_string(),
+                name: "Maple Cape".to_string(),
+                cosmetic_name: Some("Maple Cape".to_string()),
+                equipped: true,
+                texture_url: None,
+                model_format: Some("bbmodel".to_string()),
+                asset_version: Some("v1".to_string()),
+                model_url: None,
+                model_sha256: None,
+                texture_sha256: None,
+                granted_at_iso: None,
             }],
             cosmetics: vec![MapleCosmeticItem {
                 id: "cape-1".to_string(),
@@ -1896,6 +2039,99 @@ mod tests {
         assert_eq!(parsed.username.as_deref(), Some("MaplePlayer"));
         assert_eq!(parsed.role.as_deref(), Some("developer"));
 
+        handle.stop();
+    }
+
+    #[test]
+    fn cosmetic_bridge_actions_stay_behind_authenticated_launcher_callbacks() {
+        let equip_calls = Arc::new(AtomicUsize::new(0));
+        let equip_calls_cb = equip_calls.clone();
+        let equip: CosmeticEquipCallback = Arc::new(move |id, equipped| {
+            assert_eq!(id, "cape-1");
+            assert!(!equipped);
+            equip_calls_cb.fetch_add(1, Ordering::SeqCst);
+            let mut next = sample_payload();
+            for cosmetic in &mut next.owned_cosmetics {
+                if cosmetic.id == id {
+                    cosmetic.equipped = equipped;
+                }
+            }
+            next.cosmetics = next
+                .owned_cosmetics
+                .iter()
+                .filter(|item| item.equipped)
+                .cloned()
+                .collect();
+            Ok(next)
+        });
+        let refresh_calls = Arc::new(AtomicUsize::new(0));
+        let refresh_calls_cb = refresh_calls.clone();
+        let refresh: CosmeticRefreshCallback = Arc::new(move || {
+            refresh_calls_cb.fetch_add(1, Ordering::SeqCst);
+            let mut next = sample_payload();
+            next.username = Some("RefreshedPlayer".to_string());
+            Ok(next)
+        });
+
+        let handle = start_with_cosmetic_actions_callback(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            None,
+            None,
+            None,
+            None,
+            Some(equip),
+            Some(refresh),
+        )
+        .unwrap();
+        let client = reqwest::blocking::Client::new();
+
+        let invalid_id = client
+            .post(format!("{}/v1/cosmetics/equip", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({"id":"  ","equipped":true}))
+            .send()
+            .unwrap();
+        assert_eq!(invalid_id.status().as_u16(), 400);
+
+        let unequip = client
+            .post(format!("{}/v1/cosmetics/equip", handle.url))
+            .bearer_auth(&handle.token)
+            .json(&serde_json::json!({"id":"cape-1","equipped":false}))
+            .send()
+            .unwrap();
+        assert_eq!(unequip.status().as_u16(), 200);
+        let updated: ModIdentityPayload = unequip.json().unwrap();
+        assert!(updated.cosmetics.is_empty());
+        assert!(updated
+            .owned_cosmetics
+            .iter()
+            .any(|item| item.id == "cape-1" && !item.equipped));
+
+        let refreshed = client
+            .post(format!("{}/v1/cosmetics/refresh", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(refreshed.status().as_u16(), 200);
+        let refreshed: ModIdentityPayload = refreshed.json().unwrap();
+        assert_eq!(refreshed.username.as_deref(), Some("RefreshedPlayer"));
+        assert_eq!(equip_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(refresh_calls.load(Ordering::SeqCst), 1);
+
+        handle.stop();
+    }
+
+    #[test]
+    fn cosmetic_bridge_actions_require_launcher_callbacks() {
+        let handle = start(sample_payload(), "https://mapleclient.net/api/v1".into(), None).unwrap();
+        let client = reqwest::blocking::Client::new();
+        let unavailable = client
+            .post(format!("{}/v1/cosmetics/refresh", handle.url))
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(unavailable.status().as_u16(), 503);
         handle.stop();
     }
 

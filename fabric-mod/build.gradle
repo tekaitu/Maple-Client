@@ -28,8 +28,8 @@ loom {
     }
 }
 
-// Maple Core: pure Java (no Minecraft, loader or graphics library) in its own source folder. It is compiled with the client so it
-// ships in the mod jar, and CoreBoundaryTest separately proves it compiles alone at Java 8 level with an empty classpath.
+// Maple Core: pure Java (no Minecraft, loader or graphics library) in its own source folder. It ships with the client while
+// CoreBoundaryTest compiles it at the Java 21 boundary using an empty classpath.
 sourceSets {
     client {
         java.srcDir 'src/core/java'
@@ -42,13 +42,23 @@ sourceSets {
 
 fabricApi {
     configureTests {
-        createSourceSet = false
-        modId = "maple_core"
+        createSourceSet = true
+        modId = "maple_core_gametest"
         enableGameTests = false
         enableClientGameTests = true
         eula = true
         clearRunDirectory = true
     }
+}
+
+// Game tests are a separate Fabric mod. They can exercise the client implementation without shipping test entrypoints/classes.
+sourceSets.gametest {
+    compileClasspath += sourceSets.client.output + sourceSets.client.compileClasspath
+}
+
+tasks.named("processGametestResources") {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": project.version }
 }
 
 dependencies {

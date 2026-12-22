@@ -31,6 +31,7 @@ public final class MaplePlatformState {
         private final String modelUrl;
         private final String modelSha256;
         private final String textureSha256;
+        private final boolean equipped;
 
         public Cosmetic(String id, String kind, String name, String textureUrl) {
             this(id, kind, name, textureUrl, null, null, null, null, null);
@@ -47,6 +48,21 @@ public final class MaplePlatformState {
             String modelSha256,
             String textureSha256
         ) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, true);
+        }
+
+        public Cosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256,
+            boolean equipped
+        ) {
             this.id = id;
             this.kind = kind;
             this.name = name;
@@ -56,6 +72,7 @@ public final class MaplePlatformState {
             this.modelUrl = trimToNull(modelUrl);
             this.modelSha256 = normalizeSha256Hex(modelSha256);
             this.textureSha256 = normalizeSha256Hex(textureSha256);
+            this.equipped = equipped;
         }
 
         public String id() { return id; }
@@ -67,6 +84,7 @@ public final class MaplePlatformState {
         public String modelUrl() { return modelUrl; }
         public String modelSha256() { return modelSha256; }
         public String textureSha256() { return textureSha256; }
+        public boolean equipped() { return equipped; }
 
         public boolean hasVerified3dModel(List<String> approvedCdnHosts) {
             if (modelFormat == null || !"bbmodel".equalsIgnoreCase(modelFormat)) {
@@ -182,6 +200,7 @@ public final class MaplePlatformState {
         private final MapleBadge equippedBadge;
         private final List<MapleBadge> badges;
         private final List<Cosmetic> cosmetics;
+        private final List<Cosmetic> ownedCosmetics;
         private final String tokenScope;
         private final List<String> scopes;
         private final Map<String, Boolean> features;
@@ -257,6 +276,33 @@ public final class MaplePlatformState {
             List<String> approvedCdnHosts,
             String syncedAtIso
         ) {
+            this(
+                signedIn, accountId, username, minecraftUuid, verifiedPlayer, maplePlus,
+                maplePlusExpiresAt, badge, rank, equippedBadge, badges, cosmetics,
+                tokenScope, scopes, features, approvedCdnHosts, syncedAtIso, cosmetics
+            );
+        }
+
+        public Snapshot(
+            boolean signedIn,
+            String accountId,
+            String username,
+            String minecraftUuid,
+            boolean verifiedPlayer,
+            boolean maplePlus,
+            String maplePlusExpiresAt,
+            String badge,
+            MapleRank rank,
+            MapleBadge equippedBadge,
+            List<MapleBadge> badges,
+            List<Cosmetic> cosmetics,
+            String tokenScope,
+            List<String> scopes,
+            Map<String, Boolean> features,
+            List<String> approvedCdnHosts,
+            String syncedAtIso,
+            List<Cosmetic> ownedCosmetics
+        ) {
             this.signedIn = signedIn;
             this.accountId = accountId;
             this.username = username;
@@ -274,6 +320,9 @@ public final class MaplePlatformState {
                 : Collections.<MapleBadge>emptyList();
             this.cosmetics = signedIn && cosmetics != null
                 ? Collections.unmodifiableList(new ArrayList<Cosmetic>(cosmetics))
+                : Collections.<Cosmetic>emptyList();
+            this.ownedCosmetics = signedIn && ownedCosmetics != null
+                ? Collections.unmodifiableList(new ArrayList<Cosmetic>(ownedCosmetics))
                 : Collections.<Cosmetic>emptyList();
             this.tokenScope = signedIn ? trimToNull(tokenScope) : null;
             this.scopes = signedIn && scopes != null
@@ -299,6 +348,8 @@ public final class MaplePlatformState {
         public MapleBadge equippedBadge() { return equippedBadge; }
         public List<MapleBadge> badges() { return badges; }
         public List<Cosmetic> cosmetics() { return cosmetics; }
+        /** Full account inventory when the bridge supplies it; legacy bridges fall back to equipped items. */
+        public List<Cosmetic> ownedCosmetics() { return ownedCosmetics; }
         public String tokenScope() { return tokenScope; }
         public List<String> scopes() { return scopes; }
         public Map<String, Boolean> features() { return features; }

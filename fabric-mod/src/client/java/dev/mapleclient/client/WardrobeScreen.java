@@ -1,44 +1,68 @@
 package dev.mapleclient.client;
 
+import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.bridge.MapleBridgeClient;
+import dev.mapleclient.client.cosmetics.MapleCosmeticManager;
 import dev.mapleclient.client.cosmetics.OptifineCapes;
-import dev.mapleclient.client.render.McCanvas;
-import dev.mapleclient.client.ui.*;
+import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MaplePanel;
+import dev.mapleclient.client.ui.MapleScreen;
+import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.identity.MaplePlatformState;
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
-/**
- * Wardrobe: Maple's own cosmetics page. It is separate from the game's skin settings, which stay in Minecraft's own Options menu; nothing
- * here reads or writes them. The preview is the game's own 3D skin model (drag to turn it) with your skin as the game loaded it, with the cape you pick from the capes your accounts
- * already have (your Minecraft cape and, if the lookup is on, your OptiFine cape).
- * <p>
- * Maple cosmetics themselves are empty by design until the Maple platform is linked: nothing is shown as owned, bought or equipped
- * before a real source says so. Skins and capes are not changed here.
- */
+/** Maple's account-backed cosmetics wardrobe and live skin preview. */
 public final class WardrobeScreen extends MapleScreen {
     private enum Scene {
-        OVERWORLD("Overworld", 0xFF1D2B3C, 0xFF2C4631), NETHER("Nether", 0xFF260D0D, 0xFF4B1B13), END("The End", 0xFF120E22, 0xFF2B2344);
-        final String label; final int top, bottom;
+        OVERWORLD("Overworld", 0xFF172534, 0xFF29443A),
+        NETHER("Nether", 0xFF281719, 0xFF54241B),
+        END("The End", 0xFF171629, 0xFF30274C);
+        final String label;
+        final int top, bottom;
         Scene(String label, int top, int bottom) { this.label = label; this.top = top; this.bottom = bottom; }
     }
 
     private enum CapeSource { MINECRAFT, OPTIFINE }
-    private static final String[] CATEGORIES = {"Capes", "Wings", "Hats", "Pets", "Emotes"};
-    private static final String OPTIFINE_KEY = "wardrobe.optifine";
 
+    private static final String[] CATEGORIES = {"Capes", "Wings", "Hats", "Pets", "Emotes"};
+    private static final int[] CATEGORY_ICONS = {Icons.COSMETICS, Icons.SPARKLES, Icons.CUBE, Icons.HEART, Icons.CHAT};
+    private static final String OPTIFINE_KEY = "wardrobe.optifine";
     private static Scene scene = Scene.OVERWORLD;
     private static int category;
-    private static CapeSource picked;                  // null = automatic: the Minecraft cape, else the OptiFine one
+    private static CapeSource picked;
+    private static String query = "";
+    private static int listScroll;
+
     private final Supplier<PlayerSkin> skin;
-    private int px, py, pw, ph, sceneX, sceneY, sceneW, sceneH;
+    private final List<WardrobeItemButton> itemButtons = new ArrayList<>();
+    private PlayerSkinWidget model;
+    private EditBox search;
+    private int px, py, pw, ph, leftW, leftX, rightX, rightW;
+    private int sceneX, sceneY, sceneW, sceneH, listX, listY, listW, listH;
+    private int listBottom, footerY, searchY, searchW, categoryRows;
+    private int rowOffset, visibleRows;
+    private boolean operationPending, refreshing;
+    private String busyId, message = "", sessionSignature = "", shownCapeState = "";
 
     public WardrobeScreen(Screen parent) {
         super(Component.literal("Maple Wardrobe"), parent);
@@ -50,221 +74,426 @@ public final class WardrobeScreen extends MapleScreen {
 
     @Override protected void init() {
         buildHeader();
-        int m = compact() ? 6 : 12;
-        px = contentX; py = contentY; pw = contentW; ph = contentBottom - contentY;
+        px = contentX;
+        py = contentY;
+        pw = contentW;
+        ph = contentBottom - contentY;
+        boolean dense = denseLayout();
+        int pad = compact() ? 7 : 12;
+        leftW = Math.max(84, Math.min(246, Math.round(pw * (dense ? 0.32f : 0.355f))));
+        leftX = px + pad;
+        rightX = px + leftW + pad * 2;
+        rightW = Math.max(72, pw - leftW - pad * 3);
 
-        int pad = compact() ? 8 : 12;
-        int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
-        sceneX = px + pad; sceneY = py + pad + 16; sceneW = leftW - pad; sceneH = ph - pad * 2 - 16 - 24;
-        // the game's own 3D skin model, drawn in the scene (drag to turn it)
-        Minecraft mc0 = Minecraft.getInstance();
-        PlayerSkinWidget model = new PlayerSkinWidget(sceneW, sceneH, mc0.getEntityModels(), skin);
-        model.setPosition(sceneX, sceneY);
-        addRenderableWidget(model);
-        // under the scene: back to the front view, and the backdrop
-        int by = sceneY + sceneH + 4;
-        int resetW = sceneW / 2 - 2;
-        addRenderableWidget(MapleButton.of(sceneX, by, resetW, 20, Component.literal(resetW < 60 ? "Reset" : "Reset view"), b -> rebuildWidgets()));
-        addRenderableWidget(MapleButton.of(sceneX + sceneW / 2 + 2, by, sceneW - sceneW / 2 - 2, 20, Component.literal(scene.label), b -> {
-            scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length];
-            rebuildWidgets();
-        }));
+        int top = py + pad;
+        int previewHeadingH = dense ? 14 : 18;
+        sceneX = leftX;
+        sceneY = top + previewHeadingH + (dense ? 2 : 5);
+        sceneW = Math.max(72, leftW - pad);
+        int controlsY = py + ph - pad - (dense ? 20 : 44);
+        sceneH = Math.max(36, controlsY - sceneY - 7);
 
-        int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
         Minecraft mc = Minecraft.getInstance();
-        MapleConfig cfg = MapleConfig.get(mc.gameDirectory.toPath());
-        boolean lookup = cfg.getBoolean(OPTIFINE_KEY, true);
-        if (lookup) OptifineCapes.request(mc.getUser().getName());
+        model = new PlayerSkinWidget(Math.max(1, sceneW - 12), Math.max(1, sceneH - 12), mc.getEntityModels(), skin);
+        model.setPosition(sceneX + 6, sceneY + 6);
+        addRenderableWidget(model);
 
-        // categories
-        int gap = 4, y = py + pad + 20;
-        int perRow = rw >= 330 ? CATEGORIES.length : 3, cw = (rw - gap * (perRow - 1)) / perRow;
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            int index = i;
-            addRenderableWidget(MapleButton.tab(rx + (i % perRow) * (cw + gap), y + (i / perRow) * 24, cw, 20, Component.literal(CATEGORIES[i]), -1, i == category, b -> { category = index; rebuildWidgets(); }));
+        int controlGap = 5;
+        int half = (sceneW - controlGap) / 2;
+        if (dense) {
+            MapleButton reset = MapleButton.icon(sceneX, controlsY, half, Icons.REFRESH, b -> rebuildWidgets());
+            reset.mapleTooltip("Reset preview rotation");
+            MapleButton changeScene = MapleButton.icon(sceneX + half + controlGap, controlsY, sceneW - half - controlGap, Icons.SUN,
+                b -> { scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length]; });
+            changeScene.mapleTooltip("Preview scene: " + scene.label);
+            addRenderableWidget(reset);
+            addRenderableWidget(changeScene);
+        } else {
+            addRenderableWidget(MapleButton.tab(sceneX, controlsY, half, 20, Component.literal("Reset view"), -1, false,
+                b -> rebuildWidgets()));
+            addRenderableWidget(MapleButton.tab(sceneX + half + controlGap, controlsY, sceneW - half - controlGap, 20,
+                Component.literal(scene.label), -1, false, b -> { scene = Scene.values()[(scene.ordinal() + 1) % Scene.values().length]; }));
         }
-        y += ((CATEGORIES.length + perRow - 1) / perRow) * 24 + 4;
-        listY = y;
-        if (category == 0) {
-            // capes your accounts already have: choose which one the preview wears
-            srcY = y;
-            y += 14;
-            PlayerSkin sk = skin.get();
-            boolean mcCape = sk != null && sk.cape() != null;
+
+        if (!dense) {
+            int capeY = controlsY + 23;
+            int capeW = (sceneW - controlGap) / 2;
+            PlayerSkin currentSkin = skin.get();
+            boolean hasMcCape = currentSkin != null && currentSkin.cape() != null;
+            MapleConfig cfg = config();
+            boolean lookup = cfg.getBoolean(OPTIFINE_KEY, true);
+            if (lookup) OptifineCapes.request(mc.getUser().getName());
             OptifineCapes.State of = lookup ? OptifineCapes.state() : OptifineCapes.State.OFF;
-            addRenderableWidget(source(rx, y, rw, "Minecraft cape", mcCape ? null : "none on this account", mcCape && effective() == CapeSource.MINECRAFT, mcCape, CapeSource.MINECRAFT));
-            y += 24;
-            String note = !lookup ? "lookup is off" : of == OptifineCapes.State.LOADING ? "looking…" : of == OptifineCapes.State.NONE ? "none found" : null;
-            addRenderableWidget(source(rx, y, rw, "OptiFine cape", note, effective() == CapeSource.OPTIFINE, of == OptifineCapes.State.FOUND, CapeSource.OPTIFINE));
-            y += 28;
-            listY = y;
+            MapleButton mcCape = MapleButton.tab(sceneX, capeY, capeW, 20, Component.literal("Minecraft cape"), -1,
+                effective() == CapeSource.MINECRAFT, b -> { picked = picked == CapeSource.MINECRAFT ? null : CapeSource.MINECRAFT; rebuildWidgets(); });
+            mcCape.active = hasMcCape;
+            MapleButton ofCape = MapleButton.tab(sceneX + capeW + controlGap, capeY, sceneW - capeW - controlGap, 20,
+                Component.literal("OptiFine"), -1, effective() == CapeSource.OPTIFINE,
+                b -> { picked = picked == CapeSource.OPTIFINE ? null : CapeSource.OPTIFINE; rebuildWidgets(); });
+            ofCape.active = of == OptifineCapes.State.FOUND;
+            addRenderableWidget(mcCape);
+            addRenderableWidget(ofCape);
+        } else if (config().getBoolean(OPTIFINE_KEY, true)) {
+            OptifineCapes.request(mc.getUser().getName());
         }
-        // the OptiFine lookup is a Maple option, kept in Maple's own settings
-        int by2 = py + ph - pad - 20;
-        addRenderableWidget(MapleButton.tab(rx, by2, rw, 20, Component.literal("Look up my OptiFine cape"), -1, lookup, b -> {
-            cfg.put(OPTIFINE_KEY, String.valueOf(!lookup));
-            if (lookup) OptifineCapes.reset();
-            rebuildWidgets();
-        }));
-        footY = by2 - 24;
-        noteX = rx; noteW = rw;
+
+        buildCollectionControls(pad, top, previewHeadingH);
+        shownCapeState = OptifineCapes.state().name();
+        sessionSignature = signature(MaplePlatformState.current());
+        rebuildItemWidgets();
     }
 
-    private net.minecraft.client.gui.components.AbstractWidget source(int x, int y, int w, String name, String note, boolean selected, boolean available, CapeSource which) {
-        var button = MapleButton.tab(x, y, w, 20, Component.literal(note == null ? name : name + " · " + note), -1, selected, b -> {
-            picked = picked == which ? null : which;
+    private void buildCollectionControls(int pad, int top, int headingH) {
+        MaplePlatformState.Snapshot account = MaplePlatformState.current();
+        int headingY = top;
+        boolean dense = denseLayout();
+        if (dense) { query = ""; listScroll = 0; }
+        int categoryY = headingY + headingH + (dense ? 3 : 10);
+        int gap = 4;
+        int perRow = rightW >= 400 ? CATEGORIES.length : (rightW >= 250 ? 3 : 1);
+        if (dense || perRow == 1) {
+            addRenderableWidget(MapleButton.tab(rightX, categoryY, rightW, 20,
+                Component.literal(CATEGORIES[category]), CATEGORY_ICONS[category], true,
+                b -> { category = (category + 1) % CATEGORIES.length; listScroll = 0; rebuildWidgets(); }));
+            categoryRows = 1;
+            if (dense) {
+                MapleButton refresh = MapleButton.icon(rightX + rightW - 22, headingY - 1, 20, Icons.REFRESH, b -> requestRefresh());
+                refresh.active = account.signedIn() && !refreshing && !operationPending;
+                refresh.mapleTooltip("Refresh your Maple collection");
+                addRenderableWidget(refresh);
+            }
+        } else {
+            int cellW = (rightW - gap * (perRow - 1)) / perRow;
+            for (int i = 0; i < CATEGORIES.length; i++) {
+                int index = i;
+                int x = rightX + (i % perRow) * (cellW + gap);
+                int y = categoryY + (i / perRow) * 24;
+                addRenderableWidget(MapleButton.tab(x, y, cellW, 20, Component.literal(CATEGORIES[i]), CATEGORY_ICONS[i],
+                    i == category, b -> { category = index; listScroll = 0; rebuildWidgets(); }));
+            }
+            categoryRows = (CATEGORIES.length + perRow - 1) / perRow;
+        }
+        int foot = py + ph - pad - 22;
+        if (denseLayout()) {
+            searchY = categoryY;
+            searchW = 0;
+            search = null;
+            listY = categoryY + 25;
+            footerY = py + ph - pad - 6;
+            listBottom = footerY;
+            listH = Math.max(0, listBottom - listY);
+            visibleRows = listH >= 30 ? Math.max(1, listH / 36) : 0;
+        } else {
+            searchY = categoryY + categoryRows * 24 + 5;
+            searchW = Math.max(32, rightW - 30);
+            search = new EditBox(font, rightX + 27, searchY + 5, Math.max(22, searchW - 35), 12, Component.literal("Search Maple cosmetics"));
+            search.setBordered(false);
+            search.setMaxLength(48);
+            search.setValue(query);
+            search.setHint(MapleUi.small("Search your collection"));
+            search.setResponder(value -> { query = value; listScroll = 0; rebuildItemWidgets(); });
+            addRenderableWidget(search);
+
+            MapleButton refresh = MapleButton.icon(rightX + rightW - 24, searchY, 22, Icons.REFRESH, b -> requestRefresh());
+            refresh.active = account.signedIn() && !refreshing && !operationPending;
+            refresh.mapleTooltip("Load the latest owned cosmetics from your Maple account");
+            addRenderableWidget(refresh);
+            listY = searchY + 31;
+            footerY = foot;
+            listBottom = footerY - 18;
+            listH = Math.max(0, listBottom - listY);
+            visibleRows = Math.max(0, listH / 48);
+        }
+
+        listX = rightX;
+        listW = rightW;
+    }
+
+    private void rebuildItemWidgets() {
+        for (WardrobeItemButton button : new ArrayList<>(itemButtons)) removeWidget(button);
+        itemButtons.clear();
+        List<MaplePlatformState.Cosmetic> matching = filteredItems();
+        int maxScroll = Math.max(0, matching.size() - visibleRows);
+        listScroll = Math.max(0, Math.min(maxScroll, listScroll));
+        rowOffset = listScroll;
+        int count = Math.min(visibleRows, Math.max(0, matching.size() - rowOffset));
+        MaplePlatformState.Snapshot account = MaplePlatformState.current();
+        for (int i = 0; i < count; i++) {
+            MaplePlatformState.Cosmetic item = matching.get(rowOffset + i);
+            int rowHeight = denseLayout() ? 32 : 43;
+            int rowStep = denseLayout() ? 36 : 48;
+            int y = listY + i * rowStep;
+            WardrobeItemButton button = new WardrobeItemButton(listX, y, listW, rowHeight, item, category,
+                busyId != null && busyId.equals(item.id()),
+                (cosmetic) -> setEquipped(cosmetic));
+            button.active = account.signedIn() && !operationPending && item.id() != null && !item.id().isBlank();
+            itemButtons.add(button);
+            addRenderableWidget(button);
+        }
+    }
+
+    private List<MaplePlatformState.Cosmetic> filteredItems() {
+        List<MaplePlatformState.Cosmetic> items = new ArrayList<>();
+        MaplePlatformState.Snapshot account = MaplePlatformState.current();
+        String filter = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (!account.signedIn()) return items;
+        for (MaplePlatformState.Cosmetic item : account.ownedCosmetics()) {
+            if (item == null || !item.matchesCategory(CATEGORIES[category])) continue;
+            String label = item.name() == null || item.name().isBlank() ? item.id() : item.name();
+            if (!filter.isEmpty() && (label == null || !label.toLowerCase(Locale.ROOT).contains(filter))) continue;
+            items.add(item);
+        }
+        items.sort(Comparator.comparing(MaplePlatformState.Cosmetic::equipped).reversed()
+            .thenComparing(item -> item.name() == null ? "" : item.name(), String.CASE_INSENSITIVE_ORDER));
+        return items;
+    }
+
+    private void setEquipped(MaplePlatformState.Cosmetic item) {
+        if (item == null || item.id() == null || item.id().isBlank() || operationPending) return;
+        operationPending = true;
+        busyId = item.id();
+        message = item.equipped() ? "Removing cosmetic…" : "Equipping cosmetic…";
+        rebuildItemWidgets();
+        MapleBridgeClient.setCosmeticEquipped(item.id(), !item.equipped(), result -> {
+            operationPending = false;
+            busyId = null;
+            message = result.message();
+            sessionSignature = "";
+            rebuildItemWidgets();
             rebuildWidgets();
         });
-        button.active = available;
-        return button;
     }
 
-    private int listY, footY, srcY;
-    private OptifineCapes.State shownState = OptifineCapes.State.OFF;
+    private void requestRefresh() {
+        if (!MaplePlatformState.current().signedIn() || refreshing || operationPending) return;
+        refreshing = true;
+        message = "Syncing your collection…";
+        rebuildWidgets();
+        MapleBridgeClient.refreshCosmetics(result -> {
+            refreshing = false;
+            message = result.message();
+            sessionSignature = "";
+            rebuildWidgets();
+        });
+    }
 
-    /** The OptiFine lookup finishes in the background; rebuild the buttons when its answer arrives. */
     @Override public void tick() {
         super.tick();
-        if (OptifineCapes.state() != shownState) { shownState = OptifineCapes.state(); rebuildWidgets(); }
+        String nextSignature = signature(MaplePlatformState.current());
+        String capeState = OptifineCapes.state().name();
+        if (!nextSignature.equals(sessionSignature) || !capeState.equals(shownCapeState)) {
+            sessionSignature = nextSignature;
+            shownCapeState = capeState;
+            rebuildWidgets();
+        }
     }
 
-    /** The cape the preview wears: the one picked if it exists, else the Minecraft cape, else the OptiFine cape, else none. */
+    private static String signature(MaplePlatformState.Snapshot snapshot) {
+        StringBuilder out = new StringBuilder().append(snapshot.signedIn()).append('|');
+        for (MaplePlatformState.Cosmetic item : snapshot.ownedCosmetics()) {
+            if (item != null) out.append(item.id()).append(':').append(item.equipped()).append(';');
+        }
+        return out.toString();
+    }
+
+    private boolean denseLayout() { return width < 440 || height < 300; }
+
+    /** The preview cape remains independent from the account cosmetics inventory. */
     private CapeSource effective() {
-        PlayerSkin sk = skin.get();
-        boolean mc = sk != null && sk.cape() != null;
-        boolean of = OptifineCapes.state() == OptifineCapes.State.FOUND;
-        if (picked == CapeSource.MINECRAFT && mc) return CapeSource.MINECRAFT;
-        if (picked == CapeSource.OPTIFINE && of) return CapeSource.OPTIFINE;
-        return mc ? CapeSource.MINECRAFT : of ? CapeSource.OPTIFINE : null;
+        PlayerSkin currentSkin = skin.get();
+        boolean mcCape = currentSkin != null && currentSkin.cape() != null;
+        boolean ofCape = OptifineCapes.state() == OptifineCapes.State.FOUND;
+        if (picked == CapeSource.MINECRAFT && mcCape) return CapeSource.MINECRAFT;
+        if (picked == CapeSource.OPTIFINE && ofCape) return CapeSource.OPTIFINE;
+        return mcCape ? CapeSource.MINECRAFT : ofCape ? CapeSource.OPTIFINE : null;
     }
-
-    private int noteX, noteY, noteW;
-
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MaplePanel.floating(g, px, py, pw, ph, 12, t);
-        int pad = compact() ? 8 : 12;
-        int leftW = Math.max(120, Math.min(220, pw * 2 / 5));
-        var mapleState = dev.mapleclient.core.identity.MaplePlatformState.current();
-        boolean verifiedLeaf = mapleState.signedIn() && mapleState.verifiedPlayer();
-        var rank = dev.mapleclient.core.identity.MaplePlatformState.rankForLocal();
-        var equippedBadge = mapleState.signedIn() ? mapleState.equippedBadge() : null;
-        boolean showBadge = equippedBadge != null && !equippedBadge.isRankOnly() && equippedBadge.label() != null && !equippedBadge.label().isEmpty();
-        int accentInk = t.light ? t.accent : t.accentLight;
-        String playerLabel = minecraft != null && minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
-        int titleX = px + pad;
-        MapleUi.headingText(g, font, "YOU", titleX, py + pad, accentInk);
-        int idX = titleX + MapleUi.headingWidth(font, "YOU") + 8;
-        if (verifiedLeaf) {
-            dev.mapleclient.client.asset.MapleAssetTextures.drawRankLeaf(g, rank, idX, py + pad - 2, 12);
-        }
-        int nameX = idX + (verifiedLeaf ? 15 : 0);
-        int maxNameW = Math.max(24, leftW - (nameX - px) - pad - (showBadge ? 44 : 0));
-        String fittedPlayer = MapleUi.fitSmall(font, playerLabel, maxNameW);
-        MapleUi.smallText(g, font, fittedPlayer, nameX, py + pad, t.text, false);
-        if (showBadge) {
-            int bx = nameX + MapleUi.smallWidth(font, fittedPlayer) + 4;
-            MapleBadgePill.drawTag(g, font, equippedBadge.label(), equippedBadge.color().argb(), bx, py + pad - 1, 11, Math.max(0, px + leftW - pad - bx));
-        }
-        int rx = px + leftW + pad, rw = pw - leftW - pad * 2;
-        MapleUi.headingText(g, font, "COSMETICS", rx, py + pad, accentInk);
-        MaplePanel.divider(g, rx, py + pad + 14, rw, t);
-        MaplePanel.verticalDivider(g, px + leftW, py + pad, ph - pad * 2, t);
+        MaplePanel.floating(g, px, py, pw, ph, 14, t);
+        int pad = compact() ? 7 : 12;
+        MaplePlatformState.Snapshot account = MaplePlatformState.current();
+        MaplePanel.verticalDivider(g, px + leftW + pad, py + pad, ph - pad * 2, t);
 
-        // the scene behind the character
-        Scene sc = scene;
-        g.fillGradient(sceneX, sceneY, sceneX + sceneW, sceneY + sceneH, sc.top, sc.bottom);
-        Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 6, 0.5f, t.elevatedBorder);
-
+        MapleUi.headingText(g, font, "YOUR LOOK", leftX, py + pad, t.text);
+        if (!denseLayout()) MapleUi.smallText(g, font, "Drag to rotate · your Minecraft skin is unchanged", leftX, py + pad + 13, t.muted, false);
+        Scene currentScene = scene;
+        g.fillGradient(sceneX, sceneY, sceneX + sceneW, sceneY + sceneH, currentScene.top, currentScene.bottom);
+        Gfx.fillRound(g, sceneX + 8, sceneY + 8, Math.max(28, sceneW - 16), Math.max(28, sceneH - 16), 12, Gfx.withAlpha(t.accentLight, 0x0C));
+        int markSize = Math.min(118, Math.max(48, sceneH / 2));
+        MapleAssetTextures.drawMark(g, sceneX + (sceneW - markSize) / 2, sceneY + (sceneH - markSize) / 2,
+            markSize, markSize, Gfx.withAlpha(t.accentLight, 0x16));
+        Gfx.strokeRound(g, sceneX, sceneY, sceneW, sceneH, 10, 0.7f, t.elevatedBorder);
         drawCapeThumb(g, t);
 
-        if (category == 0) {
-            MapleUi.smallText(g, font, "From your accounts", rx, srcY, t.muted, false);
+        MapleUi.headingText(g, font, "COLLECTION", rightX, py + pad, t.text);
+        List<MaplePlatformState.Cosmetic> all = account.ownedCosmetics();
+        long equipped = all.stream().filter(MaplePlatformState.Cosmetic::equipped).count();
+        String summary = account.signedIn() ? all.size() + " owned · " + equipped + " equipped" : "Maple account not connected";
+        if (!denseLayout()) {
+            MapleUi.rightSmall(g, font, MapleUi.fitSmall(font, summary, Math.max(20, rightW - 86)), rightX + rightW, py + pad + 3, t.muted);
+            MapleUi.smallText(g, font, "Account collection", rightX, py + pad + 13, t.muted, false);
         }
-        // Maple's own cosmetics: empty until the platform is linked, or exactly what a real source reports as equipped
-        String cat = CATEGORIES[category];
-        java.util.List<dev.mapleclient.core.identity.MaplePlatformState.Cosmetic> equippedItems = new java.util.ArrayList<>();
-        if (mapleState.signedIn()) {
-            for (var item : mapleState.cosmetics()) {
-                if (item != null && item.matchesCategory(cat)) {
-                    equippedItems.add(item);
-                }
-            }
+        MaplePanel.divider(g, rightX, py + pad + (denseLayout() ? 14 : 26), rightW, t);
+
+        int currentSearchY = searchY;
+        int currentSearchW = searchW;
+        if (!denseLayout()) {
+            Gfx.fillRound(g, rightX, currentSearchY, currentSearchW, 22, 6, t.field);
+            Gfx.strokeRound(g, rightX, currentSearchY, currentSearchW, 22, 6, 0.5f, t.elevatedBorder);
+            MapleAssetTextures.drawIcon(g, rightX + 7, currentSearchY + 5, 12, Icons.SEARCH, t.muted);
+            Gfx.fillRound(g, rightX + rightW - 24, currentSearchY, 22, 22, 6, t.field);
+            Gfx.strokeRound(g, rightX + rightW - 24, currentSearchY, 22, 22, 6, 0.5f, t.elevatedBorder);
         }
-        int areaH = Math.max(0, footY - listY - 6);
-        if (areaH >= 36) {
-            MapleUi.smallText(g, font, "Maple " + cat.toLowerCase(java.util.Locale.ROOT), rx, listY, t.muted, false);
-            int ay = listY + 13, ah = areaH - 13;
-            if (ah >= 24) {
-                MaplePanel.card(g, rx, ay, noteW, ah, 8, t.subtleSurface, t.border, 0);
-                if (!equippedItems.isEmpty()) {
-                    int ey = ay + 6;
-                    int rowH = 22;
-                    for (var item : equippedItems) {
-                        if (ey + rowH > ay + ah - 4) break;
-                        String statusLabel = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticStatusLabel(item, mapleState.approvedCdnHosts());
-                        boolean ready3d = dev.mapleclient.client.cosmetics.MapleCosmeticManager.isCosmeticReady(item);
-                        MaplePanel.card(
-                            g,
-                            rx + 6,
-                            ey,
-                            noteW - 12,
-                            rowH - 2,
-                            6,
-                            t.cardSurface,
-                            ready3d ? Gfx.withAlpha(t.accent, 0x80) : t.border,
-                            0
-                        );
-                        int chipW = MapleUi.smallWidth(font, statusLabel) + 12;
-                        int chipX = rx + noteW - 10 - chipW;
-                        int nameMaxW = Math.max(40, chipX - (rx + 16) - 6);
-                        String title = MapleUi.fitBody(font, item.name() != null ? item.name() : item.id(), nameMaxW);
-                        MapleUi.text(g, font, title, rx + 14, ey + 5, t.text, false);
-                        MapleBadgePill.drawTag(g, font, statusLabel, ready3d ? accentInk : t.muted, chipX, ey + 3, 14, chipW);
-                        ey += rowH;
-                    }
-                } else {
-                    int cy = ay + ah / 2 - 14;
-                    String emptyTitle = mapleState.signedIn() ? "No " + cat.toLowerCase(java.util.Locale.ROOT) + " equipped" : "Nothing here yet";
-                    String emptyHint = mapleState.signedIn()
-                        ? "Equip Maple " + cat.toLowerCase(java.util.Locale.ROOT) + " in the launcher or on mapleclient.net to sync them here."
-                        : "Sign in with Microsoft in Maple Launcher to sync your Maple " + cat.toLowerCase(java.util.Locale.ROOT) + ". Nothing is shown as owned until then.";
-                    MapleUi.centered(g, font, emptyTitle, rx + noteW / 2, cy, t.text);
-                    int ly = cy + 14;
-                    for (String line : MapleUi.wrapSmall(font, emptyHint, noteW - 40, 3)) {
-                        if (ly + 10 > ay + ah) break;
-                        MapleUi.centeredSmall(g, font, line, rx + noteW / 2, ly, t.muted);
-                        ly += 11;
-                    }
-                }
-            }
+
+        if (!denseLayout() && account.signedIn() && !all.isEmpty()) {
+            String count = filteredItems().size() + " " + CATEGORIES[category].toLowerCase(Locale.ROOT);
+            MapleUi.smallText(g, font, count, listX, listY - 13, t.muted, false);
         }
-        // the OptiFine lookup says what it does
-        if (footY >= listY) {
-            int ty = footY;
-            for (String line : MapleUi.wrapSmall(font, "Asks optifine.net for a cape by your username. Used only for this preview; it does not change how anyone is drawn in game.", noteW, 2)) {
-                MapleUi.smallText(g, font, line, rx, ty, t.muted, false);
-                ty += 11;
-            }
+
+        List<MaplePlatformState.Cosmetic> matching = filteredItems();
+        if (matching.isEmpty()) {
+            drawEmptyCollection(g, t, account, listY, listH);
+        } else if (matching.size() > visibleRows && listH > 20) {
+            float shown = visibleRows / (float) matching.size();
+            float offset = listScroll / (float) Math.max(1, matching.size() - visibleRows);
+            MapleUi.scrollbar(g, rightX + rightW - 3, listY, listH, offset, shown, t);
         }
+        if (!denseLayout() && footerY >= listY) {
+            MaplePanel.divider(g, rightX, footerY - 4, rightW, t);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, message, rightW), rightX, footerY + 3, t.muted, false);
+        }
+        if (!denseLayout()) drawCapePreviewNote(g, t, pad);
     }
 
-    /** A flat look at the chosen cape (its back panel) in the corner of the scene: the game's skin widget draws the body but not capes. */
+    private void drawEmptyCollection(GuiGraphics g, MapleTheme t, MaplePlatformState.Snapshot account, int y, int h) {
+        if (h <= 18) {
+            if (account.signedIn()) MapleUi.centeredSmall(g, font, "No items in this category", listX + listW / 2, y + 2, t.muted);
+            else MapleUi.centeredSmall(g, font, "Sign into Maple Launcher", listX + listW / 2, y + 2, t.muted);
+            return;
+        }
+        if (h <= 30) return;
+        int cx = listX + listW / 2;
+        int centerY = y + h / 2;
+        if (!account.signedIn()) {
+            MapleAssetTextures.drawMark(g, cx - 14, centerY - 34, 28, 28, Gfx.withAlpha(t.accentLight, 0xB0));
+            MapleUi.centered(g, font, "Connect your Maple account", cx, centerY + 2, t.text);
+            MapleUi.centeredSmall(g, font, "Sign into Maple Launcher to load cosmetics you own.", cx, centerY + 18, t.muted);
+            return;
+        }
+        String title = query == null || query.isBlank() ? "Nothing in this category yet" : "No matching cosmetics";
+        MapleAssetTextures.drawWardrobeIcon(g, category, cx - 14, centerY - 28, 28, Gfx.withAlpha(t.accentLight, 0xB0));
+        MapleUi.centered(g, font, title, cx, centerY + 7, t.text);
+        String detail = query == null || query.isBlank()
+            ? "Refresh your collection after unlocking a Maple cosmetic."
+            : "Try a different name or category.";
+        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, detail, listW - 18), cx, centerY + 23, t.muted);
+    }
+
+    private void drawCapePreviewNote(GuiGraphics g, MapleTheme t, int pad) {
+        int y = py + ph - pad - 1;
+        String note = switch (OptifineCapes.state()) {
+            case LOADING -> "Looking up your OptiFine cape…";
+            case FOUND -> "Account capes are shown only in this preview.";
+            case NONE -> "Minecraft and OptiFine capes affect this preview only.";
+            case OFF -> "Minecraft cape selection is preview only.";
+        };
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, note, leftW - 4), leftX, y, t.muted, false);
+    }
+
+    /** Draws the chosen cape sheet over the preview scene while keeping Minecraft's real skin renderer untouched. */
     private void drawCapeThumb(GuiGraphics g, MapleTheme t) {
         CapeSource source = effective();
         if (source == null) return;
-        PlayerSkin s = skin.get();
-        Identifier capeTex; int tw, th;
+        PlayerSkin currentSkin = skin.get();
+        Identifier capeTexture;
+        int textureW, textureH;
         if (source == CapeSource.MINECRAFT) {
-            if (s == null || s.cape() == null) return;
-            capeTex = s.cape().texturePath(); tw = 64; th = 32;
-        } else { capeTex = OptifineCapes.texture(); tw = OptifineCapes.width(); th = OptifineCapes.height(); }
-        // the cape's back panel is the 10x16 rectangle one pixel in from the top left of a 64x32 sheet (OptiFine's 46x22 sheets use the same corner); high-resolution sheets scale it
-        int f = tw % 46 == 0 && th % 22 == 0 && tw != 64 ? tw / 46 : Math.max(1, tw / 64);
-        int u = Math.max(1, Math.min(3, (sceneH - 30) / 40));
-        int x = sceneX + sceneW - 10 * u - 6, y = sceneY + 6;
-        Gfx.fillRound(g, x - 3, y - 3, 10 * u + 6, 16 * u + 16, 4, 0x66000000);
-        Gfx.region(g, capeTex, x, y, 10 * u, 16 * u, f, f, 10 * f, 16 * f, tw, th, 0xFFFFFFFF);
-        MapleUi.centeredSmall(g, font, "Cape", x + 5 * u, y + 16 * u + 3, t.muted);
+            if (currentSkin == null || currentSkin.cape() == null) return;
+            capeTexture = currentSkin.cape().texturePath();
+            textureW = 64;
+            textureH = 32;
+        } else {
+            capeTexture = OptifineCapes.texture();
+            textureW = OptifineCapes.width();
+            textureH = OptifineCapes.height();
+        }
+        int frame = textureW % 46 == 0 && textureH % 22 == 0 && textureW != 64 ? textureW / 46 : Math.max(1, textureW / 64);
+        int scale = Math.max(1, Math.min(3, (sceneH - 30) / 40));
+        int x = sceneX + sceneW - 10 * scale - 9;
+        int y = sceneY + 9;
+        Gfx.fillRound(g, x - 4, y - 4, 10 * scale + 8, 16 * scale + 18, 6, 0xA3000000);
+        Gfx.region(g, capeTexture, x, y, 10 * scale, 16 * scale, frame, frame, 10 * frame, 16 * frame,
+            textureW, textureH, 0xFFFFFFFF);
+        MapleUi.centeredSmall(g, font, "Cape", x + 5 * scale, y + 16 * scale + 4, 0xFFE5E8EE);
+    }
+
+    @Override protected boolean onMouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (x >= listX && x <= listX + listW && y >= listY && y <= listBottom) {
+            int count = filteredItems().size();
+            int maxScroll = Math.max(0, count - visibleRows);
+            listScroll = Math.max(0, Math.min(maxScroll, listScroll + (vertical < 0 ? 1 : -1)));
+            rebuildItemWidgets();
+            return true;
+        }
+        return super.onMouseScrolled(x, y, horizontal, vertical);
+    }
+
+    private static final class WardrobeItemButton extends AbstractWidget {
+        private final MaplePlatformState.Cosmetic cosmetic;
+        private final int category;
+        private final boolean pending;
+        private final java.util.function.Consumer<MaplePlatformState.Cosmetic> action;
+
+        WardrobeItemButton(int x, int y, int width, int height, MaplePlatformState.Cosmetic cosmetic, int category,
+                           boolean pending, java.util.function.Consumer<MaplePlatformState.Cosmetic> action) {
+            super(x, y, width, height, Component.literal(cosmetic.name() == null ? "Maple cosmetic" : cosmetic.name()));
+            this.cosmetic = cosmetic;
+            this.category = category;
+            this.pending = pending;
+            this.action = action;
+        }
+
+        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float delta) {
+            MapleTheme t = MapleTheme.current(MapleConfig.get(Minecraft.getInstance().gameDirectory.toPath()));
+            boolean hover = isHoveredOrFocused() && active;
+            int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+            int fill = hover ? t.cardHoverFill : t.cardSurface;
+            int border = cosmetic.equipped() ? Gfx.withAlpha(t.accent, 0xA0) : t.elevatedBorder;
+            Gfx.fillRound(g, x, y, w, h, 8, fill);
+            Gfx.strokeRound(g, x, y, w, h, 8, cosmetic.equipped() ? 1f : 0.5f, border);
+            int iconSize = 27;
+            Gfx.fillRound(g, x + 8, y + 8, iconSize, iconSize, 7, t.subtleSurface);
+            MapleAssetTextures.drawWardrobeIcon(g, category, x + 13, y + 13, 17, cosmetic.equipped() ? t.accentLight : t.muted);
+
+            Font font = Minecraft.getInstance().font;
+            int actionW = Math.min(72, Math.max(54, w / 6));
+            boolean validId = cosmetic.id() != null && !cosmetic.id().isBlank();
+            String actionText = !validId ? "Unavailable" : pending ? "Saving" : cosmetic.equipped() ? "Unequip" : "Equip";
+            int actionX = x + w - actionW - 8;
+            int textX = x + 44;
+            int textW = Math.max(24, actionX - textX - 8);
+            String title = MapleUi.fitBody(font, cosmetic.name() == null || cosmetic.name().isBlank() ? cosmetic.id() : cosmetic.name(), textW);
+            MapleUi.text(g, font, title, textX, y + 8, t.text, false);
+            String preview = cosmetic.equipped()
+                ? (MapleCosmeticManager.isCosmeticReady(cosmetic) ? "Preview ready"
+                    : cosmetic.hasVerified3dModel(MaplePlatformState.current().approvedCdnHosts()) ? "Preview loading" : "Preview unavailable")
+                : (cosmetic.hasVerified3dModel(MaplePlatformState.current().approvedCdnHosts()) ? "Preview on equip" : "Preview unavailable");
+            String detail = CATEGORIES[category].substring(0, CATEGORIES[category].length() - 1)
+                + " · " + (cosmetic.equipped() ? "Equipped" : "Owned") + " · " + preview;
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, detail, textW), textX, y + 23, t.muted, false);
+
+            int chipColor = !validId ? t.subtleSurface : cosmetic.equipped() ? Gfx.withAlpha(t.accent, 0x32) : t.subtleSurface;
+            Gfx.fillRound(g, actionX, y + 10, actionW, 23, 6, chipColor);
+            if (cosmetic.equipped()) Gfx.strokeRound(g, actionX, y + 10, actionW, 23, 6, 0.5f, Gfx.withAlpha(t.accent, 0x90));
+            MapleUi.centeredSmall(g, font, actionText, actionX + actionW / 2, y + 17, !validId ? t.muted : cosmetic.equipped() ? t.accentLight : t.text);
+        }
+
+        @Override public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+            if (active && action != null) action.accept(cosmetic);
+        }
+
+        @Override protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
     }
 }
