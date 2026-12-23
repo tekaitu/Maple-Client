@@ -105,6 +105,7 @@ public final class WardrobeScreen extends MapleScreen {
 
     private EditBox searchBox;
     private boolean wideLayout;
+    private boolean themesOpen;
     private MenuLayout.Rect leftCard, centerCard, rightCard;
     private MenuLayout.Rect sceneRect, pedestalRect, resetBtnRect;
     private MenuLayout.Rect searchRect, gridRect, unequipBtnRect, equipBtnRect, optiToggleRect;
@@ -117,6 +118,7 @@ public final class WardrobeScreen extends MapleScreen {
     private final List<CosmeticCardItem> cards = new ArrayList<>();
 
     private String selectedKey = "none";
+    private final dev.mapleclient.client.ui.WalksyScrollGlide gridGlide = new dev.mapleclient.client.ui.WalksyScrollGlide();
     private float gridScroll = 0f;
     private float gridScrollTarget = 0f;
     private int gridContentH = 0;
@@ -152,14 +154,15 @@ public final class WardrobeScreen extends MapleScreen {
         catPillRects.clear();
         themeCardRects.clear();
         swatchRects.clear();
+        customColorRect = null;
 
         if (wideLayout) {
             int leftW = Math.max(122, Math.min(182, Math.round(pw * 0.255f)));
             int rightW = Math.max(138, Math.min(194, Math.round(pw * 0.275f)));
-            int centerW = Math.max(160, pw - leftW - rightW - gap * 2);
+            int centerW = Math.max(160, pw - leftW - gap - (themesOpen ? rightW + gap : 0));
             leftCard = new MenuLayout.Rect(px, py, leftW, ph);
             centerCard = new MenuLayout.Rect(leftCard.right() + gap, py, centerW, ph);
-            rightCard = new MenuLayout.Rect(centerCard.right() + gap, py, rightW, ph);
+            rightCard = themesOpen ? new MenuLayout.Rect(centerCard.right() + gap, py, rightW, ph) : null;
         } else {
             int leftW = Math.max(96, Math.min(138, pw / 3));
             leftCard = new MenuLayout.Rect(px, py, leftW, ph);
@@ -200,10 +203,19 @@ public final class WardrobeScreen extends MapleScreen {
         int cw = centerCard.w() - 22;
         int cy = centerCard.y() + 10;
 
-        boolean inlineSearch = cw >= 215;
+        boolean inlineSearch = cw >= 290;
         int searchW = inlineSearch ? Math.min(138, Math.max(84, cw * 42 / 100)) : cw;
         int searchY = inlineSearch ? cy + 2 : cy + 24;
-        searchRect = new MenuLayout.Rect(inlineSearch ? (cx + cw - searchW) : cx, searchY, searchW, 18);
+        int themeButtonW = wideLayout ? 52 : 0;
+        int searchX = inlineSearch ? cx + cw - searchW - (wideLayout ? themeButtonW + 4 : 0) : cx;
+        searchRect = new MenuLayout.Rect(searchX, searchY, searchW, 18);
+        if (wideLayout) {
+            addRenderableWidget(MapleButton.of(cx + cw - themeButtonW, cy, themeButtonW, 18,
+                Component.literal(themesOpen ? "Close" : "Themes"), b -> {
+                    themesOpen = !themesOpen;
+                    rebuildWidgets();
+                }).mapleTooltip(themesOpen ? "Close theme controls" : "Open theme controls"));
+        }
         searchBox = MapleTextField.create(
             font,
             searchRect.x() + 18,
@@ -505,7 +517,7 @@ public final class WardrobeScreen extends MapleScreen {
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         float dt = clock.tick();
         gridScrollTarget = Math.max(0f, Math.min(maxGridScroll(), gridScrollTarget));
-        gridScroll = Anim.approach(gridScroll, gridScrollTarget, dt, 18f);
+        gridScroll = gridGlide.step(gridScroll, gridScrollTarget, 18f, dt);
 
         int accentInk = t.light ? t.accent : t.accentLight;
 
@@ -571,7 +583,8 @@ public final class WardrobeScreen extends MapleScreen {
 
         // Title & Subtitle
         MapleUi.headingText(g, font, "Wardrobe", cx, cy, t.text);
-        int subMaxW = Math.max(60, (searchRect.x() > cx + 40 ? searchRect.x() - cx - 8 : centerCard.w() - 22));
+        int subMaxW = Math.max(60, (searchRect.x() > cx + 40 ? searchRect.x() - cx - 8
+            : centerCard.w() - 22 - (wideLayout ? 56 : 0)));
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customize your look with cosmetics!", subMaxW), cx, cy + 12, t.muted, false);
 
         // Search Box Chrome

@@ -45,12 +45,12 @@ public final class MapleButton extends Button {
         Minecraft mc = Minecraft.getInstance();
         MapleTheme t = MapleTheme.current(MapleConfig.get(mc.gameDirectory.toPath()));
         float dt = clock.tick();
-        hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
-        press = Anim.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, dt, 30f);
+        hover = WalksyMotion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, 18f, dt, false);
+        press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, false);
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(6f, h / 2f);
-        selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
+        selectedBlend = WalksyMotion.approach(selectedBlend, selected ? 1f : 0f, 16f, dt, false);
         boolean primary = style == Style.PRIMARY;
         int pressTint = t.light ? 0x24000000 : 0x3DFFFFFF;
         int fill = Gfx.mix(Gfx.mix(t.cardSurface, t.cardHoverFill, hover), pressTint, press);
@@ -68,6 +68,10 @@ public final class MapleButton extends Button {
         if (t.glass && active && style != Style.TAB) {
             MapleUi.glassSheen(g, x, y, w, h, radius, primary ? 0x28 : 0x10 + Math.round(hover * 8));
             Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, primary ? Gfx.withAlpha(0xFFFFFFFF, 0x50) : t.border);
+        }
+        if (active && isFocused()) {
+            Gfx.strokeRound(g, x + 1, y + 1, w - 2, h - 2, Math.max(1f, radius - 1), 0.5f,
+                t.light ? t.accentDark : t.accentLight);
         }
         if (style == Style.TAB && selectedBlend > 0.01f) {
             Gfx.fillRound(g, x + 7, y + h - 2.5f, w - 14, 2f, 1f, Gfx.scaleAlpha(t.accent, selectedBlend));

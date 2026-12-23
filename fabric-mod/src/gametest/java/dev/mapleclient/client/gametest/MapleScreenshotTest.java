@@ -29,6 +29,20 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if ("1".equals(System.getenv("MAPLE_TITLE_CAPTURE"))) {
+            context.waitTicks(40);
+            for (int[] combo : SCALES) {
+                context.getInput().resizeWindow(combo[0], combo[1]);
+                context.runOnClient(mc -> {
+                    mc.options.guiScale().set(combo[2]);
+                    mc.resizeDisplay();
+                });
+                context.setScreen(MapleTitleScreen::new);
+                context.waitTicks(10);
+                context.takeScreenshot("panorama-title-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+            }
+            return;
+        }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
         screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
@@ -89,6 +103,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             cfg.put("enabled.armor_status", "true");
         });
         context.waitTicks(5);
+        verifyTitleNavigation(context);
         // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
         context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
         context.waitTicks(4);
@@ -519,6 +534,48 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         moveGui(context, gui);
         context.getInput().pressMouse(button);
         context.waitTick();
+    }
+
+    private static void verifyTitleNavigation(ClientGameTestContext context) {
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(4);
+        context.getInput().pressKey(Keys.TAB);
+        context.waitTick();
+        context.runOnClient(mc -> check("title supports keyboard focus", mc.screen.getFocused() != null));
+        for (String label : new String[] {"Cosmetics", "Multiplayer"}) {
+            int[] centre = new int[2];
+            context.runOnClient(mc -> {
+                var button = mc.screen.children().stream()
+                    .filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w
+                        && w.getMessage().getString().equals(label))
+                    .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElseThrow();
+                centre[0] = button.getX() + button.getWidth() / 2;
+                centre[1] = button.getY() + button.getHeight() / 2;
+            });
+            clickGui(context, centre, 0);
+            context.waitTicks(3);
+            context.runOnClient(mc -> check("title opens " + label,
+                label.equals("Cosmetics") ? mc.screen instanceof WardrobeScreen
+                    : mc.screen instanceof MapleJoinMultiplayerScreen));
+            if (label.equals("Cosmetics")) {
+                for (String themeAction : new String[] {"Themes", "Close"}) {
+                    int[] point = new int[2];
+                    context.runOnClient(mc -> {
+                        var button = mc.screen.children().stream()
+                            .filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w
+                                && w.getMessage().getString().equals(themeAction))
+                            .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElseThrow();
+                        point[0] = button.getX() + button.getWidth() / 2;
+                        point[1] = button.getY() + button.getHeight() / 2;
+                    });
+                    clickGui(context, point, 0);
+                    context.waitTicks(2);
+                }
+            }
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.waitTicks(3);
+            context.runOnClient(mc -> check("return to title after " + label, mc.screen instanceof MapleTitleScreen));
+        }
     }
 
     private static void moveGui(ClientGameTestContext context, int[] gui) {

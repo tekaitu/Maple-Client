@@ -53,8 +53,8 @@ public final class MenuButton extends Button {
         Minecraft mc = Minecraft.getInstance();
         MapleTheme t = Look.CURRENT;
         float dt = clock.tick();
-        hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
-        press = Anim.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, dt, 30f);
+        hover = WalksyMotion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, 18f, dt, false);
+        press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, false);
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(h * 0.24f, 6.5f);

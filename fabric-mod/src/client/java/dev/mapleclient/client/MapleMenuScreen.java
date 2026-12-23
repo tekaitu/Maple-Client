@@ -86,6 +86,7 @@ public final class MapleMenuScreen extends MapleScreen {
     private Supplier<PlayerSkin> skinLookup;
     private String playerName = "Player";
     private int contentH;
+    private final dev.mapleclient.client.ui.WalksyScrollGlide listGlide = new dev.mapleclient.client.ui.WalksyScrollGlide();
     private float scroll, scrollTarget;
     private final Anim.Clock clock = new Anim.Clock();
     private List<MapleMod> mods = List.of();
@@ -505,7 +506,7 @@ public final class MapleMenuScreen extends MapleScreen {
         rebuild();
         syncWidgets();
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
-        scroll = Anim.approach(scroll, scrollTarget, dt, 16f);
+        scroll = listGlide.step(scroll, scrollTarget, 16f, dt);
 
         if (chrome != null) chrome.drawHeader(g, t);
 

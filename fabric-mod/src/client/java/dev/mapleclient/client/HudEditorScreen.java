@@ -6,6 +6,7 @@ import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.render.McInput;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
+import dev.mapleclient.client.ui.HudOverlayPlacement;
 import dev.mapleclient.client.ui.MapleButton;
 import dev.mapleclient.client.ui.MapleIconButton;
 import dev.mapleclient.client.ui.MapleModal;
@@ -45,7 +46,7 @@ import java.util.Locale;
  *   <li>Live world (optionally softly blurred) behind the widgets; vanilla HUD temporarily hidden.</li>
  *   <li>Compact centered floating hub: Maple mark + {@code MAPLE SETTINGS} button + quick square action tiles
  *       ({@code Widgets}, {@code Social}, {@code Cosmetics}, {@code Done}).</li>
- *   <li>Hovered or selected HUD widgets show crisp corner quick-actions: bottom-left Customize gear and bottom-right Remove badge.</li>
+ *   <li>Selected HUD widgets show a nearby action toolbar that avoids other widgets where possible.</li>
  *   <li>Left-drag snaps with alignment guides; arrow keys nudge; right-click opens context actions; Widgets drawer restores removed widgets.</li>
  * </ul>
  */
@@ -281,27 +282,24 @@ public final class HudEditorScreen extends MapleScreen {
         if (pop == Pop.LIST) drawList(g, mx, my, t);
     }
 
-    /** Corner micro badge rectangles: [0..3] = gear (x,y,w,h), [4..7] = remove (x,y,w,h). */
-    private static int gearBadgeX(int ex) { return ex - 2; }
-    private static int gearBadgeY(int ey, int eh) { return ey + eh - 7; }
-    private static int removeBadgeX(int ex, int ew) { return ex + ew - 7; }
-    private static int removeBadgeY(int ey, int eh) { return ey + eh - 7; }
-    private static boolean inCornerBadge(double mx, double my, int bx, int by) {
-        return mx >= bx - 1 && mx < bx + 10 && my >= by - 1 && my < by + 10;
-    }
-
-    private static int[] microToolbarBounds(HudElement e, int ex, int ey, int ew, int eh, int screenW, int screenH) {
+    private int[] microToolbarBounds(HudElement e, int ex, int ey, int ew, int eh) {
         int count = hasOptions(e) ? 4 : 3;
         int btn = 13, gap = 3, pad = 4;
         int tbW = pad * 2 + count * btn + (count - 1) * gap;
         int tbH = 19;
-        int tbX = clamp(ex + (ew - tbW) / 2, 4, screenW - tbW - 4);
-        int tbY = (ey + eh + 6 + tbH <= screenH - 4) ? (ey + eh + 6) : Math.max(4, ey - tbH - 6);
-        return new int[] { tbX, tbY, tbW, tbH, btn, gap, pad };
+        var cfg = config();
+        var obstacles = new ArrayList<HudOverlayPlacement.Rect>();
+        for (HudElement other : HudElementRegistry.all()) {
+            if (other == e || other.removed(cfg)) continue;
+            obstacles.add(new HudOverlayPlacement.Rect(other.x(cfg, width), other.y(cfg, height), other.width(), other.height()));
+        }
+        var bounds = HudOverlayPlacement.beside(new HudOverlayPlacement.Rect(ex, ey, ew, eh),
+            tbW, tbH, width, height, obstacles);
+        return new int[] { bounds.x(), bounds.y(), tbW, tbH, btn, gap, pad };
     }
 
-    private static int toolbarButtonAt(HudElement e, int ex, int ey, int ew, int eh, int screenW, int screenH, double mx, double my) {
-        int[] tb = microToolbarBounds(e, ex, ey, ew, eh, screenW, screenH);
+    private int toolbarButtonAt(HudElement e, int ex, int ey, int ew, int eh, double mx, double my) {
+        int[] tb = microToolbarBounds(e, ex, ey, ew, eh);
         int tbX = tb[0], tbY = tb[1], tbW = tb[2], tbH = tb[3], btn = tb[4], gap = tb[5], pad = tb[6];
         if (mx < tbX || mx >= tbX + tbW || my < tbY || my >= tbY + tbH) return -1;
         int count = hasOptions(e) ? 4 : 3;
@@ -345,20 +343,6 @@ public final class HudEditorScreen extends MapleScreen {
                 Gfx.fillRound(g, x, y, w, h, 4, 0x52000000);
             }
 
-            if (sel || hov) {
-                if (hasOptions(e)) {
-                    int gx = gearBadgeX(x), gy = gearBadgeY(y, h);
-                    boolean overGear = inCornerBadge(mx, my, gx, gy);
-                    Gfx.fillRound(g, gx, gy, 9, 9, 4.5f, overGear ? accentInk : t.popup);
-                    Gfx.strokeRound(g, gx, gy, 9, 9, 4.5f, 0.5f, overGear ? 0xFFFFFFFF : t.elevatedBorder);
-                    Glyphs.draw(g, Icons.SETTINGS, gx + 1, gy + 1, 7, overGear ? t.onAccent : 0xFF38BDF8);
-                }
-                int rx = removeBadgeX(x, w), ry = removeBadgeY(y, h);
-                boolean overRem = inCornerBadge(mx, my, rx, ry);
-                Gfx.fillRound(g, rx, ry, 9, 9, 4.5f, overRem ? t.danger : Gfx.withAlpha(t.danger, 0xE6));
-                Gfx.fillRound(g, rx + 2.5f, ry + 4f, 4, 1.2f, 0.5f, 0xFFFFFFFF);
-            }
-
             if (sel) {
                 String badge = w + "x" + h + " · " + x + ", " + y + (locked ? " · Locked" : "");
                 int cw = MapleUi.smallWidth(font, badge) + 10;
@@ -367,11 +351,12 @@ public final class HudEditorScreen extends MapleScreen {
                 Gfx.fillRound(g, cx, cy, cw, 12, 4, t.popup);
                 Gfx.strokeRound(g, cx, cy, cw, 12, 4, 0.5f, Gfx.withAlpha(locked ? t.warning : t.accent, 0x95));
                 MapleUi.smallText(g, font, badge, cx + 5, cy + 2, locked ? t.warning : accentInk, false);
-
-                if (pop == Pop.NONE && !drag.active() && !confirmResetModal.isOpen()) {
-                    drawMicroToolbar(g, e, x, y, w, h, mx, my, e.enabled(cfg), locked, t);
-                }
             }
+        }
+        HudElement active = selectedElement();
+        if (active != null && !active.removed(cfg) && pop == Pop.NONE && !drag.active() && !confirmResetModal.isOpen()) {
+            drawMicroToolbar(g, active, active.x(cfg, width), active.y(cfg, height), active.width(), active.height(),
+                mx, my, active.enabled(cfg), HudLayout.isLocked(active, cfg), t);
         }
         if (drag.active()) {
             int midX = width / 2, midY = height / 2;
@@ -411,7 +396,7 @@ public final class HudEditorScreen extends MapleScreen {
 
     private void drawMicroToolbar(GuiGraphics g, HudElement e, int ex, int ey, int ew, int eh, int mx, int my,
                                   boolean enabled, boolean locked, MapleTheme t) {
-        int[] tb = microToolbarBounds(e, ex, ey, ew, eh, width, height);
+        int[] tb = microToolbarBounds(e, ex, ey, ew, eh);
         int tbX = tb[0], tbY = tb[1], tbW = tb[2], tbH = tb[3], btn = tb[4], gap = tb[5], pad = tb[6];
         MaplePanel.popup(g, tbX, tbY, tbW, tbH, 6, t);
 
@@ -579,7 +564,7 @@ public final class HudEditorScreen extends MapleScreen {
             var cfg = config();
             if (!sel.removed(cfg)) {
                 int ex = sel.x(cfg, width), ey = sel.y(cfg, height), ew = sel.width(), eh = sel.height();
-                int tbIdx = toolbarButtonAt(sel, ex, ey, ew, eh, width, height, mx, my);
+                int tbIdx = toolbarButtonAt(sel, ex, ey, ew, eh, mx, my);
                 if (tbIdx >= 0) {
                     int slot = hasOptions(sel) ? tbIdx : (tbIdx + 1);
                     switch (slot) {
@@ -598,28 +583,6 @@ public final class HudEditorScreen extends MapleScreen {
 
         if (button == 0 && super.onMouseClicked(event, doubleClick)) return true;
         var cfg = config();
-
-        // Check corner quick badges on selected/hovered widget first, keeping widget center completely safe for drag/menu
-        if (button == 0) {
-            for (HudElement e : HudElementRegistry.all()) {
-                if (e.removed(cfg)) continue;
-                int ex = e.x(cfg, width), ey = e.y(cfg, height), ew = e.width(), eh = e.height();
-                if (ew < 20 || eh < 10) continue;
-                boolean awayFromCenter = Math.abs(mx - (ex + ew / 2.0)) > 5.0 || Math.abs(my - (ey + eh / 2.0)) > 4.0;
-                if (!awayFromCenter) continue;
-                if (e.id().equals(selected) || (mx >= ex - 4 && mx < ex + ew + 4 && my >= ey - 4 && my < ey + eh + 4)) {
-                    if (hasOptions(e) && inCornerBadge(mx, my, gearBadgeX(ex), gearBadgeY(ey, eh))) {
-                        openCustomize(e);
-                        return true;
-                    }
-                    if (inCornerBadge(mx, my, removeBadgeX(ex, ew), removeBadgeY(ey, eh))) {
-                        HudLayout.remove(e, cfg);
-                        if (e.id().equals(selected)) deselect();
-                        return true;
-                    }
-                }
-            }
-        }
 
         HudElement hit = HudLayout.hit(HudElementRegistry.all(), cfg, width, height, mx, my, 4);
         if (button == 1) {

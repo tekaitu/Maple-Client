@@ -1,0 +1,69 @@
+package dev.mapleclient.client;
+
+import dev.mapleclient.core.layout.MenuLayout.Rect;
+
+/** Responsive composition based on the classic lobby's center and side regions. */
+final class SceneMenuLayout {
+    final Rect panel, leftPanel, rightPanel, preview, logoMark, profile, bell, quit, settings, mods;
+    final Rect[] buttons = new Rect[5], icons = new Rect[5];
+    final int versionY, titleY;
+
+    SceneMenuLayout(int width, int height, int nameWidth) {
+        boolean sides = width >= 470 && height >= 235;
+        int margin = width < 400 ? 5 : 14;
+        boolean spacious = height >= 500 && width >= 850;
+        int bar = width < 400 ? 18 : spacious ? 30 : 24;
+        int gap = width < 400 ? 3 : 5;
+        int chip = width < 400 ? 62 : Math.min(144, Math.max(90, nameWidth + 46));
+        int cluster = sides ? 4 * bar + 3 * gap : 6 * bar + 6 * gap + chip;
+        int x = Math.max(margin, width - margin - cluster);
+        bell = new Rect(sides ? x : x + chip + gap, margin, bar, bar);
+        for (int i = 0; i < (sides ? 3 : 5); i++)
+            icons[i] = new Rect(bell.right() + gap + i * (bar + gap), margin, bar, bar);
+
+        int centerW = spacious ? Math.min(410, Math.max(220, width * 42 / 100))
+            : Math.min(210, Math.max(130, width * 32 / 100));
+        int centerX = (width - centerW) / 2;
+        int buttonH = sides ? spacious ? 40 : 24 : 14;
+        int rowGap = sides ? spacious ? 9 : 5 : 2;
+        int mark = sides ? spacious ? 100 : 64 : 24;
+        int topLimit = margin + bar + 5;
+        int titleSpace = sides ? spacious ? 36 : 26 : 20;
+        int centerH = mark + titleSpace + (sides ? 3 : 5) * buttonH + (sides ? 2 : 4) * rowGap;
+        int top = Math.max(topLimit, (height - centerH) / 2);
+        panel = new Rect(centerX, top, centerW, centerH);
+        logoMark = new Rect((width - mark) / 2, top, mark, mark);
+        titleY = logoMark.bottom() + 1;
+        int buttonsY = top + mark + titleSpace;
+        for (int i = 0; i < 2; i++) buttons[i] = new Rect(centerX, buttonsY + i * (buttonH + rowGap), centerW, buttonH);
+
+        if (sides) {
+            int sideMargin = spacious ? 48 : margin;
+            int sideW = Math.min(spacious ? 270 : 154, (width - centerW - sideMargin * 2 - 24) / 2);
+            int half = (centerW - rowGap) / 2;
+            int extraY = buttonsY + 2 * (buttonH + rowGap);
+            settings = new Rect(centerX, extraY, half, buttonH);
+            mods = new Rect(settings.right() + rowGap, extraY, centerW - half - rowGap, buttonH);
+            int leftHeader = spacious ? 28 : 20;
+            int leftH = leftHeader + 2 * buttonH + rowGap;
+            int rightH = Math.min(spacious ? 340 : 200, Math.max(100, height - topLimit - 20));
+            int rightY = Math.max(topLimit, (height - rightH) / 2);
+            int leftY = rightY;
+            leftPanel = new Rect(sideMargin, leftY, sideW, leftH);
+            rightPanel = new Rect(width - sideMargin - sideW, rightY, sideW, rightH);
+            preview = new Rect(rightPanel.x() + 8, rightY, sideW - 16, rightH - 2 * (buttonH + rowGap));
+            profile = new Rect(rightPanel.x() + 6, preview.bottom() + rowGap, sideW - 12, buttonH);
+            buttons[2] = new Rect(profile.x(), profile.bottom() + rowGap, profile.w(), buttonH);
+            for (int i = 0; i < 2; i++)
+                buttons[i + 3] = new Rect(leftPanel.x() + 6, leftY + leftHeader + i * (buttonH + rowGap), sideW - 12, buttonH);
+        } else {
+            leftPanel = rightPanel = preview = null;
+            settings = mods = null;
+            profile = new Rect(x, margin, chip, bar);
+            for (int i = 2; i < 5; i++)
+                buttons[i] = new Rect(centerX, buttonsY + i * (buttonH + rowGap), centerW, buttonH);
+        }
+        quit = new Rect(margin, Math.max(topLimit, height - 20), 42, 15);
+        versionY = Math.max(topLimit, height - 14);
+    }
+}

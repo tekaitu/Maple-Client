@@ -99,8 +99,11 @@ public final class SocialScreen extends MapleScreen {
     private SocialLayout layout;
     private MenuLayout.Rect refreshRect;
     private int feedTopY, feedHeight;
-    private float listScroll = 0f;
-    private float chatScrollBottomOffset = 0f;
+    private final dev.mapleclient.client.ui.WalksyScrollGlide listGlide = new dev.mapleclient.client.ui.WalksyScrollGlide();
+    private final dev.mapleclient.client.ui.WalksyScrollGlide chatGlide = new dev.mapleclient.client.ui.WalksyScrollGlide();
+    private final dev.mapleclient.core.anim.Anim.Clock scrollClock = new dev.mapleclient.core.anim.Anim.Clock();
+    private float listScrollTarget, chatScrollTarget;
+    private float listScroll, chatScrollBottomOffset;
 
     private Supplier<PlayerSkin> localSkin;
     private final MapleContextMenu contextMenu = new MapleContextMenu();
@@ -128,7 +131,7 @@ public final class SocialScreen extends MapleScreen {
         this.conversationSelectionEpoch++;
         this.selectedConversationId = (conversationId != null && !conversationId.isBlank()) ? conversationId : null;
         this.reportMode = false;
-        this.chatScrollBottomOffset = 0f;
+        this.chatScrollBottomOffset = chatScrollTarget = 0f;
         this.loadingOlderKey = null;
         return this;
     }
@@ -210,7 +213,7 @@ public final class SocialScreen extends MapleScreen {
             filterBox.setValue(activeSubTab == SubTab.FIND ? searchQueryDraft : filterDraft);
             filterBox.setResponder(val -> {
                 if (activeSubTab == SubTab.FIND) searchQueryDraft = val;
-                else { filterDraft = val; listScroll = 0f; }
+                else { filterDraft = val; listScroll = listScrollTarget = 0f; }
             });
             addRenderableWidget(filterBox);
 
@@ -411,6 +414,9 @@ public final class SocialScreen extends MapleScreen {
 
     @Override
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
+        float scrollDt = scrollClock.tick();
+        listScroll = listGlide.step(listScroll, listScrollTarget, 18f, scrollDt);
+        chatScrollBottomOffset = chatGlide.step(chatScrollBottomOffset, chatScrollTarget, 18f, scrollDt);
         hitActions.clear();
         if (filterBox != null) { filterBox.setTextColor(t.text); filterBox.setTextColorUneditable(t.muted); }
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
@@ -450,8 +456,11 @@ public final class SocialScreen extends MapleScreen {
         MenuLayout.Rect r = layout.stage;
         MaplePanel.floating(g, r.x(), r.y(), r.w(), r.h(), 12, t);
         int cx = r.x() + r.w() / 2;
-        int cy = r.y() + Math.min(48, r.h() / 5);
-        int iconSize = Math.min(48, Math.max(32, r.h() / 6));
+        List<FriendEntry> external = SocialData.friends();
+        int iconSize = Math.min(56, Math.max(32, r.h() / 6));
+        var lines = MapleUi.wrapSmall(font, MapleLanguage.tr("social.signInBody"), Math.min(300, r.w() - 32), 3);
+        int groupH = iconSize + 10 + 16 + 14 + lines.size() * 11;
+        int cy = r.y() + (external.isEmpty() ? Math.max(12, (r.h() - groupH) / 2) : Math.min(48, r.h() / 5));
         MapleAssetTextures.drawEmptySocial(g, cx - iconSize / 2, cy, iconSize, iconSize);
         int ty = cy + iconSize + 10;
         String heading = MapleLanguage.tr("social.title");
@@ -459,14 +468,11 @@ public final class SocialScreen extends MapleScreen {
         ty += 16;
         MapleUi.centered(g, font, MapleLanguage.tr("social.signInTitle"), cx, ty, t.text);
         ty += 14;
-        for (String line : MapleUi.wrapSmall(font,
-            MapleLanguage.tr("social.signInBody"),
-            Math.min(360, r.w() - 32), 3)) {
+        for (String line : lines) {
             MapleUi.centeredSmall(g, font, line, cx, ty, t.muted);
             ty += 11;
         }
 
-        List<FriendEntry> external = SocialData.friends();
         if (!external.isEmpty() && ty + 36 < r.bottom() - 12) {
             int ey = ty + 10;
             int cardW = Math.min(360, r.w() - 32);
@@ -605,7 +611,7 @@ public final class SocialScreen extends MapleScreen {
             MapleTab.draw(g, font, x, tb.y(), w, tb.h(), labels[i], sel, hover, alert, t);
             hitActions.add(new HitAction(x, tb.y(), w, tb.h(), () -> {
                 activeSubTab = target;
-                listScroll = 0f;
+                listScroll = listScrollTarget = 0f;
                 if (target == SubTab.FIND && !layout.split) selectConversation(null, false);
                 rebuildWidgetsSafe();
             }, null));
@@ -685,6 +691,7 @@ public final class SocialScreen extends MapleScreen {
             + (online.isEmpty() ? 0 : hdrH + online.size() * rowH + 4)
             + (offline.isEmpty() ? 0 : hdrH + offline.size() * rowH);
         float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
 
         canvas.pushClip(x, y, w, h);
@@ -819,6 +826,7 @@ public final class SocialScreen extends MapleScreen {
         int rowH = 35;
         int totalH = convs.size() * rowH;
         float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
 
         canvas.pushClip(x, y, w, h);
@@ -858,6 +866,7 @@ public final class SocialScreen extends MapleScreen {
         int rowH = 34;
         int totalH = totalRows * rowH + 34;
         float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
         int accentInk = t.light ? t.accent : t.accentLight;
 
@@ -901,6 +910,7 @@ public final class SocialScreen extends MapleScreen {
         int rowH = 34;
         int totalH = searchResults.size() * rowH;
         float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
         canvas.pushClip(x, y, w, h);
         int ry = y - Math.round(listScroll);
@@ -945,6 +955,7 @@ public final class SocialScreen extends MapleScreen {
         int rowH = 34;
         int totalH = list.size() * rowH;
         float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
         listScroll = Math.max(0, Math.min(maxScroll, listScroll));
         canvas.pushClip(x, y, w, h);
         int ry = y - Math.round(listScroll);
@@ -1075,6 +1086,7 @@ public final class SocialScreen extends MapleScreen {
                 totalH += 15 + lines.size() * 11 + 8;
             }
             float maxScroll = Math.max(0, totalH - feedHeight);
+            chatScrollTarget = Math.max(0, Math.min(maxScroll, chatScrollTarget));
             chatScrollBottomOffset = Math.max(0, Math.min(maxScroll, chatScrollBottomOffset));
 
             canvas.pushClip(msgX, feedTopY, msgW, feedHeight);
@@ -1211,11 +1223,11 @@ public final class SocialScreen extends MapleScreen {
     @Override
     protected boolean onMouseScrolled(double x, double y, double h, double v) {
         if (layout != null && layout.chatWindow.contains(x, y) && y >= feedTopY && y < feedTopY + feedHeight) {
-            chatScrollBottomOffset = Math.max(0f, chatScrollBottomOffset + (float) (v * 20.0));
+            chatScrollTarget = Math.max(0f, chatScrollTarget + (float) (v * 20.0));
             return true;
         }
         if (layout != null && layout.friendsList.contains(x, y)) {
-            listScroll = Math.max(0f, listScroll - (float) (v * 18.0));
+            listScrollTarget = Math.max(0f, listScrollTarget - (float) (v * 18.0));
             return true;
         }
         return super.onMouseScrolled(x, y, h, v);
@@ -1276,7 +1288,7 @@ public final class SocialScreen extends MapleScreen {
         boolean changed = !java.util.Objects.equals(this.selectedConversationId, normalizedNext);
         if (changed) {
             this.conversationSelectionEpoch++;
-            this.chatScrollBottomOffset = 0f;
+            this.chatScrollBottomOffset = chatScrollTarget = 0f;
             this.loadingOlderKey = null;
         }
         this.selectedConversationId = normalizedNext;
@@ -1329,7 +1341,7 @@ public final class SocialScreen extends MapleScreen {
         final long requestEpoch = ++conversationSelectionEpoch;
         this.selectedConversationId = convId;
         this.reportMode = false;
-        this.chatScrollBottomOffset = 0f;
+        this.chatScrollBottomOffset = chatScrollTarget = 0f;
         this.loadingOlderKey = null;
         MapleSocialClient.setSocialScreenState(true, convId);
         MapleSocialClient.loadMessagesAsync(convId, null, null, 50)
@@ -1453,7 +1465,7 @@ public final class SocialScreen extends MapleScreen {
             if (res.ok()) {
                 if (stillSameConversation) {
                     chatDraft = "";
-                    chatScrollBottomOffset = 0f;
+                    chatScrollBottomOffset = chatScrollTarget = 0f;
                     if (chatBox != null) chatBox.setValue("");
                     setBanner(null, false);
                 }
