@@ -29,6 +29,20 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        if ("1".equals(System.getenv("MAPLE_TITLE_CAPTURE"))) {
+            context.waitTicks(40);
+            for (int[] combo : SCALES) {
+                context.getInput().resizeWindow(combo[0], combo[1]);
+                context.runOnClient(mc -> {
+                    mc.options.guiScale().set(combo[2]);
+                    mc.resizeDisplay();
+                });
+                context.setScreen(MapleTitleScreen::new);
+                context.waitTicks(10);
+                context.takeScreenshot("panorama-title-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+            }
+            return;
+        }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
         screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
