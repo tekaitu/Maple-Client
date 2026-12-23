@@ -96,17 +96,17 @@ public final class MapleTitleScreen extends TitleScreen {
         MenuLayout.Rect[] b = layout.buttons;
         DashboardConfig.Store store = dashboard.store();
 
-        add(MenuButton.list(b[0].x(), b[0].y(), b[0].w(), b[0].h(), "Singleplayer", Icons.SINGLEPLAYER,
+        add(SceneTitleButton.list(b[0].x(), b[0].y(), b[0].w(), b[0].h(), "Singleplayer", Icons.SINGLEPLAYER,
             x -> minecraft.setScreen(new SelectWorldScreen(this))));
-        add(MenuButton.list(b[1].x(), b[1].y(), b[1].w(), b[1].h(), "Multiplayer", Icons.MULTIPLAYER,
+        add(SceneTitleButton.list(b[1].x(), b[1].y(), b[1].w(), b[1].h(), "Multiplayer", Icons.MULTIPLAYER,
             x -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this))));
-        add(MenuButton.list(b[2].x(), b[2].y(), b[2].w(), b[2].h(), "Cosmetics", Icons.COSMETICS,
+        add(SceneTitleButton.list(b[2].x(), b[2].y(), b[2].w(), b[2].h(), "Cosmetics", Icons.COSMETICS,
             x -> minecraft.setScreen(new WardrobeScreen(this))));
-        add(MenuButton.list(b[3].x(), b[3].y(), b[3].w(), b[3].h(), "Screenshots", Icons.SCREENSHOTS,
+        add(SceneTitleButton.list(b[3].x(), b[3].y(), b[3].w(), b[3].h(), "Screenshots", Icons.SCREENSHOTS,
             x -> PlatformOpen.folder(PlatformOpen.screenshots())));
 
         String primaryLabel = store.label() != null && !store.label().isBlank() ? store.label() : "STORE";
-        MenuButton storeButton = MenuButton.primary(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel.toUpperCase(Locale.ROOT), Icons.STORE,
+        MenuButton storeButton = MenuButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel.toUpperCase(Locale.ROOT), Icons.STORE,
             x -> {
                 if (store.enabled()) PlatformOpen.link(this, store.url());
                 else minecraft.setScreen(new MapleMenuScreen(this));
@@ -163,7 +163,7 @@ public final class MapleTitleScreen extends TitleScreen {
         // Warm opaque surfaces preserve the panorama outside the menu.
         g.fill(p.x(), p.y(), p.right(), p.bottom(), 0xF5F5E8D0);
         g.fill(p.x(), p.y(), p.x() + 3, p.bottom(), 0xFFE25303);
-        g.fill(p.x() + 6, layout.profile.y(), layout.icons[4].right(), layout.profile.bottom(), 0xDD342A21);
+        g.fill(layout.profile.x() - 3, layout.profile.y() - 3, layout.icons[4].right() + 3, layout.profile.bottom() + 3, 0xDD342A21);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
