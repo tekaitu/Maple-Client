@@ -13,7 +13,7 @@ final class SceneMenuLayout {
         int margin = compact ? 5 : 16;
         int bar = compact ? 18 : 26;
         int gap = compact ? 3 : 5;
-        int chip = compact ? 46 : Math.min(120, Math.max(70, nameWidth + 30));
+        int chip = compact ? 62 : Math.min(144, Math.max(90, nameWidth + 46));
         int cluster = 6 * bar + 6 * gap + chip;
         int x = Math.max(margin, width - margin - cluster);
         profile = new Rect(x, margin, chip, bar);

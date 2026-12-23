@@ -26,6 +26,7 @@ final class SceneTitleButton extends Button {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean hot = active && isHoveredOrFocused();
         int fill = primary ? (hot ? 0xFFFF843D : 0xFFE25303) : (hot ? 0xFFE0C39B : 0xFFEAD7B8);
+        if (hot && net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed()) fill = primary ? 0xFFC84902 : 0xFFD4B58B;
         int edge = hot ? 0xFF9B410B : 0xFFC5AB84;
         int ink = active ? 0xFF39291C : 0xFF806F5C;
         Gfx.fillRound(g, x, y, w, h, 3, fill);
