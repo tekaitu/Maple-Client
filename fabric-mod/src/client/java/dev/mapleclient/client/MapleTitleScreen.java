@@ -55,7 +55,7 @@ public final class MapleTitleScreen extends TitleScreen {
         convId -> minecraft.setScreen(new SocialScreen(this).withConversation(convId))
     );
 
-    private MenuLayout layout;
+    private SceneMenuLayout layout;
     private DashboardConfig dashboard;
     private Supplier<PlayerSkin> skin;
     private String playerName = "";
@@ -85,7 +85,7 @@ public final class MapleTitleScreen extends TitleScreen {
         var snap = MaplePlatformState.current();
         boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
         int nameWidth = MapleUi.bodyWidth(font, playerName) + (verifiedLeaf ? 16 : 0);
-        layout = new MenuLayout(
+        layout = new SceneMenuLayout(
             width,
             height,
             0,
@@ -156,23 +156,15 @@ public final class MapleTitleScreen extends TitleScreen {
         addRenderableWidget(widget);
     }
 
-    /** Maple's original ambient artwork behind a cinematic scrim and soft vignette. */
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
-        Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
-        MapleAssetTextures.drawBackdrop(g, width, height);
-        MapleTheme t = theme();
-        int tintBase = t.light ? 0xFF1C1814 : 0xFF0A0B0E;
-        var canvas = McCanvas.of(g);
-        canvas.fill(0, 0, width, height, Gfx.withAlpha(tintBase, t.light ? 0x38 : (t.glass ? 0x48 : 0x62)));
-        int bandH = Math.max(14, height / 11);
-        for (int i = 0; i < 5; i++) {
-            int a = (5 - i) * (t.light ? 8 : 14);
-            canvas.fill(0, i * bandH, width, (i + 1) * bandH, Gfx.withAlpha(tintBase, a));
-            int by = height - (i + 1) * bandH;
-            canvas.fill(0, by, width, by + bandH, Gfx.withAlpha(tintBase, a));
-        }
+        renderPanorama(g, delta);
+        if (layout == null) return;
+        var p = layout.panel;
+        // Warm opaque surfaces preserve the panorama outside the menu.
+        g.fill(p.x(), p.y(), p.right(), p.bottom(), 0xF5F5E8D0);
+        g.fill(p.x(), p.y(), p.x() + 3, p.bottom(), 0xFFE25303);
+        g.fill(p.x() + 6, layout.profile.y(), layout.icons[4].right(), layout.profile.bottom(), 0xDD342A21);
     }
-
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
         MapleTheme t = theme();
@@ -182,15 +174,15 @@ public final class MapleTitleScreen extends TitleScreen {
         if (socialIconBtn != null) socialIconBtn.withAlertDot(hasAlerts);
         if (bellButton != null) bellButton.withAlertDot(hasAlerts);
 
-        drawLogo(g, t);
+        drawSceneHeader(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
 
-        int maxVersionW = Math.max(40, width - 16);
+        int maxVersionW = Math.max(40, width / 2 - 12);
         if (layout.quit != null && layout.versionY + 9 > layout.quit.y() - 2) {
             int safeHalf = Math.max(24, width / 2 - layout.quit.right() - 8);
             maxVersionW = Math.min(maxVersionW, safeHalf * 2);
         }
-        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), width / 2, layout.versionY,
+        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), width * 3 / 4, layout.versionY,
             t.light ? 0xFFEAE5DC : Gfx.scaleAlpha(t.muted, 0.90f));
 
         boolean hoveredProfile = layout.profile != null && layout.profile.contains(mx, my);
@@ -296,19 +288,17 @@ public final class MapleTitleScreen extends TitleScreen {
         };
     }
 
-    private void drawLogo(GuiGraphics g, MapleTheme t) {
-        MenuLayout.Rect m = layout.logoMark;
-        int accentInk = t.light ? t.accent : t.accentLight;
-        MapleAssetTextures.drawMark(g, m.x(), m.y(), m.w(), m.h(), accentInk);
-        if (layout.logoText) {
-            String first = Brand.SHORT.toUpperCase(Locale.ROOT);
-            String second = " CLIENT";
-            MapleUi.headingText(g, font, first, layout.logoTextX, layout.logoTextY, 0xFFFFFFFF);
-            int firstW = MapleUi.headingWidth(font, first);
-            MapleUi.headingText(g, font, second, layout.logoTextX + firstW, layout.logoTextY, accentInk);
-        }
+    private void drawSceneHeader(GuiGraphics g, MapleTheme t) {
+        var m = layout.logoMark;
+        var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/title-maple-logo.png");
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, m.x(), m.y(), 0f, 0f,
+            m.w(), m.h(), m.w(), m.h(), 500, 500, 0xFFFFFFFF);
+        boolean small = layout.panel.h() < 180;
+        int tx = m.right() + 1;
+        int ty = layout.panel.y() + (small ? 7 : 10);
+        MapleUi.headingText(g, font, "MAPLE", tx, ty, 0xFF382719);
+        if (!small) MapleUi.smallText(g, font, "MINECRAFT CLIENT", tx, ty + 13, 0xFF795B42, false);
     }
-
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         if (profileMenuOpen) {
