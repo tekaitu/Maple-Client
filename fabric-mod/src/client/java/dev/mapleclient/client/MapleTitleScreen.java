@@ -291,8 +291,7 @@ public final class MapleTitleScreen extends TitleScreen {
     private void drawSceneHeader(GuiGraphics g, MapleTheme t) {
         var m = layout.logoMark;
         var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/title-maple-logo.png");
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, m.x(), m.y(), 0f, 0f,
-            m.w(), m.h(), m.w(), m.h(), 500, 500, 0xFFFFFFFF);
+        Gfx.region(g, id, m.x(), m.y(), m.w(), m.h(), 0, 0, 500, 500, 500, 500, 0xFFFFFFFF);
         boolean small = layout.panel.h() < 180;
         int tx = m.right() + 1;
         int ty = layout.panel.y() + (small ? 7 : 10);
