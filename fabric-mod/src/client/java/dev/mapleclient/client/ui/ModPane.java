@@ -104,7 +104,7 @@ public final class ModPane {
         MapleUi.card(g, x, y, w, h, 8, t.cardSurface, t.border);
         boolean on = mod.enabled(cfg);
         if (progress < 0) progress = on ? 1f : 0f;
-        progress = Anim.approach(progress, on ? 1f : 0f, dt, 14f);
+        progress = WalksyMotion.approach(progress, on ? 1f : 0f, 14f, dt, false);
         int pad = 8, cy = y + pad;
         if (backBtn != null) {
             boolean hover = backBtn.contains(mx, my);

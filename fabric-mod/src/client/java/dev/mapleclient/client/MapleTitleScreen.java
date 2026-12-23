@@ -5,7 +5,6 @@ import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.dashboard.ServerStatus;
-import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.Look;
@@ -29,6 +28,7 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
@@ -41,11 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
-/**
- * Redesigned Maple Client main menu: original ambient art with a soft vignette, centered Maple mark + wordmark,
- * unboxed matte 5-button action stack, unobtrusive corner Quit button, anchored player Profile Popover
- * (with direct 5-status switcher), and top-right utility bar + notification tray.
- */
+/** Panorama-backed title screen with play actions, quick access and player preview. */
 public final class MapleTitleScreen extends TitleScreen {
     private static final String[] STATUS_KEYS = { "online", "away", "idle", "dnd", "offline" };
     private static final String[] STATUS_SHORT = { "Online", "Away", "Idle", "DND", "Offline" };
@@ -85,13 +81,7 @@ public final class MapleTitleScreen extends TitleScreen {
         var snap = MaplePlatformState.current();
         boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
         int nameWidth = MapleUi.bodyWidth(font, playerName) + (verifiedLeaf ? 16 : 0);
-        layout = new SceneMenuLayout(
-            width,
-            height,
-            0,
-            MapleUi.headingWidth(font, Brand.NAME.toUpperCase(Locale.ROOT)),
-            nameWidth
-        );
+        layout = new SceneMenuLayout(width, height, nameWidth);
 
         MenuLayout.Rect[] b = layout.buttons;
         DashboardConfig.Store store = dashboard.store();
@@ -106,7 +96,7 @@ public final class MapleTitleScreen extends TitleScreen {
             x -> PlatformOpen.folder(PlatformOpen.screenshots())));
 
         String primaryLabel = store.label() != null && !store.label().isBlank() ? store.label() : "STORE";
-        MenuButton storeButton = MenuButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel.toUpperCase(Locale.ROOT), Icons.STORE,
+        SceneTitleButton storeButton = SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel.toUpperCase(Locale.ROOT), Icons.STORE,
             x -> {
                 if (store.enabled()) PlatformOpen.link(this, store.url());
                 else minecraft.setScreen(new MapleMenuScreen(this));
@@ -117,23 +107,43 @@ public final class MapleTitleScreen extends TitleScreen {
             storeButton.mapleTooltip(dashboard.storePromos().get(0).text());
         }
         add(storeButton);
+        if (layout.settings != null) {
+            var s = layout.settings;
+            var m = layout.mods;
+            add(SceneTitleButton.list(s.x(), s.y(), s.w(), s.h(), "Settings", Icons.SETTINGS,
+                x -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+            add(SceneTitleButton.list(m.x(), m.y(), m.w(), m.h(), "Mods", Icons.GRID,
+                x -> minecraft.setScreen(new MapleMenuScreen(this))));
+        }
+        if (layout.preview != null) {
+            var p = layout.preview;
+            var model = new PlayerSkinWidget(p.w(), p.h(), mc.getEntityModels(), skin);
+            model.setPosition(p.x(), p.y());
+            add(model);
+        }
 
         MenuLayout.Rect q = layout.quit;
         add(MenuButton.quit(q.x(), q.y(), q.w(), q.h(), "Quit", Icons.CLOSE, x -> minecraft.stop())
             .mapleTooltip("Quit Game"));
 
         MenuLayout.Rect[] i = layout.icons;
-        add(MenuButton.square(i[0].x(), i[0].y(), i[0].w(), Icons.GRID, "Mod Menu  (Right Shift)",
-            x -> minecraft.setScreen(new MapleMenuScreen(this))));
-        socialIconBtn = MenuButton.square(i[1].x(), i[1].y(), i[1].w(), Icons.CHAT, "Friends & Chat",
+        int offset = 0;
+        if (layout.settings == null) {
+            add(MenuButton.square(i[0].x(), i[0].y(), i[0].w(), Icons.GRID, "Mod Menu  (Right Shift)",
+                x -> minecraft.setScreen(new MapleMenuScreen(this))));
+            offset = 1;
+        }
+        socialIconBtn = MenuButton.square(i[offset].x(), i[offset].y(), i[offset].w(), Icons.CHAT, "Friends & Chat",
             x -> minecraft.setScreen(new SocialScreen(this)));
         add(socialIconBtn);
-        add(MenuButton.square(i[2].x(), i[2].y(), i[2].w(), Icons.DROPLET, "Appearance & Themes",
+        add(MenuButton.square(i[offset + 1].x(), i[offset + 1].y(), i[offset + 1].w(), Icons.DROPLET, "Appearance & Themes",
             x -> minecraft.setScreen(new MapleMenuScreen(this).withAppearance())));
-        add(MenuButton.square(i[3].x(), i[3].y(), i[3].w(), Icons.GLOBE, "Maple Home",
+        add(MenuButton.square(i[offset + 2].x(), i[offset + 2].y(), i[offset + 2].w(), Icons.GLOBE, "Maple Home",
             x -> minecraft.setScreen(new MapleDashboardScreen(this))));
-        add(MenuButton.square(i[4].x(), i[4].y(), i[4].w(), Icons.SETTINGS, "Minecraft Options",
-            x -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+        if (layout.settings == null) {
+            add(MenuButton.square(i[4].x(), i[4].y(), i[4].w(), Icons.SETTINGS, "Minecraft Options",
+                x -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+        }
 
         if (layout.bell != null) {
             bellButton = MenuButton.square(layout.bell.x(), layout.bell.y(), layout.bell.w(), Icons.BELL, "Notifications",
@@ -159,11 +169,12 @@ public final class MapleTitleScreen extends TitleScreen {
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         renderPanorama(g, delta);
         if (layout == null) return;
-        var p = layout.panel;
-        // Warm opaque surfaces preserve the panorama outside the menu.
-        g.fill(p.x(), p.y(), p.right(), p.bottom(), 0xF5F5E8D0);
-        g.fill(p.x(), p.y(), p.x() + 3, p.bottom(), 0xFFE25303);
-        g.fill(layout.profile.x() - 3, layout.profile.y() - 3, layout.icons[4].right() + 3, layout.profile.bottom() + 3, 0xDD342A21);
+        var start = layout.leftPanel == null ? layout.profile : layout.bell;
+        int x = start.x() - 3, y = start.y() - 3;
+        int last = layout.settings == null ? 4 : 2;
+        int w = layout.icons[last].right() - x + 3, h = layout.bell.h() + 6;
+        Gfx.fillRound(g, x, y, w, h, 9, 0xB51D1B18);
+        Gfx.strokeRound(g, x, y, w, h, 9, 0.5f, 0x99776551);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
@@ -177,12 +188,9 @@ public final class MapleTitleScreen extends TitleScreen {
         drawSceneHeader(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
 
-        int maxVersionW = Math.max(40, width / 2 - 12);
-        if (layout.quit != null && layout.versionY + 9 > layout.quit.y() - 2) {
-            int safeHalf = Math.max(24, width / 2 - layout.quit.right() - 8);
-            maxVersionW = Math.min(maxVersionW, safeHalf * 2);
-        }
-        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), width * 3 / 4, layout.versionY,
+        int footerRight = width - (width < 400 ? 5 : 14);
+        int maxVersionW = Math.max(40, footerRight - layout.quit.right() - 8);
+        MapleUi.rightSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), footerRight, layout.versionY,
             t.light ? 0xFFEAE5DC : Gfx.scaleAlpha(t.muted, 0.90f));
 
         boolean hoveredProfile = layout.profile != null && layout.profile.contains(mx, my);
@@ -292,11 +300,25 @@ public final class MapleTitleScreen extends TitleScreen {
         var m = layout.logoMark;
         var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/title-maple-logo.png");
         Gfx.region(g, id, m.x(), m.y(), m.w(), m.h(), 0, 0, 500, 500, 500, 500, 0xFFFFFFFF);
-        boolean small = layout.panel.h() < 180;
-        int tx = m.right() + 1;
-        int ty = layout.panel.y() + (small ? 7 : 10);
-        MapleUi.headingText(g, font, "MAPLE", tx, ty, 0xFF382719);
-        if (!small) MapleUi.smallText(g, font, "MINECRAFT CLIENT", tx, ty + 13, 0xFF795B42, false);
+        if (layout.leftPanel != null) {
+            g.pose().pushMatrix();
+            g.pose().translate(width / 2f, layout.titleY);
+            float scale = width >= 850 && height >= 500 ? 2.2f : 1.8f;
+            g.pose().scale(scale, scale);
+            MapleUi.centeredHeading(g, font, "MAPLE CLIENT", 0, 0, 0xFFFFE6C4);
+            g.pose().popMatrix();
+        } else {
+            MapleUi.centeredSmall(g, font, "MAPLE CLIENT", width / 2, layout.titleY, 0xFFFFE6C4);
+        }
+        if (layout.leftPanel != null) {
+            var left = layout.leftPanel;
+            g.pose().pushMatrix();
+            g.pose().translate(left.x() + 9, left.y() + 7);
+            float scale = width >= 850 && height >= 500 ? 1.35f : 1f;
+            g.pose().scale(scale, scale);
+            MapleUi.smallText(g, font, "QUICK ACCESS", 0, 0, 0xFFFFD6A9, true);
+            g.pose().popMatrix();
+        }
     }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();

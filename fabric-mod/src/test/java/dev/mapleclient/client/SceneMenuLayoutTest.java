@@ -1,0 +1,34 @@
+package dev.mapleclient.client;
+
+import dev.mapleclient.core.layout.MenuLayout.Rect;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SceneMenuLayoutTest {
+    @Test void actionsStayWithinTheScreenAndDoNotOverlap() {
+        for (int[] size : new int[][] {{285, 160}, {470, 235}, {640, 360}, {480, 270}, {1280, 720}}) {
+            var layout = new SceneMenuLayout(size[0], size[1], 120);
+            for (int i = 0; i < layout.buttons.length; i++) {
+                Rect button = layout.buttons[i];
+                assertTrue(button.x() >= 0 && button.y() >= 0);
+                assertTrue(button.right() <= size[0] && button.bottom() <= size[1]);
+                for (int j = i + 1; j < layout.buttons.length; j++)
+                    assertFalse(button.intersects(layout.buttons[j]), "overlapping actions");
+                assertFalse(button.intersects(layout.quit));
+            }
+            for (Rect icon : layout.icons) {
+                if (icon == null) continue;
+                assertTrue(icon.right() <= size[0] && icon.bottom() <= size[1]);
+                for (Rect button : layout.buttons) assertFalse(icon.intersects(button));
+            }
+            if (layout.preview != null) {
+                assertTrue(layout.preview.x() >= layout.rightPanel.x());
+                assertTrue(layout.preview.bottom() < layout.rightPanel.bottom());
+                assertFalse(layout.leftPanel.intersects(layout.rightPanel));
+                assertFalse(layout.leftPanel.intersects(layout.buttons[0]));
+                assertFalse(layout.rightPanel.intersects(layout.buttons[1]));
+            }
+        }
+    }
+}

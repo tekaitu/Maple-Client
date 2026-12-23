@@ -21,3 +21,7 @@ Two official third-party brand marks are used unchanged, only to identify the se
 - **Microsoft logo** (`src/assets/brand/microsoft.svg`): Microsoft Corporation's four-square logo, from Microsoft via Wikimedia Commons (`File:Microsoft_logo.svg`). It is simple geometry in the public domain; the unused neutral background panel was removed so it sits on a dark surface. Microsoft is a trademark of Microsoft Corporation.
 - **Minecraft logo** (`src/assets/brand/minecraft.svg`): Mojang Studios' Minecraft wordmark, from `github.com/Mojang/web-theme-bootstrap` via Wikimedia Commons (`File:Minecraft_Logo-en.svg`). Minecraft is a trademark of Mojang AB / Microsoft.
 - **Player capes and skins** are downloaded from Mojang's own texture host only when a signed-in player has them, and are shown as-is. No Mojang artwork is bundled with Maple Client.
+
+## WalksyLib motion utilities
+
+The client adapts ScrollGlide and MathUtils.approach from WalksyLib, Copyright (c) 2026 Walksy, under the MIT license. The full notice is included in [WalksyLib-MIT.txt](fabric-mod/src/main/resources/META-INF/licenses/WalksyLib-MIT.txt) and packaged in the mod. The source revision and adaptations are documented in [the source map](docs/source-ui/README.md).
