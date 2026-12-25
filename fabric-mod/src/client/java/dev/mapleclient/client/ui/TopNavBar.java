@@ -143,21 +143,9 @@ public final class TopNavBar {
             hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
             selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            int fill = Gfx.mix(0x00FFFFFF, selected ? t.cardHover : t.cardFill, Math.max(hover, selectedBlend * 0.85f));
-            Gfx.fillRound(g, x, y + 1, w, h - 2, 5, fill);
-            if (t.glass && (hover > 0.05f || selectedBlend > 0.05f)) {
-                MapleUi.glassSheen(g, x, y + 1, w, h - 2, 5, 0x16);
-            }
-            if (selectedBlend > 0.05f) {
-                Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(Gfx.withAlpha(t.accent, 0x80), selectedBlend));
-                Gfx.fillRound(g, x + 7, y + h - 3, w - 14, 2, 1, Gfx.scaleAlpha(t.accentLight, selectedBlend));
-            } else if (hover > 0.05f) {
-                Gfx.strokeRound(g, x, y + 1, w, h - 2, 5, 0.5f, Gfx.scaleAlpha(t.border, hover));
-            }
-
-            int idleTint = t.light ? t.muted : 0xFFC4C4C4;
-            int activeTint = selected ? (t.light ? t.accent : t.accentLight) : t.text;
-            int tint = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(idleTint, activeTint, Math.max(hover * 0.7f, selectedBlend));
+            MapleComponentKit.Ink navInk = MapleComponentKit.button(g, x, y + 1, w, h - 2, 5, MapleComponentKit.ButtonVariant.NAV,
+                new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected), hover, 0f, selectedBlend, t);
+            int tint = navInk.icon();
             int is = iconSize();
             String label = getMessage().getString();
             int textW = label.isEmpty() ? 0 : MapleUi.bodyWidth(mc.font, label);
@@ -165,8 +153,7 @@ public final class TopNavBar {
             int cx = x + (w - contentW) / 2;
             Gfx.region(g, ICONS, cx, y + (h - is) / 2, is, is, cell * 64, 0, 64, 64, 384, 64, tint);
             if (textW > 0) {
-                int color = !active ? Gfx.scaleAlpha(t.muted, 0.5f) : Gfx.mix(t.muted, t.text, Math.max(hover, selectedBlend));
-                MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, color, false);
+                MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, navInk.text(), false);
             }
             if (cell == Tab.SOCIAL.ordinal() && MapleNotificationIndicator.hasAlerts()) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);

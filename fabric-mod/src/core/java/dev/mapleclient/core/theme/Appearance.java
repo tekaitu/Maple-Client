@@ -40,9 +40,9 @@ public final class Appearance {
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
     // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
-    // Maple's base surfaces use a warm, mineral charcoal rather than neutral black. Other palettes stay distinct and readable.
-    private static final int[] PANEL = {MapleDesignTokens.MAPLE_FOREST & 0xFFFFFF, 0x161A17, 0x142019, 0xF7F5F1, 0x202120, 0x10172B, 0x10161E};
-    private static final int[] POPUP = {MapleDesignTokens.MAPLE_FOREST_SURFACE & 0xFFFFFF, 0x202421, 0x1B2822, 0xFFFFFF, 0x292B29, 0x151E3D, 0x202932};
+    // Default and Dark use restrained graphite surfaces; Colorful retains Maple's optional forest palette.
+    private static final int[] PANEL = {MapleDesignTokens.MAPLE_GRAPHITE & 0xFFFFFF, 0x161A1E, 0x142019, 0xF7F5F1, 0x202329, 0x10172B, 0x10161E};
+    private static final int[] POPUP = {MapleDesignTokens.MAPLE_GRAPHITE_SURFACE & 0xFFFFFF, 0x252A31, 0x1B2822, 0xFFFFFF, 0x292E35, 0x151E3D, 0x202932};
     private static final int[] TINT = {MapleDesignTokens.MAPLE_BONE, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
     private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 86}; // Glass stays layered and readable over gameplay
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
@@ -171,7 +171,7 @@ public final class Appearance {
         boolean glass = i == GLASS;
         int panelRgb = 0xFF000000 | PANEL[i];
         int popupRgb = 0xFF000000 | POPUP[i];
-        int cardRgb = glass ? 0x8A232B38 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, MapleDesignTokens.MAPLE_FOREST_SURFACE, 0.45f));
+        int cardRgb = glass ? 0x8A232B38 : (light ? 0xFFFFFFFF : Colors.mix(panelRgb, MapleDesignTokens.MAPLE_GRAPHITE_SURFACE, 0.45f));
         int textRgb = light ? 0xFF2D2822 : 0xFFE5E7EB;
         return new int[] {panelRgb, popupRgb, cardRgb, textRgb, light ? 1 : 0, glass ? 1 : 0};
     }

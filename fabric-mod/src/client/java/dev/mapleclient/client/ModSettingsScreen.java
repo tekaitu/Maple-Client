@@ -164,7 +164,8 @@ public final class ModSettingsScreen extends MapleScreen {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                dev.mapleclient.client.ui.MapleToggle.draw(g, listRight - 24 - 2, cy - 6, on, on ? 1f : 0f, active, t);
+                dev.mapleclient.client.ui.MapleToggle.draw(g, listRight - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_WIDTH - 4,
+                    cy - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_HEIGHT / 2, on, on ? 1f : 0f, active, t);
             }
             case CHOICE -> {
                 int pillW = 92, x = listRight - pillW - 2;

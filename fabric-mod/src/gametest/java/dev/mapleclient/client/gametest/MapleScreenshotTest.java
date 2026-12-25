@@ -52,6 +52,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         screens.put("menu-armor_status", () -> new MapleMenuScreen(null).withModule("armor_status"));
         screens.put("menu-planned", () -> new MapleMenuScreen(null).withModule("zoom"));
         screens.put("dashboard", () -> new MapleDashboardScreen(null));
+        screens.put("wardrobe-default", () -> new WardrobeScreen(null));
+        screens.put("social", () -> new SocialScreen(null));
         screens.put("hud-editor", () -> new HudEditorScreen(null));
         screens.put("hud-editor-fps", () -> new HudEditorScreen(null, "fps"));
         for (String id : new String[] {"armor_status", "keystrokes", "fps", "ping"})
@@ -59,6 +61,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
 
         context.waitTicks(40);
         context.takeScreenshot("boot");
+        context.runOnClient(mc -> {
+            var menu = new dev.mapleclient.client.ui.MapleContextMenu();
+            boolean[] invoked = {false};
+            menu.open(20, 20, java.util.List.of(
+                new dev.mapleclient.client.ui.MapleContextMenu.Item("First", -1, false, () -> {}),
+                new dev.mapleclient.client.ui.MapleContextMenu.Item("Second", -1, false, () -> invoked[0] = true)),
+                mc.font, mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            boolean moved = menu.keyPressed(Keys.DOWN) && menu.keyPressed(Keys.DOWN);
+            boolean confirmed = menu.keyPressed(Keys.ENTER);
+            check("context menu supports roving keyboard selection and activation", moved && confirmed && invoked[0] && !menu.isOpen());
+        });
         // A labelled test-only dashboard so the partner features can be photographed. These servers do not exist (127.0.0.1 has no
         // Minecraft server in CI), so their rows honestly show as unreachable; nothing here ships in the mod.
         context.runOnClient(mc -> {
@@ -539,6 +552,18 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     private static void verifyTitleNavigation(ClientGameTestContext context) {
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(4);
+        int[] hoverCentre = new int[2];
+        context.runOnClient(mc -> {
+            var button = mc.screen.children().stream()
+                .filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w
+                    && w.getMessage().getString().equals("Singleplayer"))
+                .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElseThrow();
+            hoverCentre[0] = button.getX() + button.getWidth() / 2;
+            hoverCentre[1] = button.getY() + button.getHeight() / 2;
+        });
+        moveGui(context, hoverCentre);
+        context.waitTicks(12);
+        context.takeScreenshot("component-button-hover-title-1280x720-gui2");
         context.getInput().pressKey(Keys.TAB);
         context.waitTick();
         context.runOnClient(mc -> check("title supports keyboard focus", mc.screen.getFocused() != null));

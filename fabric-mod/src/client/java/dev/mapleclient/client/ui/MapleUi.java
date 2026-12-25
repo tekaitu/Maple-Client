@@ -46,11 +46,7 @@ public final class MapleUi {
 
     /** Elevated Maple window panel: subtle drop halo, body fill, optional glass sheen, and crisp hairline border. */
     public static void panel(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x16000000 : 0x26000000);
-        Gfx.fillRound(g, x, y, w, h, radius, t.panel);
-        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x14);
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.border);
+        MapleComponentKit.surface(g, MapleComponentKit.Surface.PANEL, x, y, w, h, radius, t);
     }
 
     /**
@@ -73,16 +69,12 @@ public final class MapleUi {
 
     /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body. */
     public static void popup(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x20000000 : 0x34000000);
-        Gfx.fillRound(g, x, y, w, h, radius, t.popup);
-        if (t.glass) glassSheen(g, x, y, w, h, radius, 0x10);
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.elevatedBorder);
+        MapleComponentKit.surface(g, MapleComponentKit.Surface.POPUP, x, y, w, h, radius, t);
     }
 
     /** Light-weight surface for always-on HUD elements: no shadow stack, so it stays cheap every frame. */
     public static void hudPanel(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        Gfx.fillRound(g, x, y, w, h, radius, t.light ? t.panel : Gfx.mix(t.panel, 0xFF000000, 0.15f));
+        MapleComponentKit.surface(g, MapleComponentKit.Surface.HUD, x, y, w, h, radius, t);
     }
 
     /** A flatter inset surface used inside panels (cards, fields, chips). */
@@ -107,15 +99,7 @@ public final class MapleUi {
 
     /** Toggle switch with crisp outer track border, animated ember fill, and lifted knob. */
     public static void toggle(GuiGraphics g, int x, int y, boolean on, float progress, MapleTheme t) {
-        int w = 24, h = 12;
-        int track = Gfx.mix(t.controlTrack, t.accent, progress);
-        Gfx.fillRound(g, x, y, w, h, h / 2f, track);
-        int edgeOn = Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90);
-        Gfx.strokeRound(g, x, y, w, h, h / 2f, 0.5f, Gfx.mix(t.border, edgeOn, progress));
-        float kx = x + 2 + (w - h) * progress;
-        Gfx.fillRound(g, kx, y + 2.6f, h - 4, h - 4, (h - 4) / 2f, t.light ? 0x26000000 : 0x42000000);
-        int knobOff = t.light ? 0xFFFFFFFF : 0xFFD5D8DD;
-        Gfx.fillRound(g, kx, y + 2, h - 4, h - 4, (h - 4) / 2f, Gfx.mix(knobOff, 0xFFFFFFFF, progress));
+        MapleComponentKit.toggle(g, x, y, on, progress, true, t);
     }
 
     public static void scrollbar(GuiGraphics g, int x, int y, int h, float offset, float visible, MapleTheme t) {

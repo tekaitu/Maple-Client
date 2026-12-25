@@ -469,11 +469,7 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     // Card grid geometry
-    private int cardH() {
-        if (layout.window.h() < 230) return 68;
-        return layout.columns >= 3 ? 82 : 74;
-    }
-
+    private int cardH() { return layout.window.h() < 230 ? 36 : 44; }
     private int cellW() {
         int sb = maxScroll() > 0 ? 7 : 0;
         return Math.max(64, (layout.list.w() - sb - CARD_GAP * (layout.columns - 1)) / layout.columns);
@@ -484,19 +480,16 @@ public final class MapleMenuScreen extends MapleScreen {
     private int cellY(Cell c) { return layout.list.y() + c.y() - Math.round(scroll); }
 
     private static ClickGuiLayout.Rect cardFooterRect(int x, int y, int w, int h) {
-        int barH = h >= 76 ? 22 : 20;
-        return new ClickGuiLayout.Rect(x, y + h - barH, w, barH);
+        return new ClickGuiLayout.Rect(x + w - 51, y + (h - 16) / 2, 26, 16);
     }
 
     private static ClickGuiLayout.Rect gearRect(int x, int y, int w, int h) {
-        ClickGuiLayout.Rect bar = cardFooterRect(x, y, w, h);
-        return new ClickGuiLayout.Rect(bar.right() - bar.h(), bar.y(), bar.h(), bar.h());
+        return new ClickGuiLayout.Rect(x + w - 22, y + (h - 18) / 2, 18, 18);
     }
 
     private static ClickGuiLayout.Rect starRect(int x, int y, int w) {
-        return new ClickGuiLayout.Rect(x + w - 19, y + 5, 14, 14);
+        return new ClickGuiLayout.Rect(x + w - 70, y + 4, 16, 16);
     }
-
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         float dt = clock.tick();
         if (search != null) {
@@ -762,86 +755,38 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     private void drawModuleCard(GuiGraphics g, MapleMod m, int x, int y, int cw, int ch, int mx, int my, MapleConfig cfg, MapleTheme t, boolean suppressTips) {
-        boolean avail = m.available();
-        boolean on = m.enabled(cfg);
-        boolean coreProtected = m.isCoreProtected();
-        boolean sel = selected == m;
+        boolean available = m.available(), on = m.enabled(cfg), protectedMod = m.isCoreProtected();
         boolean hover = !suppressTips && mx >= x && mx < x + cw && my >= y && my < y + ch && layout.list.contains(mx, my);
-        int accentInk = t.light ? t.accent : t.accentLight;
-
-        int bg = hover ? t.cardHoverFill : t.cardSurface;
-        int border = sel ? accentInk : (hover ? t.elevatedBorder : (on && avail ? Gfx.withAlpha(t.good, 0x70) : t.border));
-        MapleUi.card(g, x, y, cw, ch, MapleDesignTokens.RADIUS_CARD, bg, border);
-
-        // Top-right favorite star or core protection shield
-        var sr = starRect(x, y, cw);
+        int accent = t.light ? t.accent : t.accentLight;
+        Gfx.fillRound(g, x, y, cw, ch, 7, hover ? t.cardHoverFill : t.cardSurface);
+        Gfx.strokeRound(g, x, y, cw, ch, 7, 0.6f, selected == m ? accent : t.border);
+        int iconSize = Math.min(28, ch - 10), ix = x + 6, iy = y + (ch - iconSize) / 2;
+        Gfx.fillRound(g, ix, iy, iconSize, iconSize, 6, on && available ? t.accentMuted : t.subtleSurface);
+        Glyphs.draw(g, m.icon(), ix + (iconSize - 15) / 2, iy + (iconSize - 15) / 2, 15,
+            available && on ? accent : t.muted);
+        var toggle = cardFooterRect(x, y, cw, ch);
+        var gear = gearRect(x, y, cw, ch);
+        var star = starRect(x, y, cw);
+        int tx = ix + iconSize + 7;
+        int textW = Math.max(12, star.x() - tx - 4);
+        if (cw < 180) textW = Math.max(12, toggle.x() - tx - 5);
+        MapleUi.text(g, font, MapleUi.fitBody(font, m.name(), textW), tx, y + (ch - 22) / 2, available ? t.text : t.muted, false);
+        if (cw >= 180)
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, m.description(), textW), tx, y + (ch - 22) / 2 + 12, t.muted, false);
         boolean fav = m.favorite(cfg);
-        boolean starHover = hover && sr.contains(mx, my);
-        if (coreProtected) {
-            Gfx.fillRound(g, sr.x(), sr.y(), sr.w(), sr.h(), 4, t.accentMuted);
-            Glyphs.draw(g, Icons.SHIELD, sr.x() + 1, sr.y() + 1, 11, accentInk);
-        } else if (fav || hover) {
-            int starCol = fav ? accentInk : (starHover ? t.text : Gfx.scaleAlpha(t.muted, 0.7f));
-            Glyphs.draw(g, Icons.STAR, sr.x() + 1, sr.y() + 1, 11, starCol);
-        }
-
-        // Upper showcase icon.
-        ClickGuiLayout.Rect bar = cardFooterRect(x, y, cw, ch);
-        int upperH = bar.y() - y;
-        int iconSize = ch >= 78 ? 24 : 20;
-        int iconInk = avail ? (on ? t.good : Gfx.mix(t.muted, t.text, 0.4f)) : Gfx.scaleAlpha(t.muted, 0.55f);
-        Glyphs.draw(g, m.icon(), x + (cw - iconSize) / 2, y + (upperH - iconSize) / 2, iconSize, iconInk);
-
-        // Solid footer bar + right gear action
-        ClickGuiLayout.Rect gr = gearRect(x, y, cw, ch);
-        boolean gearHover = hover && gr.contains(mx, my);
-        boolean barHover = hover && bar.contains(mx, my) && !gearHover;
-
-        int barFill;
-        int barFg;
-        if (!avail) {
-            barFill = t.subtleSurface;
-            barFg = t.muted;
-        } else if (on || coreProtected) {
-            barFill = barHover ? t.cardHoverFill : t.cardSelected;
-            barFg = t.text;
-        } else {
-            barFill = barHover ? Gfx.mix(t.subtleSurface, t.cardHoverFill, 0.6f) : t.subtleSurface;
-            barFg = barHover ? t.text : t.muted;
-        }
-
-        McCanvas.of(g).pushClip(x, bar.y(), cw, bar.h());
-        Gfx.fillRound(g, x, y + 6, cw, ch - 6, 7, barFill);
-        if (avail && (on || coreProtected)) {
-            Gfx.fillRound(g, x + 8, bar.y() + (bar.h() - 3) / 2, 3, 3, 1.5f, t.accent);
-        }
-        McCanvas.of(g).popClip();
-        McCanvas.of(g).fill(x + 1, bar.y(), x + cw - 1, bar.y() + 1, Gfx.withAlpha(t.border, 0x60));
-
-        // Gear divider + icon inside bar
-        McCanvas.of(g).fill(gr.x(), bar.y() + 4, gr.x() + 1, bar.bottom() - 4, Gfx.withAlpha(barFg, 0x35));
-        if (gearHover) Gfx.fillRound(g, gr.x() + 2, gr.y() + 2, gr.w() - 4, gr.h() - 4, 4, Gfx.withAlpha(0xFFFFFFFF, 0x22));
-        Glyphs.draw(g, Icons.SETTINGS, gr.x() + (gr.w() - 10) / 2, gr.y() + (gr.h() - 10) / 2, 10, gearHover ? t.text : barFg);
-
-        String barLabel = avail ? m.name() : m.name() + " · " + m.statusLabel();
-        int textMax = gr.x() - x - 12;
-        MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, barLabel, Math.max(24, textMax)),
-            x + (gr.x() - x) / 2, bar.y() + (bar.h() - 7) / 2, barFg);
-
+        if (cw >= 180) Glyphs.draw(g, protectedMod ? Icons.SHIELD : Icons.STAR,
+            star.x() + 2, y + (ch - 12) / 2, 12, fav || protectedMod ? accent : (hover ? t.text : t.muted));
+        dev.mapleclient.client.ui.MapleToggle.draw(g, toggle.right() - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_WIDTH - 4,
+            y + (ch - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_HEIGHT) / 2, on, on ? 1f : 0f, available && !protectedMod, t);
+        if (hover && gear.contains(mx, my)) Gfx.fillRound(g, gear.x(), gear.y(), gear.w(), gear.h(), 5, t.subtleSurface);
+        Glyphs.draw(g, Icons.SETTINGS, gear.x() + 3, gear.y() + 3, 12, hover ? t.text : t.muted);
         if (hover) {
-            if (starHover) {
-                MapleTooltip.track("card:star:" + m.id(), coreProtected ? "Core Maple module — always active." : (fav ? "Remove from favorites" : "Add to favorites"), mx, my);
-            } else if (gearHover) {
-                MapleTooltip.track("card:gear:" + m.id(), "Configure " + m.name(), mx, my);
-            } else if (barHover) {
-                String tip = coreProtected ? "Required Maple identity module." : (!avail ? m.statusLabel() + ": coming soon." : (on ? "Click to disable " + m.name() : "Click to enable " + m.name()));
-                MapleTooltip.track("card:bar:" + m.id(), tip, mx, my);
-            } else if (!m.description().isEmpty()) {
-                MapleTooltip.track("card:desc:" + m.id(), m.description(), mx, my);
-            }
+            if (cw >= 180 && star.contains(mx, my)) MapleTooltip.track("card:star:" + m.id(), protectedMod ? "Required Maple module" : "Toggle favorite", mx, my);
+            else if (gear.contains(mx, my)) MapleTooltip.track("card:gear:" + m.id(), "Configure " + m.name(), mx, my);
+            else if (toggle.contains(mx, my)) MapleTooltip.track("card:toggle:" + m.id(), protectedMod ? "Required Maple module" : "Toggle " + m.name(), mx, my);
+            else if (!m.description().isEmpty()) MapleTooltip.track("card:desc:" + m.id(), m.description(), mx, my);
         }
     }
-
     // ---- profile drop-down and toast ---------------------------------------------------------------------------------
 
     private record PItem(String label, int glyph, int kind, String arg, boolean active) { }
@@ -1008,7 +953,7 @@ public final class MapleMenuScreen extends MapleScreen {
                 if (mx < x || mx >= x + cw || my < y || my >= y + ch) continue;
                 MapleMod m = c.mod();
                 MapleConfig cfg = config();
-                if (!m.isCoreProtected() && starRect(x, y, cw).contains(mx, my)) {
+                if (cw >= 180 && !m.isCoreProtected() && starRect(x, y, cw).contains(mx, my)) {
                     m.setFavorite(cfg, !m.favorite(cfg));
                     dirty = true;
                 } else if (gearRect(x, y, cw, ch).contains(mx, my)) {

@@ -13,11 +13,9 @@ public final class MapleDropdown {
     }
 
     public static void drawTrigger(GuiGraphics g, Font font, int x, int cy, int w, String label, boolean open, boolean hovered, boolean active, MapleTheme t) {
-        int accentInk = t.light ? t.accent : t.accentLight;
-        int fill = active ? (hovered ? Look.FIELD_HOVER : Look.FIELD) : Gfx.scaleAlpha(t.surface, 0.5f);
-        int border = open ? accentInk : (active && hovered ? Gfx.withAlpha(accentInk, 0x90) : t.border);
-        Gfx.fillRound(g, x, cy - 9, w, 18, 5, fill);
-        Gfx.strokeRound(g, x, cy - 9, w, 18, 5, 0.5f, border);
+        int accentInk = MapleComponentKit.accentInk(t);
+        int fieldH = MapleComponentKit.FIELD_HEIGHT;
+        MapleComponentKit.field(g, x, cy - fieldH / 2, w, fieldH, 4, active, hovered, open, t);
         String shown = MapleUi.fitBody(font, label, w - 24);
         MapleUi.text(g, font, shown, x + 7, cy - MapleUi.LINE / 2, active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f), false);
         var pose = g.pose();

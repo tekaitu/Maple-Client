@@ -17,15 +17,11 @@ public final class MapleIconButton {
     }
 
     public static void draw(GuiGraphics g, int x, int y, int size, int glyph, boolean hovered, boolean selected, boolean alertDot, MapleTheme t) {
-        float r = Math.min(size * 0.24f, 7f);
-        int fill = selected ? t.cardSelected : (hovered ? t.cardHover : t.cardFill);
-        int border = selected ? t.accent : (hovered ? (t.light ? t.accent : t.accentLight) : t.border);
-        Gfx.fillRound(g, x, y, size, size, r, fill);
-        if (t.glass) MapleUi.glassSheen(g, x, y, size, size, r, 0x10);
-        Gfx.strokeRound(g, x, y, size, size, r, 0.5f, border);
-        int iconSize = Math.max(9, Math.round(size * 0.58f));
-        int ink = selected ? (t.light ? t.accent : t.accentLight) : (hovered ? t.text : t.muted);
-        Glyphs.draw(g, glyph, x + (size - iconSize) / 2, y + (size - iconSize) / 2, iconSize, ink);
+        float r = Math.min(size * 0.20f, 6f);
+        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, r, MapleComponentKit.ButtonVariant.ICON,
+            new MapleComponentKit.State(true, hovered, false, false, selected), hovered ? 1f : 0f, 0f, selected ? 1f : 0f, t);
+        int iconSize = Math.min(MapleComponentKit.ICON_GLYPH, Math.max(9, Math.round(size * 0.54f)));
+        Glyphs.draw(g, glyph, x + (size - iconSize) / 2, y + (size - iconSize) / 2, iconSize, ink.icon());
         if (alertDot) {
             MapleNotificationIndicator.drawDot(g, x + size - 7, y + 2, 5, t);
         }

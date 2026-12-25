@@ -22,6 +22,7 @@ import dev.mapleclient.client.ui.MapleChrome;
 import dev.mapleclient.client.ui.MapleContextMenu;
 import dev.mapleclient.client.ui.MapleNavigationBar;
 import dev.mapleclient.client.ui.MaplePanel;
+import dev.mapleclient.client.ui.MaplePage;
 import dev.mapleclient.client.ui.MaplePlayerRow;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTab;
@@ -162,7 +163,7 @@ public final class SocialScreen extends MapleScreen {
 
         MessagesPage currentPage = selectedConversationId != null ? MapleSocialClient.messagesFor(selectedConversationId) : null;
         boolean hasLoadOlder = canLoadOlderPage(selectedConversationId, currentPage);
-        int headerReserve = MapleChrome.reserve(width, height);
+        int headerReserve = MapleChrome.reserve(width, height) + (width < 360 ? 36 : 40);
         layout = new SocialLayout(width, height, headerReserve, hasLoadOlder);
 
         if (!MapleSocialClient.isSignedIn()) {
@@ -422,6 +423,7 @@ public final class SocialScreen extends MapleScreen {
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
         if (reportReasonBox != null) { reportReasonBox.setTextColor(t.text); reportReasonBox.setTextColorUneditable(t.muted); }
 
+        MaplePage.header(g, font, contentX, contentY, contentW, "Social", "Friends, presence and private conversations", t);
         McCanvas canvas = McCanvas.of(g);
 
         if (!MapleSocialClient.isSignedIn()) {
@@ -453,45 +455,36 @@ public final class SocialScreen extends MapleScreen {
     }
 
     private void drawSignedOutView(GuiGraphics g, MapleTheme t) {
-        MenuLayout.Rect r = layout.stage;
-        MaplePanel.floating(g, r.x(), r.y(), r.w(), r.h(), 12, t);
-        int cx = r.x() + r.w() / 2;
-        List<FriendEntry> external = SocialData.friends();
-        int iconSize = Math.min(56, Math.max(32, r.h() / 6));
-        var lines = MapleUi.wrapSmall(font, MapleLanguage.tr("social.signInBody"), Math.min(300, r.w() - 32), 3);
-        int groupH = iconSize + 10 + 16 + 14 + lines.size() * 11;
-        int cy = r.y() + (external.isEmpty() ? Math.max(12, (r.h() - groupH) / 2) : Math.min(48, r.h() / 5));
-        MapleAssetTextures.drawEmptySocial(g, cx - iconSize / 2, cy, iconSize, iconSize);
-        int ty = cy + iconSize + 10;
-        String heading = MapleLanguage.tr("social.title");
-        MapleUi.headingText(g, font, heading, cx - MapleUi.headingWidth(font, heading) / 2, ty, t.light ? t.accent : t.accentLight);
-        ty += 16;
-        MapleUi.centered(g, font, MapleLanguage.tr("social.signInTitle"), cx, ty, t.text);
-        ty += 14;
-        for (String line : lines) {
-            MapleUi.centeredSmall(g, font, line, cx, ty, t.muted);
-            ty += 11;
-        }
-
-        if (!external.isEmpty() && ty + 36 < r.bottom() - 12) {
-            int ey = ty + 10;
-            int cardW = Math.min(360, r.w() - 32);
-            int cardX = cx - cardW / 2;
-            for (FriendEntry f : external) {
-                if (ey + 30 > r.bottom() - 10) break;
-                int dot = switch (f.presence()) {
-                    case ONLINE, IN_GAME -> t.statusOnline;
-                    case AWAY -> t.statusAway;
-                    case IDLE -> t.statusIdle;
-                    case DND -> t.statusDnd;
-                    case OFFLINE -> t.statusOffline;
-                };
-                MaplePlayerRow.draw(g, font, cardX, ey, cardW, 28, null, f.name(), dot, false, MapleRank.REGULAR, null, f.detail(), 0, false, false, 6, t);
-                ey += 32;
+        MenuLayout.Rect stage = layout.stage;
+        boolean compactState = stage.h() < 108;
+        int cardW = Math.min(340, stage.w() - 16);
+        int cardH = Math.max(56, Math.min(compactState ? 72 : 132, stage.h() - 8));
+        int x = stage.x() + (stage.w() - cardW) / 2, y = stage.y() + (stage.h() - cardH) / 2;
+        MaplePage.surface(g, x, y, cardW, cardH, t);
+        int accent = t.light ? t.accent : t.accentLight;
+        if (compactState) {
+            Glyphs.draw(g, Icons.LOCKCHAT, x + 9, y + 9, 14, accent);
+            MapleUi.headingText(g, font, "Maple Social", x + 29, y + 7, t.text);
+            int ty = y + 29;
+            for (String line : MapleUi.wrapSmall(font, "Sign in with Microsoft in Maple Launcher to see friends and messages.", cardW - 18, 3)) {
+                if (ty + 9 > y + cardH - 3) break;
+                MapleUi.smallText(g, font, line, x + 9, ty, t.muted, false); ty += 10;
             }
+            return;
+        }
+        Gfx.fillRound(g, x + 12, y + 12, 30, 30, 7, t.accentMuted);
+        Glyphs.draw(g, Icons.LOCKCHAT, x + 20, y + 20, 14, accent);
+        MapleUi.headingText(g, font, "Connect your account", x + 50, y + 14, t.text);
+        MapleUi.smallText(g, font, "Maple Social", x + 50, y + 27, t.muted, false);
+        MaplePanel.divider(g, x + 12, y + 50, cardW - 24, t);
+        int ty = y + 60;
+        MapleUi.text(g, font, MapleUi.fitBody(font, MapleLanguage.tr("social.signInTitle"), cardW - 24), x + 12, ty, t.text, false);
+        ty += 15;
+        for (String line : MapleUi.wrapSmall(font, MapleLanguage.tr("social.signInBody"), cardW - 24, 3)) {
+            if (ty + 10 > y + cardH - 4) break;
+            MapleUi.smallText(g, font, line, x + 12, ty, t.muted, false); ty += 11;
         }
     }
-
     private void drawFriendsPanel(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
         MenuLayout.Rect p = layout.friendsPanel;
         MaplePanel.floating(g, p.x(), p.y(), p.w(), p.h(), 12, t);
@@ -1236,6 +1229,7 @@ public final class SocialScreen extends MapleScreen {
     @Override
     protected boolean onKeyPressed(KeyEvent event) {
         int key = event.key();
+        if (contextMenu.isOpen() && contextMenu.keyPressed(key)) return true;
         if (key == Keys.ESCAPE) {
             if (contextMenu.isOpen()) { contextMenu.close(); return true; }
             if (statusDropdownOpen) { statusDropdownOpen = false; return true; }

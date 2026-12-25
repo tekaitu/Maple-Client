@@ -28,23 +28,22 @@ public final class SocialLayout {
         int top = Math.max(margin, headerReserve + 6);
         int stageW = Math.max(180, Math.min(width - margin * 2, 780));
         int stageX = (width - stageW) / 2;
-        int stageH = Math.max(120, height - top - margin);
+        int stageH = Math.max(72, height - top - margin);
         stage = new MenuLayout.Rect(stageX, top, stageW, stageH);
 
         split = stageW >= 440 && stageH >= 150;
         int gap = split ? 10 : 0;
 
         if (split) {
-            int rightW = Math.max(192, Math.min(252, Math.round(stageW * 0.32f)));
-            int chatW = stageW - rightW - gap;
-            chatWindow = new MenuLayout.Rect(stageX, top, chatW, stageH);
-            friendsPanel = new MenuLayout.Rect(stageX + chatW + gap, top, rightW, stageH);
+            int friendsW = Math.max(180, Math.min(224, Math.round(stageW * 0.32f)));
+            friendsPanel = new MenuLayout.Rect(stageX, top, friendsW, stageH);
+            chatWindow = new MenuLayout.Rect(stageX + friendsW + gap, top, stageW - friendsW - gap, stageH);
         } else {
             chatWindow = new MenuLayout.Rect(stageX, top, stageW, stageH);
             friendsPanel = new MenuLayout.Rect(stageX, top, stageW, stageH);
         }
 
-        // Right-docked Friends & Identity panel internals
+        // Friends and identity rail internals
         int lp = 8;
         int lx = friendsPanel.x() + lp;
         int lw = friendsPanel.w() - lp * 2;

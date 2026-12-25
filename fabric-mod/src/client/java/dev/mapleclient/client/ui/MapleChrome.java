@@ -61,7 +61,7 @@ public final class MapleChrome {
 
     private static final String[] STATUS_KEYS = { "online", "away", "idle", "dnd", "offline" };
     private static final String[] STATUS_LABELS = { "Online", "Away", "Idle", "Do Not Disturb", "Offline" };
-    private static final Section[] PRIMARY_TABS = { Section.HOME, Section.WARDROBE, Section.SOCIAL, Section.MODS };
+    private static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
 
     private final Screen host;
     private final Section active;
@@ -121,142 +121,64 @@ public final class MapleChrome {
         int margin = compact ? MapleDesignTokens.PAGE_MARGIN_COMPACT : MapleDesignTokens.PAGE_MARGIN;
         stageW = alignedW > 0 ? Math.min(alignedW, sw - margin * 2) : Math.min(MapleDesignTokens.CONTENT_MAX_WIDTH, sw - margin * 2);
         stageLeft = alignedW > 0 ? Math.max(margin, alignedLeft) : (sw - stageW) / 2;
-        headerY = compact ? 5 : 8;
-        barH = compact ? MapleDesignTokens.HEADER_HEIGHT_COMPACT : MapleDesignTokens.HEADER_HEIGHT;
+        headerY = compact ? 4 : 5;
+        barH = compact ? 26 : 34;
         barRect = new MenuLayout.Rect(stageLeft, headerY, stageW, barH);
-        profileMenuOpen = false;
-        utilityMenuOpen = false;
-        versionRect = null;
-        navContainerRect = null;
-        profileRect = null;
-        bellRect = null;
-        menuRect = null;
+        profileMenuOpen = utilityMenuOpen = false;
+        versionRect = navContainerRect = profileRect = bellRect = menuRect = null;
+        brandText = stageW >= 490 ? "MAPLE CLIENT" : "MAPLE";
+        if (compact) { attachCompact(mc, add); return; }
 
-        if (compact) {
-            attachCompact(mc, add);
-            return;
-        }
-
-        int innerPad = 8;
-        int btnSize = 20;
-        int btnGap = 4;
-        int btnY = headerY + (barH - btnSize) / 2;
-
-        // Right cluster from right edge inward
-        int rightCursor = stageLeft + stageW - innerPad;
-
-        // Close tile
-        int closeW = 20;
-        add.accept(new CloseTile(rightCursor - closeW, btnY, closeW, btnSize, onClose));
-        rightCursor -= closeW + btnGap;
-
-        // Utilities menu (HUD, Appearance, Profiles, Multiplayer, Links)
-        menuRect = new MenuLayout.Rect(rightCursor - btnSize, btnY, btnSize, btnSize);
-        add.accept(new ActionTile(menuRect.x(), menuRect.y(), btnSize, Icons.LIST, "Menu & Quick Actions", false, () -> {
-            profileMenuOpen = false;
-            notifications.close();
-            utilityMenuOpen = !utilityMenuOpen;
+        int size = 22, gap = 4, by = headerY + (barH - size) / 2;
+        int right = stageLeft + stageW - 2;
+        add.accept(new CloseTile(right - size, by, size, size, onClose));
+        right -= size + gap;
+        menuRect = new MenuLayout.Rect(right - size, by, size, size);
+        add.accept(new ActionTile(menuRect.x(), by, size, Icons.LIST, "More Maple actions", false, () -> {
+            profileMenuOpen = false; notifications.close(); utilityMenuOpen = !utilityMenuOpen;
         }));
-        rightCursor -= btnSize + btnGap;
-
-        // Bell
-        bellRect = new MenuLayout.Rect(rightCursor - btnSize, btnY, btnSize, btnSize);
-        MapleButton bellBtn = MapleIconButton.widget(bellRect.x(), bellRect.y(), btnSize, Icons.BELL, "Notifications",
-            b -> {
-                profileMenuOpen = false;
-                utilityMenuOpen = false;
-                notifications.toggle(bellRect.right(), bellRect.bottom() + 6, sw, sh);
-            });
-        bellBtn.withAlertDot(MapleNotificationIndicator.hasAlerts());
-        add.accept(bellBtn);
-        rightCursor -= btnSize + btnGap;
-
-        boolean roomyLinks = stageW >= 560;
-        if (roomyLinks) {
-            // Website link
-            add.accept(new ActionTile(rightCursor - btnSize, btnY, btnSize, Icons.EXTERNAL, "Open mapleclient.net", false,
-                () -> PlatformOpen.link(host, WEBSITE_URL)));
-            rightCursor -= btnSize + btnGap;
-
-            // Discord link
-            add.accept(new DiscordTile(rightCursor - btnSize, btnY, btnSize, "Join Maple Discord",
-                () -> PlatformOpen.link(host, DISCORD_URL)));
-            rightCursor -= btnSize + btnGap;
-        }
-
-        // Interactive profile chip
-        MaplePlatformState.Snapshot snap = MaplePlatformState.current();
-        boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
-        int nameW = Math.min(82, MapleUi.bodyWidth(font, playerName));
-        int chipW = Math.min(stageW >= 540 ? 128 : 96, 6 + 13 + 5 + (verifiedLeaf ? 14 : 0) + nameW + 14);
-        int chipH = 22;
-        int chipY = headerY + (barH - chipH) / 2;
-        profileRect = new MenuLayout.Rect(rightCursor - chipW, chipY, chipW, chipH);
-        add.accept(new InvisibleButton(profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), "Account & Online Status", () -> {
-            utilityMenuOpen = false;
-            notifications.close();
-            profileMenuOpen = !profileMenuOpen;
+        right -= size + gap;
+        bellRect = new MenuLayout.Rect(right - size, by, size, size);
+        MapleButton bell = MapleIconButton.widget(bellRect.x(), by, size, Icons.BELL, "Notifications", b -> {
+            profileMenuOpen = utilityMenuOpen = false;
+            notifications.toggle(bellRect.right(), bellRect.bottom() + 6, sw, sh);
+        });
+        bell.withAlertDot(MapleNotificationIndicator.hasAlerts()); add.accept(bell);
+        right -= size + gap;
+        int chipW = stageW >= 700 ? Math.min(104, 34 + MapleUi.bodyWidth(font, playerName)) : 30;
+        profileRect = new MenuLayout.Rect(right - chipW, by, chipW, size);
+        add.accept(new InvisibleButton(profileRect.x(), by, chipW, size, "Account & Online Status", () -> {
+            utilityMenuOpen = false; notifications.close(); profileMenuOpen = !profileMenuOpen;
         }));
-        rightCursor -= chipW + 8;
-
-        // Left cluster: Logo mark + wordmark + clickable version badge
-        int markSize = 18;
-        int leftCursor = stageLeft + innerPad + markSize + 7;
-        boolean fullWordmark = stageW >= 580;
-        brandText = fullWordmark ? "MAPLE CLIENT" : "MAPLE";
-        leftCursor += MapleUi.headingWidth(font, brandText) + 7;
-
-        String verLabel = "v" + modVersion;
-        int verW = 14 + MapleUi.smallWidth(font, verLabel) + 8;
-        if (stageW >= 560 && leftCursor + verW + 160 < rightCursor) {
-            versionRect = new MenuLayout.Rect(leftCursor, headerY + (barH - 18) / 2, verW, 18);
-            add.accept(new InvisibleButton(versionRect.x(), versionRect.y(), versionRect.w(), versionRect.h(),
-                Brand.NAME + " " + verLabel + " (Open Home)", () -> openSection(Section.HOME)));
-            leftCursor += verW + 8;
-        }
-
-        // Center pill navigation strip (Home, Wardrobe, Friends, Settings)
-        int availNavW = Math.max(88, rightCursor - leftCursor - 4);
-        Section resolvedActive = resolvePrimaryActive();
-
-        int tabGap = 2;
+        right -= chipW + 10;
+        int brandW = 18 + 6 + MapleUi.headingWidth(font, brandText);
+        int left = stageLeft + brandW + 14;
+        int available = right - left;
+        Section selected = resolvePrimaryActive();
         int[] widths = new int[PRIMARY_TABS.length];
-        int totalTabsW = 0;
-        for (int i = 0; i < PRIMARY_TABS.length; i++) {
-            int labelW = MapleUi.bodyWidth(font, PRIMARY_TABS[i].title);
-            widths[i] = 10 + 11 + 5 + labelW + 8;
-            totalTabsW += widths[i];
+        int total = 0;
+        for (int i = 0; i < widths.length; i++) {
+            widths[i] = MapleUi.bodyWidth(font, PRIMARY_TABS[i].title) + 24;
+            total += widths[i];
         }
-        totalTabsW += tabGap * (PRIMARY_TABS.length - 1);
-
-        boolean showLabels = totalTabsW + 8 <= availNavW;
-        if (!showLabels) {
-            int iconTileW = Math.min(34, Math.max(22, (availNavW - 6 - tabGap * (PRIMARY_TABS.length - 1)) / PRIMARY_TABS.length));
-            totalTabsW = iconTileW * PRIMARY_TABS.length + tabGap * (PRIMARY_TABS.length - 1);
-            for (int i = 0; i < PRIMARY_TABS.length; i++) widths[i] = iconTileW;
+        int navGaps = (widths.length - 1) * 5;
+        total += navGaps;
+        boolean labels = total <= available;
+        if (!labels) {
+            int each = Math.max(20, Math.min(28, available / widths.length));
+            java.util.Arrays.fill(widths, each);
+            total = each * widths.length + navGaps;
         }
-
-        int pillW = totalTabsW + 6;
-        int idealCenterX = stageLeft + (stageW - pillW) / 2;
-        int navX = Math.max(leftCursor, Math.min(rightCursor - pillW, idealCenterX));
-        int navH = 24;
-        int navY = headerY + (barH - navH) / 2;
-        navContainerRect = new MenuLayout.Rect(navX, navY, pillW, navH);
-
-        int tx = navX + 3;
-        boolean hasSocialAlerts = MapleNotificationIndicator.hasAlerts();
-        for (int i = 0; i < PRIMARY_TABS.length; i++) {
-            Section s = PRIMARY_TABS[i];
-            int w = widths[i];
-            boolean selected = s == resolvedActive;
-            TabTile tile = new TabTile(tx, navY + 2, w, navH - 4, s, selected, showLabels, () -> openSection(s));
-            if (!showLabels) tile.mapleTooltip = s.title;
-            if (s == Section.SOCIAL && hasSocialAlerts) tile.alert = true;
-            add.accept(tile);
-            tx += w + tabGap;
+        int x = left + Math.max(0, (available - total) / 2);
+        for (int i = 0; i < widths.length; i++) {
+            Section section = PRIMARY_TABS[i];
+            TabTile tile = new TabTile(x, headerY + 2, widths[i], barH - 4, section, section == selected, labels, () -> openSection(section));
+            if (!labels) tile.mapleTooltip = section.title;
+            if (section == Section.SOCIAL && MapleNotificationIndicator.hasAlerts()) tile.alert = true;
+            if (section == Section.MULTIPLAYER && mc.level != null) { tile.active = false; tile.mapleTooltip = "Servers are available from the title screen"; }
+            add.accept(tile); x += widths[i] + 5;
         }
     }
-
     private void attachCompact(Minecraft mc, Consumer<AbstractWidget> add) {
         int tabH = 20;
         int closeW = 22;
@@ -291,7 +213,7 @@ public final class MapleChrome {
     }
 
     private Section resolvePrimaryActive() {
-        if (active == Section.APPEARANCE || active == Section.PROFILES || active == Section.MULTIPLAYER) {
+        if (active == Section.APPEARANCE || active == Section.PROFILES) {
             return Section.MODS;
         }
         return active;
@@ -323,45 +245,27 @@ public final class MapleChrome {
         if (compact || barRect == null) return;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        int accentInk = t.light ? t.accent : t.accentLight;
-
-        // Top bar backdrop pill
-        MaplePanel.translucentCard(g, barRect.x(), barRect.y(), barRect.w(), barRect.h(), 10, t);
-
-        // Left Maple mark + brand wordmark
-        int markSize = 18;
-        int markX = barRect.x() + 8;
-        int markY = barRect.y() + (barRect.h() - markSize) / 2;
-        MapleAssetTextures.drawMark(g, markX, markY, markSize, markSize, accentInk);
-
-        int titleX = markX + markSize + 7;
-        int titleY = barRect.y() + (barRect.h() - MapleUi.LINE) / 2;
-        MapleUi.headingText(g, font, brandText, titleX, titleY, t.text);
-
-        // Clickable version pill
-        if (versionRect != null) {
-            Gfx.fillRound(g, versionRect.x(), versionRect.y(), versionRect.w(), versionRect.h(), 6f, t.subtleSurface);
-            Gfx.strokeRound(g, versionRect.x(), versionRect.y(), versionRect.w(), versionRect.h(), 6f, 0.5f, t.border);
-            Glyphs.draw(g, Icons.BOX, versionRect.x() + 4, versionRect.y() + 4, 9, accentInk);
-            MapleUi.smallText(g, font, "v" + modVersion, versionRect.x() + 15, versionRect.y() + 5, t.muted, false);
-        }
-
-        // Center segmented pill container
-        if (navContainerRect != null) {
-            int pillBg = t.light ? Gfx.withAlpha(0xFF000000, 0x0A) : Gfx.withAlpha(0xFF000000, 0x36);
-            Gfx.fillRound(g, navContainerRect.x(), navContainerRect.y(), navContainerRect.w(), navContainerRect.h(), 8f, pillBg);
-            Gfx.strokeRound(g, navContainerRect.x(), navContainerRect.y(), navContainerRect.w(), navContainerRect.h(), 8f, 0.5f, t.border);
-        }
-
-        // Interactive Profile chip
+        int ink = t.light ? t.accent : t.accentLight;
+        int x = barRect.x(), y = barRect.y(), w = barRect.w(), h = barRect.h();
+        // A single navigation rail leaves the panorama and each page's composition visible.
+        Gfx.fillRound(g, x, y, w, h, 8, t.panel);
+        MapleAssetTextures.drawMark(g, x + 8, y + (h - 18) / 2, 18, 18, ink);
+        MapleUi.headingText(g, font, brandText, x + 32, y + (h - MapleUi.LINE) / 2, t.text);
+        Gfx.fillRound(g, x + 5, y + h - 1, w - 10, 1, 0.5f, t.border);
         if (profileRect != null) {
-            double rawMx = mc.mouseHandler.xpos() * host.width / Math.max(1, mc.getWindow().getScreenWidth());
-            double rawMy = mc.mouseHandler.ypos() * host.height / Math.max(1, mc.getWindow().getScreenHeight());
-            boolean hovered = profileMenuOpen || profileRect.contains(rawMx, rawMy);
-            MapleNavigationBar.drawProfileChip(g, font, profileRect, skinLookup.get(), playerName, hovered, true, t);
+            double mx = mc.mouseHandler.xpos() * host.width / Math.max(1, mc.getWindow().getScreenWidth());
+            double my = mc.mouseHandler.ypos() * host.height / Math.max(1, mc.getWindow().getScreenHeight());
+            if (profileRect.w() < 52) {
+                boolean hover = profileMenuOpen || profileRect.contains(mx, my);
+                Gfx.fillRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, hover ? t.cardHoverFill : t.cardSurface);
+                Gfx.strokeRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, 0.5f, hover ? t.accent : t.border);
+                MapleAvatar.drawWithStatus(g, skinLookup.get(), playerName, profileRect.x() + 4, profileRect.y() + 3, profileRect.h() - 6,
+                    MaplePlatformState.current().signedIn() ? MapleNavigationBar.statusColor(MapleSocialClient.selfStatus(), t) : 0, t);
+            } else {
+                MapleNavigationBar.drawProfileChip(g, font, profileRect, skinLookup.get(), playerName, profileMenuOpen || profileRect.contains(mx, my), true, t);
+            }
         }
     }
-
     public void drawOverlay(GuiGraphics g, int mx, int my, MapleTheme t) {
         if (profileMenuOpen) {
             drawProfilePopover(g, mx, my, t);
@@ -600,41 +504,16 @@ public final class MapleChrome {
             selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 18f);
 
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            float r = 6f;
-            int accentInk = t.light ? t.accent : t.accentLight;
-            int baseActiveFill = t.glass ? Gfx.withAlpha(0xFFFFFFFF, 0x24) : t.cardHoverFill;
-            int fill;
-            if (selected) {
-                fill = Gfx.mix(baseActiveFill, t.cardSelected, 0.45f + hover * 0.25f);
-            } else {
-                fill = hover > 0.02f ? Gfx.scaleAlpha(t.cardHoverFill, hover * 0.72f) : 0x00000000;
-            }
-            if ((fill >>> 24) > 0) {
-                Gfx.fillRound(g, x, y, w, h, r, fill);
-            }
-            if (selected) {
-                Gfx.strokeRound(g, x, y, w, h, r, 0.5f, t.glass ? Gfx.withAlpha(0xFFFFFFFF, 0x38) : t.elevatedBorder);
-                int barW = Math.max(10, w - 12);
-                Gfx.fillRound(g, x + (w - barW) / 2f, y + h - 2f, barW, 2f, 1f, t.accent);
-            } else if (hover > 0.08f) {
-                Gfx.strokeRound(g, x, y, w, h, r, 0.5f, Gfx.scaleAlpha(t.border, hover));
-            }
-
-            int ink = selected ? t.text : (hover > 0.1f ? t.text : t.muted);
-            int iconInk = selected ? accentInk : ink;
-            int is = Math.min(11, h - 7);
+            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, 5,
+                MapleComponentKit.ButtonVariant.NAV, new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected),
+                hover, 0f, selectedBlend, t);
             Font font = Minecraft.getInstance().font;
             if (showLabel) {
-                int labelW = MapleUi.bodyWidth(font, section.title);
-                int totalW = is + 5 + labelW;
-                int sx = x + Math.max(4, (w - totalW) / 2);
-                Glyphs.draw(g, section.icon, sx, y + (h - is) / 2, is, iconInk);
-                MapleUi.text(g, font, section.title, sx + is + 5, y + (h - MapleUi.LINE) / 2, ink, false);
+                String label = section.title;
+                MapleUi.text(g, font, label, x + (w - MapleUi.bodyWidth(font, label)) / 2, y + (h - MapleUi.LINE) / 2, ink.text(), false);
             } else {
-                Glyphs.draw(g, section.icon, x + (w - is) / 2, y + (h - is) / 2, is, iconInk);
-            }
-
-            if (alert && !selected) {
+                Glyphs.draw(g, section.icon, x + (w - 12) / 2, y + (h - 12) / 2, 12, ink.icon());
+            }            if (alert && !selected) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
             }
             if (isHovered() && mapleTooltip != null && !mapleTooltip.isBlank()) {
@@ -661,11 +540,10 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            Gfx.fillRound(g, x, y, size, size, 6f, Gfx.mix(t.cardSurface, t.cardHoverFill, hover));
-            if (t.glass) MapleUi.glassSheen(g, x, y, size, size, 6f, 0x10);
-            Gfx.strokeRound(g, x, y, size, size, 6f, 0.5f, hover > 0.08f ? t.elevatedBorder : t.border);
+            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, 6f, MapleComponentKit.ButtonVariant.ICON,
+                new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.max(9, Math.round(size * 0.55f));
-            Glyphs.draw(g, glyph, x + (size - is) / 2, y + (size - is) / 2, is, hover > 0.1f ? t.text : t.muted);
+            Glyphs.draw(g, glyph, x + (size - is) / 2, y + (size - is) / 2, is, ink.icon());
             if (alert) MapleNotificationIndicator.drawDot(g, x + size - 7, y + 2, 5, t);
             if (isHovered() && tip != null) MapleTooltip.track(this, tip, mx, my);
         }
@@ -686,13 +564,12 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            Gfx.fillRound(g, x, y, size, size, 6f, Gfx.mix(t.cardSurface, t.cardHoverFill, hover));
-            if (t.glass) MapleUi.glassSheen(g, x, y, size, size, 6f, 0x10);
-            Gfx.strokeRound(g, x, y, size, size, 6f, 0.5f, hover > 0.08f ? t.elevatedBorder : t.border);
-            int ink = hover > 0.1f ? 0xFF818CF8 : t.muted;
+            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, 6f, MapleComponentKit.ButtonVariant.ICON,
+                new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
+            int discordInk = hover > 0.1f ? 0xFF818CF8 : ink.icon();
             int bx = x + (size - 12) / 2;
             int by = y + (size - 9) / 2;
-            Gfx.fillRound(g, bx, by, 12, 9, 3f, ink);
+            Gfx.fillRound(g, bx, by, 12, 9, 3f, discordInk);
             int eyeColor = Gfx.withAlpha(t.panel | 0xFF000000, 0xFF);
             Gfx.fillRound(g, bx + 3, by + 3, 2, 3, 1f, eyeColor);
             Gfx.fillRound(g, bx + 7, by + 3, 2, 3, 1f, eyeColor);
@@ -723,13 +600,10 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            int fill = Gfx.mix(t.dangerBg, Gfx.withAlpha(t.danger, 0xCC), hover);
-            int border = Gfx.mix(t.dangerBorder, t.danger, hover);
-            int ink = Gfx.mix(t.dangerText, 0xFFFFFFFF, hover);
-            Gfx.fillRound(g, x, y, w, h, 6f, fill);
-            Gfx.strokeRound(g, x, y, w, h, 6f, 0.5f, border);
+            MapleComponentKit.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, 6f, MapleComponentKit.ButtonVariant.DANGER,
+                new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.min(10, h - 8);
-            Glyphs.draw(g, Icons.CLOSE, x + (w - is) / 2, y + (h - is) / 2, is, ink);
+            Glyphs.draw(g, Icons.CLOSE, x + (w - is) / 2, y + (h - is) / 2, is, buttonInk.icon());
             if (isHovered()) {
                 MapleTooltip.track(this, "Close (Esc / Right Shift)", mx, my);
             }

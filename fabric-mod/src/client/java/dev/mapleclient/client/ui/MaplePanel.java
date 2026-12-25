@@ -16,11 +16,7 @@ public final class MaplePanel {
     }
 
     public static void rail(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        if (w <= 0 || h <= 0) return;
-        Gfx.fillRound(g, x - 1, y - 1, w + 2, h + 3, radius + 1, t.light ? 0x18000000 : 0x26000000);
-        Gfx.fillRound(g, x, y, w, h, radius, t.railBg);
-        if (t.glass) MapleUi.glassSheen(g, x, y, w, h, radius, 0x14);
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, t.elevatedBorder);
+        MapleComponentKit.surface(g, MapleComponentKit.Surface.RAIL, x, y, w, h, radius, t);
     }
 
     public static void translucentCard(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
@@ -35,7 +31,7 @@ public final class MaplePanel {
     }
 
     public static void popup(GuiGraphics g, int x, int y, int w, int h, int radius, MapleTheme t) {
-        MapleUi.popup(g, x, y, w, h, radius, t);
+        MapleComponentKit.surface(g, MapleComponentKit.Surface.POPUP, x, y, w, h, radius, t);
     }
 
     public static void card(GuiGraphics g, int x, int y, int w, int h, float radius, int fill, int border, int accentBar) {

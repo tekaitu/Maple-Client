@@ -22,6 +22,7 @@ class AppearanceTest {
 
     @Test void defaultsAreTheMapleLook() {
         MapleTheme t = Appearance.theme(config());
+        assertEquals(MapleDesignTokens.MAPLE_GRAPHITE, t.panel, "the default surface is neutral graphite");
         MapleTheme d = MapleTheme.DARK;
         assertEquals(d.accent, t.accent);
         assertEquals(d.accentLight, t.accentLight);
@@ -37,6 +38,16 @@ class AppearanceTest {
         assertFalse(Appearance.minecraftFont(config()));
         assertTrue(Appearance.blurHudEditor(config()), "the HUD editor blurs the game by default");
         assertFalse(Appearance.blurMenus(config()));
+    }
+
+    @Test void theMapleAccentLeadsOnGraphiteAndForestRemainsOptional() {
+        MapleConfig c = config();
+        MapleTheme maple = Appearance.theme(c);
+        assertEquals(Brand.MAIN, maple.accent);
+        assertEquals(0xFFE25303, maple.accent);
+        assertNotEquals(MapleDesignTokens.MAPLE_FOREST, maple.panel);
+        set(c, "theme", "Colorful");
+        assertEquals(0xFF142019 & 0xFFFFFF, Appearance.theme(c).panel & 0xFFFFFF);
     }
 
     @Test void solidMapleThemesLeadTheAppearanceSelector() {
@@ -129,7 +140,7 @@ class AppearanceTest {
         Appearance.syncFromLauncher(c, "dark", "#FF641F");
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
-        assertEquals(0x161A17, dark.panel & 0xFFFFFF);
+        assertEquals(0x161A1E, dark.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "classic", "#FF641F");
         MapleTheme classic = Appearance.theme(c);
         assertEquals(MapleTheme.DARK.panel & 0xFFFFFF, classic.panel & 0xFFFFFF);
