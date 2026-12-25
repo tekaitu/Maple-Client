@@ -6,6 +6,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import java.util.List;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -47,6 +48,16 @@ public final class MapleUiNative {
     public static Session create(int width, int height, float scale) {
         if (!available()) return null;
         long handle = nativeCreate(width, height, scale, HOST_TEXT_MEASURER);
+        return handle > 0 ? new Session(handle, width, height, scale) : null;
+    }
+
+    /** Creates the production dashboard tree from the current live Maple session snapshot. */
+    public static Session createDashboard(int width, int height, float scale, boolean inWorld,
+                                          String account, int enabled, int total, int unread,
+                                          List<String> featuredRows) {
+        if (!available()) return null;
+        long handle = nativeCreateDashboard(width, height, scale, inWorld, account, enabled, total,
+            unread, featuredRows.toArray(String[]::new), HOST_TEXT_MEASURER);
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
@@ -130,6 +141,19 @@ public final class MapleUiNative {
                         if (weight == 1) graphics.drawString(font, component, 1, 0, color, false);
                         graphics.pose().popMatrix();
                     }
+                    case 6 -> {
+                        int glyph = buffer.getInt();
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int color = buffer.getInt();
+                        if (glyph < 0 || glyph > 63 || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
+                            throw new IllegalArgumentException("Invalid Maple UI icon command");
+                        }
+                        dev.mapleclient.client.ui.Glyphs.draw(graphics, glyph, Math.round(x), Math.round(y),
+                            Math.max(1, Math.round(Math.min(width, height))), color);
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -195,6 +219,9 @@ public final class MapleUiNative {
     }
 
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
+    private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
+                                                      String account, int enabled, int total, int unread,
+                                                      String[] featuredRows, HostTextMeasurer textMeasurer);
     private static native void nativeDestroy(long handle);
     private static native void nativeResize(long handle, int width, int height, float scale);
     private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
@@ -206,6 +233,7 @@ public final class MapleUiNative {
     private static native void nativeFrame(long handle, float deltaSeconds);
     private static native boolean nativeFocused(long handle);
     private static native int nativeActivationCount(long handle);
+    private static native int nativePollAction(long handle);
 
     public static final class Session implements AutoCloseable {
         private long handle;
@@ -237,6 +265,7 @@ public final class MapleUiNative {
         public void frame(float deltaSeconds) { if (handle != 0) nativeFrame(handle, deltaSeconds); }
         public boolean focused() { return handle != 0 && nativeFocused(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
+        public int pollAction() { return handle == 0 ? -1 : nativePollAction(handle); }
 
         @Override public void close() {
             long previous = handle;

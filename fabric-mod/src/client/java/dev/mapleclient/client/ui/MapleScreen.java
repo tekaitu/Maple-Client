@@ -159,13 +159,14 @@ public abstract class MapleScreen extends Screen {
 
     @Override public final boolean keyReleased(net.minecraft.client.input.KeyEvent event) {
         McInput.INSTANCE.keyReleased(event);
-        return super.keyReleased(event);
+        return onKeyReleased(event);
     }
 
     protected boolean onMouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) { return super.mouseClicked(event, doubleClick); }
     protected boolean onMouseReleased(net.minecraft.client.input.MouseButtonEvent event) { return super.mouseReleased(event); }
     protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) { return super.mouseDragged(event, dx, dy); }
     protected boolean onMouseScrolled(double x, double y, double h, double v) { return super.mouseScrolled(x, y, h, v); }
+    protected boolean onKeyReleased(net.minecraft.client.input.KeyEvent event) { return super.keyReleased(event); }
 
     protected boolean onKeyPressed(net.minecraft.client.input.KeyEvent event) {
         if (event.key() == Keys.RIGHT_SHIFT && !(getFocused() instanceof net.minecraft.client.gui.components.EditBox box && box.isFocused())) {

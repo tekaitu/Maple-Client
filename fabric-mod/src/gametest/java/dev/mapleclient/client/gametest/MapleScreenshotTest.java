@@ -67,6 +67,37 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(3);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_DASHBOARD_CAPTURE"))) {
+            context.waitTicks(20);
+            context.runOnClient(mc -> {
+                try {
+                    var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+                    java.nio.file.Files.createDirectories(cache.getParent());
+                    java.nio.file.Files.writeString(cache, FIXTURE);
+                } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+                dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+                dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
+            });
+            for (int[] combo : SCALES) {
+                context.getInput().resizeWindow(combo[0], combo[1]);
+                context.runOnClient(mc -> {
+                    mc.options.guiScale().set(combo[2]);
+                    mc.resizeDisplay();
+                });
+                context.setScreen(() -> new MapleDashboardScreen(null));
+                context.waitTicks(4);
+                context.takeScreenshot("maple-dashboard-rust-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+            }
+            context.getInput().resizeWindow(1280, 720);
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            });
+            verifyDashboardNative(context);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
+            return;
+        }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
         screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
@@ -146,6 +177,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         context.waitTicks(5);
         verifyTitleNavigation(context);
+        verifyDashboardNative(context);
         // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
         context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
         context.waitTicks(4);
@@ -631,6 +663,36 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(3);
             context.runOnClient(mc -> check("return to title after " + label, mc.screen instanceof MapleTitleScreen));
         }
+    }
+
+    private static void verifyDashboardNative(ClientGameTestContext context) {
+        if (!MapleUiNative.available()) return;
+        context.setScreen(() -> new MapleDashboardScreen(null));
+        context.waitTicks(4);
+        context.runOnClient(mc -> check("the production dashboard owns a live Rust UI session",
+            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi()));
+        context.takeScreenshot("maple-dashboard-rust-1280x720-gui2");
+        context.getInput().pressKey(Keys.TAB);
+        context.waitTick();
+        context.takeScreenshot("maple-dashboard-rust-keyboard-focus-1280x720-gui2");
+        context.getInput().pressKey(Keys.ENTER);
+        context.waitTicks(3);
+        context.runOnClient(mc -> check("the Rust dashboard primary action opens multiplayer",
+            mc.screen instanceof MapleJoinMultiplayerScreen));
+        context.setScreen(() -> new MapleDashboardScreen(null));
+        context.waitTicks(3);
+        context.runOnClient(mc -> check("reopening the production dashboard creates a fresh live Rust session",
+            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi()));
+        int[] heroCentre = new int[2];
+        context.runOnClient(mc -> {
+            heroCentre[0] = mc.getWindow().getGuiScaledWidth() - 76;
+            heroCentre[1] = 91;
+        });
+        clickGui(context, heroCentre, 0);
+        context.getInput().releaseMouse(0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> check("the Minecraft mouse click activates the Rust dashboard primary action",
+            mc.screen instanceof MapleJoinMultiplayerScreen));
     }
 
     private static void moveGui(ClientGameTestContext context, int[] gui) {
