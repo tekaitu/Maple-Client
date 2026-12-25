@@ -4,6 +4,7 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -22,6 +23,20 @@ public final class MapleUiNative {
     private static volatile boolean loaded;
     private static volatile boolean loadWarningLogged;
 
+    /** Host callback contract passed to Rust. It contains no Minecraft types. */
+    @FunctionalInterface
+    public interface HostTextMeasurer {
+        /** Returns measured advance and line height in logical UI units. */
+        float[] measure(String text, float fontSize, int weight);
+    }
+
+    private static final HostTextMeasurer HOST_TEXT_MEASURER = (text, fontSize, weight) -> {
+        Font font = Minecraft.getInstance().font;
+        Component value = Component.literal(text).withStyle(style -> style.withBold(weight == 2));
+        float scale = fontSize / 9.0f;
+        return new float[] {font.width(value) * scale, font.lineHeight * scale};
+    };
+
     private MapleUiNative() { }
 
     public static boolean available() {
@@ -31,7 +46,7 @@ public final class MapleUiNative {
 
     public static Session create(int width, int height, float scale) {
         if (!available()) return null;
-        long handle = nativeCreate(width, height, scale);
+        long handle = nativeCreate(width, height, scale, HOST_TEXT_MEASURER);
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
@@ -179,7 +194,7 @@ public final class MapleUiNative {
         CoreLog.warn(message, error);
     }
 
-    private static native long nativeCreate(int width, int height, float scale);
+    private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native void nativeDestroy(long handle);
     private static native void nativeResize(long handle, int width, int height, float scale);
     private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
