@@ -1,0 +1,197 @@
+package dev.mapleclient.client.nativeui;
+
+import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.core.log.CoreLog;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
+public final class MapleUiNative {
+    private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
+    private static volatile boolean loaded;
+    private static volatile boolean loadWarningLogged;
+
+    private MapleUiNative() { }
+
+    public static boolean available() {
+        if (LOAD_ATTEMPTED.compareAndSet(false, true)) loadLibrary();
+        return loaded;
+    }
+
+    public static Session create(int width, int height, float scale) {
+        if (!available()) return null;
+        long handle = nativeCreate(width, height, scale);
+        return handle > 0 ? new Session(handle, width, height, scale) : null;
+    }
+
+    /** Paints the versioned primitive buffer using Minecraft's current GUI pipeline. */
+    public static void draw(GuiGraphics graphics, Font font, byte[] frame) {
+        if (frame == null || frame.length < Integer.BYTES) return;
+        ByteBuffer buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
+        int count = buffer.getInt();
+        if (count < 0 || count > 4096) return;
+        int clips = 0;
+        try {
+            for (int index = 0; index < count; index++) {
+                int kind = Byte.toUnsignedInt(buffer.get());
+                switch (kind) {
+                    case 1 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        float radius = buffer.getFloat();
+                        int fill = buffer.getInt();
+                        int border = buffer.getInt();
+                        Gfx.fillRound(graphics, x, y, width, height, radius, fill);
+                        if (border != 0) Gfx.strokeRound(graphics, x, y, width, height, radius, 0.8f, border);
+                    }
+                    case 2 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        int color = buffer.getInt();
+                        int align = Byte.toUnsignedInt(buffer.get());
+                        int size = Byte.toUnsignedInt(buffer.get());
+                        int length = buffer.getInt();
+                        if (length < 0 || length > buffer.remaining()) throw new IllegalArgumentException("Invalid Maple UI text length");
+                        byte[] bytes = new byte[length];
+                        buffer.get(bytes);
+                        String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+                        // GUI logical units are already scaled by Minecraft. Keep text rasterization native to Minecraft.
+                        int tx = Math.round(x);
+                        int ty = Math.round(y);
+                        if (align == 1) graphics.drawCenteredString(font, text, tx, ty, color);
+                        else graphics.drawString(font, text, align == 2 ? tx - font.width(text) : tx, ty, color, false);
+                        if (size > 2) throw new IllegalArgumentException("Unknown Maple UI text size");
+                    }
+                    case 3 -> {
+                        int x = Math.round(buffer.getFloat());
+                        int y = Math.round(buffer.getFloat());
+                        int width = Math.max(0, Math.round(buffer.getFloat()));
+                        int height = Math.max(0, Math.round(buffer.getFloat()));
+                        graphics.enableScissor(x, y, x + width, y + height);
+                        clips++;
+                    }
+                    case 4 -> {
+                        if (clips > 0) {
+                            graphics.disableScissor();
+                            clips--;
+                        }
+                    }
+                    default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
+                }
+            }
+        } catch (RuntimeException error) {
+            logLoadFailure("Maple UI returned an invalid draw buffer; skipping this frame", error);
+        } finally {
+            while (clips-- > 0) graphics.disableScissor();
+        }
+    }
+
+    private static synchronized void loadLibrary() {
+        if (loaded) return;
+        String explicit = System.getProperty("maple.ui.native.path");
+        if (explicit != null && !explicit.isBlank()) {
+            try {
+                System.load(Path.of(explicit).toAbsolutePath().toString());
+                loaded = true;
+                return;
+            } catch (LinkageError | SecurityException error) {
+                logLoadFailure("Could not load Maple UI native library from maple.ui.native.path", error);
+            }
+        }
+        String resource = "/natives/" + platformDirectory() + "/" + libraryFileName();
+        try (InputStream input = MapleUiNative.class.getResourceAsStream(resource)) {
+            if (input == null) {
+                try {
+                    System.loadLibrary("maple_ui_ffi");
+                    loaded = true;
+                    return;
+                } catch (LinkageError | SecurityException error) {
+                    logLoadFailure("Maple UI native library is not packaged; the optional Rust UI demo is unavailable", error);
+                    return;
+                }
+            }
+            Path extracted = Files.createTempFile("maple-ui-", libraryFileName());
+            Files.copy(input, extracted, StandardCopyOption.REPLACE_EXISTING);
+            extracted.toFile().deleteOnExit();
+            System.load(extracted.toAbsolutePath().toString());
+            loaded = true;
+        } catch (IOException | LinkageError | SecurityException error) {
+            logLoadFailure("Could not extract or load the Maple UI native library", error);
+        }
+    }
+
+    private static String platformDirectory() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String platform = os.contains("win") ? "windows" : os.contains("mac") ? "macos" : "linux";
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        if (arch.equals("amd64") || arch.equals("x86_64")) arch = "x86_64";
+        else if (arch.equals("aarch64") || arch.equals("arm64")) arch = "aarch64";
+        return platform + "-" + arch;
+    }
+
+    private static String libraryFileName() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return os.contains("win") ? "maple_ui_ffi.dll" : os.contains("mac") ? "libmaple_ui_ffi.dylib" : "libmaple_ui_ffi.so";
+    }
+
+    private static void logLoadFailure(String message, Throwable error) {
+        if (loadWarningLogged) return;
+        loadWarningLogged = true;
+        CoreLog.warn(message, error);
+    }
+
+    private static native long nativeCreate(int width, int height, float scale);
+    private static native void nativeDestroy(long handle);
+    private static native void nativeResize(long handle, int width, int height, float scale);
+    private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
+    private static native boolean nativeMouse(long handle, double x, double y, int button, boolean pressed);
+    private static native boolean nativeKey(long handle, int key, boolean pressed, boolean shift);
+    private static native boolean nativeFocused(long handle);
+    private static native int nativeActivationCount(long handle);
+
+    public static final class Session implements AutoCloseable {
+        private long handle;
+        private int width;
+        private int height;
+        private float scale;
+
+        private Session(long handle, int width, int height, float scale) {
+            this.handle = handle;
+            this.width = width;
+            this.height = height;
+            this.scale = scale;
+        }
+
+        public void resizeIfNeeded(int nextWidth, int nextHeight, float nextScale) {
+            if (handle == 0 || (width == nextWidth && height == nextHeight && Float.compare(scale, nextScale) == 0)) return;
+            width = nextWidth;
+            height = nextHeight;
+            scale = nextScale;
+            nativeResize(handle, width, height, scale);
+        }
+
+        public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
+        public boolean mouse(double x, double y, int button, boolean pressed) { return handle != 0 && nativeMouse(handle, x, y, button, pressed); }
+        public boolean key(int key, boolean pressed, boolean shift) { return handle != 0 && nativeKey(handle, key, pressed, shift); }
+        public boolean focused() { return handle != 0 && nativeFocused(handle); }
+        public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
+
+        @Override public void close() {
+            long previous = handle;
+            handle = 0;
+            if (previous != 0 && loaded) nativeDestroy(previous);
+        }
+    }
+}
