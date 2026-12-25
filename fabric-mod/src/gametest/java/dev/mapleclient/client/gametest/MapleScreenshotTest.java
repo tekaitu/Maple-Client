@@ -1739,7 +1739,12 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     private static void measurePerformance(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
         context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.setEnabled(true));
         for (String name : new String[] {"menu", "menu-fps", "menu-profiles", "rust-ui"}) {
-            context.setScreen(screens.get(name));
+            Supplier<Screen> screenFactory = screens.get(name);
+            if (screenFactory == null) {
+                System.out.println("[maple-perf] screen=" + name + " skipped: optional screen is unavailable");
+                continue;
+            }
+            context.setScreen(screenFactory);
             context.waitTicks(10);
             context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.MENU.clear());
             context.waitTicks(200);
