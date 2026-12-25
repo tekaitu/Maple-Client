@@ -10,6 +10,7 @@ import dev.mapleclient.client.MapleJoinMultiplayerScreen;
 import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.HudEditorScreen;
 import dev.mapleclient.client.ValueEntryScreen;
+import dev.mapleclient.client.nativeui.MapleUiNative;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,6 +44,29 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             }
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_RUST_UI_CAPTURE"))) {
+            context.waitTicks(20);
+            for (int[] combo : SCALES) {
+                context.getInput().resizeWindow(combo[0], combo[1]);
+                context.runOnClient(mc -> {
+                    mc.options.guiScale().set(combo[2]);
+                    mc.resizeDisplay();
+                });
+                context.setScreen(() -> new MapleUiRustDemoScreen(null));
+                context.waitTicks(4);
+                context.takeScreenshot("rust-ui-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+            }
+            context.getInput().resizeWindow(1280, 720);
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            });
+            context.waitTicks(4);
+            verifyRustUi(context);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
+            return;
+        }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
         screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
@@ -55,6 +79,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         screens.put("wardrobe-default", () -> new WardrobeScreen(null));
         screens.put("social", () -> new SocialScreen(null));
         screens.put("hud-editor", () -> new HudEditorScreen(null));
+        if (MapleUiNative.available()) {
+            screens.put("rust-ui", () -> new MapleUiRustDemoScreen(null));
+        } else {
+            System.out.println("[maple-ui] Rust UI screenshot checks skipped: optional native library is not packaged.");
+        }
         screens.put("hud-editor-fps", () -> new HudEditorScreen(null, "fps"));
         for (String id : new String[] {"armor_status", "keystrokes", "fps", "ping"})
             screens.put("settings-" + id, () -> new dev.mapleclient.client.ModSettingsScreen(null, dev.mapleclient.core.module.ModRegistry.find(id).orElseThrow()));
@@ -192,6 +221,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyPvpModules(context);
         verifyMapleGlyph(context);
         measurePerformance(context, screens);
+        verifyRustUi(context);
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(10);
         ensureServerStopped(context, null);
@@ -1654,6 +1684,36 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.runOnClient(mc -> System.out.println("[maple-perf] screen=" + name + " 1280x720 gui2: " + dev.mapleclient.core.perf.PerfMeter.MENU.stats()));
         }
         context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.setEnabled(false));
+    }
+
+    private static void verifyRustUi(ClientGameTestContext context) {
+        if (!MapleUiNative.available()) return;
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(4);
+        context.runOnClient(mc -> {
+            var screen = (MapleUiRustDemoScreen) mc.screen;
+            check("the optional Rust library created a live Minecraft UI session", screen.hasNativeSession());
+        });
+        context.takeScreenshot("rust-ui-default-1280x720-gui2");
+        context.getInput().pressKey(Keys.TAB);
+        context.waitTick();
+        context.runOnClient(mc -> check("Rust button receives keyboard focus", ((MapleUiRustDemoScreen) mc.screen).nativeFocused()));
+        context.takeScreenshot("rust-ui-keyboard-focus-1280x720-gui2");
+        context.getInput().pressKey(Keys.ENTER);
+        context.waitTick();
+        context.runOnClient(mc -> check("Enter activates the Rust button", ((MapleUiRustDemoScreen) mc.screen).nativeActivationCount() == 1));
+        int[] centre = new int[2];
+        context.runOnClient(mc -> {
+            centre[0] = mc.getWindow().getGuiScaledWidth() / 2;
+            centre[1] = mc.getWindow().getGuiScaledHeight() / 2;
+        });
+        moveGui(context, centre);
+        context.getInput().pressMouse(0);
+        context.waitTick();
+        context.getInput().releaseMouse(0);
+        context.waitTick();
+        context.runOnClient(mc -> check("mouse activates the Rust button", ((MapleUiRustDemoScreen) mc.screen).nativeActivationCount() == 2));
+        context.takeScreenshot("rust-ui-mouse-activated-1280x720-gui2");
     }
 
     private static void check(String what, boolean ok) { if (!ok) throw new IllegalStateException("Profile check failed: " + what); }

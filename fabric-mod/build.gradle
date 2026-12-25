@@ -96,6 +96,30 @@ tasks.withType(ProcessResources).configureEach {
     }
 }
 
+// Maple-UI is an independent repository. Pass its built native artifact explicitly;
+// production jars remain buildable when the optional Rust library is not supplied.
+def mapleUiNativeFile = providers.gradleProperty('mapleUiNativeFile')
+if (mapleUiNativeFile.isPresent()) {
+    def nativeFile = file(mapleUiNativeFile.get())
+    def osName = System.getProperty('os.name', '').toLowerCase(java.util.Locale.ROOT)
+    def archName = System.getProperty('os.arch', '').toLowerCase(java.util.Locale.ROOT)
+    def nativePlatform = (osName.contains('win') ? 'windows' : osName.contains('mac') ? 'macos' : 'linux') + '-' +
+        (archName in ['amd64', 'x86_64'] ? 'x86_64' : archName in ['aarch64', 'arm64'] ? 'aarch64' : archName)
+    def nativeName = osName.contains('win') ? 'maple_ui_ffi.dll' : osName.contains('mac') ? 'libmaple_ui_ffi.dylib' : 'libmaple_ui_ffi.so'
+    tasks.named('processClientResources').configure {
+        inputs.file(nativeFile)
+        from(nativeFile) {
+            into "natives/${nativePlatform}"
+            rename { nativeName }
+        }
+        doFirst {
+            if (!nativeFile.isFile()) {
+                throw new GradleException("mapleUiNativeFile does not point to a built native library: ${nativeFile}")
+            }
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 21
 }
