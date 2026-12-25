@@ -1,6 +1,8 @@
 package dev.mapleclient.client.nativeui;
 
 import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.ui.Look;
+import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,7 +35,7 @@ public final class MapleUiNative {
 
     private static final HostTextMeasurer HOST_TEXT_MEASURER = (text, fontSize, weight) -> {
         Font font = Minecraft.getInstance().font;
-        Component value = Component.literal(text).withStyle(style -> style.withBold(weight == 2));
+        Component value = mapleText(text, fontSize, weight);
         float scale = fontSize / 9.0f;
         return new float[] {font.width(value) * scale, font.lineHeight * scale};
     };
@@ -90,16 +92,22 @@ public final class MapleUiNative {
                         int align = Byte.toUnsignedInt(buffer.get());
                         int size = Byte.toUnsignedInt(buffer.get());
                         int length = buffer.getInt();
-                        if (length < 0 || length > buffer.remaining()) throw new IllegalArgumentException("Invalid Maple UI text length");
+                        if (length < 0 || length > buffer.remaining() || align > 2 || size > 2) {
+                            throw new IllegalArgumentException("Invalid Maple UI text command");
+                        }
                         byte[] bytes = new byte[length];
                         buffer.get(bytes);
                         String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+                        Component component = switch (size) {
+                            case 0 -> MapleUi.small(text);
+                            case 1 -> MapleUi.body(text);
+                            default -> MapleUi.heading(text);
+                        };
                         // GUI logical units are already scaled by Minecraft. Keep text rasterization native to Minecraft.
                         int tx = Math.round(x);
                         int ty = Math.round(y);
-                        if (align == 1) graphics.drawCenteredString(font, text, tx, ty, color);
-                        else graphics.drawString(font, text, align == 2 ? tx - font.width(text) : tx, ty, color, false);
-                        if (size > 2) throw new IllegalArgumentException("Unknown Maple UI text size");
+                        if (align == 1) graphics.drawCenteredString(font, component, tx, ty, color);
+                        else graphics.drawString(font, component, align == 2 ? tx - font.width(component) : tx, ty, color, false);
                     }
                     case 3 -> {
                         int x = Math.round(buffer.getFloat());
@@ -130,7 +138,7 @@ public final class MapleUiNative {
                         byte[] bytes = new byte[length];
                         buffer.get(bytes);
                         String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                        Component component = Component.literal(value).withStyle(style -> style.withBold(weight == 2));
+                        Component component = mapleText(value, fontSize, weight);
                         float scale = fontSize / 9.0f;
                         int textWidth = font.width(component);
                         float left = align == 1 ? x - textWidth * scale * 0.5f : align == 2 ? x - textWidth * scale : x;
@@ -138,7 +146,7 @@ public final class MapleUiNative {
                         graphics.pose().translate(left, y);
                         graphics.pose().scale(scale, scale);
                         graphics.drawString(font, component, 0, 0, color, false);
-                        if (weight == 1) graphics.drawString(font, component, 1, 0, color, false);
+                        if (weight == 1 && Look.MINECRAFT_FONT) graphics.drawString(font, component, 1, 0, color, false);
                         graphics.pose().popMatrix();
                     }
                     case 6 -> {
@@ -154,6 +162,21 @@ public final class MapleUiNative {
                         dev.mapleclient.client.ui.Glyphs.draw(graphics, glyph, Math.round(x), Math.round(y),
                             Math.max(1, Math.round(Math.min(width, height))), color);
                     }
+                    case 7 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        float radius = buffer.getFloat();
+                        float spread = buffer.getFloat();
+                        int color = buffer.getInt();
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || !Float.isFinite(radius) || !Float.isFinite(spread) || width <= 0 || height <= 0
+                            || radius < 0 || spread <= 0 || spread > 64) {
+                            throw new IllegalArgumentException("Invalid Maple UI shadow command");
+                        }
+                        Gfx.shadow(graphics, x, y, width, height, radius, spread, color);
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -162,6 +185,15 @@ public final class MapleUiNative {
         } finally {
             while (clips-- > 0) graphics.disableScissor();
         }
+    }
+
+    private static Component mapleText(String value, float fontSize, int weight) {
+        if (weight == 0) return fontSize < 8.0f ? MapleUi.smallRegular(value) : MapleUi.bodyRegular(value);
+        Component component = fontSize < 8.0f ? MapleUi.small(value)
+            : fontSize > 10.0f ? MapleUi.heading(value) : MapleUi.body(value);
+        return weight == 2 && Look.MINECRAFT_FONT
+            ? component.copy().withStyle(style -> style.withBold(true))
+            : component;
     }
 
     private static synchronized void loadLibrary() {
