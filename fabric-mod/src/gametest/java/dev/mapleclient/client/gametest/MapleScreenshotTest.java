@@ -1676,7 +1676,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
      */
     private static void measurePerformance(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
         context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.setEnabled(true));
-        for (String name : new String[] {"menu", "menu-fps", "menu-profiles"}) {
+        for (String name : new String[] {"menu", "menu-fps", "menu-profiles", "rust-ui"}) {
             context.setScreen(screens.get(name));
             context.waitTicks(10);
             context.runOnClient(mc -> dev.mapleclient.core.perf.PerfMeter.MENU.clear());
@@ -1694,26 +1694,76 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             var screen = (MapleUiRustDemoScreen) mc.screen;
             check("the optional Rust library created a live Minecraft UI session", screen.hasNativeSession());
         });
-        context.takeScreenshot("rust-ui-default-1280x720-gui2");
+        context.takeScreenshot("maple-ui-components-default-1280x720-gui2");
         context.getInput().pressKey(Keys.TAB);
         context.waitTick();
         context.runOnClient(mc -> check("Rust button receives keyboard focus", ((MapleUiRustDemoScreen) mc.screen).nativeFocused()));
-        context.takeScreenshot("rust-ui-keyboard-focus-1280x720-gui2");
+        context.takeScreenshot("maple-ui-components-keyboard-focus-1280x720-gui2");
         context.getInput().pressKey(Keys.ENTER);
         context.waitTick();
         context.runOnClient(mc -> check("Enter activates the Rust button", ((MapleUiRustDemoScreen) mc.screen).nativeActivationCount() == 1));
-        int[] centre = new int[2];
-        context.runOnClient(mc -> {
-            centre[0] = mc.getWindow().getGuiScaledWidth() / 2;
-            centre[1] = mc.getWindow().getGuiScaledHeight() / 2;
-        });
-        moveGui(context, centre);
-        context.getInput().pressMouse(0);
-        context.waitTick();
+        clickGui(context, new int[] {24, 56}, 0);
         context.getInput().releaseMouse(0);
         context.waitTick();
-        context.runOnClient(mc -> check("mouse activates the Rust button", ((MapleUiRustDemoScreen) mc.screen).nativeActivationCount() == 2));
-        context.takeScreenshot("rust-ui-mouse-activated-1280x720-gui2");
+        context.runOnClient(mc -> check("the primary button responds to Minecraft mouse input", ((MapleUiRustDemoScreen) mc.screen).nativeActivationCount() == 2));
+        context.takeScreenshot("maple-ui-components-mouse-activated-1280x720-gui2");
+
+        clickGui(context, new int[] {20, 90}, 0);
+        context.getInput().releaseMouse(0);
+        context.runOnClient(mc -> check("Minecraft text input reaches the Rust text field", ((MapleUiRustDemoScreen) mc.screen).typeTextForTest("Maple")));
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-text-entry-1280x720-gui2");
+
+        clickGui(context, new int[] {504, 90}, 0);
+        context.getInput().releaseMouse(0);
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-dropdown-open-1280x720-gui2");
+        clickGui(context, new int[] {504, 132}, 0);
+        context.getInput().releaseMouse(0);
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-dropdown-selected-1280x720-gui2");
+
+        clickGui(context, new int[] {20, 276}, 1);
+        context.getInput().releaseMouse(1);
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-context-menu-1280x720-gui2");
+        clickGui(context, new int[] {20, 297}, 0);
+        context.getInput().releaseMouse(0);
+
+        moveGui(context, new int[] {170, 276});
+        context.waitTicks(3);
+        context.takeScreenshot("maple-ui-components-tooltip-1280x720-gui2");
+
+        clickGui(context, new int[] {24, 312}, 0);
+        context.getInput().releaseMouse(0);
+        context.waitTicks(2);
+        context.takeScreenshot("maple-ui-components-dialog-1280x720-gui2");
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTick();
+
+        context.runOnClient(mc -> check("scrolling changes the nested list", ((MapleUiRustDemoScreen) mc.screen).scrollForTest(100, 214, -1.0)));
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-scrolled-list-1280x720-gui2");
+
+        // The scale-4 logical viewport is intentionally short; verify that the whole nested showcase remains reachable.
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(4);
+            mc.resizeDisplay();
+        });
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(3);
+        context.runOnClient(mc -> check("the compact Rust showcase scrolls at GUI scale 4",
+            ((MapleUiRustDemoScreen) mc.screen).scrollForTest(80, 150, -8.0)));
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-scrolled-gui4-1920x1080");
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+        });
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(2);
     }
 
     private static void check(String what, boolean ok) { if (!ok) throw new IllegalStateException("Profile check failed: " + what); }

@@ -27,6 +27,7 @@ final class MapleUiRustDemoScreen extends MapleScreen {
             return;
         }
         session.resizeIfNeeded(width, height, (float) minecraft.getWindow().getGuiScale());
+        session.frame(delta);
         MapleUiNative.draw(graphics, font, session.render(mouseX, mouseY));
     }
 
@@ -40,18 +41,36 @@ final class MapleUiRustDemoScreen extends MapleScreen {
         return super.onMouseReleased(event);
     }
 
+    @Override protected boolean onMouseDragged(net.minecraft.client.input.MouseButtonEvent event, double deltaX, double deltaY) {
+        if (session != null) {
+            session.pointerMoved(event.x(), event.y());
+            return true;
+        }
+        return super.onMouseDragged(event, deltaX, deltaY);
+    }
+
+    @Override protected boolean onMouseScrolled(double x, double y, double horizontal, double vertical) {
+        return session != null && session.scroll(x, y, horizontal, vertical) || super.onMouseScrolled(x, y, horizontal, vertical);
+    }
+
     @Override protected boolean onKeyPressed(net.minecraft.client.input.KeyEvent event) {
         if (session != null) {
-            boolean handled = session.key(event.key(), true, false);
+            boolean handled = session.key(event.key(), true, (event.modifiers() & dev.mapleclient.core.input.Keys.MOD_SHIFT) != 0);
             System.out.println("[maple-ui-native] key=" + event.key() + " handled=" + handled + " focused=" + session.focused());
             if (handled) return true;
         }
         return super.onKeyPressed(event);
     }
 
+    @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        return session != null && session.text(event.codepointAsString()) || super.charTyped(event);
+    }
+
     boolean nativeFocused() { return session != null && session.focused(); }
     int nativeActivationCount() { return session == null ? 0 : session.activationCount(); }
     boolean hasNativeSession() { return session != null; }
+    boolean typeTextForTest(String value) { return session != null && session.text(value); }
+    boolean scrollForTest(double x, double y, double amount) { return session != null && session.scroll(x, y, 0.0, amount); }
 
     @Override public void removed() {
         if (session != null) {

@@ -4,6 +4,7 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,6 +89,32 @@ public final class MapleUiNative {
                             clips--;
                         }
                     }
+                    case 5 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        int color = buffer.getInt();
+                        float fontSize = buffer.getFloat();
+                        float lineHeight = buffer.getFloat();
+                        int align = Byte.toUnsignedInt(buffer.get());
+                        int weight = Byte.toUnsignedInt(buffer.get());
+                        int length = buffer.getInt();
+                        if (length < 0 || length > buffer.remaining() || !Float.isFinite(fontSize) || fontSize < 4 || fontSize > 64 || !Float.isFinite(lineHeight) || align > 2 || weight > 2) {
+                            throw new IllegalArgumentException("Invalid Maple UI styled text command");
+                        }
+                        byte[] bytes = new byte[length];
+                        buffer.get(bytes);
+                        String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+                        Component component = Component.literal(value).withStyle(style -> style.withBold(weight == 2));
+                        float scale = fontSize / 9.0f;
+                        int textWidth = font.width(component);
+                        float left = align == 1 ? x - textWidth * scale * 0.5f : align == 2 ? x - textWidth * scale : x;
+                        graphics.pose().pushMatrix();
+                        graphics.pose().translate(left, y);
+                        graphics.pose().scale(scale, scale);
+                        graphics.drawString(font, component, 0, 0, color, false);
+                        if (weight == 1) graphics.drawString(font, component, 1, 0, color, false);
+                        graphics.pose().popMatrix();
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -157,7 +184,11 @@ public final class MapleUiNative {
     private static native void nativeResize(long handle, int width, int height, float scale);
     private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
     private static native boolean nativeMouse(long handle, double x, double y, int button, boolean pressed);
+    private static native void nativePointerMove(long handle, double x, double y);
+    private static native boolean nativeScroll(long handle, double x, double y, double deltaX, double deltaY);
+    private static native boolean nativeText(long handle, String text);
     private static native boolean nativeKey(long handle, int key, boolean pressed, boolean shift);
+    private static native void nativeFrame(long handle, float deltaSeconds);
     private static native boolean nativeFocused(long handle);
     private static native int nativeActivationCount(long handle);
 
@@ -184,7 +215,11 @@ public final class MapleUiNative {
 
         public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
         public boolean mouse(double x, double y, int button, boolean pressed) { return handle != 0 && nativeMouse(handle, x, y, button, pressed); }
+        public void pointerMoved(double x, double y) { if (handle != 0) nativePointerMove(handle, x, y); }
+        public boolean scroll(double x, double y, double deltaX, double deltaY) { return handle != 0 && nativeScroll(handle, x, y, deltaX, deltaY); }
+        public boolean text(String value) { return handle != 0 && nativeText(handle, value); }
         public boolean key(int key, boolean pressed, boolean shift) { return handle != 0 && nativeKey(handle, key, pressed, shift); }
+        public void frame(float deltaSeconds) { if (handle != 0) nativeFrame(handle, deltaSeconds); }
         public boolean focused() { return handle != 0 && nativeFocused(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
 
