@@ -177,6 +177,21 @@ public final class MapleUiNative {
                         }
                         Gfx.shadow(graphics, x, y, width, height, radius, spread, color);
                     }
+                    case 8 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int start = buffer.getInt();
+                        int end = buffer.getInt();
+                        int axis = Byte.toUnsignedInt(buffer.get());
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || width <= 0 || height <= 0 || axis > 1) {
+                            throw new IllegalArgumentException("Invalid Maple UI gradient command");
+                        }
+                        if (axis == 0) Gfx.horizontalGradient(graphics, x, y, width, height, start, end);
+                        else graphics.fillGradient(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height), start, end);
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -264,6 +279,7 @@ public final class MapleUiNative {
     private static native boolean nativeKey(long handle, int key, boolean pressed, boolean shift);
     private static native void nativeFrame(long handle, float deltaSeconds);
     private static native boolean nativeFocused(long handle);
+    private static native float nativeScrollOffset(long handle);
     private static native int nativeActivationCount(long handle);
     private static native int nativePollAction(long handle);
 
@@ -296,6 +312,7 @@ public final class MapleUiNative {
         public boolean key(int key, boolean pressed, boolean shift) { return handle != 0 && nativeKey(handle, key, pressed, shift); }
         public void frame(float deltaSeconds) { if (handle != 0) nativeFrame(handle, deltaSeconds); }
         public boolean focused() { return handle != 0 && nativeFocused(handle); }
+        public float scrollOffset() { return handle == 0 ? 0.0f : nativeScrollOffset(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
         public int pollAction() { return handle == 0 ? -1 : nativePollAction(handle); }
 

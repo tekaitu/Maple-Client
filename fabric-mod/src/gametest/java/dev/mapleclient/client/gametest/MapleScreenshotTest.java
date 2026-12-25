@@ -1811,9 +1811,18 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new MapleUiRustDemoScreen(null));
         context.waitTicks(2);
         context.runOnClient(mc -> check("the Rust showcase lower section scrolls at GUI scale 2",
-            ((MapleUiRustDemoScreen) mc.screen).scrollForTest(610, 340, -14.0)));
+            ((MapleUiRustDemoScreen) mc.screen).scrollForTest(610, 340, -100.0)));
         context.waitTick();
         context.takeScreenshot("maple-ui-components-lower-1280x720-gui2");
+
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var screen = (MapleUiRustDemoScreen) mc.screen;
+            for (int index = 0; index < 24; index++) screen.tabForTest(false);
+            check("keyboard focus scrolls clipped showcase controls into view", screen.scrollOffsetForTest() > 0.0f);
+        });
+        context.takeScreenshot("maple-ui-components-keyboard-scrolled-1280x720-gui2");
 
         context.getInput().resizeWindow(1280, 720);
         context.runOnClient(mc -> {
@@ -1844,6 +1853,15 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             ((MapleUiRustDemoScreen) mc.screen).scrollForTest(80, 150, -8.0)));
         context.waitTick();
         context.takeScreenshot("maple-ui-components-scrolled-gui4-1920x1080");
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> mc.resizeDisplay());
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(3);
+        context.takeScreenshot("maple-ui-components-compact-1280x720-gui4");
+        context.runOnClient(mc -> check("compact GUI scale 4 content remains scrollable",
+            ((MapleUiRustDemoScreen) mc.screen).scrollForTest(90, 140, -100.0)));
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-compact-scrolled-1280x720-gui4");
         context.getInput().resizeWindow(1280, 720);
         context.runOnClient(mc -> {
             mc.options.guiScale().set(2);

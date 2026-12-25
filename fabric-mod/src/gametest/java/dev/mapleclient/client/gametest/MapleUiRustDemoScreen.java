@@ -67,6 +67,8 @@ final class MapleUiRustDemoScreen extends MapleScreen {
     }
 
     boolean nativeFocused() { return session != null && session.focused(); }
+    boolean tabForTest(boolean shift) { return session != null && session.key(258, true, shift); }
+    float scrollOffsetForTest() { return session == null ? 0.0f : session.scrollOffset(); }
     int nativeActivationCount() { return session == null ? 0 : session.activationCount(); }
     boolean hasNativeSession() { return session != null; }
     boolean typeTextForTest(String value) { return session != null && session.text(value); }
