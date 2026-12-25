@@ -1807,8 +1807,33 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTick();
         context.takeScreenshot("maple-ui-components-scrolled-list-1280x720-gui2");
 
-        // The scale-4 logical viewport is intentionally short; verify that the whole nested showcase remains reachable.
+        // Capture the lower component catalog independently from the nested list so every reusable widget is visible.
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(2);
+        context.runOnClient(mc -> check("the Rust showcase lower section scrolls at GUI scale 2",
+            ((MapleUiRustDemoScreen) mc.screen).scrollForTest(610, 340, -14.0)));
+        context.waitTick();
+        context.takeScreenshot("maple-ui-components-lower-1280x720-gui2");
+
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(1);
+            mc.resizeDisplay();
+        });
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(3);
+        context.takeScreenshot("maple-ui-components-default-1280x720-gui1");
+
         context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(3);
+            mc.resizeDisplay();
+        });
+        context.setScreen(() -> new MapleUiRustDemoScreen(null));
+        context.waitTicks(3);
+        context.takeScreenshot("maple-ui-components-default-1920x1080-gui3");
+
+        // The scale-4 logical viewport is intentionally short; verify that the whole nested showcase remains reachable.
         context.runOnClient(mc -> {
             mc.options.guiScale().set(4);
             mc.resizeDisplay();
