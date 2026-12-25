@@ -26,6 +26,10 @@ public final class MapleDesignTokens {
     public static final int RADIUS_DIALOG = 12;
 
     public static final int CONTENT_MAX_WIDTH = 780;
+    /** Default Maple surfaces: neutral graphite lets the orange brand accent carry the emphasis. */
+    public static final int MAPLE_GRAPHITE = 0xFF191C21;
+    public static final int MAPLE_GRAPHITE_SURFACE = 0xFF25292F;
+    /** Optional forest palette, retained for the Colorful theme and existing player preferences. */
     public static final int MAPLE_FOREST = 0xFF172019;
     public static final int MAPLE_FOREST_SURFACE = 0xFF202A22;
     public static final int MAPLE_BONE = 0xFFF3F1E9;

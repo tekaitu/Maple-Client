@@ -159,9 +159,7 @@ public final class SettingsPanel {
         boolean active = active(s);
         int rh = rowHeightOf(s), r = right();
         boolean hover = mx >= x && mx < r && my >= top && my < top + rh && my >= y && my < y + h;
-        Gfx.fillRound(g, x, top + 1, r - x, rh - 2, 6, sel || hover ? t.cardHover : t.cardFill);
-        if (sel) Gfx.strokeRound(g, x, top + 1, r - x, rh - 2, 6, 0.5f, Gfx.withAlpha(t.accent, 0x90));
-        else if (hover) Gfx.strokeRound(g, x, top + 1, r - x, rh - 2, 6, 0.5f, t.border);
+        MapleComponentKit.selectionRow(g, x, top + 1, r - x, rh - 2, sel, hover, sel, active, t);
         int textColor = active ? t.text : Gfx.scaleAlpha(t.muted, 0.6f);
         String v = value(s);
         int cy = oneLine(s) ? top + rh / 2 : top + rh - 10;
@@ -176,7 +174,8 @@ public final class SettingsPanel {
         switch (s.kind()) {
             case TOGGLE -> {
                 boolean on = v.equals("true");
-                MapleToggle.draw(g, r - 28, cy - 6, on, toggleProgress(s.key(), on), active, t);
+                MapleToggle.draw(g, r - MapleComponentKit.SWITCH_WIDTH - 4, cy - MapleComponentKit.SWITCH_HEIGHT / 2,
+                    on, toggleProgress(s.key(), on), active, t);
             }
             case CHOICE -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
@@ -386,10 +385,8 @@ public final class SettingsPanel {
             boolean hover = mx >= r[0] && mx < r[0] + r[2] && my >= ry && my < ry + DD_ROW;
             if (hover) ddCursor = idx;
             boolean cur = choice.equals(current);
-            if (idx == ddCursor || cur) {
-                int rowFill = cur ? Gfx.mix(t.cardHover, t.accentGlow, 0.4f) : t.cardHover;
-                Gfx.fillRound(g, r[0] + 3, ry, r[2] - 6, DD_ROW - 2, 5, rowFill);
-            }
+            if (idx == ddCursor || cur) MapleComponentKit.selectionRow(g, r[0] + 3, ry, r[2] - 6, DD_ROW - 2,
+                cur, idx == ddCursor, idx == ddCursor, true, t);
             int accentTint = t.light ? t.accent : t.accentLight;
             if (cur) Gfx.fillRound(g, r[0] + 4, ry + 4, 2, DD_ROW - 10, 1, accentTint);
             drawPreview(g, font, previewOf(dd, choice), r[0] + 12, ry + (DD_ROW - 2 - MapleUi.LINE) / 2, cur ? t.text : Gfx.scaleAlpha(t.text, 0.85f), accentTint);

@@ -58,46 +58,16 @@ public final class MenuButton extends Button {
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(h * 0.24f, 6.5f);
-        int fill, edge, text, icon;
-        switch (kind) {
-            case PRIMARY -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xFA), t.accentLight, hover * 0.35f), t.accentDark, press);
-                edge = Gfx.withAlpha(0xFFFFFFFF, hover > 0.05f ? 0x52 : 0x2C);
-                text = dev.mapleclient.core.render.Colors.onColor(t.accent);
-                icon = text;
-            }
-            case QUIT -> {
-                fill = Gfx.mix(Gfx.mix(t.dangerBg, Gfx.withAlpha(t.danger, 0x8C), hover), Gfx.withAlpha(t.danger, 0xB0), press);
-                edge = Gfx.mix(t.dangerBorder, t.danger, hover);
-                text = Gfx.mix(t.dangerText, 0xFFFFFFFF, hover * 0.85f);
-                icon = text;
-            }
-            default -> {
-                int shade = t.light ? (0xFF000000 | (t.panel & 0xFFFFFF)) : 0xFF171A1F;
-                int alphaIdle = t.light ? 0xE6 : (t.glass ? 0x86 : 0xCC);
-                int alphaHover = t.light ? 0xF5 : (t.glass ? 0xAA : 0xE6);
-                int baseIdle = Gfx.withAlpha(shade, alphaIdle);
-                int baseHover = Gfx.withAlpha(t.light ? shade : 0xFF20242C, alphaHover);
-                fill = Gfx.mix(Gfx.mix(baseIdle, baseHover, hover), Gfx.withAlpha(shade, 0xF5), press);
-                edge = Gfx.mix(t.border, t.elevatedBorder, hover);
-                text = t.text;
-                icon = hover > 0.1f ? t.text : t.muted;
-            }
-        }
-        if (!active) {
-            fill = Gfx.scaleAlpha(fill, 0.55f);
-            edge = Gfx.scaleAlpha(edge, 0.55f);
-            text = Gfx.scaleAlpha(text, 0.6f);
-            icon = Gfx.scaleAlpha(icon, 0.6f);
-        }
-
-        Gfx.fillRound(g, x, y, w, h, radius, fill);
-        if (Look.GLASS && active) {
-            MapleUi.glassSheen(g, x, y, w, h, radius, 0x14 + Math.round(hover * 8));
-        }
-        if ((edge >>> 24) != 0) {
-            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, edge);
-        }
+        MapleComponentKit.ButtonVariant variant = switch (kind) {
+            case LIST -> MapleComponentKit.ButtonVariant.SECONDARY;
+            case PRIMARY -> MapleComponentKit.ButtonVariant.PRIMARY;
+            case QUIT -> MapleComponentKit.ButtonVariant.DANGER;
+            case SQUARE -> MapleComponentKit.ButtonVariant.ICON;
+        };
+        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius, variant,
+            new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, false), hover, press, 0f, t);
+        int text = ink.text();
+        int icon = ink.icon();
 
         Font font = mc.font;
         if (kind == Kind.SQUARE) {

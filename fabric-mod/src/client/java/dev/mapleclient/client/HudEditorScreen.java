@@ -100,53 +100,47 @@ public final class HudEditorScreen extends MapleScreen {
         if (savedHideGui == null) savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
 
-        smallHub = compact() || width < 360 || height < 210;
-        hubW = smallHub ? 124 : 148;
-        hubH = smallHub ? 22 : 24;
-        markH = smallHub ? 18 : 26;
-        markW = Brand.markWidth(markH);
-        quickSize = smallHub ? 20 : 24;
-        int quickGap = smallHub ? 5 : 6;
-        int totalHubH = markH + 8 + hubH + 6 + quickSize;
-        int topStart = Math.max(8, (height - totalHubH) / 2);
-
-        markY = topStart;
-        markX = (width - markW) / 2;
-        hubX = (width - hubW) / 2;
-        hubY = markY + markH + 8;
-        quickY = hubY + hubH + 6;
-
-        MapleButton modsBtn = MapleButton.of(hubX, hubY, hubW, hubH, Component.literal("MAPLE SETTINGS"),
-            b -> minecraft.setScreen(parent instanceof MapleMenuScreen ? parent : new MapleMenuScreen(this)));
-        addRenderableWidget(modsBtn);
-
-        int quickRowW = quickSize * 4 + quickGap * 3;
-        int qx = (width - quickRowW) / 2;
-        MapleButton widgetsBtn = MapleIconButton.widget(qx, quickY, quickSize, Icons.HUD, "Widgets", b -> {
-            if (pop == Pop.LIST) closePop();
-            else if (!closedThisClick) openList();
-        });
-        addRenderableWidget(widgetsBtn);
-
-        socialQuickBtn = MapleIconButton.widget(qx + quickSize + quickGap, quickY, quickSize, Icons.CHAT, "Friends & Chat",
+        smallHub = width < 360 || height < 210;
+        int barW = smallHub ? Math.min(242, width - 12) : 292;
+        int barH = 32, margin = 8;
+        int barX = (width - barW) / 2;
+        int topY = margin, bottomY = height - margin - barH;
+        var cfg = config();
+        int topHits = 0, bottomHits = 0;
+        for (HudElement e : HudElementRegistry.all()) {
+            if (e.removed(cfg)) continue;
+            int ex = e.x(cfg, width), ey = e.y(cfg, height);
+            if (ex < barX + barW && ex + e.width() > barX) {
+                if (ey < topY + barH && ey + e.height() > topY) topHits++;
+                if (ey < bottomY + barH && ey + e.height() > bottomY) bottomHits++;
+            }
+        }
+        int barY = bottomHits <= topHits ? bottomY : topY;
+        markH = 16; markW = Brand.markWidth(markH);
+        markX = barX + 6; markY = barY + (barH - markH) / 2;
+        hubX = markX + markW + 5; hubY = barY + 5;
+        hubW = smallHub ? 66 : 80; hubH = 22;
+        quickY = hubY; quickSize = 22;
+        int gap = 4, qx = hubX + hubW + gap;
+        int widgetsW = smallHub ? 48 : 62;
+        addRenderableWidget(MapleButton.of(hubX, hubY, hubW, hubH, Component.literal("Settings"),
+            b -> minecraft.setScreen(parent instanceof MapleMenuScreen ? parent : new MapleMenuScreen(this))));
+        addRenderableWidget(MapleButton.of(qx, quickY, widgetsW, quickSize, Component.literal("Widgets"), b -> {
+            if (pop == Pop.LIST) closePop(); else if (!closedThisClick) openList();
+        }));
+        int sx = qx + widgetsW + gap;
+        socialQuickBtn = MapleIconButton.widget(sx, quickY, quickSize, Icons.CHAT, "Friends & Chat",
             b -> minecraft.setScreen(new SocialScreen(this)));
         socialQuickBtn.withAlertDot(MapleNotificationIndicator.hasAlerts());
         addRenderableWidget(socialQuickBtn);
-
-        addRenderableWidget(MapleIconButton.widget(qx + (quickSize + quickGap) * 2, quickY, quickSize, Icons.COSMETICS, "Cosmetics",
+        addRenderableWidget(MapleIconButton.widget(sx + quickSize + gap, quickY, quickSize, Icons.COSMETICS, "Cosmetics",
             b -> minecraft.setScreen(new WardrobeScreen(this))));
-
-        MapleButton doneBtn = MapleIconButton.widget(qx + (quickSize + quickGap) * 3, quickY, quickSize, Icons.CHECK, "Done",
-            b -> minecraft.setScreen(parent));
-        addRenderableWidget(doneBtn);
-
-        buttonCentreX[0] = hubX + hubW / 2;
-        buttonCentreY[0] = hubY + hubH / 2;
-        buttonCentreX[1] = qx + quickSize / 2;
-        buttonCentreY[1] = quickY + quickSize / 2;
-        buttonCentreX[2] = qx + (quickSize + quickGap) * 3 + quickSize / 2;
-        buttonCentreY[2] = quickY + quickSize / 2;
-
+        int doneX = sx + (quickSize + gap) * 2;
+        addRenderableWidget(MapleButton.primary(doneX, quickY, smallHub ? 34 : 42, quickSize, Component.literal("Done"),
+            b -> minecraft.setScreen(parent)));
+        buttonCentreX[0] = hubX + hubW / 2; buttonCentreY[0] = hubY + hubH / 2;
+        buttonCentreX[1] = qx + widgetsW / 2; buttonCentreY[1] = quickY + quickSize / 2;
+        buttonCentreX[2] = doneX + (smallHub ? 34 : 42) / 2; buttonCentreY[2] = quickY + quickSize / 2;
         search = new EditBox(font, 0, 0, 100, 12, Component.literal("Search widgets"));
         search.setBordered(false);
         search.setTextShadow(false);
@@ -276,7 +270,8 @@ public final class HudEditorScreen extends MapleScreen {
             search.setTextColorUneditable(t.muted);
         }
         drawCanvas(g, mx, my, t);
-        // Centered Maple mark above the settings hub
+        Gfx.fillRound(g, markX - 6, hubY - 5, (buttonCentreX[2] - markX) * 2 + 6, 32, 8, t.panel);
+        Gfx.strokeRound(g, markX - 6, hubY - 5, (buttonCentreX[2] - markX) * 2 + 6, 32, 8, 0.5f, t.border);
         int markTint = t.light ? t.accent : 0xFFFFFFFF;
         MapleAssetTextures.drawMark(g, markX, markY, markW, markH, markTint);
         if (pop == Pop.LIST) drawList(g, mx, my, t);
@@ -384,13 +379,10 @@ public final class HudEditorScreen extends MapleScreen {
             Gfx.strokeRound(g, (width - ew) / 2f, Math.max(8, markY - 26), ew, 18, 6, 0.5f, t.border);
             MapleUi.centeredSmall(g, font, emptyMsg, width / 2, Math.max(13, markY - 21), t.text);
         }
-        if (pop == Pop.NONE && !drag.active() && width >= 300 && height >= 240) {
-            String hint = MapleUi.fitSmall(font, "Drag to move  ·  Arrow keys nudge  ·  Right-click for options", width - 160);
-            int hw = MapleUi.smallWidth(font, hint) + 18;
-            int hy = 56;
-            Gfx.fillRound(g, (width - hw) / 2f, hy, hw, 16, 6, t.cardSurface);
-            Gfx.strokeRound(g, (width - hw) / 2f, hy, hw, 16, 6, 0.5f, t.border);
-            MapleUi.centeredSmall(g, font, hint, width / 2, hy + 5, t.muted);
+        if (pop == Pop.NONE && !drag.active() && width >= 360 && height >= 240) {
+            String hint = "Drag to move  ·  Arrow keys to nudge  ·  Right-click for options";
+            int hy = hubY > height / 2 ? hubY - 17 : hubY + 27;
+            MapleUi.centeredSmall(g, font, hint, width / 2, hy, t.muted);
         }
     }
 

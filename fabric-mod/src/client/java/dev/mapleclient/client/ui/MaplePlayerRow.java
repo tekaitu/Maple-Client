@@ -20,9 +20,7 @@ public final class MaplePlayerRow {
                             boolean verifiedLeaf, MapleRank rank, MapleBadge badge,
                             String subtext, int unreadCount, boolean selected, boolean hovered,
                             int rightControlsReserve, MapleTheme t) {
-        int fill = selected ? t.cardSelected : (hovered ? t.cardHoverFill : t.cardSurface);
-        int border = selected ? Gfx.withAlpha(t.accent, 0xAA) : (hovered ? t.elevatedBorder : t.border);
-        MaplePanel.card(g, x, y, w, h, 6, fill, border, 0);
+        MapleComponentKit.selectionRow(g, x, y, w, h, selected, hovered, selected, true, t);
 
         int avatarSize = Math.min(18, Math.max(14, h - 14));
         int ax = x + 7;

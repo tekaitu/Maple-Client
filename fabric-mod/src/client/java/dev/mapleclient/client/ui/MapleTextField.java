@@ -22,8 +22,6 @@ public final class MapleTextField {
     }
 
     public static void drawChrome(GuiGraphics g, int x, int y, int w, int h, float radius, boolean focused, MapleTheme t) {
-        int accentInk = t.light ? t.accent : t.accentLight;
-        Gfx.fillRound(g, x, y, w, h, radius, Look.FIELD);
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, focused ? Gfx.withAlpha(accentInk, 0xCC) : t.border);
+        MapleComponentKit.field(g, x, y, w, h, radius, true, false, focused, t);
     }
 }

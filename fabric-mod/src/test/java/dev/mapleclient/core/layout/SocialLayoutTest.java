@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class SocialLayoutTest {
     private static final int[][] SIZES = {{320, 200}, {420, 260}, {480, 300}, {640, 360}, {800, 450}, {960, 540}};
 
-    @Test void desktopSizeDocksFriendsRightAndChatWindowCenterLeft() {
+    @Test void desktopSizeDocksFriendsLeftAndChatWindowCenterRight() {
         SocialLayout l = new SocialLayout(800, 450, 56, true);
         assertTrue(l.split);
         assertFalse(l.friendsPanel.intersects(l.chatWindow));
-        assertTrue(l.chatWindow.right() < l.friendsPanel.x(), "chat window sits left of right-docked friends panel");
+        assertTrue(l.friendsPanel.right() < l.chatWindow.x(), "friends navigation rail sits left of the active conversation");
         assertContains(l.friendsPanel, l.selfCard);
         assertContains(l.selfCard, l.statusToggle);
         assertContains(l.friendsPanel, l.searchBar);

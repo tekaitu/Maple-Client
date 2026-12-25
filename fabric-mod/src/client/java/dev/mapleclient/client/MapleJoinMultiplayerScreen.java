@@ -4,6 +4,7 @@ import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.runtime.MapleServerListAccess;
+import dev.mapleclient.client.ui.MapleChrome;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.MapleTooltip;
@@ -38,17 +39,91 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     private static final Component EDIT = Component.translatable("selectServer.edit"), DELETE = Component.translatable("selectServer.delete");
 
     private final List<PartnerEntry> partnerEntries = new ArrayList<>();
+    private final Screen parent;
+    private MapleChrome chrome;
     private DashboardConfig applied;
     private ServerSelectionList appliedList;
 
-    public MapleJoinMultiplayerScreen(Screen parent) { super(parent); }
+    public MapleJoinMultiplayerScreen(Screen parent) { super(parent); this.parent = parent; }
 
     @Override protected void init() {
         super.init();
         syncPartners();
         onSelectedChange();
+        int margin = width < 360 ? 8 : 12;
+        int stageW = Math.min(780, width - margin * 2), left = (width - stageW) / 2;
+        chrome = new MapleChrome(this, MapleChrome.Section.MULTIPLAYER, parent, this::onClose, null);
+        chrome.attach(left, stageW, this::addRenderableWidget);
+    }
+    @Override protected void repositionElements() {
+        super.repositionElements();
+        int margin = width < 360 ? 8 : 12;
+        int stageW = Math.min(780, width - margin * 2);
+        int left = (width - stageW) / 2;
+        boolean split = stageW >= 480;
+        int listW = split ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
+        int footerRows = stageW >= 490 ? 1 : 2;
+        int listY = stageW < 360 ? 78 : 92, footerY = height - margin - footerRows * 24;
+        if (serverSelectionList != null)
+            serverSelectionList.updateSizeAndPosition(listW, Math.max(24, footerY - listY - 8), left, listY);
+        String[] keys = {"selectServer.direct", "selectServer.add", "selectServer.refresh", "selectServer.edit", "selectServer.delete", "selectServer.select"};
+        for (var child : List.copyOf(children())) {
+            if (child instanceof net.minecraft.client.gui.components.StringWidget label) { label.visible = false; continue; }
+            if (!(child instanceof Button b) || !(b.getMessage().getContents() instanceof TranslatableContents tc)) continue;
+            String key = tc.getKey();
+            if (key.equals("gui.back")) {
+                b.visible = false;
+                continue;
+            }
+            int index = -1;
+            for (int i = 0; i < keys.length; i++) if (keys[i].equals(key)) { index = i; break; }
+            if (index < 0) continue;
+            int perRow = footerRows == 1 ? 6 : 3;
+            int gap = 4, bw = (stageW - gap * (perRow - 1)) / perRow;
+            int col = index % perRow, row = index / perRow;
+            b.setX(left + col * (bw + gap)); b.setY(footerY + row * 24);
+            b.setWidth(bw); b.setHeight(20);
+        }
     }
 
+    private void drawWorkspace(GuiGraphics g) {
+        var t = dev.mapleclient.client.ui.Look.CURRENT;
+        int margin = width < 360 ? 8 : 12, stageW = Math.min(780, width - margin * 2);
+        int x = (width - stageW) / 2;
+        int headerY = 46, headerH = 38;
+        if (stageW < 360) { headerY = 42; headerH = 28; }
+        dev.mapleclient.client.ui.MaplePage.surface(g, x, headerY, stageW, headerH, t);
+        MapleUi.headingText(g, font, "Multiplayer", x + 14, headerY + (stageW < 360 ? 2 : 5), t.text);
+        if (stageW >= 360) MapleUi.smallText(g, font, "Saved and local servers", x + 14, headerY + 19, t.muted, false);
+        boolean split = stageW >= 480;
+        int listW = split ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
+        int rows = stageW >= 490 ? 1 : 2;
+        int footerY = height - margin - rows * 24;
+        int listY = stageW < 360 ? 78 : 92;
+        int listH = Math.max(24, footerY - listY - 8);
+        dev.mapleclient.client.ui.MaplePage.surface(g, x, stageW < 360 ? 78 : 92, listW, listH, t);
+        if (split) {
+            int sx = x + listW + 8, sw = stageW - listW - 8;
+            dev.mapleclient.client.ui.MaplePage.surface(g, sx, stageW < 360 ? 78 : 92, sw, listH, t);
+            dev.mapleclient.client.ui.MaplePage.section(g, font, sx + 10, 104, "Server details", t);
+            dev.mapleclient.client.ui.MaplePanel.divider(g, sx + 10, 119, sw - 20, t);
+            var selected = serverSelectionList == null ? null : serverSelectionList.getSelected();
+            if (selected instanceof ServerSelectionList.OnlineServerEntry entry) {
+                var data = entry.getServerData();
+                MapleUi.text(g, font, MapleUi.fitBody(font, data.name, sw - 20), sx + 10, 130, t.text, false);
+                MapleUi.smallText(g, font, MapleUi.fitSmall(font, data.ip, sw - 20), sx + 10, 145, t.muted, false);
+            } else {
+                for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", sw - 20, 3)) {
+                    int i = 0;
+                    // Draw the wrapped description below the section heading.
+                }
+                int ty = 130;
+                for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", sw - 20, 3)) {
+                    MapleUi.smallText(g, font, line, sx + 10, ty, t.muted, false); ty += 11;
+                }
+            }
+        }
+    }
     @Override public void tick() {
         super.tick();
         syncPartners();
@@ -63,9 +138,12 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         dev.mapleclient.client.ui.Look.refresh(dev.mapleclient.core.config.MapleConfig.get(minecraft.gameDirectory.toPath()));
         MapleTooltip.beginFrame(this);
         syncPartners();
+        chrome.drawHeader(g, dev.mapleclient.client.ui.Look.CURRENT);
         for (PartnerEntry e : partnerEntries) e.startVisible = false;
+        drawWorkspace(g);
         super.render(g, mouseX, mouseY, delta);
         drawMapleButtons(g);
+        chrome.drawOverlay(g, mouseX, mouseY, dev.mapleclient.client.ui.Look.CURRENT);
         MapleTooltip.renderTracked(g, font, width, height, dev.mapleclient.client.ui.Look.CURRENT);
     }
 
@@ -98,7 +176,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
             int textW = font.width(label), iconW = textW + 22 <= w ? 10 : 0;
             int total = textW + (iconW > 0 ? iconW + 4 : 0), left = x + (w - total) / 2, ty = y + (h - 8) / 2;
             if (iconW > 0) { Glyphs.draw(g, icon, left, y + (h - 10) / 2, 10, lit ? accentInk : color); left += iconW + 4; }
-            g.drawString(font, label, left, ty, color, false);
+            MapleUi.text(g, font, MapleUi.fitBody(font, label.getString(), Math.max(12, x + w - left - 5)), left, ty, color, false);
         }
     }
 
@@ -119,6 +197,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     /** The START button can sit outside the row, where the list does not deliver clicks, so the screen handles it. */
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         ServerSelectionList list = this.serverSelectionList;
+        if (chrome.mouseClicked(event.x(), event.y(), event.button())) return true;
         if (list != null && event.button() == 0) {
             for (PartnerEntry e : partnerEntries) {
                 if (e.hitsStart(event.x(), event.y(), list.getY(), list.getY() + list.getHeight())) {
@@ -195,6 +274,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
 
     /** Vanilla reorders saved servers with Shift+Up/Down by list index; never reorder partner rows or move a personal row above partners. */
     @Override public boolean keyPressed(KeyEvent event) {
+        if (chrome.keyPressed(event.key())) return true;
         boolean shift = (event.modifiers() & Keys.MOD_SHIFT) != 0;
         boolean vertical = event.key() == Keys.UP || event.key() == Keys.DOWN;
         if (shift && vertical && this.serverSelectionList != null) {

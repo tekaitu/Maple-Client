@@ -9,7 +9,9 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleButton;
+import dev.mapleclient.client.ui.MapleComponentKit;
 import dev.mapleclient.client.ui.MaplePanel;
+import dev.mapleclient.client.ui.MaplePage;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
@@ -105,8 +107,9 @@ public final class WardrobeScreen extends MapleScreen {
 
     private EditBox searchBox;
     private boolean wideLayout;
+    private boolean compactLayout;
     private boolean themesOpen;
-    private MenuLayout.Rect leftCard, centerCard, rightCard;
+    private MenuLayout.Rect leftCard, centerCard, rightCard, railCard;
     private MenuLayout.Rect sceneRect, pedestalRect, resetBtnRect;
     private MenuLayout.Rect searchRect, gridRect, unequipBtnRect, equipBtnRect, optiToggleRect;
     private final List<MenuLayout.Rect> modeTabRects = new ArrayList<>();
@@ -147,40 +150,50 @@ public final class WardrobeScreen extends MapleScreen {
         }
 
         int px = contentX, py = contentY, pw = contentW, ph = contentBottom - contentY;
-        wideLayout = pw >= 450 && ph >= 175;
-        int gap = compact() ? 6 : 8;
-
-        modeTabRects.clear();
-        catPillRects.clear();
-        themeCardRects.clear();
-        swatchRects.clear();
+        wideLayout = pw >= 440 && ph >= 190;
+        // Minecraft clamps GUI scale when the resulting logical viewport would be too small.
+        // The 854×480 / requested GUI 3 capture therefore lands just above 160 logical pixels.
+        compactLayout = !wideLayout && ph < 210;
+        int gap = 8;
+        modeTabRects.clear(); catPillRects.clear(); themeCardRects.clear(); swatchRects.clear();
         customColorRect = null;
-
+        railCard = null;
         if (wideLayout) {
-            int leftW = Math.max(122, Math.min(182, Math.round(pw * 0.255f)));
-            int rightW = Math.max(138, Math.min(194, Math.round(pw * 0.275f)));
-            int centerW = Math.max(160, pw - leftW - gap - (themesOpen ? rightW + gap : 0));
-            leftCard = new MenuLayout.Rect(px, py, leftW, ph);
-            centerCard = new MenuLayout.Rect(leftCard.right() + gap, py, centerW, ph);
-            rightCard = themesOpen ? new MenuLayout.Rect(centerCard.right() + gap, py, rightW, ph) : null;
+            int railW = Math.min(104, Math.max(82, pw / 7));
+            int previewW = Math.min(174, Math.max(116, pw / 4));
+            int themeW = themesOpen ? Math.min(150, Math.max(120, pw / 5)) : 0;
+            railCard = new MenuLayout.Rect(px, py, railW, ph);
+            leftCard = new MenuLayout.Rect(railCard.right() + gap, py, previewW, ph);
+            int centerX = leftCard.right() + gap;
+            int centerW = pw - (centerX - px) - (themesOpen ? themeW + gap : 0);
+            centerCard = new MenuLayout.Rect(centerX, py, centerW, ph);
+            rightCard = themesOpen ? new MenuLayout.Rect(centerCard.right() + gap, py, themeW, ph) : null;
         } else {
-            int leftW = Math.max(96, Math.min(138, pw / 3));
+            int leftW = Math.max(76, Math.min(110, pw / 3));
             leftCard = new MenuLayout.Rect(px, py, leftW, ph);
-            centerCard = new MenuLayout.Rect(leftCard.right() + gap, py, Math.max(110, pw - leftW - gap), ph);
+            centerCard = new MenuLayout.Rect(leftCard.right() + 5, py, Math.max(80, pw - leftW - 5), ph);
             rightCard = null;
         }
 
-        // ---- Left Preview Card ----
-        int pad = 9;
-        int modeGap = 4;
-        int modeW = (leftCard.w() - pad * 2 - modeGap * 3) / 4;
-        int modeH = 22;
-        int modeY = leftCard.y() + pad;
-        for (int i = 0; i < 4; i++) {
-            modeTabRects.add(new MenuLayout.Rect(leftCard.x() + pad + i * (modeW + modeGap), modeY, modeW, modeH));
+        int pad = 8, modeGap = 3, modeH = 20;
+        if (wideLayout) {
+            int mw = (railCard.w() - pad * 2 - modeGap) / 2;
+            for (int i = 0; i < 4; i++) {
+                modeTabRects.add(new MenuLayout.Rect(railCard.x() + pad + (i % 2) * (mw + modeGap),
+                    railCard.y() + 28 + (i / 2) * (modeH + modeGap), mw, modeH));
+            }
+            for (int i = 0; i < CATEGORIES.length; i++) {
+                int ry = railCard.y() + 94 + i * 22;
+                if (ry + 20 <= railCard.bottom() - 4)
+                    catPillRects.add(new MenuLayout.Rect(railCard.x() + 5, ry, railCard.w() - 10, 20));
+            }
+        } else {
+            int mw = (leftCard.w() - 10 - modeGap) / 2;
+            for (int i = 0; i < 4; i++)
+                modeTabRects.add(new MenuLayout.Rect(leftCard.x() + 5 + (i % 2) * (mw + modeGap),
+                    leftCard.y() + 6 + (i / 2) * (modeH + modeGap), mw, modeH));
         }
-
-        int sceneTop = modeY + modeH + 6;
+        int sceneTop = wideLayout ? leftCard.y() + 26 : leftCard.y() + 52;
         int resetSize = 18;
         int sceneH = Math.max(64, leftCard.bottom() - pad - sceneTop - 8);
         sceneRect = new MenuLayout.Rect(leftCard.x() + pad, sceneTop, leftCard.w() - pad * 2, sceneH);
@@ -208,7 +221,7 @@ public final class WardrobeScreen extends MapleScreen {
         int searchY = inlineSearch ? cy + 2 : cy + 24;
         int themeButtonW = wideLayout ? 52 : 0;
         int searchX = inlineSearch ? cx + cw - searchW - (wideLayout ? themeButtonW + 4 : 0) : cx;
-        searchRect = new MenuLayout.Rect(searchX, searchY, searchW, 18);
+        searchRect = compactLayout ? null : new MenuLayout.Rect(searchX, searchY, searchW, 18);
         if (wideLayout) {
             addRenderableWidget(MapleButton.of(cx + cw - themeButtonW, cy, themeButtonW, 18,
                 Component.literal(themesOpen ? "Close" : "Themes"), b -> {
@@ -216,40 +229,43 @@ public final class WardrobeScreen extends MapleScreen {
                     rebuildWidgets();
                 }).mapleTooltip(themesOpen ? "Close theme controls" : "Open theme controls"));
         }
-        searchBox = MapleTextField.create(
-            font,
-            searchRect.x() + 18,
-            searchRect.y() + 5,
-            Math.max(24, searchRect.w() - 24),
-            9,
-            "Search cosmetics",
-            "Search cosmetics...",
-            40
-        );
-        searchBox.setValue(searchQuery);
-        searchBox.setResponder(v -> {
-            searchQuery = v == null ? "" : v;
-            gridScrollTarget = 0f;
-            rebuildCardsList();
-        });
-        addRenderableWidget(searchBox);
-
-        int catY = inlineSearch ? cy + 27 : cy + 46;
-        int catGap = 4;
-        int xCursor = cx;
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            String label = CATEGORIES[i];
-            int pillW = Math.min(68, 16 + MapleUi.smallWidth(font, label) + 10);
-            if (xCursor + pillW > cx + cw) break;
-            catPillRects.add(new MenuLayout.Rect(xCursor, catY, pillW, 17));
-            xCursor += pillW + catGap;
+        searchBox = null;
+        if (!compactLayout) {
+            searchBox = MapleTextField.create(
+                font,
+                searchRect.x() + 18,
+                searchRect.y() + 5,
+                Math.max(24, searchRect.w() - 24),
+                9,
+                "Search cosmetics",
+                "Search cosmetics...",
+                40
+            );
+            searchBox.setValue(searchQuery);
+            searchBox.setResponder(v -> {
+                searchQuery = v == null ? "" : v;
+                gridScrollTarget = 0f;
+                rebuildCardsList();
+            });
+            addRenderableWidget(searchBox);
         }
 
-        int footerH = 22;
-        int footerY = centerCard.bottom() - 10 - footerH;
-        int btnGap = 8;
-        int unequipW = Math.min(92, Math.max(66, (cw - btnGap) / 2));
-        int equipW = Math.min(92, Math.max(66, (cw - btnGap) / 2));
+        int catY = compactLayout ? cy + 20
+            : wideLayout ? (inlineSearch ? cy + 37 : cy + 47) : (inlineSearch ? cy + 27 : cy + 46);
+        if (compactLayout) {
+            catPillRects.add(new MenuLayout.Rect(cx, catY, cw, 16));
+        } else if (!wideLayout) {
+            int catGap = 3, cellW = (cw - catGap) / 2;
+            for (int i = 0; i < CATEGORIES.length; i++)
+                catPillRects.add(new MenuLayout.Rect(cx + (i % 2) * (cellW + catGap),
+                    catY + (i / 2) * 18, cellW, 16));
+        }
+        int footerH = compactLayout ? 18 : 22;
+        int footerY = centerCard.bottom() - (compactLayout ? 4 : 10) - footerH;
+        int btnGap = compactLayout ? 5 : 8;
+        int buttonW = Math.min(92, Math.max(compactLayout ? 56 : 66, (cw - btnGap) / 2));
+        int unequipW = buttonW;
+        int equipW = buttonW;
         unequipBtnRect = new MenuLayout.Rect(cx, footerY, unequipW, footerH);
         equipBtnRect = new MenuLayout.Rect(cx + cw - equipW, footerY, equipW, footerH);
 
@@ -264,16 +280,16 @@ public final class WardrobeScreen extends MapleScreen {
         MapleConfig cfg = config();
         boolean lookup = cfg.getBoolean(OPTIFINE_KEY, true);
         if (lookup) OptifineCapes.request(mc.getUser().getName());
-        int optiH = (category == 0) ? 14 : 0;
+        int optiH = (category == 0) ? (compactLayout ? 11 : 14) : 0;
         if (category == 0) {
-            optiToggleRect = new MenuLayout.Rect(cx, footerY - optiH - 5, cw, optiH);
+            optiToggleRect = new MenuLayout.Rect(cx, footerY - optiH - (compactLayout ? 3 : 5), cw, optiH);
         } else {
             optiToggleRect = null;
         }
 
-        int gridTop = catY + 23;
-        int gridBottom = (category == 0 ? optiToggleRect.y() : footerY) - 6;
-        gridRect = new MenuLayout.Rect(cx, gridTop, cw, Math.max(40, gridBottom - gridTop));
+        int gridTop = compactLayout ? catY + 20 : wideLayout ? catY : catY + 55;
+        int gridBottom = (category == 0 ? optiToggleRect.y() : footerY) - (compactLayout ? 4 : 6);
+        gridRect = new MenuLayout.Rect(cx, gridTop, cw, Math.max(compactLayout ? 22 : 40, gridBottom - gridTop));
 
         // ---- Right Themes Card ----
         if (rightCard != null) {
@@ -522,6 +538,11 @@ public final class WardrobeScreen extends MapleScreen {
         int accentInk = t.light ? t.accent : t.accentLight;
 
         // Main 3-column glass cards
+        if (railCard != null) {
+            MaplePage.surface(g, railCard.x(), railCard.y(), railCard.w(), railCard.h(), t);
+            MaplePage.section(g, font, railCard.x() + 8, railCard.y() + 10, "Collection", t);
+            MaplePage.section(g, font, railCard.x() + 8, railCard.y() + 78, "Categories", t);
+        }
         drawLeftPreviewColumn(g, mx, my, t, accentInk);
         drawCenterWardrobeColumn(g, mx, my, t, accentInk);
         if (rightCard != null) {
@@ -535,7 +556,8 @@ public final class WardrobeScreen extends MapleScreen {
     }
 
     private void drawLeftPreviewColumn(GuiGraphics g, int mx, int my, MapleTheme t, int accentInk) {
-        MaplePanel.translucentCard(g, leftCard.x(), leftCard.y(), leftCard.w(), leftCard.h(), 12, t);
+        if (!wideLayout) MaplePage.surface(g, leftCard.x(), leftCard.y(), leftCard.w(), leftCard.h(), t);
+        else MapleUi.centeredSmall(g, font, "Player preview", leftCard.x() + leftCard.w() / 2, leftCard.y() + 8, t.muted);
 
         // Top 4 mode icon tabs
         int[] modeIcons = { Icons.COSMETICS, Icons.CUBE, Icons.SHIELD, Icons.SPARKLES };
@@ -583,39 +605,47 @@ public final class WardrobeScreen extends MapleScreen {
 
         // Title & Subtitle
         MapleUi.headingText(g, font, "Wardrobe", cx, cy, t.text);
-        int subMaxW = Math.max(60, (searchRect.x() > cx + 40 ? searchRect.x() - cx - 8
-            : centerCard.w() - 22 - (wideLayout ? 56 : 0)));
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customize your look with cosmetics!", subMaxW), cx, cy + 12, t.muted, false);
+        if (!compactLayout) {
+            int subMaxW = Math.max(60, (searchRect.x() > cx + 40 ? searchRect.x() - cx - 8
+                : centerCard.w() - 22 - (wideLayout ? 56 : 0)));
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customize your look with cosmetics!", subMaxW), cx, cy + 12, t.muted, false);
+        }
 
         // Search Box Chrome
-        boolean searchFocused = searchBox != null && searchBox.isFocused();
-        MapleUi.card(g, searchRect.x(), searchRect.y(), searchRect.w(), searchRect.h(), 7f,
-            searchFocused ? Look.FIELD_HOVER : Look.FIELD,
-            searchFocused ? Gfx.withAlpha(accentInk, 0xC0) : t.border);
-        Glyphs.draw(g, Icons.SEARCH, searchRect.x() + 6, searchRect.y() + (searchRect.h() - 9) / 2, 9, searchFocused ? accentInk : t.muted);
+        if (searchRect != null) {
+            boolean searchFocused = searchBox != null && searchBox.isFocused();
+            MapleUi.card(g, searchRect.x(), searchRect.y(), searchRect.w(), searchRect.h(), 7f,
+                searchFocused ? Look.FIELD_HOVER : Look.FIELD,
+                searchFocused ? Gfx.withAlpha(accentInk, 0xC0) : t.border);
+            Glyphs.draw(g, Icons.SEARCH, searchRect.x() + 6, searchRect.y() + (searchRect.h() - 9) / 2, 9, searchFocused ? accentInk : t.muted);
+        }
 
         // Category pills
         for (int i = 0; i < catPillRects.size(); i++) {
             MenuLayout.Rect r = catPillRects.get(i);
-            boolean active = i == category;
+            boolean active = compactLayout || i == category;
             boolean hover = r.contains(mx, my);
-            int fill = active ? t.accent : (hover ? t.cardHoverFill : t.subtleSurface);
-            int border = active ? Gfx.withAlpha(0xFFFFFFFF, 0x35) : (hover ? t.elevatedBorder : t.border);
-            int ink = active ? t.onAccent : (hover ? t.text : t.muted);
+            int fill = active ? t.cardSelected : (hover ? t.cardHoverFill : t.panel);
+            int border = active ? accentInk : (hover ? t.elevatedBorder : t.border);
+            int ink = active || hover ? t.text : t.muted;
             Gfx.fillRound(g, r.x(), r.y(), r.w(), r.h(), r.h() / 2f, fill);
             if (t.glass && active) MapleUi.glassSheen(g, r.x(), r.y(), r.w(), r.h(), r.h() / 2f, 0x20);
             Gfx.strokeRound(g, r.x(), r.y(), r.w(), r.h(), r.h() / 2f, 0.5f, border);
-            Glyphs.draw(g, CATEGORY_ICONS[i], r.x() + 6, r.y() + 4, 9, ink);
-            MapleUi.smallText(g, font, CATEGORIES[i], r.x() + 18, r.y() + 5, ink, false);
+            if (compactLayout) {
+                MapleUi.centeredSmall(g, font, "‹   " + CATEGORIES[category] + "   ›", r.x() + r.w() / 2, r.y() + 4, hover ? t.text : ink);
+            } else {
+                Glyphs.draw(g, CATEGORY_ICONS[i], r.x() + 6, r.y() + 4, 9, ink);
+                MapleUi.smallText(g, font, CATEGORIES[i], r.x() + 18, r.y() + 5, ink, false);
+            }
         }
 
         // Scrollable cosmetic grid
         visibleCardRects.clear();
-        int cols = gridRect.w() >= 210 ? 3 : 2;
+        int cols = compactLayout ? 1 : gridRect.w() >= 210 ? 3 : 2;
         int cGap = 6;
         int sbReserve = 5;
         int cardW = Math.max(48, (gridRect.w() - sbReserve - cGap * (cols - 1)) / cols);
-        int cardH = Math.min(72, Math.max(54, cardW * 92 / 100));
+        int cardH = compactLayout ? Math.min(32, Math.max(26, gridRect.h())) : Math.min(72, Math.max(54, cardW * 92 / 100));
         int rows = (cards.size() + cols - 1) / cols;
         gridContentH = Math.max(0, rows * cardH + Math.max(0, rows - 1) * cGap);
 
@@ -632,7 +662,8 @@ public final class WardrobeScreen extends MapleScreen {
             CosmeticCardItem item = cards.get(i);
             boolean selected = item.key().equals(selectedKey);
             boolean hover = gridRect.contains(mx, my) && cr.contains(mx, my);
-            drawCosmeticCard(g, cr, item, selected, item.equipped(), hover, mx, my, t, accentInk);
+            if (compactLayout) drawCompactCosmeticRow(g, cr, item, selected, item.equipped(), hover, mx, my, t, accentInk);
+            else drawCosmeticCard(g, cr, item, selected, item.equipped(), hover, mx, my, t, accentInk);
         }
         McCanvas.of(g).popClip();
 
@@ -647,7 +678,7 @@ public final class WardrobeScreen extends MapleScreen {
             String msg = !snap.signedIn()
                 ? "Sign in with Microsoft in Maple Launcher to sync your Maple cosmetics."
                 : "No owned " + CATEGORIES[category].toLowerCase(Locale.ROOT) + " in your Maple Locker yet.";
-            int hintY = gridRect.y() + cardH + 12;
+            int hintY = gridRect.y() + cardH + (compactLayout ? 16 : 12);
             if (hintY + 20 <= gridRect.bottom()) {
                 for (String line : MapleUi.wrapSmall(font, msg, gridRect.w() - 12, 2)) {
                     MapleUi.centeredSmall(g, font, line, gridRect.x() + gridRect.w() / 2, hintY, t.muted);
@@ -663,9 +694,7 @@ public final class WardrobeScreen extends MapleScreen {
             int boxSize = 10;
             int bx = optiToggleRect.x();
             int by = optiToggleRect.y() + 2;
-            Gfx.fillRound(g, bx, by, boxSize, boxSize, 3f, lookup ? t.accent : t.subtleSurface);
-            Gfx.strokeRound(g, bx, by, boxSize, boxSize, 3f, 0.5f, hover ? accentInk : (lookup ? t.accent : t.border));
-            if (lookup) Glyphs.draw(g, Icons.CHECK, bx + 1, by + 1, 8, t.onAccent);
+            MapleComponentKit.checkbox(g, bx, by, boxSize, lookup, true, hover, false, t);
             String note = switch (OptifineCapes.state()) {
                 case LOADING -> "Looking up OptiFine cape...";
                 case FOUND -> "OptiFine cape preview enabled";
@@ -734,6 +763,47 @@ public final class WardrobeScreen extends MapleScreen {
         MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, item.title(), cr.w() - 8),
             cr.x() + cr.w() / 2, cr.bottom() - 12, selected || equipped ? t.text : t.muted);
 
+        if (hover && !item.subtitle().isBlank()) {
+            MapleTooltip.track(cr, item.title() + " · " + item.subtitle(), mx, my);
+        }
+    }
+
+    private void drawCompactCosmeticRow(
+        GuiGraphics g, MenuLayout.Rect cr, CosmeticCardItem item,
+        boolean selected, boolean equipped, boolean hover, int mx, int my, MapleTheme t, int accentInk
+    ) {
+        int fill = selected ? t.cardSelected : (hover ? t.cardHoverFill : t.cardSurface);
+        int border = selected ? t.accent : (equipped ? Gfx.withAlpha(t.accent, 0x90) : (hover ? t.elevatedBorder : t.border));
+        Gfx.fillRound(g, cr.x(), cr.y(), cr.w(), cr.h(), 6f, fill);
+        Gfx.strokeRound(g, cr.x(), cr.y(), cr.w(), cr.h(), 6f, selected ? 1.1f : 0.5f, border);
+
+        int iconSize = Math.min(12, cr.h() - 8);
+        int iconX = cr.x() + 7;
+        int iconY = cr.y() + (cr.h() - iconSize) / 2;
+        if (item.capeTexture() != null && item.capeTexW() > 0 && item.capeTexH() > 0) {
+            Gfx.region(g, item.capeTexture(), iconX + 1, iconY, 8, iconSize,
+                0, 0, 10, 16, item.capeTexW(), item.capeTexH(), 0xFFFFFFFF);
+        } else if (item.kind() == CardKind.NONE) {
+            Gfx.strokeRound(g, iconX, iconY + 1, iconSize, iconSize - 2, 4f, 1f, selected ? t.text : t.muted);
+            McCanvas.of(g).fill(iconX + 3, iconY + iconSize / 2 - 1, iconX + iconSize - 3, iconY + iconSize / 2 + 1,
+                selected ? t.text : t.muted);
+        } else {
+            Glyphs.draw(g, CATEGORY_ICONS[category], iconX, iconY, iconSize, equipped || selected ? accentInk : t.text);
+        }
+
+        int statusW = equipped ? 42 : 14;
+        int titleMax = Math.max(24, cr.w() - 34 - statusW);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, item.title(), titleMax), cr.x() + 25,
+            cr.y() + (cr.h() - 8) / 2, selected || equipped ? t.text : t.muted, false);
+        if (equipped) {
+            int bSize = 10;
+            int bx = cr.right() - bSize - 6;
+            int by = cr.y() + (cr.h() - bSize) / 2;
+            Gfx.fillRound(g, bx, by, bSize, bSize, bSize / 2f, t.accent);
+            Glyphs.draw(g, Icons.CHECK, bx + 2, by + 2, 6, t.onAccent);
+        } else if (selected) {
+            Glyphs.draw(g, Icons.CHECK, cr.right() - 12, cr.y() + (cr.h() - 8) / 2, 8, accentInk);
+        }
         if (hover && !item.subtitle().isBlank()) {
             MapleTooltip.track(cr, item.title() + " · " + item.subtitle(), mx, my);
         }
@@ -892,8 +962,14 @@ public final class WardrobeScreen extends MapleScreen {
 
         // Category pills
         for (int i = 0; i < catPillRects.size(); i++) {
-            if (catPillRects.get(i).contains(mx, my)) {
-                category = i;
+            MenuLayout.Rect pill = catPillRects.get(i);
+            if (pill.contains(mx, my)) {
+                if (compactLayout) {
+                    int direction = mx < pill.x() + pill.w() / 2.0 ? -1 : 1;
+                    category = Math.floorMod(category + direction, CATEGORIES.length);
+                } else {
+                    category = i;
+                }
                 gridScroll = 0f;
                 gridScrollTarget = 0f;
                 rebuildWidgets();

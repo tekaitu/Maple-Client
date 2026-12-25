@@ -12,9 +12,10 @@ public final class MapleToggle {
     }
 
     public static void draw(GuiGraphics g, int x, int y, boolean on, float progress, boolean active, MapleTheme t) {
-        MapleUi.toggle(g, x, y, on, progress, t);
-        if (!active) {
-            Gfx.fillRound(g, x, y, 24, 12, 6, Gfx.withAlpha(t.panel | 0xFF000000, 150));
-        }
+        MapleComponentKit.toggle(g, x, y, on, progress, active, t);
+    }
+
+    public static void draw(GuiGraphics g, int x, int y, boolean on, boolean mixed, float progress, boolean active, MapleTheme t) {
+        MapleComponentKit.toggle(g, x, y, on, mixed, progress, active, t);
     }
 }

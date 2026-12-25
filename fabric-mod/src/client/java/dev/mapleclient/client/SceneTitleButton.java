@@ -1,9 +1,10 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
+import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.MapleTooltip;
+import dev.mapleclient.client.ui.MapleComponentKit;
 import dev.mapleclient.client.ui.WalksyMotion;
 import dev.mapleclient.core.anim.Anim;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,26 +39,21 @@ final class SceneTitleButton extends Button {
         float dt = clock.tick();
         hover = WalksyMotion.approach(hover, hot ? 1f : 0f, 14f, dt, false);
         press = WalksyMotion.approach(press, hot && net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed() ? 1f : 0f, 22f, dt, false);
-        int fill = Gfx.mix(primary ? 0xFFE25303 : 0xEE222426, primary ? 0xFFFF843D : 0xFF36393B, hover);
-        fill = Gfx.mix(fill, 0xFF33251B, press * 0.35f);
-        int edge = Gfx.mix(primary ? 0xFFEF7535 : 0xFF505355, 0xFFFFA164, hover);
-        int ink = primary ? 0xFF302014 : 0xFFF2E9DC;
-        if (!active) ink = 0xFF9A8975;
         float radius = Math.min(6f, h * 0.25f);
-        Gfx.fillRound(g, x, y, w, h, radius, fill);
-        Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, edge);
-        if (isFocused()) Gfx.strokeRound(g, x + 1, y + 1, w - 2, h - 2, radius - 1, 0.5f, 0xFFFFD2A2);
+        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius,
+            primary ? MapleComponentKit.ButtonVariant.PRIMARY : MapleComponentKit.ButtonVariant.SECONDARY,
+            new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, false), hover, press, 0f, Look.CURRENT);
         var font = net.minecraft.client.Minecraft.getInstance().font;
         float textScale = h >= 38 ? 1.35f : 1f;
         int size = Math.max(9, Math.min(h >= 38 ? 17 : 13, h - 5));
         String label = MapleUi.fitBody(font, getMessage().getString(), Math.max(12, (int) ((w - size - 20) / textScale)));
         int labelWidth = Math.round(MapleUi.bodyWidth(font, label) * textScale);
         int contentX = playAction ? x + (w - size - 6 - labelWidth) / 2 : x + 7;
-        Glyphs.draw(g, glyph, contentX, y + (h - size) / 2, size, ink);
+        Glyphs.draw(g, glyph, contentX, y + (h - size) / 2, size, ink.icon());
         g.pose().pushMatrix();
         g.pose().translate(contentX + size + 6, y + (h - MapleUi.LINE * textScale) / 2f);
         g.pose().scale(textScale, textScale);
-        MapleUi.text(g, font, label, 0, 0, ink, false);
+        MapleUi.text(g, font, label, 0, 0, ink.text(), false);
         g.pose().popMatrix();
         if (isHovered() && tooltip != null) MapleTooltip.track(this, tooltip, mouseX, mouseY);
     }

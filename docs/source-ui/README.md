@@ -1,5 +1,7 @@
 # Source map and foundation decision
 
+See the [source reuse and language bridge assessment](REUSE_ASSESSMENT.md) for a component-by-component decision on direct reuse, porting, licensing, and Kotlin/Rust/C++ integration.
+
 ## Revisions inspected
 
 | Repository | Revision | Ownership and license |
