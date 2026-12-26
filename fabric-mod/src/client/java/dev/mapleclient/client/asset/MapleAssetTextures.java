@@ -48,9 +48,10 @@ public final class MapleAssetTextures {
     private static final java.util.Set<String> UNAVAILABLE_ICON_VARIANTS = new java.util.HashSet<>();
     private static volatile AssetManager currentAssets;
     private static String activeIconVariant;
+    private static String activeGlyphVariant;
+    private static String unavailableGlyphVariant;
     private static int cachedGlyphDensity = -1;
     private static int resolvedGlyphDensity = 1;
-    private static Identifier cachedGlyphAtlas;
     private static boolean lifecycleRegistered;
     private MapleAssetTextures() { }
 
@@ -236,9 +237,10 @@ public final class MapleAssetTextures {
         SERVER_ICONS.clear();
         UNAVAILABLE_ICON_VARIANTS.clear();
         activeIconVariant = null;
+        activeGlyphVariant = null;
+        unavailableGlyphVariant = null;
         cachedGlyphDensity = -1;
         resolvedGlyphDensity = 1;
-        cachedGlyphAtlas = null;
     }
 
     /** The bundled Maple leaf mark (always available; not part of the downloadable asset set). */
@@ -261,34 +263,78 @@ public final class MapleAssetTextures {
             ICONS_WIDTH * density, 256 * density, color);
     }
 
-    /** Draws one high-density Maple glyph from the bundled vector-rendered atlas. */
+    /** Draws one Maple glyph from the currently selected vector-rendered density atlas. */
     public static void drawGlyph(GuiGraphics g, int glyph, int x, int y, int size, int color) {
-        int density = glyphDensity(iconDensity());
+        int density = glyphDensity();
         int cell = 64 * density;
         int index = Math.floorMod(glyph, 64);
-        Gfx.region(g, glyphAtlas(density), x, y, size, size, (index % 8) * cell, (index / 8) * cell, cell, cell,
+        Gfx.region(g, glyphTexture(density), x, y, size, size, (index % 8) * cell, (index / 8) * cell, cell, cell,
             512 * density, 512 * density, color);
     }
 
+    /** Current selected density for the bundled 64-glyph atlas. */
+    public static int glyphDensity() { return glyphDensity(iconDensity()); }
+
     private static int glyphDensity(int requested) {
-        if (cachedGlyphDensity == requested) return resolvedGlyphDensity;
+        if (cachedGlyphDensity == requested) {
+            selectGlyphVariant(resolvedGlyphDensity);
+            return resolvedGlyphDensity;
+        }
         Minecraft client = Minecraft.getInstance();
-        int density = requested;
-        if (client != null && density > 1) {
-            String suffix = density >= 4 ? "-4x" : "-2x";
-            Identifier candidate = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs" + suffix + ".png");
-            if (client.getResourceManager().getResource(candidate).isEmpty()) density = 1;
+        int density = requested >= 4 ? 4 : requested >= 2 ? 2 : 1;
+        if (client != null) {
+            while (density > 1 && client.getResourceManager().getResource(glyphResource(density)).isEmpty()) {
+                density = density == 4 ? 2 : 1;
+            }
         }
         cachedGlyphDensity = requested;
         resolvedGlyphDensity = density;
-        String suffix = density >= 4 ? "-4x" : density >= 2 ? "-2x" : "";
-        cachedGlyphAtlas = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs" + suffix + ".png");
+        selectGlyphVariant(density);
         return density;
     }
 
-    private static Identifier glyphAtlas(int density) {
-        if (cachedGlyphAtlas == null || resolvedGlyphDensity != density) glyphDensity(density);
-        return cachedGlyphAtlas;
+    private static Identifier glyphResource(int density) {
+        String suffix = density >= 4 ? "-4x" : density >= 2 ? "-2x" : "";
+        return Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs" + suffix + ".png");
+    }
+
+    /** Keeps one uploaded glyph atlas at a time. Resource reload and shutdown share releaseAll(). */
+    private static Identifier glyphTexture(int density) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || !client.isSameThread()) return glyphResource(density);
+        String variant = "glyphs-" + density + "x";
+        selectGlyphVariant(density);
+        if (variant.equals(unavailableGlyphVariant)) return glyphResource(density);
+        Identifier existing = TEXTURES.get("glyph-atlas");
+        if (existing != null) return existing;
+
+        Identifier resource = glyphResource(density);
+        try (InputStream input = client.getResourceManager().open(resource)) {
+            NativeImage image = NativeImage.read(input);
+            int expected = 512 * density;
+            if (image.getWidth() != expected || image.getHeight() != expected) {
+                image.close();
+                throw new IllegalArgumentException("Maple glyph atlas has invalid dimensions; expected " + expected + " x " + expected);
+            }
+            Identifier dynamic = Identifier.fromNamespaceAndPath(NS, "dynamic-assets/glyph-atlas-" + density + "x");
+            client.getTextureManager().register(dynamic, new DynamicTexture(() -> "Maple glyph atlas " + density + "x", image));
+            TEXTURES.put("glyph-atlas", dynamic);
+            return dynamic;
+        } catch (Exception e) {
+            unavailableGlyphVariant = variant;
+            LoggerFactory.getLogger("Maple Assets").warn("Could not upload Maple glyph atlas at {}x; using the bundled resource directly.", density, e);
+            return resource;
+        }
+    }
+
+    private static void selectGlyphVariant(int density) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || !client.isSameThread()) return;
+        String variant = "glyphs-" + density + "x";
+        if (variant.equals(activeGlyphVariant)) return;
+        Identifier previous = TEXTURES.remove("glyph-atlas");
+        if (previous != null) client.getTextureManager().release(previous);
+        activeGlyphVariant = variant;
     }
 
     public static void drawLoadingFrame(GuiGraphics g, int x, int y, int size, long frame) {
