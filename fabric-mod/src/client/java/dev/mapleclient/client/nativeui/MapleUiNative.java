@@ -1,8 +1,16 @@
 package dev.mapleclient.client.nativeui;
 
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.hud.HudElement;
+import dev.mapleclient.core.hud.HudElementRegistry;
+import dev.mapleclient.core.hud.HudLayout;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.settings.ModSettings;
+import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,6 +46,12 @@ public final class MapleUiNative {
         float[] measure(String text, float fontSize, int weight);
     }
 
+    /** Host-specific content rendered at a framework-owned logical rectangle. */
+    @FunctionalInterface
+    public interface HostWidgetRenderer {
+        void render(GuiGraphics graphics, int hostId, float x, float y, float width, float height, int flags);
+    }
+
     private static final HostTextMeasurer HOST_TEXT_MEASURER = (text, fontSize, weight) -> {
         Font font = Minecraft.getInstance().font;
         Component value = mapleText(text, fontSize, weight);
@@ -69,13 +83,42 @@ public final class MapleUiNative {
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
+    /** Creates the production HUD editor using the live registered Maple elements and current config. */
+    public static Session createHudEditor(int width, int height, float scale, String selectedId, MapleConfig config) {
+        if (!available()) return null;
+        List<HudElement> elements = HudElementRegistry.all();
+        String[] ids = new String[elements.size()];
+        String[] labels = new String[elements.size()];
+        float[] geometry = new float[elements.size() * 4];
+        int[] states = new int[elements.size()];
+        int selected = -1;
+        for (int i = 0; i < elements.size(); i++) {
+            HudElement element = elements.get(i);
+            ids[i] = element.id();
+            labels[i] = element.label();
+            geometry[i * 4] = element.x(config, width);
+            geometry[i * 4 + 1] = element.y(config, height);
+            geometry[i * 4 + 2] = element.width();
+            geometry[i * 4 + 3] = element.height();
+            boolean resizable = element instanceof MapleMod mod && mod.settings().stream().anyMatch(setting -> setting.key().equals("scale") && setting.kind() == Setting.Kind.SLIDER);
+            states[i] = (element.enabled(config) ? 1 : 0) | (element.removed(config) ? 2 : 0)
+                | (HudLayout.isLocked(element, config) ? 4 : 0) | (resizable ? 8 : 0);
+            if (element.id().equals(selectedId)) selected = i;
+        }
+        long handle = nativeCreateHudEditor(width, height, scale, ids, labels, geometry, states, selected, HOST_TEXT_MEASURER);
+        if (handle <= 0) return null;
+        Session session = new Session(handle, width, height, scale);
+        session.registerTexture(1, MapleAssetTextures.mark(), 256, 256);
+        return session;
+    }
+
     /** Paints the versioned primitive buffer using Minecraft's current GUI pipeline. */
     public static void draw(GuiGraphics graphics, Font font, byte[] frame) {
-        draw(graphics, font, frame, null, Map.of());
+        draw(graphics, font, frame, null, Map.of(), null);
     }
 
     private static void draw(GuiGraphics graphics, Font font, byte[] frame, MapleUiBlurRenderer blurRenderer,
-                             Map<Integer, TextureSpec> textures) {
+                             Map<Integer, TextureSpec> textures, HostWidgetRenderer hostWidgets) {
         if (frame == null || frame.length < Integer.BYTES) return;
         ByteBuffer buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         int count = buffer.getInt();
@@ -271,6 +314,23 @@ public final class MapleUiNative {
                                 texture.width(), texture.height(), texture.width(), texture.height(), tint);
                         }
                     }
+                    case 12 -> {
+                        if (buffer.remaining() < Integer.BYTES * 6) {
+                            throw new IllegalArgumentException("Truncated Maple UI host widget command");
+                        }
+                        int hostId = buffer.getInt();
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int flags = buffer.getInt();
+                        if (hostId < 0 || !Float.isFinite(x) || !Float.isFinite(y)
+                            || !Float.isFinite(width) || !Float.isFinite(height)
+                            || width <= 0 || height <= 0) {
+                            throw new IllegalArgumentException("Invalid Maple UI host widget command");
+                        }
+                        if (hostWidgets != null) hostWidgets.render(graphics, hostId, x, y, width, height, flags);
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -352,6 +412,14 @@ public final class MapleUiNative {
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
                                                       String account, int enabled, int total, int unread,
                                                       String[] featuredRows, HostTextMeasurer textMeasurer);
+    private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
+        String[] widgetLabels, float[] geometry, int[] states, int selected, HostTextMeasurer textMeasurer);
+    private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
+        float width, float height, int state);
+    private static native void nativeHudEditorSetSettings(long handle, String[] rows, int[] ranges);
+    private static native String nativePollHudEvent(long handle);
+    private static native float[] nativeComponentBounds(long handle, int componentId);
+    private static native int nativeHudPopup(long handle);
     private static native void nativeDestroy(long handle);
     private static native void nativeResize(long handle, int width, int height, float scale);
     private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
@@ -399,7 +467,11 @@ public final class MapleUiNative {
         public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
         public void draw(GuiGraphics graphics, Font font, byte[] frame) {
             blurRenderer.beginFrame();
-            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures);
+            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures, null);
+        }
+        public void draw(GuiGraphics graphics, Font font, byte[] frame, HostWidgetRenderer hostWidgets) {
+            blurRenderer.beginFrame();
+            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures, hostWidgets);
         }
         private final Map<Integer, TextureSpec> textures = new ConcurrentHashMap<>();
         /** Registers a host texture reference. The session stores no GPU ownership and releases the reference on close. */
@@ -447,6 +519,15 @@ public final class MapleUiNative {
         public float scrollOffset() { return handle == 0 ? 0.0f : nativeScrollOffset(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
         public int pollAction() { return handle == 0 ? -1 : nativePollAction(handle); }
+        public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
+        public float[] componentBounds(int componentId) { return handle == 0 ? null : nativeComponentBounds(handle, componentId); }
+        public int hudPopup() { return handle == 0 ? 0 : nativeHudPopup(handle); }
+        public void syncHudWidget(int index, float x, float y, float widgetWidth, float widgetHeight, int state) {
+            if (handle != 0) nativeHudEditorSyncWidget(handle, index, x, y, widgetWidth, widgetHeight, state);
+        }
+        public void setHudSettings(String[] rows, int[] ranges) {
+            if (handle != 0) nativeHudEditorSetSettings(handle, rows, ranges);
+        }
         public String narration() { return handle == 0 ? "" : nativeNarration(handle); }
         public String selectedText() { return handle == 0 ? null : nativeSelectedText(handle); }
         public boolean cutSelection() { return handle != 0 && nativeCutSelection(handle); }
