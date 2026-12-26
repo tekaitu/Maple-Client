@@ -28,7 +28,7 @@ final class MapleUiRustDemoScreen extends MapleScreen {
         }
         session.resizeIfNeeded(width, height, (float) minecraft.getWindow().getGuiScale());
         session.frame(delta);
-        MapleUiNative.draw(graphics, font, session.render(mouseX, mouseY));
+        session.draw(graphics, font, session.render(mouseX, mouseY));
     }
 
     @Override protected boolean onMouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
@@ -55,7 +55,7 @@ final class MapleUiRustDemoScreen extends MapleScreen {
 
     @Override protected boolean onKeyPressed(net.minecraft.client.input.KeyEvent event) {
         if (session != null) {
-            boolean handled = session.key(event.key(), true, (event.modifiers() & dev.mapleclient.core.input.Keys.MOD_SHIFT) != 0);
+            boolean handled = session.key(event, true);
             System.out.println("[maple-ui-native] key=" + event.key() + " handled=" + handled + " focused=" + session.focused());
             if (handled) return true;
         }
@@ -63,7 +63,14 @@ final class MapleUiRustDemoScreen extends MapleScreen {
     }
 
     @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-        return session != null && session.text(event.codepointAsString()) || super.charTyped(event);
+        return session != null && session.compositionCommit(event.codepointAsString()) || super.charTyped(event);
+    }
+
+    @Override protected void updateNarrationState(net.minecraft.client.gui.narration.NarrationElementOutput output) {
+        super.updateNarrationState(output);
+        if (session != null && !session.narration().isBlank()) {
+            output.add(net.minecraft.client.gui.narration.NarratedElementType.HINT, Component.literal(session.narration()));
+        }
     }
 
     boolean nativeFocused() { return session != null && session.focused(); }
