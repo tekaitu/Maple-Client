@@ -1,6 +1,8 @@
 package dev.mapleclient.client.nativeui;
 
 import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.ui.Look;
+import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,7 +35,7 @@ public final class MapleUiNative {
 
     private static final HostTextMeasurer HOST_TEXT_MEASURER = (text, fontSize, weight) -> {
         Font font = Minecraft.getInstance().font;
-        Component value = Component.literal(text).withStyle(style -> style.withBold(weight == 2));
+        Component value = mapleText(text, fontSize, weight);
         float scale = fontSize / 9.0f;
         return new float[] {font.width(value) * scale, font.lineHeight * scale};
     };
@@ -41,6 +43,7 @@ public final class MapleUiNative {
     private MapleUiNative() { }
 
     public static boolean available() {
+        if (Boolean.getBoolean("maple.ui.native.disable")) return false;
         if (LOAD_ATTEMPTED.compareAndSet(false, true)) loadLibrary();
         return loaded;
     }
@@ -63,6 +66,10 @@ public final class MapleUiNative {
 
     /** Paints the versioned primitive buffer using Minecraft's current GUI pipeline. */
     public static void draw(GuiGraphics graphics, Font font, byte[] frame) {
+        draw(graphics, font, frame, null);
+    }
+
+    private static void draw(GuiGraphics graphics, Font font, byte[] frame, MapleUiBlurRenderer blurRenderer) {
         if (frame == null || frame.length < Integer.BYTES) return;
         ByteBuffer buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         int count = buffer.getInt();
@@ -90,16 +97,22 @@ public final class MapleUiNative {
                         int align = Byte.toUnsignedInt(buffer.get());
                         int size = Byte.toUnsignedInt(buffer.get());
                         int length = buffer.getInt();
-                        if (length < 0 || length > buffer.remaining()) throw new IllegalArgumentException("Invalid Maple UI text length");
+                        if (length < 0 || length > buffer.remaining() || align > 2 || size > 2) {
+                            throw new IllegalArgumentException("Invalid Maple UI text command");
+                        }
                         byte[] bytes = new byte[length];
                         buffer.get(bytes);
                         String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+                        Component component = switch (size) {
+                            case 0 -> MapleUi.small(text);
+                            case 1 -> MapleUi.body(text);
+                            default -> MapleUi.heading(text);
+                        };
                         // GUI logical units are already scaled by Minecraft. Keep text rasterization native to Minecraft.
                         int tx = Math.round(x);
                         int ty = Math.round(y);
-                        if (align == 1) graphics.drawCenteredString(font, text, tx, ty, color);
-                        else graphics.drawString(font, text, align == 2 ? tx - font.width(text) : tx, ty, color, false);
-                        if (size > 2) throw new IllegalArgumentException("Unknown Maple UI text size");
+                        if (align == 1) graphics.drawCenteredString(font, component, tx, ty, color);
+                        else graphics.drawString(font, component, align == 2 ? tx - font.width(component) : tx, ty, color, false);
                     }
                     case 3 -> {
                         int x = Math.round(buffer.getFloat());
@@ -130,7 +143,7 @@ public final class MapleUiNative {
                         byte[] bytes = new byte[length];
                         buffer.get(bytes);
                         String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                        Component component = Component.literal(value).withStyle(style -> style.withBold(weight == 2));
+                        Component component = mapleText(value, fontSize, weight);
                         float scale = fontSize / 9.0f;
                         int textWidth = font.width(component);
                         float left = align == 1 ? x - textWidth * scale * 0.5f : align == 2 ? x - textWidth * scale : x;
@@ -138,7 +151,7 @@ public final class MapleUiNative {
                         graphics.pose().translate(left, y);
                         graphics.pose().scale(scale, scale);
                         graphics.drawString(font, component, 0, 0, color, false);
-                        if (weight == 1) graphics.drawString(font, component, 1, 0, color, false);
+                        if (weight == 1 && Look.MINECRAFT_FONT) graphics.drawString(font, component, 1, 0, color, false);
                         graphics.pose().popMatrix();
                     }
                     case 6 -> {
@@ -154,6 +167,83 @@ public final class MapleUiNative {
                         dev.mapleclient.client.ui.Glyphs.draw(graphics, glyph, Math.round(x), Math.round(y),
                             Math.max(1, Math.round(Math.min(width, height))), color);
                     }
+                    case 7 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        float radius = buffer.getFloat();
+                        float spread = buffer.getFloat();
+                        int color = buffer.getInt();
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || !Float.isFinite(radius) || !Float.isFinite(spread) || width <= 0 || height <= 0
+                            || radius < 0 || spread <= 0 || spread > 64) {
+                            throw new IllegalArgumentException("Invalid Maple UI shadow command");
+                        }
+                        Gfx.shadow(graphics, x, y, width, height, radius, spread, color);
+                    }
+                    case 8 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int start = buffer.getInt();
+                        int end = buffer.getInt();
+                        int axis = Byte.toUnsignedInt(buffer.get());
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || width <= 0 || height <= 0 || axis > 1) {
+                            throw new IllegalArgumentException("Invalid Maple UI gradient command");
+                        }
+                        if (axis == 0) Gfx.horizontalGradient(graphics, x, y, width, height, start, end);
+                        else graphics.fillGradient(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height), start, end);
+                    }
+                    case 9 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        float radius = buffer.getFloat();
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || !Float.isFinite(radius) || width <= 0 || height <= 0 || radius < 0.5f || radius > 32.0f) {
+                            throw new IllegalArgumentException("Invalid Maple UI backdrop blur command");
+                        }
+                        if (blurRenderer != null) blurRenderer.draw(graphics, x, y, width, height, radius);
+                    }
+                    case 10 -> {
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int axis = Byte.toUnsignedInt(buffer.get());
+                        int stops = Byte.toUnsignedInt(buffer.get());
+                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
+                            || width <= 0 || height <= 0 || axis > 1 || stops < 2 || stops > 8
+                            || buffer.remaining() < stops * (Float.BYTES + Integer.BYTES)) {
+                            throw new IllegalArgumentException("Invalid Maple UI multi-stop gradient command");
+                        }
+                        float previous = -1.0f;
+                        float[] positions = new float[stops];
+                        int[] colors = new int[stops];
+                        for (int stop = 0; stop < stops; stop++) {
+                            positions[stop] = buffer.getFloat();
+                            colors[stop] = buffer.getInt();
+                            if (!Float.isFinite(positions[stop]) || positions[stop] < previous || positions[stop] < 0 || positions[stop] > 1) {
+                                throw new IllegalArgumentException("Invalid Maple UI gradient stop");
+                            }
+                            previous = positions[stop];
+                        }
+                        for (int stop = 0; stop < stops - 1; stop++) {
+                            float from = positions[stop], to = positions[stop + 1];
+                            if (to <= from) continue;
+                            if (axis == 0) {
+                                float left = x + width * from, right = x + width * to;
+                                Gfx.horizontalGradient(graphics, left, y, right - left, height, colors[stop], colors[stop + 1]);
+                            } else {
+                                graphics.fillGradient(Math.round(x), Math.round(y + height * from),
+                                    Math.round(x + width), Math.round(y + height * to), colors[stop], colors[stop + 1]);
+                            }
+                        }
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -162,6 +252,15 @@ public final class MapleUiNative {
         } finally {
             while (clips-- > 0) graphics.disableScissor();
         }
+    }
+
+    private static Component mapleText(String value, float fontSize, int weight) {
+        if (weight == 0) return fontSize < 8.0f ? MapleUi.smallRegular(value) : MapleUi.bodyRegular(value);
+        Component component = fontSize < 8.0f ? MapleUi.small(value)
+            : fontSize > 10.0f ? MapleUi.heading(value) : MapleUi.body(value);
+        return weight == 2 && Look.MINECRAFT_FONT
+            ? component.copy().withStyle(style -> style.withBold(true))
+            : component;
     }
 
     private static synchronized void loadLibrary() {
@@ -218,6 +317,10 @@ public final class MapleUiNative {
         CoreLog.warn(message, error);
     }
 
+    static void logBlurFailure(Throwable error) {
+        logLoadFailure("Maple UI region blur failed; affected surfaces will render without blur", error);
+    }
+
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
                                                       String account, int enabled, int total, int unread,
@@ -229,9 +332,18 @@ public final class MapleUiNative {
     private static native void nativePointerMove(long handle, double x, double y);
     private static native boolean nativeScroll(long handle, double x, double y, double deltaX, double deltaY);
     private static native boolean nativeText(long handle, String text);
+    private static native boolean nativeCompositionUpdate(long handle, String text, int cursor);
+    private static native boolean nativeCompositionCommit(long handle, String text);
+    private static native boolean nativeCompositionCancel(long handle);
     private static native boolean nativeKey(long handle, int key, boolean pressed, boolean shift);
+    private static native boolean nativeKeyWithModifiers(long handle, int key, boolean pressed,
+        boolean shift, boolean control, boolean alt, boolean meta);
+    private static native String nativeSelectedText(long handle);
+    private static native boolean nativeCutSelection(long handle);
+    private static native String nativeNarration(long handle);
     private static native void nativeFrame(long handle, float deltaSeconds);
     private static native boolean nativeFocused(long handle);
+    private static native float nativeScrollOffset(long handle);
     private static native int nativeActivationCount(long handle);
     private static native int nativePollAction(long handle);
 
@@ -240,6 +352,7 @@ public final class MapleUiNative {
         private int width;
         private int height;
         private float scale;
+        private final MapleUiBlurRenderer blurRenderer = new MapleUiBlurRenderer();
 
         private Session(long handle, int width, int height, float scale) {
             this.handle = handle;
@@ -257,20 +370,56 @@ public final class MapleUiNative {
         }
 
         public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
+        public void draw(GuiGraphics graphics, Font font, byte[] frame) {
+            blurRenderer.beginFrame();
+            MapleUiNative.draw(graphics, font, frame, blurRenderer);
+        }
         public boolean mouse(double x, double y, int button, boolean pressed) { return handle != 0 && nativeMouse(handle, x, y, button, pressed); }
         public void pointerMoved(double x, double y) { if (handle != 0) nativePointerMove(handle, x, y); }
         public boolean scroll(double x, double y, double deltaX, double deltaY) { return handle != 0 && nativeScroll(handle, x, y, deltaX, deltaY); }
         public boolean text(String value) { return handle != 0 && nativeText(handle, value); }
+        /** Host IME preedit hook. Minecraft 1.21.11 exposes committed characters but no preedit callback. */
+        public boolean compositionUpdate(String value, int cursor) {
+            return handle != 0 && nativeCompositionUpdate(handle, value, cursor);
+        }
+        public boolean compositionCommit(String value) { return handle != 0 && nativeCompositionCommit(handle, value); }
+        public boolean compositionCancel() { return handle != 0 && nativeCompositionCancel(handle); }
         public boolean key(int key, boolean pressed, boolean shift) { return handle != 0 && nativeKey(handle, key, pressed, shift); }
+        public boolean key(net.minecraft.client.input.KeyEvent event, boolean pressed) {
+            if (handle == 0) return false;
+            int modifiers = event.modifiers();
+            boolean shift = (modifiers & dev.mapleclient.core.input.Keys.MOD_SHIFT) != 0;
+            boolean control = (modifiers & dev.mapleclient.core.input.Keys.MOD_CONTROL) != 0;
+            boolean alt = (modifiers & dev.mapleclient.core.input.Keys.MOD_ALT) != 0;
+            boolean meta = (modifiers & dev.mapleclient.core.input.Keys.MOD_SUPER) != 0;
+            if (pressed && (control || meta)) {
+                if (event.key() == 67 || event.key() == 88) {
+                    String selection = nativeSelectedText(handle);
+                    if (selection != null) {
+                        Minecraft.getInstance().keyboardHandler.setClipboard(selection);
+                        if (event.key() == 88) nativeCutSelection(handle);
+                        return true;
+                    }
+                } else if (event.key() == 86) {
+                    return nativeText(handle, Minecraft.getInstance().keyboardHandler.getClipboard());
+                }
+            }
+            return nativeKeyWithModifiers(handle, event.key(), pressed, shift, control, alt, meta);
+        }
         public void frame(float deltaSeconds) { if (handle != 0) nativeFrame(handle, deltaSeconds); }
         public boolean focused() { return handle != 0 && nativeFocused(handle); }
+        public float scrollOffset() { return handle == 0 ? 0.0f : nativeScrollOffset(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
         public int pollAction() { return handle == 0 ? -1 : nativePollAction(handle); }
+        public String narration() { return handle == 0 ? "" : nativeNarration(handle); }
+        public String selectedText() { return handle == 0 ? null : nativeSelectedText(handle); }
+        public boolean cutSelection() { return handle != 0 && nativeCutSelection(handle); }
 
         @Override public void close() {
             long previous = handle;
             handle = 0;
             if (previous != 0 && loaded) nativeDestroy(previous);
+            blurRenderer.close();
         }
     }
 }

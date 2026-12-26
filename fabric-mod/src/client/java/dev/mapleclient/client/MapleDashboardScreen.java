@@ -98,7 +98,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             rustUi.frame(delta);
             g.pose().pushMatrix();
             g.pose().translate(contentX, contentY);
-            MapleUiNative.draw(g, font, rustUi.render(mx - contentX, my - contentY));
+            rustUi.draw(g, font, rustUi.render(mx - contentX, my - contentY));
             g.pose().popMatrix();
             return;
         }
@@ -195,8 +195,7 @@ public final class MapleDashboardScreen extends MapleScreen {
     }
 
     @Override protected boolean onKeyPressed(net.minecraft.client.input.KeyEvent event) {
-        if (rustUi != null && rustUi.key(event.key(), true,
-            (event.modifiers() & dev.mapleclient.core.input.Keys.MOD_SHIFT) != 0)) {
+        if (rustUi != null && rustUi.key(event, true)) {
             drainRustActions();
             return true;
         }
@@ -204,13 +203,20 @@ public final class MapleDashboardScreen extends MapleScreen {
     }
 
     @Override protected boolean onKeyReleased(net.minecraft.client.input.KeyEvent event) {
-        if (rustUi != null && rustUi.key(event.key(), false,
-            (event.modifiers() & dev.mapleclient.core.input.Keys.MOD_SHIFT) != 0)) return true;
+        if (rustUi != null && rustUi.key(event, false)) return true;
         return super.onKeyReleased(event);
     }
 
     @Override public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
-        return rustUi != null && rustUi.text(event.codepointAsString()) || super.charTyped(event);
+        return rustUi != null && rustUi.compositionCommit(event.codepointAsString()) || super.charTyped(event);
+    }
+
+    @Override protected void updateNarrationState(net.minecraft.client.gui.narration.NarrationElementOutput output) {
+        super.updateNarrationState(output);
+        if (rustUi != null && !rustUi.narration().isBlank()) {
+            output.add(net.minecraft.client.gui.narration.NarratedElementType.HINT,
+                Component.literal(rustUi.narration()));
+        }
     }
 
     @Override public void removed() {

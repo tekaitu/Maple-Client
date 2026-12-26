@@ -19,10 +19,14 @@ import net.minecraft.util.FormattedCharSequence;
 /** Shared Maple surfaces, typography and brand drawing. Everything is drawn once, back to front, by the owning screen. */
 public final class MapleUi {
     private static final Identifier UI_FONT = Identifier.fromNamespaceAndPath("maple_core", "ui");
+    private static final Identifier UI_REGULAR = Identifier.fromNamespaceAndPath("maple_core", "ui_regular");
     private static final Identifier UI_SMALL = Identifier.fromNamespaceAndPath("maple_core", "ui_small");
+    private static final Identifier UI_SMALL_REGULAR = Identifier.fromNamespaceAndPath("maple_core", "ui_small_regular");
     private static final Identifier UI_DISPLAY = Identifier.fromNamespaceAndPath("maple_core", "ui_display");
     private static final FontDescription UI_FONT_DESC = new FontDescription.Resource(UI_FONT);
+    private static final FontDescription UI_REGULAR_DESC = new FontDescription.Resource(UI_REGULAR);
     private static final FontDescription UI_SMALL_DESC = new FontDescription.Resource(UI_SMALL);
+    private static final FontDescription UI_SMALL_REGULAR_DESC = new FontDescription.Resource(UI_SMALL_REGULAR);
     private static final FontDescription UI_DISPLAY_DESC = new FontDescription.Resource(UI_DISPLAY);
     public static final int ICON_DASHBOARD = 0, ICON_LIBRARY = 1, ICON_MODS = 2, ICON_THEMES = 3, ICON_SEARCH = 4, ICON_FAVORITE = 5,
         ICON_HUD = 6, ICON_PVP = 7, ICON_VISUALS = 8, ICON_PERFORMANCE = 9, ICON_UTILITY = 10, ICON_SETTINGS = 11,
@@ -123,7 +127,9 @@ public final class MapleUi {
     // ---- typography -----------------------------------------------------------------------------------------------
 
     public static Component body(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_FONT_DESC)); }
+    public static Component bodyRegular(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_REGULAR_DESC)); }
     public static Component small(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_DESC)); }
+    public static Component smallRegular(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_REGULAR_DESC)); }
     public static Component heading(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_DISPLAY_DESC)); }
     public static FormattedCharSequence formatSearch(String value) { return Language.getInstance().getVisualOrder(body(value)); }
 
