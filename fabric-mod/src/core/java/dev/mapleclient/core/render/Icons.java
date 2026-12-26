@@ -1,8 +1,9 @@
 package dev.mapleclient.core.render;
 
 /**
- * Indices into the Maple glyph sheet (tools/make_glyphs.py): white 64px cells, {@value #COLUMNS} columns by {@value #ROWS} rows,
- * tinted when drawn. Owned by Core so modules and categories can name an icon without touching Minecraft.
+ * Stable indices into the Maple vector glyph atlas: white logical 64px cells, {@value #COLUMNS} columns by {@value #ROWS} rows,
+ * with bundled 1x, 2x and 4x raster variants. Tinted when drawn. Owned by Core so modules and categories can name an icon
+ * without touching Minecraft.
  */
 public final class Icons {
     public static final int SINGLEPLAYER = 0, MULTIPLAYER = 1, COSMETICS = 2, SCREENSHOTS = 3, STORE = 4, POWER = 5, GRID = 6, CHAT = 7,

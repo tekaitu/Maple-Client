@@ -63,8 +63,8 @@ public final class MapleDashboardScreen extends MapleScreen {
         int available = contentBottom - actionsY - (split ? 0 : 0);
         cardH = Math.max(26, Math.min(64, (available - (4 / cols - 1) * 6) / (4 / cols)));
         String[] titles = {"Settings", "Wardrobe", "Friends", "Edit HUD"};
-        String[] desc = {"Configure modules and keybinds", "Manage your cosmetics", "Friends and conversations", "Arrange your widgets"};
-        int[] icons = {Icons.SETTINGS, Icons.COSMETICS, Icons.MULTIPLAYER, Icons.HUD};
+        String[] desc = {"Modules & keys", "Manage cosmetics", "Friends and chat", "Arrange widgets"};
+        int[] icons = {Icons.SETTINGS, Icons.COSMETICS, Icons.CHAT, Icons.HUD};
         for (int i = 0; i < titles.length; i++) {
             int col = i % cols, row = i / cols;
             int bx = x + col * (cardW + 6), by2 = actionsY + row * (cardH + 6);

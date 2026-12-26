@@ -47,7 +47,7 @@ public final class MapleChrome {
         APPEARANCE("Appearance", Icons.DROPLET),
         PROFILES("Profiles", Icons.LAYERS),
         WARDROBE("Wardrobe", Icons.COSMETICS),
-        SOCIAL("Friends", Icons.MULTIPLAYER),
+        SOCIAL("Friends", Icons.CHAT),
         HOME("Home", Icons.BOX),
         MULTIPLAYER("Servers", Icons.SERVER);
 

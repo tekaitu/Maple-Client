@@ -94,6 +94,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                         window.getScreenWidth(), window.getScreenHeight(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
                     int density = MapleAssetTextures.iconDensity();
                     check("Maple icon atlas covers the framebuffer density", density >= ratio || density == 4);
+                    check("Maple glyph atlas uses the same available density", MapleAssetTextures.glyphDensity() == density);
                 });
                 context.takeScreenshot("maple-dashboard-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
             }
