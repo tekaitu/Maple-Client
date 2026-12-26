@@ -2,6 +2,7 @@ package dev.mapleclient.client.asset;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.core.asset.AssetDensity;
 import dev.mapleclient.core.identity.MapleRank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,9 +27,12 @@ public final class MapleAssetTextures {
     private static final String NS = "maple_core";
     private static final int MAX_SERVER_ICONS = 64;
     private static final int MAX_SERVER_ICON_BYTES = 64 * 1024;
+    private static final int[] ICON_DENSITIES = {1, 2, 4};
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
         Map.entry("maple-mark", "external/icons/maple-mark.png"),
         Map.entry("maple-icons", "external/icons/ui-symbols.png"),
+        Map.entry("maple-icons-2x", "external/icons/ui-symbols-2x.png"),
+        Map.entry("maple-icons-4x", "external/icons/ui-symbols-4x.png"),
         Map.entry("main-menu-ambient", "external/backgrounds/main-menu-ambient.png"),
         Map.entry("dashboard-ambient", "external/backgrounds/dashboard-ambient.png"),
         Map.entry("glass-panel-frame", "external/textures/glass-panel-frame.png"),
@@ -41,7 +45,12 @@ public final class MapleAssetTextures {
     );
     private static final Map<String, Identifier> TEXTURES = new LinkedHashMap<>();
     private static final Map<String, Identifier> SERVER_ICONS = new LinkedHashMap<>(32, 0.75f, true);
+    private static final java.util.Set<String> UNAVAILABLE_ICON_VARIANTS = new java.util.HashSet<>();
     private static volatile AssetManager currentAssets;
+    private static String activeIconVariant;
+    private static int cachedGlyphDensity = -1;
+    private static int resolvedGlyphDensity = 1;
+    private static Identifier cachedGlyphAtlas;
     private static boolean lifecycleRegistered;
     private MapleAssetTextures() { }
 
@@ -76,6 +85,7 @@ public final class MapleAssetTextures {
         if (client == null) return;
         if (!client.isSameThread()) { client.execute(() -> load(assets)); return; }
         for (var entry : FALLBACKS.entrySet()) {
+            if (isDensityIcon(entry.getKey())) continue;
             if (TEXTURES.containsKey(entry.getKey())) continue;
             var path = assets == null ? null : assets.installed(entry.getKey());
             if (path == null) continue;
@@ -104,6 +114,64 @@ public final class MapleAssetTextures {
         Identifier dynamic = TEXTURES.get(assetId);
         if (dynamic != null) return dynamic;
         return fallbackId(assetId);
+    }
+
+    /** Selects the smallest bundled/downloaded icon atlas that covers the current framebuffer density. */
+    public static int iconDensity() {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.getWindow() == null) return 1;
+        var window = client.getWindow();
+        double ratio = AssetDensity.pixelRatio(window.getScreenWidth(), window.getScreenHeight(),
+            window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        return AssetDensity.choose(ratio, ICON_DENSITIES);
+    }
+
+    private static boolean isDensityIcon(String assetId) {
+        return "maple-icons".equals(assetId) || "maple-icons-2x".equals(assetId) || "maple-icons-4x".equals(assetId);
+    }
+
+    private static String iconVariant(int density) {
+        return density >= 4 ? "maple-icons-4x" : density >= 2 ? "maple-icons-2x" : "maple-icons";
+    }
+
+    /** Loads only the selected optional atlas into GPU memory; changing GUI density releases the previous dynamic variant. */
+    private static Identifier iconTexture(int density) {
+        String key = iconVariant(density);
+        if (!key.equals(activeIconVariant)) {
+            Minecraft client = Minecraft.getInstance();
+            if (client != null && client.isSameThread() && activeIconVariant != null) {
+                Identifier previous = TEXTURES.remove(activeIconVariant);
+                if (previous != null) client.getTextureManager().release(previous);
+            }
+            activeIconVariant = key;
+        }
+        Identifier dynamic = TEXTURES.get(key);
+        if (dynamic != null) return dynamic;
+        if (UNAVAILABLE_ICON_VARIANTS.contains(key)) return fallbackId(key);
+
+        AssetManager assets = currentAssets;
+        Minecraft client = Minecraft.getInstance();
+        if (assets == null || client == null || !client.isSameThread()) return fallbackId(key);
+        var installed = assets.installed(key);
+        if (installed == null) {
+            if (assets.snapshot().finished()) UNAVAILABLE_ICON_VARIANTS.add(key);
+            return fallbackId(key);
+        }
+        try (InputStream input = Files.newInputStream(installed)) {
+            NativeImage image = NativeImage.read(input);
+            if (image.getWidth() > 4096 || image.getHeight() > 4096) {
+                image.close();
+                throw new IllegalArgumentException("Maple icon atlas exceeds 4096 x 4096 pixels");
+            }
+            Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic-assets/" + key);
+            client.getTextureManager().register(id, new DynamicTexture(() -> "Maple " + key, image));
+            TEXTURES.put(key, id);
+            return id;
+        } catch (Exception e) {
+            UNAVAILABLE_ICON_VARIANTS.add(key);
+            LoggerFactory.getLogger("Maple Assets").warn("Could not register Maple icon density variant {}; bundled fallback will be used.", key, e);
+            return fallbackId(key);
+        }
     }
 
     /** Computes a bounded, safe cache key for a server favicon (unit-testable without OpenGL). */
@@ -166,6 +234,11 @@ public final class MapleAssetTextures {
         for (Identifier id : SERVER_ICONS.values()) client.getTextureManager().release(id);
         TEXTURES.clear();
         SERVER_ICONS.clear();
+        UNAVAILABLE_ICON_VARIANTS.clear();
+        activeIconVariant = null;
+        cachedGlyphDensity = -1;
+        resolvedGlyphDensity = 1;
+        cachedGlyphAtlas = null;
     }
 
     /** The bundled Maple leaf mark (always available; not part of the downloadable asset set). */
@@ -179,10 +252,43 @@ public final class MapleAssetTextures {
         drawCover(g, texture("dashboard-ambient"), width, height, 1600, 900);
     }
 
-    /** One 64px cell of the icon sheet (1024x256: 16 icons, white vector row 0 tinted cleanly via ARGB). */
+    /** One density-selected cell of the Maple icon sheet (16 glyphs by four authored palette rows). */
     public static void drawIcon(GuiGraphics g, int x, int y, int size, int kind, int color) {
         int icon = Math.floorMod(kind, 16);
-        Gfx.region(g, texture("maple-icons"), x, y, size, size, icon * 64, 0, 64, 64, ICONS_WIDTH, 256, color);
+        int density = iconDensity();
+        int cell = 64 * density;
+        Gfx.region(g, iconTexture(density), x, y, size, size, icon * cell, 0, cell, cell,
+            ICONS_WIDTH * density, 256 * density, color);
+    }
+
+    /** Draws one high-density Maple glyph from the bundled vector-rendered atlas. */
+    public static void drawGlyph(GuiGraphics g, int glyph, int x, int y, int size, int color) {
+        int density = glyphDensity(iconDensity());
+        int cell = 64 * density;
+        int index = Math.floorMod(glyph, 64);
+        Gfx.region(g, glyphAtlas(density), x, y, size, size, (index % 8) * cell, (index / 8) * cell, cell, cell,
+            512 * density, 512 * density, color);
+    }
+
+    private static int glyphDensity(int requested) {
+        if (cachedGlyphDensity == requested) return resolvedGlyphDensity;
+        Minecraft client = Minecraft.getInstance();
+        int density = requested;
+        if (client != null && density > 1) {
+            String suffix = density >= 4 ? "-4x" : "-2x";
+            Identifier candidate = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs" + suffix + ".png");
+            if (client.getResourceManager().getResource(candidate).isEmpty()) density = 1;
+        }
+        cachedGlyphDensity = requested;
+        resolvedGlyphDensity = density;
+        String suffix = density >= 4 ? "-4x" : density >= 2 ? "-2x" : "";
+        cachedGlyphAtlas = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs" + suffix + ".png");
+        return density;
+    }
+
+    private static Identifier glyphAtlas(int density) {
+        if (cachedGlyphAtlas == null || resolvedGlyphDensity != density) glyphDensity(density);
+        return cachedGlyphAtlas;
     }
 
     public static void drawLoadingFrame(GuiGraphics g, int x, int y, int size, long frame) {
@@ -207,7 +313,8 @@ public final class MapleAssetTextures {
     }
 
     public static void drawMark(GuiGraphics g, int x, int y, int width, int height, int color) {
-        Gfx.region(g, mark(), x, y, width, height, 0, 0, 256, 256, 256, 256, color);
+        // The supplied Maple mark keeps its original color and proportions in every theme.
+        Gfx.region(g, mark(), x, y, width, height, 0, 0, 256, 256, 256, 256, 0xFFFFFFFF);
     }
 
     /** One of Maple's original 64px vector-style UI glyphs, used consistently for wardrobe categories. */
@@ -220,9 +327,7 @@ public final class MapleAssetTextures {
             dev.mapleclient.core.render.Icons.CHAT
         };
         int glyph = glyphs[Math.floorMod(category, glyphs.length)];
-        Identifier sheet = Identifier.fromNamespaceAndPath(NS, "textures/gui/glyphs.png");
-        int cell = 64;
-        Gfx.region(g, sheet, x, y, size, size, (glyph % 8) * cell, (glyph / 8) * cell, cell, cell, 512, 512, color);
+        drawGlyph(g, glyph, x, y, size, color);
     }
 
     public static void drawRankLeaf(GuiGraphics g, MapleRank rank, int x, int y, int size) {

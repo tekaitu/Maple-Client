@@ -38,6 +38,12 @@ public final class AssetManager {
     private static final int MAX_MANIFEST_BYTES = 256 * 1024;
     private static final int MAX_ASSET_BYTES = 16 * 1024 * 1024;
     private static final Set<String> CATEGORIES = Set.of("textures", "icons", "backgrounds", "fonts", "animations", "illustrations");
+    // Minecraft resource identifiers only allow a restricted path alphabet. Keep the
+    // public asset-pack @2x/@4x naming while using valid classpath resource names.
+    private static final java.util.Map<String, String> BUNDLED_RESOURCE_PATHS = java.util.Map.of(
+        "maple-icons-2x", "icons/ui-symbols-2x.png",
+        "maple-icons-4x", "icons/ui-symbols-4x.png"
+    );
     private static final Set<String> FORBIDDEN_EXTENSIONS = Set.of(".jar", ".class", ".exe", ".dll", ".so", ".bat", ".cmd", ".ps1", ".sh", ".zip", ".7z", ".rar", ".js", ".py");
 
     private static final AtomicReference<AssetManager> INSTANCE = new AtomicReference<>();
@@ -235,7 +241,7 @@ public final class AssetManager {
     }
 
     private Path bundledFallback(Asset asset) {
-        String classpath = "/assets/maple_core/external/" + asset.path;
+        String classpath = "/assets/maple_core/external/" + bundledResourcePath(asset.id, asset.path);
         try (InputStream in = AssetManager.class.getResourceAsStream(classpath)) {
             if (in == null) return null;
             byte[] bytes = in.readNBytes(MAX_ASSET_BYTES + 1);
@@ -247,6 +253,10 @@ public final class AssetManager {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    static String bundledResourcePath(String id, String manifestPath) {
+        return BUNDLED_RESOURCE_PATHS.getOrDefault(id, manifestPath);
     }
 
     private boolean validInstalled(Path path, Asset asset) {
