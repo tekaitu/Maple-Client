@@ -9,6 +9,7 @@ import dev.mapleclient.client.WardrobeScreen;
 import dev.mapleclient.client.MapleJoinMultiplayerScreen;
 import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.HudEditorScreen;
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.ValueEntryScreen;
 import dev.mapleclient.client.nativeui.MapleUiNative;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -68,6 +69,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             return;
         }
         if ("1".equals(System.getenv("MAPLE_DASHBOARD_CAPTURE"))) {
+            String path = MapleUiNative.available() ? "rust" : "java-fallback";
             context.waitTicks(20);
             context.runOnClient(mc -> {
                 try {
@@ -86,14 +88,21 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 });
                 context.setScreen(() -> new MapleDashboardScreen(null));
                 context.waitTicks(4);
-                context.takeScreenshot("maple-dashboard-rust-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+                context.runOnClient(mc -> {
+                    var window = mc.getWindow();
+                    double ratio = dev.mapleclient.core.asset.AssetDensity.pixelRatio(
+                        window.getScreenWidth(), window.getScreenHeight(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
+                    int density = MapleAssetTextures.iconDensity();
+                    check("Maple icon atlas covers the framebuffer density", density >= ratio || density == 4);
+                });
+                context.takeScreenshot("maple-dashboard-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
             }
             context.getInput().resizeWindow(1280, 720);
             context.runOnClient(mc -> {
                 mc.options.guiScale().set(2);
                 mc.resizeDisplay();
             });
-            verifyDashboardNative(context);
+            verifyDashboardPath(context);
             context.setScreen(MapleTitleScreen::new);
             context.waitTicks(3);
             return;
@@ -208,7 +217,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         context.waitTicks(5);
         verifyTitleNavigation(context);
-        verifyDashboardNative(context);
+        verifyDashboardPath(context);
         // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
         context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
         context.waitTicks(4);
@@ -696,28 +705,49 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
     }
 
-    private static void verifyDashboardNative(ClientGameTestContext context) {
-        if (!MapleUiNative.available()) return;
+    private static void verifyDashboardPath(ClientGameTestContext context) {
+        boolean nativeAvailable = MapleUiNative.available();
+        String expectedPath = System.getProperty("maple.ui.test.path", "any");
+        if ("native".equals(expectedPath)) check("the production dashboard test has the native library enabled", nativeAvailable);
+        if ("fallback".equals(expectedPath)) check("the production dashboard test has the Java fallback enabled", !nativeAvailable);
+        System.out.println("[maple-dashboard] integration path=" + (nativeAvailable ? "native Rust" : "Java fallback"));
         context.setScreen(() -> new MapleDashboardScreen(null));
         context.waitTicks(4);
-        context.runOnClient(mc -> check("the production dashboard owns a live Rust UI session",
-            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi()));
-        context.takeScreenshot("maple-dashboard-rust-1280x720-gui2");
+        context.runOnClient(mc -> check("the production dashboard uses the selected rendering path",
+            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
+        context.takeScreenshot("maple-dashboard-" + (nativeAvailable ? "rust" : "java-fallback") + "-1280x720-gui2");
         context.getInput().pressKey(Keys.TAB);
         context.waitTick();
-        context.takeScreenshot("maple-dashboard-rust-keyboard-focus-1280x720-gui2");
-        context.getInput().pressKey(Keys.ENTER);
-        context.waitTicks(3);
-        context.runOnClient(mc -> check("the Rust dashboard primary action opens multiplayer",
-            mc.screen instanceof MapleJoinMultiplayerScreen));
+        context.takeScreenshot("maple-dashboard-" + (nativeAvailable ? "rust" : "java-fallback") + "-keyboard-focus-1280x720-gui2");
+        if (nativeAvailable) {
+            context.getInput().pressKey(Keys.ENTER);
+            context.waitTicks(3);
+            context.runOnClient(mc -> check("the Rust dashboard primary action opens multiplayer",
+                mc.screen instanceof MapleJoinMultiplayerScreen));
+        } else {
+            context.runOnClient(mc -> check("the Java dashboard participates in Minecraft keyboard focus",
+                mc.screen instanceof MapleDashboardScreen && mc.screen.getFocused() != null));
+        }
         context.setScreen(() -> new MapleDashboardScreen(null));
         context.waitTicks(3);
-        context.runOnClient(mc -> check("reopening the production dashboard creates a fresh live Rust session",
-            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi()));
+        context.runOnClient(mc -> check("reopening the production dashboard keeps the selected rendering path",
+            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
         int[] heroCentre = new int[2];
         context.runOnClient(mc -> {
-            heroCentre[0] = mc.getWindow().getGuiScaledWidth() - 76;
-            heroCentre[1] = 91;
+            if (nativeAvailable) {
+                heroCentre[0] = mc.getWindow().getGuiScaledWidth() - 76;
+                heroCentre[1] = 91;
+            } else if (mc.screen instanceof MapleDashboardScreen dashboard) {
+                for (var child : dashboard.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget
+                        && widget.getMessage().getString().equals("Browse servers")) {
+                        heroCentre[0] = widget.getX() + widget.getWidth() / 2;
+                        heroCentre[1] = widget.getY() + widget.getHeight() / 2;
+                        break;
+                    }
+                }
+                check("the Java dashboard primary action is present", heroCentre[0] > 0 && heroCentre[1] > 0);
+            }
         });
         clickGui(context, heroCentre, 0);
         context.getInput().releaseMouse(0);

@@ -1,7 +1,7 @@
 package dev.mapleclient.client.render;
 
 import dev.mapleclient.client.ui.MapleUi;
-import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.core.perf.PerfCounters;
 import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.text.TextStyle;
@@ -18,9 +18,6 @@ import net.minecraft.resources.Identifier;
  * Render thread only.
  */
 public final class McCanvas implements Canvas {
-    /** Maple' glyph sheet (tools/make_glyphs.py): white 64px cells, 8 columns x 8 rows, tinted when drawn. Indices are {@code Icons}. */
-    private static final Identifier GLYPH_SHEET = Identifier.fromNamespaceAndPath("maple_core", "textures/gui/glyphs.png");
-    private static final int GLYPH_COLS = 8, GLYPH_ROWS = 8, GLYPH_CELL = 64;
     private static final McCanvas INSTANCE = new McCanvas();
     private GuiGraphics g;
 
@@ -57,9 +54,7 @@ public final class McCanvas implements Canvas {
 
     @Override public void icon(int index, int x, int y, int size, int argb) {
         PerfCounters.icons++;
-        int i = Math.floorMod(index, GLYPH_COLS * GLYPH_ROWS);
-        Gfx.region(g, GLYPH_SHEET, x, y, size, size, (i % GLYPH_COLS) * GLYPH_CELL, (i / GLYPH_COLS) * GLYPH_CELL, GLYPH_CELL, GLYPH_CELL,
-            GLYPH_COLS * GLYPH_CELL, GLYPH_ROWS * GLYPH_CELL, argb);
+        MapleAssetTextures.drawGlyph(g, index, x, y, size, argb);
     }
 
 

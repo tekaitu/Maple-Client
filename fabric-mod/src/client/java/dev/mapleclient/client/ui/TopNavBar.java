@@ -10,6 +10,7 @@ import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.Minecraft;
@@ -23,7 +24,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -39,7 +39,7 @@ public final class TopNavBar {
     public enum Tab { MENU, MULTIPLAYER, MODS, OPTIONS, WARDROBE, SOCIAL }
 
     public static final int HEIGHT = 22;
-    private static final Identifier ICONS = Identifier.fromNamespaceAndPath("maple_core", "textures/gui/nav_icons.png");
+    private static final int[] TAB_GLYPHS = {Icons.GLOBE, Icons.MULTIPLAYER, Icons.GRID, Icons.SETTINGS, Icons.COSMETICS, Icons.CHAT};
     private static final int MIN_SCREEN_H = 200;
 
     /** GUI units to keep free at the top of a screen that shows the bar (0 when the screen is too short for it). */
@@ -151,7 +151,7 @@ public final class TopNavBar {
             int textW = label.isEmpty() ? 0 : MapleUi.bodyWidth(mc.font, label);
             int contentW = is + (textW > 0 ? 5 + textW : 0);
             int cx = x + (w - contentW) / 2;
-            Gfx.region(g, ICONS, cx, y + (h - is) / 2, is, is, cell * 64, 0, 64, 64, 384, 64, tint);
+            Glyphs.draw(g, TAB_GLYPHS[cell], cx, y + (h - is) / 2, is, tint);
             if (textW > 0) {
                 MapleUi.text(g, mc.font, label, cx + is + 5, y + (h - MapleUi.LINE) / 2 - 1, navInk.text(), false);
             }

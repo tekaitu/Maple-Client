@@ -5,6 +5,9 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Random;
 
 /** Reproducibly creates the original Maple UI art (#E25303 ember identity) with only the JDK AWT renderer. */
@@ -17,18 +20,66 @@ public final class AssetPackGenerator {
     private AssetPackGenerator() { }
 
     public static void main(String[] args) throws Exception {
-        Path root = Path.of(args.length == 0 ? "assets/maple-client/v1" : args[0]);
-        create(root.resolve("backgrounds/main-menu-ambient.png"), mainMenu());
-        create(root.resolve("backgrounds/dashboard-ambient.png"), dashboard());
-        create(root.resolve("textures/glass-panel-frame.png"), panelFrame());
-        create(root.resolve("textures/button-states.png"), buttons());
-        create(root.resolve("icons/ui-symbols.png"), iconAtlas());
-        create(root.resolve("animations/loading-ring.png"), loadingFrames());
-        create(root.resolve("illustrations/empty-library.png"), emptyLibrary());
-        create(root.resolve("illustrations/featured-card.png"), featuredCard());
-        create(root.resolve("illustrations/empty-servers.png"), emptyServers());
-        create(root.resolve("illustrations/empty-social.png"), emptySocial());
-        Files.writeString(root.resolve("icons/ui-symbols.svg"), iconSvgSource());
+        boolean iconsOnly = args.length > 0 && "--icons-only".equals(args[0]);
+        int rootIndex = iconsOnly ? 1 : 0;
+        Path root = Path.of(args.length > rootIndex ? args[rootIndex] : "assets/maple-client/v1");
+        if (!iconsOnly) {
+            create(root.resolve("backgrounds/main-menu-ambient.png"), mainMenu());
+            create(root.resolve("backgrounds/dashboard-ambient.png"), dashboard());
+            create(root.resolve("textures/glass-panel-frame.png"), panelFrame());
+            create(root.resolve("textures/button-states.png"), buttons());
+        }
+        create(root.resolve("icons/ui-symbols.png"), iconAtlas(1));
+        create(root.resolve("icons/ui-symbols@2x.png"), iconAtlas(2));
+        create(root.resolve("icons/ui-symbols@4x.png"), iconAtlas(4));
+        if (!iconsOnly) {
+            create(root.resolve("animations/loading-ring.png"), loadingFrames());
+            create(root.resolve("illustrations/empty-library.png"), emptyLibrary());
+            create(root.resolve("illustrations/featured-card.png"), featuredCard());
+            create(root.resolve("illustrations/empty-servers.png"), emptyServers());
+            create(root.resolve("illustrations/empty-social.png"), emptySocial());
+        }
+        Path repository = root.toAbsolutePath().normalize().getParent().getParent().getParent();
+        Path sourceSvg = root.resolve("../source/icons/ui-symbols.svg").normalize();
+        Files.createDirectories(sourceSvg.getParent());
+        Files.writeString(sourceSvg, iconSvgSource());
+        syncIconAssets(repository, root);
+    }
+
+    /** Keeps the Fabric classpath fallback and both verified manifests in step with generated atlas files. */
+    private static void syncIconAssets(Path repository, Path versionedAssets) throws Exception {
+        Path fallbackIcons = repository.resolve("fabric-mod/src/main/resources/assets/maple_core/external/icons");
+        Files.createDirectories(fallbackIcons);
+        String[] ids = {"maple-icons", "maple-icons-2x", "maple-icons-4x"};
+        String[] sourceFiles = {"ui-symbols.png", "ui-symbols@2x.png", "ui-symbols@4x.png"};
+        String[] fallbackFiles = {"ui-symbols.png", "ui-symbols-2x.png", "ui-symbols-4x.png"};
+        Path[] manifests = {
+            repository.resolve("assets/maple-client/v1/manifest.json"),
+            repository.resolve("fabric-mod/src/main/resources/assets/maple_core/asset-manifest.json")
+        };
+        for (int i = 0; i < ids.length; i++) {
+            Path source = versionedAssets.resolve("icons").resolve(sourceFiles[i]);
+            Files.copy(source, fallbackIcons.resolve(fallbackFiles[i]), StandardCopyOption.REPLACE_EXISTING);
+            byte[] bytes = Files.readAllBytes(source);
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            for (Path manifest : manifests) updateManifest(manifest, ids[i], hash, bytes.length);
+        }
+    }
+
+    private static void updateManifest(Path path, String id, String hash, long size) throws IOException {
+        var lines = Files.readAllLines(path);
+        boolean updated = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (!line.contains("\"id\":\"" + id + "\"")) continue;
+            line = line.replaceFirst("\"sha256\":\"[a-fA-F0-9]{64}\"", "\"sha256\":\"" + hash + "\"");
+            line = line.replaceFirst("\"size\":\\d+", "\"size\":" + size);
+            lines.set(i, line);
+            updated = true;
+            break;
+        }
+        if (!updated) throw new IOException("Asset manifest is missing " + id + ": " + path);
+        Files.write(path, lines);
     }
 
     private static BufferedImage image(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }
@@ -143,8 +194,8 @@ public final class AssetPackGenerator {
         return img;
     }
 
-    private static BufferedImage iconAtlas() {
-        int cell = 64, rows = 4;
+    private static BufferedImage iconAtlas(int density) {
+        int cell = 64 * density, rows = 4;
         BufferedImage img = image(ICONS * cell, rows * cell);
         Graphics2D g = graphics(img);
         Color[] colors = {
@@ -156,6 +207,7 @@ public final class AssetPackGenerator {
         for (int row = 0; row < rows; row++) {
             for (int i = 0; i < ICONS; i++) {
                 Graphics2D icon = (Graphics2D) g.create(i * cell, row * cell, cell, cell);
+                icon.scale(density, density);
                 icon.setColor(colors[row]);
                 icon.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 drawIcon(icon, i);
@@ -281,23 +333,31 @@ public final class AssetPackGenerator {
 
     private static String iconSvgSource() {
         return """
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 64" fill="none" stroke="#ff7b33" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-              <g transform="translate(0)"><rect x="13" y="13" width="15" height="15" rx="5"/><rect x="36" y="13" width="15" height="15" rx="5"/><rect x="13" y="36" width="15" height="15" rx="5"/><rect x="36" y="36" width="15" height="15" rx="5"/></g>
-              <g transform="translate(64)"><rect x="14" y="15" width="36" height="34" rx="9"/><path d="M22 24h20M22 32h20M22 40h13"/></g>
-              <g transform="translate(128)"><rect x="14" y="13" width="36" height="38" rx="8"/><path d="M22 23h20M22 31h20M22 39h14"/></g>
-              <g transform="translate(192)"><path d="M32 12v20h16M22 22a20 20 0 1 0 20-10"/></g>
-              <g transform="translate(256)"><circle cx="29" cy="29" r="15"/><path d="m40 40 12 12"/></g>
-              <g transform="translate(320)"><path d="m32 10 6 14 15 1-11 10 3 15-13-8-13 8 3-15-11-10 15-1z"/></g>
-              <g transform="translate(384)"><rect x="13" y="13" width="38" height="38" rx="10"/><path d="M32 5v16M32 43v16M5 32h16M43 32h16"/></g>
-              <g transform="translate(448)"><circle cx="32" cy="32" r="21"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="4"/></g>
-              <g transform="translate(512)"><path d="M8 33a24 24 0 0 1 48 0M8 33c12 14 36 14 48 0"/><circle cx="32" cy="32" r="5"/></g>
-              <g transform="translate(576)"><path d="M12 51V14M12 51h41M16 43c7-19 14 5 20-13s11 1 16-16"/></g>
-              <g transform="translate(640)"><rect x="14" y="14" width="36" height="36" rx="8"/><path d="m23 23 18 18M41 23 23 41"/><circle cx="32" cy="32" r="5"/></g>
-              <g transform="translate(704)"><rect x="11" y="13" width="42" height="38" rx="8"/><path d="M11 24h42"/><circle cx="23" cy="35" r="3"/><circle cx="40" cy="35" r="3"/></g>
-              <g transform="translate(768)"><rect x="11" y="15" width="42" height="34" rx="9"/><path d="M24 20v-5M40 20v-5M21 39h22"/></g>
-              <g transform="translate(832)"><rect x="10" y="14" width="44" height="34" rx="8"/><path d="M32 14V5M28 5h8M18 48v7M46 48v7"/></g>
-              <g transform="translate(896)"><path d="M47 32H17m0 0 13-13m-13 13 13 13"/></g>
-              <g transform="translate(960)"><path d="m18 18 28 28m0-28L18 46"/></g>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+              <defs>
+                <g id="symbols">
+                  <g transform="translate(0)"><rect x="13" y="13" width="15" height="15" rx="5"/><rect x="36" y="13" width="15" height="15" rx="5"/><rect x="13" y="36" width="15" height="15" rx="5"/><rect x="36" y="36" width="15" height="15" rx="5"/></g>
+                  <g transform="translate(64)"><rect x="14" y="15" width="36" height="34" rx="9"/><path d="M22 24h20M22 32h20M22 40h13"/></g>
+                  <g transform="translate(128)"><rect x="14" y="13" width="36" height="38" rx="8"/><path d="M22 23h20M22 31h20M22 39h14"/></g>
+                  <g transform="translate(192)"><path d="M32 12v20h16M22 22a20 20 0 1 0 20-10"/></g>
+                  <g transform="translate(256)"><circle cx="29" cy="29" r="15"/><path d="m40 40 12 12"/></g>
+                  <g transform="translate(320)"><path d="m32 10 6 14 15 1-11 10 3 15-13-8-13 8 3-15-11-10 15-1z"/></g>
+                  <g transform="translate(384)"><rect x="13" y="13" width="38" height="38" rx="10"/><path d="M32 5v16M32 43v16M5 32h16M43 32h16"/></g>
+                  <g transform="translate(448)"><circle cx="32" cy="32" r="21"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="4"/></g>
+                  <g transform="translate(512)"><path d="M8 33a24 24 0 0 1 48 0M8 33c12 14 36 14 48 0"/><circle cx="32" cy="32" r="5"/></g>
+                  <g transform="translate(576)"><path d="M12 51V14M12 51h41M16 43c7-19 14 5 20-13s11 1 16-16"/></g>
+                  <g transform="translate(640)"><rect x="14" y="14" width="36" height="36" rx="8"/><path d="m23 23 18 18M41 23 23 41"/><circle cx="32" cy="32" r="5"/></g>
+                  <g transform="translate(704)"><rect x="11" y="13" width="42" height="38" rx="8"/><path d="M11 24h42"/><circle cx="23" cy="35" r="3"/><circle cx="40" cy="35" r="3"/></g>
+                  <g transform="translate(768)"><rect x="11" y="15" width="42" height="34" rx="9"/><path d="M24 20v-5M40 20v-5M21 39h22"/></g>
+                  <g transform="translate(832)"><rect x="10" y="14" width="44" height="34" rx="8"/><path d="M32 14V5M28 5h8M18 48v7M46 48v7"/></g>
+                  <g transform="translate(896)"><path d="M47 32H17m0 0 13-13m-13 13 13 13"/></g>
+                  <g transform="translate(960)"><path d="m18 18 28 28m0-28L18 46"/></g>
+                </g>
+              </defs>
+              <use href="#symbols" stroke="#d6d8de"/>
+              <use href="#symbols" y="64" stroke="#ff7b33"/>
+              <use href="#symbols" y="128" stroke="#20222a"/>
+              <use href="#symbols" y="192" stroke="#ffb36b"/>
             </svg>
             """;
     }
