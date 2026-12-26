@@ -8,7 +8,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +28,8 @@ public final class MapleUiNative {
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean loadWarningLogged;
+
+    private record TextureSpec(Identifier id, int width, int height) { }
 
     /** Host callback contract passed to Rust. It contains no Minecraft types. */
     @FunctionalInterface
@@ -66,10 +71,11 @@ public final class MapleUiNative {
 
     /** Paints the versioned primitive buffer using Minecraft's current GUI pipeline. */
     public static void draw(GuiGraphics graphics, Font font, byte[] frame) {
-        draw(graphics, font, frame, null);
+        draw(graphics, font, frame, null, Map.of());
     }
 
-    private static void draw(GuiGraphics graphics, Font font, byte[] frame, MapleUiBlurRenderer blurRenderer) {
+    private static void draw(GuiGraphics graphics, Font font, byte[] frame, MapleUiBlurRenderer blurRenderer,
+                             Map<Integer, TextureSpec> textures) {
         if (frame == null || frame.length < Integer.BYTES) return;
         ByteBuffer buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
         int count = buffer.getInt();
@@ -244,6 +250,27 @@ public final class MapleUiNative {
                             }
                         }
                     }
+                    case 11 -> {
+                        if (buffer.remaining() < Integer.BYTES * 6) {
+                            throw new IllegalArgumentException("Truncated Maple UI texture command");
+                        }
+                        int handle = buffer.getInt();
+                        float x = buffer.getFloat();
+                        float y = buffer.getFloat();
+                        float width = buffer.getFloat();
+                        float height = buffer.getFloat();
+                        int tint = buffer.getInt();
+                        if (handle <= 0 || !Float.isFinite(x) || !Float.isFinite(y)
+                            || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
+                            throw new IllegalArgumentException("Invalid Maple UI texture command");
+                        }
+                        TextureSpec texture = textures.get(handle);
+                        if (texture != null) {
+                            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture.id(),
+                                Math.round(x), Math.round(y), 0.0f, 0.0f, Math.round(width), Math.round(height),
+                                texture.width(), texture.height(), texture.width(), texture.height(), tint);
+                        }
+                    }
                     default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
                 }
             }
@@ -372,7 +399,16 @@ public final class MapleUiNative {
         public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
         public void draw(GuiGraphics graphics, Font font, byte[] frame) {
             blurRenderer.beginFrame();
-            MapleUiNative.draw(graphics, font, frame, blurRenderer);
+            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures);
+        }
+        private final Map<Integer, TextureSpec> textures = new ConcurrentHashMap<>();
+        /** Registers a host texture reference. The session stores no GPU ownership and releases the reference on close. */
+        public void registerTexture(int handle, Identifier id, int width, int height) {
+            if (this.handle == 0) throw new IllegalStateException("Maple UI session is closed");
+            if (handle <= 0 || width <= 0 || height <= 0 || width > 8192 || height > 8192) {
+                throw new IllegalArgumentException("Texture handle and dimensions must be positive and bounded");
+            }
+            textures.put(handle, new TextureSpec(java.util.Objects.requireNonNull(id), width, height));
         }
         public boolean mouse(double x, double y, int button, boolean pressed) { return handle != 0 && nativeMouse(handle, x, y, button, pressed); }
         public void pointerMoved(double x, double y) { if (handle != 0) nativePointerMove(handle, x, y); }
@@ -418,6 +454,7 @@ public final class MapleUiNative {
         @Override public void close() {
             long previous = handle;
             handle = 0;
+            textures.clear();
             if (previous != 0 && loaded) nativeDestroy(previous);
             blurRenderer.close();
         }
