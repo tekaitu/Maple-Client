@@ -18,6 +18,11 @@ final class MapleUiRustDemoScreen extends MapleScreen {
         if (session != null) session.close();
         super.init();
         session = MapleUiNative.create(width, height, (float) minecraft.getWindow().getGuiScale());
+        if (session != null) {
+            session.registerTexture(1,
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/maple-mark.png"),
+                256, 256);
+        }
     }
 
     @Override protected void drawSurfaces(GuiGraphics graphics, int mouseX, int mouseY, float delta, MapleTheme theme) {

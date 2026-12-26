@@ -386,7 +386,12 @@ describe("Maple website platform launcher integration", () => {
     await settled();
     await goToAccounts();
 
-    expect(await screen.findByText("MapleDev")).toBeTruthy();
+    // The page is rendered before Maple's asynchronous account restore completes. Wait for
+    // the resulting visible identity instead of assuming the request has already committed
+    // React state when the navigation click resolves (Windows runners can be slower here).
+    await waitFor(() => expect(mocked.mapleRestoreAccount).toHaveBeenCalled());
+    await screen.findByText("MapleDev", {}, { timeout: 5000 });
+    expect(screen.getByText("MapleDev")).toBeTruthy();
     expect(screen.queryByText("maple-acct-99")).toBeNull();
     expect(screen.queryByText(/01234567-89ab-cdef-0123-456789abcdef/)).toBeNull();
     expect(screen.getByText(/\(\+35 pending\)/)).toBeTruthy();
