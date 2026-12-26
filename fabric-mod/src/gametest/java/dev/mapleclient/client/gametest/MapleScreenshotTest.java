@@ -98,6 +98,37 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(3);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_HUD_EDITOR_CAPTURE"))) {
+            String path = MapleUiNative.available() ? "native" : "fallback";
+            context.waitTicks(24);
+            for (int[] combo : SCALES) {
+                context.getInput().resizeWindow(combo[0], combo[1]);
+                context.runOnClient(mc -> {
+                    mc.options.guiScale().set(combo[2]);
+                    mc.resizeDisplay();
+                });
+                context.setScreen(() -> new HudEditorScreen(null, "fps"));
+                context.waitTicks(6);
+                context.takeScreenshot("hud-editor-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+            }
+            // Each capture leaves a live editor open. Close it so the interaction test starts with a
+            // stable vanilla HUD setting instead of inheriting the editor's temporary hideGui=true.
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
+            context.getInput().resizeWindow(1280, 720);
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+            });
+            context.waitTicks(6);
+            Map<String, Supplier<Screen>> hudScreens = new LinkedHashMap<>();
+            hudScreens.put("hud-editor", () -> new HudEditorScreen(null));
+            hudScreens.put("hud-editor-fps", () -> new HudEditorScreen(null, "fps"));
+            verifyHudEditor(context, hudScreens);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
+            return;
+        }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
         screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
@@ -714,6 +745,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
      * moves and persists, Mods opens the Click GUI and Esc returns to the same editor, and Done restores the vanilla HUD.
      */
     private static void verifyHudEditor(ClientGameTestContext context, Map<String, Supplier<Screen>> screens) {
+        String expectedPath = System.getProperty("maple.ui.test.path", "any");
+        boolean nativeAvailable = MapleUiNative.available();
+        if ("native".equals(expectedPath)) check("the HUD migration is running through native Maple-UI", nativeAvailable);
+        if ("fallback".equals(expectedPath)) check("the HUD migration is running through the Java fallback", !nativeAvailable);
+        System.out.println("[maple-hud] integration path=" + (nativeAvailable ? "native Rust" : "Java fallback"));
         context.runOnClient(mc -> {
             var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
             var cfg = ctx.config();
@@ -820,6 +856,27 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 && dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "opacity").equals("80")
                 && dev.mapleclient.core.settings.ModSettings.get(cfg, "fps", fps.settings(), "scale").equals("100"));
         });
+        if (nativeAvailable) {
+            int[] before = onEditor(context, e -> e.widgetBounds("fps"));
+            moveGui(context, new int[] {before[0] + before[2] - 2, before[1] + before[3] - 2});
+            context.getInput().holdMouse(0);
+            context.waitTick();
+            moveGui(context, new int[] {before[0] + before[2] + 18, before[1] + before[3] + 10});
+            context.waitTicks(2);
+            context.getInput().releaseMouse(0);
+            context.waitTicks(3);
+            context.takeScreenshot("hud-editor-resized-1280x720-gui2");
+            context.runOnClient(mc -> {
+                var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+                var fpsElement = dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+                var fps = (dev.mapleclient.core.module.MapleMod) fpsElement;
+                check("the native resize handle updates the live scale", dev.mapleclient.core.settings.ModSettings.number(cfg, "fps", fps.settings(), "scale") > 100);
+                check("native resizing changes the live widget bounds", fpsElement.width() > before[2] && fpsElement.height() > before[3]);
+                dev.mapleclient.core.settings.ModSettings.reset(cfg, "fps", fps.settings());
+                fpsElement.setPosition(cfg, 520, 200, dev.mapleclient.client.mod.ClientModContext.INSTANCE.screenWidth(),
+                    dev.mapleclient.client.mod.ClientModContext.INSTANCE.screenHeight());
+            });
+        }
         context.getInput().pressKey(Keys.ESCAPE);
         context.waitTicks(2);
 
