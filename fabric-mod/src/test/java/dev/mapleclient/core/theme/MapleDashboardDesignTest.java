@@ -1,6 +1,10 @@
 package dev.mapleclient.core.theme;
 
 import org.junit.jupiter.api.Test;
+import dev.mapleclient.compat.PlatformCapability;
+import dev.mapleclient.compat.PlatformDescriptor;
+
+import java.util.EnumSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,5 +67,33 @@ class MapleDashboardDesignTest {
         assertEquals(0xF5E25303, palette[20]);
         assertEquals(0x38FFFFFF, palette[21]);
         assertEquals(new MapleDashboardDesign.Typography(7, 9, 12, 9), MapleDashboardDesign.TYPOGRAPHY);
+    }
+
+    @Test
+    void dashboardActionsHaveStableSharedIdentityAcrossRenderers() {
+        assertEquals(4, MapleDashboardDesign.quickActions().size());
+        assertEquals("Settings", MapleDashboardDesign.quickActions().get(0).title());
+        assertEquals(2, MapleDashboardDesign.quickActions().get(0).id());
+        assertEquals("Wardrobe", MapleDashboardDesign.quickActions().get(1).title());
+        assertEquals(3, MapleDashboardDesign.quickActions().get(1).id());
+        assertEquals("Friends", MapleDashboardDesign.quickActions().get(2).title());
+        assertEquals(4, MapleDashboardDesign.quickActions().get(2).id());
+        assertEquals("Edit HUD", MapleDashboardDesign.quickActions().get(3).title());
+        assertEquals(5, MapleDashboardDesign.quickActions().get(3).id());
+    }
+
+    @Test
+    void dashboardActionAvailabilityComesFromTheSharedPlatformContract() {
+        PlatformDescriptor legacy = new PlatformDescriptor("1.8.9", "legacy-fabric", 8,
+            EnumSet.of(PlatformCapability.SCREEN_LIFECYCLE, PlatformCapability.GUI_RENDERING,
+                PlatformCapability.TEXT_MEASUREMENT, PlatformCapability.KEYBOARD_INPUT,
+                PlatformCapability.POINTER_INPUT));
+        assertTrue(MapleDashboardDesign.quickActions(legacy).stream().noneMatch(MapleDashboardDesign.Action::enabled));
+
+        PlatformDescriptor modern = new PlatformDescriptor("1.21.11", "fabric", 21,
+            EnumSet.of(PlatformCapability.MAPLE_MODULE_SETTINGS, PlatformCapability.MAPLE_COSMETICS,
+                PlatformCapability.MAPLE_SOCIAL, PlatformCapability.MAPLE_HUD_EDITOR));
+        assertTrue(MapleDashboardDesign.quickActions(modern).stream().allMatch(MapleDashboardDesign.Action::enabled));
+        assertTrue(MapleDashboardDesign.quickActions(legacy).stream().allMatch(action -> !action.description().isEmpty()));
     }
 }

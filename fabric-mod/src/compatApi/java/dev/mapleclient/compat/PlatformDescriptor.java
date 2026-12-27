@@ -29,6 +29,24 @@ public final class PlatformDescriptor {
     public String loaderId() { return loaderId; }
     public int javaMajorVersion() { return javaMajorVersion; }
     public Set<PlatformCapability> capabilities() { return capabilities; }
+    /** Compact runtime identity for shared UI; adapters supply facts, Core supplies the presentation. */
+    public String dashboardLabel() { return minecraftVersion + " · " + readableLoaderName(loaderId); }
+
+    private static String readableLoaderName(String value) {
+        StringBuilder result = new StringBuilder(value.length());
+        boolean capitalize = true;
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (character == '-' || character == '_') {
+                result.append(' ');
+                capitalize = true;
+            } else {
+                result.append(capitalize ? Character.toUpperCase(character) : character);
+                capitalize = false;
+            }
+        }
+        return result.toString();
+    }
     public boolean supports(PlatformCapability capability) {
         return capability != null && capabilities.contains(capability);
     }

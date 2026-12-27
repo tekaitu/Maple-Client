@@ -51,6 +51,41 @@ java {
     withSourcesJar()
 }
 
+// The legacy UI adapter reuses Maple-UI's packaged Maple glyph atlas and the same optional
+// native Rust library. Keep both assets in the adapter artifact without duplicating sources.
+sourceSets.main.resources.srcDir rootProject.file('../../src/main/resources')
+tasks.named('processResources').configure {
+    // Legacy Fabric's mod resource pack resolves its own namespace. Keep the authoritative
+    // atlas in maple_core for modern clients and mirror this one consumed file into the adapter
+    // namespace at packaging time, without maintaining a second source image.
+    from(rootProject.file('../../src/main/resources/assets/maple_core/textures/gui/glyphs.png')) {
+        into 'assets/maple_client_legacy/textures/gui'
+    }
+}
+
+def mapleUiNativeFile = providers.gradleProperty('mapleUiNativeFile')
+if (mapleUiNativeFile.isPresent()) {
+    def nativeFile = file(mapleUiNativeFile.get())
+    def osName = System.getProperty('os.name', '').toLowerCase(java.util.Locale.ROOT)
+    def archName = System.getProperty('os.arch', '').toLowerCase(java.util.Locale.ROOT)
+    def nativePlatform = (osName.contains('win') ? 'windows' : osName.contains('mac') ? 'macos' : 'linux') + '-' +
+        (archName in ['amd64', 'x86_64'] ? 'x86_64' : archName in ['aarch64', 'arm64'] ? 'aarch64' : archName)
+    def nativeName = osName.contains('win') ? 'maple_ui_ffi.dll'
+        : osName.contains('mac') ? 'libmaple_ui_ffi.dylib' : 'libmaple_ui_ffi.so'
+    tasks.named('processResources').configure {
+        inputs.file(nativeFile)
+        from(nativeFile) {
+            into "natives/${nativePlatform}"
+            rename { nativeName }
+        }
+        doFirst {
+            if (!nativeFile.isFile()) {
+                throw new GradleException("mapleUiNativeFile does not point to a built native library: ${nativeFile}")
+            }
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 8
     options.encoding = 'UTF-8'
@@ -92,6 +127,9 @@ tasks.register('verifyLegacyArtifact') {
             }
             if (!names.contains('dev/mapleclient/core/theme/MapleDashboardDesign.class')) {
                 throw new GradleException('Legacy artifact does not contain the shared MapleDashboardDesign Core class')
+            }
+            if (!names.contains('assets/maple_client_legacy/textures/gui/glyphs.png')) {
+                throw new GradleException('Legacy artifact does not contain the Maple-UI glyph atlas in its adapter namespace')
             }
             logger.lifecycle("verifyLegacyArtifact OK: ${artifact.name}; adapter and shared Core are Java 8 class files.")
         } finally {

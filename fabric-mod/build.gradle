@@ -45,7 +45,7 @@ fabricApi {
 // or explicit native/fallback qualification disabled in the actual Minecraft client.
 loom.runs.configureEach { runConfig ->
     if (runConfig.name == 'clientGameTest') {
-        ['maple.worldTests', 'maple.ui.native.disable', 'maple.ui.native.required',
+        ['maple.worldTests', 'maple.ui.native.disable', 'maple.ui.native.path', 'maple.ui.native.required',
          'maple.ui.fallback.required'].each { propertyName ->
             String value = System.getProperty(propertyName)
             if (value != null) runConfig.property(propertyName, value)

@@ -36,8 +36,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
+    private static final int NATIVE_API_VERSION = 3;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
+    private static volatile boolean apiVerified;
+    private static volatile boolean apiCompatible;
     private static volatile boolean loadWarningLogged;
 
     private record TextureSpec(Identifier id, int width, int height) { }
@@ -69,7 +72,26 @@ public final class MapleUiNative {
     public static boolean available() {
         if (Boolean.getBoolean("maple.ui.native.disable")) return false;
         if (LOAD_ATTEMPTED.compareAndSet(false, true)) loadLibrary();
-        return loaded;
+        if (!loaded) return false;
+        if (!apiVerified) {
+            synchronized (MapleUiNative.class) {
+                if (!apiVerified) {
+                    try {
+                        int loadedApiVersion = nativeApiVersion();
+                        apiCompatible = loadedApiVersion == NATIVE_API_VERSION;
+                        if (!apiCompatible) {
+                            logLoadFailure("Maple UI native API version " + loadedApiVersion + " is incompatible with "
+                                + NATIVE_API_VERSION + "; using the Java fallback", null);
+                        }
+                    } catch (LinkageError | RuntimeException error) {
+                        logLoadFailure("Maple UI native library has no compatible JNI contract; using Java fallback", error);
+                    } finally {
+                        apiVerified = true;
+                    }
+                }
+            }
+        }
+        return apiCompatible;
     }
 
     public static Session create(int width, int height, float scale) {
@@ -80,11 +102,28 @@ public final class MapleUiNative {
 
     /** Creates the production dashboard tree from the current live Maple session snapshot. */
     public static Session createDashboard(int width, int height, float scale, boolean inWorld,
-                                          String heroDescription, String account, int enabled, int total, int unread,
-                                          List<String> featuredRows, float[] geometry, int[] palette) {
+                                          String heroTitle, String heroDescription, String primaryAction,
+                                          String runtimeLabel, String account,
+                                          int enabled, int total, int unread,
+                                          List<String> featuredRows, List<MapleDashboardDesign.Action> quickActions,
+                                          float[] geometry, int[] palette) {
         if (!available()) return null;
-        long handle = nativeCreateDashboard(width, height, scale, inWorld, heroDescription, account, enabled, total,
-            unread, featuredRows.toArray(String[]::new), geometry, palette, HOST_TEXT_MEASURER);
+        String[] actionRows = new String[quickActions.size() * 2];
+        int[] actionIds = new int[quickActions.size()];
+        int[] actionIcons = new int[quickActions.size()];
+        int[] actionEnabled = new int[quickActions.size()];
+        for (int i = 0; i < quickActions.size(); i++) {
+            MapleDashboardDesign.Action action = quickActions.get(i);
+            actionRows[i * 2] = action.title();
+            actionRows[i * 2 + 1] = action.description();
+            actionIds[i] = action.id();
+            actionIcons[i] = action.icon();
+            actionEnabled[i] = action.enabled() ? 1 : 0;
+        }
+        long handle = nativeCreateDashboard(width, height, scale, inWorld, heroTitle, heroDescription,
+            primaryAction, runtimeLabel, account, enabled, total,
+            unread, featuredRows.toArray(String[]::new), actionRows, actionIds, actionIcons,
+            actionEnabled, geometry, palette, HOST_TEXT_MEASURER);
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
@@ -411,10 +450,15 @@ public final class MapleUiNative {
         logLoadFailure("Maple UI region blur failed; affected surfaces will render without blur", error);
     }
 
+    private static native int nativeApiVersion();
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
-                                                      String heroDescription, String account, int enabled, int total, int unread,
-                                                      String[] featuredRows, float[] geometry, int[] palette,
+                                                      String heroTitle, String heroDescription, String primaryAction,
+                                                      String runtimeLabel, String account,
+                                                      int enabled, int total, int unread,
+                                                      String[] featuredRows, String[] actionRows, int[] actionIds,
+                                                      int[] actionIcons, int[] actionEnabled,
+                                                      float[] geometry, int[] palette,
                                                       HostTextMeasurer textMeasurer);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, int[] palette,

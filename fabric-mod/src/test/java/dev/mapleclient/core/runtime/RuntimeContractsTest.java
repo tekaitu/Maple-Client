@@ -43,6 +43,7 @@ class RuntimeContractsTest {
         assertEquals("1.21.11", RuntimeEnvironment.modVersion("minecraft"));
         assertEquals(5, RuntimeEnvironment.installedModCount());
         assertEquals("fabric", RuntimeEnvironment.platformDescriptor().loaderId());
+        assertEquals("1.21.11 · Fabric", RuntimeEnvironment.platformDescriptor().dashboardLabel());
         assertFalse(RuntimeEnvironment.platformDescriptor().supports(PlatformCapability.SCREEN_LIFECYCLE),
             "adapters must not gain capabilities implicitly");
     }
