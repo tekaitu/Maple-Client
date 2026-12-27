@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "maple_client_1_19_4",
+  "version": "${version}",
+  "name": "Maple Client (Minecraft 1.19.4)",
+  "description": "Version-specific Fabric adapter consuming the shared Java 8 Maple Core.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.mapleclient.v1194.Maple1194Entrypoint"]
+  },
+  "mixins": ["maple-1.19.4.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.14",
+    "minecraft": "1.19.4",
+    "java": ">=17"
+  }
+}

@@ -5,6 +5,9 @@ src-tauri/target/
 src-tauri/gen/
 fabric-mod/.gradle/
 fabric-mod/build/
+fabric-mod/logs/
+fabric-mod/versions/**/.gradle/
+fabric-mod/versions/**/build/
 *.exe
 *.msi
 *.log

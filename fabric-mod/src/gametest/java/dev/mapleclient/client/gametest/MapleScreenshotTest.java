@@ -1878,7 +1878,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     private static void verifyRustUi(ClientGameTestContext context) {
-        if (!MapleUiNative.available()) return;
+        boolean nativeAvailable = MapleUiNative.available();
+        System.out.println("[maple-ui-path] nativeAvailable=" + nativeAvailable
+            + " nativeRequired=" + Boolean.getBoolean("maple.ui.native.required")
+            + " fallbackRequired=" + Boolean.getBoolean("maple.ui.fallback.required"));
+        if (Boolean.getBoolean("maple.ui.native.required")) {
+            check("the packaged Rust library loads for native-required qualification", nativeAvailable);
+        }
+        if (Boolean.getBoolean("maple.ui.fallback.required")) {
+            check("the Java fallback is active for fallback-required qualification", !nativeAvailable);
+        }
+        if (!nativeAvailable) return;
         context.setScreen(() -> new MapleUiRustDemoScreen(null));
         context.waitTicks(4);
         context.runOnClient(mc -> {

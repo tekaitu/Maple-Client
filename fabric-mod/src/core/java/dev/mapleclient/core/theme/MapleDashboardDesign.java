@@ -1,7 +1,9 @@
 package dev.mapleclient.core.theme;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Dashboard layout and visual handoff shared by the Minecraft fallback and the native Maple-UI adapter.
@@ -111,8 +113,8 @@ public final class MapleDashboardDesign {
         }
 
         return new Layout(safeWidth, safeHeight, split, columns, mainWidth, sideWidth, hero, heroAccent,
-            action, quickLabel, List.copyOf(cards), session, sessionHeading, sessionDivider,
-            List.copyOf(sessionRows), featuredHeading, List.copyOf(featuredCards));
+            action, quickLabel, cards, session, sessionHeading, sessionDivider,
+            sessionRows, featuredHeading, featuredCards);
     }
 
     private static int cardHeight(int bodyHeight, int rows, int featureTail) {
@@ -140,10 +142,73 @@ public final class MapleDashboardDesign {
 
     /** Stable flattened geometry order: hero, action, section label, four cards, session,
      * session title, session divider, four rows, featured title, two featured rows, hero accent. */
-    public record Layout(int width, int height, boolean split, int columns, int mainWidth, int sideWidth,
-                         Rect hero, Rect heroAccent, Rect heroAction, Rect quickHeading, List<Rect> cards,
-                         Rect session, Rect sessionHeading, Rect sessionDivider, List<Rect> sessionRows,
-                         Rect featuredHeading, List<Rect> featuredCards) {
+    /**
+     * Immutable Java 8-compatible dashboard geometry. The accessor names intentionally match the previous record API.
+     */
+    public static final class Layout {
+        private final int width;
+        private final int height;
+        private final boolean split;
+        private final int columns;
+        private final int mainWidth;
+        private final int sideWidth;
+        private final Rect hero;
+        private final Rect heroAccent;
+        private final Rect heroAction;
+        private final Rect quickHeading;
+        private final List<Rect> cards;
+        private final Rect session;
+        private final Rect sessionHeading;
+        private final Rect sessionDivider;
+        private final List<Rect> sessionRows;
+        private final Rect featuredHeading;
+        private final List<Rect> featuredCards;
+
+        public Layout(int width, int height, boolean split, int columns, int mainWidth, int sideWidth,
+                      Rect hero, Rect heroAccent, Rect heroAction, Rect quickHeading, List<Rect> cards,
+                      Rect session, Rect sessionHeading, Rect sessionDivider, List<Rect> sessionRows,
+                      Rect featuredHeading, List<Rect> featuredCards) {
+            this.width = width;
+            this.height = height;
+            this.split = split;
+            this.columns = columns;
+            this.mainWidth = mainWidth;
+            this.sideWidth = sideWidth;
+            this.hero = Objects.requireNonNull(hero, "hero");
+            this.heroAccent = Objects.requireNonNull(heroAccent, "heroAccent");
+            this.heroAction = Objects.requireNonNull(heroAction, "heroAction");
+            this.quickHeading = Objects.requireNonNull(quickHeading, "quickHeading");
+            this.cards = immutableCopy(cards);
+            this.session = Objects.requireNonNull(session, "session");
+            this.sessionHeading = Objects.requireNonNull(sessionHeading, "sessionHeading");
+            this.sessionDivider = Objects.requireNonNull(sessionDivider, "sessionDivider");
+            this.sessionRows = immutableCopy(sessionRows);
+            this.featuredHeading = Objects.requireNonNull(featuredHeading, "featuredHeading");
+            this.featuredCards = immutableCopy(featuredCards);
+        }
+
+        private static List<Rect> immutableCopy(List<Rect> value) {
+            return Collections.unmodifiableList(new ArrayList<Rect>(Objects.requireNonNull(value, "value")));
+        }
+
+        public int width() { return width; }
+        public int height() { return height; }
+        public boolean split() { return split; }
+        public int columns() { return columns; }
+        public int mainWidth() { return mainWidth; }
+        public int sideWidth() { return sideWidth; }
+        public Rect hero() { return hero; }
+        public Rect heroAccent() { return heroAccent; }
+        public Rect heroAction() { return heroAction; }
+        public Rect quickHeading() { return quickHeading; }
+        public List<Rect> cards() { return cards; }
+        public Rect session() { return session; }
+        public Rect sessionHeading() { return sessionHeading; }
+        public Rect sessionDivider() { return sessionDivider; }
+        public List<Rect> sessionRows() { return sessionRows; }
+        public Rect featuredHeading() { return featuredHeading; }
+        public List<Rect> featuredCards() { return featuredCards; }
+
         public float[] nativeGeometry() {
             float[] values = new float[72];
             int cursor = put(values, 0, hero);
@@ -160,15 +225,105 @@ public final class MapleDashboardDesign {
             if (cursor != values.length) throw new IllegalStateException("Maple dashboard geometry contract changed");
             return values;
         }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Layout)) return false;
+            Layout that = (Layout) other;
+            return width == that.width && height == that.height && split == that.split
+                && columns == that.columns && mainWidth == that.mainWidth && sideWidth == that.sideWidth
+                && hero.equals(that.hero) && heroAccent.equals(that.heroAccent)
+                && heroAction.equals(that.heroAction) && quickHeading.equals(that.quickHeading)
+                && cards.equals(that.cards) && session.equals(that.session)
+                && sessionHeading.equals(that.sessionHeading) && sessionDivider.equals(that.sessionDivider)
+                && sessionRows.equals(that.sessionRows) && featuredHeading.equals(that.featuredHeading)
+                && featuredCards.equals(that.featuredCards);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(width, height, split, columns, mainWidth, sideWidth, hero, heroAccent,
+                heroAction, quickHeading, cards, session, sessionHeading, sessionDivider, sessionRows,
+                featuredHeading, featuredCards);
+        }
+
+        @Override public String toString() {
+            return "Layout[width=" + width + ", height=" + height + ", split=" + split + ", columns=" + columns
+                + ", mainWidth=" + mainWidth + ", sideWidth=" + sideWidth + ", hero=" + hero
+                + ", heroAccent=" + heroAccent + ", heroAction=" + heroAction + ", quickHeading=" + quickHeading
+                + ", cards=" + cards + ", session=" + session + ", sessionHeading=" + sessionHeading
+                + ", sessionDivider=" + sessionDivider + ", sessionRows=" + sessionRows
+                + ", featuredHeading=" + featuredHeading + ", featuredCards=" + featuredCards + "]";
+        }
     }
 
-    public record Rect(int x, int y, int width, int height) {
+    /** Immutable Java 8-compatible rectangle; accessors retain the former record API. */
+    public static final class Rect {
+        private final int x;
+        private final int y;
+        private final int width;
+        private final int height;
         public static final Rect EMPTY = new Rect(0, 0, 0, 0);
+
+        public Rect(int x, int y, int width, int height) {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int width() { return width; }
+        public int height() { return height; }
         public boolean visible() { return width > 0 && height > 0; }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Rect)) return false;
+            Rect that = (Rect) other;
+            return x == that.x && y == that.y && width == that.width && height == that.height;
+        }
+
+        @Override public int hashCode() { return Objects.hash(x, y, width, height); }
+
+        @Override public String toString() {
+            return "Rect[x=" + x + ", y=" + y + ", width=" + width + ", height=" + height + "]";
+        }
     }
 
     /** Semantic Maple font roles consumed by both the Java screen and Minecraft text adapter. */
-    public record Typography(int small, int body, int heading, int lineHeight) { }
+    public static final class Typography {
+        private final int small;
+        private final int body;
+        private final int heading;
+        private final int lineHeight;
+
+        public Typography(int small, int body, int heading, int lineHeight) {
+            this.small = small;
+            this.body = body;
+            this.heading = heading;
+            this.lineHeight = lineHeight;
+        }
+
+        public int small() { return small; }
+        public int body() { return body; }
+        public int heading() { return heading; }
+        public int lineHeight() { return lineHeight; }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Typography)) return false;
+            Typography that = (Typography) other;
+            return small == that.small && body == that.body && heading == that.heading && lineHeight == that.lineHeight;
+        }
+
+        @Override public int hashCode() { return Objects.hash(small, body, heading, lineHeight); }
+
+        @Override public String toString() {
+            return "Typography[small=" + small + ", body=" + body + ", heading=" + heading
+                + ", lineHeight=" + lineHeight + "]";
+        }
+    }
 
     private static int put(float[] out, int cursor, Rect rect) {
         out[cursor++] = rect.x();

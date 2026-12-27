@@ -1,7 +1,10 @@
 package dev.mapleclient.client;
 
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.compat.PlatformCapability;
+import dev.mapleclient.compat.PlatformDescriptor;
 import net.fabricmc.loader.api.FabricLoader;
+import java.util.EnumSet;
 
 /**
  * Fabric Loader implementation of {@link RuntimeEnvironment.Provider}.
@@ -48,5 +51,24 @@ final class FabricRuntimeEnv implements RuntimeEnvironment.Provider {
     @Override
     public int installedModCount() {
         return FabricLoader.getInstance().getAllMods().size();
+    }
+
+    @Override
+    public PlatformDescriptor platformDescriptor() {
+        EnumSet<PlatformCapability> capabilities = EnumSet.of(
+            PlatformCapability.SCREEN_LIFECYCLE,
+            PlatformCapability.GUI_RENDERING,
+            PlatformCapability.TEXT_MEASUREMENT,
+            PlatformCapability.KEYBOARD_INPUT,
+            PlatformCapability.POINTER_INPUT,
+            PlatformCapability.TEXT_INPUT,
+            PlatformCapability.CLIPBOARD,
+            PlatformCapability.RESOURCE_RELOAD,
+            PlatformCapability.PLAYER_PREVIEW,
+            PlatformCapability.HUD_RENDERING,
+            PlatformCapability.WORLD_LIFECYCLE,
+            PlatformCapability.SERVER_LIFECYCLE
+        );
+        return new PlatformDescriptor(minecraftVersion(), loaderName(), Runtime.version().feature(), capabilities);
     }
 }

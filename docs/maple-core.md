@@ -1,12 +1,13 @@
 # Maple Core (Maple Client)
 
-Maple Core (`dev.mapleclient.core`) is the part of the in-game client that does not depend on Minecraft. It lives in `fabric-mod/src/core/java` and is compiled together with the Fabric client, so it ships in the same mod jar (`maple_core`). Legacy `config/cirrus-client`, `cirrus-client.properties`, and `CIRRUS1:` profile codes are read/migrated transparently on load.
+Maple Core (`dev.mapleclient.core`) is the part of the in-game client that does not depend on Minecraft. It lives in `fabric-mod/src/core/java`. The host contract lives in `fabric-mod/src/compatApi/java/dev/mapleclient/compat`; the shared API and Core compile together at Java 8 release level and ship in the Maple mod jar. `coreJava8Jar` also emits a standalone `maple-core-0.1.0-java8.jar` for the Legacy Fabric adapter. Legacy `config/cirrus-client`, `cirrus-client.properties`, and `CIRRUS1:` profile codes are read/migrated transparently on load.
 
 ## Layers
 
 ```
-Maple Core   ->  Minecraft adapter  ->  supported Minecraft version
+Maple Compatibility API -> Maple Core -> Minecraft adapter -> Minecraft version
 
+dev.mapleclient.compat.*          Java 8 host contract, no Minecraft / loader / graphics types
 dev.mapleclient.core.*            pure Java, no Minecraft / loader / graphics / logging libraries, Java 8 compatible
 dev.mapleclient.client.render.*   1.21.11 adapter: McCanvas (drawing), McTextMetrics, McInput (input), CornerTextures
 dev.mapleclient.client.mod.*      1.21.11 adapter: ClientModContext (the ModContext), McHudMod, Armor Status, key bindings
@@ -15,7 +16,7 @@ dev.mapleclient.client.*          the rest of the shipping 1.21.11 client (scree
 
 Core packages: `config`, `settings`, `module` (`MapleMod`, `ModContext`, `ModRegistry`, `PlannedCatalog`/`PlannedMod`), `hud` (`HudElement`, `HudMod`, `HudLayout`, `HudDrag`, FPS/Ping/Keystrokes), `profile` (`Profiles`, `ProfileStore`, `ProfileCodec`), `layout`, `anim`, `theme` (`MapleTheme`, `Brand`), `render` (`Canvas`, `Shapes`, `Colors`, `CornerMask`, `Icons`), `text`, `input` (`Keys`, `MouseButtons`, `GameAction`, `InputState`, `InputTracker`, `InputListener`), `perf` (`PerfMeter`, `PerfCounters`, `PerfOverlay`), `log`.
 
-A second modern-version adapter would implement `Canvas`, `TextMetrics`, `InputState`/event feed and `ModContext` for that version and register the same Core modules; nothing in Core changes. Only 1.21.11 is implemented and tested.
+A version adapter implements its screen, rendering, text measurement, and input glue while binding the same Core. `fabric-mod/versions/legacy-1.8.9` is a Legacy Fabric / Java 8 foundation adapter; its runtime screen and title flow were exercised in a real Java 8 client, but it remains experimental because it exposes only a subset of product features and the unauthenticated Realms error path has an upstream 1.8.9 crash. `fabric-mod/versions/fabric-1.19.4` is a separate Fabric / Java 17 PoseStack adapter; its build and minimal title/dashboard flow were exercised in a real Java 17 client and it also remains experimental. 1.21.11 remains the established modern adapter; its existing full Windows build and both native/fallback GameTest paths passed in this increment.
 
 ## Input
 
@@ -40,7 +41,7 @@ All editing behaviour is Core and unit-tested; `HudEditorScreen` only draws and 
 
 1. Core never references `net.minecraft`, `com.mojang`, `net.fabricmc`, Forge/NeoForge, `org.lwjgl`, `org.slf4j`, `com.google` or `dev.mapleclient.client`.
 2. Every Core file sits in the package that matches its folder under `dev.mapleclient.core`.
-3. All of Core compiles on its own, with an empty classpath, at `--release 8`. That keeps it shareable with Minecraft 1.8.9 later without restricting the 1.21.x client, which stays on Java 21.
+3. The compatibility API and all Core sources compile together with an empty classpath at `--release 8`; `verifyCoreJava8` checks the packaged class-file major is 52. The modern 1.21.11 adapter stays on Java 21.
 
 ## Rendering
 

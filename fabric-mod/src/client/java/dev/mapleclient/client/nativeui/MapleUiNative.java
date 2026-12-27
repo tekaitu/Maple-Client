@@ -5,6 +5,9 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.core.theme.MapleDashboardDesign;
+import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
@@ -107,7 +110,9 @@ public final class MapleUiNative {
                 | (HudLayout.isLocked(element, config) ? 4 : 0) | (resizable ? 8 : 0);
             if (element.id().equals(selectedId)) selected = i;
         }
-        long handle = nativeCreateHudEditor(width, height, scale, ids, labels, geometry, states, selected, HOST_TEXT_MEASURER);
+        MapleTheme theme = Appearance.theme(config);
+        long handle = nativeCreateHudEditor(width, height, scale, ids, labels, geometry, states, selected,
+            MapleDashboardDesign.palette(theme), HOST_TEXT_MEASURER);
         if (handle <= 0) return null;
         Session session = new Session(handle, width, height, scale);
         session.registerTexture(1, MapleAssetTextures.mark(), 256, 256);
@@ -412,7 +417,8 @@ public final class MapleUiNative {
                                                       String[] featuredRows, float[] geometry, int[] palette,
                                                       HostTextMeasurer textMeasurer);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
-        String[] widgetLabels, float[] geometry, int[] states, int selected, HostTextMeasurer textMeasurer);
+        String[] widgetLabels, float[] geometry, int[] states, int selected, int[] palette,
+        HostTextMeasurer textMeasurer);
     private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
         float width, float height, int state);
     private static native void nativeHudEditorSetSettings(long handle, String[] rows, int[] ranges);

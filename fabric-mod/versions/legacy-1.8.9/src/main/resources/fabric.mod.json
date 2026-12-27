@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "maple_client_legacy",
+  "version": "${version}",
+  "name": "Maple Client (Minecraft 1.8.9)",
+  "description": "Legacy Minecraft adapter using the shared Java 8 Maple Core.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.mapleclient.legacy.MapleLegacyEntrypoint"]
+  },
+  "mixins": ["maple-legacy.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "1.8.9",
+    "java": ">=8"
+  }
+}
