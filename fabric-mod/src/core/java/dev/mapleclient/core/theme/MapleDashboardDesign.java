@@ -10,38 +10,40 @@ import java.util.List;
 public final class MapleDashboardDesign {
     private MapleDashboardDesign() { }
 
-    public static final int GAP = 8;
-    public static final int CARD_GAP = 6;
-    public static final int FEATURE_GAP = 8;
-    public static final int HERO_TALL = 64;
-    public static final int HERO_COMPACT = 52;
-    public static final int HERO_ACCENT_X = 1;
-    public static final int HERO_ACCENT_INSET_Y = 10;
-    public static final int HERO_ACCENT_WIDTH = 3;
-    public static final int SPLIT_MIN_WIDTH = 440;
-    public static final int SPLIT_MIN_HEIGHT = 155;
-    public static final int SIDE_MIN_WIDTH = 138;
-    public static final int SIDE_MAX_WIDTH = 190;
-    public static final int TWO_COLUMN_MIN_WIDTH = 240;
-    public static final int CARD_MIN_HEIGHT = 26;
-    public static final int CARD_MAX_HEIGHT = 52;
+    public static final int GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_GAP;
+    public static final int CARD_GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_GAP;
+    public static final int FEATURE_GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_FEATURE_GAP;
+    public static final int HERO_TALL = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_TALL;
+    public static final int HERO_COMPACT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_COMPACT;
+    public static final int HERO_ACCENT_X = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_X;
+    public static final int HERO_ACCENT_INSET_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_INSET_Y;
+    public static final int HERO_ACCENT_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_WIDTH;
+    public static final int SPLIT_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SPLIT_MIN_WIDTH;
+    public static final int SPLIT_MIN_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SPLIT_MIN_HEIGHT;
+    public static final int SIDE_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SIDE_MIN_WIDTH;
+    public static final int SIDE_MAX_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SIDE_MAX_WIDTH;
+    public static final int TWO_COLUMN_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_TWO_COLUMN_MIN_WIDTH;
+    public static final int CARD_MIN_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_MIN_HEIGHT;
+    public static final int CARD_MAX_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_MAX_HEIGHT;
     public static final int CARD_RADIUS = MapleDesignTokens.RADIUS_CARD;
     public static final int PANEL_RADIUS = MapleDesignTokens.RADIUS_PANEL;
-    public static final int HERO_TEXT_X = 13;
-    public static final int HERO_BUTTON_RIGHT = 12;
-    public static final int HERO_BUTTON_HEIGHT = 28;
-    public static final int HERO_DESCRIPTION_OFFSET = 13;
-    public static final int QUICK_LABEL_OFFSET = 5;
-    public static final int QUICK_CARDS_OFFSET = 19;
-    public static final int SESSION_INSET = 12;
-    public static final int SESSION_TITLE_Y = 12;
-    public static final int SESSION_DIVIDER_Y = 27;
-    public static final int SESSION_ROW_FIRST_Y = 36;
-    public static final int SESSION_ROW_STEP = 34;
-    public static final int SESSION_ROW_HEIGHT = 30;
-    public static final int SESSION_PANEL_MAX_HEIGHT = 178;
-    /** Website's clear small/body/display roles adapted to the packaged in-game face and host line boxes. */
-    public static final Typography TYPOGRAPHY = new Typography(7, 9, 12, 9);
+    public static final int HERO_TEXT_X = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_TEXT_X;
+    public static final int HERO_BUTTON_RIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_BUTTON_RIGHT;
+    public static final int HERO_BUTTON_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_BUTTON_HEIGHT;
+    public static final int HERO_DESCRIPTION_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_DESCRIPTION_OFFSET;
+    public static final int QUICK_LABEL_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_QUICK_LABEL_OFFSET;
+    public static final int QUICK_CARDS_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_QUICK_CARDS_OFFSET;
+    public static final int SESSION_INSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_INSET;
+    public static final int SESSION_TITLE_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_TITLE_Y;
+    public static final int SESSION_DIVIDER_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_DIVIDER_Y;
+    public static final int SESSION_ROW_FIRST_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_FIRST_Y;
+    public static final int SESSION_ROW_STEP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_STEP;
+    public static final int SESSION_ROW_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_HEIGHT;
+    public static final int SESSION_PANEL_MAX_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_PANEL_MAX_HEIGHT;
+    /** Website's type hierarchy adapted to Minecraft logical sizes and the host font line boxes. */
+    public static final Typography TYPOGRAPHY = new Typography(
+        MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_SMALL, MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_BODY,
+        MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_HEADING, MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_LINE_HEIGHT);
 
     public static Layout layout(int width, int height, int featuredCount) {
         int safeWidth = Math.max(0, width);

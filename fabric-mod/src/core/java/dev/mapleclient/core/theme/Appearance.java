@@ -167,10 +167,14 @@ public final class Appearance {
         int border = websiteLight ? MapleWebsiteTokens.LIGHT_BORDER_ARGB
             : websiteDark ? MapleWebsiteTokens.DARK_BORDER_ARGB
             : Colors.withAlpha(TINT[theme], glass ? 0x58 : (light ? 0x33 : 0x1F));
-        boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
+        boolean brand = accentBase == Brand.MAIN;
         int resolvedAccent = websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT : accentBase;
-        int accentLight = websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_BRIGHT : (brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f));
-        int accentDark = websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_DEEP : (brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f));
+        int accentLight = websiteLight && brand ? MapleWebsiteTokens.LIGHT_ACCENT_BRIGHT
+            : websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_BRIGHT
+            : brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
+        int accentDark = websiteLight && brand ? MapleWebsiteTokens.LIGHT_ACCENT_DEEP
+            : websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_DEEP
+            : brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
         int textColor = light ? LIGHT_TEXT_COLOR[text] : TEXT_COLOR[text];
         int muted = light
             ? (text == 0 ? MapleWebsiteTokens.LIGHT_TEXT_SECONDARY : Colors.mix(textColor, 0xFF758092, 0.45f))

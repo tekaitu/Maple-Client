@@ -17,6 +17,8 @@ class MapleDashboardDesignTest {
             assertEquals(layout.hero().height() - MapleDashboardDesign.HERO_ACCENT_INSET_Y * 2, layout.heroAccent().height());
             assertTrue(layout.hero().width() + (layout.split() ? layout.sideWidth() + MapleDashboardDesign.GAP : 0) <= size[0]);
             assertTrue(layout.heroAction().x() + layout.heroAction().width() <= layout.mainWidth());
+            assertTrue(!layout.split() || layout.sessionHeading().visible());
+            assertTrue(layout.split() || !layout.sessionHeading().visible());
             for (MapleDashboardDesign.Rect card : layout.cards()) {
                 assertTrue(card.visible());
                 assertTrue(card.x() + card.width() <= layout.mainWidth());
@@ -41,6 +43,15 @@ class MapleDashboardDesignTest {
 
         MapleDashboardDesign.Layout roomy = MapleDashboardDesign.layout(780, 720, 2);
         assertTrue(roomy.featuredCards().stream().anyMatch(MapleDashboardDesign.Rect::visible));
+    }
+
+    @Test
+    void minecraftSpacingUsesCompactPlatformValues() {
+        assertEquals(2.0f, MapleWebsiteTokens.MINECRAFT_SPACING_1);
+        assertEquals(4.0f, MapleWebsiteTokens.MINECRAFT_SPACING_2);
+        assertEquals(8.0f, MapleWebsiteTokens.MINECRAFT_SPACING_4);
+        assertEquals(4.0f, MapleWebsiteTokens.WEBSITE_SPACING_1);
+        assertEquals(8.0f, MapleWebsiteTokens.WEBSITE_SPACING_2);
     }
 
     @Test

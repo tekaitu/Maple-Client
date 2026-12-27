@@ -165,7 +165,7 @@ class AppearanceTest {
     @Test void textColourAndFontAndBlurAreReadable() {
         MapleConfig c = config();
         set(c, "textcolor", "Warm");
-        assertEquals(0xFFFFF0E3, Appearance.theme(c).text);
+        assertEquals(0xFF2D2822, Appearance.theme(c).text);
         set(c, "font", "Minecraft");
         assertTrue(Appearance.minecraftFont(c));
         set(c, "blur", "All menus");

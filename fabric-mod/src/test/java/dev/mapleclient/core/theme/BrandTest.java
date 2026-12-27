@@ -27,8 +27,8 @@ class BrandTest {
 
     @Test void lightUsesMapleOrangeAndDarkUsesTheWebsiteEmberRamp() {
         assertEquals(Brand.MAIN, MapleTheme.LIGHT.accent);
-        assertEquals(Brand.LIGHT, MapleTheme.LIGHT.accentLight);
-        assertEquals(Brand.DARK, MapleTheme.LIGHT.accentDark);
+        assertEquals(MapleWebsiteTokens.LIGHT_ACCENT_BRIGHT, MapleTheme.LIGHT.accentLight);
+        assertEquals(MapleWebsiteTokens.LIGHT_ACCENT_DEEP, MapleTheme.LIGHT.accentDark);
         assertEquals(MapleWebsiteTokens.DARK_ACCENT, MapleTheme.DARK.accent);
         assertEquals(MapleWebsiteTokens.DARK_ACCENT_BRIGHT, MapleTheme.DARK.accentLight);
         assertEquals(MapleWebsiteTokens.DARK_ACCENT_DEEP, MapleTheme.DARK.accentDark);
