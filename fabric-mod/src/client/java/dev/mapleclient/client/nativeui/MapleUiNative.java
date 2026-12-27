@@ -55,8 +55,10 @@ public final class MapleUiNative {
     private static final HostTextMeasurer HOST_TEXT_MEASURER = (text, fontSize, weight) -> {
         Font font = Minecraft.getInstance().font;
         Component value = mapleText(text, fontSize, weight);
-        float scale = fontSize / 9.0f;
-        return new float[] {font.width(value) * scale, font.lineHeight * scale};
+        // Maple's three packaged typefaces are already tuned to the same 9px GUI line box.
+        // Rust font sizes select the semantic face; scaling those faces again made the native
+        // dashboard smaller/larger than the Java fallback and invalidated clipping measurements.
+        return new float[] {font.width(value), font.lineHeight};
     };
 
     private MapleUiNative() { }
@@ -75,11 +77,11 @@ public final class MapleUiNative {
 
     /** Creates the production dashboard tree from the current live Maple session snapshot. */
     public static Session createDashboard(int width, int height, float scale, boolean inWorld,
-                                          String account, int enabled, int total, int unread,
-                                          List<String> featuredRows) {
+                                          String heroDescription, String account, int enabled, int total, int unread,
+                                          List<String> featuredRows, float[] geometry, int[] palette) {
         if (!available()) return null;
-        long handle = nativeCreateDashboard(width, height, scale, inWorld, account, enabled, total,
-            unread, featuredRows.toArray(String[]::new), HOST_TEXT_MEASURER);
+        long handle = nativeCreateDashboard(width, height, scale, inWorld, heroDescription, account, enabled, total,
+            unread, featuredRows.toArray(String[]::new), geometry, palette, HOST_TEXT_MEASURER);
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
@@ -137,7 +139,7 @@ public final class MapleUiNative {
                         int fill = buffer.getInt();
                         int border = buffer.getInt();
                         Gfx.fillRound(graphics, x, y, width, height, radius, fill);
-                        if (border != 0) Gfx.strokeRound(graphics, x, y, width, height, radius, 0.8f, border);
+                        if (border != 0) Gfx.strokeRound(graphics, x, y, width, height, radius, 0.5f, border);
                     }
                     case 2 -> {
                         float x = buffer.getFloat();
@@ -193,15 +195,11 @@ public final class MapleUiNative {
                         buffer.get(bytes);
                         String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
                         Component component = mapleText(value, fontSize, weight);
-                        float scale = fontSize / 9.0f;
                         int textWidth = font.width(component);
-                        float left = align == 1 ? x - textWidth * scale * 0.5f : align == 2 ? x - textWidth * scale : x;
-                        graphics.pose().pushMatrix();
-                        graphics.pose().translate(left, y);
-                        graphics.pose().scale(scale, scale);
-                        graphics.drawString(font, component, 0, 0, color, false);
-                        if (weight == 1 && Look.MINECRAFT_FONT) graphics.drawString(font, component, 1, 0, color, false);
-                        graphics.pose().popMatrix();
+                        float left = align == 1 ? x - textWidth * 0.5f : align == 2 ? x - textWidth : x;
+                        int ty = Math.round(y) + (fontSize <= 10.0f ? MapleUi.NUDGE : 0);
+                        graphics.drawString(font, component, Math.round(left), ty, color, false);
+                        if (weight == 1 && Look.MINECRAFT_FONT) graphics.drawString(font, component, Math.round(left) + 1, ty, color, false);
                     }
                     case 6 -> {
                         int glyph = buffer.getInt();
@@ -410,8 +408,9 @@ public final class MapleUiNative {
 
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
-                                                      String account, int enabled, int total, int unread,
-                                                      String[] featuredRows, HostTextMeasurer textMeasurer);
+                                                      String heroDescription, String account, int enabled, int total, int unread,
+                                                      String[] featuredRows, float[] geometry, int[] palette,
+                                                      HostTextMeasurer textMeasurer);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, HostTextMeasurer textMeasurer);
     private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
