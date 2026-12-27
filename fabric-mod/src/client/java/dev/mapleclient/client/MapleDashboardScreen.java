@@ -38,7 +38,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         MapleDashboardDesign.Rect heroAction = design.heroAction();
         String description = world
             ? "Arrange your on-screen widgets."
-            : "Explore your saved and featured servers.";
+            : "Your saved and featured servers.";
         heroDescription = MapleUi.fitSmall(font, description,
             heroAction.x() - MapleDashboardDesign.HERO_TEXT_X - MapleDashboardDesign.HERO_BUTTON_RIGHT);
         var snapshot = MaplePlatformState.current();
@@ -170,6 +170,9 @@ public final class MapleDashboardScreen extends MapleScreen {
         MapleDashboardDesign.Rect rect = design.heroAction();
         return new int[] {contentX + rect.x(), contentY + rect.y(), rect.width(), rect.height()};
     }
+
+    /** Immutable geometry snapshot used by runtime layout parity checks. */
+    public MapleDashboardDesign.Layout layoutSnapshot() { return design; }
 
     @Override protected boolean onMouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (rustUi != null && inRustViewport(event.x(), event.y())) {

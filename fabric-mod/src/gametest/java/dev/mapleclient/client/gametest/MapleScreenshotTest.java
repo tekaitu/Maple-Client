@@ -28,7 +28,9 @@ import java.util.function.Supplier;
 public final class MapleScreenshotTest implements FabricClientGameTest {
     private static final int[][] WINDOWS = {{854, 480}, {1280, 720}, {1920, 1080}};
     private static final int[][] SCALES = {{854, 480, 3}, {1280, 720, 1}, {1280, 720, 2}, {1920, 1080, 4}};
-    private static final int[][] DASHBOARD_PARITY_SCALES = {{1920, 1080, 1}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}};
+    private static final int[][] DASHBOARD_PARITY_SCALES = {
+        {1920, 1080, 1}, {1920, 1080, 2}, {1920, 1080, 3}, {1920, 1080, 4}, {854, 480, 3}
+    };
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -48,7 +50,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
         if ("1".equals(System.getenv("MAPLE_RUST_UI_CAPTURE"))) {
             context.waitTicks(20);
-            for (int[] combo : SCALES) {
+            for (int[] combo : DASHBOARD_PARITY_SCALES) {
                 context.getInput().resizeWindow(combo[0], combo[1]);
                 context.runOnClient(mc -> {
                     mc.options.guiScale().set(combo[2]);
@@ -90,6 +92,14 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 context.setScreen(() -> new MapleDashboardScreen(null));
                 context.waitTicks(4);
                 context.runOnClient(mc -> {
+                    if (mc.screen instanceof MapleDashboardScreen dashboard) {
+                        var layout = dashboard.layoutSnapshot();
+                        check("dashboard session panel follows the shared responsive breakpoint",
+                            layout.split() == layout.session().visible()
+                                && layout.split() == layout.sessionHeading().visible());
+                        System.out.printf("[maple-dashboard] layout=%dx%d split=%s main=%d side=%d session=%s%n",
+                            layout.width(), layout.height(), layout.split(), layout.mainWidth(), layout.sideWidth(), layout.session());
+                    }
                     var window = mc.getWindow();
                     double ratio = dev.mapleclient.core.asset.AssetDensity.pixelRatio(
                         window.getScreenWidth(), window.getScreenHeight(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
@@ -120,7 +130,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         if ("1".equals(System.getenv("MAPLE_HUD_EDITOR_CAPTURE"))) {
             String path = MapleUiNative.available() ? "native" : "fallback";
             context.waitTicks(24);
-            for (int[] combo : SCALES) {
+            for (int[] combo : DASHBOARD_PARITY_SCALES) {
                 context.getInput().resizeWindow(combo[0], combo[1]);
                 context.runOnClient(mc -> {
                     mc.options.guiScale().set(combo[2]);
@@ -903,6 +913,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.takeScreenshot("hud-editor-customize-styled-1280x720-gui2");
         clickGui(context, onEditor(context, e -> e.customizeChipCentre(0)), 0);
         context.waitTicks(3);
+        context.takeScreenshot("hud-editor-reset-dialog-1280x720-gui2");
         clickGui(context, onEditor(context, HudEditorScreen::confirmResetButtonCentre), 0);
         context.waitTicks(3);
         context.runOnClient(mc -> {
@@ -1867,7 +1878,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     private static void verifyRustUi(ClientGameTestContext context) {
-        if (!MapleUiNative.available()) return;
+        boolean nativeAvailable = MapleUiNative.available();
+        System.out.println("[maple-ui-path] nativeAvailable=" + nativeAvailable
+            + " nativeRequired=" + Boolean.getBoolean("maple.ui.native.required")
+            + " fallbackRequired=" + Boolean.getBoolean("maple.ui.fallback.required"));
+        if (Boolean.getBoolean("maple.ui.native.required")) {
+            check("the packaged Rust library loads for native-required qualification", nativeAvailable);
+        }
+        if (Boolean.getBoolean("maple.ui.fallback.required")) {
+            check("the Java fallback is active for fallback-required qualification", !nativeAvailable);
+        }
+        if (!nativeAvailable) return;
         context.setScreen(() -> new MapleUiRustDemoScreen(null));
         context.waitTicks(4);
         context.runOnClient(mc -> {

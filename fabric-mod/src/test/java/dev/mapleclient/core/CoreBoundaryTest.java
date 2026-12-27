@@ -1,6 +1,8 @@
 package dev.mapleclient.core;
 
 import org.junit.jupiter.api.Test;
+import dev.mapleclient.compat.PlatformCapability;
+import dev.mapleclient.compat.PlatformDescriptor;
 
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -23,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * The architecture boundary for Step 2 (Fabric Dependency Isolation).
  *
  * <ul>
- *   <li>{@code src/core/java} (package {@code dev.mapleclient.core}): Java 21, zero external dependencies.</li>
+ *   <li>{@code src/core/java} (package {@code dev.mapleclient.core}): Java 8 bytecode, zero external dependencies.</li>
  *   <li>{@code src/services/java}: pure Java 21 + Gson only, zero Minecraft, Fabric, Mixin, SLF4J, or LWJGL.</li>
  *   <li>{@code src/client/java} (and {@code src/main/java} if present): zero {@code net.fabricmc} or {@code org.spongepowered}.</li>
  *   <li>{@code src/fabric/java}: {@code net.fabricmc} confined to {@code MapleFabricClient} and {@code FabricRuntimeEnv};
@@ -52,6 +54,10 @@ class CoreBoundaryTest {
 
     private static Path moduleRoot() {
         return coreRoot().getParent().getParent().getParent();
+    }
+
+    private static Path compatibilityApiRoot() {
+        return moduleRoot().resolve("src/compatApi/java");
     }
 
     private static List<Path> javaFiles(Path root) throws IOException {
@@ -151,6 +157,7 @@ class CoreBoundaryTest {
     @Test void coreHasSources() throws IOException {
         List<Path> core = javaFiles(coreRoot());
         assertTrue(core.size() >= 20, "expected the Core sources to exist, found " + core.size());
+        assertTrue(javaFiles(compatibilityApiRoot()).size() >= 3, "compatibility API sources are missing");
     }
 
     @Test void everyCoreFileLivesInTheCorePackage() throws IOException {
@@ -170,18 +177,19 @@ class CoreBoundaryTest {
         checkNoTokens(coreRoot(), FORBIDDEN_CORE, "Core must stay free of Minecraft, loader, Mixin, and client code");
     }
 
-    /** Compiles all of Core alone (empty classpath) at Java 21 level and checks class-file version 65. */
-    @Test void coreCompilesAloneAtJava21() throws IOException {
+    /** Compiles the compatibility contract and Core together (empty classpath) at Java 8 level. */
+    @Test void sharedFoundationCompilesAloneAtJava8() throws IOException {
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         assertNotNull(javac, "tests must run on a JDK");
-        Path out = Files.createTempDirectory("core-java21");
+        Path out = Files.createTempDirectory("core-java8");
         Path emptyClasspath = Files.createTempDirectory("empty-classpath");
-        List<String> args = new ArrayList<>(List.of("--release", "21", "-proc:none", "-implicit:none",
+        List<String> args = new ArrayList<>(List.of("--release", "8", "-proc:none", "-implicit:none",
             "-classpath", emptyClasspath.toString(), "-d", out.toString()));
+        for (Path f : javaFiles(compatibilityApiRoot())) args.add(f.toString());
         for (Path f : javaFiles(coreRoot())) args.add(f.toString());
         ByteArrayOutputStream log = new ByteArrayOutputStream();
         int code = javac.run(null, log, log, args.toArray(new String[0]));
-        assertEquals(0, code, "Core does not compile alone at Java 21:\n" + new String(log.toByteArray(), StandardCharsets.UTF_8));
+        assertEquals(0, code, "Shared foundation does not compile alone at Java 8:\n" + new String(log.toByteArray(), StandardCharsets.UTF_8));
 
         List<Path> classes;
         try (Stream<Path> files = Files.walk(out)) {
@@ -191,8 +199,20 @@ class CoreBoundaryTest {
         for (Path file : classes) {
             byte[] header = Files.readAllBytes(file);
             int major = ((header[6] & 0xff) << 8) | (header[7] & 0xff);
-            assertEquals(65, major, file + " must target Java 21 class-file version 65");
+            assertEquals(52, major, file + " must target Java 8 class-file version 52");
         }
+    }
+
+    @Test void compatibilityDescriptorCopiesCapabilitiesAndReportsThemExplicitly() {
+        java.util.Set<PlatformCapability> source = java.util.EnumSet.of(PlatformCapability.GUI_RENDERING);
+        PlatformDescriptor descriptor = new PlatformDescriptor("1.8.9", "legacy-fabric", 8, source);
+        source.add(PlatformCapability.NATIVE_UI);
+        assertTrue(descriptor.supports(PlatformCapability.GUI_RENDERING));
+        assertFalse(descriptor.supports(PlatformCapability.NATIVE_UI));
+        assertEquals("1.8.9", descriptor.minecraftVersion());
+        assertEquals(8, descriptor.javaMajorVersion());
+        assertThrows(UnsupportedOperationException.class,
+            () -> descriptor.capabilities().add(PlatformCapability.CLIPBOARD));
     }
 
     @Test void servicesStayFreeOfMinecraftLoadersAndMixin() throws IOException {

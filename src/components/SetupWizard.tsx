@@ -1176,7 +1176,7 @@ export function SetupWizard({
                 <dl className="maple-summary-grid">
                   <div className="maple-summary-cell">
                     <dt>Theme</dt>
-                    <dd>{THEMES.find((t) => t.id === selectedTheme)?.label ?? "Classic"}</dd>
+                    <dd>{THEMES.find((t) => t.id === selectedTheme)?.label ?? "Light"}</dd>
                   </div>
                   <div className="maple-summary-cell">
                     <dt>Java Runtime</dt>

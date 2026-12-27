@@ -20,10 +20,10 @@ class AppearanceTest {
         }
     }
 
-    @Test void defaultsAreTheMapleLook() {
+    @Test void defaultsMatchTheMapleWebsiteLightPalette() {
         MapleTheme t = Appearance.theme(config());
-        assertEquals(MapleDesignTokens.MAPLE_GRAPHITE, t.panel, "the default surface is neutral graphite");
-        MapleTheme d = MapleTheme.DARK;
+        assertEquals(MapleWebsiteTokens.LIGHT_BACKGROUND_PRIMARY, t.panel, "the Website light canvas is the product default");
+        MapleTheme d = MapleTheme.LIGHT;
         assertEquals(d.accent, t.accent);
         assertEquals(d.accentLight, t.accentLight);
         assertEquals(d.accentDark, t.accentDark);
@@ -140,7 +140,7 @@ class AppearanceTest {
         Appearance.syncFromLauncher(c, "dark", "#FF641F");
         MapleTheme dark = Appearance.theme(c);
         assertFalse(dark.light);
-        assertEquals(0x161A1E, dark.panel & 0xFFFFFF);
+        assertEquals(MapleWebsiteTokens.DARK_BACKGROUND_PRIMARY & 0xFFFFFF, dark.panel & 0xFFFFFF);
         Appearance.syncFromLauncher(c, "classic", "#FF641F");
         MapleTheme classic = Appearance.theme(c);
         assertEquals(MapleTheme.DARK.panel & 0xFFFFFF, classic.panel & 0xFFFFFF);
@@ -165,7 +165,7 @@ class AppearanceTest {
     @Test void textColourAndFontAndBlurAreReadable() {
         MapleConfig c = config();
         set(c, "textcolor", "Warm");
-        assertEquals(0xFFFFF0E3, Appearance.theme(c).text);
+        assertEquals(0xFF2D2822, Appearance.theme(c).text);
         set(c, "font", "Minecraft");
         assertTrue(Appearance.minecraftFont(c));
         set(c, "blur", "All menus");
@@ -214,8 +214,8 @@ class AppearanceTest {
         set(c, "accent", "Rose");
         set(c, "theme", "Glass");
         ModSettings.reset(c, Appearance.ID, Appearance.settings());
-        assertEquals(MapleTheme.DARK.accent, Appearance.theme(c).accent);
-        assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+        assertEquals(MapleTheme.LIGHT.accent, Appearance.theme(c).accent);
+        assertEquals(MapleTheme.LIGHT.panel, Appearance.theme(c).panel);
     }
 
     @Test void liquidGlassAndPrimaryCardsAndAliasesWorkCleanly() {
@@ -226,7 +226,7 @@ class AppearanceTest {
 
         set(c, "theme", "Maple");
         assertEquals("Default", Appearance.currentThemeName(c));
-        assertEquals(MapleTheme.DARK.panel, Appearance.theme(c).panel);
+        assertEquals(MapleTheme.LIGHT.panel, Appearance.theme(c).panel);
 
         Appearance.syncFromLauncher(c, "liquid_glass", "#7C3AED");
         assertTrue(Appearance.theme(c).glass);

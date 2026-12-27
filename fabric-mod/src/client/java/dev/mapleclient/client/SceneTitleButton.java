@@ -7,6 +7,7 @@ import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleComponentKit;
 import dev.mapleclient.client.ui.WalksyMotion;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -39,7 +40,7 @@ final class SceneTitleButton extends Button {
         float dt = clock.tick();
         hover = WalksyMotion.approach(hover, hot ? 1f : 0f, 14f, dt, false);
         press = WalksyMotion.approach(press, hot && net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed() ? 1f : 0f, 22f, dt, false);
-        float radius = Math.min(6f, h * 0.25f);
+        float radius = Math.min(MapleDesignTokens.RADIUS_CONTROL, h * 0.34f);
         MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius,
             primary ? MapleComponentKit.ButtonVariant.PRIMARY : MapleComponentKit.ButtonVariant.SECONDARY,
             new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, false), hover, press, 0f, Look.CURRENT);

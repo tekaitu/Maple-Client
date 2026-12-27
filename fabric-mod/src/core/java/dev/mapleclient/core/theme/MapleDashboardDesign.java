@@ -1,7 +1,9 @@
 package dev.mapleclient.core.theme;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Dashboard layout and visual handoff shared by the Minecraft fallback and the native Maple-UI adapter.
@@ -10,38 +12,40 @@ import java.util.List;
 public final class MapleDashboardDesign {
     private MapleDashboardDesign() { }
 
-    public static final int GAP = 8;
-    public static final int CARD_GAP = 6;
-    public static final int FEATURE_GAP = 8;
-    public static final int HERO_TALL = 64;
-    public static final int HERO_COMPACT = 52;
-    public static final int HERO_ACCENT_X = 1;
-    public static final int HERO_ACCENT_INSET_Y = 10;
-    public static final int HERO_ACCENT_WIDTH = 3;
-    public static final int SPLIT_MIN_WIDTH = 440;
-    public static final int SPLIT_MIN_HEIGHT = 155;
-    public static final int SIDE_MIN_WIDTH = 138;
-    public static final int SIDE_MAX_WIDTH = 190;
-    public static final int TWO_COLUMN_MIN_WIDTH = 240;
-    public static final int CARD_MIN_HEIGHT = 26;
-    public static final int CARD_MAX_HEIGHT = 52;
-    public static final int CARD_RADIUS = 6;
-    public static final int PANEL_RADIUS = 8;
-    public static final int HERO_TEXT_X = 13;
-    public static final int HERO_BUTTON_RIGHT = 12;
-    public static final int HERO_BUTTON_HEIGHT = 28;
-    public static final int HERO_DESCRIPTION_OFFSET = 13;
-    public static final int QUICK_LABEL_OFFSET = 5;
-    public static final int QUICK_CARDS_OFFSET = 19;
-    public static final int SESSION_INSET = 12;
-    public static final int SESSION_TITLE_Y = 12;
-    public static final int SESSION_DIVIDER_Y = 27;
-    public static final int SESSION_ROW_FIRST_Y = 36;
-    public static final int SESSION_ROW_STEP = 34;
-    public static final int SESSION_ROW_HEIGHT = 30;
-    public static final int SESSION_PANEL_MAX_HEIGHT = 178;
-    /** Maple's packaged small/body/display faces share a 9px GUI line box; role changes select faces, not scale them. */
-    public static final Typography TYPOGRAPHY = new Typography(7, 9, 12, 9);
+    public static final int GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_GAP;
+    public static final int CARD_GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_GAP;
+    public static final int FEATURE_GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_FEATURE_GAP;
+    public static final int HERO_TALL = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_TALL;
+    public static final int HERO_COMPACT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_COMPACT;
+    public static final int HERO_ACCENT_X = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_X;
+    public static final int HERO_ACCENT_INSET_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_INSET_Y;
+    public static final int HERO_ACCENT_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_ACCENT_WIDTH;
+    public static final int SPLIT_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SPLIT_MIN_WIDTH;
+    public static final int SPLIT_MIN_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SPLIT_MIN_HEIGHT;
+    public static final int SIDE_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SIDE_MIN_WIDTH;
+    public static final int SIDE_MAX_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SIDE_MAX_WIDTH;
+    public static final int TWO_COLUMN_MIN_WIDTH = MapleWebsiteTokens.MINECRAFT_DASHBOARD_TWO_COLUMN_MIN_WIDTH;
+    public static final int CARD_MIN_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_MIN_HEIGHT;
+    public static final int CARD_MAX_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_MAX_HEIGHT;
+    public static final int CARD_RADIUS = MapleDesignTokens.RADIUS_CARD;
+    public static final int PANEL_RADIUS = MapleDesignTokens.RADIUS_PANEL;
+    public static final int HERO_TEXT_X = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_TEXT_X;
+    public static final int HERO_BUTTON_RIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_BUTTON_RIGHT;
+    public static final int HERO_BUTTON_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_BUTTON_HEIGHT;
+    public static final int HERO_DESCRIPTION_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_HERO_DESCRIPTION_OFFSET;
+    public static final int QUICK_LABEL_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_QUICK_LABEL_OFFSET;
+    public static final int QUICK_CARDS_OFFSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_QUICK_CARDS_OFFSET;
+    public static final int SESSION_INSET = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_INSET;
+    public static final int SESSION_TITLE_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_TITLE_Y;
+    public static final int SESSION_DIVIDER_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_DIVIDER_Y;
+    public static final int SESSION_ROW_FIRST_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_FIRST_Y;
+    public static final int SESSION_ROW_STEP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_STEP;
+    public static final int SESSION_ROW_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_HEIGHT;
+    public static final int SESSION_PANEL_MAX_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_PANEL_MAX_HEIGHT;
+    /** Website's type hierarchy adapted to Minecraft logical sizes and the host font line boxes. */
+    public static final Typography TYPOGRAPHY = new Typography(
+        MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_SMALL, MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_BODY,
+        MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_HEADING, MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_LINE_HEIGHT);
 
     public static Layout layout(int width, int height, int featuredCount) {
         int safeWidth = Math.max(0, width);
@@ -109,8 +113,8 @@ public final class MapleDashboardDesign {
         }
 
         return new Layout(safeWidth, safeHeight, split, columns, mainWidth, sideWidth, hero, heroAccent,
-            action, quickLabel, List.copyOf(cards), session, sessionHeading, sessionDivider,
-            List.copyOf(sessionRows), featuredHeading, List.copyOf(featuredCards));
+            action, quickLabel, cards, session, sessionHeading, sessionDivider,
+            sessionRows, featuredHeading, featuredCards);
     }
 
     private static int cardHeight(int bodyHeight, int rows, int featureTail) {
@@ -138,10 +142,73 @@ public final class MapleDashboardDesign {
 
     /** Stable flattened geometry order: hero, action, section label, four cards, session,
      * session title, session divider, four rows, featured title, two featured rows, hero accent. */
-    public record Layout(int width, int height, boolean split, int columns, int mainWidth, int sideWidth,
-                         Rect hero, Rect heroAccent, Rect heroAction, Rect quickHeading, List<Rect> cards,
-                         Rect session, Rect sessionHeading, Rect sessionDivider, List<Rect> sessionRows,
-                         Rect featuredHeading, List<Rect> featuredCards) {
+    /**
+     * Immutable Java 8-compatible dashboard geometry. The accessor names intentionally match the previous record API.
+     */
+    public static final class Layout {
+        private final int width;
+        private final int height;
+        private final boolean split;
+        private final int columns;
+        private final int mainWidth;
+        private final int sideWidth;
+        private final Rect hero;
+        private final Rect heroAccent;
+        private final Rect heroAction;
+        private final Rect quickHeading;
+        private final List<Rect> cards;
+        private final Rect session;
+        private final Rect sessionHeading;
+        private final Rect sessionDivider;
+        private final List<Rect> sessionRows;
+        private final Rect featuredHeading;
+        private final List<Rect> featuredCards;
+
+        public Layout(int width, int height, boolean split, int columns, int mainWidth, int sideWidth,
+                      Rect hero, Rect heroAccent, Rect heroAction, Rect quickHeading, List<Rect> cards,
+                      Rect session, Rect sessionHeading, Rect sessionDivider, List<Rect> sessionRows,
+                      Rect featuredHeading, List<Rect> featuredCards) {
+            this.width = width;
+            this.height = height;
+            this.split = split;
+            this.columns = columns;
+            this.mainWidth = mainWidth;
+            this.sideWidth = sideWidth;
+            this.hero = Objects.requireNonNull(hero, "hero");
+            this.heroAccent = Objects.requireNonNull(heroAccent, "heroAccent");
+            this.heroAction = Objects.requireNonNull(heroAction, "heroAction");
+            this.quickHeading = Objects.requireNonNull(quickHeading, "quickHeading");
+            this.cards = immutableCopy(cards);
+            this.session = Objects.requireNonNull(session, "session");
+            this.sessionHeading = Objects.requireNonNull(sessionHeading, "sessionHeading");
+            this.sessionDivider = Objects.requireNonNull(sessionDivider, "sessionDivider");
+            this.sessionRows = immutableCopy(sessionRows);
+            this.featuredHeading = Objects.requireNonNull(featuredHeading, "featuredHeading");
+            this.featuredCards = immutableCopy(featuredCards);
+        }
+
+        private static List<Rect> immutableCopy(List<Rect> value) {
+            return Collections.unmodifiableList(new ArrayList<Rect>(Objects.requireNonNull(value, "value")));
+        }
+
+        public int width() { return width; }
+        public int height() { return height; }
+        public boolean split() { return split; }
+        public int columns() { return columns; }
+        public int mainWidth() { return mainWidth; }
+        public int sideWidth() { return sideWidth; }
+        public Rect hero() { return hero; }
+        public Rect heroAccent() { return heroAccent; }
+        public Rect heroAction() { return heroAction; }
+        public Rect quickHeading() { return quickHeading; }
+        public List<Rect> cards() { return cards; }
+        public Rect session() { return session; }
+        public Rect sessionHeading() { return sessionHeading; }
+        public Rect sessionDivider() { return sessionDivider; }
+        public List<Rect> sessionRows() { return sessionRows; }
+        public Rect featuredHeading() { return featuredHeading; }
+        public List<Rect> featuredCards() { return featuredCards; }
+
         public float[] nativeGeometry() {
             float[] values = new float[72];
             int cursor = put(values, 0, hero);
@@ -158,15 +225,105 @@ public final class MapleDashboardDesign {
             if (cursor != values.length) throw new IllegalStateException("Maple dashboard geometry contract changed");
             return values;
         }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Layout)) return false;
+            Layout that = (Layout) other;
+            return width == that.width && height == that.height && split == that.split
+                && columns == that.columns && mainWidth == that.mainWidth && sideWidth == that.sideWidth
+                && hero.equals(that.hero) && heroAccent.equals(that.heroAccent)
+                && heroAction.equals(that.heroAction) && quickHeading.equals(that.quickHeading)
+                && cards.equals(that.cards) && session.equals(that.session)
+                && sessionHeading.equals(that.sessionHeading) && sessionDivider.equals(that.sessionDivider)
+                && sessionRows.equals(that.sessionRows) && featuredHeading.equals(that.featuredHeading)
+                && featuredCards.equals(that.featuredCards);
+        }
+
+        @Override public int hashCode() {
+            return Objects.hash(width, height, split, columns, mainWidth, sideWidth, hero, heroAccent,
+                heroAction, quickHeading, cards, session, sessionHeading, sessionDivider, sessionRows,
+                featuredHeading, featuredCards);
+        }
+
+        @Override public String toString() {
+            return "Layout[width=" + width + ", height=" + height + ", split=" + split + ", columns=" + columns
+                + ", mainWidth=" + mainWidth + ", sideWidth=" + sideWidth + ", hero=" + hero
+                + ", heroAccent=" + heroAccent + ", heroAction=" + heroAction + ", quickHeading=" + quickHeading
+                + ", cards=" + cards + ", session=" + session + ", sessionHeading=" + sessionHeading
+                + ", sessionDivider=" + sessionDivider + ", sessionRows=" + sessionRows
+                + ", featuredHeading=" + featuredHeading + ", featuredCards=" + featuredCards + "]";
+        }
     }
 
-    public record Rect(int x, int y, int width, int height) {
+    /** Immutable Java 8-compatible rectangle; accessors retain the former record API. */
+    public static final class Rect {
+        private final int x;
+        private final int y;
+        private final int width;
+        private final int height;
         public static final Rect EMPTY = new Rect(0, 0, 0, 0);
+
+        public Rect(int x, int y, int width, int height) {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+
+        public int x() { return x; }
+        public int y() { return y; }
+        public int width() { return width; }
+        public int height() { return height; }
         public boolean visible() { return width > 0 && height > 0; }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Rect)) return false;
+            Rect that = (Rect) other;
+            return x == that.x && y == that.y && width == that.width && height == that.height;
+        }
+
+        @Override public int hashCode() { return Objects.hash(x, y, width, height); }
+
+        @Override public String toString() {
+            return "Rect[x=" + x + ", y=" + y + ", width=" + width + ", height=" + height + "]";
+        }
     }
 
     /** Semantic Maple font roles consumed by both the Java screen and Minecraft text adapter. */
-    public record Typography(int small, int body, int heading, int lineHeight) { }
+    public static final class Typography {
+        private final int small;
+        private final int body;
+        private final int heading;
+        private final int lineHeight;
+
+        public Typography(int small, int body, int heading, int lineHeight) {
+            this.small = small;
+            this.body = body;
+            this.heading = heading;
+            this.lineHeight = lineHeight;
+        }
+
+        public int small() { return small; }
+        public int body() { return body; }
+        public int heading() { return heading; }
+        public int lineHeight() { return lineHeight; }
+
+        @Override public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof Typography)) return false;
+            Typography that = (Typography) other;
+            return small == that.small && body == that.body && heading == that.heading && lineHeight == that.lineHeight;
+        }
+
+        @Override public int hashCode() { return Objects.hash(small, body, heading, lineHeight); }
+
+        @Override public String toString() {
+            return "Typography[small=" + small + ", body=" + body + ", heading=" + heading
+                + ", lineHeight=" + lineHeight + "]";
+        }
+    }
 
     private static int put(float[] out, int cursor, Rect rect) {
         out[cursor++] = rect.x();

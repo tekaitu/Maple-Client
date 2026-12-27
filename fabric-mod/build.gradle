@@ -40,21 +40,38 @@ fabricApi {
     }
 }
 
+// Forward test-only JVM flags into Fabric's forked client GameTest process. Gradle's -D
+// properties otherwise stop at the daemon, which can silently leave optional world checks
+// or explicit native/fallback qualification disabled in the actual Minecraft client.
+loom.runs.configureEach { runConfig ->
+    if (runConfig.name == 'clientGameTest') {
+        ['maple.worldTests', 'maple.ui.native.disable', 'maple.ui.native.required',
+         'maple.ui.fallback.required'].each { propertyName ->
+            String value = System.getProperty(propertyName)
+            if (value != null) runConfig.property(propertyName, value)
+        }
+    }
+}
+
 // Source-set layout:
-// - src/core/java:     Pure Java 21 (no Minecraft, loader, Gson, SLF4J, or graphics library)
+// - src/compatApi/java: Java 8-compatible, host-independent adapter contract
+// - src/core/java:     Java 8-compatible shared product logic (no Minecraft, loader, Gson, SLF4J, or graphics library)
 // - src/services/java: Pure Java 21 + Gson (no Minecraft, loader, Mixin, SLF4J, or graphics library)
 // - src/client/java:   Loader-independent Minecraft 1.21.11 adapter, UI, screens, and runtime hooks
 // - src/fabric/java:   Thin Fabric Loader shim (MapleFabricClient, FabricRuntimeEnv) and 16 Mixins
 // - src/gametest/java: Fabric API client game tests (isolated mod maple_core_test; excluded from remapJar)
 sourceSets {
+    compatApi {
+        java.srcDir 'src/compatApi/java'
+    }
     core {
         java.srcDir 'src/core/java'
+        compileClasspath += sourceSets.compatApi.output
     }
     services {
         java.srcDir 'src/services/java'
     }
     client {
-        java.srcDir 'src/core/java'
         java.srcDir 'src/services/java'
         java.srcDir 'src/fabric/java'
         resources.srcDir 'src/fabric/resources'
@@ -66,6 +83,30 @@ sourceSets {
     test {
         compileClasspath += sourceSets.client.compileClasspath
         runtimeClasspath += sourceSets.client.runtimeClasspath
+    }
+}
+
+sourceSets.core.compileClasspath += sourceSets.compatApi.output
+
+// The modern adapter consumes the same Java 8-compatible Core output used by legacy adapters.
+sourceSets.client.compileClasspath += sourceSets.core.output
+sourceSets.client.runtimeClasspath += sourceSets.core.output
+sourceSets.client.compileClasspath += sourceSets.compatApi.output
+sourceSets.client.runtimeClasspath += sourceSets.compatApi.output
+sourceSets.test.compileClasspath += sourceSets.core.output
+sourceSets.test.runtimeClasspath += sourceSets.core.output
+sourceSets.test.compileClasspath += sourceSets.compatApi.output
+sourceSets.test.runtimeClasspath += sourceSets.compatApi.output
+sourceSets.gametest.compileClasspath += sourceSets.core.output
+sourceSets.gametest.runtimeClasspath += sourceSets.core.output
+sourceSets.gametest.compileClasspath += sourceSets.compatApi.output
+sourceSets.gametest.runtimeClasspath += sourceSets.compatApi.output
+
+// Include the standalone Java 8 Core output in the same production mod artifact.
+loom.mods {
+    "maple_core" {
+        sourceSet sourceSets.core
+        sourceSet sourceSets.compatApi
     }
 }
 
@@ -125,8 +166,68 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('compileCoreJava', JavaCompile) {
-    options.release = 21
+    // Core is a real reusable Java 8 artifact; modern adapters can consume its class-file 52 output.
+    options.release = 8
     options.compilerArgs += ['-proc:none', '-implicit:none']
+}
+
+tasks.named('compileCompatApiJava', JavaCompile) {
+    options.release = 8
+    options.compilerArgs += ['-proc:none', '-implicit:none']
+}
+
+def coreJava8JarTask = tasks.register('coreJava8Jar', Jar) {
+    group = 'build'
+    description = 'Packages Maple Core as a standalone Java 8 class-file artifact for legacy adapters.'
+    dependsOn tasks.named('compatApiClasses'), tasks.named('compileCoreJava')
+    archiveBaseName = 'maple-core'
+    archiveClassifier = 'java8'
+    from sourceSets.core.output
+    from sourceSets.compatApi.output
+}
+
+tasks.register('verifyCoreJava8') {
+    group = 'verification'
+    description = 'Verifies the standalone Core artifact contains only Java 8 class files and no Minecraft host references.'
+    dependsOn coreJava8JarTask
+    doLast {
+        File artifact = coreJava8JarTask.get().archiveFile.get().asFile
+        if (!artifact.isFile()) {
+            throw new GradleException("Java 8 Core artifact was not produced: ${artifact}")
+        }
+        def zip = new java.util.zip.ZipFile(artifact)
+        try {
+            def violations = []
+            zip.entries().each { entry ->
+                if (entry.name.endsWith('.class')) {
+                    def stream = zip.getInputStream(entry)
+                    byte[] classBytes
+                    try {
+                        classBytes = stream.bytes
+                    } finally {
+                        stream.close()
+                    }
+                    int major = classBytes.length >= 8 ? ((classBytes[6] & 0xff) << 8) | (classBytes[7] & 0xff) : -1
+                    if (major != 52) violations << "${entry.name} has class-file major ${major}"
+                    String constants = new String(classBytes, java.nio.charset.StandardCharsets.ISO_8859_1)
+                    if (constants.contains('net/minecraft/') || constants.contains('net/fabricmc/')
+                        || constants.contains('org/spongepowered/') || constants.contains('org/lwjgl/')) {
+                        violations << "${entry.name} references a Minecraft, loader, Mixin, or graphics host type"
+                    }
+                }
+            }
+            if (!violations.isEmpty()) {
+                throw new GradleException("Java 8 Core artifact verification failed:\n${violations.join('\n')}")
+            }
+            logger.lifecycle("verifyCoreJava8 OK: ${artifact.name}; every class is major 52 and host-independent.")
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('verifyCoreJava8')
 }
 
 tasks.register('verifyServicesIndependent') {
@@ -147,10 +248,9 @@ def isLoaderOrMixinJar = { File f ->
 tasks.register('verifyClientWithoutFabric', JavaCompile) {
     group = 'verification'
     description = 'Proves Core, Services, and shared client code compile without Fabric Loader, Fabric API, or Mixin.'
-    source = fileTree('src/core/java') { include '**/*.java' } +
-             fileTree('src/services/java') { include '**/*.java' } +
+    source = fileTree('src/services/java') { include '**/*.java' } +
              fileTree('src/client/java') { include '**/*.java' }
-    dependsOn tasks.named('compileJava'), tasks.named('processResources')
+    dependsOn tasks.named('compileJava'), tasks.named('processResources'), tasks.named('compileCoreJava')
     classpath = sourceSets.client.compileClasspath.filter { File f -> !isLoaderOrMixinJar(f) }
     destinationDirectory = layout.buildDirectory.dir('verification/client-no-fabric')
     options.release = 21

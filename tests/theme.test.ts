@@ -20,15 +20,15 @@ afterEach(() => {
 });
 
 describe("appearance", () => {
-  it("offers Classic first, then Colorful, and keeps Light for existing users", () => {
-    expect(WELCOME_THEMES.map((t) => t.id)).toEqual(["classic", "colorful"]);
-    expect(THEMES.map((t) => t.id)).toEqual(["classic", "colorful", "light"]);
-    expect(DEFAULT_THEME).toBe("classic");
+  it("offers the Website's light and dark themes first and keeps Forest optional", () => {
+    expect(WELCOME_THEMES.map((t) => t.id)).toEqual(["light", "classic"]);
+    expect(THEMES.map((t) => t.id)).toEqual(["light", "classic", "colorful"]);
+    expect(DEFAULT_THEME).toBe("light");
   });
 
-  it("starts classic, applies a choice and remembers it", () => {
+  it("starts with Website light, applies a choice and remembers it", () => {
     expect(hasThemeChoice()).toBe(false);
-    expect(getTheme()).toBe("classic");
+    expect(getTheme()).toBe("light");
     setTheme("colorful");
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
@@ -49,14 +49,14 @@ describe("appearance", () => {
   it("ignores names of the looks that were removed", () => {
     for (const old of ["ocean", "sunset", "forest", "midnight", ""]) {
       window.localStorage.setItem("unlimited.theme", old);
-      expect(getTheme()).toBe("classic");
+      expect(getTheme()).toBe("light");
     }
     window.localStorage.setItem("unlimited.theme", "dark");
-    expect(getTheme()).toBe("classic");
+    expect(getTheme()).toBe("light");
   });
 
-  it("resolves theme accent hex for classic, colorful, and light", () => {
-    expect(getLauncherThemeAccent("classic")).toBe("#E25303");
+  it("resolves Website light and dark accents, with Maple orange in Forest", () => {
+    expect(getLauncherThemeAccent("classic")).toBe("#C65A24");
     expect(getLauncherThemeAccent("colorful")).toBe("#E25303");
     expect(getLauncherThemeAccent("light")).toBe("#E25303");
     setTheme("light");

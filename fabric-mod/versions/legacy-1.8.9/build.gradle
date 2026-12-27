@@ -1,0 +1,108 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+group = project.maven_group
+version = project.mod_version
+base { archivesName = project.archives_base_name }
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.legacyfabric.net/' }
+    mavenCentral()
+}
+
+def sharedCoreJar = rootProject.file('../../build/libs/maple-core-0.1.0-java8.jar')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.legacyfabric:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation files(sharedCoreJar)
+}
+
+loom {
+    runs {
+        client {
+            client()
+            runDir 'build/run'
+        }
+    }
+    mods {
+        maple_client_legacy {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// Gradle itself can run on a newer JDK while the 1.8.9 dev client is forked on Java 8.
+if (providers.gradleProperty('mapleJava8Home').isPresent()) {
+    def java8Home = file(providers.gradleProperty('mapleJava8Home').get())
+    def javaCommand = new File(java8Home, System.getProperty('os.name').toLowerCase().contains('win')
+        ? 'bin/java.exe' : 'bin/java')
+    tasks.matching { it.name == 'runClient' }.configureEach {
+        executable = javaCommand.absolutePath
+    }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-proc:none', '-implicit:none']
+}
+
+tasks.named('compileJava').configure {
+    doFirst {
+        if (!sharedCoreJar.isFile()) {
+            throw new GradleException("Build the shared Java 8 Core first: expected ${sharedCoreJar}")
+        }
+    }
+}
+
+tasks.named('jar').configure {
+    dependsOn tasks.named('compileJava')
+    from({ zipTree(sharedCoreJar) }) {
+        exclude 'META-INF/**'
+    }
+}
+
+tasks.register('verifyLegacyArtifact') {
+    group = 'verification'
+    description = 'Checks the remapped legacy adapter embeds Java 8 Core and contains only Java 8 classes.'
+    dependsOn tasks.named('remapJar')
+    doLast {
+        File artifact = tasks.named('remapJar').get().archiveFile.get().asFile
+        if (!artifact.isFile()) throw new GradleException("Legacy adapter artifact missing: ${artifact}")
+        def zip = new java.util.zip.ZipFile(artifact)
+        try {
+            def names = [] as Set
+            zip.entries().each { entry ->
+                names.add(entry.name)
+                if (entry.name.endsWith('.class')) {
+                    byte[] bytes = zip.getInputStream(entry).bytes
+                    int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff)
+                    if (major != 52) throw new GradleException("${entry.name} has class-file major ${major}, expected 52")
+                }
+            }
+            if (!names.contains('dev/mapleclient/core/theme/MapleDashboardDesign.class')) {
+                throw new GradleException('Legacy artifact does not contain the shared MapleDashboardDesign Core class')
+            }
+            logger.lifecycle("verifyLegacyArtifact OK: ${artifact.name}; adapter and shared Core are Java 8 class files.")
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('check').configure { dependsOn tasks.named('verifyLegacyArtifact') }
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}

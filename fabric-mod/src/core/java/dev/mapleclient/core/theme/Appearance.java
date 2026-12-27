@@ -15,7 +15,7 @@ import java.util.List;
  * is saved with profiles and share codes like any other, and {@link #theme} resolves the current choices to a {@link MapleTheme}
  * on every call (cheaply, with a one-entry cache), so a change is visible the moment it is made.
  * <ul>
- * <li>Theme: the surface palette (Maple, Graphite, Midnight, Glass). All are dark so white text stays readable.</li>
+ * <li>Theme: Website light by default, Website charcoal dark, optional Forest, and retained legacy palettes.</li>
  * <li>Accent: the highlight colour. Maple orange is the default; the others are for players who want a different one.</li>
  * <li>Text colour, UI font (Maple's own or Minecraft's), menu opacity, screen dim and background blur.</li>
  * </ul>
@@ -24,7 +24,9 @@ public final class Appearance {
     private Appearance() { }
 
     public static final String ID = "appearance";
-    private static final int LIGHT = 3; // index of "Light" in THEMES
+    private static final int DEFAULT = 0;
+    private static final int WEBSITE_DARK = 1;
+    private static final int LIGHT = 3; // compatibility light preset
     private static final int GLASS = 6; // index of "Liquid Glass" in THEMES
 
     public static final String[] THEMES = {"Default", "Dark", "Colorful", "Light", "Graphite", "Midnight", "Liquid Glass"};
@@ -39,18 +41,17 @@ public final class Appearance {
     public static final String BLUR_OFF = "Off", BLUR_HUD = "HUD editor", BLUR_ALL = "All menus";
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
-    // panel / popup RGB and the tint used for rows, per theme (same order as THEMES)
-    // Default and Dark use restrained graphite surfaces; Colorful retains Maple's optional forest palette.
-    private static final int[] PANEL = {MapleDesignTokens.MAPLE_GRAPHITE & 0xFFFFFF, 0x161A1E, 0x142019, 0xF7F5F1, 0x202329, 0x10172B, 0x10161E};
-    private static final int[] POPUP = {MapleDesignTokens.MAPLE_GRAPHITE_SURFACE & 0xFFFFFF, 0x252A31, 0x1B2822, 0xFFFFFF, 0x292E35, 0x151E3D, 0x202932};
-    private static final int[] TINT = {MapleDesignTokens.MAPLE_BONE, 0xF3F5F4, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
+    // panel / popup RGB and row tint, per theme (same order as THEMES)
+    private static final int[] PANEL = {MapleWebsiteTokens.LIGHT_BACKGROUND_PRIMARY & 0xFFFFFF, MapleWebsiteTokens.DARK_BACKGROUND_PRIMARY & 0xFFFFFF, 0x142019, 0xFFF3EC, 0x202329, 0x10172B, 0x10161E};
+    private static final int[] POPUP = {MapleWebsiteTokens.LIGHT_SURFACE & 0xFFFFFF, MapleWebsiteTokens.DARK_SURFACE_ELEVATED & 0xFFFFFF, 0x1B2822, 0xFFFFFF, 0x292E35, 0x151E3D, 0x202932};
+    private static final int[] TINT = {MapleWebsiteTokens.LIGHT_TEXT_PRIMARY, MapleWebsiteTokens.DARK_TEXT_PRIMARY, 0xCBEAD7, 0x1F2937, 0xFFFFFF, 0x9DB8FF, 0xE4F3FF};
     private static final int[] PANEL_ALPHA_SCALE = {100, 100, 100, 100, 100, 100, 86}; // Glass stays layered and readable over gameplay
     private static final int[] OLD_ACCENT_RGB = {Brand.MAIN, 0xFF2E8BE6, 0xFF2FA866, 0xFF8A5CE0, 0xFFE0508C, 0xFFD9A21B};
-    private static final int[] TEXT_COLOR = {MapleDesignTokens.MAPLE_BONE, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
-    private static final int[] LIGHT_TEXT_COLOR = {0xFF222831, 0xFF344054, 0xFF1F2937, 0xFF4B5563};
+    private static final int[] TEXT_COLOR = {MapleWebsiteTokens.DARK_TEXT_PRIMARY, 0xFFFFF0E3, 0xFFE4EEFF, 0xFFE3E3E3};
+    private static final int[] LIGHT_TEXT_COLOR = {MapleWebsiteTokens.LIGHT_TEXT_PRIMARY, 0xFF2D2822, 0xFF1F2937, MapleWebsiteTokens.LIGHT_TEXT_SECONDARY};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-        Setting.choice("theme", "Theme", "Surface palette synchronized with the Maple Launcher (Liquid Glass, Default, Dark, Light, Colorful, Graphite, Midnight).", "Default", THEMES)
+        Setting.choice("theme", "Theme", "Website light and dark palettes, optional Forest, plus retained legacy palettes.", "Default", THEMES)
             .withAliases("Maple", "Default", "Classic", "Default", "Glass", "Liquid Glass", "liquid_glass", "Liquid Glass", "liquid glass", "Liquid Glass")
             .group("Look"),
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
@@ -117,9 +118,9 @@ public final class Appearance {
     private static volatile String cachedKey;
     private static volatile MapleTheme cached;
 
-    /** The look the player chose. With every option at its default this equals {@link MapleTheme#DARK}. */
+    /** The look the player chose. With every option at its default this equals the Website light palette. */
     public static MapleTheme theme(MapleConfig config) {
-        if (config == null) return MapleTheme.DARK;
+        if (config == null) return MapleTheme.LIGHT;
         String k = key(config);
         MapleTheme t = cached;
         if (t != null && k.equals(cachedKey)) return t;
@@ -131,43 +132,62 @@ public final class Appearance {
     }
 
     static MapleTheme build(int theme, int accentBase, int text, int menuOpacity, int dim) {
-        MapleTheme base = MapleTheme.DARK;
+        MapleTheme base = theme == WEBSITE_DARK ? MapleTheme.DARK : MapleTheme.LIGHT;
         int panelAlpha = Math.round(255f * menuOpacity / 100f * PANEL_ALPHA_SCALE[theme] / 100f);
         int opaquePanel = 0xFF000000 | PANEL[theme];
         int panel = Colors.withAlpha(opaquePanel, panelAlpha);
         int tint = 0xFF000000 | TINT[theme];
         boolean glass = theme == GLASS;
-        boolean light = theme == LIGHT;
-        int surface = glass
+        boolean websiteLight = theme == DEFAULT || theme == LIGHT;
+        boolean websiteDark = theme == WEBSITE_DARK;
+        boolean light = websiteLight;
+        int surface = websiteLight ? MapleWebsiteTokens.LIGHT_SURFACE_ELEVATED
+            : websiteDark ? MapleWebsiteTokens.DARK_SURFACE
+            : glass
             ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.22f), 0xC2)
             : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.08f : 0.10f), panelAlpha);
-        int surfaceHover = glass
+        int surfaceHover = websiteLight ? MapleWebsiteTokens.LIGHT_BACKGROUND_SECONDARY
+            : websiteDark ? MapleWebsiteTokens.DARK_SURFACE_ELEVATED
+            : glass
             ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.32f), 0xD8)
             : Colors.withAlpha(Colors.mix(opaquePanel, tint, light ? 0.14f : 0.17f), panelAlpha);
-        int field = glass
+        int field = websiteLight ? MapleWebsiteTokens.LIGHT_SURFACE
+            : websiteDark ? MapleWebsiteTokens.DARK_BACKGROUND_SECONDARY
+            : glass
             ? (light ? 0xFFF0F2F5 : 0xB51C2530)
             : (light ? 0xFFF0F2F5 : Colors.withAlpha(Colors.mix(opaquePanel, 0xFF000000, 0.25f), panelAlpha));
-        int fieldHover = glass
+        int fieldHover = websiteLight ? MapleWebsiteTokens.LIGHT_SURFACE_ELEVATED
+            : websiteDark ? MapleWebsiteTokens.DARK_SURFACE_ELEVATED
+            : glass
             ? Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.28f), 0xD0)
             : (light ? 0xFFE7EAF0 : Colors.withAlpha(Colors.mix(opaquePanel, tint, 0.15f), panelAlpha));
-        int popup = Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xF0 : 0xFF);
-        int border = Colors.withAlpha(TINT[theme], glass ? 0x58 : (light ? 0x33 : 0x1F)); // glass has a visible rim; light uses a neutral slate hairline
-        boolean brand = accentBase == Brand.MAIN;   // the Maple orange keeps its hand-picked lighter and darker grades
-        int accentLight = brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
-        int accentDark = brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
+        int popup = websiteLight ? MapleWebsiteTokens.LIGHT_SURFACE
+            : websiteDark ? MapleWebsiteTokens.DARK_SURFACE_ELEVATED
+            : Colors.withAlpha(0xFF000000 | POPUP[theme], glass ? 0xF0 : 0xFF);
+        int border = websiteLight ? MapleWebsiteTokens.LIGHT_BORDER_ARGB
+            : websiteDark ? MapleWebsiteTokens.DARK_BORDER_ARGB
+            : Colors.withAlpha(TINT[theme], glass ? 0x58 : (light ? 0x33 : 0x1F));
+        boolean brand = accentBase == Brand.MAIN;
+        int resolvedAccent = websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT : accentBase;
+        int accentLight = websiteLight && brand ? MapleWebsiteTokens.LIGHT_ACCENT_BRIGHT
+            : websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_BRIGHT
+            : brand ? Brand.LIGHT : Colors.mix(accentBase, 0xFFFFFFFF, 0.25f);
+        int accentDark = websiteLight && brand ? MapleWebsiteTokens.LIGHT_ACCENT_DEEP
+            : websiteDark && brand ? MapleWebsiteTokens.DARK_ACCENT_DEEP
+            : brand ? Brand.DARK : Colors.mix(accentBase, 0xFF000000, 0.35f);
         int textColor = light ? LIGHT_TEXT_COLOR[text] : TEXT_COLOR[text];
         int muted = light
-            ? (text == 0 ? 0xFF687383 : Colors.mix(textColor, 0xFF758092, 0.45f))
-            : (text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
-        int good = light ? 0xFF2F855A : (theme == 2 ? 0xFF79B48D : base.good);
+            ? (text == 0 ? MapleWebsiteTokens.LIGHT_TEXT_SECONDARY : Colors.mix(textColor, 0xFF758092, 0.45f))
+            : (text == 0 ? (websiteDark ? MapleWebsiteTokens.DARK_TEXT_SECONDARY : base.muted) : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
+        int good = light ? 0xFF327251 : (theme == 2 ? 0xFF79B48D : base.good);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));
-        return new MapleTheme(overlay, panel, surface, border, accentBase, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);
+        return new MapleTheme(overlay, panel, surface, border, resolvedAccent, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);
     }
 
     /** Palette summary for Theme preview cards: {panelRgb, popupRgb, cardRgb, textRgb, isLight(0/1), isGlass(0/1)}. */
     public static int[] previewColors(int themeIndex) {
         int i = Math.max(0, Math.min(THEMES.length - 1, themeIndex));
-        boolean light = i == LIGHT;
+        boolean light = i == DEFAULT || i == LIGHT;
         boolean glass = i == GLASS;
         int panelRgb = 0xFF000000 | PANEL[i];
         int popupRgb = 0xFF000000 | POPUP[i];
@@ -202,10 +222,11 @@ public final class Appearance {
             if ("dark".equals(normTheme)) mappedTheme = "Dark";
             else if ("colorful".equals(normTheme)) mappedTheme = "Colorful";
             else if ("light".equals(normTheme)) mappedTheme = "Light";
+            else if ("classic".equals(normTheme)) mappedTheme = "Dark";
             else if ("graphite".equals(normTheme)) mappedTheme = "Graphite";
             else if ("midnight".equals(normTheme)) mappedTheme = "Midnight";
             else if ("glass".equals(normTheme) || "liquid_glass".equals(normTheme) || "liquid glass".equals(normTheme)) mappedTheme = "Liquid Glass";
-            else if ("default".equals(normTheme) || "classic".equals(normTheme) || "maple".equals(normTheme)) mappedTheme = "Default";
+            else if ("default".equals(normTheme) || "maple".equals(normTheme)) mappedTheme = "Default";
             else mappedTheme = "Default";
         }
         String rawAccent = launcherAccent == null ? "" : launcherAccent.trim();

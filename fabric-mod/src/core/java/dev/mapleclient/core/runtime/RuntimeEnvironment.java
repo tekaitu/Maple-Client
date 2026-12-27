@@ -1,5 +1,10 @@
 package dev.mapleclient.core.runtime;
 
+import dev.mapleclient.compat.PlatformCapability;
+import dev.mapleclient.compat.PlatformDescriptor;
+import dev.mapleclient.compat.PlatformProvider;
+import java.util.Collections;
+
 /**
  * Loader-independent description of the runtime hosting Maple Core.
  *
@@ -8,7 +13,7 @@ package dev.mapleclient.core.runtime;
  * {@code FabricRuntimeEnv} under Fabric and {@code VanillaRuntimeEnv} under the standalone Vanilla agent.
  */
 public final class RuntimeEnvironment {
-    public interface Provider {
+    public interface Provider extends PlatformProvider {
         /** Short loader identifier (for example {@code "fabric"} or {@code "vanilla"}). */
         String loaderName();
 
@@ -26,6 +31,13 @@ public final class RuntimeEnvironment {
 
         /** Number of user/platform mods present (0 on pure Vanilla). */
         int installedModCount();
+
+        /** Default descriptor keeps existing adapters source-compatible while advertising no unverified features. */
+        @Override
+        default PlatformDescriptor platformDescriptor() {
+            return new PlatformDescriptor(minecraftVersion(), loaderName(), javaMajorVersion(),
+                Collections.<PlatformCapability>emptySet());
+        }
     }
 
     private static final Provider UNKNOWN = new Provider() {
@@ -77,6 +89,29 @@ public final class RuntimeEnvironment {
 
     public static int installedModCount() {
         return Math.max(0, active.installedModCount());
+    }
+
+    /** Returns the active adapter's immutable capability descriptor. */
+    public static PlatformDescriptor platformDescriptor() {
+        PlatformDescriptor descriptor = active.platformDescriptor();
+        return descriptor == null
+            ? new PlatformDescriptor(minecraftVersion(), loaderName(), javaMajorVersion(),
+                Collections.<PlatformCapability>emptySet())
+            : descriptor;
+    }
+
+    /** Parses the running JVM major version using a Java 8-compatible implementation. */
+    public static int javaMajorVersion() {
+        String value = System.getProperty("java.specification.version", "");
+        if (value.startsWith("1.")) value = value.substring(2);
+        int end = 0;
+        while (end < value.length() && Character.isDigit(value.charAt(end))) end++;
+        if (end == 0) return 0;
+        try {
+            return Integer.parseInt(value.substring(0, end));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     public static boolean isFabric() {

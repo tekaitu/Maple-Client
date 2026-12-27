@@ -1,5 +1,6 @@
 package dev.mapleclient.core.runtime;
 
+import dev.mapleclient.compat.PlatformCapability;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,8 @@ class RuntimeContractsTest {
         assertEquals(0, RuntimeEnvironment.installedModCount());
         assertFalse(RuntimeEnvironment.isFabric());
         assertFalse(RuntimeEnvironment.isVanilla());
+        assertEquals("unknown", RuntimeEnvironment.platformDescriptor().loaderId());
+        assertTrue(RuntimeEnvironment.platformDescriptor().capabilities().isEmpty());
     }
 
     @Test
@@ -39,6 +42,9 @@ class RuntimeContractsTest {
         assertEquals("MapleClient:v1.2.0,fabric", RuntimeEnvironment.clientBrand());
         assertEquals("1.21.11", RuntimeEnvironment.modVersion("minecraft"));
         assertEquals(5, RuntimeEnvironment.installedModCount());
+        assertEquals("fabric", RuntimeEnvironment.platformDescriptor().loaderId());
+        assertFalse(RuntimeEnvironment.platformDescriptor().supports(PlatformCapability.SCREEN_LIFECYCLE),
+            "adapters must not gain capabilities implicitly");
     }
 
     @Test

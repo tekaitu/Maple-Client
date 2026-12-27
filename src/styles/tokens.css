@@ -1,211 +1,253 @@
-/* ==========================================================================
-   Maple Client Design Tokens
-   Applies the new warm parchment light theme and deep botanical dark theme
-   while mapping all semantic launcher variables cleanly across all pages.
-   ========================================================================== */
-:root {
-  color-scheme: dark;
+@import "./maple-website-tokens.css";
 
-  /* New Front Design Dark Palette (.theme-dark) */
-  --bg: #101512;
-  --shell: #151a16;
-  --sidebar: #111712;
-  --surface: #1a231c;
-  --surface-solid: #1a231c;
-  --surface-soft: #151d17;
-  --surface-strong: #243027;
-  --bg-2: #121913;
-  --raised: #243027;
-  --raised-solid: #243027;
-  --raised-2: #2b382e;
-  --glass: rgba(21, 26, 22, 0.94);
-  --glass-strong: #151a16;
-  --glass-border: rgba(222, 235, 224, 0.09);
-  --glass-hi: rgba(222, 235, 224, 0.035);
+/* Website-first semantic mapping. Forest remains an explicit optional palette. */
+:root {
+  color-scheme: light;
+  --bg: var(--maple-web-light-background-primary);
+  --shell: var(--maple-web-light-surface-elevated);
+  --sidebar: var(--maple-web-light-surface-elevated);
+  --surface: var(--maple-web-light-surface);
+  --surface-solid: var(--maple-web-light-surface);
+  --surface-soft: var(--maple-web-light-surface-elevated);
+  --surface-strong: var(--maple-web-light-background-secondary);
+  --bg-2: var(--maple-web-light-background-secondary);
+  --raised: var(--maple-web-light-surface-elevated);
+  --raised-solid: var(--maple-web-light-surface-elevated);
+  --raised-2: var(--maple-web-light-background-secondary);
+  --glass: rgb(255 248 244 / 0.94);
+  --glass-strong: var(--maple-web-light-surface-elevated);
+  --glass-border: var(--maple-web-light-border);
+  --glass-hi: rgb(255 255 255 / 0.88);
   --blur: 8px;
   --maple-forest: #172019;
   --maple-forest-raised: #202a22;
-  --maple-leaf: #E25303;
-  --maple-bone: #f3f1e9;
+  --maple-leaf: #e25303;
+  --maple-bone: var(--maple-web-light-text-primary);
 
-  /* Borders */
-  --line: rgba(222, 235, 224, 0.085);
-  --border: rgba(222, 235, 224, 0.085);
-  --border-strong: rgba(222, 235, 224, 0.17);
-  --depth-edge: rgba(222, 235, 224, 0.085);
-  --depth-edge-strong: rgba(222, 235, 224, 0.17);
-  --depth-edge-hover: rgba(226, 83, 3, 0.35);
+  --line: var(--maple-web-light-border);
+  --border: var(--maple-web-light-border);
+  --border-strong: rgb(226 83 3 / 0.25);
+  --depth-edge: var(--maple-web-light-border);
+  --depth-edge-strong: rgb(226 83 3 / 0.25);
+  --depth-edge-hover: rgb(226 83 3 / 0.38);
 
-  /* Typography colors */
-  --ink: #f3f1e9;
-  --text: #f3f1e9;
-  --text-soft: #d0d8cf;
-  --muted: #9ba69b;
-  --faint: #748174;
+  --ink: var(--maple-web-light-text-primary);
+  --text: var(--maple-web-light-text-primary);
+  --text-soft: #334155;
+  --muted: var(--maple-web-light-text-secondary);
+  --faint: #64748b;
 
-  /* Brand accents */
-  --maple: #E25303;
-  --maple-dark: #B84000;
-  --green: #82a08a;
-  --brand: #E25303;
-  --accent: #E25303;
-  --accent-strong: #B84000;
-  --accent-bright: #FF7628;
-  --accent-soft-text: #FFAD84;
-  --accent-2: #FFAD84;
-  --accent-3: #FF7628;
-  --violet: #999f99;
-  --accent-rgb: 226 83 3;
-  --accent-soft: rgb(var(--accent-rgb) / 0.14);
-  --on-accent: #17110d;
-
-  /* Semantic status */
-  --good: #82a88b;
-  --warn: #f0a54a;
-  --bad: #ef5350;
-
-  /* Shape & Depth */
-  --radius: 10px;
-  --radius-sm: 6px;
-  --radius-lg: 16px;
-  --radius-control: 8px;
-  --radius-control-lg: 10px;
-  --radius-card: 12px;
-  --radius-card-sm: 8px;
-  --radius-window: 16px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --shadow-token: rgba(0, 0, 0, 0.28);
-  --shadow: 0 10px 28px -16px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 22px 60px rgba(0, 0, 0, 0.38);
-  --focus: 0 0 0 3px rgba(226, 83, 3, 0.22);
-  --tooltip: #202421;
-  --tooltip-text: #f1eee8;
-  --scrim: rgba(11, 13, 12, 0.72);
-
-  /* Typography */
-  --font: "Manrope", "Noto Sans Arabic", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
-  --font-display: "Space Grotesk", "Noto Sans Arabic", "Plus Jakarta Sans Variable", "Inter", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  /* Canonical Motion */
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --fast: 150ms;
-  --med: 240ms;
-
-  /* Ambient scene layering */
-  --scene-veil: linear-gradient(180deg, rgba(16, 21, 18, 0.72) 0%, rgba(16, 21, 18, 0.4) 45%, rgba(16, 21, 18, 0.93) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(16, 21, 18, 0.84) 100%);
-  --scene-filter: saturate(0.88) contrast(1.04) brightness(0.9);
-  --hero-scrim: linear-gradient(90deg, rgba(17, 19, 18, 0.88), rgba(17, 19, 18, 0.35));
-  --dock-bg: #111712;
-  --dock-border: rgba(222, 235, 224, 0.085);
-
-  --sky-top: #111312;
-  --sky-mid: #181b19;
-  --sky-bottom: #202421;
-  --sky-glow: #E25303;
-  --sky-cloud: #f1eee8;
-  --sky-cloud-far: 0.06;
-  --sky-cloud-near: 0.12;
-  --sky-hills: #111312;
-  --sky-stars: 0.5;
-  --sky-sun: #f0a54a;
-}
-
-/* ==========================================================================
-   Soft Neutral Light Theme
-   ========================================================================== */
-:root[data-theme="light"] {
-  color-scheme: light;
-
-  --bg: #eef1ec;
-  --shell: #f7f8f4;
-  --sidebar: #e8eee8;
-  --surface: #ffffff;
-  --surface-solid: #ffffff;
-  --surface-soft: #f2f5f1;
-  --surface-strong: #e3ebe4;
-  --maple-forest: #e3ebe4;
-  --maple-forest-raised: #d9e4db;
-  --maple-bone: #202920;
-  --bg-2: #e9eee8;
-  --raised: #f2f5f1;
-  --raised-solid: #f2f5f1;
-  --raised-2: #e3ebe4;
-  --glass: rgba(247, 248, 244, 0.96);
-  --glass-strong: #f7f8f4;
-  --glass-border: rgba(39, 57, 43, 0.12);
-  --glass-hi: rgba(255, 255, 255, 0.92);
-
-  --line: rgba(39, 57, 43, 0.1);
-  --border: rgba(39, 57, 43, 0.1);
-  --border-strong: rgba(39, 57, 43, 0.21);
-  --depth-edge: rgba(39, 57, 43, 0.1);
-  --depth-edge-strong: rgba(39, 57, 43, 0.21);
-  --depth-edge-hover: rgba(226, 83, 3, 0.32);
-
-  --ink: #202920;
-  --text: #202920;
-  --text-soft: #455247;
-  --muted: #627164;
-  --faint: #849184;
-
-  --maple: #E25303;
-  --maple-dark: #B84000;
+  --maple: var(--maple-web-light-accent);
+  --maple-dark: var(--maple-web-light-accent-deep);
   --green: #4c7657;
-  --brand: #E25303;
-  --accent: #E25303;
-  --accent-strong: #B84000;
-  --accent-bright: #F56A22;
-  --accent-soft-text: #8D3300;
-  --accent-2: #8D3300;
-  --accent-3: #F56A22;
+  --brand: var(--maple-web-light-accent);
+  --accent: var(--maple-web-light-accent);
+  --accent-strong: var(--maple-web-light-accent-deep);
+  --accent-bright: var(--maple-web-light-accent-bright);
+  --accent-soft-text: #8d3300;
+  --accent-2: #8d3300;
+  --accent-3: var(--maple-web-light-accent-bright);
   --violet: #687383;
   --accent-rgb: 226 83 3;
-  --accent-soft: rgb(var(--accent-rgb) / 0.11);
-  --on-accent: #17110d;
+  --accent-soft: rgb(var(--accent-rgb) / 0.12);
+  --on-accent: #ffffff;
 
   --good: #327251;
   --warn: #9a5b14;
   --bad: #bb3b32;
 
-  --shadow-token: rgba(34, 49, 36, 0.11);
-  --shadow: 0 10px 26px rgba(34, 49, 36, 0.09);
-  --shadow-lg: 0 26px 68px rgba(34, 49, 36, 0.14);
-  --focus: 0 0 0 3px rgba(226, 83, 3, 0.16);
-  --tooltip: #222831;
-  --tooltip-text: #ffffff;
-  --scrim: rgba(34, 40, 49, 0.38);
+  --radius: var(--maple-web-launcher-radius-control);
+  --radius-sm: var(--maple-web-launcher-radius-small);
+  --radius-lg: var(--maple-web-launcher-radius-panel);
+  --radius-control: var(--maple-web-launcher-radius-control);
+  --radius-control-lg: var(--maple-web-launcher-radius-panel);
+  --radius-card: var(--maple-web-launcher-radius-card);
+  --radius-card-sm: var(--maple-web-launcher-radius-small);
+  --radius-window: var(--maple-web-launcher-radius-window);
+  --space-1: var(--maple-web-launcher-spacing-1);
+  --space-2: var(--maple-web-launcher-spacing-2);
+  --space-3: var(--maple-web-launcher-spacing-3);
+  --space-4: var(--maple-web-launcher-spacing-4);
+  --space-5: var(--maple-web-launcher-spacing-5);
+  --shadow-token: rgb(15 23 42 / 0.12);
+  --shadow: 0 12px 30px -14px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.82);
+  --shadow-lg: var(--maple-web-launcher-surface-shadow-light);
+  --focus: 0 0 0 2px var(--maple-web-light-focus);
+  --focus-color: var(--maple-web-light-accent);
+  --tooltip: #19191d;
+  --tooltip-text: #f5f3f1;
+  --scrim: rgb(15 23 42 / 0.42);
 
-  --scene-veil: linear-gradient(180deg, rgba(238, 241, 236, 0.68) 0%, rgba(238, 241, 236, 0.48) 40%, rgba(238, 241, 236, 0.94) 100%);
-  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgba(238, 241, 236, 0.76));
+  --font: var(--maple-web-font-sans);
+  --font-display: var(--maple-web-font-display);
+  --mono: var(--maple-web-font-mono);
+  --ease: var(--maple-web-motion-ease);
+  --fast: var(--maple-web-motion-fast);
+  --med: var(--maple-web-motion-base);
+
+  --scene-veil: linear-gradient(180deg, rgb(255 243 236 / 0.68), rgb(255 243 236 / 0.48) 40%, rgb(255 243 236 / 0.94));
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgb(255 243 236 / 0.76));
   --scene-filter: saturate(0.95) contrast(1.02) brightness(1.02);
-  --hero-scrim: linear-gradient(90deg, rgba(248, 249, 250, 0.92), rgba(248, 249, 250, 0.35));
-  --dock-bg: #e8eee8;
-  --dock-border: rgba(39, 57, 43, 0.1);
-
-  --sky-top: #f1f3f5;
-  --sky-mid: #f8f9fa;
+  --hero-scrim: linear-gradient(90deg, rgb(255 248 244 / 0.92), rgb(255 248 244 / 0.35));
+  --dock-bg: var(--maple-web-light-surface-elevated);
+  --dock-border: var(--maple-web-light-border);
+  --sky-top: #fff3ec;
+  --sky-mid: #fff8f4;
   --sky-bottom: #ffffff;
   --sky-glow: #ffffff;
   --sky-cloud: #ffffff;
   --sky-cloud-far: 0.55;
   --sky-cloud-near: 0.9;
-  --sky-hills: #c8cfd8;
+  --sky-hills: #ffe6d8;
   --sky-stars: 0;
-  --sky-sun: #ffffff;
+  --sky-sun: #ff7b33;
 }
 
-/* ==========================================================================
-   Colorful (Deep Botanical Forest) Theme
-   ========================================================================== */
+/* The Website's dark theme uses warm charcoal and softened ember tones. */
+:root[data-theme="classic"] {
+  color-scheme: dark;
+  --bg: var(--maple-web-dark-background-primary);
+  --shell: var(--maple-web-dark-background-secondary);
+  --sidebar: var(--maple-web-dark-background-secondary);
+  --surface: var(--maple-web-dark-surface);
+  --surface-solid: var(--maple-web-dark-surface);
+  --surface-soft: var(--maple-web-dark-background-secondary);
+  --surface-strong: var(--maple-web-dark-surface-elevated);
+  --bg-2: var(--maple-web-dark-background-secondary);
+  --raised: var(--maple-web-dark-surface-elevated);
+  --raised-solid: var(--maple-web-dark-surface-elevated);
+  --raised-2: #29292e;
+  --glass: rgb(20 20 22 / 0.94);
+  --glass-strong: var(--maple-web-dark-background-secondary);
+  --glass-border: var(--maple-web-dark-border);
+  --glass-hi: rgb(255 255 255 / 0.05);
+  --maple-bone: var(--maple-web-dark-text-primary);
+  --line: var(--maple-web-dark-border);
+  --border: var(--maple-web-dark-border);
+  --border-strong: #453b36;
+  --depth-edge: var(--maple-web-dark-border);
+  --depth-edge-strong: #453b36;
+  --depth-edge-hover: rgb(228 119 53 / 0.45);
+  --ink: var(--maple-web-dark-text-primary);
+  --text: var(--maple-web-dark-text-primary);
+  --text-soft: #d2ccc6;
+  --muted: var(--maple-web-dark-text-secondary);
+  --faint: #807a75;
+  --maple: var(--maple-web-dark-accent);
+  --maple-dark: var(--maple-web-dark-accent-deep);
+  --brand: var(--maple-web-dark-accent);
+  --accent: var(--maple-web-dark-accent);
+  --accent-strong: var(--maple-web-dark-accent-deep);
+  --accent-bright: var(--maple-web-dark-accent-bright);
+  --accent-soft-text: var(--maple-web-dark-accent-soft);
+  --accent-2: var(--maple-web-dark-accent-soft);
+  --accent-3: var(--maple-web-dark-accent-bright);
+  --accent-rgb: 198 90 36;
+  --accent-soft: rgb(var(--accent-rgb) / 0.16);
+  --on-accent: #ffffff;
+  --good: #78b98a;
+  --warn: #f0a54a;
+  --bad: #ef6b6b;
+  --shadow-token: rgb(0 0 0 / 0.42);
+  --shadow: 0 14px 36px -16px rgb(0 0 0 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-lg: var(--maple-web-launcher-surface-shadow-dark);
+  --focus: 0 0 0 2px var(--maple-web-dark-focus);
+  --focus-color: var(--maple-web-dark-accent-bright);
+  --tooltip: #202024;
+  --tooltip-text: #f5f3f1;
+  --scrim: rgb(0 0 0 / 0.64);
+  --scene-veil: linear-gradient(180deg, rgb(13 13 15 / 0.72), rgb(13 13 15 / 0.4) 45%, rgb(13 13 15 / 0.93));
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgb(13 13 15 / 0.84));
+  --scene-filter: saturate(0.88) contrast(1.04) brightness(0.9);
+  --hero-scrim: linear-gradient(90deg, rgb(17 17 20 / 0.88), rgb(17 17 20 / 0.35));
+  --dock-bg: #141416;
+  --dock-border: var(--maple-web-dark-border);
+  --sky-top: #0d0d0f;
+  --sky-mid: #141416;
+  --sky-bottom: #202024;
+  --sky-glow: #c65a24;
+  --sky-cloud: #f5f3f1;
+  --sky-cloud-far: 0.06;
+  --sky-cloud-near: 0.12;
+  --sky-hills: #0d0d0f;
+  --sky-stars: 0.5;
+  --sky-sun: #e47735;
+}
+
+/* Light is the Website's default. This alias keeps explicitly saved choices. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: var(--maple-web-light-background-primary);
+  --shell: var(--maple-web-light-surface-elevated);
+  --sidebar: var(--maple-web-light-surface-elevated);
+  --surface: var(--maple-web-light-surface);
+  --surface-solid: var(--maple-web-light-surface);
+  --surface-soft: var(--maple-web-light-surface-elevated);
+  --surface-strong: var(--maple-web-light-background-secondary);
+  --bg-2: var(--maple-web-light-background-secondary);
+  --raised: var(--maple-web-light-surface-elevated);
+  --raised-solid: var(--maple-web-light-surface-elevated);
+  --raised-2: var(--maple-web-light-background-secondary);
+  --glass: rgb(255 248 244 / 0.94);
+  --glass-strong: var(--maple-web-light-surface-elevated);
+  --glass-border: var(--maple-web-light-border);
+  --glass-hi: rgb(255 255 255 / 0.88);
+  --maple-bone: var(--maple-web-light-text-primary);
+  --line: var(--maple-web-light-border);
+  --border: var(--maple-web-light-border);
+  --border-strong: rgb(226 83 3 / 0.25);
+  --depth-edge: var(--maple-web-light-border);
+  --depth-edge-strong: rgb(226 83 3 / 0.25);
+  --depth-edge-hover: rgb(226 83 3 / 0.38);
+  --ink: var(--maple-web-light-text-primary);
+  --text: var(--maple-web-light-text-primary);
+  --text-soft: #334155;
+  --muted: var(--maple-web-light-text-secondary);
+  --faint: #64748b;
+  --maple: var(--maple-web-light-accent);
+  --maple-dark: var(--maple-web-light-accent-deep);
+  --brand: var(--maple-web-light-accent);
+  --accent: var(--maple-web-light-accent);
+  --accent-strong: var(--maple-web-light-accent-deep);
+  --accent-bright: var(--maple-web-light-accent-bright);
+  --accent-soft-text: #8d3300;
+  --accent-2: #8d3300;
+  --accent-3: var(--maple-web-light-accent-bright);
+  --accent-rgb: 226 83 3;
+  --accent-soft: rgb(var(--accent-rgb) / 0.12);
+  --on-accent: #ffffff;
+  --good: #327251;
+  --warn: #9a5b14;
+  --bad: #bb3b32;
+  --shadow-token: rgb(15 23 42 / 0.12);
+  --shadow: 0 12px 30px -14px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.82);
+  --shadow-lg: var(--maple-web-launcher-surface-shadow-light);
+  --focus: 0 0 0 2px var(--maple-web-light-focus);
+  --focus-color: var(--maple-web-light-accent);
+  --tooltip: #19191d;
+  --tooltip-text: #f5f3f1;
+  --scrim: rgb(15 23 42 / 0.42);
+  --scene-veil: linear-gradient(180deg, rgb(255 243 236 / 0.68), rgb(255 243 236 / 0.48) 40%, rgb(255 243 236 / 0.94));
+  --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 55%, rgb(255 243 236 / 0.76));
+  --scene-filter: saturate(0.95) contrast(1.02) brightness(1.02);
+  --hero-scrim: linear-gradient(90deg, rgb(255 248 244 / 0.92), rgb(255 248 244 / 0.35));
+  --dock-bg: var(--maple-web-light-surface-elevated);
+  --dock-border: var(--maple-web-light-border);
+  --sky-top: #fff3ec;
+  --sky-mid: #fff8f4;
+  --sky-bottom: #ffffff;
+  --sky-glow: #ffffff;
+  --sky-cloud: #ffffff;
+  --sky-cloud-far: 0.55;
+  --sky-cloud-near: 0.9;
+  --sky-hills: #ffe6d8;
+  --sky-stars: 0;
+  --sky-sun: #ff7b33;
+}
+
+/* Optional Forest palette is intentionally separate from the Website default. */
 :root[data-theme="colorful"] {
   color-scheme: dark;
-
   --bg: #0f1613;
   --shell: #141e19;
   --sidebar: #101914;
@@ -217,48 +259,42 @@
   --raised: #23332b;
   --raised-solid: #23332b;
   --raised-2: #2b3e35;
-  --glass: rgba(20, 30, 25, 0.9);
+  --glass: rgb(20 30 25 / 0.9);
   --glass-strong: #141e19;
-  --glass-border: rgba(190, 232, 206, 0.11);
-  --glass-hi: rgba(190, 232, 206, 0.05);
-
-  --line: rgba(190, 232, 206, 0.11);
-  --border: rgba(190, 232, 206, 0.11);
-  --border-strong: rgba(190, 232, 206, 0.22);
-  --depth-edge: rgba(190, 232, 206, 0.11);
-  --depth-edge-strong: rgba(190, 232, 206, 0.22);
-  --depth-edge-hover: rgba(226, 83, 3, 0.42);
-
+  --glass-border: rgb(190 232 206 / 0.11);
+  --glass-hi: rgb(190 232 206 / 0.05);
+  --line: rgb(190 232 206 / 0.11);
+  --border: rgb(190 232 206 / 0.11);
+  --border-strong: rgb(190 232 206 / 0.22);
+  --depth-edge: rgb(190 232 206 / 0.11);
+  --depth-edge-strong: rgb(190 232 206 / 0.22);
+  --depth-edge-hover: rgb(226 83 3 / 0.42);
   --ink: #f1f4f0;
   --text: #f1f4f0;
   --text-soft: #cad6ce;
   --muted: #8ea396;
   --faint: #687d70;
-
-  --maple: #E25303;
-  --maple-dark: #B84000;
+  --maple: #e25303;
+  --maple-dark: #b84000;
   --green: #79b48d;
-  --brand: #E25303;
-  --accent: #E25303;
-  --accent-strong: #B84000;
-  --accent-bright: #FF7628;
-  --accent-soft-text: #FFAD84;
-  --accent-2: #FFAD84;
-  --accent-3: #FF7628;
+  --brand: #e25303;
+  --accent: #e25303;
+  --accent-strong: #b84000;
+  --accent-bright: #ff7628;
+  --accent-soft-text: #ffad84;
+  --accent-2: #ffad84;
+  --accent-3: #ff7628;
   --violet: #8ea396;
   --accent-rgb: 226 83 3;
   --accent-soft: rgb(var(--accent-rgb) / 0.16);
-  --on-accent: #17110d;
-
+  --on-accent: #ffffff;
   --good: #79b48d;
   --warn: #f0a54a;
   --bad: #ef5350;
-
   --dock-bg: #101914;
-  --dock-border: rgba(190, 232, 206, 0.11);
+  --dock-border: rgb(190 232 206 / 0.11);
 }
 
-/* Offline mode keeps readability while desaturating backdrop imagery. */
 :root[data-play-mode="offline"] {
   --scene-filter: grayscale(0.85) contrast(1.04) brightness(0.86);
   --sky-filter: grayscale(0.85);
@@ -271,10 +307,6 @@
   transition: background-color var(--med) var(--ease), color var(--med) var(--ease);
 }
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    transition: none;
-  }
+  :root { transition: none; }
 }
-:root[data-reduce-motion="true"] {
-  transition: none;
-}
+:root[data-reduce-motion="true"] { transition: none; }
