@@ -25,8 +25,8 @@ public final class MapleDashboardDesign {
     public static final int TWO_COLUMN_MIN_WIDTH = 240;
     public static final int CARD_MIN_HEIGHT = 26;
     public static final int CARD_MAX_HEIGHT = 52;
-    public static final int CARD_RADIUS = 6;
-    public static final int PANEL_RADIUS = 8;
+    public static final int CARD_RADIUS = MapleDesignTokens.RADIUS_CARD;
+    public static final int PANEL_RADIUS = MapleDesignTokens.RADIUS_PANEL;
     public static final int HERO_TEXT_X = 13;
     public static final int HERO_BUTTON_RIGHT = 12;
     public static final int HERO_BUTTON_HEIGHT = 28;
@@ -40,7 +40,7 @@ public final class MapleDashboardDesign {
     public static final int SESSION_ROW_STEP = 34;
     public static final int SESSION_ROW_HEIGHT = 30;
     public static final int SESSION_PANEL_MAX_HEIGHT = 178;
-    /** Maple's packaged small/body/display faces share a 9px GUI line box; role changes select faces, not scale them. */
+    /** Website's clear small/body/display roles adapted to the packaged in-game face and host line boxes. */
     public static final Typography TYPOGRAPHY = new Typography(7, 9, 12, 9);
 
     public static Layout layout(int width, int height, int featuredCount) {

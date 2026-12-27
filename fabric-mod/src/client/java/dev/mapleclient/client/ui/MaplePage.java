@@ -1,6 +1,7 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,8 +12,8 @@ public final class MaplePage {
 
     public static void surface(GuiGraphics g, int x, int y, int w, int h, MapleTheme t) {
         if (w < 1 || h < 1) return;
-        Gfx.fillRound(g, x, y, w, h, 8, t.panel);
-        Gfx.strokeRound(g, x, y, w, h, 8, 0.5f, t.border);
+        Gfx.fillRound(g, x, y, w, h, MapleDesignTokens.RADIUS_PANEL, t.panel);
+        Gfx.strokeRound(g, x, y, w, h, MapleDesignTokens.RADIUS_PANEL, 0.5f, t.border);
     }
 
     public static void header(GuiGraphics g, Font font, int x, int y, int w,
@@ -31,7 +32,7 @@ public final class MaplePage {
     public static void empty(GuiGraphics g, Font font, int x, int y, int w, int h,
                              int icon, String title, String detail, MapleTheme t) {
         int cx = x + w / 2, cy = y + Math.max(8, (h - 55) / 2);
-        Gfx.fillRound(g, cx - 15, cy, 30, 30, 8, t.subtleSurface);
+        Gfx.fillRound(g, cx - 15, cy, 30, 30, MapleDesignTokens.RADIUS_CONTROL, t.subtleSurface);
         Glyphs.draw(g, icon, cx - 8, cy + 7, 16, t.light ? t.accent : t.accentLight);
         MapleUi.centered(g, font, title, cx, cy + 35, t.text);
         if (detail != null) MapleUi.centeredSmall(g, font, MapleUi.fitSmall(font, detail, Math.max(20, w - 16)), cx, cy + 48, t.muted);

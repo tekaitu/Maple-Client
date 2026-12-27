@@ -5,6 +5,7 @@ import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -103,12 +104,12 @@ public final class MapleModal {
             cancelRect = new MenuLayout.Rect(confirmRect.x() - gap - cancelW, btnY, cancelW, btnH);
 
             boolean cancelHover = cancelRect.contains(mx, my);
-            MapleComponentKit.Ink cancelInk = MapleComponentKit.button(g, cancelRect.x(), cancelRect.y(), cancelRect.w(), cancelRect.h(), 6,
+            MapleComponentKit.Ink cancelInk = MapleComponentKit.button(g, cancelRect.x(), cancelRect.y(), cancelRect.w(), cancelRect.h(), MapleDesignTokens.RADIUS_CONTROL,
                 MapleComponentKit.ButtonVariant.HAIRLINE, new MapleComponentKit.State(true, cancelHover, false, false, false), cancelHover ? 1f : 0f, 0f, 0f, t);
             MapleUi.centered(g, font, cancelLabel, cancelRect.centerX(), cancelRect.centerY() - 1, cancelInk.text());
 
             boolean confirmHover = confirmRect.contains(mx, my);
-            MapleComponentKit.Ink confirmInk = MapleComponentKit.button(g, confirmRect.x(), confirmRect.y(), confirmRect.w(), confirmRect.h(), 6,
+            MapleComponentKit.Ink confirmInk = MapleComponentKit.button(g, confirmRect.x(), confirmRect.y(), confirmRect.w(), confirmRect.h(), MapleDesignTokens.RADIUS_CONTROL,
                 MapleComponentKit.ButtonVariant.DANGER, new MapleComponentKit.State(true, confirmHover, false, false, false), confirmHover ? 1f : 0f, 0f, 0f, t);
             MapleUi.centeredHeading(g, font, confirmLabel, confirmRect.centerX(), confirmRect.centerY() - 1, confirmInk.text());
         }

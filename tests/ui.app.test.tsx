@@ -1475,17 +1475,18 @@ describe("Modpacks", () => {
 });
 
 describe("Themes", () => {
-  it("offers Classic, Colorful and Light, applies a choice at once and remembers it", async () => {
+  it("offers the Website Light and Dark palettes plus Forest, then remembers a choice", async () => {
+    window.localStorage.removeItem("unlimited.theme");
     initTheme();
     render(<App />);
-    expect(document.documentElement.dataset.theme).toBe("classic");
+    expect(document.documentElement.dataset.theme).toBe("light");
     await goToSettings("Appearance");
     expect(screen.getAllByRole("radio", { name: /theme$/ })).toHaveLength(3);
     fireEvent.click(await screen.findByRole("radio", { name: "Colorful theme" }));
     expect(document.documentElement.dataset.theme).toBe("colorful");
     expect(window.localStorage.getItem("unlimited.theme")).toBe("colorful");
     expect(screen.getByRole("radio", { name: "Colorful theme" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByRole("radio", { name: "Classic theme" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Dark theme" }));
     expect(document.documentElement.dataset.theme).toBe("classic");
   });
 
@@ -1509,11 +1510,11 @@ describe("Themes", () => {
     await settled();
   });
 
-  it("falls back to classic when an old theme name is stored", async () => {
+  it("falls back to the Website Light default when an unknown old theme name is stored", async () => {
     window.localStorage.setItem("unlimited.theme", "ocean");
     initTheme();
     render(<App />);
-    expect(document.documentElement.dataset.theme).toBe("classic");
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 
   it("offers the Discord community from Settings", async () => {

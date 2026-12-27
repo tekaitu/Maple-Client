@@ -1,6 +1,7 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -218,9 +219,9 @@ public final class MapleComponentKit {
                                     boolean hovered, boolean focused, boolean enabled, MapleTheme t) {
         int fill = selected ? t.cardSelected : hovered ? t.cardHoverFill : t.cardSurface;
         if (!enabled) fill = Gfx.scaleAlpha(fill, 0.55f);
-        Gfx.fillRound(g, x, y, w, h, 6, fill);
-        if (selected) Gfx.strokeRound(g, x, y, w, h, 6, focused ? 0.8f : 0.5f, Gfx.withAlpha(t.accent, focused ? 0xC0 : 0x90));
-        else if (hovered || focused) Gfx.strokeRound(g, x, y, w, h, 6, 0.5f, focused ? t.elevatedBorder : t.border);
+        Gfx.fillRound(g, x, y, w, h, MapleDesignTokens.RADIUS_CARD, fill);
+        if (selected) Gfx.strokeRound(g, x, y, w, h, MapleDesignTokens.RADIUS_CARD, focused ? 0.8f : 0.5f, Gfx.withAlpha(t.accent, focused ? 0xC0 : 0x90));
+        else if (hovered || focused) Gfx.strokeRound(g, x, y, w, h, MapleDesignTokens.RADIUS_CARD, 0.5f, focused ? t.elevatedBorder : t.border);
     }
 
     public static int accentInk(MapleTheme t) { return t.light ? t.accent : t.accentLight; }

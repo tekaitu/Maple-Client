@@ -25,10 +25,13 @@ class BrandTest {
         for (int i = 1; i < ladder.length; i++) assertTrue(luma(ladder[i]) < luma(ladder[i - 1]), "step " + i);
     }
 
-    @Test void themeUsesTheBrandShades() {
-        assertEquals(Brand.MAIN, MapleTheme.DARK.accent);
-        assertEquals(Brand.LIGHT, MapleTheme.DARK.accentLight);
-        assertEquals(Brand.DARK, MapleTheme.DARK.accentDark);
+    @Test void lightUsesMapleOrangeAndDarkUsesTheWebsiteEmberRamp() {
+        assertEquals(Brand.MAIN, MapleTheme.LIGHT.accent);
+        assertEquals(Brand.LIGHT, MapleTheme.LIGHT.accentLight);
+        assertEquals(Brand.DARK, MapleTheme.LIGHT.accentDark);
+        assertEquals(MapleWebsiteTokens.DARK_ACCENT, MapleTheme.DARK.accent);
+        assertEquals(MapleWebsiteTokens.DARK_ACCENT_BRIGHT, MapleTheme.DARK.accentLight);
+        assertEquals(MapleWebsiteTokens.DARK_ACCENT_DEEP, MapleTheme.DARK.accentDark);
     }
 
     @Test void markIsSquare() {

@@ -25,7 +25,7 @@ p { margin: 0; }
 ::selection { background: rgb(var(--accent-rgb) / 0.4); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: none; box-shadow: var(--focus); }
+:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; box-shadow: none; }
 a { color: var(--accent-bright); }
 
 /* scrollbars */

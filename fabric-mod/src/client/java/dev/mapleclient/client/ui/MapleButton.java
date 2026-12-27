@@ -1,6 +1,7 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import net.minecraft.client.Minecraft;
@@ -52,7 +53,7 @@ public final class MapleButton extends Button {
         press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, false);
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        float radius = Math.min(5f, h / 2f);
+        float radius = Math.min(MapleDesignTokens.RADIUS_CONTROL, h / 2f);
         selectedBlend = WalksyMotion.approach(selectedBlend, selected ? 1f : 0f, 16f, dt, false);
         MapleComponentKit.ButtonVariant variant = switch (style) {
             case PRIMARY -> MapleComponentKit.ButtonVariant.PRIMARY;
