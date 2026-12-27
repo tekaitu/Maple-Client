@@ -8,6 +8,7 @@ import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,9 +16,10 @@ import net.minecraft.network.chat.Component;
 
 /** Home combines a primary destination, quick actions and live session information. */
 public final class MapleDashboardScreen extends MapleScreen {
-    private int x, y, w, h, mainW, sideX, sideW, actionsY, cardW, cardH, serverY;
+    private int x, y, w, h, mainW, sideX, sideW;
     private java.util.List<DashboardConfig.Partner> featured = java.util.List.of();
-    private boolean split;
+    private MapleDashboardDesign.Layout design;
+    private String heroDescription;
     private MapleUiNative.Session rustUi;
 
     public MapleDashboardScreen(Screen parent) { super(Component.literal("Maple Home"), parent); }
@@ -27,9 +29,18 @@ public final class MapleDashboardScreen extends MapleScreen {
         if (rustUi != null) { rustUi.close(); rustUi = null; }
         buildHeader();
         x = contentX; y = contentY; w = contentW; h = contentBottom - contentY;
-        split = w >= 440 && h >= 155;
         boolean world = minecraft.level != null;
         featured = world ? java.util.List.of() : MapleDashboard.get().partners().stream().limit(2).toList();
+        design = MapleDashboardDesign.layout(w, h, featured.size());
+        mainW = design.mainWidth();
+        sideW = design.sideWidth();
+        sideX = x + mainW + MapleDashboardDesign.GAP;
+        MapleDashboardDesign.Rect heroAction = design.heroAction();
+        String description = world
+            ? "Arrange your on-screen widgets."
+            : "Explore your saved and featured servers.";
+        heroDescription = MapleUi.fitSmall(font, description,
+            heroAction.x() - MapleDashboardDesign.HERO_TEXT_X - MapleDashboardDesign.HERO_BUTTON_RIGHT);
         var snapshot = MaplePlatformState.current();
         long enabled = ModRegistry.userVisible().stream().filter(m -> m.enabled(config())).count();
         String account = snapshot.signedIn()
@@ -41,35 +52,23 @@ public final class MapleDashboardScreen extends MapleScreen {
             partnerRows.add(partner.name());
             partnerRows.add(partner.tagline() == null || partner.tagline().isBlank() ? partner.address() : partner.tagline());
         }
-        rustUi = MapleUiNative.createDashboard(w, h, (float) minecraft.getWindow().getGuiScale(), world,
-            account, (int) enabled, ModRegistry.userVisible().size(), unread, partnerRows);
+        rustUi = MapleUiNative.createDashboard(w, h, (float) minecraft.getWindow().getGuiScale(), world, heroDescription,
+            account, (int) enabled, ModRegistry.userVisible().size(), unread, partnerRows,
+            design.nativeGeometry(), MapleDashboardDesign.palette(theme()));
         if (rustUi != null) return;
 
-        int gap = 8;
-        sideW = split ? Math.min(190, Math.max(138, w / 4)) : 0;
-        mainW = w - (split ? sideW + gap : 0);
-        sideX = x + mainW + gap;
-        int heroH = h >= 205 ? 66 : 52;
-        int buttonW = Math.min(92, mainW / 3);
-        int by = y + (heroH - 22) / 2;
-        addRenderableWidget(MapleButton.primary(x + mainW - buttonW - 10, by, buttonW, 22,
+        addRenderableWidget(MapleButton.primary(x + heroAction.x(), y + heroAction.y(), heroAction.width(), heroAction.height(),
             Component.literal(world ? "Edit HUD" : "Browse servers"), b -> {
                 if (world) minecraft.setScreen(new HudEditorScreen(this));
                 else minecraft.setScreen(new MapleJoinMultiplayerScreen(this));
             }));
-        actionsY = y + heroH + 23;
-        int cols = mainW >= 290 ? 2 : 1;
-        cardW = (mainW - (cols - 1) * 6) / cols;
-        int available = contentBottom - actionsY - (split ? 0 : 0);
-        cardH = Math.max(26, Math.min(64, (available - (4 / cols - 1) * 6) / (4 / cols)));
         String[] titles = {"Settings", "Wardrobe", "Friends", "Edit HUD"};
         String[] desc = {"Modules & keys", "Manage cosmetics", "Friends and chat", "Arrange widgets"};
         int[] icons = {Icons.SETTINGS, Icons.COSMETICS, Icons.CHAT, Icons.HUD};
         for (int i = 0; i < titles.length; i++) {
-            int col = i % cols, row = i / cols;
-            int bx = x + col * (cardW + 6), by2 = actionsY + row * (cardH + 6);
+            MapleDashboardDesign.Rect rect = design.cards().get(i);
             final int action = i;
-            addRenderableWidget(new MapleActionCard(bx, by2, cardW, cardH, icons[i], titles[i], desc[i], false, b -> {
+            addRenderableWidget(new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(), icons[i], titles[i], desc[i], false, b -> {
                 switch (action) {
                     case 0 -> minecraft.setScreen(new MapleMenuScreen(this));
                     case 1 -> minecraft.setScreen(new WardrobeScreen(this));
@@ -78,19 +77,15 @@ public final class MapleDashboardScreen extends MapleScreen {
                 }
             }));
         }
-        int rows = (4 + cols - 1) / cols;
-        int sectionY = actionsY + rows * (cardH + 6) - 7;
-        int room = contentBottom - sectionY;
-        if (!featured.isEmpty() && room >= 48) {
-            serverY = sectionY;
-            int serverH = Math.min(30, (room - 16 - (featured.size() - 1) * 4) / featured.size());
-            for (int i = 0; i < featured.size(); i++) {
-                var server = featured.get(i);
-                addRenderableWidget(new MapleActionCard(x, serverY + 14 + i * (serverH + 4), mainW, serverH,
-                    Icons.SERVER, server.name(), server.tagline() == null || server.tagline().isBlank() ? server.address() : server.tagline(),
-                    false, b -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this))));
-            }
-        } else serverY = 0;    }
+        for (int i = 0; i < Math.min(featured.size(), design.featuredCards().size()); i++) {
+            MapleDashboardDesign.Rect rect = design.featuredCards().get(i);
+            if (!rect.visible()) continue;
+            DashboardConfig.Partner server = featured.get(i);
+            addRenderableWidget(new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
+                Icons.SERVER, server.name(), server.tagline() == null || server.tagline().isBlank() ? server.address() : server.tagline(),
+                false, b -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this))));
+        }
+    }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         if (rustUi != null) {
@@ -102,34 +97,41 @@ public final class MapleDashboardScreen extends MapleScreen {
             g.pose().popMatrix();
             return;
         }
-        int heroH = h >= 205 ? 66 : 52;
-        MaplePage.surface(g, x, y, mainW, heroH, t);
-        Gfx.fillRound(g, x + 1, y + 10, 3, heroH - 20, 1.5f, t.accent);
-        int titleY = y + (heroH - 26) / 2;
-        int avail = mainW - Math.min(92, mainW / 3) - 32;
+        MapleDashboardDesign.Rect hero = design.hero();
+        MaplePage.surface(g, x, y, hero.width(), hero.height(), t);
+        MapleDashboardDesign.Rect accent = design.heroAccent();
+        Gfx.fillRound(g, x + accent.x(), y + accent.y(), accent.width(), accent.height(), 1.5f, t.accent);
+        int titleY = y + (hero.height() - 26) / 2;
+        MapleDashboardDesign.Rect heroAction = design.heroAction();
         MapleUi.headingText(g, font, minecraft.level == null ? "Multiplayer" : "HUD editor", x + 13, titleY, t.text);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, minecraft.level == null ? "Explore your saved and featured servers." : "Arrange your on-screen widgets.", avail),
+        MapleUi.smallText(g, font, heroDescription,
             x + 13, titleY + 13, t.muted, false);
-        MaplePage.section(g, font, x + 2, actionsY - 15, "Quick access", t);
-        if (serverY > 0) MaplePage.section(g, font, x + 2, serverY, "Featured servers", t);
-        if (!split) return;
-        MaplePage.surface(g, sideX, y, sideW, h, t);
-        MaplePage.section(g, font, sideX + 12, y + 12, "Session", t);
-        MaplePanel.divider(g, sideX + 12, y + 27, sideW - 24, t);
+        MapleDashboardDesign.Rect quick = design.quickHeading();
+        MaplePage.section(g, font, x + quick.x(), y + quick.y(), "Quick access", t);
+        MapleDashboardDesign.Rect featuredHeading = design.featuredHeading();
+        if (featuredHeading.visible()) MaplePage.section(g, font, x + featuredHeading.x(), y + featuredHeading.y(), "Featured servers", t);
+        MapleDashboardDesign.Rect session = design.session();
+        if (!session.visible()) return;
+        MaplePage.surface(g, x + session.x(), y + session.y(), session.width(), session.height(), t);
+        MapleDashboardDesign.Rect sessionHeading = design.sessionHeading();
+        MaplePage.section(g, font, x + sessionHeading.x(), y + sessionHeading.y(), "Session", t);
+        MapleDashboardDesign.Rect sessionDivider = design.sessionDivider();
+        MaplePanel.divider(g, x + sessionDivider.x(), y + sessionDivider.y(), sessionDivider.width(), t);
         var snap = MaplePlatformState.current();
-        int sy = y + 36;
-        sessionRow(g, sy, "Minecraft", "1.21.11 · Fabric", t); sy += 34;
         long enabled = ModRegistry.userVisible().stream().filter(m -> m.enabled(config())).count();
-        sessionRow(g, sy, "Modules", enabled + " of " + ModRegistry.userVisible().size() + " enabled", t); sy += 34;
-        MaplePanel.divider(g, sideX + 12, sy + 2, sideW - 24, t); sy += 12;
-        sessionRow(g, sy, "Maple account", snap.signedIn() ? (snap.username() == null ? "Connected" : snap.username()) : "Sign in via Launcher", t);
-        if (snap.signedIn() && sy + 54 < y + h)
-            sessionRow(g, sy + 34, "Conversations", MapleSocialClient.totalUnreadMessages() + " unread", t);
+        sessionRow(g, 0, "Minecraft", "1.21.11 · Fabric", t);
+        sessionRow(g, 1, "Modules", enabled + " of " + ModRegistry.userVisible().size() + " enabled", t);
+        sessionRow(g, 2, "Maple account", snap.signedIn() ? (snap.username() == null ? "Connected" : snap.username()) : "Sign in via Launcher", t);
+        if (snap.signedIn() && design.sessionRows().get(3).visible())
+            sessionRow(g, 3, "Conversations", MapleSocialClient.totalUnreadMessages() + " unread", t);
     }
 
-    private void sessionRow(GuiGraphics g, int y, String label, String value, MapleTheme t) {
-        MapleUi.smallText(g, font, label, sideX + 12, y, t.muted, false);
-        MapleUi.text(g, font, MapleUi.fitBody(font, value, sideW - 24), sideX + 12, y + 12, t.text, false);
+    private void sessionRow(GuiGraphics g, int index, String label, String value, MapleTheme t) {
+        MapleDashboardDesign.Rect rect = design.sessionRows().get(index);
+        if (!rect.visible()) return;
+        int rowY = y + rect.y();
+        MapleUi.smallText(g, font, label, x + rect.x(), rowY, t.muted, false);
+        MapleUi.text(g, font, MapleUi.fitBody(font, value, rect.width()), x + rect.x(), rowY + 13, t.text, false);
     }
 
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
@@ -161,6 +163,13 @@ public final class MapleDashboardScreen extends MapleScreen {
     }
 
     public boolean usesNativeUi() { return rustUi != null; }
+
+    /** Returns the live primary-action bounds in Minecraft GUI coordinates for game-test input. */
+    public int[] primaryActionBounds() {
+        if (design == null) return new int[] {0, 0, 0, 0};
+        MapleDashboardDesign.Rect rect = design.heroAction();
+        return new int[] {contentX + rect.x(), contentY + rect.y(), rect.width(), rect.height()};
+    }
 
     @Override protected boolean onMouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         if (rustUi != null && inRustViewport(event.x(), event.y())) {
