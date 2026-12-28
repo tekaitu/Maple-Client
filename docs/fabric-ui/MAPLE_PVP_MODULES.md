@@ -30,7 +30,7 @@ Zoom, Low Fire, Hitboxes on screen and the in-world crosshair have been **checke
 them in the Windows build: zoom with C, take damage, stand in fire, and look at the crosshair.
 
 ## Still planned
-Classic PvP, Damage Indicator, Perspective, Item Physics, 3D Skin Layers, Particles, Motion Blur, Chat Tools,
+Classic PvP, Damage Indicator, Item Physics, 3D Skin Layers, Particles, Motion Blur, Chat Tools,
 Clip System and the platform features.
 
 ## Also in this update

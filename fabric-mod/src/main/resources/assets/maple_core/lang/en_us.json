@@ -28,7 +28,9 @@
   "key.maple.toggle.raw_input": "Toggle Raw Mouse Input",
   "key.maple.toggle.fullbright": "Toggle Fullbright",
   "key.maple.toggle.time_weather": "Toggle Time & Weather Changer",
+  "key.maple.toggle.perspective": "Toggle Perspective",
   "key.maple.toggle.hitboxes": "Toggle Hitboxes",
   "key.maple.toggle.nametag": "Toggle Nametag",
+  "key.maple.perspective": "Look around (Perspective)",
   "key.maple.zoom": "Zoom (hold)"
 }

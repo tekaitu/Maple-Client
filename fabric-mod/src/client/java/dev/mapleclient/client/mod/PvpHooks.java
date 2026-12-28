@@ -14,6 +14,7 @@ import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.client.runtime.MapleClientBootstrap;
 import dev.mapleclient.client.runtime.MapleKeyRegistry;
@@ -40,10 +41,12 @@ public final class PvpHooks {
     public static final RawInputMod RAW = new RawInputMod();
     public static final HitboxesMod HITBOXES = new HitboxesMod();
     public static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
 
-    private static KeyMapping zoomKey;
+    private static KeyMapping zoomKey, perspectiveKey;
+    private static net.minecraft.client.CameraType cameraBefore;
     /** Lets the in-game check hold the zoom key without a keyboard. Never set by the game itself. */
     public static volatile boolean testHoldZoom;
     private static final Anim.Clock CLOCK = new Anim.Clock();
@@ -57,7 +60,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -71,6 +74,7 @@ public final class PvpHooks {
     /** Registers the zoom key and the tick that applies option-based modules. Call once at client start, after the modules are registered. */
     public static void register() {
         zoomKey = MapleKeyRegistry.register(new KeyMapping("key.maple.zoom", InputConstants.Type.KEYSYM, 67 /* GLFW_KEY_C */, ModKeys.CATEGORY));
+        perspectiveKey = MapleKeyRegistry.register(new KeyMapping("key.maple.perspective", InputConstants.Type.KEYSYM, 342 /* GLFW_KEY_LEFT_ALT */, ModKeys.CATEGORY));
         MapleKeyRegistry.onClientTick(PvpHooks::apply);
         MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
     }
@@ -85,6 +89,30 @@ public final class PvpHooks {
         Minecraft mc = Minecraft.getInstance();
         boolean held = testHoldZoom || (zoomKey != null && zoomKey.isDown() && mc.screen == null);
         return fov * ZOOM.state.update(held, ZOOM.target(cfg()), ZOOM.smooth(cfg()), CLOCK.tick());
+    }
+
+    /** The camera's angles: the free ones while the player looks around their character, otherwise what the game asked for. */
+    public static float cameraYaw(net.minecraft.world.entity.Entity entity, float vanilla) { return looksAround(entity) ? PERSPECTIVE.look.yaw() : vanilla; }
+    public static float cameraPitch(net.minecraft.world.entity.Entity entity, float vanilla) { return looksAround(entity) ? PERSPECTIVE.look.pitch() : vanilla; }
+    private static boolean looksAround(net.minecraft.world.entity.Entity entity) { return PERSPECTIVE.look.active() && entity == Minecraft.getInstance().player; }
+
+    /** Mouse movement in the units of {@code Entity.turn}. Returns true when it moved the camera and must not turn the player. */
+    public static boolean turnCamera(double yaw, double pitch) {
+        if (!PERSPECTIVE.look.active()) return false;
+        PERSPECTIVE.look.turn((float) yaw * 0.15f, (float) pitch * 0.15f);
+        return true;
+    }
+
+    private static void applyPerspective(Minecraft mc, MapleConfig c) {
+        boolean allowed = on(PERSPECTIVE) && mc.player != null && mc.screen == null && mc.getCameraEntity() == mc.player;
+        float yaw = allowed ? mc.player.getYRot() : 0f, pitch = allowed ? mc.player.getXRot() : 0f;
+        if (!PERSPECTIVE.look.update(allowed, perspectiveKey != null && perspectiveKey.isDown(), PERSPECTIVE.tap(c), yaw, pitch)) return;
+        if (PERSPECTIVE.look.active()) {
+            cameraBefore = mc.options.getCameraType();
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+        } else {
+            mc.options.setCameraType(cameraBefore);
+        }
     }
 
     /** Called when the fire overlay starts drawing; returns how far to move it down, or 0 when the module is off. */
@@ -203,6 +231,7 @@ public final class PvpHooks {
             if (wantRaw) { prevRaw = mc.options.rawMouseInput().get(); mc.options.rawMouseInput().set(true); } else mc.options.rawMouseInput().set(prevRaw);
             rawApplied = wantRaw;
         }
+        applyPerspective(mc, c);
         applyHitColor(mc);
         HookHealth.tick(mc);
         boolean wantBoxes = on(HITBOXES);

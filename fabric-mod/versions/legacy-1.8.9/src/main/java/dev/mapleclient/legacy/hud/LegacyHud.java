@@ -44,10 +44,11 @@ public final class LegacyHud {
 
     /** Adds Maple's keys to the game's own list, so they appear in Controls and are saved in options.txt. */
     public static void addKeys(GameOptions options) {
-        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 2 + TOGGLES.size());
+        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 3 + TOGGLES.size());
         int at = options.allKeys.length;
         keys[at++] = EDIT;
         keys[at++] = LegacyMods.ZOOM_KEY;
+        keys[at++] = LegacyMods.PERSPECTIVE_KEY;
         for (KeyBinding key : TOGGLES.values()) keys[at++] = key;
         options.allKeys = keys;
         // The constructor has read options.txt already, without these keys.

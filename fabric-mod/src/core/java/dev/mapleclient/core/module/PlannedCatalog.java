@@ -35,8 +35,6 @@ public final class PlannedCatalog {
         new Entry("classic_pvp", "Classic PvP", "1.8-style combat feel: blocking pose and swing animations.", ModCategory.COMBAT, Icons.SWORD, ""),
         new Entry("damage_indicator", "Damage Indicator", "Shows how much damage each hit deals.", ModCategory.COMBAT, Icons.HEART, ""),
 
-        new Entry("perspective", "Perspective", "Hold a key to look around your character without turning.", ModCategory.MOVEMENT, Icons.ORBIT, ""),
-
         new Entry("item_physics", "Item Physics", "Dropped items lie flat on the ground.", ModCategory.RENDER, Icons.FALL, ""),
         new Entry("skin_layers", "3D Skin Layers", "Skin overlay layers rendered with depth.", ModCategory.RENDER, Icons.LAYERS, ""),
         new Entry("particles", "Particles", "Control how many particles are shown.", ModCategory.RENDER, Icons.SPARKLES, ""),

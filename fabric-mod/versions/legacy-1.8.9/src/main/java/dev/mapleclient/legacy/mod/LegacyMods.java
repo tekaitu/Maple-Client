@@ -14,6 +14,7 @@ import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
@@ -40,6 +41,7 @@ import org.lwjgl.opengl.GL11;
 /** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
 public final class LegacyMods {
     public static final KeyBinding ZOOM_KEY = new KeyBinding("key.maple.zoom", Keyboard.KEY_C, "key.category.maple_core.general");
+    public static final KeyBinding PERSPECTIVE_KEY = new KeyBinding("key.maple.perspective", Keyboard.KEY_LMENU, "key.category.maple_core.general");
     private static final ZoomMod ZOOM = new ZoomMod();
     private static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
     private static final CrosshairMod CROSSHAIR = new CrosshairMod();
@@ -47,6 +49,7 @@ public final class LegacyMods {
     private static final HitColorMod HIT_COLOR = new HitColorMod();
     private static final HitboxesMod HITBOXES = new HitboxesMod();
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
     private static final Anim.Clock CLOCK = new Anim.Clock();
@@ -54,11 +57,49 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE}) ModRegistry.register(mod);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
     private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- perspective -----------------------------------------------------------------------------------------------------------
+
+    private static int perspectiveBefore;
+    private static Entity turned;
+    private static float yaw, prevYaw, pitch, prevPitch;
+
+    /** Mouse movement in the units of the game's own turning. Returns true when it moved the camera and must not turn the player. */
+    public static boolean turnCamera(float yawBy, float pitchBy) {
+        if (!PERSPECTIVE.look.active()) return false;
+        PERSPECTIVE.look.turn(yawBy * 0.15f, -pitchBy * 0.15f);
+        return true;
+    }
+
+    /**
+     * This version has no camera of its own: it reads the player's angles wherever it needs the view. So the player faces the camera's
+     * way for just those calls, between this and {@link #endCamera}, and everything else, aiming included, sees the real angles.
+     */
+    public static void beginCamera() {
+        Entity player = MinecraftClient.getInstance().player;
+        if (!PERSPECTIVE.look.active() || turned != null || player == null) return;
+        turned = player;
+        yaw = player.yaw;
+        prevYaw = player.prevYaw;
+        pitch = player.pitch;
+        prevPitch = player.prevPitch;
+        player.yaw = player.prevYaw = PERSPECTIVE.look.yaw();
+        player.pitch = player.prevPitch = PERSPECTIVE.look.pitch();
+    }
+
+    public static void endCamera() {
+        if (turned == null) return;
+        turned.yaw = yaw;
+        turned.prevYaw = prevYaw;
+        turned.pitch = pitch;
+        turned.prevPitch = prevPitch;
+        turned = null;
+    }
 
     // ---- toggle sprint and sneak ---------------------------------------------------------------------------------------------
 
@@ -68,6 +109,15 @@ public final class LegacyMods {
         boolean enabled = on(TOGGLE);
         SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
         SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));
+        boolean allowed = on(PERSPECTIVE) && game.currentScreen == null && game.getCameraEntity() == game.player;
+        if (PERSPECTIVE.look.update(allowed, PERSPECTIVE_KEY.isPressed(), PERSPECTIVE.tap(config), game.player.yaw, game.player.pitch)) {
+            if (PERSPECTIVE.look.active()) {
+                perspectiveBefore = game.options.perspective;
+                game.options.perspective = 1;
+            } else {
+                game.options.perspective = perspectiveBefore;
+            }
+        }
     }
 
     private static int presses(KeyBinding key) {
