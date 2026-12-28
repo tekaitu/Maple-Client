@@ -29,7 +29,7 @@ public final class HitColorMod implements MapleMod {
     public String name() { return "Hit Color"; }
     public String description() { return "Choose the colour entities flash when you hit them, armour included."; }
     public ModCategory category() { return ModCategory.COMBAT; }
-    @Override public int icon() { return Icons.SWORD; }
+    @Override public int icon() { return Icons.HIT; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** The chosen colour, opaque. */

@@ -31,7 +31,7 @@ public final class NametagMod implements MapleMod {
         return leaf ? "Shows the Maple leaf beside Maple players' names and your own nametag in third person." : "Shows your own nametag in third person.";
     }
     @Override public ModCategory category() { return ModCategory.PLAYER; }
-    @Override public int icon() { return Icons.SINGLEPLAYER; }
+    @Override public int icon() { return Icons.TAG; }
     @Override public boolean defaultEnabled() { return true; }
     @Override public boolean isCoreProtected() { return true; }
     @Override public List<Setting> settings() { return SETTINGS; }

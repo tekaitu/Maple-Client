@@ -100,7 +100,7 @@ tasks.register('verifyLegacyArtifact') {
             if (!names.contains('dev/mapleclient/core/theme/MapleDashboardDesign.class')) {
                 throw new GradleException('Legacy artifact does not contain the shared MapleDashboardDesign Core class')
             }
-            ['textures/gui/glyphs.png', 'font/inter-regular.ttf', 'font/inter-semibold.ttf'].each { asset ->
+            ['textures/gui/icons.png', 'font/inter-regular.ttf', 'font/inter-semibold.ttf'].each { asset ->
                 if (!names.contains('assets/maple_core/' + asset)) {
                     throw new GradleException("Legacy artifact does not contain the shared asset ${asset}")
                 }

@@ -7,6 +7,8 @@ carries it is the warmer `#ff7a45` ember.
 The owner's client icon is the single source of the mark and every shipped asset
 is cut from it, so the leaf never drifts between sizes:
 
+- In game, the leaf comes from the owner's `maple-leaf-editable.svg` (see
+  `fabric-mod/tools/README.md`).
 - `src/assets/brand/maple-mark.png` is the transparent, tightly cropped mark.
   `src/components/Logo.tsx` renders it through `LogoMark`, `Wordmark` and
   `CloudMark` for the running launcher.

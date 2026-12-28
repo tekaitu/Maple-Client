@@ -134,7 +134,7 @@ public final class MapleUiNative {
 
     /** Maple-UI asks for the leaf by this number. */
     private static Session withLeaf(Session session) {
-        session.registerTexture(1, MapleAssetTextures.mark(), 256, 256);
+        session.registerTexture(1, MapleAssetTextures.mark(), 512, 512);
         return session;
     }
 

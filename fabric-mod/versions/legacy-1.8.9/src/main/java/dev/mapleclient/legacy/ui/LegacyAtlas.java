@@ -1,6 +1,7 @@
 package dev.mapleclient.legacy.ui;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import dev.mapleclient.core.render.ShelfPacker;
 import net.minecraft.client.texture.TextureUtil;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -39,7 +40,7 @@ final class LegacyAtlas {
     private static final Object WHITE = new Object();
     private final Map<Object, Region> regions = new HashMap<Object, Region>();
     private int texture = -1;
-    private int shelfX, shelfY, shelfHeight;
+    private final ShelfPacker packer = new ShelfPacker(SIZE);
 
     /** Texture id to sample; creates the texture on first use. */
     int texture() {
@@ -60,17 +61,9 @@ final class LegacyAtlas {
 
     /** Stores an image, or returns null when the atlas is full and the caller has to draw what it has and {@link #clear()}. */
     Region put(Object key, Image image) {
-        if (image.width > SIZE || image.height > SIZE) throw new IllegalArgumentException("Image larger than the Maple UI atlas");
-        if (shelfX + image.width > SIZE) {
-            shelfX = 0;
-            shelfY += shelfHeight;
-            shelfHeight = 0;
-        }
-        if (shelfY + image.height > SIZE) return null;
-        Region region = new Region(shelfX, shelfY, image.width, image.height, image.offsetX, image.offsetY);
+        if (!packer.place(image.width, image.height)) return null;
+        Region region = new Region(packer.x(), packer.y(), image.width, image.height, image.offsetX, image.offsetY);
         if (image.width > 0 && image.height > 0) upload(region, image.argb);
-        shelfX += image.width;
-        shelfHeight = Math.max(shelfHeight, image.height);
         regions.put(key, region);
         return region;
     }
@@ -78,7 +71,7 @@ final class LegacyAtlas {
     /** Forgets every image. Quads already queued against the old contents must have been drawn first. */
     void clear() {
         regions.clear();
-        shelfX = shelfY = shelfHeight = 0;
+        packer.clear();
         put(WHITE, new Image(1, 1, 0, 0, new int[] {0xFFFFFFFF}));
     }
 

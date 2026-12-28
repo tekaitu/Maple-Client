@@ -138,7 +138,7 @@ public final class MapleTitleScreen extends TitleScreen {
         add(socialIconBtn);
         add(MenuButton.square(i[offset + 1].x(), i[offset + 1].y(), i[offset + 1].w(), Icons.DROPLET, "Appearance & Themes",
             x -> minecraft.setScreen(MapleMenus.appearance(this))));
-        add(MenuButton.square(i[offset + 2].x(), i[offset + 2].y(), i[offset + 2].w(), Icons.GLOBE, "Maple Home",
+        add(MenuButton.square(i[offset + 2].x(), i[offset + 2].y(), i[offset + 2].w(), Icons.HOME, "Maple Home",
             x -> minecraft.setScreen(new MapleDashboardScreen(this))));
         if (layout.settings == null) {
             add(MenuButton.square(i[4].x(), i[4].y(), i[4].w(), Icons.SETTINGS, "Minecraft Options",
@@ -169,12 +169,13 @@ public final class MapleTitleScreen extends TitleScreen {
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         renderPanorama(g, delta);
         if (layout == null) return;
+        MapleTheme t = theme();
         var start = layout.leftPanel == null ? layout.profile : layout.bell;
         int x = start.x() - 3, y = start.y() - 3;
         int last = layout.settings == null ? 4 : 2;
         int w = layout.icons[last].right() - x + 3, h = layout.bell.h() + 6;
-        Gfx.fillRound(g, x, y, w, h, 9, 0xB51D1B18);
-        Gfx.strokeRound(g, x, y, w, h, 9, 0.5f, 0x99776551);
+        Gfx.fillRound(g, x, y, w, h, 9, t.light ? t.cardSurface : 0xB51D1B18);
+        Gfx.strokeRound(g, x, y, w, h, 9, 0.5f, t.light ? t.border : 0x99776551);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
@@ -259,7 +260,7 @@ public final class MapleTitleScreen extends TitleScreen {
         MaplePanel.divider(g, r.x() + 8, div2Y, r.w() - 16, t);
 
         String[] actionLabels = { "View Profile", "Friends & Chat", "Conversations", "Settings & Appearance" };
-        int[] actionIcons = { Icons.GLOBE, Icons.CHAT, Icons.CHAT, Icons.DROPLET };
+        int[] actionIcons = { Icons.SINGLEPLAYER, Icons.CHAT, Icons.CHAT, Icons.DROPLET };
         int ay = div2Y + 5;
         for (int i = 0; i < actionLabels.length; i++) {
             if (ay + 16 > r.bottom() - 4) {
@@ -298,8 +299,8 @@ public final class MapleTitleScreen extends TitleScreen {
 
     private void drawSceneHeader(GuiGraphics g, MapleTheme t) {
         var m = layout.logoMark;
-        var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/title-maple-logo.png");
-        Gfx.region(g, id, m.x(), m.y(), m.w(), m.h(), 0, 0, 500, 500, 500, 500, 0xFFFFFFFF);
+        float leaf = m.w() * 0.55f;
+        dev.mapleclient.client.render.SharpImages.logo(g, m.x() + (m.w() - leaf) / 2, m.y() + (m.h() - leaf) / 2, leaf, 0xFFFFFFFF);
         if (layout.leftPanel != null) {
             g.pose().pushMatrix();
             g.pose().translate(width / 2f, layout.titleY);

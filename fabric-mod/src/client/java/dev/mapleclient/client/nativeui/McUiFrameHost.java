@@ -1,6 +1,7 @@
 package dev.mapleclient.client.nativeui;
 
 import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.SharpImages;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.core.render.Canvas;
@@ -42,6 +43,12 @@ record McUiFrameHost(GuiGraphics graphics, Font font, MapleUiBlurRenderer blur,
     @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) {
         MapleUiNative.TextureSpec texture = textures.get(handle);
         if (texture == null) return;
+        if (texture.id().equals(SharpImages.LOGO)) {
+            // The logo keeps its own colors; only the opacity of the tint counts.
+            float size = Math.min(width, height);
+            SharpImages.logo(graphics, x + (width - size) / 2, y + (height - size) / 2, size, tintArgb | 0xFFFFFF);
+            return;
+        }
         graphics.blit(RenderPipelines.GUI_TEXTURED, texture.id(), Math.round(x), Math.round(y), 0.0f, 0.0f,
             Math.round(width), Math.round(height), texture.width(), texture.height(), texture.width(), texture.height(), tintArgb);
     }

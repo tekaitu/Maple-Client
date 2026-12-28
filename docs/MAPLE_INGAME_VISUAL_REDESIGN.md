@@ -72,7 +72,7 @@ Shared rendering and input primitives powering the in-game interface:
 ## Asset Pipeline & Launcher Provisioning
 
 1. **Dual-Copy Synchronized Assets**:
-   - `tools/AssetPackGenerator.java` generates deterministic PNG assets and updates `glyphs.png` (`BELL = 62`, `SEND = 63` in `Icons.java`).
+   - `tools/AssetPackGenerator.java` generates deterministic PNG assets. The icon sheet is separate and comes from `tools/IconSheet.java`.
    - All 13 manifest-tracked asset binaries and SHA-256 `manifest.json` / `asset-manifest.json` match byte-for-byte between `/assets/maple-client/v1/` and `/fabric-mod/src/main/resources/assets/maple_core/external/`.
    - `MapleAssetTextures.java` loads and renders `serverIcon`, `drawFeaturedCard`, `drawEmptyServers`, `drawEmptySocial`, rank leaves, and Maple marks.
 2. **Launcher Embedded Bundle & Sync (`src-tauri`)**:

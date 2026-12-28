@@ -60,7 +60,7 @@ public final class DamageIndicatorMod implements MapleMod {
     public String name() { return "Damage Indicator"; }
     public String description() { return "Shows how much damage each of your melee hits deals."; }
     public ModCategory category() { return ModCategory.COMBAT; }
-    @Override public int icon() { return Icons.HEART; }
+    @Override public int icon() { return Icons.HEART_BROKEN; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** The player is hitting this entity; it has not lost health yet. */

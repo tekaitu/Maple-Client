@@ -1,6 +1,7 @@
 package dev.mapleclient.core.ui;
 
 import dev.mapleclient.core.render.Canvas;
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.text.TextStyle;
 import org.junit.jupiter.api.Test;
 
@@ -86,6 +87,14 @@ class UiFrameTest {
         assertEquals(1, frame.size());
     }
 
+    @Test void everyIconOfTheSheetCanBeDrawn() {
+        UiFrame frame = new UiFrame();
+        frame.update(frame(2, icon(Icons.COUNT - 1, 12f), icon(Icons.COUNT, 12f)));
+        RecordingHost host = new RecordingHost();
+        frame.draw(host);
+        assertEquals(Arrays.asList("icon " + (Icons.COUNT - 1) + " @0,0 12 #ffffffff"), host.calls);
+    }
+
     @Test void clipsOnFractionalEdgesKeepEveryPixelInside() {
         UiFrame frame = new UiFrame();
         frame.update(frame(4, clip(10.5f, 4.25f, 167.5f, 20f), new byte[] {4}, clip(10.001f, 4f, 20f, 0f), new byte[] {4}));
@@ -130,8 +139,10 @@ class UiFrameTest {
         return ByteBuffer.allocate(17).order(ByteOrder.LITTLE_ENDIAN).put((byte) 3).putFloat(x).putFloat(y).putFloat(w).putFloat(h).array();
     }
 
-    private static byte[] icon(float size) {
-        return ByteBuffer.allocate(25).order(ByteOrder.LITTLE_ENDIAN).put((byte) 6).putInt(3).putFloat(0).putFloat(0)
+    private static byte[] icon(float size) { return icon(3, size); }
+
+    private static byte[] icon(int icon, float size) {
+        return ByteBuffer.allocate(25).order(ByteOrder.LITTLE_ENDIAN).put((byte) 6).putInt(icon).putFloat(0).putFloat(0)
             .putFloat(size).putFloat(size).putInt(-1).array();
     }
 

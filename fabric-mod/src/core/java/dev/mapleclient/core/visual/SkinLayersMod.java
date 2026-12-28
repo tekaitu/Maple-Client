@@ -22,7 +22,7 @@ public final class SkinLayersMod implements MapleMod {
     public String name() { return "3D Skin Layers"; }
     public String description() { return "Hair, jackets and sleeves of player skins stand out from the body."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.LAYERS; }
+    @Override public int icon() { return Icons.SKIN; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** How far the layer stands out, in pixels of the skin. */

@@ -67,7 +67,7 @@ public final class InfoWidgets {
         private final Slow text = new Slow(500) {
             @Override String compute(ModContext m) { return duration((System.nanoTime() - startedAt) / 1_000_000_000L); }
         };
-        Playtime() { super("playtime", "Playtime", "Shows how long you have been playing since the game started.", Icons.GAUGE, "Playtime", "", "42:10", FormatTemplate.MAPLE, 68); }
+        Playtime() { super("playtime", "Playtime", "Shows how long you have been playing since the game started.", Icons.HOURGLASS, "Playtime", "", "42:10", FormatTemplate.MAPLE, 68); }
         @Override protected String value(ModContext m, long now) { return text.get(m, now); }
     }
 
@@ -75,7 +75,7 @@ public final class InfoWidgets {
 
     static final class Combo extends TextHudMod {
         Combo() {
-            super("combo", "Combo Counter", "Counts the hits you land in a row without being hit.", Icons.SWORD, "Combo", "", "3", FormatTemplate.MAPLE, 88,
+            super("combo", "Combo Counter", "Counts the hits you land in a row without being hit.", Icons.BOLT, "Combo", "", "3", FormatTemplate.MAPLE, 88,
                 Setting.slider("reset", "Reset after", "Seconds without a hit before the count starts again.", 3, 1, 10, 1, "s").group("Behaviour"),
                 idle("Show nothing while the count is 0."));
         }
@@ -87,7 +87,7 @@ public final class InfoWidgets {
 
     static final class Reach extends TextHudMod {
         Reach() {
-            super("reach", "Reach Display", "Shows how far away your last hit was. It does not change your reach.", Icons.CROSSHAIR, "Reach", "blocks", "2.85", FormatTemplate.SUFFIX, 108,
+            super("reach", "Reach Display", "Shows how far away your last hit was. It does not change your reach.", Icons.RULER, "Reach", "blocks", "2.85", FormatTemplate.SUFFIX, 108,
                 Setting.slider("keep", "Show for", "Seconds the distance stays after a hit.", 3, 1, 10, 1, "s").group("Behaviour"),
                 idle("Show nothing when you have not hit anything recently."));
         }
@@ -107,12 +107,12 @@ public final class InfoWidgets {
                 return String.format(Locale.ROOT, "%.1f", m.playerSpeed());
             }
         };
-        Speed() { super("speed", "Speed", "Shows how fast you are moving, in blocks per second.", Icons.MOVE, "Speed", "b/s", "5.6", FormatTemplate.SUFFIX, 128); }
+        Speed() { super("speed", "Speed", "Shows how fast you are moving, in blocks per second.", Icons.BOOT, "Speed", "b/s", "5.6", FormatTemplate.SUFFIX, 128); }
         @Override protected String value(ModContext m, long now) { return text.get(m, now); }
     }
 
     static final class Day extends TextHudMod {
-        Day() { super("day", "Day Counter", "Shows which in-game day it is.", Icons.SUN, "Day", "", "12", FormatTemplate.MAPLE, 148); }
+        Day() { super("day", "Day Counter", "Shows which in-game day it is.", Icons.CALENDAR, "Day", "", "12", FormatTemplate.MAPLE, 148); }
         @Override protected String value(ModContext m, long now) { long t = m.worldTime(); return t < 0 ? null : Long.toString(t / 24000L); }
     }
 
@@ -123,7 +123,7 @@ public final class InfoWidgets {
 
     static final class Memory extends TextHudMod {
         Memory() {
-            super("memory", "Memory Usage", "Shows how much of its memory the game is using.", Icons.BOX, "Memory", "", "42%", FormatTemplate.MAPLE, 188,
+            super("memory", "Memory Usage", "Shows how much of its memory the game is using.", Icons.CHIP, "Memory", "", "42%", FormatTemplate.MAPLE, 188,
                 Setting.choice("show", "Show", "A percentage, or used and available memory.", "Percentage", "Percentage", "Megabytes").group("Text"));
         }
         private final Slow text = new Slow(500) {
@@ -141,7 +141,7 @@ public final class InfoWidgets {
 
     static final class Saturation extends TextHudMod {
         Saturation() {
-            super("saturation", "Saturation", "Shows the hidden food reserve that is used up before your hunger bar.", Icons.HEART, "Saturation", "", "12.8", FormatTemplate.MAPLE, 228,
+            super("saturation", "Saturation", "Shows the hidden food reserve that is used up before your hunger bar.", Icons.FOOD, "Saturation", "", "12.8", FormatTemplate.MAPLE, 228,
                 Setting.toggle("hunger", "Hunger too", "Show the hunger bar as a number in front, such as 18 / 5.2.", false).group("Text"));
         }
         static String format(int hunger, float saturation, boolean both) {
@@ -156,7 +156,7 @@ public final class InfoWidgets {
     }
 
     static final class Pack extends TextHudMod {
-        Pack() { super("pack", "Pack Display", "Shows the name of your resource pack.", Icons.LAYERS, "Pack", "", "My Pack", FormatTemplate.PLAIN, 208); }
+        Pack() { super("pack", "Pack Display", "Shows the name of your resource pack.", Icons.PACK, "Pack", "", "My Pack", FormatTemplate.PLAIN, 208); }
         private final Slow text = new Slow(1000) {
             @Override String compute(ModContext m) { List<String> packs = m.resourcePacks(); return packs.isEmpty() ? "Default" : clean(packs.get(0)); }
         };

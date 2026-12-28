@@ -24,7 +24,7 @@ public final class ChunkBordersMod implements MapleMod {
     public String name() { return "Chunk Borders"; }
     public String description() { return "Lines around the chunk you are in. Newer versions of the game have this on F3 + G."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.GRID; }
+    @Override public int icon() { return Icons.CHUNKS; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** Takes the two ends of one line, in blocks from the corner of the chunk. */

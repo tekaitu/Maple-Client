@@ -22,7 +22,7 @@ public final class FieldOfViewMod implements MapleMod {
     public String name() { return "Field of View"; }
     public String description() { return "Keeps the view steady when you sprint, draw a bow or dive."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.EYE; }
+    @Override public int icon() { return Icons.VIEW; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /**

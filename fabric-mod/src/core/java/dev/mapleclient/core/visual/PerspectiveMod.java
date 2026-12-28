@@ -21,7 +21,7 @@ public final class PerspectiveMod implements MapleMod {
     public String name() { return "Perspective"; }
     public String description() { return "Hold the key (Left Alt, see Controls) to look around your character."; }
     public ModCategory category() { return ModCategory.MOVEMENT; }
-    @Override public int icon() { return Icons.ORBIT; }
+    @Override public int icon() { return Icons.PERSPECTIVE; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     public boolean tap(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "tap"); }

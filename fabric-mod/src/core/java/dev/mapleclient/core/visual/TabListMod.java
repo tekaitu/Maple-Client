@@ -25,7 +25,7 @@ public final class TabListMod implements MapleMod {
     public String name() { return "Tab List"; }
     public String description() { return "Shows everyone's ping as a number in the player list, and can hide the text above and below it."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.LIST; }
+    @Override public int icon() { return Icons.PLAYERS; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     private String ping(MapleConfig c) { return ModSettings.get(c, id(), SETTINGS, "ping"); }

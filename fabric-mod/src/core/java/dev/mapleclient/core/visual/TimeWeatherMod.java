@@ -24,7 +24,7 @@ public final class TimeWeatherMod implements MapleMod {
     public String name() { return "Time & Weather Changer"; }
     public String description() { return "Client-side time of day and weather. The server is not changed."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.CLOUD; }
+    @Override public int icon() { return Icons.WEATHER; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** World time in ticks as it should look. The day itself stays, so the moon keeps its phase. */

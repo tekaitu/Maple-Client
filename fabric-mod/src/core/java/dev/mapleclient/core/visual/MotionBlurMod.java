@@ -25,7 +25,7 @@ public final class MotionBlurMod implements MapleMod {
     public String name() { return "Motion Blur"; }
     public String description() { return "Leaves a soft trail behind movement. The HUD and menus stay sharp."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.BLUR; }
+    @Override public int icon() { return Icons.MOTION; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** Call once for each picture. How much of the last one stays in this one, from 0 to below 1. */

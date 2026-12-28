@@ -32,7 +32,6 @@ import java.util.function.Supplier;
 /**
  * The strip along the top of the Esc menu and the Maple menu: Menu, Multiplayer, Mods and Options, with the local player on the right.
  * Every tab opens a real screen. Tabs are ordinary buttons, so clicks, keyboard focus and rendering use the game's own widget handling.
- * Its pixel icons are in {@code textures/gui/nav_icons.png} (six 16x16 cells, drawn by {@code tools/make_nav_icons.py}).
  */
 public final class TopNavBar {
     private TopNavBar() { }

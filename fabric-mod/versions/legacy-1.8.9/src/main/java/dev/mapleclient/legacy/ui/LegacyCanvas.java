@@ -4,6 +4,9 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.render.CornerMask;
+import dev.mapleclient.core.render.IconSheet;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.core.text.TextStyle;
 import dev.mapleclient.core.theme.Appearance;
@@ -37,8 +40,7 @@ import java.util.Deque;
  * colours and textures. Render thread only.
  */
 public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, MapleUiNative.HostTextMeasurer {
-    private static final int ICON_COLUMNS = 8;
-    private static final String ICON_SHEET = "/assets/maple_core/textures/gui/glyphs.png";
+    private static final String ICON_SHEET = "/assets/maple_core/" + IconSheet.PATH;
 
     private static final String MARK = "/assets/maple_core/textures/gui/maple-mark.png";
     /** The handle Maple-UI uses for the Maple mark. */
@@ -73,7 +75,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     private LegacyFont inter;
     private boolean interUnavailable;
     private boolean vanillaText;
-    private BufferedImage icons;
+    private IconSheet icons;
     private int scale = 1;
     private boolean pixelSpace;
     private boolean batching;
@@ -261,47 +263,28 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), argb);
     }
 
-    /** Area-averages one cell of the icon sheet to its exact on-screen size, which keeps thin strokes even. */
+    /** The icon at its exact on-screen size, which keeps thin strokes even. */
     private LegacyAtlas.Image iconImage(int index, int pixels) {
-        if (icons == null) icons = read(ICON_SHEET, ICON_COLUMNS);
-        int cell = icons.getWidth() / ICON_COLUMNS;
-        return shrink(icons.getRGB(index % ICON_COLUMNS * cell, index / ICON_COLUMNS * cell, cell, cell, null, 0, cell), cell, pixels);
+        if (icons == null) {
+            BufferedImage sheet = read(ICON_SHEET, Icons.COLUMNS, Icons.ROWS);
+            icons = new IconSheet(pixels(sheet), sheet.getWidth(), sheet.getHeight());
+        }
+        return new LegacyAtlas.Image(pixels, pixels, 0, 0, icons.image(index, pixels));
+    }
+
+    private static int[] pixels(BufferedImage image) {
+        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
     }
 
     /** Read from the jar: without Fabric API, 1.8.9 does not expose mod assets through the resource manager. */
-    private static BufferedImage read(String asset, int emptySize) {
+    private static BufferedImage read(String asset, int emptyWidth, int emptyHeight) {
         try (InputStream in = LegacyCanvas.class.getResourceAsStream(asset)) {
             BufferedImage image = in == null ? null : ImageIO.read(in);
             if (image != null) return image;
         } catch (IOException unreadable) {
             System.err.println("[Maple UI] Could not read " + asset + ": " + unreadable);
         }
-        return new BufferedImage(emptySize, emptySize, BufferedImage.TYPE_INT_ARGB);
-    }
-
-    /** Resizes a square image by averaging the area each new pixel covers. */
-    private static LegacyAtlas.Image shrink(int[] source, int size, int pixels) {
-        int[] out = new int[pixels * pixels];
-        double step = size / (double) pixels;
-        for (int y = 0; y < pixels; y++) {
-            for (int x = 0; x < pixels; x++) {
-                double alpha = 0, red = 0, green = 0, blue = 0;
-                for (int sy = (int) (y * step); sy < Math.min(size, (y + 1) * step); sy++) {
-                    double wy = Math.min(sy + 1, (y + 1) * step) - Math.max(sy, y * step);
-                    for (int sx = (int) (x * step); sx < Math.min(size, (x + 1) * step); sx++) {
-                        int argb = source[sy * size + sx];
-                        double weight = (argb >>> 24) * wy * (Math.min(sx + 1, (x + 1) * step) - Math.max(sx, x * step));
-                        alpha += weight;
-                        red += (argb >> 16 & 0xFF) * weight;
-                        green += (argb >> 8 & 0xFF) * weight;
-                        blue += (argb & 0xFF) * weight;
-                    }
-                }
-                if (alpha > 0) out[y * pixels + x] = (int) Math.min(255, Math.round(alpha / (step * step))) << 24
-                    | (int) Math.round(red / alpha) << 16 | (int) Math.round(green / alpha) << 8 | (int) Math.round(blue / alpha);
-            }
-        }
-        return new LegacyAtlas.Image(pixels, pixels, 0, 0, out);
+        return new BufferedImage(emptyWidth, emptyHeight, BufferedImage.TYPE_INT_ARGB);
     }
 
     /** The potion icons of 1.8.9 are 18 pixel cells of the inventory texture; {@code sprite} is the cell number. */
@@ -498,17 +481,18 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     /** 1.8.9 has no region blur; surfaces keep their tint and border. */
     @Override public void backdropBlur(float x, float y, float width, float height, float radius) { }
 
-    /** Only the Maple mark, always square. */
+    /** Only the Maple logo: always square and in its own colors, so only the opacity of the tint counts. */
     @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) {
         if (handle != MARK_HANDLE) return;
-        int pixels = Math.min(256, Math.max(1, (int) Math.round(Math.min(width, height) * zoom * scale)));
+        int pixels = Math.min(512, Math.max(1, (int) Math.round(Math.min(width, height) * zoom * scale)));
         String key = "mark/" + pixels;
         LegacyAtlas.Region region = atlas.get(key);
         if (region == null) {
-            if (mark == null) mark = read(MARK, 1);
-            region = store(key, shrink(mark.getRGB(0, 0, mark.getWidth(), mark.getWidth(), null, 0, mark.getWidth()), mark.getWidth(), pixels));
+            if (mark == null) mark = read(MARK, 1, 1);
+            region = store(key, new LegacyAtlas.Image(pixels, pixels, 0, 0,
+                ImageScaler.resize(pixels(mark), mark.getWidth(), mark.getHeight(), pixels, pixels)));
         }
-        image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), tintArgb);
+        image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), tintArgb | 0xFFFFFF);
     }
 
     @Override public void hostWidget(int id, float x, float y, float width, float height, int flags) {

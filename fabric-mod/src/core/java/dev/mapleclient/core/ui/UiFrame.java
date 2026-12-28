@@ -1,5 +1,6 @@
 package dev.mapleclient.core.ui;
 
+import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.Shapes;
 
 import java.nio.BufferUnderflowException;
@@ -24,8 +25,6 @@ import java.util.List;
 public final class UiFrame {
     /** Upper bound on commands per frame; larger counts mean a corrupt stream. */
     public static final int MAX_COMMANDS = 4096;
-    /** Glyphs in the Maple icon atlas. */
-    private static final int GLYPHS = 64;
     /** Float noise below this does not push a clip to the next GUI unit. */
     private static final float SNAP = 0.01f;
     private static final float BORDER_WIDTH = 0.5f;
@@ -182,7 +181,7 @@ public final class UiFrame {
         final int glyph = in.getInt();
         float x = in.getFloat(), y = in.getFloat(), w = in.getFloat(), h = in.getFloat();
         final int color = in.getInt();
-        if (glyph < 0 || glyph >= GLYPHS || !drawable(x, y, w, h)) return null;
+        if (glyph < 0 || glyph >= Icons.COUNT || !drawable(x, y, w, h)) return null;
         final int left = Math.round(x), top = Math.round(y), size = Math.max(1, Math.round(Math.min(w, h)));
         return new Command() {
             @Override public void draw(UiFrameHost host) { host.canvas().icon(glyph, left, top, size, color); }

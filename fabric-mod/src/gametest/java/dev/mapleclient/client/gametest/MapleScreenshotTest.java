@@ -117,7 +117,6 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                         window.getScreenWidth(), window.getScreenHeight(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
                     int density = MapleAssetTextures.iconDensity();
                     check("Maple icon atlas covers the framebuffer density", density >= ratio || density == 4);
-                    check("Maple glyph atlas uses the same available density", MapleAssetTextures.glyphDensity() == density);
                 });
                 context.takeScreenshot("maple-dashboard-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
             }
@@ -1202,6 +1201,14 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(8);
             context.takeScreenshot("mods-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
         }
+        context.getInput().setCursorPos(800, 500);
+        for (int page = 1; page <= 8; page++) {
+            context.getInput().scroll(-5);
+            context.waitTicks(6);
+            context.takeScreenshot("mods-icons-" + page);
+        }
+        context.setScreen(() -> MapleMenus.mods(null));
+        context.waitTicks(8);
         var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
         var fps = dev.mapleclient.core.module.ModRegistry.find("fps").orElseThrow();
         boolean on = fps.enabled(config);

@@ -44,7 +44,7 @@ public final class BossBarMod extends HudMod {
     @Override public String name() { return "Boss Bar"; }
     @Override public String description() { return "Move, resize and recolour boss bars, or hide them."; }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.HEART; }
+    @Override public int icon() { return Icons.CROWN; }
     @Override protected List<Setting> featureSettings() { return FEATURES; }
     @Override protected List<Setting> appearance() { return LOOK; }
     @Override public boolean defaultEnabled() { return false; }

@@ -29,7 +29,7 @@ public final class BlockInfoMod extends HudMod {
     @Override public String name() { return "Block Information"; }
     @Override public String description() { return "Names the block you are looking at."; }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.CUBE; }
+    @Override public int icon() { return Icons.BLOCK; }
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
     @Override public boolean defaultEnabled() { return false; }

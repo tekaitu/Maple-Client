@@ -48,7 +48,7 @@ public final class MapleChrome {
         PROFILES("Profiles", Icons.LAYERS),
         WARDROBE("Wardrobe", Icons.COSMETICS),
         SOCIAL("Friends", Icons.CHAT),
-        HOME("Home", Icons.BOX),
+        HOME("Home", Icons.HOME),
         MULTIPLAYER("Servers", Icons.SERVER);
 
         public final String title;
@@ -331,7 +331,7 @@ public final class MapleChrome {
         MaplePanel.divider(g, r.x() + 8, div2Y, r.w() - 16, t);
 
         String[] actionLabels = { "Maple Home", "Friends & Chat", "Themes & Appearance" };
-        int[] actionIcons = { Icons.BOX, Icons.CHAT, Icons.DROPLET };
+        int[] actionIcons = { Icons.HOME, Icons.CHAT, Icons.DROPLET };
         int ay = div2Y + 5;
         for (int i = 0; i < actionLabels.length; i++) {
             MenuLayout.Rect row = new MenuLayout.Rect(r.x() + 6, ay, r.w() - 12, 16);

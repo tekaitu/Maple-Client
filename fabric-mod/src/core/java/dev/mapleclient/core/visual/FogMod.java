@@ -22,7 +22,7 @@ public final class FogMod implements MapleMod {
     public String name() { return "Fog"; }
     public String description() { return "Clears the fog in the distance. Water, lava and blindness stay as they are."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.CLOUD; }
+    @Override public int icon() { return Icons.FOG; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** Farther than anything the game draws. */

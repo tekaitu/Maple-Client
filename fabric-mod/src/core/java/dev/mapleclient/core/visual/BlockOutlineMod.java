@@ -30,7 +30,7 @@ public final class BlockOutlineMod implements MapleMod {
     public String name() { return "Block Outline"; }
     public String description() { return "The lines around the block you look at: colour, width, filled sides, or none at all."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.CUBE; }
+    @Override public int icon() { return Icons.OUTLINE; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     public boolean shows(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "show"); }
