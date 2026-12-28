@@ -34,7 +34,10 @@ import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.ClassicPvpMod;
+import dev.mapleclient.core.visual.FlatItemsMod;
 import dev.mapleclient.core.visual.ItemPhysicsMod;
+import dev.mapleclient.core.visual.ShinyPotionsMod;
+import dev.mapleclient.core.visual.SnapLookMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.MotionBlurMod;
 import dev.mapleclient.core.visual.DamageIndicatorMod;
@@ -74,15 +77,20 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.PotionItem;
 import org.lwjgl.opengl.GL11;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Random;
 
 /** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
 public final class LegacyMods {
     public static final KeyBinding ZOOM_KEY = new KeyBinding("key.maple.zoom", Keyboard.KEY_C, "key.category.maple_core.general");
     public static final KeyBinding PERSPECTIVE_KEY = new KeyBinding("key.maple.perspective", Keyboard.KEY_LMENU, "key.category.maple_core.general");
+    public static final KeyBinding SNAPLOOK_KEY = new KeyBinding("key.maple.snaplook", Keyboard.KEY_V, "key.category.maple_core.general");
     private static final ZoomMod ZOOM = new ZoomMod();
     private static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
     private static final CrosshairMod CROSSHAIR = new CrosshairMod();
@@ -114,6 +122,9 @@ public final class LegacyMods {
     private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(true);
     private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
+    private static final SnapLookMod SNAPLOOK = new SnapLookMod();
+    private static final FlatItemsMod FLAT_ITEMS = new FlatItemsMod();
+    private static final ShinyPotionsMod SHINY_POTIONS = new ShinyPotionsMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     private static final NametagMod NAMETAG = new NametagMod(false);
     private static final RawInputMod RAW_INPUT = new RawInputMod();
@@ -123,7 +134,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -160,6 +171,35 @@ public final class LegacyMods {
         GlStateManager.rotate((float) Math.toDegrees(item.hoverHeight), 0, 1, 0);
         GlStateManager.rotate(angle, 1, 0, 0);
         if (flat) GlStateManager.translate(0, 0, -layers / 2);
+        GlStateManager.color(1, 1, 1, 1);
+    }
+
+    /** Whether this item is a flat picture that turns to the player; that goes before Item Physics. */
+    public static boolean facesPlayer(BakedModel model) { return !model.hasDepth() && on(FLAT_ITEMS); }
+
+    // ---- potions ---------------------------------------------------------------------------------------------------------------
+
+    private static boolean hasEffect(ItemStack stack) {
+        if (stack == null || !(stack.getItem() instanceof PotionItem)) return false;
+        List<StatusEffectInstance> effects = ((PotionItem) stack.getItem()).getCustomPotionEffects(stack);
+        return effects != null && !effects.isEmpty();
+    }
+
+    /** This version's potions shine by themselves, so the option can only take it away. */
+    public static boolean dullPotion(ItemStack stack) { return on(SHINY_POTIONS) && !SHINY_POTIONS.shines(config()) && hasEffect(stack); }
+
+    /** Fills the place of a potion in a menu or the hotbar before the potion is drawn. */
+    public static void behindItem(ItemStack stack, int x, int y) {
+        if (!on(SHINY_POTIONS) || !hasEffect(stack)) return;
+        int argb = SHINY_POTIONS.behind(config(), ((PotionItem) stack.getItem()).getDisplayColor(stack, 0));
+        if (argb == 0) return;
+        boolean lit = GL11.glIsEnabled(GL11.GL_LIGHTING), deep = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), blended = GL11.glIsEnabled(GL11.GL_BLEND);
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepthTest();
+        ShinyPotionsMod.fill(DrawableHelper::fill, x, y, argb);
+        if (lit) GlStateManager.enableLighting();
+        if (deep) GlStateManager.enableDepthTest();
+        if (blended) GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
     }
 
@@ -259,7 +299,16 @@ public final class LegacyMods {
         boolean enabled = on(TOGGLE);
         SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
         SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));
-        boolean allowed = on(PERSPECTIVE) && game.currentScreen == null && game.getCameraEntity() == game.player;
+        boolean inGame = game.currentScreen == null && game.getCameraEntity() == game.player, allowed = on(PERSPECTIVE) && inGame;
+        // Perspective goes first: Snaplook lets go of the view before the other one takes it.
+        if (SNAPLOOK.update(on(SNAPLOOK) && inGame && !PERSPECTIVE.look.active() && !(allowed && PERSPECTIVE_KEY.isPressed()), SNAPLOOK_KEY.isPressed())) {
+            if (SNAPLOOK.active()) {
+                perspectiveBefore = game.options.perspective;
+                game.options.perspective = SNAPLOOK.front(config) ? 2 : 1;
+            } else {
+                game.options.perspective = perspectiveBefore;
+            }
+        }
         if (PERSPECTIVE.look.update(allowed, PERSPECTIVE_KEY.isPressed(), PERSPECTIVE.tap(config), game.player.yaw, game.player.pitch)) {
             if (PERSPECTIVE.look.active()) {
                 perspectiveBefore = game.options.perspective;

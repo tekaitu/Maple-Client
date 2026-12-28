@@ -42,7 +42,7 @@ public final class LegacyHud {
     /** The keys of the saved messages; the player chooses them. */
     private static final KeyBinding[] MESSAGES = new KeyBinding[AutoTextMod.MESSAGES];
     /** Maple's keys that are not a module's on/off key, in the order they are listed. */
-    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET, WAYPOINTS, WAYPOINT_ADD));
+    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, LegacyMods.SNAPLOOK_KEY, STOPWATCH, STOPWATCH_RESET, WAYPOINTS, WAYPOINT_ADD));
     static {
         for (int i = 0; i < MESSAGES.length; i++)
             ACTIONS.add(MESSAGES[i] = new KeyBinding("key.maple.auto_text_" + (i + 1), Keyboard.KEY_NONE, "key.category.maple_core.general"));

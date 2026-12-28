@@ -9,6 +9,7 @@
     "ParticleEngineMixin",
     "ItemEntityRendererMixin",
     "ItemInHandRendererMixin",
+    "ItemStackMixin",
     "ItemEntityRenderStateMixin",
     "PlayerTabOverlayMixin",
     "EntityRendererMixin",

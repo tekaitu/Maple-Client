@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Item Physics: dropped items lie on the ground. The game lifts and turns them in two steps; the second one is replaced by a pose. */
+/** Item Physics: dropped items lie on the ground. 2D Items: flat ones face the player. The game lifts and turns them in two steps; the second one is replaced by a pose. */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
     @Unique private static final String SUBMIT = "submit(Lnet/minecraft/client/renderer/entity/state/ItemEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V";
@@ -28,12 +28,13 @@ public abstract class ItemEntityRendererMixin {
 
     @Redirect(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"), require = 0)
     private void maple$lift(PoseStack pose, float x, float y, float z, ItemEntityRenderState state, PoseStack same, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!PvpHooks.itemsLie()) pose.translate(x, y, z);
+        if (PvpHooks.facesPlayer(state) || !PvpHooks.itemsLie()) pose.translate(x, y, z);
     }
 
     @Redirect(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionfc;)V"), require = 0)
     private void maple$lay(PoseStack pose, Quaternionfc spin, ItemEntityRenderState state, PoseStack same, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (PvpHooks.itemsLie()) PvpHooks.layItem(pose, state);
+        if (PvpHooks.facesPlayer(state)) pose.mulPose(camera.orientation);
+        else if (PvpHooks.itemsLie()) PvpHooks.layItem(pose, state);
         else pose.mulPose(spin);
     }
 }
