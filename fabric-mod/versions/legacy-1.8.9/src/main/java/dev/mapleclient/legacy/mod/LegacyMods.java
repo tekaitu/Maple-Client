@@ -28,6 +28,7 @@ import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.GlintMod;
 import dev.mapleclient.core.visual.HurtCameraMod;
 import dev.mapleclient.core.visual.SaturationMod;
+import dev.mapleclient.core.visual.SkinLayersMod;
 import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
@@ -96,6 +97,7 @@ public final class LegacyMods {
     private static final GlintMod GLINT = new GlintMod();
     private static final ClassicPvpMod CLASSIC = new ClassicPvpMod(false);
     private static final ItemPhysicsMod ITEM_PHYSICS = new ItemPhysicsMod();
+    private static final SkinLayersMod SKIN_LAYERS = new SkinLayersMod();
     private static final MotionBlurMod MOTION_BLUR = new MotionBlurMod();
     private static final SaturationMod SATURATION = new SaturationMod();
     private static final MenuBlurMod MENU_BLUR = new MenuBlurMod();
@@ -121,7 +123,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -133,6 +135,12 @@ public final class LegacyMods {
 
     public static boolean steadyItem() { return CLASSIC.steady(config()); }
     public static boolean swingsWhileUsing() { return CLASSIC.swings(config()); }
+
+    // ---- player skins ----------------------------------------------------------------------------------------------------------
+
+    public static boolean raisesSkin(double distanceSquared) { return SKIN_LAYERS.near(config(), distanceSquared); }
+    public static boolean raisesOwnSleeve() { return SKIN_LAYERS.hand(config()); }
+    public static float skinDepth() { return SKIN_LAYERS.depth(config()); }
 
     // ---- dropped items ---------------------------------------------------------------------------------------------------------
 

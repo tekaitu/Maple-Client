@@ -33,8 +33,6 @@ public final class PlannedCatalog {
 
     public static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
 
-        new Entry("skin_layers", "3D Skin Layers", "Skin overlay layers rendered with depth.", ModCategory.RENDER, Icons.LAYERS, ""),
-
         new Entry("clip_system", "Lightweight Clip System", "Save the last moments as a short clip with low overhead.", ModCategory.UTILITY, Icons.FILM, ""),
 
         new Entry("private_chats", "Private Chats", "Direct messages with friends.", ModCategory.SOCIAL, Icons.LOCKCHAT, PLATFORM),
