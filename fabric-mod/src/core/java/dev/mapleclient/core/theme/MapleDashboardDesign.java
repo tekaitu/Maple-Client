@@ -17,7 +17,7 @@ public final class MapleDashboardDesign {
 
     /** Product actions shared by the native and Java dashboard renderers; action ids are the stable UI handoff. */
     private static final List<Action> QUICK_ACTIONS = Collections.unmodifiableList(Arrays.asList(
-        new Action(2, dev.mapleclient.core.render.Icons.SETTINGS, "Settings", "Modules & keys"),
+        new Action(2, dev.mapleclient.core.render.Icons.SETTINGS, "Settings", "Mods & appearance"),
         new Action(3, dev.mapleclient.core.render.Icons.COSMETICS, "Wardrobe", "Manage cosmetics"),
         new Action(4, dev.mapleclient.core.render.Icons.CHAT, "Friends", "Friends and chat"),
         new Action(5, dev.mapleclient.core.render.Icons.HUD, "Edit HUD", "Arrange widgets")

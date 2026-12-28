@@ -21,7 +21,7 @@ class HudEditorModelTest {
         int lastState, settingsSent;
         String[] rows = {};
         @Override public void syncHudWidget(int index, float x, float y, float width, float height, int state) { synced.add(index); lastState = state; }
-        @Override public void setHudSettings(String[] next, int[] ranges) { rows = next; settingsSent++; assertEquals(next.length / 11 * 3, ranges.length); }
+        @Override public void setHudSettings(String[] next, int[] ranges) { rows = next; settingsSent++; assertEquals(next.length / 12 * 3, ranges.length); }
         @Override public String pollHudEvent() { return events.poll(); }
     }
 

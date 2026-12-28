@@ -98,6 +98,7 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         MapleUiNative.Session source = ui;
         for (int action; source == ui && ui != null && (action = source.pollAction()) >= 0;) {
             if (action == 5 || action == 1 && client.world != null) client.setScreen(new MapleLegacyHudEditorScreen(this));
+            else if (action == 2) client.setScreen(new MapleLegacyModsScreen(this));
             else if (action == 1 || action == 6 || action == 7) client.setScreen(new MultiplayerScreen(this));
         }
     }

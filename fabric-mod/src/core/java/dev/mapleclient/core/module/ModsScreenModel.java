@@ -1,0 +1,206 @@
+package dev.mapleclient.core.module;
+
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.hud.HudElement;
+import dev.mapleclient.core.hud.HudElementRegistry;
+import dev.mapleclient.core.hud.HudLayout;
+import dev.mapleclient.core.settings.ModSettings;
+import dev.mapleclient.core.settings.Setting;
+import dev.mapleclient.core.settings.SettingRows;
+import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.core.theme.MapleDashboardDesign;
+import dev.mapleclient.core.theme.MapleTheme;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The Mods screen's side of the conversation with Maple-UI, shared by every Minecraft version. Maple-UI draws the list of mods, their
+ * options and the appearance options, and reports what the player did as text events; this class applies them to the modules and the
+ * config, and sends the result back. Screens only forward input, draw the frame and open other screens.
+ */
+public final class ModsScreenModel {
+    /** Pages of the screen besides the page of each mod; must match {@code open_page} in Maple-UI. */
+    private static final int LIST = -1, APPEARANCE = -2;
+    /** State bits; must match {@code ModEntry::parse} in Maple-UI. */
+    private static final int ENABLED = 1, FAVORITE = 2, SWITCHABLE = 4;
+
+    /** The Maple-UI session, as far as this screen needs it. */
+    public interface Session {
+        /** Id, name, description, category and note, and icon, state and preview widget, of every mod. */
+        void setMods(String[] strings, int[] numbers);
+        void setSettings(String[] strings, int[] numbers);
+        void setPalette(int[] palette);
+        void openPage(int page);
+        /** The next event, or null when there is none. */
+        String pollEvent();
+    }
+
+    /** Leaves the screen: to the HUD editor with the widget {@code id} selected (empty for none), or back. */
+    public interface Navigator {
+        void editHud(String id);
+        void done();
+    }
+
+    private final MapleConfig config;
+    private final Navigator navigator;
+    private final List<Setting> appearance;
+    private final List<MapleMod> mods;
+    private Session session;
+    private int page = LIST;
+    private MapleTheme theme;
+    private String[] sentMods;
+    private int[] sentStates;
+    private SettingRows sentSettings;
+
+    /** {@code unsupported} are the appearance options that do nothing on this version; they are left out. */
+    public ModsScreenModel(MapleConfig config, Collection<String> unsupported, Navigator navigator) {
+        this.config = config;
+        this.navigator = navigator;
+        Set<String> hidden = new HashSet<String>(unsupported);
+        List<Setting> shown = new ArrayList<Setting>();
+        for (Setting s : Appearance.settings()) if (!hidden.contains(s.key())) shown.add(s);
+        appearance = Collections.unmodifiableList(shown);
+        mods = ModRegistry.userVisible();
+    }
+
+    /** Starts talking to a session on the page that was open last, or stops when it is null. */
+    public void attach(Session next) {
+        session = next;
+        sentMods = null;
+        sentStates = null;
+        sentSettings = null;
+        theme = Appearance.theme(config);
+        if (next == null) return;
+        syncMods();
+        if (page != LIST) next.openPage(page);
+        drainEvents();
+    }
+
+    /** Sends whatever changed since the last call, also when something else changed it. Cheap when nothing did. */
+    public void sync() {
+        if (session == null) return;
+        MapleTheme now = Appearance.theme(config);
+        if (now != theme) {
+            theme = now;
+            session.setPalette(MapleDashboardDesign.palette(now));
+        }
+        syncMods();
+        if (page != LIST) syncSettings();
+    }
+
+    private void syncMods() {
+        String[] strings = new String[mods.size() * 5];
+        int[] numbers = new int[mods.size() * 3];
+        for (int i = 0; i < mods.size(); i++) {
+            MapleMod mod = mods.get(i);
+            boolean switchable = mod.available() && !mod.isCoreProtected();
+            strings[i * 5] = mod.id();
+            strings[i * 5 + 1] = mod.name();
+            strings[i * 5 + 2] = mod.note().isEmpty() ? mod.description() : mod.description() + " " + mod.note();
+            strings[i * 5 + 3] = mod.category().label;
+            strings[i * 5 + 4] = switchable ? "" : mod.available() ? "Always on" : mod.statusLabel();
+            numbers[i * 3] = mod.icon();
+            numbers[i * 3 + 1] = (isOn(mod) ? ENABLED : 0) | (mod.favorite(config) ? FAVORITE : 0) | (switchable ? SWITCHABLE : 0);
+            numbers[i * 3 + 2] = mod.available() && mod instanceof HudElement ? HudElementRegistry.all().indexOf(mod) : -1;
+        }
+        if (Arrays.equals(strings, sentMods) && Arrays.equals(numbers, sentStates)) return;
+        sentMods = strings;
+        sentStates = numbers;
+        session.setMods(strings, numbers);
+    }
+
+    /** A widget that was taken off the HUD is not on, whatever its own switch says. */
+    private boolean isOn(MapleMod mod) {
+        return mod instanceof HudElement ? mod.enabled(config) && !((HudElement) mod).removed(config) : mod.enabled(config);
+    }
+
+    private void syncSettings() {
+        SettingRows rows = new SettingRows(config, pageId(), pageSettings());
+        if (rows.sameAs(sentSettings)) return;
+        sentSettings = rows;
+        session.setSettings(rows.strings, rows.numbers);
+    }
+
+    private String pageId() { return page == APPEARANCE ? Appearance.ID : mods.get(page).id(); }
+
+    private List<Setting> pageSettings() {
+        if (page == APPEARANCE) return appearance;
+        return mods.get(page).available() ? mods.get(page).settings() : Collections.<Setting>emptyList();
+    }
+
+    /** Applies everything the player did since the last call. Stops early when an event closes or replaces the session. */
+    public void drainEvents() {
+        Session source = session;
+        if (source == null) return;
+        boolean changed = false;
+        for (String event; (event = source.pollEvent()) != null;) {
+            apply(event.split("\\t", -1));
+            if (session != source) return;
+            changed = true;
+        }
+        if (changed) sync();
+    }
+
+    private void apply(String[] f) {
+        String value = f.length > 1 ? f[1] : "";
+        switch (f[0]) {
+            case "navigate":
+                if (value.equals("done")) navigator.done();
+                else if (value.equals("hud")) navigator.editHud("");
+                return;
+            case "page":
+                show(value.equals("appearance") ? APPEARANCE : LIST);
+                return;
+            case "setting":
+                if (f.length > 2 && page != LIST) set(value, f[2]);
+                return;
+            case "reset":
+                if (page != LIST) ModSettings.reset(config, pageId(), pageSettings());
+                return;
+            default:
+        }
+        int index;
+        try {
+            index = Integer.parseInt(value);
+        } catch (NumberFormatException damaged) {
+            return;
+        }
+        if (index < 0 || index >= mods.size()) return;
+        MapleMod mod = mods.get(index);
+        switch (f[0]) {
+            case "open": show(index); return;
+            case "position": navigator.editHud(mod.id()); return;
+            case "enabled": if (f.length > 2) setEnabled(mod, Boolean.parseBoolean(f[2])); return;
+            case "favorite": if (f.length > 2) mod.setFavorite(config, Boolean.parseBoolean(f[2])); return;
+            default:
+        }
+    }
+
+    private void show(int next) {
+        page = next;
+        // Maple-UI starts every page without options.
+        sentSettings = null;
+    }
+
+    private void setEnabled(MapleMod mod, boolean enabled) {
+        boolean back = enabled && mod instanceof HudElement && ((HudElement) mod).removed(config);
+        mod.setEnabled(config, enabled);
+        if (!back) return;
+        ModContext context = ModRegistry.context();
+        HudLayout.placeFree((HudElement) mod, HudElementRegistry.all(), config, context.screenWidth(), context.screenHeight());
+    }
+
+    private void set(String key, String value) {
+        for (Setting s : pageSettings()) {
+            if (!s.key().equals(key)) continue;
+            ModSettings.set(config, pageId(), s, value);
+            return;
+        }
+    }
+}

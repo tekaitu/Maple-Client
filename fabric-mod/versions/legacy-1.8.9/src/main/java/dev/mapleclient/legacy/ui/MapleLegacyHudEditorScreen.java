@@ -19,7 +19,7 @@ public final class MapleLegacyHudEditorScreen extends MapleLegacyScreen {
 
     private final MapleConfig config = LegacyModContext.INSTANCE.config();
     private HudEditorModel model;
-    private String selected = "";
+    private String selected;
 
     private final LegacyCanvas.HostWidgets widgets = new LegacyCanvas.HostWidgets() {
         @Override public void draw(LegacyCanvas canvas, int id, float x, float y, float width, float height, int flags) {
@@ -30,17 +30,25 @@ public final class MapleLegacyHudEditorScreen extends MapleLegacyScreen {
         }
     };
 
-    public MapleLegacyHudEditorScreen(Screen parent) { super(parent); }
+    public MapleLegacyHudEditorScreen(Screen parent) { this(parent, ""); }
+
+    /** Opens the editor with one widget selected. */
+    public MapleLegacyHudEditorScreen(Screen parent, String selectedId) {
+        super(parent);
+        selected = selectedId;
+    }
 
     @Override LegacyCanvas.HostWidgets hostWidgets() { return widgets; }
 
     @Override void open() {
-        // This version has no settings, friends or cosmetics screen yet, so the toolbar does not offer them.
-        ui = MapleUiNative.createHudEditor(width, height, guiScale(), selected, config, 0, Appearance.theme(config), LegacyCanvas.shared());
+        // This version has no friends or cosmetics screen yet, so the toolbar does not offer them.
+        ui = MapleUiNative.createHudEditor(width, height, guiScale(), selected, config, HudEditorModel.SETTINGS_SCREEN, Appearance.theme(config), LegacyCanvas.shared());
         if (ui == null) return;
         model = new HudEditorModel(config, selected, new HudEditorModel.Navigator() {
             @Override public void open(String destination) {
                 if (destination.equals("done")) client.setScreen(parent);
+                // The Mods screen has its own way to the editor, so going back and forth must not stack screens.
+                else if (destination.equals("settings")) client.setScreen(parent instanceof MapleLegacyModsScreen ? parent : new MapleLegacyModsScreen(parent));
             }
         });
         model.attach(ui, width, height);

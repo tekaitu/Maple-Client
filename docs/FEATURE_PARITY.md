@@ -63,13 +63,18 @@ Known HUD limits:
 
 | Screen | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- |
-| Dashboard | Done (G) | Partial: Settings, Wardrobe and Friends say "Not available yet" (R) |
+| Dashboard | Done (G) | Partial: Wardrobe and Friends say "Not available yet" (R) |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done (R) |
-| Mods, mod settings, profiles, key binds, appearance, colour picker | Done (from earlier work), Java only | Missing |
+| Mods list: search, categories, favourites, on/off | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
+| Mod settings with preview, colour picker, reset; appearance | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
+| Profiles, key binds | Done (from earlier work), Java only | Missing |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
-| Dark theme | Done | Dashboard checked before (R); HUD editor not looked at |
+| Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
+| Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
+
+On 1.8.9 the Appearance page leaves out "Blur" and "Animations", because that version does not support them yet. Maple-UI also ignores "Animations" on 1.21.11.
 
 Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
@@ -82,6 +87,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 | HUD, default widgets | 0.41 ms, 32 KB, 61 draws | 0.35 ms, 5 KB, 61 draws | 0.14 ms, 5 KB, 1 draw |
 | HUD, every widget on | 1.06 ms, 112 KB, 250 draws | 0.94 ms, 24 KB, 250 draws | 0.38 ms, 23 KB, 1 draw |
 | HUD editor, every widget on | 1.41 ms, 87 KB, 322 draws | 1.32 ms, 26 KB, 322 draws | 0.74 ms, 26 KB, 2 draws |
+| Mods list, 17 mods | | | 0.69 ms, 11 KB, 2 draws |
 
 - Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
 - Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
@@ -92,9 +98,9 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
-2. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
+1. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
+2. Add profiles and key binds to the shared screen.
 3. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
-4. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
+4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

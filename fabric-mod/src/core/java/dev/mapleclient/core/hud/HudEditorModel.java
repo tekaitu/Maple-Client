@@ -4,8 +4,8 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
+import dev.mapleclient.core.settings.SettingRows;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -15,10 +15,6 @@ import java.util.List;
  * only forward input, draw the frame and open other screens.
  */
 public final class HudEditorModel {
-    /** Fields sent per setting; must match {@code nativeHudEditorSetSettings} in Maple-UI. */
-    private static final int ROW = 11;
-    private static final String CHOICE_SEPARATOR = "\u001f";
-
     /** The Maple-UI session, as far as the editor needs it. */
     public interface Session {
         void syncHudWidget(int index, float x, float y, float width, float height, int state);
@@ -41,8 +37,7 @@ public final class HudEditorModel {
     /** What the last layout replaced. */
     private HudPresets.Snapshot beforeLayout;
     private String selected;
-    private String[] sentRows;
-    private int[] sentRanges;
+    private SettingRows sentSettings;
 
     public HudEditorModel(MapleConfig config, String selectedId, Navigator navigator) {
         this.config = config;
@@ -53,8 +48,7 @@ public final class HudEditorModel {
     /** Starts talking to a session, or stops when it is null. */
     public void attach(Session next, int width, int height) {
         session = next;
-        sentRows = null;
-        sentRanges = null;
+        sentSettings = null;
         resize(width, height);
         if (next != null && !selected.isEmpty()) syncSettings();
     }
@@ -135,30 +129,10 @@ public final class HudEditorModel {
         if (session == null) return;
         HudElement element = selectedElement();
         List<Setting> settings = element instanceof MapleMod ? ((MapleMod) element).settings() : Collections.<Setting>emptyList();
-        String[] rows = new String[settings.size() * ROW];
-        int[] ranges = new int[settings.size() * 3];
-        for (int i = 0; i < settings.size(); i++) {
-            Setting s = settings.get(i);
-            int at = i * ROW;
-            rows[at] = s.key();
-            rows[at + 1] = s.label();
-            rows[at + 2] = s.kind().name();
-            rows[at + 3] = ModSettings.get(config, element.id(), settings, s.key());
-            rows[at + 4] = s.defaultValue();
-            rows[at + 5] = s.hint();
-            rows[at + 6] = s.unit();
-            rows[at + 7] = s.requiresKey() == null ? "" : s.requiresKey();
-            rows[at + 8] = s.requiresValue() == null ? "" : s.requiresValue();
-            rows[at + 9] = String.join(CHOICE_SEPARATOR, s.choices());
-            rows[at + 10] = Boolean.toString(ModSettings.active(config, element.id(), settings, s));
-            ranges[i * 3] = s.min();
-            ranges[i * 3 + 1] = s.max();
-            ranges[i * 3 + 2] = s.step();
-        }
-        if (Arrays.equals(sentRows, rows) && Arrays.equals(sentRanges, ranges)) return;
-        sentRows = rows;
-        sentRanges = ranges;
-        session.setHudSettings(rows, ranges);
+        SettingRows rows = new SettingRows(config, selected, settings);
+        if (rows.sameAs(sentSettings)) return;
+        sentSettings = rows;
+        session.setHudSettings(rows.strings, rows.numbers);
     }
 
     // ---- from Maple-UI --------------------------------------------------------------------------------------------------------
