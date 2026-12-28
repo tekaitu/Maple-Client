@@ -46,7 +46,7 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Cooldowns | Yes | Partly | Done (U; times checked against the game's cooldowns, not seen in a world) | Ender pearls only (U, R): the time is set by the player |
 | TNT countdown, team view | Yes | Partly | Missing | Missing |
-| Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
+| Linked widgets, "apply to all" | Yes | Partly | Done (U, G); not in the old Java editor | Done (U, R) |
 
 The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
 
@@ -54,8 +54,11 @@ Minecraft 1.8.9 has no item cooldowns, so there the Cooldowns widget counts from
 
 Widgets show their examples only in Maple's own screens. Behind the chat, the inventory or the death screen they show the real game.
 
+Widgets are linked in the editor to whatever they were placed beside, up to 6 units away. They then move, stay on the screen and lock as one, until one is unlinked, removed or put back to its default place; a layout parts them all. Links are saved with the profile. "Apply to all" copies background, border, corners, text colours and shadow, and leaves sizes, formats and places alone. It can be undone until another option is changed or the editor is closed.
+
 Known HUD limits:
 
+- Linked widgets keep their places when one of them grows, so a widening one can still reach into its neighbour.
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
@@ -165,6 +168,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Linked widgets and "apply to all" in the HUD editor, then TNT countdown.
+1. TNT countdown, then team view.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

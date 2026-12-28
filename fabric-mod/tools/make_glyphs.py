@@ -37,7 +37,7 @@ NAMES = [
     "toggle", "orbit", "zoom", "sun", "fall", "layers", "sparkles", "blur",
     "flame", "cloud", "mouse", "tilt", "shield", "flask", "crosshair", "gauge",
     "signal", "keycap", "cursor", "pin", "clock", "lockchat", "mic", "headset",
-    "film", "eye_off", "chevron", "grip", "key", "info", "bell", "send",
+    "film", "eye_off", "chevron", "link", "key", "info", "bell", "send",
 ]
 
 NAV_ICON_MAP = [
@@ -423,14 +423,11 @@ def icon_cmds(name: str) -> list[str]:
         ]
     if name == "chevron":
         return [path("M 8.5,5.5 L 15.5,12.0 L 8.5,18.5", sw=2.2)]
-    if name == "grip":
+    if name == "link":
         return [
-            circle(16.5, 7.5, 1.3, fill=True),
-            circle(16.5, 12.0, 1.3, fill=True),
-            circle(12.0, 12.0, 1.3, fill=True),
-            circle(16.5, 16.5, 1.3, fill=True),
-            circle(12.0, 16.5, 1.3, fill=True),
-            circle(7.5, 16.5, 1.3, fill=True),
+            path("M 15.96,12.85 L 18.36,10.44 C 19.69,9.12 19.69,6.96 18.36,5.64 C 17.04,4.31 14.88,4.31 13.56,5.64 L 11.15,8.04"),
+            path("M 12.85,15.96 L 10.44,18.36 C 9.12,19.69 6.96,19.69 5.64,18.36 C 4.31,17.04 4.31,14.88 5.64,13.56 L 8.04,11.15"),
+            line(9.31, 14.69, 14.69, 9.31),
         ]
     if name == "key":
         return [

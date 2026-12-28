@@ -77,6 +77,86 @@ class HudEditorModelTest {
         assertFalse(session.synced.isEmpty());
     }
 
+    private int group(String id) { return HudEditorModel.states(config)[HudEditorModel.indexOf(id)] >> 8; }
+    private String option(String id, String key) { return ModSettings.get(config, id, ((HudMod) widget(id)).settings(), key); }
+    private static String index(String id) { return Integer.toString(HudEditorModel.indexOf(id)); }
+
+    @Test void linkedWidgetsShareAGroupUntilTheyArePartedAgain() {
+        assertEquals(0, group("fps"));
+        event("link", "fps", index("ping"));
+        assertTrue(group("fps") > 0);
+        assertEquals(group("fps"), group("ping"));
+        assertEquals(0, group("cps"));
+        event("link", "coordinates", index("cps"));
+        assertNotEquals(group("fps"), group("cps"));
+        event("link", "ping", index("cps"), "999");
+        assertEquals(group("fps"), group("coordinates"), "joining one of a group joins all of it");
+        assertEquals(1, HudEditorModel.states(config)[HudEditorModel.indexOf("fps")] & 7, "the other states are kept");
+
+        event("unlink", "fps");
+        assertEquals(0, group("fps"));
+        assertEquals(group("ping"), group("coordinates"));
+        event("link", "fps", index("clock"));
+        assertNotEquals(group("fps"), group("ping"), "a new group is not mixed up with the one it left");
+        session.synced.clear();
+        event("removed", "clock", "true");
+        assertEquals(0, group("fps"), "nothing is linked to itself");
+        assertTrue(session.synced.contains(HudEditorModel.indexOf("fps")));
+        event("reset-position", "ping");
+        assertEquals(0, group("ping"));
+        assertTrue(group("cps") > 0);
+        event("unlink", "cps");
+        assertEquals(0, group("coordinates"));
+    }
+
+    @Test void aLockAppliesToEverythingThatJoins() {
+        event("locked", "ping", "true");
+        event("link", "fps", index("ping"));
+        assertTrue(HudLayout.isLocked(widget("fps"), config));
+        assertFalse(HudLayout.isLocked(widget("cps"), config));
+    }
+
+    @Test void aLayoutPartsLinkedWidgetsAndUndoingItLinksThemAgain() {
+        event("link", "fps", index("ping"));
+        session.events.add("layout\tpvp");
+        model.drainEvents();
+        assertEquals(0, group("fps"));
+        session.events.add("layout\tundo");
+        model.drainEvents();
+        assertTrue(group("fps") > 0);
+        assertEquals(group("fps"), group("ping"));
+    }
+
+    @Test void oneWidgetsLookCanBeGivenToAllAndTakenBack() {
+        HudMod fps = (HudMod) widget("fps");
+        ModSettings.set(config, "fps", ModSettings.find(fps.settings(), "background"), "true");
+        ModSettings.set(config, "fps", ModSettings.find(fps.settings(), "color"), "#112233");
+        ModSettings.set(config, "fps", ModSettings.find(fps.settings(), "radius"), "2");
+        ModSettings.set(config, "fps", ModSettings.find(fps.settings(), "scale"), "150");
+        ModSettings.set(config, "ping", ModSettings.find(((HudMod) widget("ping")).settings(), "color"), "#445566");
+        String format = option("ping", "format");
+        event("look", "fps");
+        assertEquals("true", option("ping", "background"));
+        assertEquals("#112233", option("ping", "color"));
+        assertEquals("#112233", option("coordinates", "color"));
+        assertEquals("2", option("scoreboard", "radius"));
+        assertEquals("true", option("keystrokes", "background"));
+        assertEquals("100", option("ping", "scale"), "sizes stay");
+        assertEquals(format, option("ping", "format"));
+
+        event("select", "ping");
+        session.events.add("look-undo");
+        model.drainEvents();
+        assertEquals("false", option("ping", "background"));
+        assertEquals("#445566", option("ping", "color"));
+        assertEquals("4", option("scoreboard", "radius"));
+        assertEquals("#112233", option("fps", "color"));
+        assertEquals("#445566", session.rows[java.util.Arrays.asList(session.rows).indexOf("color") + 3], "the open options follow");
+        session.events.add("look-undo");
+        model.drainEvents();
+        assertEquals("#445566", option("ping", "color"), "there is nothing left to undo");
+    }
+
     @Test void optionsAreShownChangedAndReset() {
         event("select", "clock");
         assertEquals("hours", session.rows[0]);

@@ -848,6 +848,11 @@ public final class HudEditorScreen extends MapleScreen {
         }
         return new int[] {buttonCentreX[index], buttonCentreY[index]};
     }
+    /** The middle of a Maple-UI button by its component id, or null when it is not on the screen. */
+    public int[] componentCentre(int id) {
+        float[] bounds = rustUi == null ? null : rustUi.componentBounds(id);
+        return bounds == null || bounds[2] <= 0 ? null : new int[] {Math.round(bounds[0] + bounds[2] / 2), Math.round(bounds[1] + bounds[3] / 2)};
+    }
     public int[] menuRowCentre(int index) {
         if (rustUi != null) {
             float[] bounds = rustUi.componentBounds(345);

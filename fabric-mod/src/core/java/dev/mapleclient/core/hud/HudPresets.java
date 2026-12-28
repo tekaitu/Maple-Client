@@ -70,6 +70,7 @@ public final class HudPresets {
         for (HudElement e : all) {
             if (locked(e, config)) continue;
             boolean show = columns.isEmpty() && !e.startsRemoved();
+            HudLinks.unlink(e, all, config);
             e.setEnabled(config, show);
             e.setRemoved(config, !show);
             if (columns.isEmpty()) HudLayout.resetPosition(e, config, screenWidth, screenHeight);
