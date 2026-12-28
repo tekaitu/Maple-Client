@@ -32,7 +32,8 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 
 | Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- | --- | --- |
-| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Partial: no presets (G) | Partial: no presets (R) |
+| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Done (G) | Done (R) |
+| Ready-made layouts (Default, Minimal, PvP, Exploration) with one undo | Not confirmed | Not confirmed | Done (U) | Done (U, R) |
 | Widget positions follow the nearest screen corner | Yes | Yes | Done (U) | Done (U, R) |
 | FPS, ping, CPS, coordinates, keystrokes, armour, potion effects | Yes | Yes | Done (U, G) | Done (R) |
 | Direction, clock, playtime, day, speed | Yes | Partly | Done (U; in a world C) | Done (U, R) |
@@ -91,10 +92,9 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. HUD presets.
-2. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
-3. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
-4. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
-5. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
+1. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
+2. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
+3. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
+4. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

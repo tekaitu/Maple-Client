@@ -38,6 +38,8 @@ public final class HudEditorModel {
     private final Navigator navigator;
     private Session session;
     private int screenWidth, screenHeight;
+    /** What the last layout replaced. */
+    private HudPresets.Snapshot beforeLayout;
     private String selected;
     private String[] sentRows;
     private int[] sentRanges;
@@ -180,6 +182,10 @@ public final class HudEditorModel {
             if (f.length > 2) applySetting(f[1], f[2]);
             return;
         }
+        if (f[0].equals("layout")) {
+            if (f.length > 1) applyLayout(f[1]);
+            return;
+        }
         int index = f.length > 1 ? Integer.parseInt(f[1]) : -1;
         if (index < 0 || index >= elements().size()) return;
         HudElement e = elements().get(index);
@@ -224,6 +230,20 @@ public final class HudEditorModel {
                 return;
         }
         syncWidget(index);
+    }
+
+    private void applyLayout(String name) {
+        if (name.equals("undo")) {
+            if (beforeLayout == null) return;
+            beforeLayout.restore(elements(), config);
+            beforeLayout = null;
+        } else {
+            HudPresets.Snapshot before = new HudPresets.Snapshot(elements(), config);
+            if (!HudPresets.apply(name, elements(), config, screenWidth, screenHeight)) return;
+            beforeLayout = before;
+        }
+        selected = "";
+        for (int i = 0; i < elements().size(); i++) syncWidget(i);
     }
 
     private void applySetting(String key, String value) {

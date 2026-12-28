@@ -132,4 +132,43 @@ class HudEditorModelTest {
         event("restore", "clock");
         assertEquals(200, widget("clock").x(config, 427), "a place the player chose is kept");
     }
+
+    @Test void layoutsFitTheScreenWithoutOverlapsAndCanBeUndone() {
+        event("move", "fps", "100", "50", Integer.toString(widget("fps").width()), Integer.toString(widget("fps").height()));
+        event("restore", "clock");
+        event("locked", "ping", "true");
+        int pingX = widget("ping").x(config, 427);
+        for (String name : new String[] {"minimal", "pvp", "exploration", "default"}) {
+            session.events.add("layout\t" + name);
+            model.drainEvents();
+            var shown = HudLayout.active(HudElementRegistry.all(), config);
+            assertTrue(shown.size() >= 2, name);
+            assertEquals(pingX, widget("ping").x(config, 427), "a locked widget stays");
+            if (name.equals("default")) continue;
+            for (HudElement a : shown) for (HudElement b : shown) if (a != b)
+                assertFalse(a.x(config, 427) < b.x(config, 427) + b.width() && b.x(config, 427) < a.x(config, 427) + a.width()
+                    && a.y(config, 240) < b.y(config, 240) + b.height() && b.y(config, 240) < a.y(config, 240) + a.height(),
+                    name + ": " + a.id() + " over " + b.id());
+        }
+        assertFalse(widget("clock").visible(config));
+        session.events.add("layout\tundo");
+        model.drainEvents();
+        assertTrue(widget("coordinates").visible(config), "back to the layout before the last one");
+        session.events.add("layout\tnothing");
+        model.drainEvents();
+        assertTrue(widget("coordinates").visible(config));
+    }
+
+    @Test void undoRestoresPositionsAndSwitches() {
+        event("move", "fps", "100", "50", Integer.toString(widget("fps").width()), Integer.toString(widget("fps").height()));
+        event("restore", "clock");
+        int clockY = widget("clock").y(config, 240);
+        session.events.add("layout\tpvp");
+        session.events.add("layout\tundo");
+        model.drainEvents();
+        assertEquals(100, widget("fps").x(config, 427));
+        assertTrue(widget("clock").visible(config));
+        assertEquals(clockY, widget("clock").y(config, 240));
+        assertFalse(widget("combo").visible(config));
+    }
 }
