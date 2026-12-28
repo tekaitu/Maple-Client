@@ -247,14 +247,30 @@ public final class LegacyMods {
     }
 
     /** A chat message as it is shown: with its time in front, which copies the message when it is clicked. */
-    public static Text chatMessage(Text message) {
+    public static boolean chatHides(Text message) { return on(CHAT) && CHAT.hides(config(), plain(message)); }
+
+    /** How many times in a row this message has come; the previous one then makes room for it. */
+    public static int chatTimes(Text message, boolean lastIsNewest) { return on(CHAT) ? CHAT.times(config(), plain(message), lastIsNewest) : 1; }
+
+    private static String plain(Text message) { return Formatting.strip(message.asUnformattedString()); }
+
+    public static Text chatMessage(Text message, int times) {
         if (!on(CHAT)) return message;
+        String count = ChatToolsMod.count(times);
+        Text line = stamped(message);
+        if (count.isEmpty()) return line;
+        Text gray = new LiteralText(count);
+        gray.getStyle().setFormatting(Formatting.GRAY);
+        return new LiteralText("").append(line).append(gray);
+    }
+
+    private static Text stamped(Text message) {
         String stamp = CHAT.stamp(config(), LocalTime.now());
         if (stamp.isEmpty()) return message;
         Text time = new LiteralText(stamp);
         time.getStyle().setFormatting(Formatting.GRAY);
         if (CHAT.copies(config())) time.getStyle()
-            .setClickEvent(new CopyEvent(Formatting.strip(message.asUnformattedString())))
+            .setClickEvent(new CopyEvent(plain(message)))
             .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new LiteralText("Click to copy")));
         return new LiteralText("").append(time).append(" ").append(message);
     }

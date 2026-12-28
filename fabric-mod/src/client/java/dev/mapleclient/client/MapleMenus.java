@@ -10,6 +10,8 @@ public final class MapleMenus {
     public static Screen mods(Screen parent) { return at(parent, ""); }
     public static Screen appearance(Screen parent) { return at(parent, "appearance"); }
     public static Screen profiles(Screen parent) { return at(parent, "profiles"); }
+    /** The options of one mod. */
+    public static Screen options(Screen parent, String modId) { return at(parent, modId); }
 
     public static boolean isMods(Screen screen) { return screen instanceof MapleModsScreen || screen instanceof MapleMenuScreen; }
 

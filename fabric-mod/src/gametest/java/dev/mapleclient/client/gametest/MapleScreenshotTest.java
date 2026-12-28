@@ -1061,8 +1061,60 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
     }
 
+    /** Hidden words and stacked repeats in the game's own chat. */
+    private static void verifyChatTools(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var config = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
+            var chat = mc.gui.getChat();
+            java.util.function.Consumer<String> say = text -> chat.addMessage(net.minecraft.network.chat.Component.literal(text));
+            config.put("enabled.chat_tools", "true");
+            config.put("mod.chat_tools.time", "Off");
+            config.put("mod.chat_tools.hide", "buy gems, ");
+            chat.clearMessages(true);
+            String wide = "wide ".repeat(60).trim();
+            say.accept("first");
+            for (int i = 0; i < 3; i++) say.accept(wide);
+            check("repeats become one message with a count", chatLines(chat, "allMessages").equals(java.util.List.of(wide + " (x3)", "first")));
+            int lines = chatLines(chat, "trimmedMessages").size();
+            say.accept(wide);
+            check("a long repeated message leaves no lines behind", lines > 2 && chatLines(chat, "trimmedMessages").size() == lines);
+            say.accept("BUY GEMS here");
+            check("a hidden word keeps the message out", chatLines(chat, "allMessages").size() == 2);
+            say.accept("second");
+            say.accept(wide);
+            check("a message after another one starts again", chatLines(chat, "allMessages").equals(java.util.List.of(wide, "second", wide + " (x4)", "first")));
+            config.put("enabled.chat_tools", "false");
+            say.accept(wide);
+            check("nothing changes while Chat Tools is off", chatLines(chat, "allMessages").size() == 5);
+            chat.clearMessages(true);
+        });
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+            mc.setScreen(MapleMenus.options(null, "chat_tools"));
+        });
+        context.waitTicks(6);
+        context.takeScreenshot("mods-text-option");
+        context.runOnClient(mc -> {
+            var config = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
+            for (String key : new String[] {"enabled.chat_tools", "mod.chat_tools.time", "mod.chat_tools.hide"}) config.put(key, key.startsWith("enabled") ? "false" : key.endsWith("time") ? "24-hour" : "");
+        });
+    }
+
+    /** One of the chat's private lists, newest first: messages as text, or lines. */
+    private static java.util.List<String> chatLines(net.minecraft.client.gui.components.ChatComponent chat, String list) {
+        try {
+            var field = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField(list);
+            field.setAccessible(true);
+            return ((java.util.List<?>) field.get(chat)).stream()
+                .map(line -> line instanceof net.minecraft.client.GuiMessage message ? message.content().getString() : "line").toList();
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
     private static void verifyModsScreen(ClientGameTestContext context) {
         verifyCooldowns(context);
+        verifyChatTools(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);

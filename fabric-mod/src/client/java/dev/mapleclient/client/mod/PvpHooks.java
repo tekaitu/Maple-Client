@@ -149,8 +149,22 @@ public final class PvpHooks {
     public static float thunder(net.minecraft.world.level.Level level, float real) { return changesSky(level) ? TIME_WEATHER.thunder(cfg(), real) : real; }
 
     /** A chat message as it is shown: with its time in front, which copies the message when it is clicked. */
-    public static net.minecraft.network.chat.Component chatMessage(net.minecraft.network.chat.Component message) {
+    public static boolean chatHides(net.minecraft.network.chat.Component message) { return on(CHAT) && CHAT.hides(cfg(), message.getString()); }
+
+    /** How many times in a row this message has come; the previous one then makes room for it. */
+    public static int chatTimes(net.minecraft.network.chat.Component message, boolean lastIsNewest) {
+        return on(CHAT) ? CHAT.times(cfg(), message.getString(), lastIsNewest) : 1;
+    }
+
+    public static net.minecraft.network.chat.Component chatMessage(net.minecraft.network.chat.Component message, int times) {
         if (!on(CHAT)) return message;
+        String count = ChatToolsMod.count(times);
+        var line = stamped(message);
+        return count.isEmpty() ? line : net.minecraft.network.chat.Component.empty().append(line)
+            .append(net.minecraft.network.chat.Component.literal(count).withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+
+    private static net.minecraft.network.chat.Component stamped(net.minecraft.network.chat.Component message) {
         String stamp = CHAT.stamp(cfg(), java.time.LocalTime.now());
         if (stamp.isEmpty()) return message;
         var time = net.minecraft.network.chat.Component.literal(stamp).withStyle(net.minecraft.ChatFormatting.GRAY);

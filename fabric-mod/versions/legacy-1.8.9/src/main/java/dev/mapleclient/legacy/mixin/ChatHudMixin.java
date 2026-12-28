@@ -2,20 +2,54 @@ package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.gui.hud.ChatHud;
+import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.text.Text;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Chat tools: message times and a longer history. */
+import java.util.List;
+
+/** Chat tools: hidden words, stacked repeats, message times and a longer history. */
 @Mixin(ChatHud.class)
 public abstract class ChatHudMixin {
+    @Shadow @Final private List<ChatHudLine> messages;
+    @Shadow @Final private List<ChatHudLine> visibleMessages;
+    @Shadow private int scrolledLines;
+    @Shadow public abstract void addMessage(Text message, int id);
+    @Unique private Text maple$newest;
+    @Unique private int maple$newestLines;
+
     // Only here: messages with an id are the game's own, such as name suggestions, which it replaces.
-    @ModifyArg(method = "addMessage(Lnet/minecraft/text/Text;)V", index = 0,
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/ChatHud;addMessage(Lnet/minecraft/text/Text;I)V"))
-    private Text maple$stamp(Text message) { return LegacyMods.chatMessage(message); }
+    @Inject(method = "addMessage(Lnet/minecraft/text/Text;)V", at = @At("HEAD"), cancellable = true)
+    private void maple$onMessage(Text message, CallbackInfo ci) {
+        ci.cancel();
+        if (LegacyMods.chatHides(message)) return;
+        int times = LegacyMods.chatTimes(message, !messages.isEmpty() && messages.get(0).getText() == maple$newest);
+        if (times > 1) maple$removeNewest();
+        maple$newest = LegacyMods.chatMessage(message, times);
+        addMessage(maple$newest, 0);
+    }
+
+    /** Takes the newest message out, with all of its lines. */
+    @Unique private void maple$removeNewest() {
+        messages.remove(0);
+        int lines = Math.min(maple$newestLines, visibleMessages.size());
+        visibleMessages.subList(0, lines).clear();
+        scrolledLines = Math.max(0, scrolledLines - lines);
+    }
+
+    @Inject(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At("HEAD"))
+    private void maple$startLines(Text message, int id, int tick, boolean again, CallbackInfo ci) { maple$newestLines = 0; }
+
+    @Inject(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At(value = "INVOKE", target = "Ljava/util/List;add(ILjava/lang/Object;)V", ordinal = 0))
+    private void maple$countLine(Text message, int id, int tick, boolean again, CallbackInfo ci) { maple$newestLines++; }
 
     @ModifyConstant(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", constant = @Constant(intValue = 100), require = 2)
     private int maple$history(int vanilla) { return LegacyMods.chatHistory(vanilla); }

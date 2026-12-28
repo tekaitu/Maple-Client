@@ -177,11 +177,11 @@ public final class SettingsPanel {
                 MapleToggle.draw(g, r - MapleComponentKit.SWITCH_WIDTH - 4, cy - MapleComponentKit.SWITCH_HEIGHT / 2,
                     on, toggleProgress(s.key(), on), active, t);
             }
-            case CHOICE -> {
+            case CHOICE, TEXT -> {
                 int pillW = stacked ? r - x - 8 : 92, px = r - pillW - 4;
                 boolean isOpen = dd == s;
                 boolean pillHover = active && mx >= px && mx < px + pillW && my >= cy - 9 && my < cy + 9;
-                MapleDropdown.drawTrigger(g, font, px, cy, pillW, previewText(s, v), isOpen, pillHover, active, t);
+                MapleDropdown.drawTrigger(g, font, px, cy, pillW, s.kind() == Setting.Kind.TEXT ? s.display(v) : previewText(s, v), isOpen, pillHover, active, t);
             }
             case COLOR -> {
                 int fw = stacked ? r - x - 8 : 92, fx = r - fw - 4;
@@ -228,8 +228,14 @@ public final class SettingsPanel {
             Minecraft mc = Minecraft.getInstance();
             mc.setScreen(new dev.mapleclient.client.ColorPickerScreen(mc.screen, s.label(), value(s), s.defaultValue(), hexValue -> set(s, hexValue)));
         }
+        else if (s.kind() == Setting.Kind.TEXT) enterText(s);
         else openDropdown(s, i);
         return true;
+    }
+
+    private void enterText(Setting s) {
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(dev.mapleclient.client.ValueEntryScreen.text(mc.screen, s, value(s), v -> set(s, v)));
     }
 
     private void slideTo(Setting s, double mouseX) { set(s, s.fromFraction((mouseX - (trackX() + (stacked ? 4 : 0))) / trackW())); }
@@ -257,6 +263,7 @@ public final class SettingsPanel {
         }
         if (key == Keys.UP || key == Keys.DOWN) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
         Setting s = selectedSetting();
+        if (s != null && active(s) && s.kind() == Setting.Kind.TEXT && (key == Keys.ENTER || key == Keys.SPACE)) { enterText(s); return true; }
         if (s != null && active(s) && s.kind() == Setting.Kind.CHOICE && (key == Keys.ENTER || key == Keys.SPACE)) { openDropdown(s, selected); return true; }
         if (s != null && active(s) && (key == Keys.LEFT || key == Keys.RIGHT || key == Keys.ENTER || key == Keys.SPACE)) {
             set(s, s.step(value(s), key == Keys.LEFT ? -1 : 1));
