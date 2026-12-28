@@ -23,9 +23,9 @@ public final class MapleUi {
     private static final Identifier UI_SMALL = Identifier.fromNamespaceAndPath("maple_core", "ui_small");
     private static final Identifier UI_SMALL_REGULAR = Identifier.fromNamespaceAndPath("maple_core", "ui_small_regular");
     private static final Identifier UI_DISPLAY = Identifier.fromNamespaceAndPath("maple_core", "ui_display");
-    private static final FontDescription UI_FONT_DESC = new FontDescription.Resource(UI_FONT);
+    static final FontDescription UI_FONT_DESC = new FontDescription.Resource(UI_FONT);
     private static final FontDescription UI_REGULAR_DESC = new FontDescription.Resource(UI_REGULAR);
-    private static final FontDescription UI_SMALL_DESC = new FontDescription.Resource(UI_SMALL);
+    static final FontDescription UI_SMALL_DESC = new FontDescription.Resource(UI_SMALL);
     private static final FontDescription UI_SMALL_REGULAR_DESC = new FontDescription.Resource(UI_SMALL_REGULAR);
     private static final FontDescription UI_DISPLAY_DESC = new FontDescription.Resource(UI_DISPLAY);
     /** Nominal line box of the UI fonts in GUI units. */

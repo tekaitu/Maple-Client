@@ -2950,11 +2950,82 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 return screen;
             }, "social-" + tab.toLowerCase(java.util.Locale.ROOT) + "-" + name);
             page(context, parent -> new SocialScreen(parent).withConversation("c1"), "social-open-" + name);
+            page(context, parent -> {
+                var screen = new SocialScreen(parent).withConversation("c1");
+                socialField(SocialScreen.class, screen, "reportMode", true);
+                return screen;
+            }, "social-report-" + name);
+            context.runOnClient(mc -> {
+                var report = socialValue(mc.screen, "report");
+                socialField(report.getClass(), report, "category", 1);
+                socialField(report.getClass(), report, "text", "Keeps writing insults in every chat, also after I asked to stop. It began yesterday on the build server and went on today.");
+                mc.screen.resize(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("page-social-report-filled-" + name);
+            context.runOnClient(mc -> {
+                ((dev.mapleclient.client.ui.ReportForm) socialValue(mc.screen, "report")).sent();
+                mc.screen.resize(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("page-social-report-sent-" + name);
+            page(context, parent -> {
+                var wardrobe = new WardrobeScreen(parent);
+                wardrobe.init(net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth(), net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                return new dev.mapleclient.client.ColorPickerScreen(wardrobe, "Accent colour", "#3B82F6", "#E25303", hex -> { });
+            }, "picker-" + name);
+            page(context, parent -> {
+                var wardrobe = new WardrobeScreen(parent);
+                wardrobe.init(net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth(), net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight());
+                return new ValueEntryScreen(wardrobe, "Corner radius", "6", "6", 0, 14, "px", v -> { });
+            }, "value-" + name);
         }
         fakeSocial(false);
         context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes));
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
+    }
+
+    /** The report is typed and its reason chosen before it can be sent, "Block" asks once more, and typing agrees with what is measured. */
+    private static void verifyReport(ClientGameTestContext context) {
+        context.setScreen(() -> new SocialScreen(null).withConversation("c1"));
+        context.waitTicks(2);
+        clickGui(context, button(context, "Block"), 0);
+        check("Block asks for a second click", context.computeOnClient(mc -> widget(mc, "Sure?") != null && widget(mc, "Block") == null));
+        clickGui(context, button(context, "Report"), 0);
+        check("an empty report can't be sent", !context.computeOnClient(mc -> widget(mc, "Send report").active));
+        clickGui(context, button(context, "Scam"), 0);
+        check("a report needs its text", !context.computeOnClient(mc -> widget(mc, "Send report").active));
+        clickGui(context, button(context, "What happened"), 0);
+        context.getInput().typeChars("Asked for my password");
+        context.waitTicks(2);
+        check("a reason and a text make a report", context.computeOnClient(mc -> widget(mc, "Send report").active
+            && ((dev.mapleclient.client.ui.ReportForm) socialValue(mc.screen, "report")).text().equals("Asked for my password")));
+        clickGui(context, button(context, "Cancel"), 0);
+        check("Cancel goes back to the chat", context.computeOnClient(mc -> widget(mc, "Report") != null && widget(mc, "Send report") == null));
+        context.runOnClient(mc -> {
+            var box = new dev.mapleclient.client.ui.MapleEditBox(mc.font, 0, 0, 400, 12, net.minecraft.network.chat.Component.literal("test"));
+            box.setBordered(false);
+            box.setMaxLength(100);
+            box.setValue("WWWWWW ill");
+            int before = dev.mapleclient.client.ui.MapleUi.bodyWidth(mc.font, "WWWWWW");
+            check("a field measures Maple's font, " + box.getScreenX(6) + " " + before + " " + mc.font.width("WWWWWW"), Math.abs(box.getScreenX(6) - before) <= 1 && Math.abs(before - mc.font.width("WWWWWW")) > 8);
+            box.onClick(new net.minecraft.client.input.MouseButtonEvent(before + 1, 4, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+            check("a click puts the caret between the right letters, was " + box.getCursorPosition(), box.getCursorPosition() == 6);
+        });
+    }
+
+    private static net.minecraft.client.gui.components.AbstractWidget widget(net.minecraft.client.Minecraft mc, String name) {
+        return mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().equals(name))
+            .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElse(null);
+    }
+
+    private static int[] button(ClientGameTestContext context, String name) {
+        return context.computeOnClient(mc -> {
+            var w = widget(mc, name);
+            if (w == null) throw new AssertionError("no \"" + name + "\" on " + mc.screen);
+            return new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2};
+        });
     }
 
     /** In a small window: a row that is scrolled out of sight takes no clicks, and every privacy choice can be reached. */
@@ -2973,6 +3044,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         clickGui(context, center(layout.tab(5)), 0);
         check("a hidden row does not take the click on a tab", context.computeOnClient(mc -> socialValue(mc.screen, "selectedConversationId")) == null);
         check("the privacy section opens", context.computeOnClient(mc -> socialValue(mc.screen, "activeSubTab").toString()).equals("PRIVACY"));
+        verifyReport(context);
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(2);
+        clickGui(context, center(layout.tab(5)), 0);
         context.runOnClient(mc -> socialField(SocialScreen.class, mc.screen, "listScrollTarget", 500f));
         context.waitTicks(20);
         context.runOnClient(mc -> check("the last privacy choice can be clicked", ((java.util.List<?>) socialValue(mc.screen, "hitActions")).stream()

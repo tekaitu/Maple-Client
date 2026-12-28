@@ -65,7 +65,7 @@ public final class MapleLegacyHudEditorScreen extends MapleLegacyScreen {
     @Override void drain() { model.drainEvents(); }
 
     @Override public void render(int mouseX, int mouseY, float partialTicks) {
-        if (client.world == null) renderBackground();
+        if (client.world == null) LegacyBackdrop.draw(width, height);
         else fill(0, 0, width, height, 0x22000000);
         if (ui == null) {
             drawUnavailable("The HUD editor is unavailable");

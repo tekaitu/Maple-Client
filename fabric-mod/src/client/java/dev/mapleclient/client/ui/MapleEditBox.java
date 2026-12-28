@@ -5,11 +5,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
-/** A text field whose hint follows the theme. The game draws hints in white with a shadow, which can't be read in light themes. */
+/** A text field in Maple's font, whose hint follows the theme. The game draws hints in white with a shadow, which can't be read in light themes. */
 public final class MapleEditBox extends EditBox {
     private String hint = "";
 
-    public MapleEditBox(Font font, int x, int y, int w, int h, Component narration) { super(font, x, y, w, h, narration); }
+    public MapleEditBox(Font font, int x, int y, int w, int h, Component narration) { super(InputFont.of(font), x, y, w, h, narration); }
 
     @Override public void setHint(Component hint) { this.hint = hint.getString(); }
 

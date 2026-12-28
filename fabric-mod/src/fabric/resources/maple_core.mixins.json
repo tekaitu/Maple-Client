@@ -50,6 +50,8 @@
     "MultiPlayerGameModeMixin",
     "PauseScreenMixin",
     "PlainButtonMixin",
+    "FontMixin",
+    "EditBoxMixin",
     "TitleScreenMixin",
     "OptionsMixin",
     "ServerSelectionListMixin",

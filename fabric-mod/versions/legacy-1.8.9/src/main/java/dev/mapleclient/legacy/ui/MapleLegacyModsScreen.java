@@ -80,7 +80,7 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
     }
 
     @Override public void render(int mouseX, int mouseY, float partialTicks) {
-        if (client.world == null) renderBackground();
+        if (client.world == null) LegacyBackdrop.draw(width, height);
         else {
             LegacyMods.blurBehindMenu();
             fill(0, 0, width, height, Appearance.theme(config).overlay);
