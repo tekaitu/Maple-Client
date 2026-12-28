@@ -59,7 +59,9 @@ Known HUD limits:
 | --- | --- | --- | --- | --- |
 | Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
 | Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
-| Nametag, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
+| Your own nametag in third person | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
+| Maple leaf beside Maple players' names | Own badge | Own badge | Done (from earlier work, not rechecked here) | Missing: this version doesn't know yet who uses Maple |
+| Raw mouse input | Yes | Yes | Done (from earlier work, not rechecked here) | Windows only (U; R with a simulated mouse, not yet tried on Windows) |
 | Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
@@ -75,6 +77,7 @@ Gameplay mod notes:
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
+- Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
 - On 1.8.9, hitboxes use the game's F3+B display, so invisible entities stay hidden.
 
 ## Screens
@@ -116,8 +119,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Bring nametag and raw input to 1.8.9.
-2. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
-3. Add boss bar options, a stopwatch and cooldowns to the HUD.
+1. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+2. Add boss bar options, a stopwatch and cooldowns to the HUD.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

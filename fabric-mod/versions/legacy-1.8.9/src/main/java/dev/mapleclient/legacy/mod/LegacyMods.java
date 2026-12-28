@@ -6,11 +6,13 @@ import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.player.NametagMod;
 import dev.mapleclient.core.pvp.CrosshairMod;
 import dev.mapleclient.core.pvp.HitColorMod;
 import dev.mapleclient.core.pvp.HitboxesMod;
 import dev.mapleclient.core.pvp.KeyLatch;
 import dev.mapleclient.core.pvp.LowFireMod;
+import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
@@ -60,13 +62,17 @@ public final class LegacyMods {
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
+    private static final NametagMod NAMETAG = new NametagMod(false);
+    private static final RawInputMod RAW_INPUT = new RawInputMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
     private static final Anim.Clock CLOCK = new Anim.Clock();
 
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        // Where the mouse can't be read directly the option would do nothing, so it is not listed.
+        if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
@@ -108,6 +114,19 @@ public final class LegacyMods {
         turned.pitch = pitch;
         turned.prevPitch = prevPitch;
         turned = null;
+    }
+
+    // ---- mouse -----------------------------------------------------------------------------------------------------------------
+
+    public static boolean rawMouse() { return LegacyRawMouse.supported() && on(RAW_INPUT); }
+
+    // ---- nametag ---------------------------------------------------------------------------------------------------------------
+
+    /** Your own name over your head in third person. Menus that draw the player turn entity shadows off first and stay without a name. */
+    public static boolean showsOwnName(LivingEntity entity) {
+        MinecraftClient game = MinecraftClient.getInstance();
+        return entity == game.player && game.options.perspective != 0 && MinecraftClient.isHudEnabled() && entity.rider == null && !entity.isInvisible()
+            && game.getEntityRenderManager().shouldRenderShadows() && NAMETAG.showOwn(config());
     }
 
     // ---- toggle sprint and sneak ---------------------------------------------------------------------------------------------

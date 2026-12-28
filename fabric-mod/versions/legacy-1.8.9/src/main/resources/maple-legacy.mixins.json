@@ -18,6 +18,7 @@
     "KeyBindingMixin",
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
+    "MouseInputMixin",
     "ScreenMixin",
     "TextRendererMixin",
     "TranslationStorageMixin",
