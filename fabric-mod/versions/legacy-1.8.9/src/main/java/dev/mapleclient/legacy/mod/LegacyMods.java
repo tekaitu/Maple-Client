@@ -40,7 +40,10 @@ import dev.mapleclient.core.visual.FlatItemsMod;
 import dev.mapleclient.core.visual.ItemPhysicsMod;
 import dev.mapleclient.core.visual.ShinyPotionsMod;
 import dev.mapleclient.core.pack.PackOrganizerMod;
+import dev.mapleclient.core.visual.BackgroundFpsMod;
+import dev.mapleclient.core.visual.BiggerItemsMod;
 import dev.mapleclient.core.visual.SnapLookMod;
+import dev.mapleclient.core.visual.ViewBobbingMod;
 import dev.mapleclient.core.visual.SoundsMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.MotionBlurMod;
@@ -80,12 +83,14 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.PotionItem;
 import org.lwjgl.opengl.GL11;
@@ -131,6 +136,9 @@ public final class LegacyMods {
     private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final SnapLookMod SNAPLOOK = new SnapLookMod();
+    private static final BiggerItemsMod BIGGER_ITEMS = new BiggerItemsMod();
+    private static final BackgroundFpsMod BACKGROUND_FPS = new BackgroundFpsMod();
+    private static final ViewBobbingMod CALM_VIEW = new ViewBobbingMod();
     public static final LeaveGuardMod LEAVE = new LeaveGuardMod();
     private static final HeldKeysMod HELD_KEYS = new HeldKeysMod();
     public static final PackOrganizerMod PACKS = new PackOrganizerMod(true);
@@ -146,7 +154,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, PACKS, LEAVE, HELD_KEYS, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CALM_VIEW, BACKGROUND_FPS, PACKS, LEAVE, HELD_KEYS, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -213,6 +221,17 @@ public final class LegacyMods {
         if (deep) GlStateManager.enableDepthTest();
         if (blended) GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
+    }
+
+    public static int frameLimit(boolean windowActive, int limit) { return BACKGROUND_FPS.limit(config(), windowActive, limit); }
+    public static boolean worldSways() { return CALM_VIEW.worldSways(config()); }
+    public static boolean handSways() { return CALM_VIEW.handSways(config()); }
+
+    /** How many times its usual size this dropped item is drawn. */
+    public static float itemScale(ItemStack stack) {
+        if (stack.getItem() == null || !on(BIGGER_ITEMS)) return 1;
+        Identifier name = Item.REGISTRY.getIdentifier(stack.getItem());
+        return name == null ? 1 : BIGGER_ITEMS.scale(config(), name.getPath());
     }
 
     /** The mouse belongs to the world again after a menu. The game let go of all keys when the menu opened. */

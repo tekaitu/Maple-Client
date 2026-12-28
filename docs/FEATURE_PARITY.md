@@ -107,7 +107,12 @@ Known HUD limits:
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 | Sounds: 30 kinds of sound, each louder or quieter | Yes | Not confirmed | Done (U; the real sound engine G, not heard in a world) | Done (U, R: recorded and measured) |
 | Item tracker: what just came into or left the inventory | Yes | Not confirmed | Done (U; real items G, not seen in a world) | Done (U, R) |
-| PvP info, momentum, UHC overlay | Yes | Not confirmed | Missing | Missing |
+| Bigger Items: chosen dropped items drawn larger (UHC Overlay) | Yes | Not confirmed | Done (U, G; not seen in a world) | Done (U, R) |
+| Fewer frames while the window is in the background | Yes | Not confirmed | Done (U, G) | Done (U, R) |
+| Calm View: the world stands still while the hand sways (Minimal View Bobbing) | Yes | Not confirmed | Done (U; only attached) | Done (U, R) |
+| Momentum: how fast you move | Yes | Yes | Done, as the Speed widget | Done, as the Speed widget |
+| PvP info | Yes | Not confirmed | Missing: no public page says what it shows | Missing: the same |
+| Smaller options of Lunar on 1.8.9: potion effects no longer move the inventory, a borderless window, no arrows stuck in players, no crosshair in third person, servers can't close the chat | Yes | Not confirmed | Not checked yet | Missing |
 | A second click before you leave a server (Smart Disconnect) | Yes | Not confirmed | Done (U, G for the button; the pause menu in a world only attached) | Done (U, R in a singleplayer world) |
 | Keys that stay held after a menu closes (Modern Keybind Handling) | Yes | Not confirmed | The game does this itself | Done (R) |
 | Sorting and searching resource packs, on the game's own screen | Yes, with folders | Not confirmed | Done (U, G; the game has its own search); no folders | Done (U, R); no folders |
@@ -140,6 +145,9 @@ Gameplay mod notes:
 - Sounds goes by the names the game gives its sounds. Minecraft 1.8.9 has fewer of them, so attacks, shields, totems and the elytra have no slider there. Sounds that a server sends under names of its own are left alone. No sound gets louder than the sound library allows, so above 100% quiet and distant sounds gain the most.
 - Item Tracker compares what the player carries from tick to tick, by name. The stack on the mouse and in the small crafting grid count as carried. The two seconds after joining, respawning or changing worlds are left out, because the server hands out the inventory then. Taking an item from the creative menu counts as getting it.
 - Pack Organizer sorts only the packs that aren't chosen; the order of the chosen ones decides how the game looks. "Newest" goes by when the file was last changed. Signs and colour codes in front of a name are skipped, and "Pack 2" comes before "Pack 10".
+- Bigger Items goes by the names items have in commands. Items stay as easy or hard to pick up as they were. The shadow keeps its size.
+- Background FPS counts the window as in front when it has the keyboard. The world, sounds and the connection go on as usual.
+- Calm View splits the game's own "View Bobbing", so it does nothing while that is off.
 - Leave Guard covers the pause menu. Closing the window or losing the connection is not asked about.
 - Held Keys leaves mouse buttons out, as newer versions do.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
@@ -209,6 +217,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. The mods of Lunar's list that are still missing above, starting with PvP info, momentum and the UHC overlay, once it is known what they show.
+1. The mods of Lunar's list that are still missing above, starting with the smaller options on 1.8.9.
 2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

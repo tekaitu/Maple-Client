@@ -5,6 +5,7 @@ import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.entity.player.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Zoom, which narrows the world's field of view but not the hand's; Fullbright; Perspective's camera; Fog; and Hurt Camera. */
+/** Zoom, which narrows the world's field of view but not the hand's; Fullbright; Perspective's camera; Fog; Hurt Camera; and Calm View. */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Inject(method = "transformCamera(F)V", at = @At("HEAD"))
@@ -27,6 +28,14 @@ public abstract class GameRendererMixin {
     private void maple$turn(ClientPlayerEntity player, float yaw, float pitch) {
         if (!LegacyMods.turnCamera(yaw, pitch)) player.increaseTransforms(yaw, pitch);
     }
+
+    @Shadow private void bobView(float tickDelta) { throw new AssertionError(); }
+
+    @Redirect(method = "setupCamera(FI)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;bobView(F)V"))
+    private void maple$swayWorld(GameRenderer game, float tickDelta) { if (LegacyMods.worldSways()) bobView(tickDelta); }
+
+    @Redirect(method = "renderHand(FI)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;bobView(F)V"))
+    private void maple$swayHand(GameRenderer game, float tickDelta) { if (LegacyMods.handSways()) bobView(tickDelta); }
 
     @Redirect(method = "updateLightmap(F)V", at = @At(value = "FIELD", target = "Lnet/minecraft/client/option/GameOptions;gamma:F"))
     private float maple$brightness(GameOptions options) { return LegacyMods.brightness(options.gamma); }

@@ -2393,6 +2393,25 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             mod.setEnabled(cfg, false);
             pictures.setEnabled(cfg, false);
             check("a 2D item faces the player, also with Item Physics: " + java.util.Arrays.toString(facing), facing[2] < 0.04f && facing[0] > 0.05f && facing[1] - facing[0] > 0.3f);
+            var bigger = dev.mapleclient.client.mod.PvpHooks.BIGGER_ITEMS;
+            var gold = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT);
+            float[] usual = droppedItem(mc, gold, 1);
+            bigger.setEnabled(cfg, true);
+            float[] large = droppedItem(mc, gold, 1), other = droppedItem(mc, sword, 1);
+            mod.setEnabled(cfg, true);
+            float[] lying = droppedItem(mc, gold, 1);
+            mod.setEnabled(cfg, false);
+            bigger.setEnabled(cfg, false);
+            check("gold is twice as large and stands higher: " + java.util.Arrays.toString(large), Math.abs(large[0] - usual[0] * 2) < 0.001f && Math.abs(large[1] - usual[1] * 2) < 0.001f);
+            check("a sword is as before", other[0] == before[0] && other[1] == before[1]);
+            check("large gold lies on the ground too: " + java.util.Arrays.toString(lying), lying[0] >= 0 && lying[0] < 0.04f && lying[1] < 0.12f);
+            check("the hooks for a calm view are applied", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$swayWorld") && hasHook("net.minecraft.client.renderer.GameRenderer", "maple$swayHand"));
+            var background = dev.mapleclient.client.mod.PvpHooks.BACKGROUND_FPS;
+            int limit = mc.getFramerateLimitTracker().getFramerateLimit();
+            background.setEnabled(cfg, true);
+            int now = mc.getFramerateLimitTracker().getFramerateLimit();
+            background.setEnabled(cfg, false);
+            check("fewer frames only in the background: " + limit + ", " + now + ", " + mc.isWindowActive(), now == (mc.isWindowActive() ? limit : Math.min(limit, 15)));
             check("a block is not a picture", cube[0] >= 0 && cube[0] < 0.02f && cube[2] > 0.2f);
         });
     }
@@ -2414,6 +2433,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         state.seed = net.minecraft.client.renderer.entity.state.ItemClusterRenderState.getSeedForItemStack(stack);
         state.bobOffset = 1;
         ((dev.mapleclient.client.render.RestingItem) state).maple$rest(1, true);
+        ((dev.mapleclient.client.render.RestingItem) state).maple$scale(dev.mapleclient.client.mod.PvpHooks.itemScale(stack));
         mc.getItemModelResolver().updateForTopItem(state.item, stack, net.minecraft.world.item.ItemDisplayContext.GROUND, null, null, 0);
         float[] range = {Float.MAX_VALUE, -Float.MAX_VALUE};
         var collector = (net.minecraft.client.renderer.SubmitNodeCollector) java.lang.reflect.Proxy.newProxyInstance(MapleScreenshotTest.class.getClassLoader(),
