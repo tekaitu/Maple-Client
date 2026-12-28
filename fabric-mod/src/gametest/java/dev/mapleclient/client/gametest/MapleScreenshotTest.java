@@ -1206,6 +1206,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyScreenshotTools(context);
             verifyPackScreen(context);
             verifyLeaveGuard(context);
+            verifyLessClutter(context);
+            verifyBorderless(context);
             verifyTallTooltip(context);
             verifyWaypoints(context);
         context.runOnClient(mc -> {
@@ -2690,6 +2692,71 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             .map(c -> ((net.minecraft.client.gui.screens.packs.TransferableSelectionList) c).children().stream()
                 .map(row -> row.getNarration().getString()).map(text -> java.util.stream.Stream.of("PvP Pack 10", "PvP Pack 2", "Faithful").filter(text::contains).findFirst().orElse(null))
                 .filter(java.util.Objects::nonNull).toList()).orElseThrow();
+    }
+
+    /** Placed heads are drawn or left out. The other hooks need a world, so here only their presence is checked. */
+    private static void verifyLessClutter(ClientGameTestContext context) {
+        check("the hooks for arrows, the chat and the crosshair are applied", hasHook("net.minecraft.client.renderer.entity.layers.StuckInBodyLayer", "maple$hideStuckArrows")
+            && hasHook("net.minecraft.client.renderer.entity.EntityRenderDispatcher", "maple$hideLandedArrows")
+            && hasHook("net.minecraft.client.multiplayer.ClientPacketListener", "maple$keepChat") && hasHook("net.minecraft.client.gui.Gui", "maple$crosshairView"));
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var mod = dev.mapleclient.client.mod.PvpHooks.CLUTTER;
+            var heads = dev.mapleclient.core.settings.ModSettings.find(mod.settings(), "heads");
+            int usual = placedHead(mc);
+            mod.setEnabled(cfg, true);
+            int chosenNot = placedHead(mc);
+            dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), heads, "true");
+            int hidden = placedHead(mc);
+            dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), heads, "false");
+            mod.setEnabled(cfg, false);
+            check("a placed head is left out only when chosen: " + usual + ", " + chosenNot + ", " + hidden, usual > 0 && chosenNot == usual && hidden == 0);
+        });
+    }
+
+    /** How many parts the game draws for a head on a block. */
+    private static int placedHead(net.minecraft.client.Minecraft mc) {
+        var renderer = mc.getBlockEntityRenderDispatcher().getRenderer(new net.minecraft.world.level.block.entity.SkullBlockEntity(
+            net.minecraft.core.BlockPos.ZERO, net.minecraft.world.level.block.Blocks.SKELETON_SKULL.defaultBlockState()));
+        var state = new net.minecraft.client.renderer.blockentity.state.SkullBlockRenderState();
+        state.skullType = net.minecraft.world.level.block.SkullBlock.Types.SKELETON;
+        int[] parts = {0};
+        var collector = (net.minecraft.client.renderer.SubmitNodeCollector) java.lang.reflect.Proxy.newProxyInstance(MapleScreenshotTest.class.getClassLoader(),
+            new Class<?>[] {net.minecraft.client.renderer.SubmitNodeCollector.class}, (proxy, method, args) -> { parts[0]++; return null; });
+        ((net.minecraft.client.renderer.blockentity.SkullBlockRenderer) (Object) renderer).submit(state, new com.mojang.blaze3d.vertex.PoseStack(), collector,
+            new net.minecraft.client.renderer.state.CameraRenderState());
+        return parts[0];
+    }
+
+    /** Fullscreen as a window without a border, changed over while it is open, and back to the usual window. */
+    private static void verifyBorderless(ClientGameTestContext context) {
+        var mod = dev.mapleclient.client.mod.PvpHooks.BORDERLESS;
+        String usual = context.computeOnClient(MapleScreenshotTest::windowNow);
+        context.runOnClient(mc -> { mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), true); mc.getWindow().toggleFullScreen(); });
+        context.waitTicks(10);
+        String covering = context.computeOnClient(MapleScreenshotTest::windowNow);
+        String screen = context.computeOnClient(mc -> { var mode = mc.getWindow().findBestMonitor().getCurrentMode(); return mode.getWidth() + "x" + mode.getHeight(); });
+        check("fullscreen is a window without a border: " + usual + " / " + covering + " / " + screen, covering.equals("window, no border, " + screen));
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false));
+        context.waitTicks(10);
+        String exclusive = context.computeOnClient(MapleScreenshotTest::windowNow);
+        check("without the mod the game takes the screen over: " + exclusive, exclusive.startsWith("screen"));
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), true));
+        context.waitTicks(10);
+        check("and back", covering.equals(context.computeOnClient(MapleScreenshotTest::windowNow)));
+        context.runOnClient(mc -> mc.getWindow().toggleFullScreen());
+        context.waitTicks(10);
+        String after = context.computeOnClient(MapleScreenshotTest::windowNow);
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false));
+        check("the usual window is back: " + usual + " / " + after, after.equals(usual));
+    }
+
+    private static String windowNow(net.minecraft.client.Minecraft mc) {
+        long window = mc.getWindow().handle();
+        int[] w = {0}, h = {0};
+        org.lwjgl.glfw.GLFW.glfwGetWindowSize(window, w, h);
+        return (org.lwjgl.glfw.GLFW.glfwGetWindowMonitor(window) != 0 ? "screen" : "window")
+            + (org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(window, org.lwjgl.glfw.GLFW.GLFW_DECORATED) == 0 ? ", no border, " : ", border, ") + w[0] + "x" + h[0];
     }
 
     /** The pause menu needs a world, so this checks the hook and what a click does to the button. */

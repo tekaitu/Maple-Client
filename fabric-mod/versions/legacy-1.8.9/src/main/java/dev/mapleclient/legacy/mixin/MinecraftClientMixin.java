@@ -1,20 +1,48 @@
 package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.hud.LegacyHud;
+import dev.mapleclient.legacy.mod.LegacyBorderless;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.MinecraftClient;
+import org.lwjgl.LWJGLException;
 import org.lwjgl.opengl.Display;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Maple's per-tick work: keys and hit tracking. Also Held Keys and Background FPS. */
+/** Maple's per-tick work: keys and hit tracking. Also Held Keys, Background FPS and Borderless Fullscreen. */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
     @Inject(method = "tick", at = @At("TAIL"))
-    private void maple$tick(CallbackInfo ci) { LegacyHud.tick((MinecraftClient) (Object) this); }
+    private void maple$tick(CallbackInfo ci) {
+        LegacyHud.tick((MinecraftClient) (Object) this);
+        if (fullscreen && LegacyBorderless.active() != LegacyMods.borderless()) {
+            // The mod was switched while the game was in fullscreen.
+            toggleFullscreen();
+            toggleFullscreen();
+        }
+    }
+
+    @Shadow private boolean fullscreen;
+    @Shadow public abstract void toggleFullscreen();
+    @Shadow private void updateDisplayMode() throws LWJGLException { throw new AssertionError(); }
+
+    @Inject(method = "toggleFullscreen", at = @At("HEAD"))
+    private void maple$leaveBorderless(CallbackInfo ci) { if (LegacyBorderless.active()) LegacyBorderless.leave(); }
+
+    /** Here the game picks a resolution for the screen, and then reads its new size from the display. */
+    @Redirect(method = "toggleFullscreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;updateDisplayMode()V"))
+    private void maple$enterBorderless(MinecraftClient game) throws LWJGLException {
+        if (LegacyMods.borderless()) LegacyBorderless.enter();
+        else updateDisplayMode();
+    }
+
+    @Redirect(method = "toggleFullscreen", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;setFullscreen(Z)V", remap = false))
+    private void maple$staysWindow(boolean on) throws LWJGLException { if (!LegacyBorderless.active()) Display.setFullscreen(on); }
 
     /** The name is misleading: this closes the menu, if there is one, and gives the mouse back to the world. */
     @Inject(method = "closeScreen", at = @At("TAIL"))

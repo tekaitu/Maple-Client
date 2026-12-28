@@ -22,6 +22,7 @@ import java.util.List;
  */
 public final class CrosshairMod implements MapleMod {
     public static final String NATIVE = "Native", CROSS = "Cross", DOT = "Dot", CIRCLE = "Circle", CROSS_DOT = "Cross and dot";
+    private static final String AS_GAME = "Like the game";
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("style", "Shape", "Native is the game's own crosshair, restyled. The others replace it with a drawn shape.", NATIVE, NATIVE, CROSS, DOT, CIRCLE, CROSS_DOT).group("Style"),
         HudColors.setting("Colour", "Colour of the crosshair.").group("Style"),
@@ -31,7 +32,8 @@ public final class CrosshairMod implements MapleMod {
         Setting.slider("thickness", "Thickness", "Width of the lines. 1 matches the game's own crosshair.", 1, 1, 5, 1, "").requires("style", "!" + NATIVE).group("Style"),
         Setting.slider("gap", "Centre gap", "Empty space in the middle of a cross. 0 matches the game's own crosshair.", 0, 0, 10, 1, "").requires("style", "!" + NATIVE).group("Style"),
         Setting.slider("opacity", "Opacity", "How solid the crosshair is.", 100, 20, 100, 5, "%").group("Style"),
-        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds. The game's own crosshair has none.", false).requires("style", "!" + NATIVE).group("Style")));
+        Setting.toggle("outline", "Outline", "Thin dark outline so it stays visible on bright backgrounds. The game's own crosshair has none.", false).requires("style", "!" + NATIVE).group("Style"),
+        Setting.choice("third", "In third person", "Whether you see it while you look at yourself. Minecraft 1.8.9 shows it then, newer versions hide it.", AS_GAME, AS_GAME, "Show", "Hide").group("Style")));
 
     public String id() { return "crosshair"; }
     public String name() { return "Custom Crosshair"; }
@@ -49,6 +51,11 @@ public final class CrosshairMod implements MapleMod {
     public static float nativeScale(MapleConfig c) { return num(c, "scale") / 100f; }
     /** Whether the game's inverting blend is kept (true) or the plain colour is drawn (false). */
     public static boolean nativeBlend(MapleConfig c) { return "true".equals(opt(c, "blend")); }
+    /** Whether it is drawn in third person. {@code game} is what this version of the game does. */
+    public static boolean inThirdPerson(MapleConfig c, boolean game) {
+        String choice = opt(c, "third");
+        return AS_GAME.equals(choice) ? game : "Show".equals(choice);
+    }
     /** The chosen colour with the chosen opacity, as ARGB. */
     public static int argb(MapleConfig c) { return Colors.withAlpha(HudColors.argb(opt(c, "color")), Math.round(255 * num(c, "opacity") / 100f)); }
 

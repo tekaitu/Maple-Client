@@ -68,6 +68,7 @@ public final class MapleClientBootstrap {
         ModRegistry.bind(ClientModContext.INSTANCE);
         CoreWidgets.register();
         for (var pvp : PvpHooks.modules()) {
+            if (pvp == PvpHooks.BORDERLESS && !dev.mapleclient.core.visual.BorderlessMod.supported()) continue;
             ModRegistry.register(pvp);
         }
         FriendsListMod friends = new FriendsListMod();
