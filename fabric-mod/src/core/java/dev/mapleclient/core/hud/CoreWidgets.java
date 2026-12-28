@@ -8,14 +8,24 @@ import java.util.List;
 /** The widgets every Minecraft version gets. An adapter calls {@link #register} once. */
 public final class CoreWidgets {
     private static StopwatchMod stopwatch;
+    private static CooldownsMod cooldowns;
 
     private CoreWidgets() { }
 
     /** The registered stopwatch, for the adapter's keys. */
     public static StopwatchMod stopwatch() { return stopwatch; }
 
-    /** Registers the shared widgets as modules and as HUD elements. */
-    public static void register() {
+    /** The registered cooldowns widget, for its options. */
+    public static CooldownsMod cooldowns() { return cooldowns; }
+
+    public static void register() { register(true); }
+
+    /**
+     * Registers the shared widgets as modules and as HUD elements.
+     *
+     * @param itemCooldowns whether this game version has item cooldowns
+     */
+    public static void register(boolean itemCooldowns) {
         List<HudMod> widgets = new ArrayList<HudMod>();
         widgets.add(new FpsMod());
         widgets.add(new PingMod());
@@ -30,6 +40,7 @@ public final class CoreWidgets {
         widgets.add(new ScoreboardMod());
         widgets.add(new BossBarMod());
         widgets.add(stopwatch = new StopwatchMod());
+        widgets.add(cooldowns = new CooldownsMod(itemCooldowns));
         for (HudMod widget : widgets) {
             ModRegistry.register(widget);
             HudElementRegistry.register(widget);

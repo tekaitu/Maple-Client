@@ -12,7 +12,7 @@ import org.lwjgl.opengl.Display;
  * A Minecraft 1.8.9 screen whose content is one Maple-UI session. It owns what every such screen needs: the session's lifetime,
  * translating input, and drawing the frame. Subclasses create the session and act on what the player did.
  */
-abstract class MapleLegacyScreen extends Screen {
+public abstract class MapleLegacyScreen extends Screen {
     final Screen parent;
     private final UiFrame frame = new UiFrame();
     private final UiClock clock = new UiClock();

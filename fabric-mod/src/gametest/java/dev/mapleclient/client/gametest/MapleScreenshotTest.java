@@ -1039,7 +1039,30 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** The shared Mods screen, used with a real mouse and keyboard: pages, a switch, a key bind, a profile, the font, and what the old menu costs next to it. */
+    /** The Cooldowns widget's times against the game's own cooldowns; there is no player here to have any. */
+    private static void verifyCooldowns(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var game = new net.minecraft.world.item.ItemCooldowns();
+            var pearl = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL);
+            var shield = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD);
+            var bag = new net.minecraft.world.SimpleContainer(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE), pearl, shield, pearl.copy());
+            check("ready items have no cooldown", dev.mapleclient.client.mod.ClientModContext.cooldowns(game, bag).isEmpty());
+            game.addCooldown(pearl, 20);
+            game.addCooldown(shield, 300);
+            for (int i = 0; i < 5; i++) game.tick();
+            var shown = dev.mapleclient.client.mod.ClientModContext.cooldowns(game, bag);
+            check("each item on cooldown is listed once", shown.size() == 2 && shown.get(0).stack() == pearl && shown.get(1).stack() == shield);
+            check("the time left matches the game: " + shown.get(0).seconds() + " and " + shown.get(1).seconds(),
+                Math.abs(shown.get(0).seconds() - 0.75f) < 0.01f && Math.abs(shown.get(1).seconds() - 14.75f) < 0.05f);
+            for (int i = 0; i < 14; i++) game.tick();
+            check("the last tick still counts", Math.abs(dev.mapleclient.client.mod.ClientModContext.cooldowns(game, bag).get(0).seconds() - 0.05f) < 0.001f);
+            game.tick();
+            check("a finished cooldown disappears", dev.mapleclient.client.mod.ClientModContext.cooldowns(game, bag).size() == 1);
+        });
+    }
+
     private static void verifyModsScreen(ClientGameTestContext context) {
+        verifyCooldowns(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
