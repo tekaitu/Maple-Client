@@ -30,6 +30,7 @@ import dev.mapleclient.core.visual.HurtCameraMod;
 import dev.mapleclient.core.visual.SaturationMod;
 import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
+import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
@@ -89,6 +90,7 @@ public final class LegacyMods {
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     public static final WaypointsMod WAYPOINTS = new WaypointsMod();
+    public static final TntCountdownMod TNT = new TntCountdownMod(false);
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
     private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(true);
@@ -103,7 +105,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -423,7 +425,7 @@ public final class LegacyMods {
 
     /** Everything in the world is drawn; the hand and the HUD come next. */
     public static void worldDrawn(float tickDelta) {
-        if (on(WAYPOINTS)) LegacyWorldView.drawn(tickDelta);
+        if (on(WAYPOINTS) || on(TNT)) LegacyWorldView.drawn(tickDelta);
         drawChunkBorders(tickDelta);
     }
 

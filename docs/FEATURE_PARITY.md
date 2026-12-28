@@ -45,7 +45,8 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R; own colour and hiding U) |
 | Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Cooldowns | Yes | Partly | Done (U; times checked against the game's cooldowns, not seen in a world) | Ender pearls only (U, R): the time is set by the player |
-| TNT countdown, team view | Yes | Partly | Missing | Missing |
+| TNT countdown | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Team view | Yes | Partly | Missing | Missing |
 | Linked widgets, "apply to all" | Yes | Partly | Done (U, G); not in the old Java editor | Done (U, R) |
 
 The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
@@ -107,6 +108,7 @@ Gameplay mod notes:
 - Menu Blur uses the game's own blur effect, twice for a smooth look, and only while a menu is open over the world. Chat and the HUD editor stay sharp. Its cost was not measured on a graphics card; drawn by one processor core instead, a 1280×720 inventory fell from 18 to 6 frames per second.
 - Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so there Maple-UI copies it; without that library the copy options are left out. On macOS it uses the system's `osascript`.
 - Waypoints are drawn with the HUD, so they show through walls and disappear with F1 and F3. Each world and server has its own list, saved as a small text file in `config/maple-client/waypoints`. A server that moves to another address starts a new list. The last death is marked while the mod is on, and the next death replaces it unless the player changed it. The old Java menu has the options but no list.
+- TNT Countdown labels only TNT whose middle is in sight, at most 24 labels and 64 blocks away; TNT in one spot shares a label. Minecraft 1.21.11 knows each fuse. 1.8.9 does not, so there the time runs from when the TNT appears, with a fuse length the player can set, and TNT lit by another explosion shows "soon". TNT in minecarts has no label. The cost with a lot of TNT was not measured.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
 - Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
@@ -168,6 +170,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. TNT countdown, then team view.
+1. Team view.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

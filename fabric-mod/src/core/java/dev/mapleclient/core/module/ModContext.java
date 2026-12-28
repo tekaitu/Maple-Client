@@ -68,6 +68,15 @@ public interface ModContext {
      */
     default boolean project(double x, double y, double z, float[] out) { return false; }
 
+    /** Receives one lit TNT: the middle of its bottom, in the frame being drawn, and the ticks until it explodes as far as the version knows. */
+    interface TntVisitor { void tnt(int id, double x, double y, double z, float ticksLeft); }
+
+    /** All lit TNT the game knows about. */
+    default void litTnt(TntVisitor visitor) { }
+
+    /** Whether no block hides a point of the world from the player's eyes. */
+    default boolean canSee(double x, double y, double z) { return true; }
+
     /** Names of the player's active resource packs, the one with the highest priority first; empty when only the default is in use. */
     default java.util.List<String> resourcePacks() { return java.util.Collections.emptyList(); }
 
