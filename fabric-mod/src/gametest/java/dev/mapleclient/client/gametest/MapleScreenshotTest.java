@@ -1245,7 +1245,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> mc.setScreen(MapleMenus.profiles(null)));
         context.waitTicks(8);
         context.takeScreenshot("mods-profiles-1280x720-gui2");
-        for (String[] look : new String[][] {{"theme", "Dark"}, {"font", "Minecraft"}, {"theme", "Liquid Glass"}}) {
+        for (String[] look : new String[][] {{"theme", "Default"}, {"theme", "Dark"}, {"font", "Minecraft"}, {"theme", "Liquid Glass"}}) {
             context.runOnClient(mc -> {
                 var all = dev.mapleclient.core.theme.Appearance.settings();
                 dev.mapleclient.core.settings.ModSettings.set(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, look[0]), look[1]);
@@ -1255,6 +1255,12 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.takeScreenshot("mods-appearance-" + look[1].toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-1280x720-gui2");
         }
         context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings()));
+        context.getInput().resizeWindow(640, 480);
+        context.runOnClient(mc -> mc.setScreen(MapleMenus.appearance(null)));
+        context.waitTicks(8);
+        context.takeScreenshot("mods-appearance-640x480-gui2");
+        context.getInput().resizeWindow(1280, 720);
+        context.waitTicks(4);
 
         // Right Shift closes the menu, but not while it types a capital letter.
         context.setScreen(() -> MapleMenus.mods(null));

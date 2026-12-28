@@ -2,8 +2,8 @@ package dev.mapleclient.core.render;
 
 /**
  * Numbers of Maple's own icons, in the order of {@code tools/icons/icons.svg}. They are white and tinted when drawn. Owned by Core so
- * modules and categories can name an icon without touching Minecraft. Maple-UI names some of the first 64 by number, so new icons
- * go at the end.
+ * modules and categories can name an icon without touching Minecraft. Maple-UI names some of them by number, so new icons go at
+ * the end.
  */
 public final class Icons {
     public static final int SINGLEPLAYER = 0, MULTIPLAYER = 1, COSMETICS = 2, SCREENSHOTS = 3, STORE = 4, POWER = 5, GRID = 6, CHAT = 7,
@@ -18,7 +18,8 @@ public final class Icons {
         VIEW = 72, HOURGLASS = 73, BOLT = 74, RULER = 75, BOOT = 76, CHIP = 77, STOPWATCH = 78, COOLDOWN = 79,
         BACKPACK = 80, COMPASS = 81, TAG = 82, TOOLTIP = 83, TITLE = 84, PLAYERS = 85, CHUNKS = 86, SWORDS = 87,
         TROPHY = 88, PALETTE = 89, PERSPECTIVE = 90, MOON = 91, MOTION = 92, SKIN = 93, SPRINT = 94, LEAF = 95,
-        FOOD = 96, AXES = 97, HOME = 98, WEATHER = 99, PACK = 100, HIT = 101, CALENDAR = 102, SLIDERS = 103;
-    public static final int COLUMNS = 8, ROWS = 13, COUNT = 104;
+        FOOD = 96, AXES = 97, HOME = 98, WEATHER = 99, PACK = 100, HIT = 101, CALENDAR = 102, SLIDERS = 103,
+        CHEVRON_DOWN = 104, CHEVRON_UP = 105;
+    public static final int COLUMNS = 8, ROWS = 14, COUNT = 106;
     private Icons() { }
 }

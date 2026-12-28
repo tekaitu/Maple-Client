@@ -137,6 +137,21 @@ class ModsScreenModelTest {
         assertEquals("24-hour", ModSettings.get(config, "clock", mod("clock").settings(), "hours"));
     }
 
+    @Test void themesAreShownAsPicturesInThePlayersColours() {
+        event("page", "appearance");
+        int at = session.settingKeys().indexOf("theme") * SettingRows.STRINGS;
+        assertEquals("THEME", session.settings[at + 2]);
+        String[] pictures = session.settings[at + 6].split("\u001f");
+        assertEquals(session.settings[at + 9].split("\u001f").length, pictures.length);
+        assertEquals(pictures.length, new java.util.HashSet<>(Arrays.asList(pictures)).size(), "every picture is different");
+        assertEquals("Light", session.settings[at + 3], "the default theme is the light one");
+        for (String picture : pictures) assertTrue(picture.matches("(FF[0-9A-F]{6}){4}"), picture);
+        event("setting", "theme", "Midnight");
+        assertEquals("Midnight", session.settings[at + 3]);
+        event("setting", "accent", "#123456");
+        for (String picture : session.settings[at + 6].split("\u001f")) assertTrue(picture.endsWith("FF123456"), picture);
+    }
+
     @Test void appearanceOffersOnlyWhatTheVersionSupportsAndShowsAtOnce() {
         event("page", "appearance");
         assertFalse(session.settingKeys().contains("blur"));

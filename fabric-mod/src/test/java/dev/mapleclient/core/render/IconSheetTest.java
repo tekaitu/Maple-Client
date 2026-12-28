@@ -28,10 +28,9 @@ class IconSheetTest {
     @Test
     void theVectorFileListsTheIconsInTheSameOrder() throws Exception {
         Map<Integer, String> names = new HashMap<>();
-        for (var field : Icons.class.getFields()) names.put(field.getInt(null), field.getName());
-        for (String layout : List.of("COLUMNS", "ROWS", "COUNT")) names.values().remove(layout);
-        names.put(Icons.COLUMNS, "SETTINGS");
-        names.put(Icons.ROWS, "REFRESH");
+        for (var field : Icons.class.getFields()) {
+            if (!List.of("COLUMNS", "ROWS", "COUNT").contains(field.getName())) names.put(field.getInt(null), field.getName());
+        }
 
         List<String> drawn = new ArrayList<>();
         Matcher group = Pattern.compile("<g id=\"([a-z_]+)\"").matcher(Files.readString(Path.of("tools/icons/icons.svg")));

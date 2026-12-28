@@ -185,9 +185,15 @@ public final class ModsScreenModel {
 
     private void syncSettings() {
         SettingRows rows = new SettingRows(config, pageId(), pageSettings());
+        if (page == APPEARANCE) showThemes(rows);
         if (rows.sameAs(sentSettings)) return;
         sentSettings = rows;
         session.setSettings(rows.strings, rows.numbers);
+    }
+
+    private void showThemes(SettingRows rows) {
+        List<Setting> settings = pageSettings();
+        for (int i = 0; i < settings.size(); i++) if (settings.get(i).key().equals("theme")) rows.showAsThemes(i, Appearance.distinctThemes(), Appearance.distinctTheme(config), Appearance.themeColours(config));
     }
 
     private String pageId() { return page == APPEARANCE ? Appearance.ID : mods.get(page).id(); }
