@@ -43,6 +43,9 @@ public final class PvpHooks {
     public static final RawInputMod RAW = new RawInputMod();
     public static final HitboxesMod HITBOXES = new HitboxesMod();
     public static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    public static final dev.mapleclient.core.visual.BlockOutlineMod BLOCK_OUTLINE = new dev.mapleclient.core.visual.BlockOutlineMod();
+    public static final dev.mapleclient.core.visual.FogMod FOG = new dev.mapleclient.core.visual.FogMod();
+    public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -63,7 +66,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -175,6 +178,31 @@ public final class PvpHooks {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
+
+    // ---- Block outline, fog, hurt camera ---------------------------------------------------------------------------------------
+
+    public static boolean blockOutlineHidden() { return on(BLOCK_OUTLINE) && !BLOCK_OUTLINE.shows(cfg()); }
+
+    /** The game's high contrast outline is an accessibility choice and keeps its colour. */
+    public static int blockOutlineColor(int vanilla) { return on(BLOCK_OUTLINE) && (vanilla & 0xFFFFFF) == 0 ? BLOCK_OUTLINE.argb(cfg()) : vanilla; }
+    public static float blockOutlineWidth(float vanilla) { return on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.width(cfg()) : vanilla; }
+
+    public static float hurtTilt(float vanilla) { return on(HURT_CAMERA) ? vanilla * HURT_CAMERA.strength(cfg()) : vanilla; }
+
+    /**
+     * Thins fog given as start and end distances: first the place's own, then the one at the edge of the loaded world. Fog the player
+     * is meant to be hindered by, in water, lava or powder snow or by an effect, stays.
+     */
+    public static void thinFog(net.minecraft.client.Camera camera, float[] fog) {
+        if (!on(FOG) || camera.getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE) return;
+        if (camera.entity() instanceof net.minecraft.world.entity.LivingEntity living
+            && (living.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) || living.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS))) return;
+        for (int at = FOG.thick(cfg()) ? 0 : 2; at < 4; at += 2) {
+            float start = fog[at], end = fog[at + 1];
+            fog[at] = FOG.start(cfg(), start, end);
+            fog[at + 1] = FOG.end(cfg(), end);
+        }
+    }
 
     // ---- Hitboxes: how the game's own boxes are drawn -----------------------------------------------------------------------
 

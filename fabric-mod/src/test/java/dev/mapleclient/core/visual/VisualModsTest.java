@@ -24,6 +24,38 @@ class VisualModsTest {
         assertEquals(2.4f, m.brightness(c), 0.001f);
     }
 
+    @Test void fogStartsLaterTheLessOfItIsLeft() throws Exception {
+        MapleConfig c = config();
+        FogMod m = new FogMod();
+        assertTrue(m.start(c, 96, 128) > 100000 && m.end(c, 128) > m.start(c, 96, 128), "none at all by default");
+        dev.mapleclient.core.settings.Setting amount = ModSettings.find(m.settings(), "amount");
+        ModSettings.set(c, m.id(), amount, "50");
+        assertEquals(112, m.start(c, 96, 128));
+        assertEquals(128, m.end(c, 128), "the world still ends in fog");
+        ModSettings.set(c, m.id(), amount, "100");
+        assertEquals(96, m.start(c, 96, 128), "all of it is the game's own");
+        assertFalse(m.thick(c), "the Nether keeps its fog until the player asks");
+    }
+
+    @Test void blockOutlineStartsLikeTheGamesOwn() throws Exception {
+        MapleConfig c = config();
+        BlockOutlineMod m = new BlockOutlineMod();
+        assertEquals(0x66000000, m.argb(c));
+        assertEquals(2, m.width(c));
+        assertTrue(m.shows(c));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "color"), "#E25303");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "opacity"), "100");
+        assertEquals(0xFFE25303, m.argb(c));
+    }
+
+    @Test void hurtCameraIsStillByDefault() throws Exception {
+        MapleConfig c = config();
+        HurtCameraMod m = new HurtCameraMod();
+        assertEquals(0f, m.strength(c));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "strength"), "50");
+        assertEquals(0.5f, m.strength(c));
+    }
+
     @Test void theChosenHourReplacesTheTimeButNotTheDay() throws Exception {
         MapleConfig c = config();
         TimeWeatherMod m = new TimeWeatherMod();
