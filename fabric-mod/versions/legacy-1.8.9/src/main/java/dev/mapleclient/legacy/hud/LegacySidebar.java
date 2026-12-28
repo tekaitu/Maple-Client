@@ -3,6 +3,7 @@ package dev.mapleclient.legacy.hud;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.module.ScoreboardInfo;
+import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -59,7 +60,7 @@ public final class LegacySidebar {
         List<ScoreboardInfo.Row> rows = new ArrayList<ScoreboardInfo.Row>();
         for (int i = scores.size() - 1; i >= Math.max(0, scores.size() - ROWS); i--) {
             String player = scores.get(i).getPlayerName();
-            rows.add(new ScoreboardInfo.Row(line(Team.decorateName(scoreboard.getPlayerTeam(player), player)),
+            rows.add(new ScoreboardInfo.Row(line(LegacyMods.hideName(Team.decorateName(scoreboard.getPlayerTeam(player), player))),
                 line(Formatting.RED.toString() + scores.get(i).getScore())));
         }
         return new ScoreboardInfo(line(objective.getDisplayName()), rows);

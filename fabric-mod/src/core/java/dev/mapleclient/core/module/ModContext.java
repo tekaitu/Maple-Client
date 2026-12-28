@@ -67,6 +67,12 @@ public interface ModContext {
     /** What the player carries of one kind; null when there is nothing to count (an empty hand). An example when there is no player. */
     default ItemCount itemCount(ItemKind kind) { return null; }
 
+    /** The block under the crosshair and within reach, or null. */
+    default BlockInfo lookedAtBlock() { return null; }
+
+    /** The block widgets show while they are arranged and in menus. */
+    default BlockInfo exampleBlock() { return new BlockInfo(null, "Grass Block", "minecraft:grass_block", 0, 64, 0); }
+
     /** The items the player carries and can't use yet; empty when there are none. */
     default java.util.List<CooldownInfo> cooldowns() { return java.util.Collections.emptyList(); }
 

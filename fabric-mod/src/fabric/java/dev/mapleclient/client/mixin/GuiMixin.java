@@ -10,8 +10,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Team;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -50,6 +53,11 @@ public abstract class GuiMixin {
     private void maple$sidebar(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
         if (SidebarHook.take(objective)) ci.cancel();
     }
+
+    /** Nick Hider: the player's own row in the game's sidebar. The method is the lambda that turns a score into a row. */
+    @Redirect(method = "method_55439", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/scores/PlayerTeam;formatNameForTeam(Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/MutableComponent;"), require = 0)
+    private MutableComponent maple$sidebarName(Team team, Component name) { return PlayerTeam.formatNameForTeam(team, PvpHooks.hideName(name)); }
 
     @Shadow @Nullable private Component title;
     @Shadow @Nullable private Component subtitle;

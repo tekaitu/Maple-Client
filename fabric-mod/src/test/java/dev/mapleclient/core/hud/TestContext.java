@@ -78,6 +78,9 @@ final class TestContext implements ModContext {
     @Override public dev.mapleclient.core.module.ScoreboardInfo scoreboard() { return scoreboard; }
     @Override public dev.mapleclient.core.module.ItemCount itemCount(dev.mapleclient.core.module.ItemKind kind) { return items.get(kind); }
 
+    dev.mapleclient.core.module.BlockInfo block;
+    @Override public dev.mapleclient.core.module.BlockInfo lookedAtBlock() { return block; }
+
     /** Records what a widget draws. */
     static final class Rec implements Canvas {
         final List<String> texts = new ArrayList<String>();

@@ -62,7 +62,7 @@ public final class TopNavBar {
         Skin skin = new Skin(mc);
 
         // The wide chip (face, optional verified leaf, name) is only shown when there is room for it next to the tabs.
-        String name = mc.getUser().getName();
+        String name = dev.mapleclient.client.mod.PvpHooks.ownName();
         boolean verifiedLeaf = MaplePlatformState.current().signedIn() && MaplePlatformState.current().verifiedPlayer();
         int chipW = 4 + 12 + 5 + (verifiedLeaf ? 16 : 0) + MapleUi.bodyWidth(font, name) + 8;
         boolean chip = sw >= 380;

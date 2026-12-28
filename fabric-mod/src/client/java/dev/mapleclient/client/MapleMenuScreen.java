@@ -115,7 +115,7 @@ public final class MapleMenuScreen extends MapleScreen {
         else for (ModCategory c : ModCategory.values()) if (c.name().equals(viewCfg)) category = c;
         Minecraft mc = Minecraft.getInstance();
         profiles = new ProfilesPage(mc);
-        playerName = mc.getUser() == null ? "Player" : mc.getUser().getName();
+        playerName = dev.mapleclient.client.mod.PvpHooks.ownName();
         skinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         sidebarNotifications = new MapleNotificationTray(convId -> mc.setScreen(new SocialScreen(parent).withConversation(convId)));
         if (openProfiles) {

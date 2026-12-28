@@ -31,7 +31,7 @@ public abstract class PlayerTabOverlayMixin {
     @Inject(method = "getNameForDisplay", at = @At("RETURN"), cancellable = true, require = 0)
     private void maple$prefixVerified(PlayerInfo info, CallbackInfoReturnable<Component> cir) {
         if (info == null || info.getProfile() == null) return;
-        cir.setReturnValue(MapleGlyph.decorate(cir.getReturnValue(), info.getProfile().id()));
+        cir.setReturnValue(PvpHooks.hideName(MapleGlyph.decorate(cir.getReturnValue(), info.getProfile().id())));
     }
 
     /** The room at the end of each row for the ping. */

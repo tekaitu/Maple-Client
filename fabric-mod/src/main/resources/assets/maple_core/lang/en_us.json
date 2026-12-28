@@ -48,8 +48,16 @@
   "key.maple.toggle.time_weather": "Toggle Time & Weather Changer",
   "key.maple.toggle.perspective": "Toggle Perspective",
   "key.maple.toggle.chat_tools": "Toggle Chat Tools",
+  "key.maple.toggle.auto_text": "Toggle Auto Text",
+  "key.maple.toggle.nick_hider": "Toggle Nick Hider",
+  "key.maple.toggle.block_info": "Toggle Block Information",
   "key.maple.toggle.hitboxes": "Toggle Hitboxes",
   "key.maple.toggle.nametag": "Toggle Nametag",
   "key.maple.perspective": "Look around (Perspective)",
+  "key.maple.auto_text_1": "Auto Text: message 1",
+  "key.maple.auto_text_2": "Auto Text: message 2",
+  "key.maple.auto_text_3": "Auto Text: message 3",
+  "key.maple.auto_text_4": "Auto Text: message 4",
+  "key.maple.auto_text_5": "Auto Text: message 5",
   "key.maple.zoom": "Zoom (hold)"
 }

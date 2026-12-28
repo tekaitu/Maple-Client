@@ -85,7 +85,10 @@ Known HUD limits:
 | Scrollable tooltips | Yes | Mostly | Done (U, G) | Done (U, R) |
 | Chunk borders | Yes | Mostly | The game's own F3 + G | Done (U, R) |
 | Menu blur | Yes | Mostly | Missing | Missing |
-| Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
+| Block information: name, picture, id and position | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Auto text: five saved messages or commands on keys | Yes | Partly | Done (U; keys G, sending C) | Done (U, R) |
+| Nick hider: chat, tab list, sidebar, name tag, Maple's menus | Yes | Partly | Done (U; chat, tab list and menus G; the sidebar only attached, the name tag C) | Done (U, R; the Scoreboard widget C) |
+| Waypoints, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
 Gameplay mod notes:
@@ -98,6 +101,9 @@ Gameplay mod notes:
 - On 1.8.9 the filled sides cover the block's whole box, as the game's own outline does, so stairs are tinted beyond their steps. On 1.21.11 they follow the shape.
 - Colour Saturation uses the game's own screen effect and runs only while the mod is on and not at 100%. It takes steps of 25%, because 1.21.11 needs a prepared effect for each step. Its cost was not measured on a graphics card.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
+- Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
+- Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
+- Block Information names what the game itself has under the crosshair, so nothing out of reach and no fluids or fire. The position is off by default, because a stream would show it.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
 - Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
@@ -153,6 +159,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Block information, auto text and nick hider, then menu blur.
+1. Menu blur, then screenshot tools and waypoints.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

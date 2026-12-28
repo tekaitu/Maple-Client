@@ -43,7 +43,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         String runtimeLabel = dev.mapleclient.core.runtime.RuntimeEnvironment.platformDescriptor().dashboardLabel();
         long enabled = ModRegistry.userVisible().stream().filter(m -> m.enabled(config())).count();
         String account = snapshot.signedIn()
-            ? (snapshot.username() == null ? "Connected" : snapshot.username())
+            ? (snapshot.username() == null ? "Connected" : dev.mapleclient.client.mod.PvpHooks.hideName(snapshot.username()))
             : "Sign in via Launcher";
         int unread = snapshot.signedIn() ? MapleSocialClient.totalUnreadMessages() : -1;
         java.util.ArrayList<String> partnerRows = new java.util.ArrayList<>();
@@ -124,7 +124,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         long enabled = ModRegistry.userVisible().stream().filter(m -> m.enabled(config())).count();
         sessionRow(g, 0, "Minecraft", dev.mapleclient.core.runtime.RuntimeEnvironment.platformDescriptor().dashboardLabel(), t);
         sessionRow(g, 1, "Modules", enabled + " of " + ModRegistry.userVisible().size() + " enabled", t);
-        sessionRow(g, 2, "Maple account", snap.signedIn() ? (snap.username() == null ? "Connected" : snap.username()) : "Sign in via Launcher", t);
+        sessionRow(g, 2, "Maple account", snap.signedIn() ? (snap.username() == null ? "Connected" : dev.mapleclient.client.mod.PvpHooks.hideName(snap.username())) : "Sign in via Launcher", t);
         if (snap.signedIn() && design.sessionRows().get(3).visible())
             sessionRow(g, 3, "Conversations", MapleSocialClient.totalUnreadMessages() + " unread", t);
     }
