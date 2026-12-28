@@ -17,6 +17,7 @@ public final class CombatHooks {
 
     /** The local player is attacking {@code target}. */
     public static void attacked(Entity target) {
+        PvpHooks.attacked(target);
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         var eye = player.getEyePosition();

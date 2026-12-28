@@ -2243,6 +2243,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     /** The world can't be loaded here, so the page is empty and the camera is a made-up one. */
     private static void verifyWaypoints(ClientGameTestContext context) {
         check("the waypoint hook is applied", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$worldProjection"));
+        check("the particle hooks are applied", hasHook("net.minecraft.client.particle.ParticleEngine", "maple$hitParticles")
+            && java.util.stream.Stream.of("maple$particle", "maple$explosion", "maple$blockBroken", "maple$blockMined").allMatch(hook -> hasHook("net.minecraft.client.multiplayer.ClientLevel", hook)));
         var game = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
         context.runOnClient(mc -> {
             check("no world has a name yet", game.worldId().isEmpty() && game.dimension().isEmpty());
@@ -2259,6 +2261,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             game.litTnt((id, x, y, z, left) -> check("there is no TNT", false));
             check("nothing is in sight", !game.canSee(0, 0, 0));
             check("this version knows the fuse", tnt.settings().stream().noneMatch(s -> s.key().equals("fuse")));
+            var particles = dev.mapleclient.client.mod.PvpHooks.PARTICLES;
+            var config = game.config();
+            var explosion = net.minecraft.core.particles.ParticleTypes.EXPLOSION;
+            check("particles stay as the game makes them", !dev.mapleclient.client.mod.PvpHooks.hidesParticle(explosion, 0, 0, 0) && !dev.mapleclient.client.mod.PvpHooks.hidesBlockPieces());
+            particles.setEnabled(config, true);
+            for (String key : new String[] {"blocks", "explosions", "bubbles"})
+                dev.mapleclient.core.settings.ModSettings.set(config, particles.id(), dev.mapleclient.core.settings.ModSettings.find(particles.settings(), key), "false");
+            check("explosions and block pieces can be hidden", dev.mapleclient.client.mod.PvpHooks.hidesParticle(explosion, 0, 0, 0) && dev.mapleclient.client.mod.PvpHooks.hidesBlockPieces());
+            check("other particles stay", !dev.mapleclient.client.mod.PvpHooks.hidesParticle(net.minecraft.core.particles.ParticleTypes.FLAME, 0, 0, 0));
+            dev.mapleclient.core.settings.ModSettings.reset(config, particles.id(), particles.settings());
+            particles.setEnabled(config, false);
             mc.setScreen(MapleMenus.waypoints());
         });
         context.waitTicks(4);

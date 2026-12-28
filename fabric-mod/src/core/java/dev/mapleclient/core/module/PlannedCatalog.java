@@ -37,7 +37,6 @@ public final class PlannedCatalog {
 
         new Entry("item_physics", "Item Physics", "Dropped items lie flat on the ground.", ModCategory.RENDER, Icons.FALL, ""),
         new Entry("skin_layers", "3D Skin Layers", "Skin overlay layers rendered with depth.", ModCategory.RENDER, Icons.LAYERS, ""),
-        new Entry("particles", "Particles", "Control how many particles are shown.", ModCategory.RENDER, Icons.SPARKLES, ""),
         new Entry("motion_blur", "Motion Blur", "Blends frames while you turn, with adjustable strength.", ModCategory.RENDER, Icons.BLUR, ""),
 
         new Entry("clip_system", "Lightweight Clip System", "Save the last moments as a short clip with low overhead.", ModCategory.UTILITY, Icons.FILM, ""),

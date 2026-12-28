@@ -107,6 +107,7 @@ public final class LegacyHud {
 
     /** The local player is attacking {@code target}. */
     public static void attacked(Entity target) {
+        LegacyMods.attacked(target);
         Entity player = MinecraftClient.getInstance().player;
         if (player == null) return;
         Box box = target.getBoundingBox();
