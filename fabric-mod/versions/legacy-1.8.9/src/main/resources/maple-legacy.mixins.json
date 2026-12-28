@@ -30,6 +30,8 @@
     "PlayerEntityRendererMixin",
     "PlayerSkinTextureAccessor",
     "PlayerListHudMixin",
+    "ResourcePackEntryAccessor",
+    "ResourcePackScreenMixin",
     "ScreenMixin",
     "ScreenshotUtilsMixin",
     "ShaderEffectAccessor",

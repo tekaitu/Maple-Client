@@ -6,6 +6,7 @@
   "client": [
     "ClientBrandRetrieverMixin",
     "ClientLevelMixin",
+    "PackSelectionScreenMixin",
     "ParticleEngineMixin",
     "ItemEntityRendererMixin",
     "ItemInHandRendererMixin",

@@ -1204,6 +1204,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyItemPhysics(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
+            verifyPackScreen(context);
+            verifyLeaveGuard(context);
             verifyTallTooltip(context);
             verifyWaypoints(context);
         context.runOnClient(mc -> {
@@ -2625,6 +2627,64 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             volume.setAccessible(true);
             return (float) volume.invoke(engine.get(mc.getSoundManager()), sound);
         } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private static void verifyPackScreen(ClientGameTestContext context) {
+        var packs = dev.mapleclient.client.mod.PvpHooks.PACKS;
+        java.nio.file.Path folder = context.computeOnClient(mc -> mc.getResourcePackDirectory());
+        String[] names = {"PvP Pack 10", "Faithful", "PvP Pack 2"};
+        try {
+            for (int i = 0; i < names.length; i++) {
+                java.nio.file.Path pack = java.nio.file.Files.createDirectories(folder.resolve(names[i]));
+                java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"description\":\"Test pack\",\"min_format\":75,\"max_format\":75}}");
+                java.nio.file.Files.setLastModifiedTime(pack, java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L + i * 1000));
+            }
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        context.runOnClient(mc -> packs.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), true));
+        context.setScreen(() -> new net.minecraft.client.gui.screens.packs.PackSelectionScreen(net.minecraft.client.Minecraft.getInstance().getResourcePackRepository(),
+            repository -> { }, folder, net.minecraft.network.chat.Component.translatable("resourcePack.title")));
+        context.waitTicks(4);
+        context.runOnClient(mc -> check("the newest packs come first: " + shownPacks(mc), shownPacks(mc).equals(java.util.List.of("PvP Pack 2", "Faithful", "PvP Pack 10"))));
+        context.takeScreenshot("packs-newest");
+        context.runOnClient(mc -> {
+            for (int i = 0; i < 2; i++) mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().startsWith("Sort: "))
+                .map(c -> (net.minecraft.client.gui.components.Button) c).findFirst().orElseThrow().onPress(null);
+            check("the button sorts by name: " + shownPacks(mc), shownPacks(mc).equals(java.util.List.of("Faithful", "PvP Pack 2", "PvP Pack 10")));
+        });
+        context.waitTicks(2);
+        context.takeScreenshot("packs-names");
+        context.runOnClient(mc -> {
+            var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            dev.mapleclient.core.settings.ModSettings.reset(config, packs.id(), packs.settings());
+            packs.setEnabled(config, false);
+        });
+        context.setScreen(MapleTitleScreen::new);
+        try {
+            for (String name : names) { java.nio.file.Files.delete(folder.resolve(name).resolve("pack.mcmeta")); java.nio.file.Files.delete(folder.resolve(name)); }
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    /** The packs of this test in the order the game's screen lists them. */
+    private static java.util.List<String> shownPacks(net.minecraft.client.Minecraft mc) {
+        return mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.screens.packs.TransferableSelectionList).findFirst()
+            .map(c -> ((net.minecraft.client.gui.screens.packs.TransferableSelectionList) c).children().stream()
+                .map(row -> row.getNarration().getString()).map(text -> java.util.stream.Stream.of("PvP Pack 10", "PvP Pack 2", "Faithful").filter(text::contains).findFirst().orElse(null))
+                .filter(java.util.Objects::nonNull).toList()).orElseThrow();
+    }
+
+    /** The pause menu needs a world, so this checks the hook and what a click does to the button. */
+    private static void verifyLeaveGuard(ClientGameTestContext context) {
+        check("the leave guard's hooks are applied", hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$leave") && hasHook("net.minecraft.client.gui.screens.PauseScreen", "maple$stopAsking"));
+        context.runOnClient(mc -> {
+            var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var guard = dev.mapleclient.client.mod.PvpHooks.LEAVE;
+            var button = net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal("Disconnect"), b -> { }).build();
+            check("it stays out of the way while off", dev.mapleclient.client.mod.PvpHooks.mayLeave(button, false) && button.getMessage().getString().equals("Disconnect"));
+            guard.setEnabled(config, true);
+            check("the first click asks", !dev.mapleclient.client.mod.PvpHooks.mayLeave(button, false) && button.getMessage().getString().equals("Click again to leave"));
+            check("the second one leaves", dev.mapleclient.client.mod.PvpHooks.mayLeave(button, false));
+            guard.setEnabled(config, false);
+        });
     }
 
     private static void verifyTallTooltip(ClientGameTestContext context) {
