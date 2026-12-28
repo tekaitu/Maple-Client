@@ -86,7 +86,7 @@ Gameplay mod notes:
 | Pause menu entry | Done (from earlier work) | Done (R) |
 | Mods list: search, categories, favourites, on/off | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
-| Profiles, key binds | Done (from earlier work), Java only | Missing |
+| Profiles, key binds | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
@@ -116,9 +116,8 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Add profiles and key binds to the shared screen.
-2. Bring nametag and raw input to 1.8.9.
-3. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
-4. Add boss bar options, a stopwatch and cooldowns to the HUD.
+1. Bring nametag and raw input to 1.8.9.
+2. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+3. Add boss bar options, a stopwatch and cooldowns to the HUD.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

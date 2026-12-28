@@ -1,9 +1,11 @@
 package dev.mapleclient.core.hud;
 
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.module.KeyBinds;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.module.ModsScreenModel;
+import dev.mapleclient.core.profile.Profiles;
 import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.SettingRows;
 import dev.mapleclient.core.theme.Appearance;
@@ -31,9 +33,11 @@ class ModsScreenModelTest {
             sent++;
             assertEquals(strings.length / SettingRows.STRINGS * SettingRows.NUMBERS, numbers.length);
         }
+        String[] page = {};
+        @Override public void setPageState(int id, String[] values) { page = values; sent++; }
         @Override public void setPalette(int[] palette) { palettes++; }
         /** Maple-UI reports a page it opens for the host the same way as one the player opened. */
-        @Override public void openPage(int page) { events.add(page == -2 ? "page\tappearance" : "open\t" + page); }
+        @Override public void openPage(int page) { events.add(page == -2 ? "page\tappearance" : page == -3 ? "page\tprofiles" : page == -4 ? "page\tkeys" : "open\t" + page); }
         @Override public String pollEvent() { return events.poll(); }
 
         List<String> settingKeys() {
@@ -46,15 +50,34 @@ class ModsScreenModelTest {
     private final FakeSession session = new FakeSession();
     private final List<String> opened = new ArrayList<>();
     private MapleConfig config;
+    private java.nio.file.Path directory;
+    private String clipboard = "";
+    private final FakeKeys keys = new FakeKeys();
+
+    /** Two keys; 0 stands for none. */
+    private static final class FakeKeys implements KeyBinds {
+        final int[] codes = {46, 0};
+        @Override public int count() { return codes.length; }
+        @Override public String name(int row) { return row == 0 ? "Zoom" : "FPS on/off"; }
+        @Override public String key(int row) { return codes[row] == 0 ? "None" : "K" + codes[row]; }
+        @Override public boolean bound(int row) { return codes[row] != 0; }
+        @Override public String conflict(int row) { return codes[0] == codes[1] ? name(1 - row) : ""; }
+        @Override public void bind(int row, int code) { codes[row] = code; }
+        @Override public void clear(int row) { codes[row] = 0; }
+        @Override public void reset() { codes[0] = 46; codes[1] = 0; }
+    }
     private ModsScreenModel model;
 
     @BeforeEach void setUp() {
         ModRegistry.reset(); HudElementRegistry.reset();
         TestContext ctx = new TestContext();
         config = ctx.config;
+        directory = ctx.directory;
         ModRegistry.bind(ctx);
         CoreWidgets.register();
-        model = new ModsScreenModel(config, List.of("blur"), new ModsScreenModel.Navigator() {
+        model = new ModsScreenModel(config, List.of("blur"), new Profiles(directory), keys, new ModsScreenModel.Host() {
+            @Override public String clipboard() { return clipboard; }
+            @Override public void copy(String text) { clipboard = text; }
             @Override public void editHud(String id) { opened.add("hud:" + id); }
             @Override public void done() { opened.add("done"); model.attach(null); }
         });
@@ -138,6 +161,58 @@ class ModsScreenModelTest {
         FakeSession next = new FakeSession();
         model.attach(next);
         assertTrue(next.settingKeys().contains("hours"));
+    }
+
+    @Test void profilesAreSavedLoadedSharedAndDeleted() {
+        event("page", "profiles");
+        assertEquals(List.of("", ""), List.of(session.page));
+        event("profile", "create", "Bed Wars");
+        assertEquals("Bed Wars", session.page[0]);
+        assertEquals("Bed Wars", session.page[2]);
+        event("enabled", "" + index("fps"), "false");
+        event("profile", "create", "");
+        assertEquals("Profile", session.page[0]);
+        event("profile", "load", "0");
+        assertTrue(mod("fps").enabled(config), "the first profile was saved with FPS on");
+        assertEquals(1 | 4, state("fps"), "the list follows");
+        assertEquals("Loaded Bed Wars.", session.page[1]);
+        event("profile", "share", "1");
+        event("profile", "import");
+        assertEquals(5, session.page.length, "three profiles now");
+        event("profile", "delete", "0");
+        assertEquals(4, session.page.length);
+        assertEquals("", session.page[0], "the deleted profile is no longer in use");
+        clipboard = "hello";
+        event("profile", "import");
+        assertEquals("That is not a Maple profile code.", session.page[1]);
+        event("profile", "load", "99");
+        event("profile", "load", "x");
+        assertEquals(4, session.page.length);
+    }
+
+    @Test void aKeyIsBoundToWhatIsPressedNext() {
+        event("page", "keys");
+        assertEquals(List.of("Zoom", "", "K46", "bound", "FPS on/off", "", "None", ""), List.of(session.page));
+        assertFalse(model.listening());
+        event("key", "listen", "1");
+        assertTrue(model.listening());
+        assertEquals("listening", session.page[7]);
+        model.bind(46);
+        assertFalse(model.listening());
+        assertEquals("Also used by Zoom", session.page[5]);
+        event("key", "listen", "1");
+        model.unbind();
+        assertEquals("None", session.page[6]);
+        event("key", "listen", "0");
+        event("page", "mods");
+        assertFalse(model.listening(), "leaving the page stops waiting");
+        event("page", "keys");
+        event("key", "clear", "0");
+        assertEquals("None", session.page[2]);
+        event("key", "reset");
+        assertEquals("K46", session.page[2]);
+        event("key", "listen", "7");
+        assertFalse(model.listening());
     }
 
     @Test void theScreenLeadsToTheEditorAndBack() {

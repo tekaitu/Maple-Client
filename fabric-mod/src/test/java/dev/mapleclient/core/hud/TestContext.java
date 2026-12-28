@@ -18,6 +18,7 @@ import java.util.Set;
 
 /** A scripted game for module and HUD tests: no Minecraft anywhere. */
 final class TestContext implements ModContext {
+    final java.nio.file.Path directory;
     final MapleConfig config;
     final InputTracker input = new InputTracker();
     int fps = 144, ping = 30, screenW = 427, screenH = 240;
@@ -28,7 +29,7 @@ final class TestContext implements ModContext {
     final Set<GameAction> down = EnumSet.noneOf(GameAction.class);
 
     TestContext() {
-        try { config = MapleConfig.get(Files.createTempDirectory("maple-test")); } catch (IOException e) { throw new IllegalStateException(e); }
+        try { directory = Files.createTempDirectory("maple-test"); config = MapleConfig.get(directory); } catch (IOException e) { throw new IllegalStateException(e); }
     }
 
     @Override public MapleConfig config() { return config; }

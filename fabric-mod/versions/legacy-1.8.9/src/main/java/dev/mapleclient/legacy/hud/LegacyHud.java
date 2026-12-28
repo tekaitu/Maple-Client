@@ -13,6 +13,7 @@ import dev.mapleclient.legacy.ui.MapleLegacyHudEditorScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.util.Window;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -53,6 +54,15 @@ public final class LegacyHud {
         options.allKeys = keys;
         // The constructor has read options.txt already, without these keys.
         options.load();
+    }
+
+    /** Maple's own keys, in the order they are listed, with what they do. */
+    public static Map<KeyBinding, String> keys() {
+        Map<KeyBinding, String> keys = new LinkedHashMap<KeyBinding, String>();
+        for (KeyBinding key : new KeyBinding[] {EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY}) keys.put(key, I18n.translate(key.getTranslationKey()));
+        for (Map.Entry<MapleMod, KeyBinding> toggle : TOGGLES.entrySet())
+            if (toggle.getKey().available()) keys.put(toggle.getValue(), toggle.getKey().name() + " on/off");
+        return keys;
     }
 
     public static void tick(MinecraftClient game) {

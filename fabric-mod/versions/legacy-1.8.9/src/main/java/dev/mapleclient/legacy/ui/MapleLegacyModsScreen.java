@@ -5,9 +5,12 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.module.ModsScreenModel;
+import dev.mapleclient.core.profile.Profiles;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import net.minecraft.client.gui.screen.Screen;
+import org.lwjgl.input.Keyboard;
 
 import java.util.Arrays;
 import java.util.List;
@@ -34,9 +37,11 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
     public MapleLegacyModsScreen(Screen parent) {
         super(parent);
         // 1.8.9 cannot blur the game behind a menu, and Maple-UI's short transitions have no switch yet.
-        model = new ModsScreenModel(config, Arrays.asList("blur", "animations"), new ModsScreenModel.Navigator() {
+        model = new ModsScreenModel(config, Arrays.asList("blur", "animations"), new Profiles(RuntimeEnvironment.gameDirectory()), new LegacyKeyBinds(), new ModsScreenModel.Host() {
             @Override public void editHud(String id) { client.setScreen(new MapleLegacyHudEditorScreen(MapleLegacyModsScreen.this, id)); }
             @Override public void done() { client.setScreen(MapleLegacyModsScreen.this.parent); }
+            @Override public String clipboard() { return getClipboard(); }
+            @Override public void copy(String text) { setClipboard(text); }
         });
     }
 
@@ -53,6 +58,22 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
     }
 
     @Override void drain() { model.drainEvents(); }
+
+    // While a key bind waits, the next key or mouse button is for it and not for the screen.
+
+    @Override protected void keyPressed(char typed, int keyCode) {
+        if (!model.listening()) super.keyPressed(typed, keyCode);
+        else if (keyCode == Keyboard.KEY_ESCAPE) model.stopListening();
+        else if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) model.unbind();
+        // Keys without a code of their own are numbered by their character, as in the game's Controls screen.
+        else model.bind(keyCode == Keyboard.KEY_NONE ? typed + 256 : keyCode);
+    }
+
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (!model.listening()) super.mouseClicked(mouseX, mouseY, button);
+        else if (button <= 1) model.stopListening();
+        else model.bind(button - 100);
+    }
 
     @Override public void render(int mouseX, int mouseY, float partialTicks) {
         if (client.world == null) renderBackground();
