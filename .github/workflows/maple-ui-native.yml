@@ -19,8 +19,10 @@ jobs:
           - { platform: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc, library: maple_ui_ffi.dll }
           # The oldest available Ubuntu, so the library also loads on distributions with an older glibc.
           - { platform: linux-x86_64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libmaple_ui_ffi.so }
-          - { platform: macos-aarch64, os: macos-latest, target: aarch64-apple-darwin, library: libmaple_ui_ffi.dylib }
-          - { platform: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin, library: libmaple_ui_ffi.dylib }
+          # Cross-compiled: macOS runners are sometimes unavailable, and every other job waits for these libraries.
+          # verify-macos-libraries in build-windows.yml loads the result on a real Mac.
+          - { platform: macos-aarch64, os: ubuntu-22.04, target: aarch64-apple-darwin, library: libmaple_ui_ffi.dylib, zig: true }
+          - { platform: macos-x86_64, os: ubuntu-22.04, target: x86_64-apple-darwin, library: libmaple_ui_ffi.dylib, zig: true }
     defaults:
       run:
         shell: bash
@@ -38,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: maple-ui-${{ matrix.platform }}-${{ steps.pin.outputs.ref }}
+          key: maple-ui-v2-${{ matrix.platform }}-${{ steps.pin.outputs.ref }}
       - name: Check out Maple-UI
         if: steps.built.outputs.cache-hit != 'true'
         uses: actions/checkout@v7
@@ -52,11 +54,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+      - name: Install the macOS cross-linker
+        if: steps.built.outputs.cache-hit != 'true' && matrix.zig
+        run: python3 -m pip install --user cargo-zigbuild==0.25.1 ziglang==0.17.1
       - name: Build the library
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: maple-ui
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
         run: |
-          cargo build --release --locked -p maple-ui-ffi --target ${{ matrix.target }}
+          cargo ${{ matrix.zig && 'zigbuild' || 'build' }} --release --locked -p maple-ui-ffi --target ${{ matrix.target }}
           mkdir -p "../out/${{ matrix.platform }}"
           cp "target/${{ matrix.target }}/release/${{ matrix.library }}" "../out/${{ matrix.platform }}/"
       - uses: actions/upload-artifact@v7
