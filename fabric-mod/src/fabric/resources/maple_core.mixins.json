@@ -23,6 +23,7 @@
     "CameraMixin",
     "ChatComponentMixin",
     "ChatScreenMixin",
+    "FramerateLimitTrackerMixin",
     "GameRendererMixin",
     "GuiGraphicsMixin",
     "FogRendererMixin",

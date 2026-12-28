@@ -13,13 +13,25 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Item Physics: dropped items lie on the ground. 2D Items: flat ones face the player. */
+/** Item Physics: dropped items lie on the ground. 2D Items: flat ones face the player. Bigger Items: some are larger. */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
     /** How many items a stack is drawn as. */
     @Shadow private int method_10222(ItemStack stack) { throw new AssertionError(); }
+
+    /** Larger around the ground under the item, so that it stands on it instead of sinking in. */
+    @Inject(method = "render(Lnet/minecraft/entity/ItemEntity;DDDFF)V",
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;pushMatrix()V", ordinal = 0, shift = At.Shift.AFTER))
+    private void maple$enlarge(ItemEntity item, double x, double y, double z, float yaw, float tickDelta, CallbackInfo ci) {
+        float scale = LegacyMods.itemScale(item.getItemStack());
+        if (scale == 1) return;
+        GlStateManager.translate(x, y, z);
+        GlStateManager.scale(scale, scale, scale);
+        GlStateManager.translate(-x, -y, -z);
+    }
 
     /** This places the item and returns how many to draw. */
     @Inject(method = "method_10221", at = @At("HEAD"), cancellable = true)

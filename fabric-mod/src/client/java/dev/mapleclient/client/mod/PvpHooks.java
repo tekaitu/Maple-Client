@@ -70,6 +70,9 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TntCountdownMod TNT = new dev.mapleclient.core.visual.TntCountdownMod(true);
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final dev.mapleclient.core.visual.SnapLookMod SNAPLOOK = new dev.mapleclient.core.visual.SnapLookMod();
+    public static final dev.mapleclient.core.visual.BiggerItemsMod BIGGER_ITEMS = new dev.mapleclient.core.visual.BiggerItemsMod();
+    public static final dev.mapleclient.core.visual.BackgroundFpsMod BACKGROUND_FPS = new dev.mapleclient.core.visual.BackgroundFpsMod();
+    public static final dev.mapleclient.core.visual.ViewBobbingMod CALM_VIEW = new dev.mapleclient.core.visual.ViewBobbingMod();
     public static final dev.mapleclient.core.player.LeaveGuardMod LEAVE = new dev.mapleclient.core.player.LeaveGuardMod();
     public static final dev.mapleclient.core.pack.PackOrganizerMod PACKS = new dev.mapleclient.core.pack.PackOrganizerMod(false);
     public static final dev.mapleclient.core.visual.SoundsMod SOUNDS = new dev.mapleclient.core.visual.SoundsMod(false);
@@ -93,7 +96,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, PACKS, LEAVE, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CALM_VIEW, BACKGROUND_FPS, PACKS, LEAVE, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -384,6 +387,11 @@ public final class PvpHooks {
 
     // ---- Dropped items --------------------------------------------------------------------------------------------------------
 
+    /** How many times its usual size this dropped item is drawn. */
+    public static float itemScale(net.minecraft.world.item.ItemStack stack) {
+        return on(BIGGER_ITEMS) ? BIGGER_ITEMS.scale(cfg(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()) : 1;
+    }
+
     public static boolean itemsLie() { return on(ITEM_PHYSICS); }
 
     /** Whether this item is a flat picture that turns to the player; that goes before Item Physics. */
@@ -439,6 +447,10 @@ public final class PvpHooks {
         button.setMessage(net.minecraft.network.chat.Component.literal(dev.mapleclient.core.player.LeaveGuardMod.LABEL));
         return false;
     }
+
+    public static int frameLimit(boolean windowActive, int limit) { return BACKGROUND_FPS.limit(cfg(), windowActive, limit); }
+    public static boolean worldSways() { return CALM_VIEW.worldSways(cfg()); }
+    public static boolean handSways() { return CALM_VIEW.handSways(cfg()); }
 
     public static boolean sortsPacks() { return on(PACKS); }
     public static void nextPackOrder() { PACKS.next(cfg()); }
