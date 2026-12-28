@@ -257,6 +257,8 @@ public final class PvpHooks {
         return net.minecraft.network.chat.Component.empty().append(time).append(" ").append(message);
     }
 
+    public static void chatArrived(int lines) { if (on(CHAT)) CHAT.arrived(lines, System.nanoTime()); }
+    public static float chatSlide() { return CHAT.slide(cfg(), System.nanoTime()); }
     public static boolean chatStaysOpen() { return CHAT.staysOpen(cfg()); }
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
 

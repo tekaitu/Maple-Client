@@ -1,11 +1,13 @@
 package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.core.player.LeaveGuardMod;
+import dev.mapleclient.core.player.ServerSwitcherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import dev.mapleclient.legacy.ui.MapleLegacyDashboardScreen;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.resource.language.I18n;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,14 +15,16 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Opens the Maple Dashboard from the pause menu, in the same corner as on the title screen. Also Leave Guard. */
+/** Opens the Maple Dashboard from the pause menu, in the same corner as on the title screen. Also Leave Guard and Server Switcher. */
 @Mixin(GameMenuScreen.class)
 public abstract class GameMenuScreenMixin extends Screen {
-    private static final int MAPLE_BUTTON_ID = 2741, LEAVE_ID = 1;
+    private static final int MAPLE_BUTTON_ID = 2741, SWITCH_ID = 2742, LEAVE_ID = 1;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void maple$addDashboardButton(CallbackInfo callback) {
         buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, Math.max(10, width - 112), Math.max(10, height - 32), 100, 20, "Maple Client"));
+        if (LegacyMods.switchesServers() && !client.isConnectedToRealms())
+            buttons.add(new ButtonWidget(SWITCH_ID, Math.max(10, width - 216), Math.max(10, height - 32), 100, 20, ServerSwitcherMod.LABEL));
         LegacyMods.LEAVE.reset();
     }
 
@@ -42,8 +46,9 @@ public abstract class GameMenuScreenMixin extends Screen {
 
     @Inject(method = "buttonClicked", at = @At("HEAD"), cancellable = true)
     private void maple$openDashboard(ButtonWidget button, CallbackInfo callback) {
-        if (button.id != MAPLE_BUTTON_ID) return;
-        client.setScreen(new MapleLegacyDashboardScreen((Screen) (Object) this));
+        if (button.id != MAPLE_BUTTON_ID && button.id != SWITCH_ID) return;
+        Screen menu = (Screen) (Object) this;
+        client.setScreen(button.id == SWITCH_ID ? new MultiplayerScreen(menu) : new MapleLegacyDashboardScreen(menu));
         callback.cancel();
     }
 }

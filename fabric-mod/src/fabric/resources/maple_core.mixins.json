@@ -27,6 +27,7 @@
     "ClientPacketListenerMixin",
     "EntityRenderDispatcherMixin",
     "FramerateLimitTrackerMixin",
+    "JoinMultiplayerScreenMixin",
     "SkullBlockRendererMixin",
     "StuckInBodyLayerMixin",
     "WindowMixin",

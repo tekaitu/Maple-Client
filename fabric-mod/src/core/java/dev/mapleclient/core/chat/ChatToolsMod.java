@@ -1,5 +1,6 @@
 package dev.mapleclient.core.chat;
 
+import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModCategory;
@@ -25,8 +26,15 @@ public final class ChatToolsMod implements MapleMod {
         Setting.slider("history", "History", "How many lines of chat you can scroll back. The game keeps 100.", 500, VANILLA_HISTORY, 2000, 100, "").group("Messages"),
         Setting.toggle("stack", "Stack repeats", "Show a message that comes several times in a row once, with a count such as (x3).", true).group("Messages"),
         Setting.toggle("open", "Keep the chat open", "Servers can close your menus, for example when a round begins. Your chat stays open while you write.", true).group("Messages"),
+        Setting.toggle("slide", "Slide in", "The chat moves up smoothly when a message arrives.", false).group("Messages"),
         Setting.text("hide", "Hide messages with", "Words or phrases, with commas between them.", 200, "word, another phrase").group("Hidden messages")));
 
+    /** The height of a line of chat, and how many seconds the chat takes to move up. */
+    private static final int LINE = 9, MOST_LINES = 4;
+    private static final float SLIDE_SECONDS = 0.18f;
+
+    private float slideFrom;
+    private long slideStart;
     private String last;
     private int times;
     private String hideText = "";
@@ -79,6 +87,23 @@ public final class ChatToolsMod implements MapleMod {
         times = repeats ? times + 1 : 1;
         last = message;
         return times;
+    }
+
+    /** Call this when a message with this many lines was added at the bottom. {@code now} is in nanoseconds. */
+    public void arrived(int lines, long now) {
+        // Messages that come while the chat still moves add to the way that is left.
+        slideFrom = Math.min(MOST_LINES * LINE, slide(now) + lines * LINE);
+        slideStart = now;
+    }
+
+    /** How far below its place the chat is drawn now. */
+    public float slide(MapleConfig c, long now) { return slideFrom > 0 && enabled(c) && ModSettings.bool(c, id(), SETTINGS, "slide") ? slide(now) : 0; }
+
+    private float slide(long now) {
+        if (slideFrom <= 0) return 0;
+        float time = (now - slideStart) / 1e9f / SLIDE_SECONDS;
+        if (time >= 1) slideFrom = 0;
+        return slideFrom * (1 - Anim.easeOut(Math.max(0, time)));
     }
 
     /** What to put behind a message that came {@code times} times; empty for one. */

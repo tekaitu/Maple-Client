@@ -1,5 +1,6 @@
 package dev.mapleclient.legacy.mixin;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.hud.ChatHudLine;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/** Chat tools: hidden words, stacked repeats, message times and a longer history. Nick Hider: the player's name in the lines shown. */
+/** Chat tools: hidden words, stacked repeats, message times, a longer history and the slide. Nick Hider: the player's name in the lines shown. */
 @Mixin(ChatHud.class)
 public abstract class ChatHudMixin {
     @Shadow @Final private List<ChatHudLine> messages;
@@ -36,7 +37,18 @@ public abstract class ChatHudMixin {
         if (times > 1) maple$removeNewest();
         maple$newest = LegacyMods.chatMessage(message, times);
         addMessage(maple$newest, 0);
+        // A repeat only changes its count, and a chat that was scrolled up stays where it is.
+        if (times == 1 && scrolledLines == 0) LegacyMods.chatArrived(maple$newestLines);
     }
+
+    @Inject(method = "render(I)V", at = @At("HEAD"))
+    private void maple$moveDown(int tick, CallbackInfo ci) {
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(0f, LegacyMods.chatSlide(), 0f);
+    }
+
+    @Inject(method = "render(I)V", at = @At("RETURN"))
+    private void maple$moveBack(int tick, CallbackInfo ci) { GlStateManager.popMatrix(); }
 
     /** Takes the newest message out, with all of its lines. */
     @Unique private void maple$removeNewest() {
