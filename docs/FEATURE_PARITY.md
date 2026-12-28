@@ -213,18 +213,27 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 - Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
 - Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
 - Minecraft 1.8.9 draws text one character at a time. Maple now draws plain ASCII from a copy of the same font sheet, so it looks the same and joins the batch. Other scripts, formatting codes, the unicode font and font sheets wider than 512 pixels still use Minecraft's own drawing.
-- On 1.21.11, panel blur copies and blurs the screen once per frame and radius, and every panel shares it. It used to copy an area per panel, but Minecraft distorts such partial copies, so panels showed the wrong part of the screen. The cost of the new way was not measured on a graphics card.
+- On 1.21.11, panel blur blurs the screen once per frame and radius, and every panel shares it.
 - A hidden HUD (F1 or F3) and a HUD with no widgets return before any drawing.
 - Changed settings are written to disk together, a quarter of a second after the first change, on a background thread. Dragging a widget used to write the file on every movement.
 
-Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, about 150 frames each. "Draws" counts Maple's drawing calls, which Minecraft batches further.
+Minecraft 1.21.11, software OpenGL, 1280×720, GUI scale 2, made-up friends and servers. Medians of 1500 frames of building one page on the render thread, which is Maple's part of the work; Minecraft draws the elements afterwards. Measured on the same machine before and after panels became one element each (`MAPLE_COST_CAPTURE=1` in the GameTest prints this table).
 
-| 1.21.11 Mods list | Average | 95th percentile | Draws |
-| --- | --- | --- | --- |
-| Old Java menu | 3.84 ms | 5.13 ms | 1021 |
-| Shared screen | 1.08 ms | 1.69 ms | 455 |
+| 1.21.11 page | Before | After |
+| --- | --- | --- |
+| Title screen | 0.16 ms, 86 KB, 211 elements | 0.06 ms, 60 KB, 41 elements |
+| Dashboard | 0.20 ms, 130 KB, 229 elements | 0.06 ms, 102 KB, 41 elements |
+| Servers | 0.24 ms, 112 KB, 251 elements | 0.06 ms, 83 KB, 61 elements |
+| Wardrobe | 0.66 ms, 182 KB, 444 elements | 0.09 ms, 125 KB, 79 elements |
+| Friends | 2.15 ms, 383 KB, 701 elements | 0.22 ms, 274 KB, 108 elements |
+| Mods | 0.60 ms, 189 KB, 404 elements | 0.10 ms, 132 KB, 90 elements |
+| Appearance | 2.20 ms, 398 KB, 802 elements | 0.17 ms, 239 KB, 111 elements |
+| HUD editor, with background blur | 23.7 ms, 224 KB, 316 elements | 5.3 ms, 179 KB, 44 elements |
+| Minecraft's own options page, for comparison | 0.04 ms, 30 KB, 40 elements | the same |
 
-- Minecraft 1.21.11 orders GUI elements by bounds in whole GUI units and can lose the last fraction of a unit, which hid the right edge of some outlines at GUI scale 3. Maple cuts such rectangles in two, so this list draws 455 instead of 434.
+- Minecraft compares the area of each new element with those already on the page, so the time grew with the square of their number. A rounded panel was seven elements or more; now it is one. 102 pictures of the pages from before and after differ only in moving parts, such as the frame counter, and by at most 8 of 255 steps of a colour elsewhere.
+- The HUD editor spends nearly all of its time in the blur, which software OpenGL runs on the processor. The blur now reads the screen directly instead of a copy, and makes a picture of half the width and height. It was not measured on a graphics card.
+- An element tells Minecraft every GUI unit it touches. Minecraft's own rounding can lose the last fraction of a unit, which used to hide the right edge of some outlines at GUI scale 3.
 
 ## Next
 
