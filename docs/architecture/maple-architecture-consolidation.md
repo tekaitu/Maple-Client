@@ -24,7 +24,7 @@ Animation time comes from `UiClock` in real seconds. Before this, modern screens
 
 JNI links by method name only, so a parameter mismatch still loads. This happened: the HUD editor's Rust export had no palette parameter, read the colour array as the text measurer, and every label measured zero wide. Three things now guard the boundary:
 
-- the native API version (currently **6**: it adds the Mods screen), checked at load;
+- the native API version (currently **7**: it adds the profiles and key binds pages), checked at load;
 - `jni_signatures.txt`, generated from the Rust exports and checked against each adapter's Java declarations (`JniContractTest`);
 - `all_commands.hex`, one frame with every draw command, written by Rust and decoded by `UiFrameTest`.
 

@@ -18,6 +18,7 @@ import java.util.Set;
 
 /** A scripted game for module and HUD tests: no Minecraft anywhere. */
 final class TestContext implements ModContext {
+    final java.nio.file.Path directory;
     final MapleConfig config;
     final InputTracker input = new InputTracker();
     int fps = 144, ping = 30, screenW = 427, screenH = 240;
@@ -28,7 +29,7 @@ final class TestContext implements ModContext {
     final Set<GameAction> down = EnumSet.noneOf(GameAction.class);
 
     TestContext() {
-        try { config = MapleConfig.get(Files.createTempDirectory("maple-test")); } catch (IOException e) { throw new IllegalStateException(e); }
+        try { directory = Files.createTempDirectory("maple-test"); config = MapleConfig.get(directory); } catch (IOException e) { throw new IllegalStateException(e); }
     }
 
     @Override public MapleConfig config() { return config; }
@@ -63,6 +64,17 @@ final class TestContext implements ModContext {
     @Override public List<String> resourcePacks() { return packs; }
     @Override public dev.mapleclient.core.combat.CombatTracker combat() { return combat; }
     @Override public List<dev.mapleclient.core.module.EffectInfo> effects() { return effects; }
+
+    List<dev.mapleclient.core.module.BossBarInfo> bossBars = new ArrayList<dev.mapleclient.core.module.BossBarInfo>();
+    @Override public List<dev.mapleclient.core.module.BossBarInfo> bossBars() { return bossBars; }
+    int hunger = 20;
+    float saturation;
+    dev.mapleclient.core.module.ScoreboardInfo scoreboard;
+    final java.util.Map<dev.mapleclient.core.module.ItemKind, dev.mapleclient.core.module.ItemCount> items = new java.util.HashMap<dev.mapleclient.core.module.ItemKind, dev.mapleclient.core.module.ItemCount>();
+    @Override public int hunger() { return hunger; }
+    @Override public float saturation() { return saturation; }
+    @Override public dev.mapleclient.core.module.ScoreboardInfo scoreboard() { return scoreboard; }
+    @Override public dev.mapleclient.core.module.ItemCount itemCount(dev.mapleclient.core.module.ItemKind kind) { return items.get(kind); }
 
     /** Records what a widget draws. */
     static final class Rec implements Canvas {

@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_8",
   "client": [
     "ArmorFeatureRendererMixin",
+    "CameraMixin",
+    "ChatHudMixin",
     "ClientPlayerInteractionManagerMixin",
     "EntityRenderDispatcherMixin",
     "GameMenuScreenMixin",
@@ -16,9 +18,12 @@
     "KeyBindingMixin",
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
+    "MouseInputMixin",
+    "ScreenMixin",
     "TextRendererMixin",
     "TranslationStorageMixin",
-    "WorldMixin"
+    "WorldMixin",
+    "WorldRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

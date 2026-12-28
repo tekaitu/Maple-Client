@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 6;
+    private static final int NATIVE_API_VERSION = 7;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean apiVerified;

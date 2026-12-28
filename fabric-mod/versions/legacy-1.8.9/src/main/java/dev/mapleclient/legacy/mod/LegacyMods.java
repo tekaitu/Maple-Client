@@ -2,18 +2,22 @@ package dev.mapleclient.legacy.mod;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.player.NametagMod;
 import dev.mapleclient.core.pvp.CrosshairMod;
 import dev.mapleclient.core.pvp.HitColorMod;
 import dev.mapleclient.core.pvp.HitboxesMod;
 import dev.mapleclient.core.pvp.KeyLatch;
 import dev.mapleclient.core.pvp.LowFireMod;
+import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
@@ -31,15 +35,23 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.HoverEvent;
+import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
+import java.time.LocalTime;
+
 /** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
 public final class LegacyMods {
     public static final KeyBinding ZOOM_KEY = new KeyBinding("key.maple.zoom", Keyboard.KEY_C, "key.category.maple_core.general");
+    public static final KeyBinding PERSPECTIVE_KEY = new KeyBinding("key.maple.perspective", Keyboard.KEY_LMENU, "key.category.maple_core.general");
     private static final ZoomMod ZOOM = new ZoomMod();
     private static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
     private static final CrosshairMod CROSSHAIR = new CrosshairMod();
@@ -47,18 +59,75 @@ public final class LegacyMods {
     private static final HitColorMod HIT_COLOR = new HitColorMod();
     private static final HitboxesMod HITBOXES = new HitboxesMod();
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    private static final ChatToolsMod CHAT = new ChatToolsMod();
+    private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
+    private static final NametagMod NAMETAG = new NametagMod(false);
+    private static final RawInputMod RAW_INPUT = new RawInputMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
     private static final Anim.Clock CLOCK = new Anim.Clock();
 
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        // Where the mouse can't be read directly the option would do nothing, so it is not listed.
+        if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
     private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- perspective -----------------------------------------------------------------------------------------------------------
+
+    private static int perspectiveBefore;
+    private static Entity turned;
+    private static float yaw, prevYaw, pitch, prevPitch;
+
+    /** Mouse movement in the units of the game's own turning. Returns true when it moved the camera and must not turn the player. */
+    public static boolean turnCamera(float yawBy, float pitchBy) {
+        if (!PERSPECTIVE.look.active()) return false;
+        PERSPECTIVE.look.turn(yawBy * 0.15f, -pitchBy * 0.15f);
+        return true;
+    }
+
+    /**
+     * This version has no camera of its own: it reads the player's angles wherever it needs the view. So the player faces the camera's
+     * way for just those calls, between this and {@link #endCamera}, and everything else, aiming included, sees the real angles.
+     */
+    public static void beginCamera() {
+        Entity player = MinecraftClient.getInstance().player;
+        if (!PERSPECTIVE.look.active() || turned != null || player == null) return;
+        turned = player;
+        yaw = player.yaw;
+        prevYaw = player.prevYaw;
+        pitch = player.pitch;
+        prevPitch = player.prevPitch;
+        player.yaw = player.prevYaw = PERSPECTIVE.look.yaw();
+        player.pitch = player.prevPitch = PERSPECTIVE.look.pitch();
+    }
+
+    public static void endCamera() {
+        if (turned == null) return;
+        turned.yaw = yaw;
+        turned.prevYaw = prevYaw;
+        turned.pitch = pitch;
+        turned.prevPitch = prevPitch;
+        turned = null;
+    }
+
+    // ---- mouse -----------------------------------------------------------------------------------------------------------------
+
+    public static boolean rawMouse() { return LegacyRawMouse.supported() && on(RAW_INPUT); }
+
+    // ---- nametag ---------------------------------------------------------------------------------------------------------------
+
+    /** Your own name over your head in third person. Menus that draw the player turn entity shadows off first and stay without a name. */
+    public static boolean showsOwnName(LivingEntity entity) {
+        MinecraftClient game = MinecraftClient.getInstance();
+        return entity == game.player && game.options.perspective != 0 && MinecraftClient.isHudEnabled() && entity.rider == null && !entity.isInvisible()
+            && game.getEntityRenderManager().shouldRenderShadows() && NAMETAG.showOwn(config());
+    }
 
     // ---- toggle sprint and sneak ---------------------------------------------------------------------------------------------
 
@@ -68,6 +137,15 @@ public final class LegacyMods {
         boolean enabled = on(TOGGLE);
         SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
         SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));
+        boolean allowed = on(PERSPECTIVE) && game.currentScreen == null && game.getCameraEntity() == game.player;
+        if (PERSPECTIVE.look.update(allowed, PERSPECTIVE_KEY.isPressed(), PERSPECTIVE.tap(config), game.player.yaw, game.player.pitch)) {
+            if (PERSPECTIVE.look.active()) {
+                perspectiveBefore = game.options.perspective;
+                game.options.perspective = 1;
+            } else {
+                game.options.perspective = perspectiveBefore;
+            }
+        }
     }
 
     private static int presses(KeyBinding key) {
@@ -160,6 +238,34 @@ public final class LegacyMods {
 
     public static float rain(World world, float real) { return changesSky(world) ? TIME_WEATHER.rain(config(), real) : real; }
     public static float thunder(World world, float real) { return changesSky(world) ? TIME_WEATHER.thunder(config(), real) : real; }
+
+    // ---- chat ------------------------------------------------------------------------------------------------------------------
+
+    /** This version cannot copy on a click. As its own class it can't be confused with an event sent by a server. */
+    private static final class CopyEvent extends ClickEvent {
+        CopyEvent(String text) { super(Action.SUGGEST_COMMAND, text); }
+    }
+
+    /** A chat message as it is shown: with its time in front, which copies the message when it is clicked. */
+    public static Text chatMessage(Text message) {
+        if (!on(CHAT)) return message;
+        String stamp = CHAT.stamp(config(), LocalTime.now());
+        if (stamp.isEmpty()) return message;
+        Text time = new LiteralText(stamp);
+        time.getStyle().setFormatting(Formatting.GRAY);
+        if (CHAT.copies(config())) time.getStyle()
+            .setClickEvent(new CopyEvent(Formatting.strip(message.asUnformattedString())))
+            .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new LiteralText("Click to copy")));
+        return new LiteralText("").append(time).append(" ").append(message);
+    }
+
+    /** The text to copy when this part of the chat is clicked, or null when it is not one of our times. */
+    public static String copied(Text clicked) {
+        ClickEvent event = clicked == null ? null : clicked.getStyle().getClickEvent();
+        return event instanceof CopyEvent ? event.getValue() : null;
+    }
+
+    public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
 
     // ---- hit colour ------------------------------------------------------------------------------------------------------------
 

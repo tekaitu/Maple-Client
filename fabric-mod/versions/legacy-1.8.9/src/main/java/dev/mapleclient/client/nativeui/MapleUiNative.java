@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
 public final class MapleUiNative {
-    private static final int API_VERSION = 6;
+    private static final int API_VERSION = 7;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean compatible;
@@ -179,6 +179,7 @@ public final class MapleUiNative {
         @Override public void setSettings(String[] strings, int[] numbers) { setHudSettings(strings, numbers); }
         @Override public void setPalette(int[] palette) { if (handle != 0) nativeModsSetPalette(handle, palette); }
         @Override public void openPage(int page) { if (handle != 0) nativeModsOpen(handle, page); }
+        @Override public void setPageState(int page, String[] values) { if (handle != 0) nativeModsSetPageState(handle, page, values); }
         @Override public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
         @Override public void syncHudWidget(int index, float x, float y, float width, float height, int state) {
             if (handle != 0) nativeHudEditorSyncWidget(handle, index, x, y, width, height, state);
@@ -203,6 +204,7 @@ public final class MapleUiNative {
     private static native void nativeModsSetMods(long handle, String[] strings, int[] numbers);
     private static native void nativeModsSetPalette(long handle, int[] palette);
     private static native void nativeModsOpen(long handle, int page);
+    private static native void nativeModsSetPageState(long handle, int page, String[] values);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, int features, int[] palette,
         HostTextMeasurer textMeasurer);

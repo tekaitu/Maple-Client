@@ -64,6 +64,19 @@ public interface ModContext {
     /** Helmet, chestplate, leggings and boots, null for an empty slot; example pieces when there is no player. */
     default java.util.List<ItemInfo> armor() { return java.util.Collections.emptyList(); }
 
+    /** What the player carries of one kind; null when there is nothing to count (an empty hand). An example when there is no player. */
+    default ItemCount itemCount(ItemKind kind) { return null; }
+
+    /** The hunger the food bar shows, 0 to 20, and the hidden saturation that is used up first. */
+    default int hunger() { return 20; }
+    default float saturation() { return 0; }
+
+    /** The scoreboard the server shows in the sidebar, or null when there is none or the game draws it itself. */
+    default ScoreboardInfo scoreboard() { return null; }
+
+    /** The boss bars to show, top first; empty when there are none or the game draws them itself. */
+    default java.util.List<BossBarInfo> bossBars() { return java.util.Collections.emptyList(); }
+
     /** Active potion effects on the player; empty when there is no world. */
     default java.util.List<EffectInfo> effects() { return java.util.Collections.emptyList(); }
 

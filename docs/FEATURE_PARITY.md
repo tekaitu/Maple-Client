@@ -40,11 +40,18 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Combo counter, reach display | Yes | Partly | Done (U; attack hook C) | Done (U, R against a zombie) |
 | Server address, resource pack, memory | Yes | Partly | Done (U; in a world C) | Done (U; server address C) |
 | Friends list | Yes | No | On hold | Missing |
-| Item counter, saturation, scoreboard options, boss bar options, stopwatch, cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
+| Saturation, item counter | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R; own colour and hiding U) |
+| Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
 | Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
+
+The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
 
 Known HUD limits:
 
+- In 1.21.11, Maple's own Keybinds page lists only the on/off keys. The keys for zoom, free look and the stopwatch are in the game's Controls; the shared screen on 1.8.9 lists them all.
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
@@ -55,9 +62,14 @@ Known HUD limits:
 | --- | --- | --- | --- | --- |
 | Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
 | Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
-| Nametag, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
+| Your own nametag in third person | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
+| Maple leaf beside Maple players' names | Own badge | Own badge | Done (from earlier work, not rechecked here) | Missing: this version doesn't know yet who uses Maple |
+| Raw mouse input | Yes | Yes | Done (from earlier work, not rechecked here) | Windows only (U; R with a simulated mouse, not yet tried on Windows) |
 | Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
+| Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
+| Chat filters, stacked repeats | Yes | Mostly | Missing | Missing |
+| Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
@@ -67,6 +79,8 @@ Gameplay mod notes:
 - Hit colour intensity is stored under a new name, because an old saved value meant the opposite. A player who had changed it starts again at the game's own 30%.
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
+- Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
+- Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
 - On 1.8.9, hitboxes use the game's F3+B display, so invisible entities stay hidden.
 
 ## Screens
@@ -78,7 +92,7 @@ Gameplay mod notes:
 | Pause menu entry | Done (from earlier work) | Done (R) |
 | Mods list: search, categories, favourites, on/off | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
-| Profiles, key binds | Done (from earlier work), Java only | Missing |
+| Profiles, key binds | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
@@ -108,9 +122,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Add the most requested missing mods: free look, chat tools, saturation, item counter, scoreboard options.
-2. Add profiles and key binds to the shared screen.
-3. Bring nametag and raw input to 1.8.9.
-4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+1. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+2. Add cooldowns to the HUD.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

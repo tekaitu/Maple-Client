@@ -344,6 +344,8 @@ class PvpModsTest {
         m.setEnabled(c, false);
         assertTrue(m.enabled(c), "core-protected Nametag module remains active");
         assertTrue(m.showOwn(c), "and third-person own-nametag option still applies");
+        assertTrue(m.description().contains("leaf"));
+        assertFalse(new dev.mapleclient.core.player.NametagMod(false).description().contains("leaf"), "no promise where names get no leaf");
     }
 
     @Test void formatChoicesPreviewHowTheyWillLook() {

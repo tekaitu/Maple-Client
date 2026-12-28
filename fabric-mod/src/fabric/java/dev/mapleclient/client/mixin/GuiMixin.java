@@ -1,12 +1,15 @@
 package dev.mapleclient.client.mixin;
 
+import dev.mapleclient.client.mod.BossBarHook;
 import dev.mapleclient.client.mod.PvpHooks;
+import dev.mapleclient.client.mod.SidebarHook;
 import dev.mapleclient.client.runtime.MapleHooks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.scores.Objective;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,6 +31,18 @@ public abstract class GuiMixin {
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$customCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (PvpHooks.drawCrosshair(graphics)) ci.cancel();
+    }
+
+    @Inject(method = "render", at = @At("HEAD"), require = 0)
+    private void maple$beforeHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        SidebarHook.beginFrame();
+        BossBarHook.beginFrame();
+    }
+
+    /** The Scoreboard widget draws the sidebar in its own place. */
+    @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true, require = 0)
+    private void maple$sidebar(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
+        if (SidebarHook.take(objective)) ci.cancel();
     }
 
     @Inject(method = "render", at = @At("TAIL"), require = 0)

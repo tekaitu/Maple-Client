@@ -35,14 +35,11 @@ public final class PlannedCatalog {
         new Entry("classic_pvp", "Classic PvP", "1.8-style combat feel: blocking pose and swing animations.", ModCategory.COMBAT, Icons.SWORD, ""),
         new Entry("damage_indicator", "Damage Indicator", "Shows how much damage each hit deals.", ModCategory.COMBAT, Icons.HEART, ""),
 
-        new Entry("perspective", "Perspective", "Hold a key to look around your character without turning.", ModCategory.MOVEMENT, Icons.ORBIT, ""),
-
         new Entry("item_physics", "Item Physics", "Dropped items lie flat on the ground.", ModCategory.RENDER, Icons.FALL, ""),
         new Entry("skin_layers", "3D Skin Layers", "Skin overlay layers rendered with depth.", ModCategory.RENDER, Icons.LAYERS, ""),
         new Entry("particles", "Particles", "Control how many particles are shown.", ModCategory.RENDER, Icons.SPARKLES, ""),
         new Entry("motion_blur", "Motion Blur", "Blends frames while you turn, with adjustable strength.", ModCategory.RENDER, Icons.BLUR, ""),
 
-        new Entry("chat_tools", "Chat Tools", "Chat timestamps, filters and quick copy.", ModCategory.UTILITY, Icons.CHAT, ""),
         new Entry("clip_system", "Lightweight Clip System", "Save the last moments as a short clip with low overhead.", ModCategory.UTILITY, Icons.FILM, ""),
 
         new Entry("private_chats", "Private Chats", "Direct messages with friends.", ModCategory.SOCIAL, Icons.LOCKCHAT, PLATFORM),

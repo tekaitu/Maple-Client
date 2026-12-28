@@ -51,4 +51,32 @@ class VisualModsTest {
         assertEquals(0.4f, m.rain(c, 0.4f));
         assertEquals(0.7f, m.thunder(c, 0.7f));
     }
+
+    @Test void lookingAroundStartsWhereThePlayerLooksAndLeavesThemAlone() {
+        FreeLook look = new FreeLook();
+        assertFalse(look.update(true, false, false, 10, 20));
+        assertTrue(look.update(true, true, false, 10, 20), "starts with the key");
+        assertEquals(10f, look.yaw());
+        look.turn(90, 200);
+        assertEquals(100f, look.yaw());
+        assertEquals(90f, look.pitch(), "cannot tip over");
+        assertFalse(look.update(true, true, false, 11, 21), "the player's own view does not pull it back");
+        assertEquals(100f, look.yaw());
+        assertTrue(look.update(true, false, false, 10, 20), "ends with the key");
+        assertFalse(look.active());
+    }
+
+    @Test void tappingKeepsLookingAroundUntilTheNextTap() {
+        FreeLook look = new FreeLook();
+        assertTrue(look.update(true, true, true, 0, 0));
+        assertFalse(look.update(true, true, true, 0, 0), "holding is one tap");
+        assertFalse(look.update(true, false, true, 0, 0));
+        assertTrue(look.active());
+        assertTrue(look.update(true, true, true, 0, 0));
+        assertFalse(look.active());
+        look.update(true, false, true, 0, 0);
+        look.update(true, true, true, 0, 0);
+        assertTrue(look.update(false, false, true, 0, 0), "a screen or switching the module off ends it");
+        assertFalse(look.active());
+    }
 }

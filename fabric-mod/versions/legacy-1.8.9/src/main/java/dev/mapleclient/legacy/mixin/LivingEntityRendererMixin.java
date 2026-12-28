@@ -2,11 +2,14 @@ package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Hit colour: the first four values put into the buffer are the hurt flash; the next four are the creeper flash. */
+/** Hit colour: the first four values put into the buffer are the hurt flash; the next four are the creeper flash. Nametag: your own name. */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
     @ModifyArg(method = "method_10252(Lnet/minecraft/entity/LivingEntity;FZ)Z", at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 0, remap = false))
@@ -20,4 +23,9 @@ public abstract class LivingEntityRendererMixin {
 
     @ModifyArg(method = "method_10252(Lnet/minecraft/entity/LivingEntity;FZ)Z", at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 3, remap = false))
     private float maple$strength(float vanilla) { return LegacyMods.hitColor(3, vanilla); }
+
+    @Inject(method = "hasLabel(Lnet/minecraft/entity/LivingEntity;)Z", at = @At("RETURN"), cancellable = true)
+    private void maple$ownName(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValueZ() && LegacyMods.showsOwnName(entity)) cir.setReturnValue(true);
+    }
 }
