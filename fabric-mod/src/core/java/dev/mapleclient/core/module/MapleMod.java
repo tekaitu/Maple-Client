@@ -34,7 +34,7 @@ public interface MapleMod {
     default String note() { return ""; }
     default boolean defaultEnabled() { return false; }
     default boolean favorite(MapleConfig config) { return config.getBoolean("favorite." + id(), false); }
-    default boolean enabled(MapleConfig config) { return available() && (isCoreProtected() || config.getBoolean("enabled." + id(), defaultEnabled())); }
+    default boolean enabled(MapleConfig config) { return available() && (isCoreProtected() || config.getBoolean(MapleConfig.key("enabled.", id()), defaultEnabled())); }
 
     /** Switches the module and runs its lifecycle hook (when the registry has a bound {@link ModContext}). */
     default void setEnabled(MapleConfig config, boolean enabled) {
@@ -42,7 +42,7 @@ public interface MapleMod {
         if (isCoreProtected() && !enabled) return;
         boolean wasEnabled = enabled(config);
         if (wasEnabled == enabled) return;
-        config.put("enabled." + id(), Boolean.toString(enabled));
+        config.put(MapleConfig.key("enabled.", id()), Boolean.toString(enabled));
         if (!ModRegistry.isBound()) return;
         if (enabled) onEnable(ModRegistry.context()); else onDisable(ModRegistry.context());
     }

@@ -45,6 +45,25 @@ public interface ModContext {
     /** The player's horizontal facing in degrees, as the game reports it (0 = south, 90 = west). */
     default float playerYaw() { return 0; }
 
+    /** The player's horizontal speed in blocks per second. */
+    default double playerSpeed() { return 0; }
+
+    /** World age in ticks as the sky shows it (24000 per day), or -1 when there is no world. */
+    default long worldTime() { return -1; }
+
+    /** Address of the current server; empty in singleplayer or without a world. */
+    default String serverAddress() { return ""; }
+
+    /** Names of the player's active resource packs, the one with the highest priority first; empty when only the default is in use. */
+    default java.util.List<String> resourcePacks() { return java.util.Collections.emptyList(); }
+
+    /** The player's own recent hits. */
+    dev.mapleclient.core.combat.CombatTracker NO_COMBAT = new dev.mapleclient.core.combat.CombatTracker();
+    default dev.mapleclient.core.combat.CombatTracker combat() { return NO_COMBAT; }
+
+    /** Helmet, chestplate, leggings and boots, null for an empty slot; example pieces when there is no player. */
+    default java.util.List<ItemInfo> armor() { return java.util.Collections.emptyList(); }
+
     /** Active potion effects on the player; empty when there is no world. */
     default java.util.List<EffectInfo> effects() { return java.util.Collections.emptyList(); }
 

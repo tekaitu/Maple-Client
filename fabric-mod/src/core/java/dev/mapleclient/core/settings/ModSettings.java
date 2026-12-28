@@ -3,6 +3,8 @@ package dev.mapleclient.core.settings;
 import dev.mapleclient.core.config.MapleConfig;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Reads and writes feature options in the Maple config as {@code mod.<modId>.<key>}, always normalized by their {@link Setting}. */
 public final class ModSettings {
@@ -16,9 +18,26 @@ public final class ModSettings {
     }
 
     public static String get(MapleConfig c, String modId, List<Setting> all, String key) {
-        Setting s = find(all, key);
-        return s.normalize(c.getString(configKey(modId, key), s.defaultValue()));
+        Values current = values;
+        if (current == null || current.config != c || current.revision != c.revision()) values = current = new Values(c);
+        Map<String, String> mod = current.byMod.get(modId);
+        if (mod == null) current.byMod.put(modId, mod = new ConcurrentHashMap<String, String>());
+        String value = mod.get(key);
+        if (value == null) {
+            Setting s = find(all, key);
+            mod.put(key, value = s.normalize(c.getString(configKey(modId, key), s.defaultValue())));
+        }
+        return value;
     }
+
+    /** Normalized values of one state of the settings; widgets read theirs many times per frame. */
+    private static final class Values {
+        final MapleConfig config;
+        final int revision;
+        final Map<String, Map<String, String>> byMod = new ConcurrentHashMap<String, Map<String, String>>();
+        Values(MapleConfig config) { this.config = config; revision = config.revision(); }
+    }
+    private static volatile Values values;
 
     public static boolean bool(MapleConfig c, String modId, List<Setting> all, String key) { return get(c, modId, all, key).equals("true"); }
 

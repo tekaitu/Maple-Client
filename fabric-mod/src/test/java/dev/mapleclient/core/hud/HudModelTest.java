@@ -128,15 +128,15 @@ class HudModelTest {
             @Override public void render(dev.mapleclient.core.render.Canvas canvas, int x, int y, float tick, ModContext c) { }
         };
         assertEquals(193, e.x(c, 427));
-        assertEquals(216, e.y(c, 240));
-        assertEquals(136, e.y(c, 160), "a bottom anchor stays in view when Minecraft's logical viewport shrinks");
+        assertEquals(160, e.y(c, 240));
+        assertEquals(80, e.y(c, 160), "a bottom anchor stays in view when Minecraft's logical viewport shrinks");
         e.setPosition(c, 20, 30, 427, 240);
         assertEquals(20, e.x(c, 427), "dragging an anchored widget makes its position explicit");
         assertEquals(30, e.y(c, 240));
         HudLayout.resetPosition(e, c, 427, 240);
         assertEquals("BOTTOM_CENTER", c.getString("hud.anchor.center", ""));
         assertEquals(193, e.x(c, 427));
-        assertEquals(216, e.y(c, 240));
+        assertEquals(160, e.y(c, 240));
     }
 
     @Test void hitFindsTheTopmostActiveWidget() {
@@ -280,5 +280,30 @@ class HudModelTest {
         assertEquals(1, disabled[0], "removing only takes it out of the layout; the module's switch is untouched");
         HudLayout.restore(m, c);
         assertTrue(HudLayout.isActive(m, c));
+    }
+
+    @Test void aMovedWidgetStaysAtItsSideWhenTheScreenChanges() {
+        MapleConfig c = ctx.config();
+        HudElement e = box("a", 40, 16);
+        e.setPosition(c, 427 - 40 - 10, 240 - 16 - 6, 427, 240);
+        assertEquals(640 - 40 - 10, e.x(c, 640));
+        assertEquals(360 - 16 - 6, e.y(c, 360));
+        e.setPosition(c, (427 - 40) / 2 + 5, 7, 427, 240);
+        assertEquals((640 - 40) / 2 + 5, e.x(c, 640));
+        assertEquals(7, e.y(c, 360));
+        assertEquals(0, e.x(c, 30), "never off a small screen");
+        HudLayout.resetPosition(e, c, 640, 360);
+        assertEquals(e.defaultX(), e.x(c, 640));
+    }
+
+    @Test void positionsFromOlderVersionsAndDamagedOnesStillWork() {
+        MapleConfig c = ctx.config();
+        HudElement e = box("a", 40, 16);
+        c.put("hud.x.a", "120");
+        assertEquals(120, e.x(c, 640));
+        for (String damaged : new String[] {"END:", "END:x", "SIDEWAYS:4", ":", "nonsense"}) {
+            c.put("hud.fromx.a", damaged);
+            assertEquals(120, e.x(c, 640), damaged);
+        }
     }
 }

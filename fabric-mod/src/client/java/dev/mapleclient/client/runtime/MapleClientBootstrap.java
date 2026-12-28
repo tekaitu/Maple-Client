@@ -5,21 +5,15 @@ import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.bridge.MapleBridgeClient;
 import dev.mapleclient.client.cosmetics.MapleCosmeticManager;
 import dev.mapleclient.client.cosmetics.OptifineCapes;
-import dev.mapleclient.client.mod.ArmorStatusMod;
 import dev.mapleclient.client.mod.ClientModContext;
+import dev.mapleclient.client.mod.CombatHooks;
 import dev.mapleclient.client.mod.ModKeys;
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.core.config.MapleConfig;
-import dev.mapleclient.core.hud.CoordinatesMod;
+import dev.mapleclient.core.hud.CoreWidgets;
 import dev.mapleclient.core.hud.CosmeticsMod;
-import dev.mapleclient.core.hud.CpsMod;
-import dev.mapleclient.core.hud.FpsMod;
 import dev.mapleclient.core.hud.FriendsListMod;
-import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
-import dev.mapleclient.core.hud.KeystrokesMod;
-import dev.mapleclient.core.hud.PingMod;
-import dev.mapleclient.core.hud.PotionEffectsMod;
 import dev.mapleclient.core.log.CoreLog;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.module.PlannedCatalog;
@@ -72,23 +66,20 @@ public final class MapleClientBootstrap {
         MapleCosmeticManager.initialize(gameDir);
 
         ModRegistry.bind(ClientModContext.INSTANCE);
-        ModRegistry.register(new FpsMod());
-        ModRegistry.register(new PingMod());
-        ModRegistry.register(new ArmorStatusMod());
-        ModRegistry.register(new KeystrokesMod());
-        ModRegistry.register(new CpsMod());
-        ModRegistry.register(new CoordinatesMod());
-        ModRegistry.register(new PotionEffectsMod());
+        CoreWidgets.register();
         for (var pvp : PvpHooks.modules()) {
             ModRegistry.register(pvp);
         }
-        ModRegistry.register(new FriendsListMod());
+        FriendsListMod friends = new FriendsListMod();
+        ModRegistry.register(friends);
+        HudElementRegistry.register(friends);
         // On hold: waiting for full in-world 3D cosmetics overlay HUD bindings.
         ModRegistry.register(new CosmeticsMod());
         PlannedCatalog.registerAll();
 
         ModKeys.registerAll();
         PvpHooks.register();
+        CombatHooks.register();
 
         MapleConfig mapleConfig = MapleConfig.get(gameDir);
         Appearance.syncFromLauncher(
@@ -107,9 +98,6 @@ public final class MapleClientBootstrap {
         }
         MapleKeyRegistry.attachIfNeeded(Minecraft.getInstance());
 
-        for (String id : new String[] { "fps", "ping", "armor_status", "keystrokes", "cps", "coordinates", "potion_effects", "friends" }) {
-            HudElementRegistry.register((HudElement) ModRegistry.find(id).orElseThrow());
-        }
 
         // Report active server address to the launcher loopback bridge once per second (20 ticks).
         final int[] presenceTicks = { 0 };

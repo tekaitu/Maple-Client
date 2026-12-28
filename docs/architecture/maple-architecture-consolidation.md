@@ -13,7 +13,9 @@ Status: 2026-12-28. This describes what the code does now, what was measured, an
 | --- | --- | --- |
 | Host | `McUiFrameHost` on `McCanvas` / `GuiGraphics` | `LegacyCanvas`, one texture and one vertex batch |
 | Text | Minecraft font engine with Inter | Inter rasterized by Java2D at the display's pixel size (`LegacyFont`) |
-| Region blur, textures, HUD host widgets | Yes | Not yet; no 1.8.9 screen uses them |
+| Region blur | Yes | No; surfaces keep their tint and border |
+| Textures, HUD host widgets | Yes | Yes |
+| Game data for widgets (`ModContext`) | `ClientModContext` | `LegacyModContext` |
 | Without the native library | Separate Java widgets (`MapleComponentKit`) | "Unavailable" message |
 
 Animation time comes from `UiClock` in real seconds. Before this, modern screens passed Minecraft's tick delta where seconds were expected.
@@ -22,7 +24,7 @@ Animation time comes from `UiClock` in real seconds. Before this, modern screens
 
 JNI links by method name only, so a parameter mismatch still loads. This happened: the HUD editor's Rust export had no palette parameter, read the colour array as the text measurer, and every label measured zero wide. Three things now guard the boundary:
 
-- the native API version (currently **4**), checked at load;
+- the native API version (currently **5**: the HUD editor is told which screens the host has, and leaves out buttons for the others), checked at load;
 - `jni_signatures.txt`, generated from the Rust exports and checked against each adapter's Java declarations (`JniContractTest`);
 - `all_commands.hex`, one frame with every draw command, written by Rust and decoded by `UiFrameTest`.
 
@@ -59,11 +61,17 @@ Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Ja
 ## Findings
 
 1. **Sharing was real for the tree but not for drawing.** Two decoders and two shape renderers had drifted apart. Fixed: one reader and one set of shapes.
-2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. All other screens (Social, Wardrobe, Mods, Title, Servers) are Java only and are not available on 1.8.9.
+2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. The HUD editor now runs on 1.8.9 too. All other screens (Social, Wardrobe, Mods, Title, Servers) are Java only and are not available on 1.8.9.
 3. **The reason for the Java copies was distribution.** No Maple-Client workflow passed a native library to the mod build, so a CI build could only show the Java version. This is step 1 of the roadmap and is now in place; see "Shipping the library".
 4. **Layout is specific to one screen.** The Dashboard passes 72 floats computed in Core. The Rust engine already has row and column layout, but no production Dashboard uses it.
 5. **Styling is a palette, not a system.** Component states are colour choices in Rust code, and a missing role silently fell back to a default (the grey disabled cards).
 6. **Game tests do not catch visual defects.** The HUD editor passed while its labels were cut off. Screenshots need looking at, or text-fit assertions.
+
+## HUD widgets
+
+A widget is written once in Core against `ModContext` (what the game knows) and `Canvas` (how to draw). `CoreWidgets` registers them all, and `HudEditorModel` connects them to the editor. A Minecraft version supplies only the two interfaces, the attack and tick hooks, and the key bindings. No widget has version-specific code; Friends is the one exception and is on hold.
+
+Current features and their checks are in [the feature tracker](../FEATURE_PARITY.md).
 
 ## Direction
 
@@ -83,6 +91,7 @@ Measured speed does not justify native code by itself. A wins because the engine
 ### Shipping the library
 
 - `fabric-mod/maple-ui.ref` pins the Maple-UI commit. `maple-ui-native.yml` builds it for Windows x86-64, Linux x86-64, and macOS on Intel and Apple silicon, and reuses the result until the pin changes. After changing Maple-UI, update the pin and the two contract fixtures together.
+- The macOS libraries are cross-compiled on Linux, so a shortage of macOS machines cannot block a build. A separate job that nothing waits for loads them on real Macs when one is free.
 - Release builds pass `-PmapleUiNativeDir`; a missing platform fails the build. Local builds can pass one library with `-PmapleUiNativeFile`.
 - `PackagedLibrary` copies the library to `config/maple-client/native/<sha-256>/` in the game folder, reuses it only when its contents match, and removes older versions.
 - If the library is missing, blocked, damaged or has another API version, 1.21.11 uses its Java screens and 1.8.9 shows its "unavailable" message. A Java screen may only be removed once the native version has shipped and proven reliable, and Minecraft's own menus must stay reachable without it.
@@ -108,10 +117,12 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 | 3. Style roles and state tables | Must exist before more screens move | Low |
 | 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 | The most used screens | Medium |
 | 5. Batch and cache drawing on 1.21.11 (1016 operations in the Mods menu, 120 KB per Dashboard frame) | Largest measured cost | Medium |
-| 6. HUD editor on 1.8.9 (host widgets), then Social and Wardrobe | Largest screens | High |
+| 6. HUD editor on 1.8.9 (done), then Social and Wardrobe | Largest screens | High |
 | 7. Remove each Java copy once its shared screen has shipped | Ends double maintenance | Low after step 1 |
 
-## Verification of this milestone
+## Verification of the first milestone
+
+Later checks are in [the feature tracker](../FEATURE_PARITY.md).
 
 | Check | Result |
 | --- | --- |

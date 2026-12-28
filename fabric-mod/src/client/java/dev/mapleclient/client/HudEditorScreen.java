@@ -19,6 +19,7 @@ import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.SettingsPanel;
 import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.hud.HudDrag;
+import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
@@ -27,8 +28,6 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.ClickGuiLayout;
 import dev.mapleclient.core.module.MapleMod;
-import dev.mapleclient.core.settings.ModSettings;
-import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.Brand;
@@ -88,8 +87,7 @@ public final class HudEditorScreen extends MapleScreen {
 
     private Boolean savedHideGui;
     private MapleUiNative.Session rustUi;
-    private String[] nativeSettingsRows;
-    private int[] nativeSettingsRanges;
+    private HudEditorModel model;
 
     public HudEditorScreen(Screen parent) { this(parent, ""); }
 
@@ -98,20 +96,24 @@ public final class HudEditorScreen extends MapleScreen {
         this.selected = selectedId == null ? "" : selectedId;
     }
 
-    private HudElement selectedElement() { return selected.isEmpty() ? null : HudElementRegistry.find(selected).orElse(null); }
+    private HudElement selectedElement() {
+        if (rustUi != null) return model.selectedElement();
+        return selected.isEmpty() ? null : HudElementRegistry.find(selected).orElse(null);
+    }
     private static boolean hasOptions(HudElement e) { return e instanceof MapleMod m && !m.settings().isEmpty(); }
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(Math.max(lo, hi), v)); }
 
     // ---- lifecycle ------------------------------------------------------------------------------------------------------
 
     @Override protected void init() {
-        if (rustUi != null) { rustUi.close(); rustUi = null; }
+        closeRust();
         if (savedHideGui == null) savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
 
         rustUi = MapleUiNative.createHudEditor(width, height, (float) minecraft.getWindow().getGuiScale(), selected, config());
         if (rustUi != null) {
-            if (!selected.isEmpty()) syncNativeSettings();
+            model = new HudEditorModel(config(), selected, this::openFromEditor);
+            model.attach(rustUi, width, height);
             return;
         }
 
@@ -177,202 +179,35 @@ public final class HudEditorScreen extends MapleScreen {
     }
 
     @Override public void removed() {
-        if (rustUi != null) { rustUi.close(); rustUi = null; }
+        closeRust();
         restoreHideGui();
         drag.end();
         super.removed();
+    }
+
+    private void closeRust() {
+        if (rustUi == null) return;
+        // Reopening after a resize or another screen keeps the widget that was selected.
+        selected = model.selectedId();
+        model.attach(null, width, height);
+        rustUi.close();
+        rustUi = null;
     }
 
     private void restoreHideGui() {
         if (savedHideGui != null) { minecraft.options.hideGui = savedHideGui; savedHideGui = null; }
     }
 
-    private boolean nativeResizable(HudElement element) {
-        return element instanceof MapleMod mod && mod.settings().stream()
-            .anyMatch(setting -> setting.key().equals("scale") && setting.kind() == Setting.Kind.SLIDER);
-    }
-
-    private int nativeWidgetState(HudElement element) {
-        int flags = (element.enabled(config()) ? 1 : 0) | (element.removed(config()) ? 2 : 0)
-            | (HudLayout.isLocked(element, config()) ? 4 : 0);
-        if (nativeResizable(element)) flags |= 8;
-        return flags;
-    }
-
-    private void syncNativeWidget(int index) {
-        if (rustUi == null || index < 0 || index >= HudElementRegistry.all().size()) return;
-        HudElement element = HudElementRegistry.all().get(index);
-        rustUi.syncHudWidget(index, element.x(config(), width), element.y(config(), height),
-            element.width(), element.height(), nativeWidgetState(element));
-    }
-
-    private void syncNativeSettings() {
-        if (rustUi == null) return;
-        HudElement element = selectedElement();
-        if (!(element instanceof MapleMod mod) || mod.settings().isEmpty()) {
-            if (nativeSettingsRows == null || nativeSettingsRows.length != 0) {
-                nativeSettingsRows = new String[0];
-                nativeSettingsRanges = new int[0];
-                rustUi.setHudSettings(nativeSettingsRows, nativeSettingsRanges);
+    private void openFromEditor(String destination) {
+        switch (destination) {
+            case "settings" -> minecraft.setScreen(new MapleMenuScreen(this));
+            case "social" -> minecraft.setScreen(new SocialScreen(this));
+            case "cosmetics" -> minecraft.setScreen(new WardrobeScreen(this));
+            case "done" -> {
+                restoreHideGui();
+                minecraft.setScreen(parent);
             }
-            return;
-        }
-        List<Setting> settings = mod.settings();
-        MapleConfig cfg = config();
-        String[] rows = new String[settings.size() * 11];
-        int[] ranges = new int[settings.size() * 3];
-        for (int i = 0; i < settings.size(); i++) {
-            Setting setting = settings.get(i);
-            int at = i * 11;
-            rows[at] = setting.key();
-            rows[at + 1] = setting.label();
-            rows[at + 2] = setting.kind().name();
-            rows[at + 3] = ModSettings.get(cfg, mod.id(), settings, setting.key());
-            rows[at + 4] = setting.defaultValue();
-            rows[at + 5] = setting.hint();
-            rows[at + 6] = setting.unit();
-            rows[at + 7] = setting.requiresKey() == null ? "" : setting.requiresKey();
-            rows[at + 8] = setting.requiresValue() == null ? "" : setting.requiresValue();
-            rows[at + 9] = String.join("\u001f", setting.choices());
-            rows[at + 10] = Boolean.toString(ModSettings.active(cfg, mod.id(), settings, setting));
-            ranges[i * 3] = setting.min();
-            ranges[i * 3 + 1] = setting.max();
-            ranges[i * 3 + 2] = setting.step();
-        }
-        if (!java.util.Arrays.equals(nativeSettingsRows, rows) || !java.util.Arrays.equals(nativeSettingsRanges, ranges)) {
-            nativeSettingsRows = rows;
-            nativeSettingsRanges = ranges;
-            rustUi.setHudSettings(rows, ranges);
-        }
-    }
-
-    private void applyNativeMove(int index, float x, float y, float requestedWidth, float requestedHeight) {
-        if (index < 0 || index >= HudElementRegistry.all().size()) return;
-        HudElement element = HudElementRegistry.all().get(index);
-        if (nativeResizable(element)) {
-            MapleMod mod = (MapleMod) element;
-            Setting scale = mod.settings().stream().filter(setting -> setting.key().equals("scale")).findFirst().orElse(null);
-            if (scale != null) {
-                int oldWidth = Math.max(1, element.width());
-                int oldHeight = Math.max(1, element.height());
-                float ratio = Math.min(requestedWidth / oldWidth, requestedHeight / oldHeight);
-                if (Float.isFinite(ratio) && ratio > 0 && Math.abs(ratio - 1f) > 0.012f) {
-                    int current = ModSettings.number(config(), mod.id(), mod.settings(), scale.key());
-                    ModSettings.set(config(), mod.id(), scale, Integer.toString(Math.round(current * ratio)));
-                }
-            }
-        }
-        element.setPosition(config(), Math.round(x), Math.round(y), width, height);
-        syncNativeWidget(index);
-    }
-
-    private void drainNativeEvents() {
-        if (rustUi == null) return;
-        MapleUiNative.Session source = rustUi;
-        for (String message; (message = source.pollHudEvent()) != null;) {
-            String[] fields = message.split("\\t", -1);
-            if (fields.length == 0) continue;
-            switch (fields[0]) {
-                case "navigate" -> {
-                    switch (fields.length > 1 ? fields[1] : "") {
-                        case "settings" -> minecraft.setScreen(new MapleMenuScreen(this));
-                        case "social" -> minecraft.setScreen(new SocialScreen(this));
-                        case "cosmetics" -> minecraft.setScreen(new WardrobeScreen(this));
-                        case "done" -> {
-                            restoreHideGui();
-                            minecraft.setScreen(parent);
-                        }
-                        default -> { }
-                    }
-                }
-                case "select" -> {
-                    if (fields.length > 1) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            selected = HudElementRegistry.all().get(index).id();
-                            syncNativeSettings();
-                        }
-                    }
-                }
-                case "move" -> {
-                    if (fields.length >= 6) applyNativeMove(Integer.parseInt(fields[1]), Float.parseFloat(fields[2]),
-                        Float.parseFloat(fields[3]), Float.parseFloat(fields[4]), Float.parseFloat(fields[5]));
-                }
-                case "enabled" -> {
-                    if (fields.length >= 3) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            HudElement element = HudElementRegistry.all().get(index);
-                            element.setEnabled(config(), Boolean.parseBoolean(fields[2]));
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                case "locked" -> {
-                    if (fields.length >= 3) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            HudLayout.setLocked(HudElementRegistry.all().get(index), config(), Boolean.parseBoolean(fields[2]));
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                case "removed" -> {
-                    if (fields.length >= 3) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            HudElement element = HudElementRegistry.all().get(index);
-                            element.setRemoved(config(), Boolean.parseBoolean(fields[2]));
-                            if (element.id().equals(selected)) selected = "";
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                case "restore" -> {
-                    if (fields.length > 1) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            HudElement element = HudElementRegistry.all().get(index);
-                            HudLayout.restore(element, config());
-                            selected = element.id();
-                            syncNativeWidget(index);
-                            syncNativeSettings();
-                        }
-                    }
-                }
-                case "reset-position" -> {
-                    if (fields.length > 1) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size()) {
-                            HudLayout.resetPosition(HudElementRegistry.all().get(index), config(), width, height);
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                case "reset-options" -> {
-                    if (fields.length > 1) {
-                        int index = Integer.parseInt(fields[1]);
-                        if (index >= 0 && index < HudElementRegistry.all().size() && HudElementRegistry.all().get(index) instanceof MapleMod mod) {
-                            ModSettings.reset(config(), mod.id(), mod.settings());
-                            syncNativeSettings();
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                case "setting" -> {
-                    if (fields.length > 2 && selectedElement() instanceof MapleMod mod) {
-                        Setting setting = mod.settings().stream().filter(candidate -> candidate.key().equals(fields[1])).findFirst().orElse(null);
-                        if (setting != null) {
-                            ModSettings.set(config(), mod.id(), setting, fields[2]);
-                            syncNativeSettings();
-                            int index = HudElementRegistry.all().indexOf(mod);
-                            syncNativeWidget(index);
-                        }
-                    }
-                }
-                default -> { }
-            }
-            if (rustUi != source) return;
+            default -> { }
         }
     }
 
@@ -476,7 +311,8 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         if (rustUi != null) {
             rustUi.resizeIfNeeded(width, height, (float) minecraft.getWindow().getGuiScale());
-            if (rustUi.hudPopup() == 2) syncNativeSettings();
+            model.resizeWidgets(width, height);
+            if (rustUi.hudPopup() == 2) model.syncSettings();
             rustUi.frame();
             rustUi.draw(g, font, rustUi.render(mx, my), (graphics, hostId, x, y, widgetWidth, widgetHeight, flags) -> {
                 List<HudElement> elements = HudElementRegistry.all();
@@ -485,7 +321,7 @@ public final class HudEditorScreen extends MapleScreen {
                 element.render(McCanvas.of(graphics), Math.round(x), Math.round(y), delta, ClientModContext.INSTANCE);
                 if ((flags & 2) == 0) Gfx.fillRound(graphics, x, y, widgetWidth, widgetHeight, 4, 0x52000000);
             });
-            drainNativeEvents();
+            model.drainEvents();
             return;
         }
         if (socialQuickBtn != null) socialQuickBtn.withAlertDot(MapleNotificationIndicator.hasAlerts());
@@ -772,7 +608,7 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected boolean onMouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (rustUi != null) {
             boolean handled = rustUi.mouse(event.x(), event.y(), event.button(), true);
-            drainNativeEvents();
+            model.drainEvents();
             return handled || super.onMouseClicked(event, doubleClick);
         }
         closedThisClick = false;
@@ -892,7 +728,7 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected boolean onMouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (rustUi != null) {
             rustUi.pointerMoved(event.x(), event.y());
-            drainNativeEvents();
+            model.drainEvents();
             return true;
         }
         if (drag.active()) { moveDragged(event); return true; }
@@ -903,7 +739,7 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected boolean onMouseReleased(MouseButtonEvent event) {
         if (rustUi != null) {
             boolean handled = rustUi.mouse(event.x(), event.y(), event.button(), false);
-            drainNativeEvents();
+            model.drainEvents();
             return handled || super.onMouseReleased(event);
         }
         drag.end();
@@ -914,7 +750,7 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected boolean onMouseScrolled(double x, double y, double h, double v) {
         if (rustUi != null) {
             boolean handled = rustUi.scroll(x, y, h, v);
-            drainNativeEvents();
+            model.drainEvents();
             return handled || super.onMouseScrolled(x, y, h, v);
         }
         if (pop == Pop.CUSTOMIZE && style != null && style.mouseScrolled(x, y, v)) return true;
@@ -929,7 +765,7 @@ public final class HudEditorScreen extends MapleScreen {
     @Override protected boolean onKeyPressed(KeyEvent event) {
         if (rustUi != null) {
             boolean handled = rustUi.key(event, true);
-            drainNativeEvents();
+            model.drainEvents();
             return handled || super.onKeyPressed(event);
         }
         int key = event.key();

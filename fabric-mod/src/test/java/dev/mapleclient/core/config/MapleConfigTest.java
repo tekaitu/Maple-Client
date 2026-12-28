@@ -1,6 +1,9 @@
 package dev.mapleclient.core.config;
 
 import static org.junit.jupiter.api.Assertions.*;
+import dev.mapleclient.core.settings.ModSettings;
+import dev.mapleclient.core.settings.Setting;
+import dev.mapleclient.core.theme.MapleTheme;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,6 +94,7 @@ class MapleConfigTest {
             executor.shutdownNow();
         }
 
+        config.flush();
         Path file = game.resolve("config/maple-client/settings.properties");
         Properties persisted = new Properties();
         try (InputStream in = Files.newInputStream(file)) { persisted.load(in); }
@@ -100,5 +104,42 @@ class MapleConfigTest {
                 assertEquals("value-" + worker + "-" + index, persisted.getProperty(key), key);
             }
         }
+    }
+
+    @Test void aBurstOfChangesIsVisibleAtOnceAndReachesTheDiskTogether() throws Exception {
+        Path game = temp.resolve("burst"), file = game.resolve("config/maple-client/settings.properties");
+        MapleConfig config = MapleConfig.get(game);
+        for (int i = 0; i < 100; i++) config.put("hud.x.fps", Integer.toString(i));
+        assertEquals(99, config.getInt("hud.x.fps", -1));
+        for (int i = 0; i < 100 && !Files.exists(file); i++) Thread.sleep(50);
+        assertTrue(Files.readString(file).contains("hud.x.fps=99"), "written without anyone asking");
+        var written = Files.getLastModifiedTime(file);
+        config.put("hud.x.fps", "99");
+        config.flush();
+        assertEquals(written, Files.getLastModifiedTime(file), "an unchanged value does not write the file");
+    }
+
+    @Test void openingAnotherGameFolderSavesTheFirstOne() throws Exception {
+        Path first = temp.resolve("first");
+        MapleConfig.get(first).put("a", "1");
+        MapleConfig.get(temp.resolve("second"));
+        assertTrue(Files.readString(first.resolve("config/maple-client/settings.properties")).contains("a=1"));
+    }
+
+    @Test void derivedSettingsAndThemeFollowEveryKindOfChange() {
+        MapleConfig config = MapleConfig.get(temp.resolve("derived"));
+        var light = MapleTheme.current(config);
+        assertSame(light, MapleTheme.current(config), "kept while nothing changes");
+        config.put("mod.appearance.accent", "#123456");
+        assertNotEquals(light.accent, MapleTheme.current(config).accent);
+        config.replace(key -> key.startsWith("mod.appearance."), java.util.Map.of());
+        assertEquals(light.accent, MapleTheme.current(config).accent, "switching profiles too");
+
+        List<Setting> settings = List.of(Setting.toggle("border", "Border", "", true));
+        assertTrue(ModSettings.bool(config, "sample", settings, "border"));
+        config.put("mod.sample.border", "false");
+        assertFalse(ModSettings.bool(config, "sample", settings, "border"));
+        MapleConfig other = MapleConfig.get(temp.resolve("other"));
+        assertTrue(ModSettings.bool(other, "sample", settings, "border"), "each folder has its own values");
     }
 }

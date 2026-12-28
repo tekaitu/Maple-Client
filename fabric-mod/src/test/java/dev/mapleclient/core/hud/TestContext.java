@@ -50,6 +50,18 @@ final class TestContext implements ModContext {
     @Override public double playerY() { return py; }
     @Override public double playerZ() { return pz; }
     @Override public float playerYaw() { return yaw; }
+    double speed;
+    final List<dev.mapleclient.core.module.ItemInfo> armor = new ArrayList<dev.mapleclient.core.module.ItemInfo>();
+    @Override public List<dev.mapleclient.core.module.ItemInfo> armor() { return armor; }
+    long worldTime = -1;
+    String server = "";
+    List<String> packs = new ArrayList<String>();
+    final dev.mapleclient.core.combat.CombatTracker combat = new dev.mapleclient.core.combat.CombatTracker();
+    @Override public double playerSpeed() { return speed; }
+    @Override public long worldTime() { return worldTime; }
+    @Override public String serverAddress() { return server; }
+    @Override public List<String> resourcePacks() { return packs; }
+    @Override public dev.mapleclient.core.combat.CombatTracker combat() { return combat; }
     @Override public List<dev.mapleclient.core.module.EffectInfo> effects() { return effects; }
 
     /** Records what a widget draws. */

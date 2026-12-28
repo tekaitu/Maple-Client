@@ -1,0 +1,100 @@
+# In-game feature tracker
+
+Living document. Update it in the same change that changes a feature. Last update: 2026-12-28.
+
+It lists what Maple has in game, what Lunar Client and OneClient offer, how far each Maple feature was checked, and what comes next. How the UI is built is in [the architecture document](architecture/maple-architecture-consolidation.md).
+
+## How to read it
+
+| Status | Meaning |
+| --- | --- |
+| Done | Every visible control works and settings persist |
+| Partial | Usable, with the listed gap |
+| Missing | Not in Maple. If the mod list shows it, it is marked as planned there |
+| On hold | Code exists but the feature is switched off |
+
+| Check | Meaning |
+| --- | --- |
+| C | Compiled only |
+| U | Unit tested |
+| G | Driven by an automated GameTest inside Minecraft |
+| R | Used in the real client, by script, with the result inspected |
+
+No check here was made on Windows, macOS, a real graphics card or a multiplayer server.
+
+## Sources and limits
+
+- Lunar Client: [mod list by BisectHosting](https://www.bisecthosting.com/blog/lunar-client-mods-list), [community list of alternatives](https://alternatives.microcontrollers.dev/latest/lunar/), and the "getting started", "best HUD setup" and "top 10 underrated" articles on lunarclient.com.
+- OneClient: [polyfrost.org/projects/oneclient](https://polyfrost.org/projects/oneclient) and our [Polyfrost study](polyfrost-ui-study/README.md).
+- Neither client was run for this comparison. Statements about them come from public pages and may be out of date; animations and small interactions were not observed. No code, assets or layouts were taken from either.
+
+## HUD
+
+| Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
+| --- | --- | --- | --- | --- |
+| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Partial: no presets (G) | Partial: no presets (R) |
+| Widget positions follow the nearest screen corner | Yes | Yes | Done (U) | Done (U, R) |
+| FPS, ping, CPS, coordinates, keystrokes, armour, potion effects | Yes | Yes | Done (U, G) | Done (R) |
+| Direction, clock, playtime, day, speed | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Combo counter, reach display | Yes | Partly | Done (U; attack hook C) | Done (U, R against a zombie) |
+| Server address, resource pack, memory | Yes | Partly | Done (U; in a world C) | Done (U; server address C) |
+| Friends list | Yes | No | On hold | Missing |
+| Item counter, saturation, scoreboard options, boss bar options, stopwatch, cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
+| Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
+
+Known HUD limits:
+
+- Reach does not count the 1.21.11 spear attack, which uses another game method.
+- Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
+- In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
+
+## Gameplay and visual mods
+
+| Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
+| --- | --- | --- | --- | --- |
+| Zoom, toggle sprint and sneak, crosshair, hitboxes, nametag, hit colour, low fire, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
+| Fullbright, time and weather, free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
+| Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
+| Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
+| Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
+
+## Screens
+
+| Screen | Maple 1.21.11 | Maple 1.8.9 |
+| --- | --- | --- |
+| Dashboard | Done (G) | Partial: Settings, Wardrobe and Friends say "Not available yet" (R) |
+| HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
+| Pause menu entry | Done (from earlier work) | Done (R) |
+| Mods, mod settings, profiles, key binds, appearance, colour picker | Done (from earlier work), Java only | Missing |
+| Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
+| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
+| Dark theme | Done | Dashboard checked before (R); HUD editor not looked at |
+
+Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
+
+## What each frame costs
+
+Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2. Medians of 200-frame windows after warm-up. Use these to compare changes, not as player frame times.
+
+| 1.8.9 surface | First version | Settings kept until they change | HUD text batched (now) |
+| --- | --- | --- | --- |
+| HUD, default widgets | 0.41 ms, 32 KB, 61 draws | 0.35 ms, 5 KB, 61 draws | 0.14 ms, 5 KB, 1 draw |
+| HUD, every widget on | 1.06 ms, 112 KB, 250 draws | 0.94 ms, 24 KB, 250 draws | 0.38 ms, 23 KB, 1 draw |
+| HUD editor, every widget on | 1.41 ms, 87 KB, 322 draws | 1.32 ms, 26 KB, 322 draws | 0.74 ms, 26 KB, 2 draws |
+
+- Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
+- Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
+- Minecraft 1.8.9 draws text one character at a time. Maple now draws plain ASCII from a copy of the same font sheet, so it looks the same and joins the batch. Other scripts, formatting codes, the unicode font and font sheets wider than 512 pixels still use Minecraft's own drawing.
+- On 1.21.11, panel blur copies and blurs the screen once per frame and radius, and every panel shares it. It used to copy an area per panel, but Minecraft distorts such partial copies, so panels showed the wrong part of the screen. The cost of the new way was not measured on a graphics card.
+- A hidden HUD (F1 or F3) and a HUD with no widgets return before any drawing.
+- Changed settings are written to disk together, a quarter of a second after the first change, on a background thread. Dragging a widget used to write the file on every movement.
+
+## Next
+
+1. HUD presets.
+2. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
+3. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
+4. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
+5. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
+
+Decisions for the owner: the white leaf on the light toolbar has low contrast.

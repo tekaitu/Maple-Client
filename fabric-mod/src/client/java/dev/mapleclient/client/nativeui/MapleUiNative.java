@@ -7,12 +7,7 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
-import dev.mapleclient.core.hud.HudElement;
-import dev.mapleclient.core.hud.HudElementRegistry;
-import dev.mapleclient.core.hud.HudLayout;
-import dev.mapleclient.core.module.MapleMod;
-import dev.mapleclient.core.settings.ModSettings;
-import dev.mapleclient.core.settings.Setting;
+import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.log.CoreLog;
 import dev.mapleclient.core.ui.UiClock;
 import dev.mapleclient.core.config.DataDir;
@@ -35,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 4;
+    private static final int NATIVE_API_VERSION = 5;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean apiVerified;
@@ -129,27 +124,9 @@ public final class MapleUiNative {
     /** Creates the production HUD editor using the live registered Maple elements and current config. */
     public static Session createHudEditor(int width, int height, float scale, String selectedId, MapleConfig config) {
         if (!available()) return null;
-        List<HudElement> elements = HudElementRegistry.all();
-        String[] ids = new String[elements.size()];
-        String[] labels = new String[elements.size()];
-        float[] geometry = new float[elements.size() * 4];
-        int[] states = new int[elements.size()];
-        int selected = -1;
-        for (int i = 0; i < elements.size(); i++) {
-            HudElement element = elements.get(i);
-            ids[i] = element.id();
-            labels[i] = element.label();
-            geometry[i * 4] = element.x(config, width);
-            geometry[i * 4 + 1] = element.y(config, height);
-            geometry[i * 4 + 2] = element.width();
-            geometry[i * 4 + 3] = element.height();
-            boolean resizable = element instanceof MapleMod mod && mod.settings().stream().anyMatch(setting -> setting.key().equals("scale") && setting.kind() == Setting.Kind.SLIDER);
-            states[i] = (element.enabled(config) ? 1 : 0) | (element.removed(config) ? 2 : 0)
-                | (HudLayout.isLocked(element, config) ? 4 : 0) | (resizable ? 8 : 0);
-            if (element.id().equals(selectedId)) selected = i;
-        }
         MapleTheme theme = Appearance.theme(config);
-        long handle = nativeCreateHudEditor(width, height, scale, ids, labels, geometry, states, selected,
+        long handle = nativeCreateHudEditor(width, height, scale, HudEditorModel.ids(), HudEditorModel.labels(),
+            HudEditorModel.geometry(config, width, height), HudEditorModel.states(config), HudEditorModel.indexOf(selectedId), HudEditorModel.ALL_SCREENS,
             MapleDashboardDesign.palette(theme), HOST_TEXT_MEASURER);
         if (handle <= 0) return null;
         Session session = new Session(handle, width, height, scale);
@@ -214,7 +191,7 @@ public final class MapleUiNative {
                                                       float[] geometry, int[] palette,
                                                       HostTextMeasurer textMeasurer);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
-        String[] widgetLabels, float[] geometry, int[] states, int selected, int[] palette,
+        String[] widgetLabels, float[] geometry, int[] states, int selected, int features, int[] palette,
         HostTextMeasurer textMeasurer);
     private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
         float width, float height, int state);
@@ -244,7 +221,7 @@ public final class MapleUiNative {
     private static native int nativeActivationCount(long handle);
     private static native int nativePollAction(long handle);
 
-    public static final class Session implements AutoCloseable {
+    public static final class Session implements AutoCloseable, HudEditorModel.Session {
         private long handle;
         private int width;
         private int height;
@@ -329,13 +306,13 @@ public final class MapleUiNative {
         public float scrollOffset() { return handle == 0 ? 0.0f : nativeScrollOffset(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }
         public int pollAction() { return handle == 0 ? -1 : nativePollAction(handle); }
-        public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
+        @Override public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
         public float[] componentBounds(int componentId) { return handle == 0 ? null : nativeComponentBounds(handle, componentId); }
         public int hudPopup() { return handle == 0 ? 0 : nativeHudPopup(handle); }
-        public void syncHudWidget(int index, float x, float y, float widgetWidth, float widgetHeight, int state) {
+        @Override public void syncHudWidget(int index, float x, float y, float widgetWidth, float widgetHeight, int state) {
             if (handle != 0) nativeHudEditorSyncWidget(handle, index, x, y, widgetWidth, widgetHeight, state);
         }
-        public void setHudSettings(String[] rows, int[] ranges) {
+        @Override public void setHudSettings(String[] rows, int[] ranges) {
             if (handle != 0) nativeHudEditorSetSettings(handle, rows, ranges);
         }
         public String narration() { return handle == 0 ? "" : nativeNarration(handle); }

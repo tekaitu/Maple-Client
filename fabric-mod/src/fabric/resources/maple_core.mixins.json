@@ -17,6 +17,7 @@
     "EquipmentLayerRendererMixin",
     "EntityHitboxDebugRendererMixin",
     "MinecraftMixin",
+    "MultiPlayerGameModeMixin",
     "PauseScreenMixin",
     "OptionsMixin",
     "ServerSelectionListMixin"

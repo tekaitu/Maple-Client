@@ -11,7 +11,7 @@ This directory records the Minecraft release inventory and version-adapter bound
 | 1.21.11 / Fabric / Java 21 | Full Windows `check` and `build` passed, including Java 8 Core boundary and remapped-JAR isolation | Client GameTest with `maple.worldTests=true` passed with native required/available and independently with native disabled/fallback required | **Build and GameTest verified on Windows/JDK 21**; not a cross-platform/manual support claim |
 | Other inventory releases | No Maple adapter build | Not launched | **Unverified candidates** |
 
-Core compilation or loader metadata alone is not a runtime support claim. Promote an adapter only after its matching build, package, required-runtime launch and functional checks pass. Neither 1.8.9 nor 1.19.4 is promoted here because each currently exposes only a foundation screen.
+Core compilation or loader metadata alone is not a runtime support claim. Promote an adapter only after its matching build, package, required-runtime launch and functional checks pass. Neither 1.8.9 nor 1.19.4 is promoted here because 1.19.4 exposes only a foundation screen and 1.8.9 lacks most features (see [the feature tracker](../FEATURE_PARITY.md)).
 
 ## Shared contracts and artifacts
 
@@ -19,7 +19,7 @@ Core compilation or loader metadata alone is not a runtime support claim. Promot
 
 `coreJava8Jar` packages the compatibility API and `src/core/java` into `fabric-mod/build/libs/maple-core-0.1.0-java8.jar`. `verifyCoreJava8` checks class-file major 52 and scans for host references. The 1.21.11 adapter consumes the same Core output. The two isolated adapters embed that jar in their own artifacts.
 
-The 1.8.9 adapter lives in `fabric-mod/versions/legacy-1.8.9`. It targets Legacy Fabric and Legacy Yarn `1.8.9+build.604`, adds one vanilla-title entry, and opens a live runtime screen. It reuses `MapleDashboardDesign.layout`, `Appearance`/`MapleTheme` and `RuntimeEnvironment`; its Dashboard is the shared Maple-UI tree (see [the UI architecture](../architecture/maple-architecture-consolidation.md)). It does not provide account, social, cosmetics, HUD or settings features. Its screen/input/rendering glue uses the old mapped `Screen`, `TitleScreen` and `ButtonWidget` classes.
+The 1.8.9 adapter lives in `fabric-mod/versions/legacy-1.8.9`. It targets Legacy Fabric and Legacy Yarn `1.8.9+build.604`, adds one vanilla-title entry, and opens a live runtime screen. It reuses `MapleDashboardDesign.layout`, `Appearance`/`MapleTheme` and `RuntimeEnvironment`; its Dashboard is the shared Maple-UI tree (see [the UI architecture](../architecture/maple-architecture-consolidation.md)). It also has the live HUD and the shared HUD editor (Right Shift in game), and a Maple Client button in the pause menu. It does not provide account, social, cosmetics or settings screens. Its screen/input/rendering glue uses the old mapped `Screen`, `TitleScreen` and `ButtonWidget` classes.
 
 The 1.19.4 adapter lives in `fabric-mod/versions/fabric-1.19.4`. It is Fabric Loader-only and targets the Java 17/PoseStack generation. Its title Mixin, `Screen`, `PoseStack` renderer, font drawing and input/lifecycle glue stay in the version adapter. The runtime dashboard reads shared Core theme, layout and platform information. This is a minimal real adapter, not full feature parity.
 

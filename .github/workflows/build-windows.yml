@@ -312,6 +312,30 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # Not needed by any other job, so a shortage of macOS runners cannot hold up a build.
+  verify-macos-libraries:
+    name: Load the Maple-UI library on ${{ matrix.platform }}
+    needs: maple-ui-native
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-aarch64, os: macos-latest }
+          - { platform: macos-x86_64, os: macos-15-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@v7
+        with:
+          name: maple-ui-natives
+          path: natives
+      - run: java fabric-mod/gradle/NativeSmokeTest.java "natives/${{ matrix.platform }}/libmaple_ui_ffi.dylib"
+
   java-25-experimental:
     name: Experimental Java 25 Fabric compatibility
     runs-on: ubuntu-latest

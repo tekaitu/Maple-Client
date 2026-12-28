@@ -54,7 +54,11 @@ public abstract class HudMod implements MapleMod, HudElement {
 
     @Override public boolean defaultEnabled() { return true; }
     @Override public boolean enabled(MapleConfig c) { return MapleMod.super.enabled(c); }
-    @Override public void setEnabled(MapleConfig c, boolean value) { MapleMod.super.setEnabled(c, value); }
+    @Override public void setEnabled(MapleConfig c, boolean value) {
+        // Switching a widget on from the mod list or its key must show it, also when it was taken out of the layout.
+        if (value) setRemoved(c, false);
+        MapleMod.super.setEnabled(c, value);
+    }
     @Override public String label() { return name(); }
 
     /** What follows the number in the text formats ("ms" for ping), or empty. */

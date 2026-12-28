@@ -1,15 +1,24 @@
 package dev.mapleclient.legacy.ui;
 
 import com.mojang.blaze3d.platform.GlStateManager;
+import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.render.CornerMask;
+import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.core.text.TextStyle;
+import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.ui.UiFrameHost;
 import dev.mapleclient.core.ui.UiType;
+import dev.mapleclient.legacy.hud.LegacyModContext;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.util.Window;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 import org.lwjgl.opengl.GL11;
 
 import javax.imageio.ImageIO;
@@ -27,9 +36,35 @@ import java.util.Deque;
  * {@code GlStateManager}: 1.8.9 caches state there, and changing it behind its back makes later vanilla drawing pick up stale
  * colours and textures. Render thread only.
  */
-final class LegacyCanvas implements Canvas, UiFrameHost {
+public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, MapleUiNative.HostTextMeasurer {
     private static final int ICON_COLUMNS = 8;
     private static final String ICON_SHEET = "/assets/maple_core/textures/gui/glyphs.png";
+
+    private static final String MARK = "/assets/maple_core/textures/gui/maple-mark.png";
+    /** The handle Maple-UI uses for the Maple mark. */
+    private static final int MARK_HANDLE = 1;
+    /** Minecraft's font sheet: 16 by 16 cells of 8 units, with ASCII characters at their own code. Also its atlas key. */
+    private static final Identifier FONT = new Identifier("textures/font/ascii.png");
+    private static final Identifier INVENTORY = new Identifier("textures/gui/container/inventory.png");
+
+    /** Draws content the host owns, such as a live HUD widget, inside a Maple-UI frame. */
+    interface HostWidgets { void draw(LegacyCanvas canvas, int id, float x, float y, float width, float height, int flags); }
+
+    private static LegacyCanvas shared;
+    /** Set when resource packs were reloaded, which can replace the Minecraft font. */
+    private static boolean fontChanged;
+    private HostWidgets hostWidgets;
+    private BufferedImage mark;
+    /** Texels per font unit in {@link #FONT}; 0 until it is read, negative when Minecraft has to draw the text itself. */
+    private double fontTexels;
+
+    /** The canvas every Maple surface draws with, set up for the current GUI scale and font choice. About 4 MB of texture memory. */
+    public static LegacyCanvas shared() {
+        MinecraftClient game = MinecraftClient.getInstance();
+        if (shared == null) shared = new LegacyCanvas(game.textRenderer);
+        shared.configure(new Window(game).getScaleFactor(), Appearance.minecraftFont(LegacyModContext.INSTANCE.config()));
+        return shared;
+    }
 
     private final LegacyAtlas atlas = new LegacyAtlas();
     private final TextRenderer vanillaFont;
@@ -45,14 +80,16 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
     private double originX, originY, zoom = 1;
     private int drawCalls;
 
-    LegacyCanvas(TextRenderer vanillaFont) { this.vanillaFont = vanillaFont; }
+    private LegacyCanvas(TextRenderer vanillaFont) { this.vanillaFont = vanillaFont; }
 
     // ---- frame ----------------------------------------------------------------------------------------------------
 
     /** Prepares measuring and drawing for a GUI scale and the player's font preference. */
-    void configure(int guiScale, boolean useMinecraftFont) {
+    private void configure(int guiScale, boolean useMinecraftFont) {
         vanillaText = useMinecraftFont;
-        if (guiScale != scale) {
+        if (guiScale != scale || fontChanged) {
+            fontChanged = false;
+            fontTexels = 0;
             // Everything in the atlas was rasterized for the previous pixel size.
             scale = guiScale;
             atlas.close();
@@ -69,7 +106,8 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
     }
 
     /** Starts a frame whose logical origin is at the given GUI position. */
-    void begin(int x, int y) {
+    public void begin(int x, int y, HostWidgets widgets) {
+        hostWidgets = widgets;
         originX = x;
         originY = y;
         zoom = 1;
@@ -78,16 +116,27 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
         transforms.clear();
         drawCalls = 0;
         atlas.texture();
+        state();
+    }
+
+    /** Resource packs were reloaded. */
+    public static void fontChanged() { fontChanged = true; }
+
+    private static void state() {
         GlStateManager.enableTexture();
         GlStateManager.enableBlend();
         GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO);
         // Vanilla discards fragments below 10% alpha, which would eat shadows and the edges of text.
         GlStateManager.disableAlphaTest();
         GlStateManager.shadeModel(GL11.GL_SMOOTH);
+        // Items in the hotbar have written depth that would cut holes into widgets drawn over them.
+        GlStateManager.disableDepthTest();
     }
 
-    void end() {
+    public void end() {
         flush();
+        hostWidgets = null;
+        GlStateManager.enableDepthTest();
         GlStateManager.shadeModel(GL11.GL_FLAT);
         GlStateManager.enableAlphaTest();
         GlStateManager.disableBlend();
@@ -214,33 +263,81 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
 
     /** Area-averages one cell of the icon sheet to its exact on-screen size, which keeps thin strokes even. */
     private LegacyAtlas.Image iconImage(int index, int pixels) {
-        if (icons == null) {
-            // Read from the jar: without Fabric API, 1.8.9 does not expose mod assets through the resource manager.
-            try (InputStream in = LegacyCanvas.class.getResourceAsStream(ICON_SHEET)) {
-                if (in != null) icons = ImageIO.read(in);
-            } catch (IOException unreadable) {
-                System.err.println("[Maple UI] Could not read the icon sheet: " + unreadable);
-            }
-            if (icons == null) icons = new BufferedImage(ICON_COLUMNS, ICON_COLUMNS, BufferedImage.TYPE_INT_ARGB);
-        }
+        if (icons == null) icons = read(ICON_SHEET, ICON_COLUMNS);
         int cell = icons.getWidth() / ICON_COLUMNS;
-        int[] source = icons.getRGB(index % ICON_COLUMNS * cell, index / ICON_COLUMNS * cell, cell, cell, null, 0, cell);
+        return shrink(icons.getRGB(index % ICON_COLUMNS * cell, index / ICON_COLUMNS * cell, cell, cell, null, 0, cell), cell, pixels);
+    }
+
+    /** Read from the jar: without Fabric API, 1.8.9 does not expose mod assets through the resource manager. */
+    private static BufferedImage read(String asset, int emptySize) {
+        try (InputStream in = LegacyCanvas.class.getResourceAsStream(asset)) {
+            BufferedImage image = in == null ? null : ImageIO.read(in);
+            if (image != null) return image;
+        } catch (IOException unreadable) {
+            System.err.println("[Maple UI] Could not read " + asset + ": " + unreadable);
+        }
+        return new BufferedImage(emptySize, emptySize, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    /** Resizes a square image by averaging the area each new pixel covers. */
+    private static LegacyAtlas.Image shrink(int[] source, int size, int pixels) {
         int[] out = new int[pixels * pixels];
-        double step = cell / (double) pixels;
+        double step = size / (double) pixels;
         for (int y = 0; y < pixels; y++) {
             for (int x = 0; x < pixels; x++) {
-                double coverage = 0;
-                for (int sy = (int) (y * step); sy < Math.min(cell, (y + 1) * step); sy++) {
+                double alpha = 0, red = 0, green = 0, blue = 0;
+                for (int sy = (int) (y * step); sy < Math.min(size, (y + 1) * step); sy++) {
                     double wy = Math.min(sy + 1, (y + 1) * step) - Math.max(sy, y * step);
-                    for (int sx = (int) (x * step); sx < Math.min(cell, (x + 1) * step); sx++) {
-                        double wx = Math.min(sx + 1, (x + 1) * step) - Math.max(sx, x * step);
-                        coverage += (source[sy * cell + sx] >>> 24) * wx * wy;
+                    for (int sx = (int) (x * step); sx < Math.min(size, (x + 1) * step); sx++) {
+                        int argb = source[sy * size + sx];
+                        double weight = (argb >>> 24) * wy * (Math.min(sx + 1, (x + 1) * step) - Math.max(sx, x * step));
+                        alpha += weight;
+                        red += (argb >> 16 & 0xFF) * weight;
+                        green += (argb >> 8 & 0xFF) * weight;
+                        blue += (argb & 0xFF) * weight;
                     }
                 }
-                out[y * pixels + x] = (int) Math.min(255, Math.round(coverage / (step * step))) << 24 | 0xFFFFFF;
+                if (alpha > 0) out[y * pixels + x] = (int) Math.min(255, Math.round(alpha / (step * step))) << 24
+                    | (int) Math.round(red / alpha) << 16 | (int) Math.round(green / alpha) << 8 | (int) Math.round(blue / alpha);
             }
         }
         return new LegacyAtlas.Image(pixels, pixels, 0, 0, out);
+    }
+
+    /** The potion icons of 1.8.9 are 18 pixel cells of the inventory texture; {@code sprite} is the cell number. */
+    @Override public boolean effectIcon(String sprite, int x, int y, int size) {
+        int cell;
+        try { cell = Integer.parseInt(sprite); } catch (NumberFormatException none) { return false; }
+        flush();
+        MinecraftClient.getInstance().getTextureManager().bindTexture(INVENTORY);
+        double u = cell % 8 * 18 / 256.0, v = (198 + cell / 8 * 18) / 256.0, part = 18 / 256.0;
+        double x0 = absoluteX(x), y0 = absoluteY(y), x1 = absoluteX(x + size), y1 = absoluteY(y + size);
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+        buffer.begin(GL11.GL_QUADS, VertexFormats.POSITION_TEXTURE);
+        buffer.vertex(x0, y1, 0).texture(u, v + part).next();
+        buffer.vertex(x1, y1, 0).texture(u + part, v + part).next();
+        buffer.vertex(x1, y0, 0).texture(u + part, v).next();
+        buffer.vertex(x0, y0, 0).texture(u, v).next();
+        Tessellator.getInstance().draw();
+        drawCalls++;
+        return true;
+    }
+
+    @Override public void item(Object stack, int x, int y) {
+        flush();
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(absoluteX(x), absoluteY(y), 0.0);
+        GlStateManager.scale(zoom, zoom, 1.0);
+        GlStateManager.enableDepthTest();
+        GlStateManager.enableRescaleNormal();
+        DiffuseLighting.enable();
+        MinecraftClient.getInstance().getItemRenderer().renderInGuiWithOverrides((ItemStack) stack, 0, 0);
+        DiffuseLighting.disable();
+        GlStateManager.disableRescaleNormal();
+        GlStateManager.popMatrix();
+        state();
+        drawCalls++;
     }
 
     @Override public void text(String text, TextStyle style, int x, int y, int argb, boolean shadow) {
@@ -248,8 +345,7 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
             vanilla(text, absoluteX(x), absoluteY(y), zoom, argb, shadow);
             return;
         }
-        UiType type = style == TextStyle.HEADING ? UiType.HEADING : style == TextStyle.SMALL ? UiType.SMALL : UiType.BODY;
-        text(text, type, x, y, argb);
+        text(text, type(style), x, y, argb);
     }
 
     @Override public void pushTransform(float x, float y, float factor) {
@@ -326,6 +422,7 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
         // The vanilla renderer cannot clip, so skip lines that lie entirely outside.
         double[] clip = clips.peek();
         if (clip != null && (y >= clip[3] || y + UiType.LINE_HEIGHT * factor <= clip[1] || x >= clip[2])) return;
+        if (sheetText(value, x, y, factor, argb, shadow)) return;
         flush();
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0.0);
@@ -336,6 +433,56 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
         GlStateManager.disableAlphaTest();
     }
 
+    /**
+     * Draws plain ASCII from a copy of Minecraft's font sheet in the atlas, so it joins the batch; Minecraft itself issues a draw per
+     * character. Returns false for anything else (formatting codes, other scripts, the unicode font), which Minecraft must draw.
+     */
+    private boolean sheetText(String value, double x, double y, double factor, int argb, boolean shadow) {
+        if (fontTexels < 0 || vanillaFont.isUnicode()) return false;
+        for (int i = 0; i < value.length(); i++) if (value.charAt(i) < ' ' || value.charAt(i) > '~') return false;
+        LegacyAtlas.Region sheet = atlas.get(FONT);
+        if (sheet == null) {
+            LegacyAtlas.Image image = fontSheet();
+            if (image == null) {
+                fontTexels = -1;
+                return false;
+            }
+            fontTexels = image.width / 128.0;
+            sheet = store(FONT, image);
+        }
+        // Like Minecraft, which treats an almost transparent colour as one without an alpha value.
+        int color = (argb & 0xFC000000) == 0 ? argb | 0xFF000000 : argb;
+        if (shadow) sheetRun(sheet, value, x + factor, y + factor, factor, (color & 0xFCFCFC) >> 2 | color & 0xFF000000);
+        sheetRun(sheet, value, x, y, factor, color);
+        return true;
+    }
+
+    private void sheetRun(LegacyAtlas.Region sheet, String value, double pen, double y, double factor, int argb) {
+        // Stopping just short of the next cell keeps its pixels out when the text is not aligned to whole pixels.
+        double height = 7.99;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            int advance = vanillaFont.getCharWidth(c);
+            if (c != ' ') {
+                double width = advance - 1.01, u = sheet.x + c % 16 * 8 * fontTexels, v = sheet.y + c / 16 * 8 * fontTexels;
+                quad(pen, y, pen + width * factor, y + height * factor, u, v, u + width * fontTexels, v + height * fontTexels, argb, argb, false);
+            }
+            pen += advance * factor;
+        }
+    }
+
+    /** The font sheet of the active resource packs, or null when it is missing, oddly shaped or too large to share the atlas. */
+    private static LegacyAtlas.Image fontSheet() {
+        try (InputStream in = MinecraftClient.getInstance().getResourceManager().getResource(FONT).getInputStream()) {
+            BufferedImage image = ImageIO.read(in);
+            int size = image == null ? 0 : image.getWidth();
+            if (size < 128 || size > LegacyAtlas.SIZE / 2 || size % 128 != 0 || image.getHeight() != size) return null;
+            return new LegacyAtlas.Image(size, size, 0, 0, image.getRGB(0, 0, size, size, null, 0, size));
+        } catch (IOException unreadable) {
+            return null;
+        }
+    }
+
     @Override public void gradient(float x, float y, float width, float height, int startArgb, int endArgb, boolean horizontal) {
         solid(x, y, x + width, y + height, startArgb, endArgb, horizontal);
     }
@@ -343,9 +490,36 @@ final class LegacyCanvas implements Canvas, UiFrameHost {
     /** 1.8.9 has no region blur; surfaces keep their tint and border. */
     @Override public void backdropBlur(float x, float y, float width, float height, float radius) { }
 
-    /** No 1.8.9 screen registers textures yet. */
-    @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) { }
+    /** Only the Maple mark, always square. */
+    @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) {
+        if (handle != MARK_HANDLE) return;
+        int pixels = Math.min(256, Math.max(1, (int) Math.round(Math.min(width, height) * zoom * scale)));
+        String key = "mark/" + pixels;
+        LegacyAtlas.Region region = atlas.get(key);
+        if (region == null) {
+            if (mark == null) mark = read(MARK, 1);
+            region = store(key, shrink(mark.getRGB(0, 0, mark.getWidth(), mark.getWidth(), null, 0, mark.getWidth()), mark.getWidth(), pixels));
+        }
+        image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), tintArgb);
+    }
 
-    /** The HUD editor is not available on 1.8.9 yet. */
-    @Override public void hostWidget(int id, float x, float y, float width, float height, int flags) { }
+    @Override public void hostWidget(int id, float x, float y, float width, float height, int flags) {
+        if (hostWidgets != null) hostWidgets.draw(this, id, x, y, width, height, flags);
+    }
+
+    // ---- measuring ------------------------------------------------------------------------------------------------
+
+    @Override public int width(String text, TextStyle style) {
+        return style == TextStyle.HUD ? vanillaFont.getStringWidth(text) : width(text, type(style));
+    }
+
+    @Override public int lineHeight(TextStyle style) { return UiType.LINE_HEIGHT; }
+
+    @Override public float[] measure(String text, float fontSize, int weight) {
+        return new float[] {width(text, UiType.of(fontSize, weight)), UiType.LINE_HEIGHT};
+    }
+
+    private static UiType type(TextStyle style) {
+        return style == TextStyle.HEADING ? UiType.HEADING : style == TextStyle.SMALL ? UiType.SMALL : UiType.BODY;
+    }
 }

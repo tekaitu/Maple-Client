@@ -3,6 +3,15 @@
   "minVersion": "0.8",
   "package": "dev.mapleclient.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
-  "client": ["GuiMainMenuMixin"],
+  "client": [
+    "ClientPlayerInteractionManagerMixin",
+    "GameMenuScreenMixin",
+    "GameOptionsMixin",
+    "GuiMainMenuMixin",
+    "InGameHudMixin",
+    "MinecraftClientMixin",
+    "TextRendererMixin",
+    "TranslationStorageMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }
