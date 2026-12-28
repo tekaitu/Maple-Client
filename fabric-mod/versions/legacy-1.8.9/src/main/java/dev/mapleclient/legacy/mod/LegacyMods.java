@@ -33,6 +33,7 @@ import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
+import dev.mapleclient.core.visual.DamageIndicatorMod;
 import dev.mapleclient.core.visual.ParticlesMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
@@ -94,6 +95,7 @@ public final class LegacyMods {
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     private static final ParticlesMod PARTICLES = new ParticlesMod();
+    public static final DamageIndicatorMod DAMAGE = new DamageIndicatorMod();
     public static final TntCountdownMod TNT = new TntCountdownMod(false);
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
@@ -109,7 +111,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -133,6 +135,7 @@ public final class LegacyMods {
     /** The local player is attacking {@code target}. */
     public static void attacked(Entity target) {
         if (!(target instanceof LivingEntity)) return;
+        DAMAGE.attacked(LegacyModContext.INSTANCE, target.getEntityId(), System.currentTimeMillis());
         ParticlesMod.Hit kind = PARTICLES.onAttack(config(), target.getEntityId(), System.currentTimeMillis());
         if (kind != null) addHitParticles(MinecraftClient.getInstance().particleManager, target, kind == ParticlesMod.Hit.CRITICAL ? ParticleType.CRIT : ParticleType.CRIT_MAGIC, PARTICLES.times(config()));
     }
@@ -464,7 +467,7 @@ public final class LegacyMods {
 
     /** Everything in the world is drawn; the hand and the HUD come next. */
     public static void worldDrawn(float tickDelta) {
-        if (on(WAYPOINTS) || on(TNT)) LegacyWorldView.drawn(tickDelta);
+        if (on(WAYPOINTS) || on(TNT) || on(DAMAGE)) LegacyWorldView.drawn(tickDelta);
         drawChunkBorders(tickDelta);
     }
 

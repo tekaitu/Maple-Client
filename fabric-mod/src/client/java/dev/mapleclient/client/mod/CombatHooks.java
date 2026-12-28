@@ -32,6 +32,7 @@ public final class CombatHooks {
             TRACKER.reset();
         }
         if (client.player == null) return;
+        PvpHooks.DAMAGE.tick(ClientModContext.INSTANCE, System.currentTimeMillis());
         TRACKER.tick(TRACKER.target() instanceof LivingEntity target && target.hurtTime > 0, client.player.hurtTime > 0, System.currentTimeMillis());
     }
 }

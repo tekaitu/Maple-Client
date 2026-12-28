@@ -5,6 +5,7 @@ import dev.mapleclient.legacy.mixin.CameraMatricesAccessor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.Window;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.util.math.Vec3d;
 
@@ -58,6 +59,15 @@ public final class LegacyWorldView {
             visitor.tnt(entity.getEntityId(), entity.prevTickX + (entity.x - entity.prevTickX) * partial, entity.prevTickY + (entity.y - entity.prevTickY) * partial,
                 entity.prevTickZ + (entity.z - entity.prevTickZ) * partial, ((TntEntity) entity).fuseTimer + 1 - partial);
         }
+    }
+
+    static boolean living(int id, double[] out) {
+        MinecraftClient game = MinecraftClient.getInstance();
+        Entity entity = game.world == null ? null : game.world.getEntityById(id);
+        if (!(entity instanceof LivingEntity)) return false;
+        out[0] = entity.x; out[1] = entity.y + entity.getEyeHeight(); out[2] = entity.z;
+        out[3] = ((LivingEntity) entity).getHealth() + ((LivingEntity) entity).getAbsorption();
+        return true;
     }
 
     static boolean canSee(double x, double y, double z) {

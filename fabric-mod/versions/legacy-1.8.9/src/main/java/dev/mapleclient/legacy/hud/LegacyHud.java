@@ -102,6 +102,7 @@ public final class LegacyHud {
         while (WAYPOINT_ADD.wasPressed()) game.inGameHud.setOverlayMessage(LegacyMods.WAYPOINTS.add(LegacyModContext.INSTANCE, "", ""), false);
         LegacyMods.WAYPOINTS.tick(LegacyModContext.INSTANCE, game.player.getHealth() > 0);
         LegacyMods.TNT.tick(LegacyModContext.INSTANCE);
+        LegacyMods.DAMAGE.tick(LegacyModContext.INSTANCE, System.currentTimeMillis());
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
     }
 
@@ -130,10 +131,11 @@ public final class LegacyHud {
         List<HudElement> all = HudElementRegistry.all();
         LegacyCanvas canvas = null;
         int width = 0, height = 0;
-        if ((LegacyMods.WAYPOINTS.enabled(config) || LegacyMods.TNT.enabled(config)) && !editorOpen()) {
+        if ((LegacyMods.WAYPOINTS.enabled(config) || LegacyMods.TNT.enabled(config) || LegacyMods.DAMAGE.enabled(config)) && !editorOpen()) {
             LegacyCanvas.shared().begin(0, 0, null);
             LegacyMods.WAYPOINTS.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE);
             LegacyMods.TNT.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE);
+            LegacyMods.DAMAGE.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE, System.currentTimeMillis());
             LegacyCanvas.shared().end();
         }
         for (int i = 0; i < all.size(); i++) {

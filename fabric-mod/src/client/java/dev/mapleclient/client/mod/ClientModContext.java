@@ -157,6 +157,14 @@ public final class ClientModContext implements ModContext {
         }
     }
 
+    @Override public boolean living(int id, double[] out) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity living)) return false;
+        out[0] = living.getX(); out[1] = living.getEyeY(); out[2] = living.getZ();
+        out[3] = living.getHealth() + living.getAbsorptionAmount();
+        return true;
+    }
+
     @Override public boolean canSee(double x, double y, double z) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return false;
