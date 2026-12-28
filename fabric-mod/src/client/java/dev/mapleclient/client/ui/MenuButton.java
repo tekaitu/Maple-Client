@@ -81,7 +81,7 @@ public final class MenuButton extends Button {
             }
             return;
         }
-        if (kind == Kind.QUIT && w < 72 && glyph >= 0) {
+        if (kind == Kind.QUIT && w < 50 && glyph >= 0) {
             // Keep the small corner action legible instead of squeezing "Quit" down to an ellipsis.
             int s = Math.max(9, Math.min(16, h - 4));
             Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);

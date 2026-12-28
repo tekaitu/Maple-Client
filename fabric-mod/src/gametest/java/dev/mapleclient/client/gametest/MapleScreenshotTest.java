@@ -138,6 +138,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyServerList(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_TITLE_MENUS_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyTitleMenus(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_PAGES_CAPTURE"))) {
             context.waitTicks(24);
             verifyFriendsPage(context);
@@ -1215,6 +1220,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyServerSwitcher(context);
             verifyServerList(context);
             verifyFriendsPage(context);
+            verifyTitleMenus(context);
             verifyChatSlide(context);
             verifyLessClutter(context);
             verifyBorderless(context);
@@ -2909,6 +2915,60 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             f.setAccessible(true);
             return f.get(target);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    /** The title screen with its two menus, signed out and signed in, in Light and Dark and in small windows. */
+    private static void verifyTitleMenus(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var themes = dev.mapleclient.core.theme.Appearance.settings();
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 4}}) for (String theme : new String[] {"Light", "Dark"}) {
+            String name = size[0] + "-gui" + size[2] + "-" + theme.toLowerCase(java.util.Locale.ROOT);
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.runOnClient(mc -> {
+                dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme);
+                mc.options.guiScale().set(size[2]);
+                mc.resizeDisplay();
+            });
+            context.getInput().setCursorPos(2, 2);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(4);
+            context.takeScreenshot("title-" + name);
+            for (boolean signedIn : new boolean[] {false, true}) {
+                fakeSocial(signedIn);
+                var off = dev.mapleclient.core.identity.MaplePlatformState.Snapshot.OFFLINE;
+                if (signedIn) dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                    true, "test-account", "Player", PLAIN_ID.toString(), true, false, null, "none", java.util.List.of(), java.util.List.of()));
+                String state = signedIn ? "in-" : "out-";
+                Object layout = context.computeOnClient(mc -> socialValue(mc.screen, "layout"));
+                for (String menu : new String[] {"profile", "bell"}) {
+                    int[] at = center((dev.mapleclient.core.layout.MenuLayout.Rect) socialValue(layout, menu));
+                    String field = menu.equals("bell") ? "notificationTray" : "profileMenu";
+                    clickGui(context, at, 0);
+                    context.waitTicks(2);
+                    check(menu + " opens its menu", context.computeOnClient(mc -> titleMenuOpen(mc.screen, field)));
+                    context.takeScreenshot("title-" + menu + "-" + state + name);
+                    clickGui(context, at, 0);
+                    context.waitTicks(2);
+                    check(menu + " closes its menu again", !context.computeOnClient(mc -> titleMenuOpen(mc.screen, field)));
+                }
+                dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(off);
+            }
+        }
+        fakeSocial(false);
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(guiScale);
+            mc.resizeDisplay();
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes);
+        });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    private static boolean titleMenuOpen(Screen title, String field) {
+        return socialValue(title, field) instanceof dev.mapleclient.client.ui.MapleNotificationTray tray ? tray.isOpen()
+            : ((dev.mapleclient.client.ui.MapleProfileMenu) socialValue(title, field)).isOpen();
     }
 
     private static void page(ClientGameTestContext context, java.util.function.Function<Screen, Screen> screen, String name) {
