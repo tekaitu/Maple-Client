@@ -51,7 +51,7 @@ public final class Appearance {
     private static final int[] LIGHT_TEXT_COLOR = {MapleWebsiteTokens.LIGHT_TEXT_PRIMARY, 0xFF2D2822, 0xFF1F2937, MapleWebsiteTokens.LIGHT_TEXT_SECONDARY};
 
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-        Setting.choice("theme", "Theme", "Website light and dark palettes, optional Forest, plus retained legacy palettes.", "Default", THEMES)
+        Setting.choice("theme", "Theme", "Light, dark and coloured looks for every Maple screen.", "Default", THEMES)
             .withAliases("Maple", "Default", "Classic", "Default", "Glass", "Liquid Glass", "liquid_glass", "Liquid Glass", "liquid glass", "Liquid Glass")
             .group("Look"),
         Setting.color("accent", "Accent colour", "Highlights: selected tabs, switches, sliders and primary buttons. Any colour.", ColorValue.hex(Brand.MAIN)).group("Look"),
@@ -130,7 +130,6 @@ public final class Appearance {
     }
 
     static MapleTheme build(int theme, int accentBase, int text, int menuOpacity, int dim) {
-        MapleTheme base = theme == WEBSITE_DARK ? MapleTheme.DARK : MapleTheme.LIGHT;
         int panelAlpha = Math.round(255f * menuOpacity / 100f * PANEL_ALPHA_SCALE[theme] / 100f);
         int opaquePanel = 0xFF000000 | PANEL[theme];
         int panel = Colors.withAlpha(opaquePanel, panelAlpha);
@@ -139,6 +138,7 @@ public final class Appearance {
         boolean websiteLight = theme == DEFAULT || theme == LIGHT;
         boolean websiteDark = theme == WEBSITE_DARK;
         boolean light = websiteLight;
+        MapleTheme base = light ? MapleTheme.LIGHT : MapleTheme.DARK;
         int surface = websiteLight ? MapleWebsiteTokens.LIGHT_SURFACE_ELEVATED
             : websiteDark ? MapleWebsiteTokens.DARK_SURFACE
             : glass
@@ -176,7 +176,7 @@ public final class Appearance {
         int textColor = light ? LIGHT_TEXT_COLOR[text] : TEXT_COLOR[text];
         int muted = light
             ? (text == 0 ? MapleWebsiteTokens.LIGHT_TEXT_SECONDARY : Colors.mix(textColor, 0xFF758092, 0.45f))
-            : (text == 0 ? (websiteDark ? MapleWebsiteTokens.DARK_TEXT_SECONDARY : base.muted) : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
+            : (text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
         int good = light ? 0xFF327251 : (theme == 2 ? 0xFF79B48D : base.good);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));
         return new MapleTheme(overlay, panel, surface, border, resolvedAccent, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);

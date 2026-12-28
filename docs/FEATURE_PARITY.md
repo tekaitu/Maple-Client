@@ -32,7 +32,8 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 
 | Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- | --- | --- |
-| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Partial: no presets (G) | Partial: no presets (R) |
+| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Done (G) | Done (R) |
+| Ready-made layouts (Default, Minimal, PvP, Exploration) with one undo | Not confirmed | Not confirmed | Done (U) | Done (U, R) |
 | Widget positions follow the nearest screen corner | Yes | Yes | Done (U) | Done (U, R) |
 | FPS, ping, CPS, coordinates, keystrokes, armour, potion effects | Yes | Yes | Done (U, G) | Done (R) |
 | Direction, clock, playtime, day, speed | Yes | Partly | Done (U; in a world C) | Done (U, R) |
@@ -52,23 +53,38 @@ Known HUD limits:
 
 | Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- | --- | --- |
-| Zoom, toggle sprint and sneak, crosshair, hitboxes, nametag, hit colour, low fire, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
-| Fullbright, time and weather, free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
+| Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
+| Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
+| Nametag, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
+| Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
+
+Gameplay mod notes:
+
+- Hit colour intensity is stored under a new name, because an old saved value meant the opposite. A player who had changed it starts again at the game's own 30%.
+- On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
+- Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
+- On 1.8.9, hitboxes use the game's F3+B display, so invisible entities stay hidden.
 
 ## Screens
 
 | Screen | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- |
-| Dashboard | Done (G) | Partial: Settings, Wardrobe and Friends say "Not available yet" (R) |
+| Dashboard | Done (G) | Partial: Wardrobe and Friends say "Not available yet" (R) |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done (R) |
-| Mods, mod settings, profiles, key binds, appearance, colour picker | Done (from earlier work), Java only | Missing |
+| Mods list: search, categories, favourites, on/off | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
+| Mod settings with preview, colour picker, reset; appearance | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
+| Profiles, key binds | Done (from earlier work), Java only | Missing |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
-| Dark theme | Done | Dashboard checked before (R); HUD editor not looked at |
+| Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
+| Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
+
+On 1.8.9 the Appearance page leaves out "Blur" and "Animations", because that version does not support them yet. Maple-UI also ignores "Animations" on 1.21.11.
 
 Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
@@ -81,6 +97,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 | HUD, default widgets | 0.41 ms, 32 KB, 61 draws | 0.35 ms, 5 KB, 61 draws | 0.14 ms, 5 KB, 1 draw |
 | HUD, every widget on | 1.06 ms, 112 KB, 250 draws | 0.94 ms, 24 KB, 250 draws | 0.38 ms, 23 KB, 1 draw |
 | HUD editor, every widget on | 1.41 ms, 87 KB, 322 draws | 1.32 ms, 26 KB, 322 draws | 0.74 ms, 26 KB, 2 draws |
+| Mods list, 17 mods | | | 0.69 ms, 11 KB, 2 draws |
 
 - Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
 - Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
@@ -91,10 +108,9 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. HUD presets.
-2. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
-3. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
-4. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
-5. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
+1. Add the most requested missing mods: free look, chat tools, saturation, item counter, scoreboard options.
+2. Add profiles and key binds to the shared screen.
+3. Bring nametag and raw input to 1.8.9.
+4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

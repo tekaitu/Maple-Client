@@ -11,6 +11,8 @@
     "AvatarRenderStateMixin",
     "LivingEntityRendererAccessor",
     "GameRendererMixin",
+    "LightTextureMixin",
+    "LevelMixin",
     "ScreenEffectRendererMixin",
     "GuiMixin",
     "HumanoidArmorLayerMixin",

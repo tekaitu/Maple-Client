@@ -24,7 +24,8 @@ public final class MapleLegacyEntrypoint implements ClientModInitializer {
             EnumSet.of(PlatformCapability.SCREEN_LIFECYCLE, PlatformCapability.GUI_RENDERING,
                 PlatformCapability.TEXT_MEASUREMENT, PlatformCapability.KEYBOARD_INPUT,
                 PlatformCapability.POINTER_INPUT, PlatformCapability.TEXT_INPUT, PlatformCapability.CLIPBOARD,
-                PlatformCapability.HUD_RENDERING, PlatformCapability.MAPLE_HUD_EDITOR));
+                PlatformCapability.HUD_RENDERING, PlatformCapability.MAPLE_HUD_EDITOR,
+                PlatformCapability.MAPLE_MODULE_SETTINGS));
 
         @Override public PlatformDescriptor platformDescriptor() { return descriptor; }
         @Override public String loaderName() { return "legacy-fabric"; }

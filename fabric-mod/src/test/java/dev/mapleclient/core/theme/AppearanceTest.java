@@ -50,6 +50,33 @@ class AppearanceTest {
         assertEquals(0xFF142019 & 0xFFFFFF, Appearance.theme(c).panel & 0xFFFFFF);
     }
 
+    @Test void textIsReadableInEveryTheme() {
+        MapleConfig c = config();
+        for (String theme : Appearance.THEMES) for (String text : Appearance.TEXTS) {
+            set(c, "theme", theme);
+            set(c, "textcolor", text);
+            MapleTheme t = Appearance.theme(c);
+            assertTrue(contrast(t.text, t.panel) >= 4.5, theme + "/" + text + " text " + contrast(t.text, t.panel));
+            assertTrue(contrast(t.muted, t.panel) >= 4.5, theme + "/" + text + " muted text " + contrast(t.muted, t.panel));
+        }
+    }
+
+    /** WCAG contrast ratio of two colours, ignoring transparency. */
+    private static double contrast(int a, int b) {
+        double la = relativeLuminance(a), lb = relativeLuminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double relativeLuminance(int argb) {
+        double sum = 0;
+        double[] weight = {0.2126, 0.7152, 0.0722};
+        for (int i = 0; i < 3; i++) {
+            double v = (argb >> (16 - 8 * i) & 0xFF) / 255.0;
+            sum += weight[i] * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+        }
+        return sum;
+    }
+
     @Test void solidMapleThemesLeadTheAppearanceSelector() {
         assertArrayEquals(new String[] {"Default", "Dark", "Colorful", "Light"}, Appearance.PRIMARY_THEMES);
         assertTrue(java.util.Arrays.asList(Appearance.THEMES).contains("Liquid Glass"),

@@ -439,14 +439,14 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             var hit = dev.mapleclient.client.mod.PvpHooks.HIT_COLOR;
             dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "color"), "Blue");
-            dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "opacity"), "100");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, "hit_color", dev.mapleclient.core.settings.ModSettings.find(hit.settings(), "strength"), "100");
             hit.setEnabled(cfg, true);
         });
         context.waitTicks(4);
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             int px = dev.mapleclient.client.mod.PvpHooks.hitFlashPixel(mc);
-            check("Hit Color paints the game's hit flash (read back 0x" + Integer.toHexString(px) + ")", px == 0xFF5AA9FF);
+            check("Hit Color paints the game's hit flash (read back 0x" + Integer.toHexString(px) + ")", px == 0x015AA9FF);
             dev.mapleclient.client.mod.PvpHooks.HIT_COLOR.setEnabled(cfg, false);
         });
         context.waitTicks(4);

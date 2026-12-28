@@ -26,6 +26,8 @@
   "key.maple.toggle.low_fire": "Toggle Low Fire",
   "key.maple.toggle.toggle_sprint": "Toggle Toggle Sprint/Sneak",
   "key.maple.toggle.raw_input": "Toggle Raw Mouse Input",
+  "key.maple.toggle.fullbright": "Toggle Fullbright",
+  "key.maple.toggle.time_weather": "Toggle Time & Weather Changer",
   "key.maple.toggle.hitboxes": "Toggle Hitboxes",
   "key.maple.toggle.nametag": "Toggle Nametag",
   "key.maple.zoom": "Zoom (hold)"

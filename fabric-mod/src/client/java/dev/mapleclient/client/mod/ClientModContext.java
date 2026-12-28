@@ -57,7 +57,7 @@ public final class ClientModContext implements ModContext {
         return p == null ? 0 : Math.hypot(p.getX() - p.xo, p.getZ() - p.zo) * 20;
     }
 
-    @Override public long worldTime() { var level = Minecraft.getInstance().level; return level == null ? -1 : level.getDayTime(); }
+    @Override public long worldTime() { var level = Minecraft.getInstance().level; return level == null ? -1 : level.getLevelData().getDayTime(); }
 
     @Override public String serverAddress() {
         Minecraft mc = Minecraft.getInstance();

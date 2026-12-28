@@ -13,6 +13,8 @@ import dev.mapleclient.core.pvp.LowFireMod;
 import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
+import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.client.runtime.MapleClientBootstrap;
 import dev.mapleclient.client.runtime.MapleKeyRegistry;
 import dev.mapleclient.core.runtime.HookId;
@@ -37,6 +39,8 @@ public final class PvpHooks {
     public static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
     public static final RawInputMod RAW = new RawInputMod();
     public static final HitboxesMod HITBOXES = new HitboxesMod();
+    public static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
 
     private static KeyMapping zoomKey;
@@ -53,7 +57,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -90,6 +94,22 @@ public final class PvpHooks {
     }
 
     public static boolean fireWasShifted() { boolean s = fireShifted; fireShifted = false; return s; }
+
+    /** The brightness the light map is built with. The Darkness effect stays as dark as the game makes it. */
+    public static float brightness(float vanilla) {
+        if (!on(FULLBRIGHT)) return vanilla;
+        var player = Minecraft.getInstance().player;
+        return player != null && player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS) ? vanilla : FULLBRIGHT.brightness(cfg());
+    }
+
+    /** Whether this level's sky follows the Time and Weather module: only the client's copy, and only where there is a sky. */
+    private static boolean changesSky(net.minecraft.world.level.Level level) {
+        return level instanceof net.minecraft.client.multiplayer.ClientLevel && on(TIME_WEATHER) && level.dimensionType().hasSkyLight();
+    }
+
+    public static long dayTime(net.minecraft.world.level.Level level, long real) { return changesSky(level) ? TIME_WEATHER.time(cfg(), real) : real; }
+    public static float rain(net.minecraft.world.level.Level level, float real) { return changesSky(level) ? TIME_WEATHER.rain(cfg(), real) : real; }
+    public static float thunder(net.minecraft.world.level.Level level, float real) { return changesSky(level) ? TIME_WEATHER.thunder(cfg(), real) : real; }
 
     // ---- Hitboxes: how the game's own boxes are drawn -----------------------------------------------------------------------
 

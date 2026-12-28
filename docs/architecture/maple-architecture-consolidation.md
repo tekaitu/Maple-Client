@@ -24,7 +24,7 @@ Animation time comes from `UiClock` in real seconds. Before this, modern screens
 
 JNI links by method name only, so a parameter mismatch still loads. This happened: the HUD editor's Rust export had no palette parameter, read the colour array as the text measurer, and every label measured zero wide. Three things now guard the boundary:
 
-- the native API version (currently **5**: the HUD editor is told which screens the host has, and leaves out buttons for the others), checked at load;
+- the native API version (currently **6**: it adds the Mods screen), checked at load;
 - `jni_signatures.txt`, generated from the Rust exports and checked against each adapter's Java declarations (`JniContractTest`);
 - `all_commands.hex`, one frame with every draw command, written by Rust and decoded by `UiFrameTest`.
 
@@ -61,7 +61,7 @@ Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Ja
 ## Findings
 
 1. **Sharing was real for the tree but not for drawing.** Two decoders and two shape renderers had drifted apart. Fixed: one reader and one set of shapes.
-2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. The HUD editor now runs on 1.8.9 too. All other screens (Social, Wardrobe, Mods, Title, Servers) are Java only and are not available on 1.8.9.
+2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. The HUD editor now runs on 1.8.9 too. The Mods screen has a Rust version used by 1.8.9, and 1.21.11 still uses its Java one. All other screens (Social, Wardrobe, Title, Servers) are Java only and are not available on 1.8.9.
 3. **The reason for the Java copies was distribution.** No Maple-Client workflow passed a native library to the mod build, so a CI build could only show the Java version. This is step 1 of the roadmap and is now in place; see "Shipping the library".
 4. **Layout is specific to one screen.** The Dashboard passes 72 floats computed in Core. The Rust engine already has row and column layout, but no production Dashboard uses it.
 5. **Styling is a palette, not a system.** Component states are colour choices in Rust code, and a missing role silently fell back to a default (the grey disabled cards).

@@ -7,6 +7,7 @@ import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.legacy.mod.LegacyMods;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import dev.mapleclient.legacy.ui.MapleLegacyHudEditorScreen;
 import net.minecraft.client.MinecraftClient;
@@ -35,6 +36,7 @@ public final class LegacyHud {
     public static void register() {
         ModRegistry.bind(LegacyModContext.INSTANCE);
         CoreWidgets.register();
+        LegacyMods.register();
         ModRegistry.initialize(LegacyModContext.INSTANCE.config());
         for (MapleMod mod : ModRegistry.all())
             TOGGLES.put(mod, new KeyBinding("key.maple.toggle." + mod.id(), Keyboard.KEY_NONE, "key.category.maple_core.modules"));
@@ -42,9 +44,10 @@ public final class LegacyHud {
 
     /** Adds Maple's keys to the game's own list, so they appear in Controls and are saved in options.txt. */
     public static void addKeys(GameOptions options) {
-        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 1 + TOGGLES.size());
+        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 2 + TOGGLES.size());
         int at = options.allKeys.length;
         keys[at++] = EDIT;
+        keys[at++] = LegacyMods.ZOOM_KEY;
         for (KeyBinding key : TOGGLES.values()) keys[at++] = key;
         options.allKeys = keys;
         // The constructor has read options.txt already, without these keys.
@@ -56,8 +59,10 @@ public final class LegacyHud {
         if (game.world != world) {
             world = game.world;
             combat.reset();
+            LegacyMods.worldChanged();
         }
         if (game.player == null) return;
+        LegacyMods.tick(game);
         combat.tick(combat.target() instanceof LivingEntity && ((LivingEntity) combat.target()).hurtTime > 0, game.player.hurtTime > 0,
             System.currentTimeMillis());
         MapleConfig config = LegacyModContext.INSTANCE.config();

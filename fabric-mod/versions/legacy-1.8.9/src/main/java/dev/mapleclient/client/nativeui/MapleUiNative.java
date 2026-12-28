@@ -5,6 +5,7 @@ import dev.mapleclient.core.runtime.PackagedLibrary;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.HudEditorModel;
+import dev.mapleclient.core.module.ModsScreenModel;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 
@@ -15,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
 public final class MapleUiNative {
-    private static final int API_VERSION = 5;
+    private static final int API_VERSION = 6;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean compatible;
@@ -101,12 +102,19 @@ public final class MapleUiNative {
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
+    /** The Mods screen. {@link dev.mapleclient.core.module.ModsScreenModel} fills it. */
+    public static Session createModsScreen(int width, int height, float scale, MapleTheme theme, HostTextMeasurer textMeasurer) {
+        if (!available()) return null;
+        long handle = nativeCreateModsScreen(width, height, scale, MapleDashboardDesign.palette(theme), textMeasurer);
+        return handle > 0 ? new Session(handle, width, height, scale) : null;
+    }
+
     @FunctionalInterface
     public interface HostTextMeasurer {
         float[] measure(String text, float fontSize, int weight);
     }
 
-    public static final class Session implements HudEditorModel.Session {
+    public static final class Session implements HudEditorModel.Session, ModsScreenModel.Session {
         private long handle;
         private int width;
         private int height;
@@ -166,6 +174,11 @@ public final class MapleUiNative {
 
         /** 0 when the HUD editor shows no panel, 1 for the widget list, 2 for a widget's settings. */
         public int hudPopup() { return handle == 0 ? 0 : nativeHudPopup(handle); }
+        @Override public String pollEvent() { return pollHudEvent(); }
+        @Override public void setMods(String[] strings, int[] numbers) { if (handle != 0) nativeModsSetMods(handle, strings, numbers); }
+        @Override public void setSettings(String[] strings, int[] numbers) { setHudSettings(strings, numbers); }
+        @Override public void setPalette(int[] palette) { if (handle != 0) nativeModsSetPalette(handle, palette); }
+        @Override public void openPage(int page) { if (handle != 0) nativeModsOpen(handle, page); }
         @Override public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
         @Override public void syncHudWidget(int index, float x, float y, float width, float height, int state) {
             if (handle != 0) nativeHudEditorSyncWidget(handle, index, x, y, width, height, state);
@@ -186,6 +199,10 @@ public final class MapleUiNative {
         String heroTitle, String heroDescription, String primaryAction, String runtimeLabel, String account,
         int enabled, int total, int unread, String[] featuredRows, String[] actionRows, int[] actionIds,
         int[] actionIcons, int[] actionEnabled, float[] geometry, int[] palette, HostTextMeasurer textMeasurer);
+    private static native long nativeCreateModsScreen(int width, int height, float scale, int[] palette, HostTextMeasurer textMeasurer);
+    private static native void nativeModsSetMods(long handle, String[] strings, int[] numbers);
+    private static native void nativeModsSetPalette(long handle, int[] palette);
+    private static native void nativeModsOpen(long handle, int page);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, int features, int[] palette,
         HostTextMeasurer textMeasurer);
