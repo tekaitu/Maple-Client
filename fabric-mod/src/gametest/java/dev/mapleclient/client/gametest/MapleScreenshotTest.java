@@ -1116,6 +1116,13 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyCooldowns(context);
         verifyChatTools(context);
         context.runOnClient(mc -> {
+            String renderer = "net.minecraft.client.renderer.";
+            check("the block outline hooks are applied", hasHook(renderer + "LevelRenderer", "maple$hideOutline")
+                && hasHook(renderer + "LevelRenderer", "maple$outlineColor") && hasHook(renderer + "LevelRenderer", "maple$outlineWidth"));
+            check("the fog hook is applied", hasHook(renderer + "fog.FogRenderer", "maple$thinFog"));
+            check("the hurt camera hook is applied", hasHook(renderer + "GameRenderer", "maple$hurtTilt"));
+        });
+        context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
         });

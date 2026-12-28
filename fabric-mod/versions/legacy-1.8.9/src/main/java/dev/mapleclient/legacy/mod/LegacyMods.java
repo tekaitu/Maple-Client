@@ -16,7 +16,10 @@ import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
+import dev.mapleclient.core.visual.BlockOutlineMod;
+import dev.mapleclient.core.visual.FogMod;
 import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.HurtCameraMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
@@ -59,6 +62,9 @@ public final class LegacyMods {
     private static final HitColorMod HIT_COLOR = new HitColorMod();
     private static final HitboxesMod HITBOXES = new HitboxesMod();
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    private static final BlockOutlineMod BLOCK_OUTLINE = new BlockOutlineMod();
+    private static final FogMod FOG = new FogMod();
+    private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -70,7 +76,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -282,6 +288,25 @@ public final class LegacyMods {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
+
+    // ---- block outline, fog, hurt camera --------------------------------------------------------------------------------------
+
+    public static boolean blockOutlineHidden() { return on(BLOCK_OUTLINE) && !BLOCK_OUTLINE.shows(config()); }
+
+    /** One part of the outline's colour: red, green, blue, then opacity. */
+    public static float blockOutlineColor(int part, float vanilla) {
+        return on(BLOCK_OUTLINE) ? (BLOCK_OUTLINE.argb(config()) >> (part == 3 ? 24 : 16 - 8 * part) & 255) / 255f : vanilla;
+    }
+
+    public static float blockOutlineWidth(float vanilla) { return on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.width(config()) : vanilla; }
+
+    public static float hurtTilt(float vanilla) { return on(HURT_CAMERA) ? vanilla * HURT_CAMERA.strength(config()) : vanilla; }
+
+    private static boolean thins(boolean thick) { return on(FOG) && (!thick || FOG.thick(config())); }
+
+    /** @param part where the game begins this fog, as a part of its end */
+    public static float fogStart(float vanilla, float part, boolean thick) { return thins(thick) ? FOG.start(config(), vanilla, vanilla / part) : vanilla; }
+    public static float fogEnd(float vanilla, boolean thick) { return thins(thick) ? FOG.end(config(), vanilla) : vanilla; }
 
     // ---- hit colour ------------------------------------------------------------------------------------------------------------
 

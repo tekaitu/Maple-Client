@@ -74,7 +74,10 @@ Known HUD limits:
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
 | Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
 | Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
-| Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
+| Block outline: colour, opacity, width, or hidden | Yes, filled too | Yes | Done, no filled style yet (U; attached in the real client, not seen in a world) | Done, no filled style yet (U, R) |
+| Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| FOV, colour saturation, glint colour, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
@@ -84,6 +87,8 @@ Gameplay mod notes:
 - Hit colour intensity is stored under a new name, because an old saved value meant the opposite. A player who had changed it starts again at the game's own 30%.
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
+- Fog in water, lava and powder snow, and that of blindness and darkness, always stays as the game makes it. The closer fog of places such as the Nether changes only with its own switch, off by default. Without distance fog, the edge of the loaded world shows as a hard border.
+- Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
 - Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
 - On 1.8.9, hitboxes use the game's F3+B display, so invisible entities stay hidden.
@@ -138,7 +143,7 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Add block outline, fog and hurt camera options.
-2. Give Direction, Potion Effects and Boss Bar default places that don't overlap.
+1. Give Direction, Potion Effects and Boss Bar default places that don't overlap.
+2. Add a filled block outline, and field of view options.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
