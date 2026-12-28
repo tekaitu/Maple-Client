@@ -1,43 +1,32 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.client.mod.ClientModContext;
-import dev.mapleclient.client.ui.Gfx;
-import dev.mapleclient.client.ui.MapleButton;
-import dev.mapleclient.client.ui.MaplePanel;
-import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleEditBox;
+import dev.mapleclient.client.ui.MaplePopup;
+import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.network.chat.Component;
 
-import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
  * Type an exact number for a slider option, or the words of a text option. Applies live to the screen behind it; "Done" keeps the value,
  * "Cancel" restores the original, and "Default" restores the default. Clamps out-of-range input cleanly.
  */
-public final class ValueEntryScreen extends Screen {
-    private static final int PAD = 14;
-
-    private final Screen parent;
-    private final String label, unit, original, defaultValue;
+public final class ValueEntryScreen extends MaplePopup {
+    private final String unit, original, defaultValue;
     private final int min, max;
     /** Null for a number. */
     private String hint;
     private final Consumer<String> onChange;
     private EditBox box;
     private boolean syncing;
-    private int px, py, pw, ph, fieldW;
+    private int fieldW;
 
     public ValueEntryScreen(Screen parent, String label, String current, String defaultValue, int min, int max, String unit, Consumer<String> onChange) {
-        super(Component.literal(label));
-        this.parent = parent;
-        this.label = label;
+        super(parent, label);
         this.original = current;
         this.defaultValue = defaultValue;
         this.min = min;
@@ -66,19 +55,15 @@ public final class ValueEntryScreen extends Screen {
     }
 
     @Override protected void init() {
-        pw = Math.min(240, Math.max(176, width - 12));
-        ph = Math.min(120, Math.max(106, height - 12));
-        px = (width - pw) / 2;
-        py = Math.max(4, (height - ph) / 2);
-        fieldW = hint != null ? pw - PAD * 2 : Math.min(92, Math.max(60, pw - PAD * 2 - (unit.isEmpty() ? 0 : 48)));
-
-        int fy = py + 35;
-        box = new MapleEditBox(font, px + PAD + 6, fy + 7, Math.max(36, fieldW - 12), 9, Component.literal(label));
+        place(Math.min(240, Math.max(176, width - 12)), TITLE + 40 + FOOTER);
+        fieldW = hint != null ? panel.w() - PAD * 2 : Math.min(92, Math.max(60, panel.w() - PAD * 2 - (unit.isEmpty() ? 0 : 48)));
+        String value = box == null ? original : box.getValue();
+        box = new MapleEditBox(font, panel.x() + PAD + 6, panel.y() + TITLE + 7, Math.max(36, fieldW - 12), 9, title);
         box.setBordered(false);
         box.setTextShadow(false);
         box.setMaxLength(hint != null ? max : 6);
         if (hint == null) box.setFilter(s -> s.matches(min < 0 ? "-?\\d*" : "\\d*"));
-        box.setValue(original);
+        box.setValue(value);
         box.setResponder(v -> {
             if (syncing) return;
             if (hint != null) {
@@ -90,57 +75,21 @@ public final class ValueEntryScreen extends Screen {
         });
         addRenderableWidget(box);
         setInitialFocus(box);
-
-        int by = py + ph - 28;
-        int bw = (pw - PAD * 2 - 12) / 3;
-        addRenderableWidget(MapleButton.of(px + PAD, by, bw, 20, Component.literal("Cancel"), b -> {
-            onChange.accept(original);
-            onClose();
-        }));
-        addRenderableWidget(MapleButton.of(px + PAD + bw + 6, by, bw, 20, Component.literal("Default"), b -> {
+        addButtons(() -> onChange.accept(original), () -> {
             syncing = true;
             box.setValue(defaultValue);
             syncing = false;
             onChange.accept(defaultValue);
-        }));
-        addRenderableWidget(MapleButton.primary(px + PAD + (bw + 6) * 2, by, pw - PAD * 2 - (bw + 6) * 2, 20, Component.literal("Done"), b -> onClose()));
+        });
     }
 
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) { }
-
-    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
-        parent.render(g, -1, -1, delta);
-        g.fill(0, 0, width, height, 0x88000000);
-        MapleTheme t = MapleTheme.current(ClientModContext.INSTANCE.config());
-        dev.mapleclient.client.ui.Look.refresh(ClientModContext.INSTANCE.config());
-        int accentInk = t.light ? t.accent : t.accentLight;
+    @Override protected void drawContent(GuiGraphics g, MapleTheme t) {
         box.setTextColor(t.text);
         box.setTextColorUneditable(t.muted);
-
-        MaplePanel.popup(g, px, py, pw, ph, 12, t);
-        Gfx.fillRound(g, px + 1, py + 1, pw - 2, 25, 11, t.headerFill);
-        MaplePanel.divider(g, px + 1, py + 26, pw - 2, t);
-        MapleUi.headingText(g, font, MapleUi.fit(font, label.toUpperCase(Locale.ROOT), pw - PAD * 2, MapleUi::heading), px + PAD, py + 9, accentInk);
-
-        int fy = py + 35;
-        MapleTextField.drawChrome(g, px + PAD, fy, fieldW, 22, 5, box.isFocused(), t);
-        if (!unit.isEmpty()) {
-            int ux = px + PAD + fieldW + 8;
-            int uMaxW = Math.max(16, px + pw - PAD - ux);
-            MapleUi.text(g, font, MapleUi.fitBody(font, unit, uMaxW), ux, fy + 6, t.muted, false);
-        }
+        int x = panel.x() + PAD, y = panel.y() + TITLE;
+        MapleTextField.drawChrome(g, x, y, fieldW, 22, 6, box.isFocused(), t);
+        if (!unit.isEmpty()) MapleUi.text(g, font, MapleUi.fitBody(font, unit, Math.max(16, panel.w() - PAD * 2 - fieldW - 8)), x + fieldW + 8, y + 6, t.muted, false);
         String range = hint != null ? hint : "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, range, pw - PAD * 2), px + PAD, fy + 27, t.muted, false);
-        super.render(g, mx, my, delta);
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, range, panel.w() - PAD * 2), x, y + 28, t.muted, false);
     }
-
-    @Override public boolean keyPressed(KeyEvent event) {
-        if (event.key() == 257 || event.key() == 335) {
-            onClose();
-            return true;
-        }
-        return super.keyPressed(event);
-    }
-
-    @Override public void onClose() { minecraft.setScreen(parent); }
 }

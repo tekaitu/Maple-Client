@@ -29,6 +29,7 @@ import dev.mapleclient.client.ui.MapleTab;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.ui.ReportForm;
 import dev.mapleclient.client.ui.Motion;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
@@ -64,9 +65,8 @@ public final class SocialScreen extends MapleScreen {
     private enum SubTab { FRIENDS, CHATS, REQUESTS, FIND, BLOCKED, PRIVACY }
     private static final int[] SUB_TAB_ICONS = {Icons.PLAYERS, Icons.CHAT, Icons.ADD_FRIEND, Icons.SEARCH, Icons.BLOCKED, Icons.SHIELD};
 
-    private static final String[] REPORT_CATEGORIES = {
-        "spam", "harassment", "impersonation", "scam", "inappropriate_content", "other"
-    };
+    /** How long "Block" waits for its second click, and how long a message about an action stays. */
+    private static final long BLOCK_ASK_MS = 4000, BANNER_MS = 8000;
 
     private static final class HitAction {
         final int x, y, w, h;
@@ -90,18 +90,20 @@ public final class SocialScreen extends MapleScreen {
     private String searchQueryDraft = "";
     private String filterDraft = "";
     private String chatDraft = "";
-    private String reportReasonDraft = "";
-    private int reportCategoryIndex = 0;
+    private ReportForm report = new ReportForm();
     private boolean reportMode = false;
     private boolean busyAction = false;
     private boolean searching = false;
     private List<PlayerCard> searchResults = List.of();
     private String statusBanner = null;
     private boolean statusIsError = false;
+    private long statusUntil;
+    /** The player that "Block" was clicked for once, until when. */
+    private String blockAsked = "";
+    private long blockAskedUntil;
 
     private EditBox filterBox;
     private EditBox chatBox;
-    private EditBox reportReasonBox;
 
     private SocialLayout layout;
     private MenuLayout.Rect refreshRect;
@@ -199,7 +201,6 @@ public final class SocialScreen extends MapleScreen {
 
         filterBox = null;
         chatBox = null;
-        reportReasonBox = null;
 
         if (showLeft) {
             int btnSize = 18;
@@ -254,75 +255,36 @@ public final class SocialScreen extends MapleScreen {
             }
             if (conv != null) {
                 int rightCtrl = layout.chatHeader.right();
-                addRenderableWidget(MapleButton.of(
+                if (!reportMode) addRenderableWidget(MapleButton.of(
                     rightCtrl - 48,
                     layout.chatHeader.y() + 4,
                     48,
                     20,
-                    Component.literal(reportMode ? "Close" : "Report"),
+                    Component.literal("Report"),
                     b -> {
-                        reportMode = !reportMode;
+                        report = new ReportForm();
+                        reportMode = true;
                         rebuildWidgetsSafe();
                     }
                 ));
                 addRenderableWidget(MapleButton.of(
-                    rightCtrl - 48 - 46 - 4,
+                    rightCtrl - (reportMode ? 46 : 48 + 46 + 4),
                     layout.chatHeader.y() + 4,
                     46,
                     20,
-                    Component.literal("Block"),
-                    b -> triggerBlock(conv.peerUuid(), conv.peer() != null ? conv.peer().username() : null)
+                    Component.literal(blockLabel(conv.peerUuid())),
+                    b -> {
+                        askThenBlock(conv.peerUuid(), conv.peer() != null ? conv.peer().username() : null);
+                        rebuildWidgetsSafe();
+                    }
                 ));
             }
 
             if (reportMode && conv != null) {
-                int formX = layout.chatHeader.x();
-                int formW = layout.chatHeader.w();
-                int formY = layout.chatHeader.bottom() + 12;
-                addRenderableWidget(MapleButton.of(
-                    formX,
-                    formY + 20,
-                    Math.min(190, formW),
-                    20,
-                    Component.literal("Category: " + REPORT_CATEGORIES[reportCategoryIndex]),
-                    b -> {
-                        reportCategoryIndex = (reportCategoryIndex + 1) % REPORT_CATEGORIES.length;
-                        rebuildWidgetsSafe();
-                    }
-                ));
-                reportReasonBox = MapleTextField.create(
-                    font,
-                    formX + 6,
-                    formY + 62,
-                    Math.max(80, formW - 12),
-                    11,
-                    "Report reason",
-                    "Describe the issue (4-1000 chars)",
-                    1000
-                );
-                reportReasonBox.setValue(reportReasonDraft);
-                reportReasonBox.setResponder(v -> reportReasonDraft = v);
-                addRenderableWidget(reportReasonBox);
-
-                addRenderableWidget(MapleButton.primary(
-                    formX,
-                    formY + 90,
-                    92,
-                    20,
-                    Component.literal("Submit Report"),
-                    b -> triggerSubmitReport(conv)
-                ));
-                addRenderableWidget(MapleButton.of(
-                    formX + 98,
-                    formY + 90,
-                    68,
-                    20,
-                    Component.literal("Cancel"),
-                    b -> {
-                        reportMode = false;
-                        rebuildWidgetsSafe();
-                    }
-                ));
+                report.build(reportArea(), font, MapleTheme.current(config()), this::addRenderableWidget, this::rebuildWidgetsSafe, () -> triggerSubmitReport(conv), () -> {
+                    reportMode = false;
+                    rebuildWidgetsSafe();
+                });
             } else {
                 feedTopY = layout.chatFeed.y();
                 feedHeight = layout.chatFeed.h();
@@ -380,24 +342,25 @@ public final class SocialScreen extends MapleScreen {
     private void rebuildWidgetsSafe() {
         boolean chatFocused = chatBox != null && chatBox.isFocused();
         boolean filterFocused = filterBox != null && filterBox.isFocused();
-        boolean reportFocused = reportReasonBox != null && reportReasonBox.isFocused();
         rebuildWidgets();
         if (chatFocused && chatBox != null) setFocused(chatBox);
         else if (filterFocused && filterBox != null) setFocused(filterBox);
-        else if (reportFocused && reportReasonBox != null) setFocused(reportReasonBox);
     }
 
     @Override
     public void tick() {
         super.tick();
+        if (!blockAsked.isEmpty() && System.currentTimeMillis() >= blockAskedUntil) {
+            blockAsked = "";
+            pendingRebuild = true;
+        }
         long curVer = MapleSocialClient.dataVersion();
         if (pendingRebuild || curVer != observedVersion) {
             pendingRebuild = false;
             observedVersion = curVer;
             boolean typingInChat = chatBox != null && chatBox.isFocused();
             boolean typingInFilter = filterBox != null && filterBox.isFocused();
-            boolean typingInReport = reportReasonBox != null && reportReasonBox.isFocused();
-            if (!typingInChat && !typingInFilter && !typingInReport && curVer != lastRenderedVersion) {
+            if (!typingInChat && !typingInFilter && !(reportMode && report.typing()) && curVer != lastRenderedVersion) {
                 lastRenderedVersion = curVer;
                 rebuildWidgetsSafe();
             }
@@ -426,7 +389,6 @@ public final class SocialScreen extends MapleScreen {
         hitActions.clear();
         if (filterBox != null) { filterBox.setTextColor(t.text); filterBox.setTextColorUneditable(t.muted); }
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
-        if (reportReasonBox != null) { reportReasonBox.setTextColor(t.text); reportReasonBox.setTextColorUneditable(t.muted); }
 
         McCanvas canvas = McCanvas.of(g);
 
@@ -557,15 +519,9 @@ public final class SocialScreen extends MapleScreen {
         drawTabsStrip(g, mx, my, t);
 
         // Status banner strip above list if any
-        String banner = statusBanner != null ? statusBanner : MapleSocialClient.lastErrorBanner();
-        boolean errBanner = statusBanner != null ? statusIsError : MapleSocialClient.lastErrorBanner() != null;
         int listTop = layout.friendsList.y();
         int listH = layout.friendsList.h();
-        if (banner != null && !banner.isBlank() && listH > 32) {
-            int bCol = errBanner ? t.danger : t.good;
-            Gfx.fillRound(g, layout.friendsList.x(), listTop, layout.friendsList.w(), 14, 4, Gfx.withAlpha(bCol, t.light ? 0x22 : 0x36));
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, banner, layout.friendsList.w() - 10),
-                layout.friendsList.x() + 5, listTop + 3, bCol, false);
+        if (listH > 32 && drawBanner(g, layout.friendsList.x(), listTop, layout.friendsList.w(), t)) {
             listTop += 18;
             listH -= 18;
         }
@@ -936,8 +892,8 @@ public final class SocialScreen extends MapleScreen {
                 hitActions.add(new HitAction(dmX, ry + 6, 24, 18, () -> openChatWith(p.minecraftUuid(), name), null));
 
                 Gfx.fillRound(g, blkX, ry + 6, 36, 18, 4, Gfx.withAlpha(t.danger, t.light ? 0x20 : 0x33));
-                MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.block"), blkX + 18, ry + 11, t.danger);
-                hitActions.add(new HitAction(blkX, ry + 6, 36, 18, () -> triggerBlock(p.minecraftUuid(), name), null));
+                MapleUi.centeredSmall(g, font, blockLabel(p.minecraftUuid()), blkX + 18, ry + 11, t.danger);
+                hitActions.add(new HitAction(blkX, ry + 6, 36, 18, () -> askThenBlock(p.minecraftUuid(), name), null));
             }
             ry += rowH;
         }
@@ -1053,13 +1009,7 @@ public final class SocialScreen extends MapleScreen {
         MaplePanel.divider(g, ch.x(), ch.bottom() + 1, ch.w(), t);
 
         if (reportMode && conv != null) {
-            int formX = ch.x();
-            int formW = ch.w();
-            int formY = ch.bottom() + 12;
-            MapleUi.text(g, font, "Report " + peerName, formX, formY + 2, t.text, false);
-            MapleUi.smallText(g, font, "Reason (4-1000 chars):", formX, formY + 44, t.muted, false);
-            MapleTextField.drawChrome(g, formX, formY + 56, formW, 22, 6,
-                reportReasonBox != null && reportReasonBox.isFocused(), t);
+            report.draw(g, font, reportArea(), peerName, t);
             return;
         }
 
@@ -1127,6 +1077,9 @@ public final class SocialScreen extends MapleScreen {
                 MapleUi.scrollbar(g, win.right() - 5, feedTopY, feedHeight, thumbPos, (float) feedHeight / totalH, t);
             }
         }
+
+        // Without the list beside the chat, what became of an action shows here.
+        if (!layout.split) drawBanner(g, msgX, feedTopY, msgW, t);
 
         // Composer chrome
         if (conv != null && !conv.canSendDirectMessage()) {
@@ -1484,6 +1437,19 @@ public final class SocialScreen extends MapleScreen {
         }));
     }
 
+    private String blockLabel(String uuid) { return blockAsked.equals(uuid) ? "Sure?" : MapleLanguage.tr("social.block"); }
+
+    /** The first click only changes what the button says, so that a slip doesn't block a friend. */
+    private void askThenBlock(String uuid, String name) {
+        if (blockAsked.equals(uuid)) {
+            blockAsked = "";
+            triggerBlock(uuid, name);
+            return;
+        }
+        blockAsked = uuid;
+        blockAskedUntil = System.currentTimeMillis() + BLOCK_ASK_MS;
+    }
+
     private void triggerBlock(String uuid, String name) {
         final String normBlocked = MapleSocialClient.normalizeUuid(uuid);
         MapleSocialClient.blockPlayerAsync(uuid, name, null).thenAccept(res -> runOnUi(() -> {
@@ -1501,27 +1467,14 @@ public final class SocialScreen extends MapleScreen {
     }
 
     private void triggerSubmitReport(ConversationItem conv) {
-        String reason = reportReasonDraft.trim();
-        if (reason.length() < 4) {
-            setBanner("Report reason must be at least 4 characters.", true);
-            return;
-        }
-        String category = REPORT_CATEGORIES[reportCategoryIndex];
-        final String convId = conv.id();
-        final long requestEpoch = conversationSelectionEpoch;
-        MapleSocialClient.submitReportAsync(conv.peerUuid(), category, reason, convId, conv.lastMessageId())
+        final ReportForm sending = report;
+        sending.sending();
+        rebuildWidgetsSafe();
+        MapleSocialClient.submitReportAsync(conv.peerUuid(), sending.category(), sending.text(), conv.id(), conv.lastMessageId())
             .thenAccept(res -> runOnUi(() -> {
-                boolean stillSameConversation = conversationSelectionEpoch == requestEpoch
-                    && convId.equals(selectedConversationId);
-                if (res.ok()) {
-                    if (stillSameConversation) {
-                        reportMode = false;
-                        reportReasonDraft = "";
-                    }
-                    setBanner("Report submitted for Maple staff review.", false);
-                } else if (stillSameConversation) {
-                    setBanner(res.errorMessage(), true);
-                }
+                if (res.ok()) sending.sent();
+                else sending.failed(res.errorMessage());
+                if (!reportMode || sending != report) setBanner(res.ok() ? "Report sent." : res.errorMessage(), !res.ok());
                 pendingRebuild = true;
             }));
     }
@@ -1558,6 +1511,24 @@ public final class SocialScreen extends MapleScreen {
     private void setBanner(String msg, boolean err) {
         statusBanner = msg;
         statusIsError = err;
+        statusUntil = System.currentTimeMillis() + BANNER_MS;
+    }
+
+    /** What became of the last action, for a while, or that the service can't be reached. Returns whether there was something to say. */
+    private boolean drawBanner(GuiGraphics g, int x, int y, int w, MapleTheme t) {
+        boolean own = statusBanner != null && System.currentTimeMillis() < statusUntil;
+        String text = own ? statusBanner : MapleSocialClient.lastErrorBanner();
+        if (text == null || text.isBlank()) return false;
+        int color = own && !statusIsError ? t.good : t.danger;
+        Gfx.fillRound(g, x, y, w, 14, 4, 0xFF000000 | t.panel);
+        Gfx.fillRound(g, x, y, w, 14, 4, Gfx.withAlpha(color, t.light ? 0x22 : 0x36));
+        MapleUi.smallText(g, font, MapleUi.fitSmall(font, text, w - 10), x + 5, y + 3, color, false);
+        return true;
+    }
+
+    private MenuLayout.Rect reportArea() {
+        int y = layout.chatHeader.bottom() + 10;
+        return new MenuLayout.Rect(layout.chatHeader.x(), y, layout.chatHeader.w(), layout.chatComposer.bottom() - y);
     }
 
     private static void sortConversations(List<ConversationItem> convs) {

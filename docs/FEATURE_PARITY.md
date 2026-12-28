@@ -180,11 +180,15 @@ Gameplay mod notes:
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
 | Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (G) | Title done, see above; the server list is Minecraft's own |
-| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows (G, with made-up friends) | Missing |
+| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
 
 Escape leaves a page of the Mods screen to where it was opened from: the Dashboard, the HUD editor or the game. Before, it always went to the list of mods first (U, R).
+
+Typed text in Maple's fields is in Maple's font on 1.21.11 too, and the caret, the selection and clicks between letters are measured with it (G). Before, it was the pixel font.
+
+On 1.8.9, Maple's pages have Maple's backdrop while no world is open, as on 1.21.11, instead of Minecraft's dirt (R).
 
 "Animations" works in every Maple menu on both versions (U, R): with it off, switches, lists, hover colours and scrolling change at once. The setting existed before, but nothing read it. HUD widgets have their own options. On 1.8.9 the Appearance page leaves out "Blur", because the Menu Blur mod does that there, for Maple's menus and the game's.
 

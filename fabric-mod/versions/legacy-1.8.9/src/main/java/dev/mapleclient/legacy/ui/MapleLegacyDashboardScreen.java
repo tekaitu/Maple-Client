@@ -90,7 +90,8 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
     @Override
     public void render(int mouseX, int mouseY, float partialTicks) {
         if (width != laidOutScreenWidth || height != laidOutScreenHeight) init();
-        renderBackground();
+        if (client.world == null) LegacyBackdrop.draw(width, height);
+        else renderBackground();
         if (ui == null) {
             drawUnavailable("The Maple Dashboard is unavailable");
             return;
