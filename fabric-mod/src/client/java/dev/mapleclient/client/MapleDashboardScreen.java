@@ -71,7 +71,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             MapleActionCard card = new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
                 item.icon(), item.title(), item.description(), false, b -> {
                 switch (item.id()) {
-                    case 2 -> minecraft.setScreen(new MapleMenuScreen(this));
+                    case 2 -> minecraft.setScreen(MapleMenus.mods(this));
                     case 3 -> minecraft.setScreen(new WardrobeScreen(this));
                     case 4 -> minecraft.setScreen(new SocialScreen(this));
                     case 5 -> minecraft.setScreen(new HudEditorScreen(this));
@@ -153,7 +153,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             switch (action) {
                 case 1 -> minecraft.setScreen(minecraft.level == null
                     ? new MapleJoinMultiplayerScreen(this) : new HudEditorScreen(this));
-                case 2 -> minecraft.setScreen(new MapleMenuScreen(this));
+                case 2 -> minecraft.setScreen(MapleMenus.mods(this));
                 case 3 -> minecraft.setScreen(new WardrobeScreen(this));
                 case 4 -> minecraft.setScreen(new SocialScreen(this));
                 case 5 -> minecraft.setScreen(new HudEditorScreen(this));

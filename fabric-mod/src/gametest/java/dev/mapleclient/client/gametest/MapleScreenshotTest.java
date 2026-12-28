@@ -4,6 +4,8 @@ package dev.mapleclient.client.gametest;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.client.MapleDashboardScreen;
 import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.MapleMenus;
+import dev.mapleclient.client.MapleModsScreen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.WardrobeScreen;
 import dev.mapleclient.client.MapleJoinMultiplayerScreen;
@@ -135,6 +137,13 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 context.waitTicks(3);
                 context.takeScreenshot("maple-title-parity-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
             }
+            return;
+        }
+        if ("1".equals(System.getenv("MAPLE_MODS_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyModsScreen(context);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
             return;
         }
         if ("1".equals(System.getenv("MAPLE_HUD_EDITOR_CAPTURE"))) {
@@ -805,7 +814,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> check("Escape returns from multiplayer to the same dashboard path",
             mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
 
-        Class<?>[] destinations = {MapleMenuScreen.class, WardrobeScreen.class, SocialScreen.class, HudEditorScreen.class};
+        Class<?>[] destinations = {context.computeOnClient(mc -> MapleMenus.mods(null).getClass()), WardrobeScreen.class, SocialScreen.class, HudEditorScreen.class};
         String[] actionNames = {"settings", "wardrobe", "friends", "hud"};
         for (int i = 0; i < destinations.length; i++) {
             int[] bounds = new int[4];
@@ -1010,7 +1019,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> editor[0] = (HudEditorScreen) mc.screen);
         clickGui(context, onEditor(context, e -> e.clusterButtonCentre(0)), 0);
         context.waitTicks(10);
-        context.runOnClient(mc -> check("the floating Mods button opens the Click GUI", mc.screen instanceof MapleMenuScreen));
+        context.runOnClient(mc -> check("the floating Mods button opens the Mods menu", MapleMenus.isMods(mc.screen)));
         context.takeScreenshot("hud-editor-to-mods-1280x720-gui2");
         context.getInput().pressKey(Keys.ESCAPE);
         context.waitTicks(10);
@@ -1027,6 +1036,84 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(screens.get("hud-editor"));
         context.waitTicks(10);
         context.takeScreenshot("hud-editor-1280x720-gui2");
+    }
+
+    /** The shared Mods screen, used with a real mouse and keyboard: pages, a switch, a key bind, a profile, the font, and what the old menu costs next to it. */
+    private static void verifyModsScreen(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
+            check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
+        });
+        for (int[] combo : new int[][] {{640, 480, 2}, {854, 480, 2}, {1920, 1080, 3}, {1280, 720, 2}}) {
+            context.getInput().resizeWindow(combo[0], combo[1]);
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(combo[2]);
+                mc.resizeDisplay();
+            });
+            context.setScreen(() -> MapleMenus.mods(null));
+            context.waitTicks(8);
+            context.takeScreenshot("mods-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
+        }
+        var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+        var fps = dev.mapleclient.core.module.ModRegistry.find("fps").orElseThrow();
+        boolean on = fps.enabled(config);
+        // The name strip of the first card is its switch, the gear next to it opens the options.
+        clickGui(context, new int[] {215, 149}, 0);
+        context.waitTicks(4);
+        check("clicking a card switches the mod", fps.enabled(config) != on);
+        clickGui(context, new int[] {215, 149}, 0);
+        context.waitTicks(4);
+        check("and clicking again switches it back", fps.enabled(config) == on);
+        clickGui(context, new int[] {289, 149}, 0);
+        context.waitTicks(8);
+        context.takeScreenshot("mods-options-1280x720-gui2");
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(4);
+        context.runOnClient(mc -> check("Escape goes from the options to the list", mc.screen instanceof MapleModsScreen));
+
+        clickGui(context, new int[] {70, 160}, 0);
+        context.waitTicks(6);
+        context.takeScreenshot("mods-keys-1280x720-gui2");
+        var stopwatch = dev.mapleclient.client.runtime.MapleKeyRegistry.mappings().stream().filter(k -> k.getName().equals("key.maple.stopwatch")).findFirst().orElseThrow();
+        int row = dev.mapleclient.client.runtime.MapleKeyRegistry.mappings().stream().filter(k -> !k.getName().startsWith("key.maple.toggle.")).toList().indexOf(stopwatch);
+        clickGui(context, new int[] {528, 71 + 34 * row}, 0);
+        context.waitTicks(4);
+        context.getInput().pressKey(Keys.F);
+        context.waitTicks(4);
+        check("a key bind takes the next key", stopwatch.saveString().equals("key.keyboard.f"));
+        context.takeScreenshot("mods-keys-changed-1280x720-gui2");
+        context.runOnClient(mc -> new dev.mapleclient.client.mod.ModernKeyBinds().reset());
+        check("resetting restores the default key", stopwatch.isDefault());
+
+        context.runOnClient(mc -> mc.setScreen(MapleMenus.profiles(null)));
+        context.waitTicks(8);
+        context.takeScreenshot("mods-profiles-1280x720-gui2");
+        for (String[] look : new String[][] {{"theme", "Dark"}, {"font", "Minecraft"}, {"theme", "Liquid Glass"}}) {
+            context.runOnClient(mc -> {
+                var all = dev.mapleclient.core.theme.Appearance.settings();
+                dev.mapleclient.core.settings.ModSettings.set(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, look[0]), look[1]);
+                mc.setScreen(MapleMenus.appearance(null));
+            });
+            context.waitTicks(8);
+            context.takeScreenshot("mods-appearance-" + look[1].toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-1280x720-gui2");
+        }
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.theme.Appearance.settings()));
+
+        // Right Shift closes the menu, but not while it types a capital letter.
+        context.setScreen(() -> MapleMenus.mods(null));
+        context.waitTicks(4);
+        context.getInput().pressKey(Keys.RIGHT_SHIFT);
+        context.waitTicks(4);
+        context.runOnClient(mc -> check("Right Shift closes the menu", !(mc.screen instanceof MapleModsScreen)));
+
+        var meter = dev.mapleclient.core.perf.PerfMeter.MENU;
+        for (boolean shared : new boolean[] {false, true}) {
+            context.setScreen(() -> shared ? MapleMenus.mods(null) : new MapleMenuScreen(null));
+            context.waitTicks(20);
+            context.runOnClient(mc -> { meter.clear(); dev.mapleclient.core.perf.PerfMeter.setEnabled(true); });
+            context.waitTicks(60);
+            context.runOnClient(mc -> System.out.println("[maple-perf] mods menu " + (shared ? "shared" : "java") + " " + meter.stats()));
+        }
     }
 
     /**

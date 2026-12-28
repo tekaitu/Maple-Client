@@ -65,6 +65,9 @@ public final class MapleKeyRegistry {
         return mapping;
     }
 
+    /** Maple's registered keys, in the order they were added. */
+    public static List<KeyMapping> mappings() { return new ArrayList<>(MAPPINGS.values()); }
+
     /** Registers a listener invoked at the end of every client tick. */
     public static void onClientTick(Consumer<Minecraft> listener) {
         if (listener != null && !TICK_LISTENERS.contains(listener)) {

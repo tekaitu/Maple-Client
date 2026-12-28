@@ -142,7 +142,7 @@ public final class HudEditorScreen extends MapleScreen {
         int gap = 4, qx = hubX + hubW + gap;
         int widgetsW = smallHub ? 48 : 62;
         addRenderableWidget(MapleButton.of(hubX, hubY, hubW, hubH, Component.literal("Settings"),
-            b -> minecraft.setScreen(parent instanceof MapleMenuScreen ? parent : new MapleMenuScreen(this))));
+            b -> minecraft.setScreen(MapleMenus.isMods(parent) ? parent : MapleMenus.mods(this))));
         addRenderableWidget(MapleButton.of(qx, quickY, widgetsW, quickSize, Component.literal("Widgets"), b -> {
             if (pop == Pop.LIST) closePop(); else if (!closedThisClick) openList();
         }));
@@ -200,7 +200,7 @@ public final class HudEditorScreen extends MapleScreen {
 
     private void openFromEditor(String destination) {
         switch (destination) {
-            case "settings" -> minecraft.setScreen(new MapleMenuScreen(this));
+            case "settings" -> minecraft.setScreen(MapleMenus.isMods(parent) ? parent : MapleMenus.mods(this));
             case "social" -> minecraft.setScreen(new SocialScreen(this));
             case "cosmetics" -> minecraft.setScreen(new WardrobeScreen(this));
             case "done" -> {

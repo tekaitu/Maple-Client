@@ -99,7 +99,7 @@ public final class MapleTitleScreen extends TitleScreen {
         SceneTitleButton storeButton = SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel.toUpperCase(Locale.ROOT), Icons.STORE,
             x -> {
                 if (store.enabled()) PlatformOpen.link(this, store.url());
-                else minecraft.setScreen(new MapleMenuScreen(this));
+                else minecraft.setScreen(MapleMenus.mods(this));
             });
         if (!store.enabled()) {
             storeButton.mapleTooltip("Open Mod Menu & Maple Hub");
@@ -113,7 +113,7 @@ public final class MapleTitleScreen extends TitleScreen {
             add(SceneTitleButton.list(s.x(), s.y(), s.w(), s.h(), "Settings", Icons.SETTINGS,
                 x -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
             add(SceneTitleButton.list(m.x(), m.y(), m.w(), m.h(), "Mods", Icons.GRID,
-                x -> minecraft.setScreen(new MapleMenuScreen(this))));
+                x -> minecraft.setScreen(MapleMenus.mods(this))));
         }
         if (layout.preview != null) {
             var p = layout.preview;
@@ -130,14 +130,14 @@ public final class MapleTitleScreen extends TitleScreen {
         int offset = 0;
         if (layout.settings == null) {
             add(MenuButton.square(i[0].x(), i[0].y(), i[0].w(), Icons.GRID, "Mod Menu  (Right Shift)",
-                x -> minecraft.setScreen(new MapleMenuScreen(this))));
+                x -> minecraft.setScreen(MapleMenus.mods(this))));
             offset = 1;
         }
         socialIconBtn = MenuButton.square(i[offset].x(), i[offset].y(), i[offset].w(), Icons.CHAT, "Friends & Chat",
             x -> minecraft.setScreen(new SocialScreen(this)));
         add(socialIconBtn);
         add(MenuButton.square(i[offset + 1].x(), i[offset + 1].y(), i[offset + 1].w(), Icons.DROPLET, "Appearance & Themes",
-            x -> minecraft.setScreen(new MapleMenuScreen(this).withAppearance())));
+            x -> minecraft.setScreen(MapleMenus.appearance(this))));
         add(MenuButton.square(i[offset + 2].x(), i[offset + 2].y(), i[offset + 2].w(), Icons.GLOBE, "Maple Home",
             x -> minecraft.setScreen(new MapleDashboardScreen(this))));
         if (layout.settings == null) {
@@ -337,7 +337,7 @@ public final class MapleTitleScreen extends TitleScreen {
                             case 0 -> minecraft.setScreen(new MapleDashboardScreen(this));
                             case 1 -> minecraft.setScreen(new SocialScreen(this));
                             case 2 -> minecraft.setScreen(new SocialScreen(this).withChatsTab());
-                            case 3 -> minecraft.setScreen(new MapleMenuScreen(this).withAppearance());
+                            case 3 -> minecraft.setScreen(MapleMenus.appearance(this));
                         }
                         return true;
                     }
