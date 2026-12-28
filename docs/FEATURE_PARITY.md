@@ -32,7 +32,7 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 
 | Feature | Lunar | OneClient | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- | --- | --- |
-| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Partial: no presets, no key to pause snapping (G) | Partial: same gaps (R) |
+| HUD editor: drag, snap, resize, nudge, lock, add, remove, search, reset, settings | Yes | Yes | Partial: no presets (G) | Partial: no presets (R) |
 | Widget positions follow the nearest screen corner | Yes | Yes | Done (U) | Done (U, R) |
 | FPS, ping, CPS, coordinates, keystrokes, armour, potion effects | Yes | Yes | Done (U, G) | Done (R) |
 | Direction, clock, playtime, day, speed | Yes | Partly | Done (U; in a world C) | Done (U, R) |
@@ -46,7 +46,7 @@ Known HUD limits:
 
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
-- The settings panel in the editor shows three options at a time and does not show their current values.
+- In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
 
 ## Gameplay and visual mods
 
@@ -85,12 +85,13 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 - Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
 - Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
 - Minecraft 1.8.9 draws text one character at a time. Maple now draws plain ASCII from a copy of the same font sheet, so it looks the same and joins the batch. Other scripts, formatting codes, the unicode font and font sheets wider than 512 pixels still use Minecraft's own drawing.
+- On 1.21.11, panel blur copies and blurs the screen once per frame and radius, and every panel shares it. It used to copy an area per panel, but Minecraft distorts such partial copies, so panels showed the wrong part of the screen. The cost of the new way was not measured on a graphics card.
 - A hidden HUD (F1 or F3) and a HUD with no widgets return before any drawing.
 - Changed settings are written to disk together, a quarter of a second after the first change, on a background thread. Dragging a widget used to write the file on every movement.
 
 ## Next
 
-1. Finish the editor: current values in the settings panel, presets, a key to pause snapping.
+1. HUD presets.
 2. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
 3. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
 4. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.

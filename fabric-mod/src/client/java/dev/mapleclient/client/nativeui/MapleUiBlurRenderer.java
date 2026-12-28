@@ -15,30 +15,35 @@ import net.minecraft.client.renderer.UniformValue;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector2f;
-import org.joml.Vector2f;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.ArrayList;
 
 /**
- * Region-limited Minecraft backend for Maple-UI backdrop blur.
- * It snapshots only the requested rectangle into a temporary target, runs Minecraft's
- * built-in box blur shader, draws the result, then releases the target before returning.
+ * Backdrop blur for Maple-UI surfaces. The first surface of a frame copies what the game has drawn and blurs the copy with
+ * Minecraft's own box blur; every surface with the same radius then shows its part of that copy.
+ *
+ * <p>The whole screen is copied, not just the area behind a surface: Minecraft 1.21.11 passes a size where OpenGL expects the far
+ * corner, so {@code copyTextureToTexture} is only right when it starts at the origin, and distorts the image otherwise.
  */
 final class MapleUiBlurRenderer implements AutoCloseable {
-    private record ChainHandle(PostChain chain, CachedOrthoProjectionMatrixBuffer projection) { }
-    private static final class TargetSlot {
+    private static final int MAX_RADII = 4;
+    /** Enough for 5K; larger screens get no blur instead of a very large copy. */
+    private static final long MAX_PIXELS = 16_000_000L;
+
+    private static final class Backdrop {
+        final PostChain chain;
+        final CachedOrthoProjectionMatrixBuffer projection;
         final Identifier id;
-        final TextureTarget target;
-        final TargetTexture texture;
-        TargetSlot(Identifier id, int width, int height) {
+        final TargetTexture texture = new TargetTexture();
+        TextureTarget target;
+        boolean captured;
+        Backdrop(PostChain chain, CachedOrthoProjectionMatrixBuffer projection, Identifier id) {
+            this.chain = chain;
+            this.projection = projection;
             this.id = id;
-            target = new TextureTarget("Maple UI region backdrop", width, height, false);
-            texture = new TargetTexture();
-            texture.bind(target);
         }
     }
     private static final class TargetTexture extends AbstractTexture {
@@ -49,11 +54,10 @@ final class MapleUiBlurRenderer implements AutoCloseable {
         }
         @Override public void close() { texture = null; textureView = null; sampler = null; }
     }
-    private final java.util.LinkedHashMap<Integer, ChainHandle> chains = new java.util.LinkedHashMap<>();
-    private final ArrayList<TargetSlot> targets = new ArrayList<>();
-    private int frameCursor;
+    /** By blur radius in screen pixels, oldest first. */
+    private final java.util.LinkedHashMap<Integer, Backdrop> backdrops = new java.util.LinkedHashMap<>();
 
-    void beginFrame() { frameCursor = 0; }
+    void beginFrame() { for (Backdrop backdrop : backdrops.values()) backdrop.captured = false; }
 
     void draw(GuiGraphics graphics, float x, float y, float width, float height, float logicalRadius) {
         if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
@@ -61,82 +65,58 @@ final class MapleUiBlurRenderer implements AutoCloseable {
 
         Minecraft minecraft = Minecraft.getInstance();
         RenderTarget main = minecraft.getMainRenderTarget();
-        int guiWidth = Math.max(1, minecraft.getWindow().getGuiScaledWidth());
-        int guiHeight = Math.max(1, minecraft.getWindow().getGuiScaledHeight());
-        float scaleX = (float) main.width / guiWidth;
-        float scaleY = (float) main.height / guiHeight;
+        if ((long) main.width * main.height > MAX_PIXELS) return;
+        float scaleX = (float) main.width / Math.max(1, minecraft.getWindow().getGuiScaledWidth());
+        float scaleY = (float) main.height / Math.max(1, minecraft.getWindow().getGuiScaledHeight());
+        int left = Math.round(x), top = Math.round(y), right = Math.round(x + width), bottom = Math.round(y + height);
+        if (right <= left || bottom <= top) return;
         var matrix = graphics.pose();
-        Vector2f topLeft = matrix.transformPosition(x, y, new Vector2f());
-        Vector2f bottomRight = matrix.transformPosition(x + width, y + height, new Vector2f());
+        Vector2f from = matrix.transformPosition(left, top, new Vector2f());
+        Vector2f to = matrix.transformPosition(right, bottom, new Vector2f());
 
-        // Keep work proportional to the small requested region and cap the shader radius.
-        int blurRadius = Math.max(1, Math.min(32, Math.round(logicalRadius * Math.max(scaleX, scaleY))));
-        int padding = blurRadius * 2;
-        int sourceX = Math.max(0, (int) Math.floor(topLeft.x * scaleX) - padding);
-        int sourceY = Math.max(0, (int) Math.floor(topLeft.y * scaleY) - padding);
-        int sourceRight = Math.min(main.width, (int) Math.ceil(bottomRight.x * scaleX) + padding);
-        int sourceBottom = Math.min(main.height, (int) Math.ceil(bottomRight.y * scaleY) + padding);
-        int targetWidth = sourceRight - sourceX;
-        int targetHeight = sourceBottom - sourceY;
-        if (targetWidth <= 0 || targetHeight <= 0) return;
-
-        TextureTarget snapshot = null;
         try {
-            if (targetWidth > 8192 || targetHeight > 8192 || (long) targetWidth * targetHeight > 8_000_000L) return;
-            ChainHandle effect = ensureChain(minecraft, blurRadius);
-            TargetSlot slot = acquireTarget(minecraft, targetWidth, targetHeight);
-            if (slot == null) return;
-            snapshot = slot.target;
-            RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
-                main.getColorTexture(), snapshot.getColorTexture(), 0, 0, 0,
-                sourceX, sourceY, targetWidth, targetHeight);
-            effect.chain().process(snapshot, GraphicsResourceAllocator.UNPOOLED);
-
-            float drawX = x - (topLeft.x * scaleX - sourceX) / scaleX;
-            float drawY = y - (topLeft.y * scaleY - sourceY) / scaleY;
-            int drawWidth = Math.max(1, Math.round(targetWidth / scaleX));
-            int drawHeight = Math.max(1, Math.round(targetHeight / scaleY));
-            graphics.enableScissor(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height));
-            graphics.blit(RenderPipelines.GUI_TEXTURED, slot.id,
-                Math.round(drawX), Math.round(drawY), 0.0f, 0.0f,
-                drawWidth, drawHeight, targetWidth, targetHeight, targetWidth, targetHeight, -1);
-            // Keep the temporary texture alive until Minecraft resolves this GUI stratum.
+            Backdrop backdrop = capture(minecraft, main, Math.max(1, Math.min(32, Math.round(logicalRadius * Math.max(scaleX, scaleY)))));
+            if (backdrop == null) return;
+            // Textures start at the bottom row, the screen at the top one.
+            graphics.blit(RenderPipelines.GUI_TEXTURED, backdrop.id, left, top, from.x * scaleX, main.height - from.y * scaleY,
+                right - left, bottom - top, Math.round((to.x - from.x) * scaleX), -Math.round((to.y - from.y) * scaleY),
+                main.width, main.height, -1);
+            // What follows is drawn on top of the blur.
             graphics.nextStratum();
-            graphics.disableScissor();
         } catch (RuntimeException | LinkageError error) {
-            try { graphics.disableScissor(); } catch (RuntimeException ignored) { }
-            clearChains();
+            close();
             MapleUiNative.logBlurFailure(error);
         }
     }
 
-    private TargetSlot acquireTarget(Minecraft minecraft, int width, int height) {
-        if (frameCursor >= 16) return null;
-        int slot = frameCursor++;
-        if (slot == targets.size()) {
-            String session = Integer.toUnsignedString(System.identityHashCode(this), 36);
-            Identifier id = Identifier.fromNamespaceAndPath("maple_ui", "region_blur/" + session + "/" + slot);
-            TargetSlot created = new TargetSlot(id, width, height);
-            targets.add(created);
-            minecraft.getTextureManager().register(id, created.texture);
+    /** The blurred screen for a radius, made once per frame; null when a frame uses more radii than are kept. */
+    private Backdrop capture(Minecraft minecraft, RenderTarget main, int radius) {
+        Backdrop backdrop = backdrops.get(radius);
+        if (backdrop == null) {
+            if (backdrops.size() >= MAX_RADII) {
+                Map.Entry<Integer, Backdrop> oldest = backdrops.entrySet().iterator().next();
+                if (oldest.getValue().captured) return null;
+                backdrops.remove(oldest.getKey());
+                release(minecraft, oldest.getValue());
+            }
+            backdrop = create(minecraft, radius);
+            backdrops.put(radius, backdrop);
         }
-        TargetSlot targetSlot = targets.get(slot);
-        TextureTarget target = targetSlot.target;
-        if (target.width != width || target.height != height) target.resize(width, height);
-        targetSlot.texture.bind(target);
-        if (minecraft.getTextureManager().getTexture(targetSlot.id) != targetSlot.texture) {
-            minecraft.getTextureManager().register(targetSlot.id, targetSlot.texture);
+        if (backdrop.captured) return backdrop;
+        if (backdrop.target == null) backdrop.target = new TextureTarget("Maple UI backdrop", main.width, main.height, false);
+        else if (backdrop.target.width != main.width || backdrop.target.height != main.height) backdrop.target.resize(main.width, main.height);
+        backdrop.texture.bind(backdrop.target);
+        if (minecraft.getTextureManager().getTexture(backdrop.id) != backdrop.texture) {
+            minecraft.getTextureManager().register(backdrop.id, backdrop.texture);
         }
-        return targetSlot;
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
+            main.getColorTexture(), backdrop.target.getColorTexture(), 0, 0, 0, 0, 0, main.width, main.height);
+        backdrop.chain.process(backdrop.target, GraphicsResourceAllocator.UNPOOLED);
+        backdrop.captured = true;
+        return backdrop;
     }
 
-    private ChainHandle ensureChain(Minecraft minecraft, int radius) {
-        ChainHandle cached = chains.get(radius);
-        if (cached != null) return cached;
-        if (chains.size() >= 8) {
-            Integer oldest = chains.keySet().iterator().next();
-            closeHandle(chains.remove(oldest));
-        }
+    private Backdrop create(Minecraft minecraft, int radius) {
         CachedOrthoProjectionMatrixBuffer projection = new CachedOrthoProjectionMatrixBuffer(
             "Maple UI backdrop projection", 0.1f, 1000f, false);
 
@@ -158,34 +138,24 @@ final class MapleUiBlurRenderer implements AutoCloseable {
         try {
             PostChain chain = PostChain.load(config, minecraft.getTextureManager(), Set.of(main),
                 Identifier.fromNamespaceAndPath("maple_ui", "region_blur"), projection);
-            ChainHandle handle = new ChainHandle(chain, projection);
-            chains.put(radius, handle);
-            return handle;
+            String session = Integer.toUnsignedString(System.identityHashCode(this), 36);
+            return new Backdrop(chain, projection, Identifier.fromNamespaceAndPath("maple_ui", "backdrop/" + session + "/" + radius));
         } catch (Exception error) {
             projection.close();
             throw new IllegalStateException("Minecraft could not create the Maple UI blur chain", error);
         }
     }
 
-    private void clearChains() {
-        for (ChainHandle handle : chains.values()) closeHandle(handle);
-        chains.clear();
-    }
-
-    private static void closeHandle(ChainHandle handle) {
-        if (handle != null) {
-            handle.chain().close();
-            handle.projection().close();
-        }
+    private static void release(Minecraft minecraft, Backdrop backdrop) {
+        minecraft.getTextureManager().release(backdrop.id);
+        backdrop.chain.close();
+        backdrop.projection.close();
+        if (backdrop.target != null) backdrop.target.destroyBuffers();
     }
 
     @Override public void close() {
-        clearChains();
         Minecraft minecraft = Minecraft.getInstance();
-        for (TargetSlot target : targets) {
-            minecraft.getTextureManager().release(target.id);
-            target.target.destroyBuffers();
-        }
-        targets.clear();
+        for (Backdrop backdrop : backdrops.values()) release(minecraft, backdrop);
+        backdrops.clear();
     }
 }
