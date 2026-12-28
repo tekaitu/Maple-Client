@@ -85,7 +85,6 @@ public final class Appearance {
         if (config == null || themeName == null) return;
         ModSettings.set(config, ID, ModSettings.find(SETTINGS, "theme"), themeName);
         cached = null;
-        cachedKey = null;
     }
 
     /** Updates the current accent hex cleanly and invalidates the cache. */
@@ -93,7 +92,6 @@ public final class Appearance {
         if (config == null) return;
         ModSettings.set(config, ID, ModSettings.find(SETTINGS, "accent"), ColorValue.hex(argb));
         cached = null;
-        cachedKey = null;
     }
 
     /** Active accent ARGB integer from config. */
@@ -110,24 +108,24 @@ public final class Appearance {
     private static String get(MapleConfig c, String key) { return ModSettings.get(c, ID, SETTINGS, key); }
     private static int index(String[] names, String value) { for (int i = 0; i < names.length; i++) if (names[i].equals(value)) return i; return 0; }
 
-    /** Resolved choices as one string, to detect a change cheaply. */
-    private static String key(MapleConfig c) {
-        return get(c, "theme") + '|' + get(c, "accent") + '|' + get(c, "textcolor") + '|' + get(c, "menuopacity") + '|' + get(c, "dim");
+    /** The theme of one state of the settings. */
+    private static final class Resolved {
+        final MapleConfig config;
+        final int revision;
+        final MapleTheme theme;
+        Resolved(MapleConfig config, int revision, MapleTheme theme) { this.config = config; this.revision = revision; this.theme = theme; }
     }
-
-    private static volatile String cachedKey;
-    private static volatile MapleTheme cached;
+    private static volatile Resolved cached;
 
     /** The look the player chose. With every option at its default this equals the Website light palette. */
     public static MapleTheme theme(MapleConfig config) {
         if (config == null) return MapleTheme.LIGHT;
-        String k = key(config);
-        MapleTheme t = cached;
-        if (t != null && k.equals(cachedKey)) return t;
-        t = build(themeIndex(get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
+        Resolved known = cached;
+        int revision = config.revision();
+        if (known != null && known.config == config && known.revision == revision) return known.theme;
+        MapleTheme t = build(themeIndex(get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
             Integer.parseInt(get(config, "menuopacity")), Integer.parseInt(get(config, "dim")));
-        cached = t;
-        cachedKey = k;
+        cached = new Resolved(config, revision, t);
         return t;
     }
 
@@ -243,6 +241,5 @@ public final class Appearance {
         }
         config.put("appearance.lastLauncherKey", key);
         cached = null;
-        cachedKey = null;
     }
 }

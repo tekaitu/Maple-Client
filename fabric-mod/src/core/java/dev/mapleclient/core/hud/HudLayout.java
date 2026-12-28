@@ -26,8 +26,8 @@ public final class HudLayout {
     /** In the layout but switched off. */
     public static boolean isDisabled(HudElement e, MapleConfig c) { return !e.removed(c) && !e.enabled(c); }
     public static boolean isRemoved(HudElement e, MapleConfig c) { return e.removed(c); }
-    public static boolean isLocked(HudElement e, MapleConfig c) { return e != null && c != null && "true".equals(c.getString("hud.lock." + e.id(), "false")); }
-    public static void setLocked(HudElement e, MapleConfig c, boolean locked) { if (e != null && c != null) c.put("hud.lock." + e.id(), Boolean.toString(locked)); }
+    public static boolean isLocked(HudElement e, MapleConfig c) { return e != null && c != null && "true".equals(c.getString(MapleConfig.key("hud.lock.", e.id()), "false")); }
+    public static void setLocked(HudElement e, MapleConfig c, boolean locked) { if (e != null && c != null) c.put(MapleConfig.key("hud.lock.", e.id()), Boolean.toString(locked)); }
 
     /** Switches a widget off; it stays in the layout, configured, and can be enabled again where it is. */
     public static void disable(HudElement e, MapleConfig c) { e.setEnabled(c, false); }
@@ -65,11 +65,32 @@ public final class HudLayout {
         }
         return null;
     }
+    /**
+     * Puts a widget the player has never moved into the first free place below its default one, so adding several does not stack them on
+     * top of each other. Leaves it where it is when it is already free, was placed before, or nothing below is free.
+     */
+    public static void placeFree(HudElement e, List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight) {
+        if (!c.getString(MapleConfig.key("hud.x.", e.id()), "").isEmpty()) return;
+        int x = e.x(c, screenWidth), start = e.y(c, screenHeight), y = start, w = e.width(), h = e.height();
+        for (int i = 0; i < all.size(); i++) {
+            HudElement other = all.get(i);
+            if (other == e || other.removed(c)) continue;
+            int ox = other.x(c, screenWidth), oy = other.y(c, screenHeight);
+            if (x < ox + other.width() && ox < x + w && y < oy + other.height() && oy < y + h) {
+                y = oy + other.height() + 4;
+                i = -1;
+            }
+        }
+        if (y != start && y + h <= screenHeight) e.setPosition(c, x, y, screenWidth, screenHeight);
+    }
+
     /** Moves a widget back to its default place. */
     public static void resetPosition(HudElement e, MapleConfig c, int screenWidth, int screenHeight) {
-        c.put("hud.anchor." + e.id(), e.defaultAnchor());
-        c.put("hud.x." + e.id(), Integer.toString(HudElement.clamp(e.defaultX(), 0, Math.max(0, screenWidth - e.width()))));
-        c.put("hud.y." + e.id(), Integer.toString(HudElement.clamp(e.defaultY(screenHeight), 0, Math.max(0, screenHeight - e.height()))));
+        c.put(MapleConfig.key("hud.anchor.", e.id()), e.defaultAnchor());
+        c.put(MapleConfig.key("hud.fromx.", e.id()), "");
+        c.put(MapleConfig.key("hud.fromy.", e.id()), "");
+        c.put(MapleConfig.key("hud.x.", e.id()), Integer.toString(HudElement.clamp(e.defaultX(), 0, Math.max(0, screenWidth - e.width()))));
+        c.put(MapleConfig.key("hud.y.", e.id()), Integer.toString(HudElement.clamp(e.defaultY(screenHeight), 0, Math.max(0, screenHeight - e.height()))));
     }
 
     /** Moves a widget by a whole number of GUI units, clamped to the screen; used by the arrow keys in the editor. */

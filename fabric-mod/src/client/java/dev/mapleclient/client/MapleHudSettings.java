@@ -19,6 +19,8 @@ public final class MapleHudSettings {
     public static void render(GuiGraphics g) {
         // The HUD editor draws the widgets itself (with selection frames); drawing them here too would double every one.
         if (Minecraft.getInstance().screen instanceof HudEditorScreen) return;
+        // The F3 screen fills the same corners with text.
+        if (Minecraft.getInstance().getDebugOverlay().showDebugScreen()) return;
         ClientModContext ctx = ClientModContext.INSTANCE;
         MapleConfig cfg = ctx.config();
         int w = ctx.screenWidth(), h = ctx.screenHeight();

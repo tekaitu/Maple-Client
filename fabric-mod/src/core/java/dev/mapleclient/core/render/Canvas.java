@@ -39,6 +39,9 @@ public interface Canvas {
      */
     default boolean effectIcon(String sprite, int x, int y, int size) { return false; }
 
+    /** Draws a {@link dev.mapleclient.core.module.ItemInfo#stack()} as the game shows items in a slot, 16 x 16 GUI units. */
+    default void item(Object stack, int x, int y) { }
+
     void text(String text, TextStyle style, int x, int y, int argb, boolean shadow);
 
     /**

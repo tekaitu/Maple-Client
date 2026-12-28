@@ -1,0 +1,103 @@
+package dev.mapleclient.legacy.hud;
+
+import dev.mapleclient.core.combat.CombatTracker;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.hud.CoreWidgets;
+import dev.mapleclient.core.hud.HudElement;
+import dev.mapleclient.core.hud.HudElementRegistry;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.legacy.ui.LegacyCanvas;
+import dev.mapleclient.legacy.ui.MapleLegacyHudEditorScreen;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.Window;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.math.Box;
+import org.lwjgl.input.Keyboard;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Runs the shared Maple widgets in Minecraft 1.8.9: registration, keys, the per-tick update and drawing. Called by the mixins. */
+public final class LegacyHud {
+    private static final Map<MapleMod, KeyBinding> TOGGLES = new LinkedHashMap<MapleMod, KeyBinding>();
+    private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
+    private static Object world;
+
+    private LegacyHud() { }
+
+    /** Call once, before the game reads its options. */
+    public static void register() {
+        ModRegistry.bind(LegacyModContext.INSTANCE);
+        CoreWidgets.register();
+        ModRegistry.initialize(LegacyModContext.INSTANCE.config());
+        for (MapleMod mod : ModRegistry.all())
+            TOGGLES.put(mod, new KeyBinding("key.maple.toggle." + mod.id(), Keyboard.KEY_NONE, "key.category.maple_core.modules"));
+    }
+
+    /** Adds Maple's keys to the game's own list, so they appear in Controls and are saved in options.txt. */
+    public static void addKeys(GameOptions options) {
+        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 1 + TOGGLES.size());
+        int at = options.allKeys.length;
+        keys[at++] = EDIT;
+        for (KeyBinding key : TOGGLES.values()) keys[at++] = key;
+        options.allKeys = keys;
+        // The constructor has read options.txt already, without these keys.
+        options.load();
+    }
+
+    public static void tick(MinecraftClient game) {
+        CombatTracker combat = LegacyModContext.INSTANCE.combat;
+        if (game.world != world) {
+            world = game.world;
+            combat.reset();
+        }
+        if (game.player == null) return;
+        combat.tick(combat.target() instanceof LivingEntity && ((LivingEntity) combat.target()).hurtTime > 0, game.player.hurtTime > 0,
+            System.currentTimeMillis());
+        MapleConfig config = LegacyModContext.INSTANCE.config();
+        for (Map.Entry<MapleMod, KeyBinding> toggle : TOGGLES.entrySet()) {
+            while (toggle.getValue().wasPressed()) toggle.getKey().setEnabled(config, !toggle.getKey().enabled(config));
+        }
+        while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
+    }
+
+    /** The local player is attacking {@code target}. */
+    public static void attacked(Entity target) {
+        Entity player = MinecraftClient.getInstance().player;
+        if (player == null) return;
+        Box box = target.getBoundingBox();
+        LegacyModContext.INSTANCE.combat.attacked(target, CombatTracker.distanceToBox(player.x, player.y + player.getEyeHeight(), player.z,
+            box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ), System.currentTimeMillis());
+    }
+
+    /** The editor draws the widgets itself, and the game's own HUD would only be in the way. */
+    public static boolean editorOpen() { return MinecraftClient.getInstance().currentScreen instanceof MapleLegacyHudEditorScreen; }
+
+    public static void render() {
+        MinecraftClient game = MinecraftClient.getInstance();
+        if (game.options.hudHidden || game.options.debugEnabled || game.player == null) return;
+        MapleConfig config = LegacyModContext.INSTANCE.config();
+        List<HudElement> all = HudElementRegistry.all();
+        LegacyCanvas canvas = null;
+        int width = 0, height = 0;
+        for (int i = 0; i < all.size(); i++) {
+            HudElement element = all.get(i);
+            if (!element.visible(config)) continue;
+            if (canvas == null) {
+                Window window = new Window(game);
+                width = window.getWidth();
+                height = window.getHeight();
+                canvas = LegacyCanvas.shared();
+                canvas.begin(0, 0, null);
+            }
+            element.render(canvas, element.x(config, width), element.y(config, height), 0f, LegacyModContext.INSTANCE);
+        }
+        if (canvas != null) canvas.end();
+    }
+}

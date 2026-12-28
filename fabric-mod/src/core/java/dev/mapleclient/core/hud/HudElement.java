@@ -17,32 +17,66 @@ public interface HudElement {
     int height();
 
     /** Whether the widget is switched on ({@link HudLayout#enable} / {@link HudLayout#disable}). A widget that is also a module follows the module's switch. */
-    default boolean enabled(MapleConfig config) { return config.getBoolean("hud.enabled." + id(), true); }
-    default void setEnabled(MapleConfig config, boolean value) { config.put("hud.enabled." + id(), Boolean.toString(value)); }
+    default boolean enabled(MapleConfig config) { return config.getBoolean(MapleConfig.key("hud.enabled.", id()), true); }
+    default void setEnabled(MapleConfig config, boolean value) { config.put(MapleConfig.key("hud.enabled.", id()), Boolean.toString(value)); }
 
     /** Whether the widget has been taken out of the layout ({@link HudLayout#remove} / {@link HudLayout#restore}). */
-    default boolean removed(MapleConfig config) { return config.getBoolean("hud.removed." + id(), false); }
-    default void setRemoved(MapleConfig config, boolean value) { config.put("hud.removed." + id(), Boolean.toString(value)); }
+    default boolean removed(MapleConfig config) { return config.getBoolean(MapleConfig.key("hud.removed.", id()), startsRemoved() && !enabled(config)); }
+    default void setRemoved(MapleConfig config, boolean value) { config.put(MapleConfig.key("hud.removed.", id()), Boolean.toString(value)); }
+    /** Whether a new player finds this widget in the widget list rather than already placed in the layout. */
+    default boolean startsRemoved() { return false; }
     /** Whether the widget is drawn on the HUD: switched on and not removed. */
     default boolean visible(MapleConfig config) { return enabled(config) && !removed(config); }
     default int x(MapleConfig config, int screenWidth) {
-        String anchor = config.getString("hud.anchor." + id(), defaultAnchor());
+        String anchor = config.getString(MapleConfig.key("hud.anchor.", id()), defaultAnchor());
         if (anchor.equals("TOP_RIGHT") || anchor.equals("BOTTOM_RIGHT")) return Math.max(0, screenWidth - width() - 8);
         if (anchor.equals("TOP_CENTER") || anchor.equals("BOTTOM_CENTER")) return Math.max(0, (screenWidth - width()) / 2);
-        return clamp(config.getInt("hud.x." + id(), defaultX()), 0, Math.max(0, screenWidth - width()));
+        return place(config.getString(MapleConfig.key("hud.fromx.", id()), ""), config.getInt(MapleConfig.key("hud.x.", id()), defaultX()), screenWidth, width());
     }
 
     default int y(MapleConfig config, int screenHeight) {
-        if (config.getString("hud.anchor." + id(), defaultAnchor()).startsWith("BOTTOM_"))
-            return clamp(screenHeight - height() - 8, 0, Math.max(0, screenHeight - height()));
-        return clamp(config.getInt("hud.y." + id(), defaultY(screenHeight)), 0, Math.max(0, screenHeight - height()));
+        String anchor = config.getString(MapleConfig.key("hud.anchor.", id()), defaultAnchor());
+        // In the middle the bottom edge belongs to the hotbar, the health and food rows and the held item's name.
+        if (anchor.startsWith("BOTTOM_"))
+            return clamp(screenHeight - height() - (anchor.equals("BOTTOM_CENTER") ? 64 : 8), 0, Math.max(0, screenHeight - height()));
+        return place(config.getString(MapleConfig.key("hud.fromy.", id()), ""), config.getInt(MapleConfig.key("hud.y.", id()), defaultY(screenHeight)), screenHeight, height());
     }
 
-    /** Stores an explicit position. A widget that was pinned to the right edge becomes free-positioned, so the move takes effect. */
+    /**
+     * Stores an explicit position. Besides the plain coordinates it remembers the distance from the nearest side (or the centre) of the
+     * screen, so the widget stays in its corner when the window, the GUI scale or the widget's own size changes. Older Maple versions and
+     * profiles only know the coordinates; without a remembered side those are used.
+     */
     default void setPosition(MapleConfig config, int x, int y, int screenWidth, int screenHeight) {
-        if (!config.getString("hud.anchor." + id(), defaultAnchor()).equals("TOP_LEFT")) config.put("hud.anchor." + id(), "TOP_LEFT");
-        config.put("hud.x." + id(), Integer.toString(clamp(x, 0, Math.max(0, screenWidth - width()))));
-        config.put("hud.y." + id(), Integer.toString(clamp(y, 0, Math.max(0, screenHeight - height()))));
+        if (!config.getString(MapleConfig.key("hud.anchor.", id()), defaultAnchor()).equals("TOP_LEFT")) config.put(MapleConfig.key("hud.anchor.", id()), "TOP_LEFT");
+        int left = clamp(x, 0, Math.max(0, screenWidth - width())), top = clamp(y, 0, Math.max(0, screenHeight - height()));
+        config.put(MapleConfig.key("hud.x.", id()), Integer.toString(left));
+        config.put(MapleConfig.key("hud.y.", id()), Integer.toString(top));
+        config.put(MapleConfig.key("hud.fromx.", id()), side(left, screenWidth, width()));
+        config.put(MapleConfig.key("hud.fromy.", id()), side(top, screenHeight, height()));
+    }
+
+    /** {@code START:n}, {@code CENTER:n} or {@code END:n}, for the third of the screen the middle of the widget is in. */
+    static String side(int start, int screen, int size) {
+        int middle = start * 2 + size;
+        if (middle * 3 < screen * 2) return "START:" + start;
+        if (middle * 3 > screen * 4) return "END:" + (screen - size - start);
+        return "CENTER:" + (start - (screen - size) / 2);
+    }
+
+    /** Where a remembered side puts the widget now; anything unreadable falls back to the plain coordinate. */
+    static int place(String side, int coordinate, int screen, int size) {
+        int start = coordinate, colon = side.indexOf(':');
+        if (colon > 0) {
+            try {
+                int distance = Integer.parseInt(side.substring(colon + 1));
+                String name = side.substring(0, colon);
+                if (name.equals("END")) start = screen - size - distance;
+                else if (name.equals("CENTER")) start = (screen - size) / 2 + distance;
+                else if (name.equals("START")) start = distance;
+            } catch (NumberFormatException damaged) { start = coordinate; }
+        }
+        return clamp(start, 0, Math.max(0, screen - size));
     }
 
     /** Where the element sits until the player moves it. */

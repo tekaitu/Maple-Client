@@ -52,6 +52,55 @@ public final class ClientModContext implements ModContext {
     @Override public double playerZ() { var p = Minecraft.getInstance().player; return p == null ? 0 : p.getZ(); }
     @Override public float playerYaw() { var p = Minecraft.getInstance().player; return p == null ? 0 : p.getYRot(); }
 
+    @Override public double playerSpeed() {
+        var p = Minecraft.getInstance().player;
+        return p == null ? 0 : Math.hypot(p.getX() - p.xo, p.getZ() - p.zo) * 20;
+    }
+
+    @Override public long worldTime() { var level = Minecraft.getInstance().level; return level == null ? -1 : level.getDayTime(); }
+
+    @Override public String serverAddress() {
+        Minecraft mc = Minecraft.getInstance();
+        var server = mc.hasSingleplayerServer() ? null : mc.getCurrentServer();
+        return server == null || server.ip == null ? "" : server.ip;
+    }
+
+    @Override public java.util.List<String> resourcePacks() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (var pack : Minecraft.getInstance().getResourcePackRepository().getSelectedPacks()) {
+            // The built-in packs are always there; only what the player added is worth showing.
+            if (!pack.isRequired() && !pack.isFixedPosition() && pack.getId().startsWith("file/")) names.add(0, pack.getTitle().getString());
+        }
+        return names;
+    }
+
+    private static final net.minecraft.world.entity.EquipmentSlot[] ARMOR = {net.minecraft.world.entity.EquipmentSlot.HEAD,
+        net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET};
+
+    @Override public java.util.List<dev.mapleclient.core.module.ItemInfo> armor() {
+        var player = Minecraft.getInstance().player;
+        java.util.List<dev.mapleclient.core.module.ItemInfo> out = new java.util.ArrayList<>(4);
+        for (int i = 0; i < ARMOR.length; i++) {
+            var stack = player == null ? sampleArmor(i) : player.getItemBySlot(ARMOR[i]);
+            out.add(stack.isEmpty() ? null : new dev.mapleclient.core.module.ItemInfo(stack,
+                stack.isDamageableItem() ? stack.getMaxDamage() : 0, stack.getMaxDamage() - stack.getDamageValue()));
+        }
+        return out;
+    }
+
+    private static net.minecraft.world.item.ItemStack sampleArmor(int slot) {
+        var stack = new net.minecraft.world.item.ItemStack(switch (slot) {
+            case 0 -> net.minecraft.world.item.Items.NETHERITE_HELMET;
+            case 1 -> net.minecraft.world.item.Items.DIAMOND_CHESTPLATE;
+            case 2 -> net.minecraft.world.item.Items.IRON_LEGGINGS;
+            default -> net.minecraft.world.item.Items.GOLDEN_BOOTS;
+        });
+        stack.setDamageValue(new int[] {40, 120, 180, 60}[slot]);
+        return stack;
+    }
+
+    @Override public dev.mapleclient.core.combat.CombatTracker combat() { return CombatHooks.TRACKER; }
+
     @Override public java.util.List<dev.mapleclient.core.module.EffectInfo> effects() {
         var p = Minecraft.getInstance().player;
         if (p == null || p.getActiveEffects().isEmpty()) return java.util.Collections.emptyList();

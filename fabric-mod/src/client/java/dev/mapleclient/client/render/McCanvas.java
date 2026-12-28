@@ -65,6 +65,8 @@ public final class McCanvas implements Canvas {
         return true;
     }
 
+    @Override public void item(Object stack, int x, int y) { g.renderItem((net.minecraft.world.item.ItemStack) stack, x, y); }
+
     @Override public void text(String text, TextStyle style, int x, int y, int argb, boolean shadow) {
         PerfCounters.texts++;
         var font = Minecraft.getInstance().font;

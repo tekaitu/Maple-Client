@@ -3,6 +3,8 @@ package dev.mapleclient.client.nativeui;
 import dev.mapleclient.core.config.DataDir;
 import dev.mapleclient.core.runtime.PackagedLibrary;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 
@@ -13,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
 public final class MapleUiNative {
-    private static final int API_VERSION = 4;
+    private static final int API_VERSION = 5;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean compatible;
@@ -89,12 +91,22 @@ public final class MapleUiNative {
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
+    /** The HUD editor for the registered widgets. {@code screens} are the {@link HudEditorModel} screens this version can open. */
+    public static Session createHudEditor(int width, int height, float scale, String selectedId, MapleConfig config, int screens,
+                                          MapleTheme theme, HostTextMeasurer textMeasurer) {
+        if (!available()) return null;
+        long handle = nativeCreateHudEditor(width, height, scale, HudEditorModel.ids(), HudEditorModel.labels(),
+            HudEditorModel.geometry(config, width, height), HudEditorModel.states(config), HudEditorModel.indexOf(selectedId), screens,
+            MapleDashboardDesign.palette(theme), textMeasurer);
+        return handle > 0 ? new Session(handle, width, height, scale) : null;
+    }
+
     @FunctionalInterface
     public interface HostTextMeasurer {
         float[] measure(String text, float fontSize, int weight);
     }
 
-    public static final class Session {
+    public static final class Session implements HudEditorModel.Session {
         private long handle;
         private int width;
         private int height;
@@ -148,6 +160,20 @@ public final class MapleUiNative {
             return handle == 0 ? -1 : nativePollAction(handle);
         }
 
+        /** Text selected in the focused field, or null. */
+        public String selectedText() { return handle == 0 ? null : nativeSelectedText(handle); }
+        public boolean cutSelection() { return handle != 0 && nativeCutSelection(handle); }
+
+        /** 0 when the HUD editor shows no panel, 1 for the widget list, 2 for a widget's settings. */
+        public int hudPopup() { return handle == 0 ? 0 : nativeHudPopup(handle); }
+        @Override public String pollHudEvent() { return handle == 0 ? null : nativePollHudEvent(handle); }
+        @Override public void syncHudWidget(int index, float x, float y, float width, float height, int state) {
+            if (handle != 0) nativeHudEditorSyncWidget(handle, index, x, y, width, height, state);
+        }
+        @Override public void setHudSettings(String[] rows, int[] ranges) {
+            if (handle != 0) nativeHudEditorSetSettings(handle, rows, ranges);
+        }
+
         public void close() {
             long current = handle;
             handle = 0;
@@ -160,6 +186,16 @@ public final class MapleUiNative {
         String heroTitle, String heroDescription, String primaryAction, String runtimeLabel, String account,
         int enabled, int total, int unread, String[] featuredRows, String[] actionRows, int[] actionIds,
         int[] actionIcons, int[] actionEnabled, float[] geometry, int[] palette, HostTextMeasurer textMeasurer);
+    private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
+        String[] widgetLabels, float[] geometry, int[] states, int selected, int features, int[] palette,
+        HostTextMeasurer textMeasurer);
+    private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
+        float width, float height, int state);
+    private static native void nativeHudEditorSetSettings(long handle, String[] rows, int[] ranges);
+    private static native String nativePollHudEvent(long handle);
+    private static native int nativeHudPopup(long handle);
+    private static native String nativeSelectedText(long handle);
+    private static native boolean nativeCutSelection(long handle);
     private static native void nativeDestroy(long handle);
     private static native void nativeResize(long handle, int width, int height, float scale);
     private static native byte[] nativeRender(long handle, float mouseX, float mouseY);
