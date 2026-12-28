@@ -24,6 +24,7 @@ public final class ChatToolsMod implements MapleMod {
         Setting.toggle("copy", "Click to copy", "Click a message's time, with the chat open, to copy the message.", true).requires("time", "!" + OFF).group("Messages"),
         Setting.slider("history", "History", "How many lines of chat you can scroll back. The game keeps 100.", 500, VANILLA_HISTORY, 2000, 100, "").group("Messages"),
         Setting.toggle("stack", "Stack repeats", "Show a message that comes several times in a row once, with a count such as (x3).", true).group("Messages"),
+        Setting.toggle("open", "Keep the chat open", "Servers can close your menus, for example when a round begins. Your chat stays open while you write.", true).group("Messages"),
         Setting.text("hide", "Hide messages with", "Words or phrases, with commas between them.", 200, "word, another phrase").group("Hidden messages")));
 
     private String last;
@@ -49,6 +50,9 @@ public final class ChatToolsMod implements MapleMod {
     }
 
     public boolean copies(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "copy"); }
+
+    /** Whether the chat stays open when the server closes the player's menus. */
+    public boolean staysOpen(MapleConfig c) { return enabled(c) && ModSettings.bool(c, id(), SETTINGS, "open"); }
 
     /** Whether a message, without its formatting, has one of the player's hidden words. */
     public boolean hides(MapleConfig c, String message) {

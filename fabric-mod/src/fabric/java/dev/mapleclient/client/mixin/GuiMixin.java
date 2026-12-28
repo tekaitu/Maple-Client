@@ -5,6 +5,7 @@ import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.client.mod.SidebarHook;
 import dev.mapleclient.client.runtime.MapleHooks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
@@ -27,7 +28,7 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 /**
  * Custom Crosshair and Maple HUD overlay pass. The Native shape restyles the game's own crosshair sprite where the game draws it;
- * the other shapes replace the vanilla crosshair with a drawn one while the player is in first person.
+ * the other shapes replace the vanilla crosshair with a drawn one. The player also chooses whether it is there in third person.
  */
 @Mixin(Gui.class)
 public abstract class GuiMixin {
@@ -36,6 +37,9 @@ public abstract class GuiMixin {
     private void maple$nativeCrosshair(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
         PvpHooks.blitCrosshair(graphics, pipeline, sprite, x, y, w, h);
     }
+
+    @Redirect(method = "renderCrosshair", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"), require = 0)
+    private boolean maple$crosshairView(CameraType view) { return PvpHooks.crosshairIn(view); }
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$customCrosshair(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {

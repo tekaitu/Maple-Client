@@ -4,7 +4,12 @@
   "package": "dev.mapleclient.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "AbstractArrowEntityAccessor",
     "AbstractClientPlayerEntityMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "InventoryScreenMixin",
+    "SkullBlockEntityRendererMixin",
+    "StuckArrowsFeatureRendererMixin",
     "ArmorFeatureRendererMixin",
     "CameraMatricesAccessor",
     "CameraMixin",

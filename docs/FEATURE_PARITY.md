@@ -112,7 +112,11 @@ Known HUD limits:
 | Calm View: the world stands still while the hand sways (Minimal View Bobbing) | Yes | Not confirmed | Done (U; only attached) | Done (U, R) |
 | Momentum: how fast you move | Yes | Yes | Done, as the Speed widget | Done, as the Speed widget |
 | PvP info | Yes | Not confirmed | Missing: no public page says what it shows | Missing: the same |
-| Smaller options of Lunar on 1.8.9: potion effects no longer move the inventory, a borderless window, no arrows stuck in players, no crosshair in third person, servers can't close the chat | Yes | Not confirmed | Not checked yet | Missing |
+| Less Clutter: arrows stuck in players, landed arrows and placed heads left out | Yes | Not confirmed | Done (U, G; arrows only attached) | Done (U, R) |
+| Borderless Fullscreen | Yes | Not confirmed | Done (G; not on macOS) | Done (R; not on macOS) |
+| Steady Inventory: potion effects no longer move the inventory | Yes | Not confirmed | The game does this itself | Done (U, R) |
+| The chat stays open when a server closes menus (Chat Tools) | Yes | Not confirmed | Done (U; only attached) | Done (U, R) |
+| Crosshair shown or hidden in third person (Custom Crosshair) | Yes | Not confirmed | Done (U; only attached) | Done (U, R: hidden) |
 | A second click before you leave a server (Smart Disconnect) | Yes | Not confirmed | Done (U, G for the button; the pause menu in a world only attached) | Done (U, R in a singleplayer world) |
 | Keys that stay held after a menu closes (Modern Keybind Handling) | Yes | Not confirmed | The game does this itself | Done (R) |
 | Sorting and searching resource packs, on the game's own screen | Yes, with folders | Not confirmed | Done (U, G; the game has its own search); no folders | Done (U, R); no folders |
@@ -148,6 +152,9 @@ Gameplay mod notes:
 - Bigger Items goes by the names items have in commands. Items stay as easy or hard to pick up as they were. The shadow keeps its size.
 - Background FPS counts the window as in front when it has the keyboard. The world, sounds and the connection go on as usual.
 - Calm View splits the game's own "View Bobbing", so it does nothing while that is off.
+- Less Clutter only leaves things undrawn. Landed arrows can still be picked up, and hidden heads still block the way.
+- Borderless Fullscreen was tried on Linux only. It always has the resolution of the desktop, and it isn't listed on macOS, where the menu bar would stay in front.
+- Steady Inventory leaves the inventory to the game in a window too small to show the effects beside it.
 - Leave Guard covers the pause menu. Closing the window or losing the connection is not asked about.
 - Held Keys leaves mouse buttons out, as newer versions do.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
@@ -217,6 +224,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. The mods of Lunar's list that are still missing above, starting with the smaller options on 1.8.9.
+1. The mods of Lunar's list that are still missing above, and the rest of its smaller options (switching servers in game, chat animation, dropping stacks from the hotbar).
 2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

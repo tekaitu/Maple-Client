@@ -73,6 +73,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.BiggerItemsMod BIGGER_ITEMS = new dev.mapleclient.core.visual.BiggerItemsMod();
     public static final dev.mapleclient.core.visual.BackgroundFpsMod BACKGROUND_FPS = new dev.mapleclient.core.visual.BackgroundFpsMod();
     public static final dev.mapleclient.core.visual.ViewBobbingMod CALM_VIEW = new dev.mapleclient.core.visual.ViewBobbingMod();
+    public static final dev.mapleclient.core.visual.LessClutterMod CLUTTER = new dev.mapleclient.core.visual.LessClutterMod();
+    public static final dev.mapleclient.core.visual.BorderlessMod BORDERLESS = new dev.mapleclient.core.visual.BorderlessMod();
     public static final dev.mapleclient.core.player.LeaveGuardMod LEAVE = new dev.mapleclient.core.player.LeaveGuardMod();
     public static final dev.mapleclient.core.pack.PackOrganizerMod PACKS = new dev.mapleclient.core.pack.PackOrganizerMod(false);
     public static final dev.mapleclient.core.visual.SoundsMod SOUNDS = new dev.mapleclient.core.visual.SoundsMod(false);
@@ -96,7 +98,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CALM_VIEW, BACKGROUND_FPS, PACKS, LEAVE, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CLUTTER, CALM_VIEW, BACKGROUND_FPS, BORDERLESS, PACKS, LEAVE, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -255,6 +257,7 @@ public final class PvpHooks {
         return net.minecraft.network.chat.Component.empty().append(time).append(" ").append(message);
     }
 
+    public static boolean chatStaysOpen() { return CHAT.staysOpen(cfg()); }
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
 
     // ---- Auto Text and Nick Hider ------------------------------------------------------------------------------------------------
@@ -452,6 +455,13 @@ public final class PvpHooks {
     public static boolean worldSways() { return CALM_VIEW.worldSways(cfg()); }
     public static boolean handSways() { return CALM_VIEW.handSways(cfg()); }
 
+    public static boolean hidesStuckArrows() { return CLUTTER.hidesStuckArrows(cfg()); }
+    public static boolean hidesLandedArrows() { return CLUTTER.hidesLandedArrows(cfg()); }
+    public static boolean hidesHeads() { return CLUTTER.hidesHeads(cfg()); }
+
+    /** Whether fullscreen is a window without a border. */
+    public static boolean borderless() { return dev.mapleclient.core.visual.BorderlessMod.supported() && on(BORDERLESS); }
+
     public static boolean sortsPacks() { return on(PACKS); }
     public static void nextPackOrder() { PACKS.next(cfg()); }
     public static net.minecraft.network.chat.Component packOrder() { return net.minecraft.network.chat.Component.literal(PACKS.button(cfg())); }
@@ -612,13 +622,18 @@ public final class PvpHooks {
         g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, CROSSHAIR_SPRITE, cx - s / 2, cy - s / 2, s, s, color);
     }
 
+    /** Whether the crosshair is drawn in this view. */
+    public static boolean crosshairIn(net.minecraft.client.CameraType view) {
+        return on(CROSSHAIR) && !view.isFirstPerson() ? CrosshairMod.inThirdPerson(cfg(), false) : view.isFirstPerson();
+    }
+
     /** Draws the custom-shaped crosshair and returns true when it replaced the vanilla one (never for the Native shape). */
     public static boolean drawCrosshair(GuiGraphics g) {
         HookHealth.crosshairRan = true;
         HookRegistry.recordRan(HookId.CROSSHAIR);
         if (!on(CROSSHAIR) || CrosshairMod.isNative(cfg())) return false;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.options.getCameraType().isFirstPerson()) return false;
+        if (mc.player == null || !crosshairIn(mc.options.getCameraType())) return false;
         CrosshairMod.draw(McCanvas.of(g), g.guiWidth() / 2, g.guiHeight() / 2, cfg());
         return true;
     }
@@ -626,6 +641,7 @@ public final class PvpHooks {
     // ---- option-based modules ------------------------------------------------------------------------------------------------
 
     private static void apply(Minecraft mc) {
+        if ((Object) mc.getWindow() instanceof dev.mapleclient.client.render.BorderlessWindow window) window.maple$refresh();
         if (mc.options == null) return;
         MapleConfig c = cfg();
         boolean wantSprint = on(TOGGLE) && TOGGLE.sprint(c), wantSneak = on(TOGGLE) && TOGGLE.sneak(c);
