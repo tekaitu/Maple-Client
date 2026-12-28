@@ -43,14 +43,20 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     private static final String MARK = "/assets/maple_core/textures/gui/maple-mark.png";
     /** The handle Maple-UI uses for the Maple mark. */
     private static final int MARK_HANDLE = 1;
+    /** Minecraft's font sheet: 16 by 16 cells of 8 units, with ASCII characters at their own code. Also its atlas key. */
+    private static final Identifier FONT = new Identifier("textures/font/ascii.png");
     private static final Identifier INVENTORY = new Identifier("textures/gui/container/inventory.png");
 
     /** Draws content the host owns, such as a live HUD widget, inside a Maple-UI frame. */
     interface HostWidgets { void draw(LegacyCanvas canvas, int id, float x, float y, float width, float height, int flags); }
 
     private static LegacyCanvas shared;
+    /** Set when resource packs were reloaded, which can replace the Minecraft font. */
+    private static boolean fontChanged;
     private HostWidgets hostWidgets;
     private BufferedImage mark;
+    /** Texels per font unit in {@link #FONT}; 0 until it is read, negative when Minecraft has to draw the text itself. */
+    private double fontTexels;
 
     /** The canvas every Maple surface draws with, set up for the current GUI scale and font choice. About 4 MB of texture memory. */
     public static LegacyCanvas shared() {
@@ -81,7 +87,9 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     /** Prepares measuring and drawing for a GUI scale and the player's font preference. */
     private void configure(int guiScale, boolean useMinecraftFont) {
         vanillaText = useMinecraftFont;
-        if (guiScale != scale) {
+        if (guiScale != scale || fontChanged) {
+            fontChanged = false;
+            fontTexels = 0;
             // Everything in the atlas was rasterized for the previous pixel size.
             scale = guiScale;
             atlas.close();
@@ -110,6 +118,9 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         atlas.texture();
         state();
     }
+
+    /** Resource packs were reloaded. */
+    public static void fontChanged() { fontChanged = true; }
 
     private static void state() {
         GlStateManager.enableTexture();
@@ -411,6 +422,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         // The vanilla renderer cannot clip, so skip lines that lie entirely outside.
         double[] clip = clips.peek();
         if (clip != null && (y >= clip[3] || y + UiType.LINE_HEIGHT * factor <= clip[1] || x >= clip[2])) return;
+        if (sheetText(value, x, y, factor, argb, shadow)) return;
         flush();
         GlStateManager.pushMatrix();
         GlStateManager.translate(x, y, 0.0);
@@ -419,6 +431,56 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         GlStateManager.popMatrix();
         GlStateManager.enableBlend();
         GlStateManager.disableAlphaTest();
+    }
+
+    /**
+     * Draws plain ASCII from a copy of Minecraft's font sheet in the atlas, so it joins the batch; Minecraft itself issues a draw per
+     * character. Returns false for anything else (formatting codes, other scripts, the unicode font), which Minecraft must draw.
+     */
+    private boolean sheetText(String value, double x, double y, double factor, int argb, boolean shadow) {
+        if (fontTexels < 0 || vanillaFont.isUnicode()) return false;
+        for (int i = 0; i < value.length(); i++) if (value.charAt(i) < ' ' || value.charAt(i) > '~') return false;
+        LegacyAtlas.Region sheet = atlas.get(FONT);
+        if (sheet == null) {
+            LegacyAtlas.Image image = fontSheet();
+            if (image == null) {
+                fontTexels = -1;
+                return false;
+            }
+            fontTexels = image.width / 128.0;
+            sheet = store(FONT, image);
+        }
+        // Like Minecraft, which treats an almost transparent colour as one without an alpha value.
+        int color = (argb & 0xFC000000) == 0 ? argb | 0xFF000000 : argb;
+        if (shadow) sheetRun(sheet, value, x + factor, y + factor, factor, (color & 0xFCFCFC) >> 2 | color & 0xFF000000);
+        sheetRun(sheet, value, x, y, factor, color);
+        return true;
+    }
+
+    private void sheetRun(LegacyAtlas.Region sheet, String value, double pen, double y, double factor, int argb) {
+        // Stopping just short of the next cell keeps its pixels out when the text is not aligned to whole pixels.
+        double height = 7.99;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            int advance = vanillaFont.getCharWidth(c);
+            if (c != ' ') {
+                double width = advance - 1.01, u = sheet.x + c % 16 * 8 * fontTexels, v = sheet.y + c / 16 * 8 * fontTexels;
+                quad(pen, y, pen + width * factor, y + height * factor, u, v, u + width * fontTexels, v + height * fontTexels, argb, argb, false);
+            }
+            pen += advance * factor;
+        }
+    }
+
+    /** The font sheet of the active resource packs, or null when it is missing, oddly shaped or too large to share the atlas. */
+    private static LegacyAtlas.Image fontSheet() {
+        try (InputStream in = MinecraftClient.getInstance().getResourceManager().getResource(FONT).getInputStream()) {
+            BufferedImage image = ImageIO.read(in);
+            int size = image == null ? 0 : image.getWidth();
+            if (size < 128 || size > LegacyAtlas.SIZE / 2 || size % 128 != 0 || image.getHeight() != size) return null;
+            return new LegacyAtlas.Image(size, size, 0, 0, image.getRGB(0, 0, size, size, null, 0, size));
+        } catch (IOException unreadable) {
+            return null;
+        }
     }
 
     @Override public void gradient(float x, float y, float width, float height, int startArgb, int endArgb, boolean horizontal) {

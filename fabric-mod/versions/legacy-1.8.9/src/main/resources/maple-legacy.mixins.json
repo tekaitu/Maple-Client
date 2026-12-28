@@ -10,6 +10,7 @@
     "GuiMainMenuMixin",
     "InGameHudMixin",
     "MinecraftClientMixin",
+    "TextRendererMixin",
     "TranslationStorageMixin"
   ],
   "injectors": { "defaultRequire": 1 }

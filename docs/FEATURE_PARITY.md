@@ -76,24 +76,24 @@ Profile sharing codes, an account switcher, hosted worlds and a voice chat exist
 
 Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2. Medians of 200-frame windows after warm-up. Use these to compare changes, not as player frame times.
 
-| 1.8.9 surface | Before caching: CPU, memory | Now: CPU, memory | Draw calls |
+| 1.8.9 surface | First version | Settings kept until they change | HUD text batched (now) |
 | --- | --- | --- | --- |
-| HUD, default widgets | 0.41 ms, 32 KB | 0.35 ms, 5 KB | 61 |
-| HUD, every widget on | 1.06 ms, 112 KB | 0.94 ms, 24 KB | 250 |
-| HUD editor, every widget on | 1.41 ms, 87 KB | 1.32 ms, 26 KB | 322 |
+| HUD, default widgets | 0.41 ms, 32 KB, 61 draws | 0.35 ms, 5 KB, 61 draws | 0.14 ms, 5 KB, 1 draw |
+| HUD, every widget on | 1.06 ms, 112 KB, 250 draws | 0.94 ms, 24 KB, 250 draws | 0.38 ms, 23 KB, 1 draw |
+| HUD editor, every widget on | 1.41 ms, 87 KB, 322 draws | 1.32 ms, 26 KB, 322 draws | 0.74 ms, 26 KB, 2 draws |
 
-- The saving comes from keeping resolved settings and the theme until a setting changes. The code is shared, so 1.21.11 uses it too; it was not measured there.
-- What remains is mostly draw calls: Minecraft's font draws one character at a time. Putting HUD text in the same batch as everything else is the next step.
+- Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
+- Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
+- Minecraft 1.8.9 draws text one character at a time. Maple now draws plain ASCII from a copy of the same font sheet, so it looks the same and joins the batch. Other scripts, formatting codes, the unicode font and font sheets wider than 512 pixels still use Minecraft's own drawing.
 - A hidden HUD (F1 or F3) and a HUD with no widgets return before any drawing.
 - Changed settings are written to disk together, a quarter of a second after the first change, on a background thread. Dragging a widget used to write the file on every movement.
 
 ## Next
 
-1. Batch HUD text on 1.8.9.
-2. Finish the editor: current values in the settings panel, presets, a key to pause snapping.
-3. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
-4. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
-5. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
-6. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
+1. Finish the editor: current values in the settings panel, presets, a key to pause snapping.
+2. Move the Mods and mod settings screens to the shared tree and enable them on 1.8.9.
+3. Bring the existing gameplay mods to 1.8.9, starting with toggle sprint and zoom.
+4. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
+5. Batch drawing in the 1.21.11 Mods menu (1016 draw operations per frame).
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
