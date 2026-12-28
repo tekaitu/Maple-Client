@@ -4,6 +4,7 @@
   "package": "dev.mapleclient.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "AbstractClientPlayerEntityMixin",
     "ArmorFeatureRendererMixin",
     "CameraMixin",
     "ChatHudMixin",

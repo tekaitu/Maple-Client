@@ -7,7 +7,9 @@ import net.minecraft.entity.player.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -45,6 +47,9 @@ public abstract class GameRendererMixin {
     // The first rotation is the tilt of dying, the second and last turn towards the hit and back. The third is the shake.
     @ModifyArg(method = "bobViewWhenHurt(F)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;rotate(FFFF)V", ordinal = 2), index = 0)
     private float maple$hurtTilt(float vanilla) { return LegacyMods.hurtTilt(vanilla); }
+
+    @ModifyConstant(method = "getFov(FZ)F", constant = @Constant(floatValue = 60f))
+    private float maple$underwaterFov(float vanilla) { return LegacyMods.underwaterFov(vanilla); }
 
     @Inject(method = "getFov(FZ)F", at = @At("RETURN"), cancellable = true)
     private void maple$zoom(float tickDelta, boolean world, CallbackInfoReturnable<Float> cir) {
