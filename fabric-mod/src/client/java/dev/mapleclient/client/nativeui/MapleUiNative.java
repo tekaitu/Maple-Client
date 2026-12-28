@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 7;
+    private static final int NATIVE_API_VERSION = 8;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean apiVerified;
@@ -191,6 +191,19 @@ public final class MapleUiNative {
         logLoadFailure("Maple UI region blur failed; affected surfaces will render without blur", error);
     }
 
+    /**
+     * Puts a PNG file on the clipboard, which this game's Java can't do for pictures. Takes a moment: call it away from the game's
+     * thread.
+     *
+     * @throws IOException when it is not there or the system refuses it
+     */
+    public static void copyPicture(Path file) throws IOException {
+        if (!available()) throw new IOException("the Maple-UI library is not loaded");
+        String problem = nativeCopyPicture(file.toAbsolutePath().toString());
+        if (problem != null) throw new IOException(problem);
+    }
+
+    private static native String nativeCopyPicture(String path);
     private static native int nativeApiVersion();
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,

@@ -2141,7 +2141,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         context.waitFor(mc -> chatText(mc.gui.getChat()).contains("[Delete]"));
         context.runOnClient(mc -> {
-            check("the message has its buttons: " + chatText(mc.gui.getChat()), chatText(mc.gui.getChat()).contains("shot.png [Folder] [Delete]"));
+            check("the message has its buttons: " + chatText(mc.gui.getChat()), chatText(mc.gui.getChat()).contains("shot.png [Copy] [Folder] [Delete]"));
+            clickChat(mc, chatStyle(mc.gui.getChat(), "Copy"));
+        });
+        context.waitFor(mc -> chatText(mc.gui.getChat()).contains("Copied shot.png."));
+        context.runOnClient(mc -> {
             check("the folder button opens the folder", chatStyle(mc.gui.getChat(), "Folder").getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.OpenFile open && open.file().equals(file.getParentFile()));
             clickChat(mc, chatStyle(mc.gui.getChat(), "Delete"));
             check("the first click only asks", file.isFile() && chatText(mc.gui.getChat()).contains("for good?"));

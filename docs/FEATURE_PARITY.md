@@ -88,7 +88,7 @@ Known HUD limits:
 | Block information: name, picture, id and position | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Auto text: five saved messages or commands on keys | Yes | Partly | Done (U; keys G, sending C) | Done (U, R) |
 | Nick hider: chat, tab list, sidebar, name tag, Maple's menus | Yes | Partly | Done (U; chat, tab list and menus G; the sidebar only attached, the name tag C) | Done (U, R; the Scoreboard widget C) |
-| Screenshot tools: copy, open the folder, delete | Yes | Partly | Partial: no copying (U, G) | Done (U, R; opening the folder C) |
+| Screenshot tools: copy, open the folder, delete | Yes | Partly | Done (U, G; opening the folder C) | Done (U, R; opening the folder C) |
 | Waypoints: add, change, hide and delete; own list for each world and server; last death | Yes | Partly | Done (U; page without a world and the projection G, in a world C) | Done (U, R; multiplayer C) |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
@@ -102,7 +102,7 @@ Gameplay mod notes:
 - On 1.8.9 the filled sides cover the block's whole box, as the game's own outline does, so stairs are tinted beyond their steps. On 1.21.11 they follow the shape.
 - Colour Saturation uses the game's own screen effect and runs only while the mod is on and not at 100%. It takes steps of 25%, because 1.21.11 needs a prepared effect for each step. Its cost was not measured on a graphics card.
 - Menu Blur uses the game's own blur effect, twice for a smooth look, and only while a menu is open over the world. Chat and the HUD editor stay sharp. Its cost was not measured on a graphics card; drawn by one processor core instead, a 1280×720 inventory fell from 18 to 6 frames per second.
-- Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so copying there needs help from the native library.
+- Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so there Maple-UI copies it; without that library the copy options are left out. On macOS it uses the system's `osascript`.
 - Waypoints are drawn with the HUD, so they show through walls and disappear with F1 and F3. Each world and server has its own list, saved as a small text file in `config/maple-client/waypoints`. A server that moves to another address starts a new list. The last death is marked while the mod is on, and the next death replaces it unless the player changed it. The old Java menu has the options but no list.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
@@ -165,6 +165,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Copying screenshots on 1.21.11, then linked widgets and "apply to all" in the HUD editor.
+1. Linked widgets and "apply to all" in the HUD editor, then TNT countdown.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
