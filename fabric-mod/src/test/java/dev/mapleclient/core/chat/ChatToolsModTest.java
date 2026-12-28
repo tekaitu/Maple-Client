@@ -68,4 +68,22 @@ class ChatToolsModTest {
         set(c, "history", "5");
         assertEquals(ChatToolsMod.VANILLA_HISTORY, mod.history(c));
     }
+
+    @Test void theChatMovesUpWhenAMessageArrives() throws Exception {
+        MapleConfig c = MapleConfig.get(Files.createTempDirectory("maple-chat"));
+        ChatToolsMod mod = new ChatToolsMod();
+        mod.setEnabled(c, true);
+        mod.arrived(1, 0);
+        assertEquals(0, mod.slide(c, 0), "off by default");
+        ModSettings.set(c, mod.id(), ModSettings.find(mod.settings(), "slide"), "true");
+        mod.arrived(2, 1_000_000_000L);
+        assertEquals(18, mod.slide(c, 1_000_000_000L));
+        float later = mod.slide(c, 1_060_000_000L);
+        assertTrue(later > 0 && later < 18);
+        mod.arrived(1, 1_060_000_000L);
+        assertEquals(later + 9, mod.slide(c, 1_060_000_000L), 0.01f);
+        mod.arrived(50, 1_060_000_000L);
+        assertEquals(36, mod.slide(c, 1_060_000_000L), "a flood of messages doesn't push the chat off the screen");
+        assertEquals(0, mod.slide(c, 2_000_000_000L));
+    }
 }

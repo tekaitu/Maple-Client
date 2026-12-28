@@ -1206,6 +1206,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyScreenshotTools(context);
             verifyPackScreen(context);
             verifyLeaveGuard(context);
+            verifyServerSwitcher(context);
+            verifyChatSlide(context);
             verifyLessClutter(context);
             verifyBorderless(context);
             verifyTallTooltip(context);
@@ -2771,6 +2773,55 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("the first click asks", !dev.mapleclient.client.mod.PvpHooks.mayLeave(button, false) && button.getMessage().getString().equals("Click again to leave"));
             check("the second one leaves", dev.mapleclient.client.mod.PvpHooks.mayLeave(button, false));
             guard.setEnabled(config, false);
+        });
+    }
+
+    /** Without its buttons the pause menu opens without a world, and Maple's tabs are there. Joining a server needs a world to leave. */
+    private static void verifyServerSwitcher(ClientGameTestContext context) {
+        check("the hook that leaves the world first is applied", hasHook("net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen", "maple$leaveFirst"));
+        context.setScreen(() -> new net.minecraft.client.gui.screens.PauseScreen(false));
+        context.waitTicks(2);
+        clickTab(context, 1);
+        check("the Multiplayer tab of the pause menu opens the server list", context.computeOnClient(mc -> mc.screen instanceof dev.mapleclient.client.MapleJoinMultiplayerScreen));
+        context.takeScreenshot("servers-from-pause-menu");
+        context.runOnClient(mc -> mc.screen.onClose());
+        context.waitTicks(2);
+        check("one step leads back to the pause menu", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen));
+    }
+
+    /** Clicks a tab of the strip at the top. */
+    private static void clickTab(ClientGameTestContext context, int index) {
+        int[] at = context.computeOnClient(mc -> {
+            var tabs = mc.screen.children().stream().filter(c -> c.getClass().getName().endsWith("TopNavBar$NavTab"))
+                .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).toList();
+            check("the tab works", tabs.get(index).active);
+            double k = mc.getWindow().getGuiScale();
+            return new int[] {(int) ((tabs.get(index).getX() + tabs.get(index).getWidth() / 2) * k), (int) ((tabs.get(index).getY() + tabs.get(index).getHeight() / 2) * k)};
+        });
+        context.getInput().setCursorPos(at[0], at[1]);
+        context.getInput().pressMouse(0);
+        context.waitTicks(3);
+    }
+
+    private static void verifyChatSlide(ClientGameTestContext context) {
+        String chatClass = "net.minecraft.client.gui.components.ChatComponent";
+        check("the chat's slide hooks are applied", hasHook(chatClass, "maple$slide") && hasHook(chatClass, "maple$moveDown") && hasHook(chatClass, "maple$moveBack"));
+        context.runOnClient(mc -> {
+            var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var mod = dev.mapleclient.client.mod.PvpHooks.CHAT;
+            var slide = dev.mapleclient.core.settings.ModSettings.find(mod.settings(), "slide");
+            var chat = mc.gui.getChat();
+            mod.setEnabled(config, true);
+            chat.addMessage(net.minecraft.network.chat.Component.literal("one"));
+            check("the chat stays put by default", dev.mapleclient.client.mod.PvpHooks.chatSlide() == 0);
+            dev.mapleclient.core.settings.ModSettings.set(config, mod.id(), slide, "true");
+            chat.clearMessages(true);
+            chat.addMessage(net.minecraft.network.chat.Component.literal("two"));
+            float moved = dev.mapleclient.client.mod.PvpHooks.chatSlide();
+            check("it moves up from below: " + moved, moved > 0 && moved <= 36);
+            dev.mapleclient.core.settings.ModSettings.set(config, mod.id(), slide, "false");
+            mod.setEnabled(config, false);
+            chat.clearMessages(true);
         });
     }
 

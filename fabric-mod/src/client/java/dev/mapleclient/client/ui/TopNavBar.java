@@ -57,7 +57,6 @@ public final class TopNavBar {
         int sw = host.width;
         if (reserve(host.height) == 0) return;
         Font font = mc.font;
-        boolean inWorld = mc.level != null;
         Skin skin = new Skin(mc);
 
         // The wide chip (face, optional verified leaf, name) is only shown when there is room for it next to the tabs.
@@ -83,12 +82,7 @@ public final class TopNavBar {
         for (int i = 0; i < n; i++) {
             Tab tab = Tab.values()[i];
             NavTab b = new NavTab(x, 1, widths[i], HEIGHT - 2, i, text ? labels[i] : "", tab == active, () -> open(mc, host, tab, menuTarget));
-            if (tab == Tab.MULTIPLAYER && inWorld) {
-                b.active = false;
-                b.mapleTooltip = "Leave the world to browse servers";
-            } else if (!text) {
-                b.mapleTooltip = labels[i];
-            }
+            if (!text) b.mapleTooltip = labels[i];
             add.accept(b);
             x += widths[i] + gap;
         }
@@ -103,7 +97,7 @@ public final class TopNavBar {
                 if (menuTarget != null) mc.setScreen(menuTarget);
                 else mc.setScreen(mc.level != null ? new PauseScreen(true) : new MapleTitleScreen());
             }
-            case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new MapleJoinMultiplayerScreen(back(host, menuTarget))); }
+            case MULTIPLAYER -> { if (!(host instanceof MapleJoinMultiplayerScreen)) mc.setScreen(new MapleJoinMultiplayerScreen(back(host, menuTarget))); }
             case MODS -> { if (!MapleMenus.isMods(host)) mc.setScreen(MapleMenus.mods(back(host, menuTarget))); }
             case WARDROBE -> { if (!(host instanceof WardrobeScreen)) mc.setScreen(new WardrobeScreen(back(host, menuTarget))); }
             case SOCIAL -> { if (!(host instanceof SocialScreen)) mc.setScreen(new SocialScreen(back(host, menuTarget))); }

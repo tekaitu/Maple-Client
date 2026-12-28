@@ -30,6 +30,7 @@
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
     "MouseInputMixin",
+    "MultiplayerScreenMixin",
     "ModelPartAccessor",
     "ParticleManagerMixin",
     "PlayerEntityRendererMixin",

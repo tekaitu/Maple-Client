@@ -9,6 +9,7 @@ import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.player.HeldKeysMod;
 import dev.mapleclient.core.player.LeaveGuardMod;
+import dev.mapleclient.core.player.ServerSwitcherMod;
 import dev.mapleclient.core.player.SteadyInventoryMod;
 import dev.mapleclient.core.player.NametagMod;
 import dev.mapleclient.core.player.NickHiderMod;
@@ -145,6 +146,7 @@ public final class LegacyMods {
     private static final LessClutterMod CLUTTER = new LessClutterMod();
     private static final BorderlessMod BORDERLESS = new BorderlessMod();
     private static final SteadyInventoryMod STEADY_INVENTORY = new SteadyInventoryMod();
+    private static final ServerSwitcherMod SWITCHER = new ServerSwitcherMod();
     public static final LeaveGuardMod LEAVE = new LeaveGuardMod();
     private static final HeldKeysMod HELD_KEYS = new HeldKeysMod();
     public static final PackOrganizerMod PACKS = new PackOrganizerMod(true);
@@ -160,7 +162,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CLUTTER, CALM_VIEW, BACKGROUND_FPS, BORDERLESS, PACKS, LEAVE, HELD_KEYS, STEADY_INVENTORY, NAMETAG}) if (mod != BORDERLESS || BorderlessMod.supported()) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, BIGGER_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, CLUTTER, CALM_VIEW, BACKGROUND_FPS, BORDERLESS, PACKS, SWITCHER, LEAVE, HELD_KEYS, STEADY_INVENTORY, NAMETAG}) if (mod != BORDERLESS || BorderlessMod.supported()) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -243,6 +245,9 @@ public final class LegacyMods {
     public static boolean hidesStuckArrows() { return CLUTTER.hidesStuckArrows(config()); }
     public static boolean hidesLandedArrows() { return CLUTTER.hidesLandedArrows(config()); }
     public static boolean hidesHeads() { return CLUTTER.hidesHeads(config()); }
+    public static void chatArrived(int lines) { if (on(CHAT)) CHAT.arrived(lines, System.nanoTime()); }
+    public static float chatSlide() { return CHAT.slide(config(), System.nanoTime()); }
+    public static boolean switchesServers() { return on(SWITCHER); }
     public static boolean chatStaysOpen() { return CHAT.staysOpen(config()); }
     public static int inventoryLeft(int screen, int inventory, int game) { return STEADY_INVENTORY.left(config(), screen, inventory, game); }
 

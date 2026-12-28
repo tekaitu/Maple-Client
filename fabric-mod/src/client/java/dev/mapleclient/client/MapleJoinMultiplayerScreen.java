@@ -39,12 +39,18 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     private static final Component EDIT = Component.translatable("selectServer.edit"), DELETE = Component.translatable("selectServer.delete");
 
     private final List<PartnerEntry> partnerEntries = new ArrayList<>();
-    private final Screen parent;
+    private Screen parent;
     private MapleChrome chrome;
     private DashboardConfig applied;
     private ServerSelectionList appliedList;
 
     public MapleJoinMultiplayerScreen(Screen parent) { super(parent); this.parent = parent; }
+
+    /** Opened while playing, the list leads back to the pause menu. That has no world any more once another server is joined. */
+    @Override public void join(net.minecraft.client.multiplayer.ServerData server) {
+        if (minecraft.level != null) parent = new MapleTitleScreen();
+        super.join(server);
+    }
 
     @Override protected void init() {
         super.init();

@@ -116,6 +116,9 @@ Known HUD limits:
 | Borderless Fullscreen | Yes | Not confirmed | Done (G; not on macOS) | Done (R; not on macOS) |
 | Steady Inventory: potion effects no longer move the inventory | Yes | Not confirmed | The game does this itself | Done (U, R) |
 | The chat stays open when a server closes menus (Chat Tools) | Yes | Not confirmed | Done (U; only attached) | Done (U, R) |
+| Another server without leaving first (Server Switcher) | Yes | Not confirmed | Done: the Multiplayer tab of the pause menu (G; joining only attached) | Done: a button in the pause menu (R) |
+| Messages slide into the chat (Chat Tools) | Yes | Not confirmed | Done (U, G) | Done (U, R) |
+| Dropping a whole stack from the hotbar | Yes | Not confirmed | The game does this itself (Ctrl and the drop key) | The game does this itself |
 | Crosshair shown or hidden in third person (Custom Crosshair) | Yes | Not confirmed | Done (U; only attached) | Done (U, R: hidden) |
 | A second click before you leave a server (Smart Disconnect) | Yes | Not confirmed | Done (U, G for the button; the pause menu in a world only attached) | Done (U, R in a singleplayer world) |
 | Keys that stay held after a menu closes (Modern Keybind Handling) | Yes | Not confirmed | The game does this itself | Done (R) |
@@ -155,6 +158,7 @@ Gameplay mod notes:
 - Less Clutter only leaves things undrawn. Landed arrows can still be picked up, and hidden heads still block the way.
 - Borderless Fullscreen was tried on Linux only. It always has the resolution of the desktop, and it isn't listed on macOS, where the menu bar would stay in front.
 - Steady Inventory leaves the inventory to the game in a window too small to show the effects beside it.
+- Switching servers leaves the world only when another server is joined. If that server can't be reached, the list is still there, but the old server has to be joined again.
 - Leave Guard covers the pause menu. Closing the window or losing the connection is not asked about.
 - Held Keys leaves mouse buttons out, as newer versions do.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
@@ -224,6 +228,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. The mods of Lunar's list that are still missing above, and the rest of its smaller options (switching servers in game, chat animation, dropping stacks from the hotbar).
+1. The mods of Lunar's list that are still missing above.
 2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

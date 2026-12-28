@@ -175,7 +175,6 @@ public final class MapleChrome {
             TabTile tile = new TabTile(x, headerY + 2, widths[i], barH - 4, section, section == selected, labels, () -> openSection(section));
             if (!labels) tile.mapleTooltip = section.title;
             if (section == Section.SOCIAL && MapleNotificationIndicator.hasAlerts()) tile.alert = true;
-            if (section == Section.MULTIPLAYER && mc.level != null) { tile.active = false; tile.mapleTooltip = "Servers are available from the title screen"; }
             add.accept(tile); x += widths[i] + 5;
         }
     }
@@ -237,7 +236,7 @@ public final class MapleChrome {
             case WARDROBE -> mc.setScreen(new WardrobeScreen(back));
             case SOCIAL -> mc.setScreen(new SocialScreen(back));
             case HOME -> mc.setScreen(new MapleDashboardScreen(back));
-            case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new MapleJoinMultiplayerScreen(back)); }
+            case MULTIPLAYER -> mc.setScreen(new MapleJoinMultiplayerScreen(back));
         }
     }
 
@@ -355,7 +354,6 @@ public final class MapleChrome {
         MaplePanel.popup(g, r.x(), r.y(), r.w(), r.h(), 10, t);
 
         int accentInk = t.light ? t.accent : t.accentLight;
-        boolean inWorld = mc.level != null;
         String[] labels = {
             "Edit HUD Layout",
             "Themes & Appearance",
@@ -373,11 +371,10 @@ public final class MapleChrome {
             }
             MenuLayout.Rect row = new MenuLayout.Rect(r.x() + 6, ay, r.w() - 12, 17);
             utilityActionRects[i] = row;
-            boolean disabled = (i == 3 && inWorld);
-            boolean hover = !disabled && row.contains(mx, my);
+            boolean hover = row.contains(mx, my);
             if (hover) Gfx.fillRound(g, row.x(), row.y(), row.w(), row.h(), 5, t.cardHoverFill);
-            int iconCol = disabled ? Gfx.scaleAlpha(t.muted, 0.45f) : (hover ? accentInk : t.muted);
-            int textCol = disabled ? Gfx.scaleAlpha(t.muted, 0.45f) : (hover ? t.text : t.muted);
+            int iconCol = hover ? accentInk : t.muted;
+            int textCol = hover ? t.text : t.muted;
             Glyphs.draw(g, icons[i], row.x() + 6, row.y() + 3, 10, iconCol);
             MapleUi.smallText(g, font, MapleUi.fitSmall(font, labels[i], Math.max(20, row.w() - 26)), row.x() + 21, row.y() + 4, textCol, false);
             ay += 18;
