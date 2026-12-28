@@ -21,6 +21,20 @@ public final class Colors {
         return darkContrast >= whiteContrast ? 0xFF14161A : 0xFFFFFFFF;
     }
 
+    /** The WCAG contrast of two colours, 1 (the same) to 21 (black and white). Alpha is ignored. */
+    public static double contrast(int a, int b) {
+        double x = relativeLuminance(a), y = relativeLuminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    /** This colour, made darker or lighter until it can be read on {@code background}. Colours that can be read already stay as they are. */
+    public static int readable(int argb, int background) {
+        int towards = Colors.withAlpha(onColor(background) == 0xFFFFFFFF ? 0xFFFFFF : 0, alpha(argb));
+        int color = argb;
+        for (int step = 1; step <= 10 && contrast(color, background) < 4.5; step++) color = mix(argb, towards, step / 10f);
+        return color;
+    }
+
     private static double relativeLuminance(int argb) {
         double r = linear((argb >> 16) & 255), g = linear((argb >> 8) & 255), b = linear(argb & 255);
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;

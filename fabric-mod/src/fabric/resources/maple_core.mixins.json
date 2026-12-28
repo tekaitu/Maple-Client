@@ -24,6 +24,7 @@
     "ChatComponentMixin",
     "ChatScreenMixin",
     "AbstractArrowAccessor",
+    "AbstractSelectionListMixin",
     "ClientPacketListenerMixin",
     "EntityRenderDispatcherMixin",
     "FramerateLimitTrackerMixin",

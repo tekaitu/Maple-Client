@@ -138,6 +138,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             }
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_SERVERS_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyServerList(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_MODS_CAPTURE"))) {
             context.waitTicks(24);
             verifyModsScreen(context);
@@ -1207,6 +1212,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyPackScreen(context);
             verifyLeaveGuard(context);
             verifyServerSwitcher(context);
+            verifyServerList(context);
             verifyChatSlide(context);
             verifyLessClutter(context);
             verifyBorderless(context);
@@ -2787,6 +2793,64 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> mc.screen.onClose());
         context.waitTicks(2);
         check("one step leads back to the pause menu", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen));
+    }
+
+    /** The server list with partners, servers in every state and coloured descriptions, in both themes and in a small window. */
+    private static void verifyServerList(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var themes = dev.mapleclient.core.theme.Appearance.settings();
+        context.runOnClient(mc -> {
+            cfg.put("onboarding.complete", "true");
+            try {
+                var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+                java.nio.file.Files.createDirectories(cache.getParent());
+                java.nio.file.Files.writeString(cache, FIXTURE);
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+            var saved = new net.minecraft.client.multiplayer.ServerList(mc);
+            for (String name : new String[] {"Bright Network", "My Survival World", "Friends"})
+                saved.add(new net.minecraft.client.multiplayer.ServerData(name, name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + ".example.com", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+            saved.save();
+        });
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        for (String theme : new String[] {"Light", "Dark"}) for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 4}}) {
+            context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme));
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.runOnClient(mc -> { mc.options.guiScale().set(size[2]); mc.resizeDisplay(); });
+            context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
+            context.waitTicks(2);
+            context.runOnClient(mc -> {
+                for (var entry : serverRows(mc)) {
+                    var data = entry.getServerData();
+                    data.setState(net.minecraft.client.multiplayer.ServerData.State.UNREACHABLE);
+                    data.status = net.minecraft.network.chat.CommonComponents.EMPTY;
+                    data.motd = net.minecraft.network.chat.Component.translatable("multiplayer.status.cannot_connect").withColor(0xFFFF0000);
+                    if (!data.name.equals("Bright Network")) continue;
+                    data.setState(net.minecraft.client.multiplayer.ServerData.State.SUCCESSFUL);
+                    data.ping = 42;
+                    data.version = net.minecraft.network.chat.Component.literal("Paper 1.21.11");
+                    data.status = net.minecraft.network.chat.Component.literal("128/500");
+                    data.motd = net.minecraft.network.chat.Component.literal("\u00a7eYellow \u00a7fwhite \u00a7bAqua \u00a7aGreen \u00a7dPink \u00a7lbold\n\u00a77Gray and \u00a76gold on the second line");
+                    ((net.minecraft.client.gui.components.AbstractSelectionList) serverList(mc)).setSelected(entry);
+                }
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("servers-" + theme.toLowerCase(java.util.Locale.ROOT) + "-" + size[0] + "-gui" + size[2]);
+        }
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes); });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    private static net.minecraft.client.gui.screens.multiplayer.ServerSelectionList serverList(net.minecraft.client.Minecraft mc) {
+        return (net.minecraft.client.gui.screens.multiplayer.ServerSelectionList) mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.screens.multiplayer.ServerSelectionList).findFirst().orElseThrow();
+    }
+
+    private static java.util.List<net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.OnlineServerEntry> serverRows(net.minecraft.client.Minecraft mc) {
+        var rows = new java.util.ArrayList<net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.OnlineServerEntry>();
+        for (var row : serverList(mc).children()) if (row instanceof net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.OnlineServerEntry online) rows.add(online);
+        return rows;
     }
 
     /** Clicks a tab of the strip at the top. */
