@@ -39,7 +39,7 @@ public final class MapleNavigationBar {
         if (rect == null) return;
         float radius = Math.min(rect.h() * 0.34f, 8f);
         int fill = t.light
-            ? (hovered ? t.popup : Gfx.withAlpha(t.panel, 0xEA))
+            ? (hovered ? t.popup : t.cardSurface)
             : (hovered ? Gfx.mix(t.cardSurface, t.cardHoverFill, 0.7f) : t.cardSurface);
         int accentInk = t.light ? t.accent : t.accentLight;
         Gfx.fillRound(g, rect.x(), rect.y(), rect.w(), rect.h(), radius, fill);

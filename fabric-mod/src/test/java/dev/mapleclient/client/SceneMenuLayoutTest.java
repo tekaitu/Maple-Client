@@ -26,6 +26,10 @@ class SceneMenuLayoutTest {
                 assertTrue(layout.preview.x() >= layout.rightPanel.x());
                 assertTrue(layout.preview.bottom() < layout.rightPanel.bottom());
                 assertFalse(layout.leftPanel.intersects(layout.rightPanel));
+                assertEquals(layout.buttons[0].y(), layout.buttons[3].y(), "the sides line up with the main buttons");
+                assertEquals(layout.buttons[1].y(), layout.profile.y());
+                assertEquals(layout.settings.y(), layout.buttons[2].y());
+                assertFalse(layout.preview.intersects(layout.icons[2]));
                 assertFalse(layout.leftPanel.intersects(layout.buttons[0]));
                 assertFalse(layout.rightPanel.intersects(layout.buttons[1]));
             }

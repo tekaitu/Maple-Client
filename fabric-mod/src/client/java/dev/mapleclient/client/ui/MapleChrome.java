@@ -29,7 +29,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerSkin;
 
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -59,8 +58,6 @@ public final class MapleChrome {
     public static final String DISCORD_URL = "https://discord.gg/tWmvXNP7Af";
     public static final String WEBSITE_URL = "https://mapleclient.net";
 
-    private static final String[] STATUS_KEYS = { "online", "away", "idle", "dnd", "offline" };
-    private static final String[] STATUS_LABELS = { "Online", "Away", "Idle", "Do Not Disturb", "Offline" };
     private static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
 
     private final Screen host;
@@ -81,12 +78,9 @@ public final class MapleChrome {
     private String modVersion = "1.2.0";
     private String brandText = "MAPLE CLIENT";
 
-    private boolean profileMenuOpen;
+    private final MapleProfileMenu profileMenu;
     private boolean utilityMenuOpen;
-    private MenuLayout.Rect profilePopoverRect;
     private MenuLayout.Rect utilityPopoverRect;
-    private final MenuLayout.Rect[] statusChipRects = new MenuLayout.Rect[STATUS_KEYS.length];
-    private final MenuLayout.Rect[] profileActionRects = new MenuLayout.Rect[3];
     private final MenuLayout.Rect[] utilityActionRects = new MenuLayout.Rect[6];
 
     private final Supplier<PlayerSkin> skinLookup;
@@ -101,6 +95,10 @@ public final class MapleChrome {
         Minecraft mc = Minecraft.getInstance();
         this.playerName = dev.mapleclient.client.mod.PvpHooks.ownName();
         this.skinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        this.profileMenu = new MapleProfileMenu(playerName, skinLookup, java.util.List.of(
+            new MapleProfileMenu.Action("Maple Home", Icons.HOME, () -> openSection(Section.HOME)),
+            new MapleProfileMenu.Action("Friends & Chat", Icons.CHAT, () -> openSection(Section.SOCIAL)),
+            new MapleProfileMenu.Action("Themes & Appearance", Icons.DROPLET, () -> openSection(Section.APPEARANCE))));
         this.notifications = new MapleNotificationTray(convId -> mc.setScreen(new SocialScreen(rootParent).withConversation(convId)));
         this.modVersion = RuntimeEnvironment.coreVersion();
     }
@@ -124,7 +122,8 @@ public final class MapleChrome {
         headerY = compact ? 4 : 5;
         barH = compact ? 26 : 34;
         barRect = new MenuLayout.Rect(stageLeft, headerY, stageW, barH);
-        profileMenuOpen = utilityMenuOpen = false;
+        profileMenu.close();
+        utilityMenuOpen = false;
         versionRect = navContainerRect = profileRect = bellRect = menuRect = null;
         brandText = stageW >= 490 ? "MAPLE CLIENT" : "MAPLE";
         if (compact) { attachCompact(mc, add); return; }
@@ -135,12 +134,13 @@ public final class MapleChrome {
         right -= size + gap;
         menuRect = new MenuLayout.Rect(right - size, by, size, size);
         add.accept(new ActionTile(menuRect.x(), by, size, Icons.LIST, "More Maple actions", false, () -> {
-            profileMenuOpen = false; notifications.close(); utilityMenuOpen = !utilityMenuOpen;
+            profileMenu.close(); notifications.close(); utilityMenuOpen = !utilityMenuOpen;
         }));
         right -= size + gap;
         bellRect = new MenuLayout.Rect(right - size, by, size, size);
         MapleButton bell = MapleIconButton.widget(bellRect.x(), by, size, Icons.BELL, "Notifications", b -> {
-            profileMenuOpen = utilityMenuOpen = false;
+            profileMenu.close();
+            utilityMenuOpen = false;
             notifications.toggle(bellRect.right(), bellRect.bottom() + 6, sw, sh);
         });
         bell.withAlertDot(MapleNotificationIndicator.hasAlerts()); add.accept(bell);
@@ -148,7 +148,7 @@ public final class MapleChrome {
         int chipW = stageW >= 700 ? Math.min(104, 34 + MapleUi.bodyWidth(font, playerName)) : 30;
         profileRect = new MenuLayout.Rect(right - chipW, by, chipW, size);
         add.accept(new InvisibleButton(profileRect.x(), by, chipW, size, "Account & Online Status", () -> {
-            utilityMenuOpen = false; notifications.close(); profileMenuOpen = !profileMenuOpen;
+            utilityMenuOpen = false; notifications.close(); profileMenu.toggle();
         }));
         right -= chipW + 10;
         int brandW = 18 + 6 + MapleUi.headingWidth(font, brandText);
@@ -219,7 +219,7 @@ public final class MapleChrome {
     }
 
     private void openSection(Section s) {
-        profileMenuOpen = false;
+        profileMenu.close();
         utilityMenuOpen = false;
         notifications.close();
         if (s == active && localSwitch == null) return;
@@ -259,91 +259,23 @@ public final class MapleChrome {
             double mx = mc.mouseHandler.xpos() * host.width / Math.max(1, mc.getWindow().getScreenWidth());
             double my = mc.mouseHandler.ypos() * host.height / Math.max(1, mc.getWindow().getScreenHeight());
             if (profileRect.w() < 52) {
-                boolean hover = profileMenuOpen || profileRect.contains(mx, my);
+                boolean hover = profileMenu.isOpen() || profileRect.contains(mx, my);
                 Gfx.fillRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, hover ? t.cardHoverFill : t.cardSurface);
                 Gfx.strokeRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, 0.5f, hover ? t.accent : t.border);
                 MapleAvatar.drawWithStatus(g, skinLookup.get(), playerName, profileRect.x() + (profileRect.w() - profileRect.h() + 6) / 2, profileRect.y() + 3, profileRect.h() - 6,
                     MaplePlatformState.current().signedIn() ? MapleNavigationBar.statusColor(MapleSocialClient.selfStatus(), t) : 0, t);
             } else {
-                MapleNavigationBar.drawProfileChip(g, font, profileRect, skinLookup.get(), playerName, profileMenuOpen || profileRect.contains(mx, my), true, t);
+                MapleNavigationBar.drawProfileChip(g, font, profileRect, skinLookup.get(), playerName, profileMenu.isOpen() || profileRect.contains(mx, my), true, t);
             }
         }
     }
     public void drawOverlay(GuiGraphics g, int mx, int my, MapleTheme t) {
-        if (profileMenuOpen) {
-            drawProfilePopover(g, mx, my, t);
+        if (profileMenu.isOpen()) {
+            profileMenu.render(g, Minecraft.getInstance().font, profileRect, mx, my, host.width, host.height, t);
         } else if (utilityMenuOpen) {
             drawUtilityPopover(g, mx, my, t);
         } else if (notifications.isOpen()) {
             notifications.render(g, Minecraft.getInstance().font, mx, my, t);
-        }
-    }
-
-    private void drawProfilePopover(GuiGraphics g, int mx, int my, MapleTheme t) {
-        if (profileRect == null) return;
-        Font font = Minecraft.getInstance().font;
-        int popW = Math.min(204, Math.max(166, host.width - 16));
-        int popH = 172;
-        MenuLayout.Rect r = SocialLayout.clampedPopover(profileRect.right() - popW, profileRect.bottom() + 6, popW, popH, host.width, host.height);
-        profilePopoverRect = r;
-        MaplePanel.popup(g, r.x(), r.y(), r.w(), r.h(), 10, t);
-
-        int accentInk = t.light ? t.accent : t.accentLight;
-        int headerY = r.y() + 10;
-        MaplePlatformState.Snapshot snap = MaplePlatformState.current();
-        String currentStatus = normalizeStatus(MapleSocialClient.selfStatus());
-        int selfDot = snap.signedIn() ? MapleNavigationBar.statusColor(currentStatus, t) : t.muted;
-        MapleAvatar.drawWithStatus(g, skinLookup.get(), playerName, r.x() + 10, headerY, 20, snap.signedIn() ? selfDot : 0, t);
-
-        int tx = r.x() + 36;
-        if (snap.signedIn() && snap.verifiedPlayer()) {
-            MapleAssetTextures.drawRankLeaf(g, MaplePlatformState.rankForLocal(), tx, headerY + 1, 11);
-            tx += 14;
-        }
-        MapleUi.headingText(g, font, MapleUi.fit(font, playerName, Math.max(24, r.right() - 10 - tx), MapleUi::heading), tx, headerY + 1, t.text);
-        String subText = snap.signedIn() ? statusDisplayName(currentStatus) : "Sign in via Maple Launcher";
-        MapleUi.smallText(g, font, MapleUi.fitSmall(font, subText, Math.max(24, r.right() - 10 - (r.x() + 36))), r.x() + 36, headerY + 12, selfDot, false);
-
-        MaplePanel.divider(g, r.x() + 8, r.y() + 36, r.w() - 16, t);
-        MapleUi.smallText(g, font, "STATUS", r.x() + 10, r.y() + 42, t.muted, false);
-
-        int chipGap = 4;
-        int colW = (r.w() - 20 - chipGap) / 2;
-        int sx = r.x() + 10;
-        int sy = r.y() + 53;
-        String[] shortNames = { "Online", "Away", "Idle", "DND", "Offline" };
-        for (int i = 0; i < STATUS_KEYS.length; i++) {
-            int col = i % 2;
-            int row = i / 2;
-            int cx = sx + col * (colW + chipGap);
-            int cy = sy + row * 18;
-            int cw = (i == STATUS_KEYS.length - 1) ? (r.w() - 20) : colW;
-            MenuLayout.Rect chip = new MenuLayout.Rect(cx, cy, cw, 15);
-            statusChipRects[i] = chip;
-            boolean active = snap.signedIn() && STATUS_KEYS[i].equals(currentStatus);
-            boolean hover = snap.signedIn() && chip.contains(mx, my);
-            int dot = MapleNavigationBar.statusColor(STATUS_KEYS[i], t);
-            Gfx.fillRound(g, chip.x(), chip.y(), chip.w(), chip.h(), 4, active ? t.cardSelected : (hover ? t.cardHoverFill : t.subtleSurface));
-            Gfx.strokeRound(g, chip.x(), chip.y(), chip.w(), chip.h(), 4, 0.5f, active ? dot : (hover ? t.elevatedBorder : t.border));
-            Gfx.fillRound(g, chip.x() + 5, chip.y() + 5, 5, 5, 2.5f, dot);
-            int fg = !snap.signedIn() ? Gfx.scaleAlpha(t.muted, 0.55f) : (active || hover ? t.text : t.muted);
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, shortNames[i], Math.max(12, chip.w() - 16)), chip.x() + 13, chip.y() + 3, fg, false);
-        }
-
-        int div2Y = sy + 3 * 18 + 3;
-        MaplePanel.divider(g, r.x() + 8, div2Y, r.w() - 16, t);
-
-        String[] actionLabels = { "Maple Home", "Friends & Chat", "Themes & Appearance" };
-        int[] actionIcons = { Icons.HOME, Icons.CHAT, Icons.DROPLET };
-        int ay = div2Y + 5;
-        for (int i = 0; i < actionLabels.length; i++) {
-            MenuLayout.Rect row = new MenuLayout.Rect(r.x() + 6, ay, r.w() - 12, 16);
-            profileActionRects[i] = row;
-            boolean hover = row.contains(mx, my);
-            if (hover) Gfx.fillRound(g, row.x(), row.y(), row.w(), row.h(), 5, t.cardHoverFill);
-            Glyphs.draw(g, actionIcons[i], row.x() + 6, row.y() + 3, 10, hover ? accentInk : t.muted);
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, actionLabels[i], Math.max(20, row.w() - 26)), row.x() + 21, row.y() + 4, hover ? t.text : t.muted, false);
-            ay += 17;
         }
     }
 
@@ -385,65 +317,19 @@ public final class MapleChrome {
         }
     }
 
-    private static String normalizeStatus(String status) {
-        if (status == null) return "online";
-        String clean = status.trim().toLowerCase(Locale.ROOT);
-        if ("do_not_disturb".equals(clean)) return "dnd";
-        return switch (clean) {
-            case "away", "idle", "dnd", "offline" -> clean;
-            default -> "online";
-        };
-    }
-
-    private static String statusDisplayName(String status) {
-        return switch (status) {
-            case "away" -> "Away";
-            case "idle" -> "Idle";
-            case "dnd" -> "Do Not Disturb";
-            case "offline" -> "Offline";
-            default -> "Online";
-        };
-    }
-
     public boolean isNotificationsOpen() {
         return notifications.isOpen();
     }
 
     public void openNotifications() {
-        profileMenuOpen = false;
+        profileMenu.close();
         utilityMenuOpen = false;
         if (bellRect != null) notifications.open(bellRect.right(), bellRect.bottom() + 6, host.width, host.height);
         else notifications.open(host.width - 12, 34, host.width, host.height);
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
-        if (profileMenuOpen) {
-            if (button == 0 && profilePopoverRect != null && profilePopoverRect.contains(mx, my)) {
-                boolean signedIn = MaplePlatformState.current().signedIn();
-                if (signedIn) {
-                    for (int i = 0; i < statusChipRects.length; i++) {
-                        if (statusChipRects[i] != null && statusChipRects[i].contains(mx, my)) {
-                            MapleSocialClient.setSelfStatusAsync(STATUS_KEYS[i]);
-                            return true;
-                        }
-                    }
-                }
-                for (int i = 0; i < profileActionRects.length; i++) {
-                    if (profileActionRects[i] != null && profileActionRects[i].contains(mx, my)) {
-                        profileMenuOpen = false;
-                        switch (i) {
-                            case 0 -> openSection(Section.HOME);
-                            case 1 -> openSection(Section.SOCIAL);
-                            case 2 -> openSection(Section.APPEARANCE);
-                        }
-                        return true;
-                    }
-                }
-                return true;
-            }
-            profileMenuOpen = false;
-            if (profileRect != null && profileRect.contains(mx, my)) return true;
-        }
+        if (profileMenu.isOpen() && profileMenu.mouseClicked(mx, my, button, profileRect)) return true;
         if (utilityMenuOpen) {
             if (button == 0 && utilityPopoverRect != null && utilityPopoverRect.contains(mx, my)) {
                 Minecraft mc = Minecraft.getInstance();
@@ -468,13 +354,14 @@ public final class MapleChrome {
         }
         if (notifications.isOpen()) {
             if (notifications.mouseClicked(mx, my, button)) return true;
+            if (bellRect != null && bellRect.contains(mx, my)) return true;
         }
         return false;
     }
 
     public boolean keyPressed(int key) {
         if (key == Keys.ESCAPE) {
-            if (profileMenuOpen) { profileMenuOpen = false; return true; }
+            if (profileMenu.isOpen()) { profileMenu.close(); return true; }
             if (utilityMenuOpen) { utilityMenuOpen = false; return true; }
             if (notifications.isOpen()) { notifications.close(); return true; }
         }

@@ -4,7 +4,6 @@ import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem;
-import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.layout.SocialLayout;
@@ -28,7 +27,10 @@ public final class MapleNotificationTray {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
+    private static final int TOP = 32, ROW = 36, MORE = 18, EMPTY = 62;
+
     private boolean open;
+    private int anchorX, anchorY, screenW, screenH;
     private MenuLayout.Rect bounds;
     private final List<Hit> hits = new ArrayList<>();
     private final Consumer<String> onOpenConversation;
@@ -45,15 +47,24 @@ public final class MapleNotificationTray {
     }
 
     public void open(int anchorX, int anchorY, int screenW, int screenH) {
-        int w = Math.min(256, Math.max(180, screenW - 24));
-        int h = Math.min(220, Math.max(110, screenH - 40));
-        this.bounds = SocialLayout.clampedPopover(anchorX - w, anchorY, w, h, screenW, screenH);
+        this.anchorX = anchorX; this.anchorY = anchorY; this.screenW = screenW; this.screenH = screenH;
+        this.bounds = null;
         this.open = true;
     }
 
+    /** How many of {@code count} rows fit in {@code room}, when a line about the others is needed as soon as one does not. */
+    static int visibleRows(int count, int room) { return count * ROW <= room ? count : Math.max(1, (room - MORE) / ROW); }
+
     public void render(GuiGraphics g, Font font, int mx, int my, MapleTheme t) {
-        if (!open || bounds == null) return;
+        if (!open) return;
         hits.clear();
+        List<FriendRequestItem> incoming = MapleSocialClient.isSignedIn() ? MapleSocialClient.requests().incoming() : List.of();
+        List<ConversationItem> unreadConvs = new ArrayList<>();
+        if (MapleSocialClient.isSignedIn()) for (ConversationItem c : MapleSocialClient.conversations()) if (c.unreadCount() > 0) unreadConvs.add(c);
+        int count = incoming.size() + unreadConvs.size();
+        int shown = visibleRows(count, Math.min(220, screenH - anchorY - 6) - TOP - 6), left = shown;
+        bounds = SocialLayout.clampedPopover(anchorX - Math.min(256, screenW - 24), anchorY, Math.min(256, screenW - 24),
+            TOP + (count == 0 ? EMPTY : shown * ROW + (shown < count ? MORE : 0) + 6), screenW, screenH);
         MaplePanel.popup(g, bounds.x(), bounds.y(), bounds.w(), bounds.h(), 10, t);
         int x = bounds.x() + 10;
         int w = bounds.w() - 20;
@@ -74,21 +85,14 @@ public final class MapleNotificationTray {
             return;
         }
 
-        List<FriendRequestItem> incoming = MapleSocialClient.requests().incoming();
-        List<ConversationItem> unreadConvs = new ArrayList<>();
-        for (ConversationItem c : MapleSocialClient.conversations()) {
-            if (c.unreadCount() > 0) unreadConvs.add(c);
-        }
-
         if (incoming.isEmpty() && unreadConvs.isEmpty()) {
             MapleUi.centered(g, font, MapleLanguage.tr("social.notifications.allCaughtUp"), bounds.x() + bounds.w() / 2, y + 24, t.text);
             MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.notifications.nonePending"), bounds.x() + bounds.w() / 2, y + 39, t.muted);
             return;
         }
 
-        McCanvas.of(g).pushClip(bounds.x() + 4, y, bounds.w() - 8, bounds.bottom() - y - 8);
         for (FriendRequestItem req : incoming) {
-            if (y + 34 > bounds.bottom() - 6) break;
+            if (left-- <= 0) break;
             String who = req.player() != null && req.player().username() != null ? req.player().username() : "Player";
             MaplePanel.card(g, x, y, w, 32, 6, t.cardFill, t.border, accentInk);
             MapleUi.text(g, font, MapleUi.fitBody(font, who, Math.max(40, w - 92)), x + 8, y + 5, t.text, false);
@@ -99,16 +103,16 @@ public final class MapleNotificationTray {
             boolean overAcc = mx >= accX && mx < accX + 38 && my >= y + 7 && my < y + 25;
             boolean overDec = mx >= decX && mx < decX + 32 && my >= y + 7 && my < y + 25;
             Gfx.fillRound(g, accX, y + 7, 38, 18, 4, overAcc ? t.accentLight : t.accent);
-            MapleUi.centeredSmall(g, font, "Accept", accX + 19, y + 12, t.onAccent);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.accept"), accX + 19, y + 12, t.onAccent);
             Gfx.fillRound(g, decX, y + 7, 32, 18, 4, overDec ? t.surfaceHover : t.surface);
-            MapleUi.centeredSmall(g, font, "Skip", decX + 16, y + 12, t.muted);
+            MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.decline"), decX + 16, y + 12, t.muted);
             hits.add(new Hit(accX, y + 7, 38, 18, () -> MapleSocialClient.acceptFriendRequestAsync(req.id())));
             hits.add(new Hit(decX, y + 7, 32, 18, () -> MapleSocialClient.rejectFriendRequestAsync(req.id())));
             y += 36;
         }
 
         for (ConversationItem conv : unreadConvs) {
-            if (y + 34 > bounds.bottom() - 6) break;
+            if (left-- <= 0) break;
             String who = conv.peer() != null && conv.peer().username() != null ? conv.peer().username() : "Direct Message";
             boolean hovered = mx >= x && mx < x + w && my >= y && my < y + 32;
             MaplePanel.card(g, x, y, w, 32, 6, hovered ? t.cardHover : t.cardFill, hovered ? accentInk : t.border, 0xFFEF4444);
@@ -128,7 +132,15 @@ public final class MapleNotificationTray {
             }));
             y += 36;
         }
-        McCanvas.of(g).popClip();
+        if (shown < count) {
+            boolean hovered = mx >= x && mx < x + w && my >= y && my < y + MORE - 2;
+            MapleUi.centeredSmall(g, font, MapleLanguage.fmt("social.notifications.more", count - shown), x + w / 2, y + 4, hovered ? accentInk : t.muted);
+            hits.add(new Hit(x, y, w, MORE - 2, () -> {
+                close();
+                Minecraft mc = Minecraft.getInstance();
+                mc.setScreen(new SocialScreen(mc.screen));
+            }));
+        }
     }
 
     public boolean mouseClicked(double mx, double my, int button) {

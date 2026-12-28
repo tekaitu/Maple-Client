@@ -190,6 +190,7 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Sign in via Maple Launcher for alerts");
         m.put("social.notifications.allCaughtUp", "All caught up");
         m.put("social.notifications.nonePending", "No pending friend requests or unread DMs");
+        m.put("social.notifications.more", "%d more in Friends");
         m.put("menu.nav.keybinds", "Keybinds");
         m.put("menu.nav.themes", "Themes");
         m.put("menu.reset.title", "Confirm Reset");
@@ -273,6 +274,7 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Inicia sesi\u00f3n en Maple Launcher para ver alertas");
         m.put("social.notifications.allCaughtUp", "Todo al d\u00eda");
         m.put("social.notifications.nonePending", "Sin solicitudes pendientes ni MD sin leer");
+        m.put("social.notifications.more", "%d m\u00e1s en Amigos");
         m.put("menu.nav.keybinds", "Atajos");
         m.put("menu.nav.themes", "Temas");
         m.put("menu.reset.title", "Confirmar restablecimiento");
@@ -356,6 +358,7 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "\u0633\u062c\u0651\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0639\u0628\u0631 Maple Launcher \u0644\u0644\u062a\u0646\u0628\u064a\u0647\u0627\u062a");
         m.put("social.notifications.allCaughtUp", "\u0644\u0627 \u062a\u0648\u062c\u062f \u062a\u0646\u0628\u064a\u0647\u0627\u062a \u062c\u062f\u064a\u062f\u0629");
         m.put("social.notifications.nonePending", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0637\u0644\u0628\u0627\u062a \u0635\u062f\u0627\u0642\u0629 \u0623\u0648 \u0631\u0633\u0627\u0626\u0644 \u063a\u064a\u0631 \u0645\u0642\u0631\u0648\u0621\u0629");
+        m.put("social.notifications.more", "%d \u0623\u062e\u0631\u0649 \u0641\u064a \u0627\u0644\u0623\u0635\u062f\u0642\u0627\u0621");
         m.put("menu.nav.keybinds", "\u0627\u062e\u062a\u0635\u0627\u0631\u0627\u062a");
         m.put("menu.nav.themes", "\u0627\u0644\u0633\u0645\u0627\u062a");
         m.put("menu.reset.title", "\u062a\u0623\u0643\u064a\u062f \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0636\u0628\u0637");
@@ -439,6 +442,7 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Entre pelo Maple Launcher para ver alertas");
         m.put("social.notifications.allCaughtUp", "Tudo em dia");
         m.put("social.notifications.nonePending", "Sem pedidos pendentes ou MDs n\u00e3o lidas");
+        m.put("social.notifications.more", "Mais %d em Amigos");
         m.put("menu.nav.keybinds", "Teclas");
         m.put("menu.nav.themes", "Temas");
         m.put("menu.reset.title", "Confirmar redefini\u00e7\u00e3o");
@@ -522,6 +526,7 @@ public final class MapleLanguage {
         m.put("social.notifications.signInPrompt", "Connectez-vous via Maple Launcher pour les alertes");
         m.put("social.notifications.allCaughtUp", "Tout est \u00e0 jour");
         m.put("social.notifications.nonePending", "Aucune demande en attente ni MP non lu");
+        m.put("social.notifications.more", "%d de plus dans Amis");
         m.put("menu.nav.keybinds", "Raccourcis");
         m.put("menu.nav.themes", "Th\u00e8mes");
         m.put("menu.reset.title", "Confirmer la r\u00e9initialisation");

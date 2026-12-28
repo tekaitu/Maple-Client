@@ -17,7 +17,7 @@ import net.minecraft.network.chat.Component;
 final class SceneTitleButton extends Button {
     private final int glyph;
     private final boolean primary;
-    private final boolean playAction;
+    private boolean centered;
     private final Anim.Clock clock = new Anim.Clock();
     private float hover, press;
     private String tooltip;
@@ -26,12 +26,14 @@ final class SceneTitleButton extends Button {
         super(x, y, w, h, Component.literal(label), action, DEFAULT_NARRATION);
         this.glyph = glyph;
         this.primary = "Singleplayer".equals(label);
-        this.playAction = primary || "Multiplayer".equals(label) || "Settings".equals(label) || "Mods".equals(label);
     }
 
     static SceneTitleButton list(int x, int y, int w, int h, String label, int glyph, OnPress action) {
         return new SceneTitleButton(x, y, w, h, label, glyph, action);
     }
+
+    /** For the column in the middle. The buttons at the sides start at the left. */
+    SceneTitleButton centered(boolean value) { centered = value; return this; }
 
     SceneTitleButton mapleTooltip(String text) { tooltip = text; return this; }
 
@@ -50,7 +52,7 @@ final class SceneTitleButton extends Button {
         int size = Math.max(9, Math.min(h >= 38 ? 17 : 13, h - 5));
         String label = MapleUi.fitBody(font, getMessage().getString(), Math.max(12, (int) ((w - size - 20) / textScale)));
         int labelWidth = Math.round(MapleUi.bodyWidth(font, label) * textScale);
-        int contentX = playAction ? x + (w - size - 6 - labelWidth) / 2 : x + 7;
+        int contentX = centered ? x + (w - size - 6 - labelWidth) / 2 : x + 7;
         Glyphs.draw(g, glyph, contentX, y + (h - size) / 2, size, ink.icon());
         g.pose().pushMatrix();
         g.pose().translate(contentX + size + 6, y + (h - MapleUi.LINE * textScale) / 2f);
