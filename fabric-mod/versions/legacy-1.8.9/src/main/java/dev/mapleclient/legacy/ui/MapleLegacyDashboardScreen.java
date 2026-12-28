@@ -5,9 +5,8 @@ import dev.mapleclient.compat.PlatformDescriptor;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.module.ModRegistry;
-import dev.mapleclient.core.render.Icons;
-import dev.mapleclient.core.render.Shapes;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.layout.MenuLayout.Rect;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleDesignTokens;
@@ -28,8 +27,6 @@ import java.util.List;
  * behavior are created by the same Maple-UI session used by the modern native path.</p>
  */
 public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
-    private static final int CLOSE = 20;
-
     private MapleDashboardDesign.Layout layout;
     private int contentWidth;
     private int contentHeight;
@@ -110,24 +107,12 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
     @Override
     void drawAround(LegacyCanvas canvas, int mouseX, int mouseY) {
         MapleTheme theme = Appearance.theme(LegacyModContext.INSTANCE.config());
-        int top = -headerRise, middle = top + headerHeight / 2;
-        Shapes.fillRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, theme.panel);
-        Shapes.strokeRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, 0.5F, theme.border);
-        canvas.texture(LegacyCanvas.MARK_HANDLE, 8, middle - 9, 18, 18, 0xFFFFFFFF);
-        canvas.text("MAPLE CLIENT", 32, middle - 3, theme.text, MapleDashboardDesign.TYPOGRAPHY.heading(), LegacyCanvas.WEIGHT_BOLD, LegacyCanvas.ALIGN_LEFT);
-        int close = closeLeft();
-        boolean hovered = onClose(mouseX, mouseY);
-        if (hovered) Shapes.fillRound(canvas, close, middle - CLOSE / 2, CLOSE, CLOSE, MapleDesignTokens.RADIUS_CONTROL, theme.cardHoverFill);
-        canvas.icon(Icons.CLOSE, close + (CLOSE - 10) / 2, middle - 5, 10, hovered ? theme.text : theme.muted);
+        LegacyHeader.draw(canvas, header(), onClose(mouseX, mouseY), theme);
     }
 
-    private int closeLeft() { return contentWidth - CLOSE - 6; }
-
-    /** In the session's coordinates. */
-    private boolean onClose(int x, int y) {
-        int top = -headerRise + headerHeight / 2 - CLOSE / 2;
-        return x >= closeLeft() && x < closeLeft() + CLOSE && y >= top && y < top + CLOSE;
-    }
+    /** In the session's coordinates, as is the pointer in {@link #onClose}. */
+    private Rect header() { return new Rect(0, -headerRise, contentWidth, headerHeight); }
+    private boolean onClose(int x, int y) { return LegacyHeader.close(header()).contains(x, y); }
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {

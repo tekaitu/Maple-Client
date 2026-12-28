@@ -6,9 +6,11 @@ import dev.mapleclient.core.text.TextStyle;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.ui.Buttons;
+import dev.mapleclient.core.ui.ServersPage;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 
 /** Minecraft's own buttons in the pause menu, in Maple's look as on newer versions. What they do, and what other mods add, stays as it is. */
@@ -20,7 +22,8 @@ public final class LegacyPauseMenu {
     private LegacyPauseMenu() { }
 
     public static boolean restyled() {
-        return MinecraftClient.getInstance().currentScreen instanceof GameMenuScreen && Appearance.pauseMenu(LegacyModContext.INSTANCE.config());
+        Screen screen = MinecraftClient.getInstance().currentScreen;
+        return screen instanceof MapleLegacyServersScreen || screen instanceof GameMenuScreen && Appearance.pauseMenu(LegacyModContext.INSTANCE.config());
     }
 
     /** @return the new amount of {@code hover}, which goes from 0 to 1 while the pointer is on the button */
@@ -31,9 +34,16 @@ public final class LegacyPauseMenu {
         int x = button.x, y = button.y, w = button.getWidth();
         LegacyCanvas canvas = LegacyCanvas.shared();
         canvas.begin(0, 0, null);
+        Buttons.State state = new Buttons.State(button.active, false, false, shown, 0f, 0f);
+        ServersPage.Action action = MinecraftClient.getInstance().currentScreen instanceof MapleLegacyServersScreen ? MapleLegacyServersScreen.action(button) : null;
+        if (action != null) {
+            ServersPage.button(canvas, canvas, x, y, w, height, action, button.message, state, Appearance.theme(config));
+            canvas.end();
+            return shown;
+        }
         Buttons.Ink ink = Buttons.paint(canvas, x, y, w, height, Math.min(MapleDesignTokens.RADIUS_CONTROL, height * 0.34f),
             button.id == BACK_ID ? Buttons.Variant.PRIMARY : Buttons.Variant.SECONDARY,
-            new Buttons.State(button.active, false, false, shown, 0f, 0f), Appearance.theme(config));
+            state, Appearance.theme(config));
         Buttons.label(canvas, canvas, x, y, w, height, button.message, -1, false, ink);
         if (button.id == MAPLE_ID) canvas.texture(LegacyCanvas.MARK_HANDLE, Math.max(x + 5, x + (w - canvas.width(button.message, TextStyle.BODY)) / 2 - 16), y + (height - 11) / 2f, 11, 11, 0xFFFFFFFF);
         canvas.end();

@@ -1,8 +1,10 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.client.MapleJoinMultiplayerScreen;
+import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.ServersPage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -53,9 +55,7 @@ public final class ServerListLook {
     }
 
     public static void selection(GuiGraphics g, int x, int y, int w, int h) {
-        MapleTheme t = Look.CURRENT;
-        Gfx.fillRound(g, x, y, w, h, 5, t.accentGlow);
-        Gfx.strokeRound(g, x, y, w, h, 5, 1f, t.light ? t.accent : t.accentLight);
+        ServersPage.selection(McCanvas.of(g), x, y, w, h, Look.CURRENT);
     }
 
     public static void scrollBar(GuiGraphics g, int x, int y, int h) {
