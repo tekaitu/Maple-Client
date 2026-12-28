@@ -33,6 +33,7 @@ import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
+import dev.mapleclient.core.visual.MotionBlurMod;
 import dev.mapleclient.core.visual.DamageIndicatorMod;
 import dev.mapleclient.core.visual.ParticlesMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
@@ -87,6 +88,7 @@ public final class LegacyMods {
     private static final TitlesMod TITLES = new TitlesMod();
     private static final TabListMod TAB_LIST = new TabListMod();
     private static final GlintMod GLINT = new GlintMod();
+    private static final MotionBlurMod MOTION_BLUR = new MotionBlurMod();
     private static final SaturationMod SATURATION = new SaturationMod();
     private static final MenuBlurMod MENU_BLUR = new MenuBlurMod();
     private static final TooltipScrollMod TOOLTIPS = new TooltipScrollMod();
@@ -111,7 +113,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -434,6 +436,14 @@ public final class LegacyMods {
 
     private static final LegacyScreenEffect SATURATE = new LegacyScreenEffect("Colour Saturation", "desaturate", "Saturation");
     private static final LegacyScreenEffect BLUR = new LegacyScreenEffect("Menu Blur", "blur", "Radius");
+
+    private static final LegacyMotionBlur MOTION = new LegacyMotionBlur();
+
+    /** Mixes the last world picture into the finished one, before the HUD is drawn on it. */
+    public static void blurMotion() {
+        if (on(MOTION_BLUR)) MOTION.apply(MOTION_BLUR.keep(config(), System.nanoTime()));
+        else MOTION.close();
+    }
 
     /** Recolours the finished world picture, before the HUD is drawn on it. */
     public static void saturate(float tickDelta) {

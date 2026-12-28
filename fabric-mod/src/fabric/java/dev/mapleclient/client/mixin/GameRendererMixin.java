@@ -33,7 +33,10 @@ public abstract class GameRendererMixin {
     @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/PerspectiveProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"), require = 0)
     private org.joml.Matrix4f maple$worldProjection(org.joml.Matrix4f projection) { return PvpHooks.worldProjection(projection, mainCamera); }
 
-    /** Colour Saturation: the world and the hand are drawn, the HUD is not. */
+    /** Motion Blur and Colour Saturation: the world and the hand are drawn, the HUD is not. */
     @Inject(method = "render", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;doEntityOutline()V", shift = At.Shift.AFTER))
-    private void maple$saturate(CallbackInfo ci) { PvpHooks.saturate(resourcePool); }
+    private void maple$saturate(CallbackInfo ci) {
+        PvpHooks.blurMotion();
+        PvpHooks.saturate(resourcePool);
+    }
 }
