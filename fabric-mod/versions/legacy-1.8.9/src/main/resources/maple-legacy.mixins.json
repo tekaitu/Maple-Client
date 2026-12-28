@@ -23,6 +23,7 @@
     "MouseInputMixin",
     "PlayerListHudMixin",
     "ScreenMixin",
+    "ShaderEffectAccessor",
     "TextRendererMixin",
     "TranslationStorageMixin",
     "WorldMixin",

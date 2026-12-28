@@ -18,13 +18,16 @@ import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.visual.BlockOutlineMod;
 import dev.mapleclient.core.visual.BoxSides;
+import dev.mapleclient.core.visual.ChunkBordersMod;
 import dev.mapleclient.core.visual.FieldOfViewMod;
 import dev.mapleclient.core.visual.FogMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.GlintMod;
 import dev.mapleclient.core.visual.HurtCameraMod;
+import dev.mapleclient.core.visual.SaturationMod;
 import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
+import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
@@ -73,6 +76,9 @@ public final class LegacyMods {
     private static final TitlesMod TITLES = new TitlesMod();
     private static final TabListMod TAB_LIST = new TabListMod();
     private static final GlintMod GLINT = new GlintMod();
+    private static final SaturationMod SATURATION = new SaturationMod();
+    private static final TooltipScrollMod TOOLTIPS = new TooltipScrollMod();
+    private static final ChunkBordersMod CHUNK_BORDERS = new ChunkBordersMod();
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
@@ -86,7 +92,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -325,6 +331,46 @@ public final class LegacyMods {
 
     public static boolean glintHidden() { return on(GLINT) && !GLINT.shows(config()); }
     public static int glintColor(int vanilla) { return on(GLINT) ? GLINT.argb(config()) : vanilla; }
+
+    // ---- colour saturation, tooltips, chunk borders ---------------------------------------------------------------------------
+
+    /** Recolours the finished world picture, before the HUD is drawn on it. */
+    public static void saturate(float tickDelta) {
+        int percent = on(SATURATION) ? SATURATION.percent(config()) : 100;
+        if (percent != 100) LegacySaturation.render(percent / 100f, tickDelta);
+    }
+
+    public static void scrollTooltip(int wheel) { if (wheel != 0 && on(TOOLTIPS)) TOOLTIPS.scrolled(wheel / 120.0, System.currentTimeMillis()); }
+
+    public static int tooltipTop(int placed, java.util.List<String> lines, int screenHeight) {
+        if (!on(TOOLTIPS)) return placed;
+        int height = lines.size() == 1 ? 8 : 10 * lines.size(); // as the game counts it: two more units under the first line
+        return TOOLTIPS.top(config(), placed, height, screenHeight, lines.hashCode(), System.currentTimeMillis());
+    }
+
+    public static void drawChunkBorders(float tickDelta) {
+        Entity camera = MinecraftClient.getInstance().getCameraEntity();
+        if (!on(CHUNK_BORDERS) || camera == null) return;
+        int argb = CHUNK_BORDERS.argb(config());
+        final double x = (camera.chunkX << 4) - camera.prevTickX - (camera.x - camera.prevTickX) * tickDelta, y = -camera.prevTickY - (camera.y - camera.prevTickY) * tickDelta,
+            z = (camera.chunkZ << 4) - camera.prevTickZ - (camera.z - camera.prevTickZ) * tickDelta;
+        GlStateManager.disableTexture();
+        GlStateManager.disableLighting();
+        GlStateManager.enableBlend();
+        GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        GlStateManager.color((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, Colors.alpha(argb) / 255f);
+        GL11.glLineWidth(1f);
+        final BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+        buffer.begin(GL11.GL_LINES, VertexFormats.POSITION);
+        CHUNK_BORDERS.draw(config(), 256, (x0, y0, z0, x1, y1, z1) -> {
+            buffer.vertex(x + x0, y + y0, z + z0).next();
+            buffer.vertex(x + x1, y + y1, z + z1).next();
+        });
+        Tessellator.getInstance().draw();
+        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture();
+    }
 
     // ---- block outline, fog, hurt camera --------------------------------------------------------------------------------------
 

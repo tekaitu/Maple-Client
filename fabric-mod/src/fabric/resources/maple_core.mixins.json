@@ -13,6 +13,7 @@
     "CameraMixin",
     "ChatComponentMixin",
     "GameRendererMixin",
+    "GuiGraphicsMixin",
     "FogRendererMixin",
     "LevelRendererMixin",
     "LightTextureMixin",

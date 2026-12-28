@@ -48,6 +48,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
     public static final dev.mapleclient.core.visual.TitlesMod TITLES = new dev.mapleclient.core.visual.TitlesMod();
     public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
+    public static final dev.mapleclient.core.visual.SaturationMod SATURATION = new dev.mapleclient.core.visual.SaturationMod();
+    public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -68,7 +70,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, PERSPECTIVE, CHAT, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -202,6 +204,27 @@ public final class PvpHooks {
         var font = net.minecraft.client.Minecraft.getInstance().font;
         if (!text.isEmpty()) g.drawString(font, text, right - 1 - font.width(text), y, TAB_LIST.color(cfg(), ms));
         return true;
+    }
+
+    // ---- Colour saturation and tooltips ------------------------------------------------------------------------------------------
+
+    /** Recolours the finished world picture, before the HUD is drawn on it. */
+    public static void saturate(com.mojang.blaze3d.resource.GraphicsResourceAllocator resources) {
+        if (!on(SATURATION)) return;
+        int percent = SATURATION.percent(cfg());
+        if (percent == 100) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var effect = mc.getShaderManager().getPostChain(net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "saturation_" + percent),
+            net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
+        if (effect != null) effect.process(mc.getMainRenderTarget(), resources);
+    }
+
+    public static void scrollTooltip(double notches) { if (on(TOOLTIPS)) TOOLTIPS.scrolled(notches, System.currentTimeMillis()); }
+
+    public static org.joml.Vector2ic placeTooltip(org.joml.Vector2ic placed, int width, int height, int screenHeight) {
+        if (!on(TOOLTIPS)) return placed;
+        int top = TOOLTIPS.top(cfg(), placed.y(), height, screenHeight, 31 * width + height, System.currentTimeMillis());
+        return top == placed.y() ? placed : new org.joml.Vector2i(placed.x(), top);
     }
 
     // ---- Block outline, fog, hurt camera ---------------------------------------------------------------------------------------
