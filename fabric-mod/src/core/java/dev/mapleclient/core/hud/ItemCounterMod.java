@@ -50,7 +50,7 @@ public final class ItemCounterMod extends HudMod {
     @Override public String name() { return "Item Counter"; }
     @Override public String description() { return "Counts the arrows, golden apples and other items you carry."; }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.BOX; }
+    @Override public int icon() { return Icons.BACKPACK; }
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
     @Override public boolean defaultEnabled() { return false; }

@@ -32,7 +32,7 @@ public final class ClassicPvpMod implements MapleMod {
     public String name() { return "Classic PvP"; }
     public String description() { return "The item in your hand moves as it did in older versions."; }
     public ModCategory category() { return ModCategory.COMBAT; }
-    @Override public int icon() { return Icons.SWORD; }
+    @Override public int icon() { return Icons.SWORDS; }
     @Override public List<Setting> settings() { return settings; }
 
     public boolean steady(MapleConfig c) { return is(c, "steady"); }

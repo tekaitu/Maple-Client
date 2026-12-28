@@ -22,7 +22,7 @@ public final class TitlesMod implements MapleMod {
     public String name() { return "Titles"; }
     public String description() { return "Makes the big text in the middle of the screen smaller, or hides it."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.INFO; }
+    @Override public int icon() { return Icons.TITLE; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     public boolean shows(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "show"); }

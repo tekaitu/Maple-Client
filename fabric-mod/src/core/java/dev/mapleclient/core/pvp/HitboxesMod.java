@@ -37,7 +37,7 @@ public final class HitboxesMod implements MapleMod {
     public String name() { return "Hitboxes"; }
     public String description() { return "Shows entity hitboxes. Choose the colour, line width and which entities get a box."; }
     public ModCategory category() { return ModCategory.COMBAT; }
-    @Override public int icon() { return Icons.CUBE; }
+    @Override public int icon() { return Icons.HITBOX; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** The line colour as ARGB: the chosen colour at the chosen opacity. */

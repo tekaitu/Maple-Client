@@ -24,7 +24,7 @@ public final class GlintMod implements MapleMod {
     public String name() { return "Enchantment Glint"; }
     public String description() { return "The shine on enchanted items and armour: its colour, or none at all."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.SPARKLES; }
+    @Override public int icon() { return Icons.GLINT; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     public boolean shows(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "show"); }

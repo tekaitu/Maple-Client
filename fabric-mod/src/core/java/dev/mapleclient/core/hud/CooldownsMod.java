@@ -45,7 +45,7 @@ public final class CooldownsMod extends HudMod {
             : "Counts down after you throw an ender pearl.";
     }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.CLOCK; }
+    @Override public int icon() { return Icons.COOLDOWN; }
     @Override protected List<Setting> featureSettings() { return own; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
     @Override public boolean defaultEnabled() { return false; }

@@ -37,7 +37,7 @@ public final class DirectionMod extends HudMod {
     @Override public String name() { return "Direction"; }
     @Override public String description() { return "Shows the direction you are facing on a compass strip."; }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.ORBIT; }
+    @Override public int icon() { return Icons.COMPASS; }
     @Override public boolean defaultEnabled() { return false; }
     @Override public boolean startsRemoved() { return true; }
     @Override public String defaultAnchor() { return "TOP_CENTER"; }

@@ -20,7 +20,7 @@ public final class TooltipScrollMod implements MapleMod {
     public String name() { return "Scrollable Tooltips"; }
     public String description() { return "Lets you scroll through item descriptions that are taller than the screen."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.MOUSE; }
+    @Override public int icon() { return Icons.TOOLTIP; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     private static final int MARGIN = 6;

@@ -65,7 +65,7 @@ public final class MapleDashboardDesign {
         }
 
         public Action(int id, int icon, String title, String description, boolean enabled) {
-            if (id <= 0 || icon < 0 || icon >= dev.mapleclient.core.render.Icons.COLUMNS * dev.mapleclient.core.render.Icons.ROWS) {
+            if (id <= 0 || icon < 0 || icon >= dev.mapleclient.core.render.Icons.COUNT) {
                 throw new IllegalArgumentException("Invalid Maple dashboard action identity");
             }
             this.id = id;

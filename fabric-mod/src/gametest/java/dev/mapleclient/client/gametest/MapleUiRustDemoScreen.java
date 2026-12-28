@@ -21,7 +21,7 @@ final class MapleUiRustDemoScreen extends MapleScreen {
         if (session != null) {
             session.registerTexture(1,
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("maple_core", "textures/gui/maple-mark.png"),
-                256, 256);
+                512, 512);
         }
     }
 

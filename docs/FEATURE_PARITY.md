@@ -152,6 +152,14 @@ On 1.21.11 the shared Appearance page picks a theme from a list; the old menu's 
 
 Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
+### Icons and logo
+
+- Maple draws its own 104 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
+- The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
+- Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
+- The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
+- Seen in the real game: every mod's icon in the light theme on 1.21.11 and in the dark theme on 1.8.9; the title screen, dashboard and HUD editor on 1.21.11 at GUI scales 1 to 4.
+
 ## What each frame costs
 
 Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2. Medians of 200-frame windows after warm-up. Use these to compare changes, not as player frame times.
@@ -182,7 +190,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Maple's own icon set, and the owner's logo file in every place the leaf is shown in game.
-2. Smaller gaps from the tables above: the enchantment glint on 1.21.11, "Blur" and "Animations" on 1.8.9, "Animations" in the shared screens, and the gallery of theme previews.
+1. Smaller gaps from the tables above: the enchantment glint on 1.21.11, "Blur" and "Animations" on 1.8.9, "Animations" in the shared screens, and the gallery of theme previews.
 
-Decisions for the owner: the white leaf on the light toolbar has low contrast.

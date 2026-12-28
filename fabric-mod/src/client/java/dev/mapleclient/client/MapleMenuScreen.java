@@ -337,7 +337,7 @@ public final class MapleMenuScreen extends MapleScreen {
         y += 20;
         sidebarActions.add(new SidebarAction(SB_COSMETICS, "Cosmetics", Icons.COSMETICS, false, new ClickGuiLayout.Rect(x, y, w, 18)));
         y += 20;
-        sidebarActions.add(new SidebarAction(SB_PREFS, "Preferences", Icons.TOOLS, view == View.PREFERENCES, new ClickGuiLayout.Rect(x, y, w, 18)));
+        sidebarActions.add(new SidebarAction(SB_PREFS, "Preferences", Icons.SLIDERS, view == View.PREFERENCES, new ClickGuiLayout.Rect(x, y, w, 18)));
 
         int bellSize = 18;
         int footerY = sb.bottom() - 26;

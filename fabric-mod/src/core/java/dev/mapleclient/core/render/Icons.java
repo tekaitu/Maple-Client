@@ -1,9 +1,9 @@
 package dev.mapleclient.core.render;
 
 /**
- * Stable indices into the Maple vector glyph atlas: white logical 64px cells, {@value #COLUMNS} columns by {@value #ROWS} rows,
- * with bundled 1x, 2x and 4x raster variants. Tinted when drawn. Owned by Core so modules and categories can name an icon
- * without touching Minecraft.
+ * Numbers of Maple's own icons, in the order of {@code tools/icons/icons.svg}. They are white and tinted when drawn. Owned by Core so
+ * modules and categories can name an icon without touching Minecraft. Maple-UI names some of the first 64 by number, so new icons
+ * go at the end.
  */
 public final class Icons {
     public static final int SINGLEPLAYER = 0, MULTIPLAYER = 1, COSMETICS = 2, SCREENSHOTS = 3, STORE = 4, POWER = 5, GRID = 6, CHAT = 7,
@@ -13,7 +13,12 @@ public final class Icons {
         TOGGLE = 32, ORBIT = 33, ZOOM = 34, SUN = 35, FALL = 36, LAYERS = 37, SPARKLES = 38, BLUR = 39,
         FLAME = 40, CLOUD = 41, MOUSE = 42, TILT = 43, SHIELD = 44, FLASK = 45, CROSSHAIR = 46, GAUGE = 47,
         SIGNAL = 48, KEYCAP = 49, CURSOR = 50, PIN = 51, CLOCK = 52, LOCKCHAT = 53, MIC = 54, HEADSET = 55,
-        FILM = 56, EYE_OFF = 57, CHEVRON = 58, LINK = 59, KEY = 60, INFO = 61, BELL = 62, SEND = 63;
-    public static final int COLUMNS = 8, ROWS = 8, CELL = 64;
+        FILM = 56, EYE_OFF = 57, CHEVRON = 58, LINK = 59, KEY = 60, INFO = 61, BELL = 62, SEND = 63,
+        TNT = 64, GLINT = 65, HITBOX = 66, OUTLINE = 67, BLOCK = 68, CROWN = 69, HEART_BROKEN = 70, FOG = 71,
+        VIEW = 72, HOURGLASS = 73, BOLT = 74, RULER = 75, BOOT = 76, CHIP = 77, STOPWATCH = 78, COOLDOWN = 79,
+        BACKPACK = 80, COMPASS = 81, TAG = 82, TOOLTIP = 83, TITLE = 84, PLAYERS = 85, CHUNKS = 86, SWORDS = 87,
+        TROPHY = 88, PALETTE = 89, PERSPECTIVE = 90, MOON = 91, MOTION = 92, SKIN = 93, SPRINT = 94, LEAF = 95,
+        FOOD = 96, AXES = 97, HOME = 98, WEATHER = 99, PACK = 100, HIT = 101, CALENDAR = 102, SLIDERS = 103;
+    public static final int COLUMNS = 8, ROWS = 13, COUNT = 104;
     private Icons() { }
 }

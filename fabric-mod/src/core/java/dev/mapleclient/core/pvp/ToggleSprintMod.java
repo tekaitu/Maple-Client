@@ -20,7 +20,7 @@ public final class ToggleSprintMod implements MapleMod {
     public String name() { return "Toggle Sprint/Sneak"; }
     public String description() { return "Tap once to sprint or sneak instead of holding the key."; }
     public ModCategory category() { return ModCategory.MOVEMENT; }
-    @Override public int icon() { return Icons.TOGGLE; }
+    @Override public int icon() { return Icons.SPRINT; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     public boolean sprint(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "sprint"); }

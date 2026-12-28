@@ -20,7 +20,7 @@ public final class SaturationMod implements MapleMod {
     public String name() { return "Colour Saturation"; }
     public String description() { return "Makes the colours of the world stronger or weaker. The HUD and menus keep theirs."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.DROPLET; }
+    @Override public int icon() { return Icons.PALETTE; }
     @Override public List<Setting> settings() { return SETTINGS; }
 
     /** In percent; 100 needs no work at all. */

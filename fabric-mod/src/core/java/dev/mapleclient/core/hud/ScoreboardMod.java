@@ -41,7 +41,7 @@ public final class ScoreboardMod extends HudMod {
     @Override public String name() { return "Scoreboard"; }
     @Override public String description() { return "Move and resize the server's scoreboard, or hide its numbers."; }
     @Override public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.LIST; }
+    @Override public int icon() { return Icons.TROPHY; }
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return LOOK; }
     @Override public boolean defaultEnabled() { return false; }

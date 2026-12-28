@@ -85,7 +85,7 @@ public final class TntCountdownMod implements MapleMod {
     public String name() { return "TNT Countdown"; }
     public String description() { return "Shows how long lit TNT that you can see takes to explode."; }
     public ModCategory category() { return ModCategory.RENDER; }
-    @Override public int icon() { return Icons.CLOCK; }
+    @Override public int icon() { return Icons.TNT; }
     @Override public List<Setting> settings() { return settings; }
 
     /** Once per tick in a world. Only needed where the fuse is not known. */

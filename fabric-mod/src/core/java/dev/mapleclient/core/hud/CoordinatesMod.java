@@ -29,7 +29,7 @@ public final class CoordinatesMod extends HudMod {
     public String name() { return "Coordinates"; }
     public String description() { return "Shows your position and the direction you are facing."; }
     public ModCategory category() { return ModCategory.HUD; }
-    @Override public int icon() { return Icons.PIN; }
+    @Override public int icon() { return Icons.AXES; }
     @Override protected List<Setting> featureSettings() { return OWN; }
     @Override protected List<Setting> appearance() { return SIMPLE; }
     /** New players start with a clean HUD; these are switched on from the Click GUI or the widgets editor. */

@@ -1,0 +1,142 @@
+package dev.mapleclient.client.render;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import dev.mapleclient.core.render.IconSheet;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.render.ImageScaler;
+import dev.mapleclient.core.render.ShelfPacker;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
+import org.slf4j.LoggerFactory;
+
+import java.io.InputStream;
+
+/**
+ * Maple's icons and leaf on Minecraft 1.21.11. Minecraft samples GUI textures without smoothing, so an image drawn smaller than its
+ * file looks jagged. Each one is therefore rasterized once per on-screen size and drawn pixel for pixel from one shared texture.
+ *
+ * <p>Render thread only.
+ */
+public final class SharpImages {
+    /** The logo in its own colors. */
+    public static final Identifier LOGO = Identifier.fromNamespaceAndPath("maple_core", "textures/gui/maple-mark.png");
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("maple_core", "generated/images");
+    private static final int SIZE = 1024, MAX_PIXELS = 512;
+    /** Image numbers after the last icon. */
+    private static final int COLORED_LEAF = Icons.COUNT, WHITE_LEAF = Icons.COUNT + 1;
+
+    private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
+    private static final ShelfPacker PACKER = new ShelfPacker(SIZE);
+    private static DynamicTexture texture;
+    private static IconSheet icons;
+    private static int[] leaf;
+    private static int leafWidth;
+    private static boolean unreadable, clearing;
+
+    private record Region(int x, int y) { }
+
+    private SharpImages() { }
+
+    public static void icon(GuiGraphics g, int icon, float x, float y, float size, int argb) {
+        if (icon >= 0 && icon < Icons.COUNT) draw(g, icon, x, y, size, argb);
+    }
+
+    /** The logo in its own colors; {@code tint} is white unless it fades. */
+    public static void logo(GuiGraphics g, float x, float y, float size, int tint) { draw(g, COLORED_LEAF, x, y, size, tint); }
+
+    /** The shape of the logo in one color. */
+    public static void leaf(GuiGraphics g, float x, float y, float size, int argb) { draw(g, WHITE_LEAF, x, y, size, argb); }
+
+    private static void draw(GuiGraphics g, int image, float x, float y, float size, int argb) {
+        if (size <= 0) return;
+        var pose = g.pose();
+        int guiScale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+        float scale = guiScale * (float) Math.hypot(pose.m00(), pose.m01());
+        int pixels = Math.min(MAX_PIXELS, Math.max(1, Math.round(size * scale)));
+        Region region = region(image, pixels);
+        if (region == null) return;
+        pose.pushMatrix();
+        pose.translate(x, y);
+        // Start on a whole pixel and cover a whole number of them, so that every texel lands on exactly one pixel.
+        pose.m20 = Math.round(pose.m20 * guiScale) / (float) guiScale;
+        pose.m21 = Math.round(pose.m21 * guiScale) / (float) guiScale;
+        float unit = Math.round(size * scale) > MAX_PIXELS ? size / pixels : 1 / scale;
+        pose.scale(unit, unit);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, region.x, region.y, pixels, pixels, pixels, pixels, SIZE, SIZE, argb);
+        pose.popMatrix();
+    }
+
+    private static Region region(int image, int pixels) {
+        long key = (long) image << 32 | pixels;
+        Region known = REGIONS.get(key);
+        if (known != null || unreadable || clearing) return known;
+        if (!load()) return null;
+        if (!PACKER.place(pixels, pixels)) {
+            // What this frame already drew still needs the texture, so it is emptied before the next one.
+            clearing = true;
+            Minecraft client = Minecraft.getInstance();
+            client.schedule(client.wrapRunnable(SharpImages::forget));
+            return null;
+        }
+        Region region = new Region(PACKER.x(), PACKER.y());
+        upload(region, pixels, image < Icons.COUNT ? icons.image(image, pixels) : leaf(image == WHITE_LEAF, pixels));
+        REGIONS.put(key, region);
+        return region;
+    }
+
+    private static int[] leaf(boolean white, int pixels) {
+        int[] argb = ImageScaler.resize(leaf, leafWidth, leafWidth, pixels, pixels);
+        if (white) for (int i = 0; i < argb.length; i++) argb[i] |= 0xFFFFFF;
+        return argb;
+    }
+
+    private static void upload(Region region, int pixels, int[] argb) {
+        try (NativeImage image = new NativeImage(pixels, pixels, false)) {
+            for (int y = 0; y < pixels; y++) for (int x = 0; x < pixels; x++) image.setPixel(x, y, argb[y * pixels + x]);
+            RenderSystem.getDevice().createCommandEncoder()
+                .writeToTexture(texture.getTexture(), image, 0, 0, region.x, region.y, pixels, pixels, 0, 0);
+        }
+    }
+
+    private static boolean load() {
+        if (texture != null) return true;
+        try (NativeImage sheet = read(Identifier.fromNamespaceAndPath("maple_core", IconSheet.PATH)); NativeImage mark = read(LOGO)) {
+            if (mark.getWidth() != mark.getHeight()) throw new IllegalArgumentException("The Maple logo is not square");
+            icons = new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight());
+            leaf = mark.getPixels();
+            leafWidth = mark.getWidth();
+            texture = new DynamicTexture(() -> "Maple icons", SIZE, SIZE, true);
+            Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
+            return true;
+        } catch (Exception e) {
+            unreadable = true;
+            LoggerFactory.getLogger("Maple UI").warn("Could not read Maple's icons; they stay hidden until resources reload.", e);
+            return false;
+        }
+    }
+
+    private static NativeImage read(Identifier id) throws java.io.IOException {
+        try (InputStream in = Minecraft.getInstance().getResourceManager().open(id)) { return NativeImage.read(in); }
+    }
+
+    private static void forget() {
+        REGIONS.clear();
+        PACKER.clear();
+        clearing = false;
+    }
+
+    /** Releases the texture on resource reload or shutdown; the next draw starts again from the files. */
+    public static void release(Minecraft client) {
+        forget();
+        if (texture != null) client.getTextureManager().release(TEXTURE);
+        texture = null;
+        icons = null;
+        leaf = null;
+        unreadable = false;
+    }
+}
