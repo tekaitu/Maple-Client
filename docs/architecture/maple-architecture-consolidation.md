@@ -46,7 +46,13 @@ Allocation went up because glyph lookups box their keys; it is small, and worth 
 | CPU time, median (range over the last five windows) | 0.44–0.58 ms | 0.48–0.54 ms |
 | Java allocation per frame | about 120 KB | about 120 KB |
 
-The modern change is neutral within noise. The 120 KB per frame is the next thing to attack there.
+The modern change is neutral within noise. The largest costs on 1.21.11 are the Java screens, from the suite's own `[maple-perf]` lines (1280×720, GUI scale 2):
+
+| Screen | Draw operations per frame | CPU time, average |
+| --- | --- | --- |
+| Mods menu | 1016 | 3.2 ms |
+| FPS settings | 797 | 2.0 ms |
+| Profiles | 458 | 1.0 ms |
 
 Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Java 8 and 21): 6–7 µs per frame. On an idle Dashboard every frame's bytes were identical. The engine is not the bottleneck; expanding shapes and text into Minecraft draws is.
 
@@ -91,7 +97,7 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 | 2. Shared header and navigation, on 1.8.9 too | 1.8.9 has an empty strip where the header belongs | Low |
 | 3. Style roles and state tables | Must exist before more screens move | Low |
 | 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 | The most used screens | Medium |
-| 5. Skip redrawing unchanged frames on 1.21.11 and cut the 120 KB per frame | Largest measured cost | Medium |
+| 5. Batch and cache drawing on 1.21.11 (1016 operations in the Mods menu, 120 KB per Dashboard frame) | Largest measured cost | Medium |
 | 6. HUD editor on 1.8.9 (host widgets), then Social and Wardrobe | Largest screens | High |
 | 7. Remove each Java copy once its shared screen has shipped | Ends double maintenance | Low after step 1 |
 
@@ -102,7 +108,8 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 | Maple-UI `fmt`, clippy with warnings denied, workspace tests | Passed (95 tests) |
 | 1.21.11 `check` (Core on Java 8, unit tests, artifact isolation) | Passed |
 | 1.21.11 GameTest: Dashboard native, Dashboard Java fallback, HUD editor native | Passed; a sample of the captures inspected by eye |
-| 1.21.11 in-world GameTests | WORLD_RESULT |
+| 1.21.11 full GameTest suite, native | **Fails** at "Rust button receives keyboard focus" near the end. The same check passes when its section runs alone, and the unchanged build fails at the same place. Cause not found |
+| 1.21.11 in-world GameTests | **Not verified.** The test world times out while loading on the software-rendered test machine. The unchanged build stalls at the same point; its shutdown helper deadlocked there, which is fixed |
 | 1.8.9 `build verifyLegacyArtifact` | Passed |
 | 1.8.9 in the real client: GUI scales 1–4 at 1920×1080, Auto at 854×480, Tab, Enter, hover, click, disabled card, Escape, 16 reopenings | Driven by script, captures inspected by eye |
 | 1.8.9 dark theme and Minecraft font option | Captures inspected by eye |

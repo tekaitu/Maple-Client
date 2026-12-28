@@ -1634,7 +1634,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                     for (var s : servers) {
                         if (!s.isStopped()) {
                             System.out.println("[maple-world] Integrated server still running after " + step + " ticks; requesting clean halt(false)");
-                            s.halt(false);
+                            // halt() waits for the server thread, which itself waits for this test phase to end, so calling it
+                            // here would deadlock. On the server thread it runs without waiting.
+                            var server = s;
+                            server.execute(() -> server.halt(false));
                         }
                     }
                 }
