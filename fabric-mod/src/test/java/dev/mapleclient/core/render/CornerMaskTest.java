@@ -24,6 +24,21 @@ class CornerMaskTest {
         }
     }
 
+    /** Pixels that are clearly inside or outside skip the counting; the result has to be the same. */
+    @Test void everyPixelIsWhatCountingSamplesGives() {
+        for (int r = 1; r <= 24; r++) for (int t = 0; t <= r; t += t < 3 ? 1 : 4) {
+            int[] corner = CornerMask.topLeft(r, t);
+            for (int j = 0; j < r; j++) for (int i = 0; i < r; i++) {
+                int hit = 0;
+                for (int sy = 0; sy < 6; sy++) for (int sx = 0; sx < 6; sx++) {
+                    double d = Math.hypot(i + (sx + 0.5) / 6 - r, j + (sy + 0.5) / 6 - r);
+                    if (d <= r && (t == 0 || d >= r - t)) hit++;
+                }
+                assertEquals(Math.round(255f * hit / 36), corner[j * r + i], "radius " + r + ", thickness " + t + " at " + i + "," + j);
+            }
+        }
+    }
+
     @Test void discCoverageIsAboutPiRSquared() {
         int r = 10;
         double sum = 0;

@@ -138,6 +138,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyServerList(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_COST_CAPTURE"))) {
+            context.waitTicks(24);
+            measureScreens(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_TITLE_MENUS_CAPTURE"))) {
             context.waitTicks(24);
             verifyTitleMenus(context);
@@ -151,6 +156,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
         if ("1".equals(System.getenv("MAPLE_MODS_CAPTURE"))) {
             context.waitTicks(24);
+            verifyShapes(context);
             verifyModsScreen(context);
             context.setScreen(MapleTitleScreen::new);
             context.waitTicks(3);
@@ -2969,6 +2975,119 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     private static boolean titleMenuOpen(Screen title, String field) {
         return socialValue(title, field) instanceof dev.mapleclient.client.ui.MapleNotificationTray tray ? tray.isOpen()
             : ((dev.mapleclient.client.ui.MapleProfileMenu) socialValue(title, field)).isOpen();
+    }
+
+    /** Shapes reach Minecraft as one element each, and the blur behind panels is a real blur the right way up. */
+    private static void verifyShapes(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var state = new net.minecraft.client.gui.render.state.GuiRenderState();
+            var g = new net.minecraft.client.gui.GuiGraphics(mc, state, 0, 0);
+            dev.mapleclient.client.ui.Gfx.fillRound(g, 10, 10, 60, 30, 6, 0xFF112233);
+            dev.mapleclient.client.ui.Gfx.strokeRound(g, 10, 10, 60, 30, 6, 1, 0xFF445566);
+            dev.mapleclient.client.ui.Gfx.shadow(g, 10, 10, 60, 30, 6, 8, 0x80000000);
+            dev.mapleclient.client.ui.Gfx.horizontalGradient(g, 10, 50, 200, 4, 0xFF000000, 0xFFFFFFFF);
+            g.enableScissor(0, 0, 400, 320);
+            g.enableScissor(300, 300, 310, 310);
+            dev.mapleclient.client.ui.Gfx.fillRound(g, 10, 10, 60, 30, 6, 0xFF112233);
+            g.disableScissor();
+            dev.mapleclient.client.ui.Gfx.fillRound(g, 390, 10, 60, 30, 6, 0xFF112233);
+            g.disableScissor();
+            dev.mapleclient.client.ui.Gfx.fillRound(g, 390, 60, 60, 30, 6, 0xFF112233);
+            var areas = new java.util.ArrayList<net.minecraft.client.gui.navigation.ScreenRectangle>();
+            state.forEachElement(e -> areas.add(e.bounds()), net.minecraft.client.gui.render.state.GuiRenderState.TraverseRange.ALL);
+            check("each shape is one element, and none outside its clip: " + areas, areas.size() == 6);
+            var panel = new net.minecraft.client.gui.navigation.ScreenRectangle(10, 10, 60, 30);
+            check("the outer clip counts again once the inner one is closed: " + areas, areas.contains(new net.minecraft.client.gui.navigation.ScreenRectangle(390, 10, 10, 30))
+                && areas.contains(new net.minecraft.client.gui.navigation.ScreenRectangle(390, 60, 60, 30)));
+            check("a shape covers its own area: " + areas, java.util.Collections.frequency(areas, panel) == 2);
+        });
+        var pictures = new java.util.concurrent.atomic.AtomicInteger();
+        context.runOnClient(mc -> {
+            int w = 400, h = 300;
+            var picture = new com.mojang.blaze3d.platform.NativeImage(w, h, false);
+            // White in the left half of the lower part. Textures start at the bottom.
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) picture.setPixel(x, y, x < 200 && y < 100 ? 0xFFFFFFFF : 0xFF000000);
+            var screen = new com.mojang.blaze3d.pipeline.TextureTarget("Maple blur test", w, h, false);
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(screen.getColorTexture(), picture);
+            picture.close();
+            try {
+                var type = Class.forName("dev.mapleclient.client.nativeui.MapleUiBlurRenderer");
+                var constructor = type.getDeclaredConstructor();
+                constructor.setAccessible(true);
+                var blur = (AutoCloseable) constructor.newInstance();
+                var capture = type.getDeclaredMethod("capture", net.minecraft.client.Minecraft.class, com.mojang.blaze3d.pipeline.RenderTarget.class, int.class);
+                capture.setAccessible(true);
+                for (int radius : new int[] {3, 16}) {
+                    Object backdrop = capture.invoke(blur, mc, screen, radius);
+                    var field = backdrop.getClass().getDeclaredField("result");
+                    field.setAccessible(true);
+                    var result = (com.mojang.blaze3d.pipeline.RenderTarget) field.get(backdrop);
+                    int half = w / result.width;
+                    check("a wide blur is made at half size", half == (radius == 3 ? 1 : 2));
+                    net.minecraft.client.Screenshot.takeScreenshot(result, image -> {
+                        // Screenshots start at the top, so the white part is at the bottom left.
+                        int[][] points = {{50, 280, 255}, {350, 280, 0}, {50, 20, 0}, {200, 280, 128}, {200 - radius / 2, 280, radius == 3 ? 170 : 191}, {50, 200, 128}};
+                        for (int[] point : points) {
+                            int red = image.getPixel(point[0] / half, point[1] / half) >> 16 & 0xFF;
+                            check("blur " + radius + " at " + point[0] + "," + point[1] + " is " + red + " instead of " + point[2], Math.abs(red - point[2]) <= (radius == 3 ? 40 : 10));
+                        }
+                        image.close();
+                        pictures.incrementAndGet();
+                    });
+                }
+                blur.close();
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } catch (Exception e) { throw new RuntimeException(e); }
+            screen.destroyBuffers();
+        });
+        context.waitTicks(5);
+        check("both blurred pictures were read back", pictures.get() == 2);
+    }
+
+    /**
+     * Prints what one frame of each screen costs on the render thread: time, memory and GUI elements. It only covers building the frame,
+     * which is Maple's part; Minecraft draws the elements afterwards. Run it on an idle machine and compare runs, not machines.
+     */
+    private static void measureScreens(ClientGameTestContext context) {
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> { mc.options.guiScale().set(2); mc.resizeDisplay(); dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true"); });
+        fakeSocial(true);
+        Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
+        screens.put("vanilla options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, net.minecraft.client.Minecraft.getInstance().options));
+        screens.put("title", MapleTitleScreen::new);
+        screens.put("dashboard", () -> new MapleDashboardScreen(null));
+        screens.put("servers", () -> new MapleJoinMultiplayerScreen(null));
+        screens.put("wardrobe", () -> new WardrobeScreen(null));
+        screens.put("friends", () -> new SocialScreen(null));
+        screens.put("mods", () -> dev.mapleclient.client.MapleMenus.mods(null));
+        screens.put("appearance", () -> dev.mapleclient.client.MapleMenus.appearance(null));
+        screens.put("hud editor", () -> new HudEditorScreen(null, "fps"));
+        for (int round = 0; round < 2; round++) for (var entry : screens.entrySet()) {
+            boolean print = round == 1;
+            context.setScreen(entry.getValue()::get);
+            context.waitTicks(10);
+            context.runOnClient(mc -> {
+                int frames = 1500;
+                long[] times = new long[frames];
+                var state = new net.minecraft.client.gui.render.state.GuiRenderState();
+                var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+                long bytes = threads.getCurrentThreadAllocatedBytes();
+                for (int i = 0; i < frames; i++) {
+                    state.reset();
+                    long start = System.nanoTime();
+                    mc.screen.renderWithTooltipAndSubtitles(new net.minecraft.client.gui.GuiGraphics(mc, state, 2, 2), 2, 2, 0f);
+                    times[i] = System.nanoTime() - start;
+                }
+                bytes = threads.getCurrentThreadAllocatedBytes() - bytes;
+                int[] elements = new int[2];
+                state.forEachElement(e -> elements[0]++, net.minecraft.client.gui.render.state.GuiRenderState.TraverseRange.ALL);
+                state.forEachText(e -> elements[1]++);
+                java.util.Arrays.sort(times);
+                if (print) System.out.printf("[maple-cost] %-16s %.3f ms, p95 %.3f ms, %d KB, %d elements, %d texts%n", entry.getKey(), times[frames / 2] / 1e6, times[frames * 95 / 100] / 1e6, bytes / frames / 1024, elements[0], elements[1]);
+            });
+        }
+        fakeSocial(false);
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
     }
 
     private static void page(ClientGameTestContext context, java.util.function.Function<Screen, Screen> screen, String name) {

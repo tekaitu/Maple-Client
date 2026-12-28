@@ -4,7 +4,6 @@ import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.core.perf.PerfCounters;
 import dev.mapleclient.core.render.Canvas;
-import dev.mapleclient.core.render.PixelBounds;
 import dev.mapleclient.core.text.TextStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,7 +19,11 @@ import net.minecraft.resources.Identifier;
  */
 public final class McCanvas implements Canvas {
     private static final McCanvas INSTANCE = new McCanvas();
+    private final Quads quads = new Quads();
     private GuiGraphics g;
+    private boolean inPixels;
+    /** The texture of the shape being drawn; null while it has no corners. */
+    private CornerTextures.Page page;
 
     private McCanvas() { }
 
@@ -31,40 +34,52 @@ public final class McCanvas implements Canvas {
 
     @Override public int scale() { return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()); }
 
+    /** Everything drawn until {@link #endPixels()} becomes one GUI element, which keeps large pages fast. */
     @Override public void beginPixels() {
         int s = scale();
         g.pose().pushMatrix();
         g.pose().scale(1f / s, 1f / s);
+        inPixels = true;
+        page = null;
     }
 
-    @Override public void endPixels() { g.pose().popMatrix(); }
+    @Override public void endPixels() {
+        flush();
+        inPixels = false;
+        g.pose().popMatrix();
+    }
 
-    /**
-     * Minecraft orders GUI elements by their bounds in whole GUI units and rounds the size, not the far edge. A rectangle between
-     * two units can therefore end past its bounds, and a thin outline drawn there later lands underneath it. Such a rectangle is
-     * cut at its last whole unit, which gives both parts exact bounds.
-     */
+    private void flush() {
+        if (!quads.isEmpty()) quads.submit(g, (page == null ? CornerTextures.white() : page).setup());
+        page = null;
+    }
+
     @Override public void fill(int x0, int y0, int x1, int y1, int argb) {
-        int s = scale();
-        int cutX = PixelBounds.cut(x0, x1, s), cutY = PixelBounds.cut(y0, y1, s);
-        quad(x0, y0, cutX, cutY, argb);
-        if (cutX < x1) quad(cutX, y0, x1, cutY, argb);
-        if (cutY < y1) quad(x0, cutY, cutX, y1, argb);
-        if (cutX < x1 && cutY < y1) quad(cutX, cutY, x1, y1, argb);
-    }
-
-    private void quad(int x0, int y0, int x1, int y1, int argb) {
         PerfCounters.fills++;
-        g.fill(x0, y0, x1, y1, argb);
+        if (inPixels) quads.add(x0, y0, x1, y1, CornerTextures.WHITE, CornerTextures.WHITE, CornerTextures.WHITE, CornerTextures.WHITE, argb, argb);
+        else g.fill(x0, y0, x1, y1, argb);
     }
 
     @Override public void cornerMask(int r, int t, int qx, int qy, int x, int y, int argb) {
+        if (!inPixels) throw new IllegalStateException("Corners are drawn in screen pixels");
         PerfCounters.masks++;
-        r = Math.max(1, Math.min(64, r));
-        t = Math.max(0, Math.min(r, t));
-        Identifier tex = CornerTextures.get(r, t);
-        int size = r * 2;
-        g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, (float) (qx * r), (float) (qy * r), r, r, r, r, size, size, argb);
+        CornerTextures.Mask mask = CornerTextures.get(r, t);
+        if (page != mask.page()) {
+            if (page != null) flush();
+            page = mask.page();
+        }
+        // The texture holds the top left corner; the others are the same picture mirrored.
+        quads.add(x, y, x + r, y + r, qx == 0 ? mask.u0() : mask.u1(), qy == 0 ? mask.v0() : mask.v1(),
+            qx == 0 ? mask.u1() : mask.u0(), qy == 0 ? mask.v1() : mask.v0(), argb, argb);
+    }
+
+    /** Fills a rectangle, given in GUI units, from one colour at the left to another at the right. */
+    public void horizontalGradient(int x0, int y0, int x1, int y1, int left, int right) {
+        int s = scale();
+        beginPixels();
+        PerfCounters.fills++;
+        quads.add(x0 * s, y0 * s, x1 * s, y1 * s, CornerTextures.WHITE, CornerTextures.WHITE, CornerTextures.WHITE, CornerTextures.WHITE, left, right);
+        endPixels();
     }
 
     @Override public void icon(int index, int x, int y, int size, int argb) {

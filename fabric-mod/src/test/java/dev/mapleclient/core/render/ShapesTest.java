@@ -107,6 +107,7 @@ class ShapesTest {
         RecordingCanvas c = new RecordingCanvas(2);
         Shapes.shadow(c, 10, 10, 40, 40, 4, 6, 0xFF000000);
         assertEquals(5 * 7, c.ops());
+        assertEquals(1, c.begins, "the layers are one shape for the renderer");
     }
 
     @Test void hairlineIsOneFillOnePixelHigh() {

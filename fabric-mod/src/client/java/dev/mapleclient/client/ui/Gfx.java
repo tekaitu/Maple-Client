@@ -38,16 +38,11 @@ public final class Gfx {
         Shapes.shadow(McCanvas.of(g), x, y, w, h, radius, spread, color);
     }
 
-    /** Horizontal ARGB gradient, split into bounded strips so the whole UI stack can share one primitive. */
+    /** Horizontal ARGB gradient. */
     public static void horizontalGradient(GuiGraphics g, float x, float y, float w, float h, int start, int end) {
         if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(w) || !Float.isFinite(h) || w <= 0 || h <= 0) return;
-        int strips = Math.max(1, Math.min(32, (int) Math.ceil(w / 6.0f)));
-        int y0 = Math.round(y), y1 = Math.max(y0 + 1, Math.round(y + h));
-        for (int i = 0; i < strips; i++) {
-            int x0 = Math.round(x + w * i / strips);
-            int x1 = Math.max(x0 + 1, Math.round(x + w * (i + 1) / strips));
-            g.fill(x0, y0, x1, y1, Colors.mix(start, end, (i + 0.5f) / strips));
-        }
+        int x0 = Math.round(x), y0 = Math.round(y);
+        McCanvas.of(g).horizontalGradient(x0, y0, Math.max(x0 + 1, Math.round(x + w)), Math.max(y0 + 1, Math.round(y + h)), start, end);
     }
 
     /** One real-pixel horizontal highlight line (used for the glass top edge). */
