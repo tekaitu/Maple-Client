@@ -28,9 +28,6 @@ public final class MapleUi {
     private static final FontDescription UI_SMALL_DESC = new FontDescription.Resource(UI_SMALL);
     private static final FontDescription UI_SMALL_REGULAR_DESC = new FontDescription.Resource(UI_SMALL_REGULAR);
     private static final FontDescription UI_DISPLAY_DESC = new FontDescription.Resource(UI_DISPLAY);
-    public static final int ICON_DASHBOARD = 0, ICON_LIBRARY = 1, ICON_MODS = 2, ICON_THEMES = 3, ICON_SEARCH = 4, ICON_FAVORITE = 5,
-        ICON_HUD = 6, ICON_PVP = 7, ICON_VISUALS = 8, ICON_PERFORMANCE = 9, ICON_UTILITY = 10, ICON_SETTINGS = 11,
-        ICON_SINGLEPLAYER = 12, ICON_MULTIPLAYER = 13, ICON_BACK = 14, ICON_CLOSE = 15;
     /** Nominal line box of the UI fonts in GUI units. */
     public static final int LINE = dev.mapleclient.core.text.TextFit.LINE;
     /** The Inter glyphs sit about one GUI pixel high in the 9px line box; body and small text are nudged down to centre optically. */
@@ -168,7 +165,6 @@ public final class MapleUi {
 
     // ---- icons and brand ------------------------------------------------------------------------------------------
 
-    public static void icon(GuiGraphics g, int x, int y, int size, int kind, int color) { MapleAssetTextures.drawIcon(g, x, y, Math.max(8, size), kind, color); }
     public static void emptyLibrary(GuiGraphics g, int x, int y, int width, int height) { MapleAssetTextures.drawEmptyLibrary(g, x, y, width, height); }
     public static void loadingFrame(GuiGraphics g, int x, int y, int size, long frame) { MapleAssetTextures.drawLoadingFrame(g, x, y, size, frame); }
 

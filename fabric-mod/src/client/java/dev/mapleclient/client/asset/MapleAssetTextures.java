@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.render.GlintColor;
 import dev.mapleclient.client.render.SharpImages;
 import dev.mapleclient.client.ui.Gfx;
-import dev.mapleclient.core.asset.AssetDensity;
 import dev.mapleclient.core.identity.MapleRank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,7 +28,6 @@ public final class MapleAssetTextures {
     private static final String NS = "maple_core";
     private static final int MAX_SERVER_ICONS = 64;
     private static final int MAX_SERVER_ICON_BYTES = 64 * 1024;
-    private static final int[] ICON_DENSITIES = {1, 2, 4};
     private static final Map<String, String> FALLBACKS = Map.ofEntries(
         Map.entry("maple-mark", "external/icons/maple-mark.png"),
         Map.entry("maple-icons", "external/icons/ui-symbols.png"),
@@ -47,9 +45,7 @@ public final class MapleAssetTextures {
     );
     private static final Map<String, Identifier> TEXTURES = new LinkedHashMap<>();
     private static final Map<String, Identifier> SERVER_ICONS = new LinkedHashMap<>(32, 0.75f, true);
-    private static final java.util.Set<String> UNAVAILABLE_ICON_VARIANTS = new java.util.HashSet<>();
     private static volatile AssetManager currentAssets;
-    private static String activeIconVariant;
     private static boolean lifecycleRegistered;
     private MapleAssetTextures() { }
 
@@ -115,63 +111,11 @@ public final class MapleAssetTextures {
         return fallbackId(assetId);
     }
 
-    /** Selects the smallest bundled/downloaded icon atlas that covers the current framebuffer density. */
-    public static int iconDensity() {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.getWindow() == null) return 1;
-        var window = client.getWindow();
-        double ratio = AssetDensity.pixelRatio(window.getScreenWidth(), window.getScreenHeight(),
-            window.getGuiScaledWidth(), window.getGuiScaledHeight());
-        return AssetDensity.choose(ratio, ICON_DENSITIES);
-    }
-
+    /** The old icon sheets are still in the published pack for older versions, but nothing draws them any more. */
     private static boolean isDensityIcon(String assetId) {
         return "maple-icons".equals(assetId) || "maple-icons-2x".equals(assetId) || "maple-icons-4x".equals(assetId);
     }
 
-    private static String iconVariant(int density) {
-        return density >= 4 ? "maple-icons-4x" : density >= 2 ? "maple-icons-2x" : "maple-icons";
-    }
-
-    /** Loads only the selected optional atlas into GPU memory; changing GUI density releases the previous dynamic variant. */
-    private static Identifier iconTexture(int density) {
-        String key = iconVariant(density);
-        if (!key.equals(activeIconVariant)) {
-            Minecraft client = Minecraft.getInstance();
-            if (client != null && client.isSameThread() && activeIconVariant != null) {
-                Identifier previous = TEXTURES.remove(activeIconVariant);
-                if (previous != null) client.getTextureManager().release(previous);
-            }
-            activeIconVariant = key;
-        }
-        Identifier dynamic = TEXTURES.get(key);
-        if (dynamic != null) return dynamic;
-        if (UNAVAILABLE_ICON_VARIANTS.contains(key)) return fallbackId(key);
-
-        AssetManager assets = currentAssets;
-        Minecraft client = Minecraft.getInstance();
-        if (assets == null || client == null || !client.isSameThread()) return fallbackId(key);
-        var installed = assets.installed(key);
-        if (installed == null) {
-            if (assets.snapshot().finished()) UNAVAILABLE_ICON_VARIANTS.add(key);
-            return fallbackId(key);
-        }
-        try (InputStream input = Files.newInputStream(installed)) {
-            NativeImage image = NativeImage.read(input);
-            if (image.getWidth() > 4096 || image.getHeight() > 4096) {
-                image.close();
-                throw new IllegalArgumentException("Maple icon atlas exceeds 4096 x 4096 pixels");
-            }
-            Identifier id = Identifier.fromNamespaceAndPath(NS, "dynamic-assets/" + key);
-            client.getTextureManager().register(id, new DynamicTexture(() -> "Maple " + key, image));
-            TEXTURES.put(key, id);
-            return id;
-        } catch (Exception e) {
-            UNAVAILABLE_ICON_VARIANTS.add(key);
-            LoggerFactory.getLogger("Maple Assets").warn("Could not register Maple icon density variant {}; bundled fallback will be used.", key, e);
-            return fallbackId(key);
-        }
-    }
 
     /** Computes a bounded, safe cache key for a server favicon (unit-testable without OpenGL). */
     public static String serverIconKey(String address, byte[] iconBytes) {
@@ -233,8 +177,6 @@ public final class MapleAssetTextures {
         for (Identifier id : SERVER_ICONS.values()) client.getTextureManager().release(id);
         TEXTURES.clear();
         SERVER_ICONS.clear();
-        UNAVAILABLE_ICON_VARIANTS.clear();
-        activeIconVariant = null;
         SharpImages.release(client);
         GlintColor.release();
     }
@@ -248,15 +190,6 @@ public final class MapleAssetTextures {
 
     public static void drawDashboardAmbient(GuiGraphics g, int width, int height) {
         drawCover(g, texture("dashboard-ambient"), width, height, 1600, 900);
-    }
-
-    /** One density-selected cell of the Maple icon sheet (16 glyphs by four authored palette rows). */
-    public static void drawIcon(GuiGraphics g, int x, int y, int size, int kind, int color) {
-        int icon = Math.floorMod(kind, 16);
-        int density = iconDensity();
-        int cell = 64 * density;
-        Gfx.region(g, iconTexture(density), x, y, size, size, icon * cell, 0, cell, cell,
-            ICONS_WIDTH * density, 256 * density, color);
     }
 
     /** Draws one of Maple's icons. */
@@ -306,7 +239,6 @@ public final class MapleAssetTextures {
         SharpImages.leaf(g, x, y, size, (rank == null ? MapleRank.REGULAR : rank).argb());
     }
 
-    private static final int ICONS_WIDTH = 1024;
 
     /** Fills the whole area with the image, cropping the overflow evenly (like CSS background-size: cover). */
     private static void drawCover(GuiGraphics g, Identifier texture, int width, int height, int tw, int th) {

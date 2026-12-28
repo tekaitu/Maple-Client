@@ -16,6 +16,7 @@ import dev.mapleclient.client.ui.MapleNotificationTray;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTooltip;
+import dev.mapleclient.client.ui.MapleEditBox;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.ModPane;
 import dev.mapleclient.client.ui.ProfilesPage;
@@ -207,7 +208,7 @@ public final class MapleMenuScreen extends MapleScreen {
     }
 
     @Override protected void init() {
-        search = new EditBox(font, 0, 0, 100, 12, Component.literal("Search modules"));
+        search = new MapleEditBox(font, 0, 0, 100, 12, Component.literal("Search modules"));
         search.setBordered(false);
         search.setTextShadow(false);
         search.addFormatter((value, cursor) -> MapleUi.formatSearch(value));

@@ -283,7 +283,7 @@ public final class WardrobeScreen extends MapleScreen {
         if (lookup) OptifineCapes.request(mc.getUser().getName());
         int optiH = (category == 0) ? (compactLayout ? 11 : 14) : 0;
         if (category == 0) {
-            optiToggleRect = new MenuLayout.Rect(cx, footerY - optiH - (compactLayout ? 3 : 5), cw, optiH);
+            optiToggleRect = new MenuLayout.Rect(cx, footerY - optiH - (compactLayout ? 6 : 5), cw, optiH);
         } else {
             optiToggleRect = null;
         }
@@ -558,7 +558,7 @@ public final class WardrobeScreen extends MapleScreen {
 
     private void drawLeftPreviewColumn(GuiGraphics g, int mx, int my, MapleTheme t, int accentInk) {
         if (!wideLayout) MaplePage.surface(g, leftCard.x(), leftCard.y(), leftCard.w(), leftCard.h(), t);
-        else MapleUi.centeredSmall(g, font, "Player preview", leftCard.x() + leftCard.w() / 2, leftCard.y() + 8, t.muted);
+        else MapleUi.centeredSmall(g, font, "Player preview", leftCard.x() + leftCard.w() / 2, leftCard.y() + 8, t.onBackdrop);
 
         // Top 4 mode icon tabs
         int[] modeIcons = { Icons.COSMETICS, Icons.CUBE, Icons.SHIELD, Icons.SPARKLES };
@@ -609,7 +609,7 @@ public final class WardrobeScreen extends MapleScreen {
         if (!compactLayout) {
             int subMaxW = Math.max(60, (searchRect.x() > cx + 40 ? searchRect.x() - cx - 8
                 : centerCard.w() - 22 - (wideLayout ? 56 : 0)));
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Customize your look with cosmetics!", subMaxW), cx, cy + 12, t.muted, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, "Capes and cosmetics", subMaxW), cx, cy + 12, t.muted, false);
         }
 
         // Search Box Chrome
@@ -680,8 +680,9 @@ public final class WardrobeScreen extends MapleScreen {
                 ? "Sign in with Microsoft in Maple Launcher to sync your Maple cosmetics."
                 : "No owned " + CATEGORIES[category].toLowerCase(Locale.ROOT) + " in your Maple Locker yet.";
             int hintY = gridRect.y() + cardH + (compactLayout ? 16 : 12);
-            if (hintY + 20 <= gridRect.bottom()) {
-                for (String line : MapleUi.wrapSmall(font, msg, gridRect.w() - 12, 2)) {
+            int hintLines = Math.min(3, (gridRect.bottom() - hintY) / 11);
+            if (hintLines > 0) {
+                for (String line : MapleUi.wrapSmall(font, msg, gridRect.w() - 12, hintLines)) {
                     MapleUi.centeredSmall(g, font, line, gridRect.x() + gridRect.w() / 2, hintY, t.muted);
                     hintY += 11;
                 }
@@ -694,7 +695,7 @@ public final class WardrobeScreen extends MapleScreen {
             boolean hover = optiToggleRect.contains(mx, my);
             int boxSize = 10;
             int bx = optiToggleRect.x();
-            int by = optiToggleRect.y() + 2;
+            int by = optiToggleRect.y() + (compactLayout ? 0 : 2);
             MapleComponentKit.checkbox(g, bx, by, boxSize, lookup, true, hover, false, t);
             String note = switch (OptifineCapes.state()) {
                 case LOADING -> "Looking up OptiFine cape...";

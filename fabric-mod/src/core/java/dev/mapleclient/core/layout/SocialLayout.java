@@ -1,108 +1,67 @@
 package dev.mapleclient.core.layout;
 
 /**
- * Geometry for the Maple Social &amp; Conversations interface (pure Java 8).
- * Desktop split docks Friends &amp; Identity cleanly on the right edge and places the floating
- * Conversations + Active Thread window in the center-left stage.
+ * Geometry of the friends page (pure Java 8): friends on the left and the open chat on the right, or one of them where there is
+ * no room for both.
  */
 public final class SocialLayout {
+    public static final int SECTIONS = 6;
+
+    /** Friends and the open chat side by side. Otherwise one of them fills the page. */
     public final boolean split;
+    /** The sections are icons beside the search field, because words would not fit or would leave no room for the list. */
+    public final boolean iconTabs;
+    /** Rows of the section tabs: two beside a chat, so that every word fits. */
+    public final int tabRows;
     public final MenuLayout.Rect stage;
     public final MenuLayout.Rect friendsPanel;
     public final MenuLayout.Rect selfCard;
-    public final MenuLayout.Rect statusToggle;
     public final MenuLayout.Rect searchBar;
     public final MenuLayout.Rect sectionTabs;
     public final MenuLayout.Rect friendsList;
     public final MenuLayout.Rect chatWindow;
-    public final MenuLayout.Rect convsRail;
     public final MenuLayout.Rect chatHeader;
     public final MenuLayout.Rect recentStrip;
     public final MenuLayout.Rect chatFeed;
     public final MenuLayout.Rect chatComposer;
     public final MenuLayout.Rect sendBtn;
-    public final MenuLayout.Rect notificationsDrawer;
 
-    public SocialLayout(int width, int height, int headerReserve, boolean hasMessagesLoadOlder) {
-        int margin = (width < 360 || height < 210) ? 8 : 12;
-        int top = Math.max(margin, headerReserve + 6);
-        int stageW = Math.max(180, Math.min(width - margin * 2, 780));
-        int stageX = (width - stageW) / 2;
-        int stageH = Math.max(72, height - top - margin);
-        stage = new MenuLayout.Rect(stageX, top, stageW, stageH);
+    /** Lays the page out in the area below the top bar. */
+    public SocialLayout(int x, int y, int w, int h, boolean loadOlder) {
+        stage = new MenuLayout.Rect(x, y, w, h);
+        split = w >= 440 && h >= 150;
+        int friendsW = split ? Math.max(180, Math.min(224, Math.round(w * 0.32f))) : w;
+        friendsPanel = new MenuLayout.Rect(x, y, friendsW, h);
+        chatWindow = split ? new MenuLayout.Rect(x + friendsW + 8, y, w - friendsW - 8, h) : friendsPanel;
 
-        split = stageW >= 440 && stageH >= 150;
-        int gap = split ? 10 : 0;
-
-        if (split) {
-            int friendsW = Math.max(180, Math.min(224, Math.round(stageW * 0.32f)));
-            friendsPanel = new MenuLayout.Rect(stageX, top, friendsW, stageH);
-            chatWindow = new MenuLayout.Rect(stageX + friendsW + gap, top, stageW - friendsW - gap, stageH);
-        } else {
-            chatWindow = new MenuLayout.Rect(stageX, top, stageW, stageH);
-            friendsPanel = new MenuLayout.Rect(stageX, top, stageW, stageH);
-        }
-
-        // Friends and identity rail internals
-        int lp = 8;
-        int lx = friendsPanel.x() + lp;
-        int lw = friendsPanel.w() - lp * 2;
-        int ly = friendsPanel.y() + lp;
-
-        selfCard = new MenuLayout.Rect(lx, ly, lw, 30);
-        int statusW = Math.min(64, Math.max(46, lw / 4));
-        statusToggle = new MenuLayout.Rect(lx + lw - statusW - 4, ly + 6, statusW, 18);
-
-        int searchY = selfCard.bottom() + 6;
-        searchBar = new MenuLayout.Rect(lx, searchY, lw, 20);
-
-        int tabsY = searchBar.bottom() + 6;
-        sectionTabs = new MenuLayout.Rect(lx, tabsY, lw, 18);
-
+        int pad = 8, lx = x + pad, lw = friendsW - pad * 2;
+        iconTabs = !split && (lw < 380 || h < 190);
+        tabRows = split ? 2 : 1;
+        selfCard = new MenuLayout.Rect(lx, y + pad, lw, 30);
+        int searchY = selfCard.bottom() + 6, tabsW = SECTIONS * 22 - 2;
+        searchBar = new MenuLayout.Rect(lx, searchY, iconTabs ? lw - tabsW - 6 : lw, 20);
+        sectionTabs = iconTabs ? new MenuLayout.Rect(searchBar.right() + 6, searchY, tabsW, 20)
+            : new MenuLayout.Rect(lx, searchBar.bottom() + 6, lw, tabRows * 18 + (tabRows - 1) * 3);
         int listY = sectionTabs.bottom() + 6;
-        int listH = Math.max(24, friendsPanel.bottom() - lp - listY);
-        friendsList = new MenuLayout.Rect(lx, listY, lw, listH);
+        friendsList = new MenuLayout.Rect(lx, listY, lw, Math.max(24, y + h - pad - listY));
 
-        // Center/left floating Conversations window internals (thread rail on left when roomy)
-        int rp = 8;
-        int innerX = chatWindow.x() + rp;
-        int innerW = chatWindow.w() - rp * 2;
-        int ry = chatWindow.y() + rp;
-        int innerH = chatWindow.h() - rp * 2;
+        int cx = chatWindow.x() + pad, cw = chatWindow.w() - pad * 2;
+        chatHeader = new MenuLayout.Rect(cx, y + pad, cw, 28);
+        // Beside the chat, the list of friends already offers the other chats.
+        recentStrip = new MenuLayout.Rect(cx, chatHeader.bottom() + (split ? 2 : 4), cw, split || h < 150 ? 0 : 22);
+        int feedTop = Math.max(chatHeader.bottom() + 4, recentStrip.bottom() + (recentStrip.h() > 0 ? 4 : 0)) + (loadOlder ? 18 : 0);
+        int composerH = 22, sendW = 52, composerY = y + h - pad - composerH;
+        chatFeed = new MenuLayout.Rect(cx, feedTop, cw, Math.max(24, composerY - 6 - feedTop));
+        chatComposer = new MenuLayout.Rect(cx, composerY, cw - sendW - 6, composerH);
+        sendBtn = new MenuLayout.Rect(cx + cw - sendW, composerY, sendW, composerH);
+    }
 
-        boolean hasThreadRail = chatWindow.w() >= 340;
-        int railW = hasThreadRail ? Math.min(136, Math.max(108, Math.round(innerW * 0.32f))) : 0;
-        int railGap = hasThreadRail ? 8 : 0;
-        convsRail = new MenuLayout.Rect(innerX, ry, railW, innerH);
-
-        int rx = innerX + railW + railGap;
-        int rw = Math.max(80, innerW - railW - railGap);
-
-        chatHeader = new MenuLayout.Rect(rx, ry, rw, 28);
-        recentStrip = hasThreadRail
-            ? new MenuLayout.Rect(rx, chatHeader.bottom() + 2, rw, 0)
-            : new MenuLayout.Rect(rx, chatHeader.bottom() + 4, rw, 22);
-
-        int stripSpace = hasThreadRail ? 4 : recentStrip.h() + 4;
-        int feedTop = chatHeader.bottom() + stripSpace + (hasMessagesLoadOlder ? 18 : 0);
-        int compH = 22;
-        int sendW = 52;
-        int feedH = Math.max(24, chatWindow.bottom() - rp - compH - 6 - feedTop);
-        chatFeed = new MenuLayout.Rect(rx, feedTop, rw, feedH);
-
-        int compY = chatWindow.bottom() - rp - compH;
-        int inputW = Math.max(48, rw - sendW - 6);
-        chatComposer = new MenuLayout.Rect(rx, compY, inputW, compH);
-        sendBtn = new MenuLayout.Rect(rx + rw - sendW, compY, sendW, compH);
-
-        int drawerW = Math.min(260, Math.max(180, stageW - 16));
-        int drawerH = Math.min(200, Math.max(100, height - top - 12));
-        notificationsDrawer = new MenuLayout.Rect(
-            Math.max(6, Math.min(width - drawerW - 6, friendsPanel.right() - drawerW)),
-            Math.max(6, top + 4),
-            drawerW,
-            drawerH
-        );
+    /** The place of one section tab. */
+    public MenuLayout.Rect tab(int index) {
+        int columns = SECTIONS / tabRows, gap = iconTabs ? 2 : 3;
+        int w = (sectionTabs.w() - gap * (columns - 1)) / columns, h = iconTabs ? 20 : 18;
+        int column = index % columns, tx = sectionTabs.x() + column * (w + gap);
+        return new MenuLayout.Rect(tx, sectionTabs.y() + index / columns * (h + 3), column == columns - 1 ? sectionTabs.right() - tx : w, h);
     }
 
     /** Clamps any floating popover/context menu strictly inside the active viewport. */

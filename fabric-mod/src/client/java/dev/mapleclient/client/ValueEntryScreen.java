@@ -5,6 +5,7 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.MapleButton;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MapleTextField;
+import dev.mapleclient.client.ui.MapleEditBox;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
@@ -72,7 +73,7 @@ public final class ValueEntryScreen extends Screen {
         fieldW = hint != null ? pw - PAD * 2 : Math.min(92, Math.max(60, pw - PAD * 2 - (unit.isEmpty() ? 0 : 48)));
 
         int fy = py + 35;
-        box = new EditBox(font, px + PAD + 6, fy + 7, Math.max(36, fieldW - 12), 9, Component.literal(label));
+        box = new MapleEditBox(font, px + PAD + 6, fy + 7, Math.max(36, fieldW - 12), 9, Component.literal(label));
         box.setBordered(false);
         box.setTextShadow(false);
         box.setMaxLength(hint != null ? max : 6);

@@ -112,11 +112,6 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                         System.out.printf("[maple-dashboard] layout=%dx%d split=%s main=%d side=%d session=%s%n",
                             layout.width(), layout.height(), layout.split(), layout.mainWidth(), layout.sideWidth(), layout.session());
                     }
-                    var window = mc.getWindow();
-                    double ratio = dev.mapleclient.core.asset.AssetDensity.pixelRatio(
-                        window.getScreenWidth(), window.getScreenHeight(), window.getGuiScaledWidth(), window.getGuiScaledHeight());
-                    int density = MapleAssetTextures.iconDensity();
-                    check("Maple icon atlas covers the framebuffer density", density >= ratio || density == 4);
                 });
                 context.takeScreenshot("maple-dashboard-" + path + "-" + combo[0] + "x" + combo[1] + "-gui" + combo[2]);
             }
@@ -141,6 +136,12 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         if ("1".equals(System.getenv("MAPLE_SERVERS_CAPTURE"))) {
             context.waitTicks(24);
             verifyServerList(context);
+            return;
+        }
+        if ("1".equals(System.getenv("MAPLE_PAGES_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyFriendsPage(context);
+            capturePages(context);
             return;
         }
         if ("1".equals(System.getenv("MAPLE_MODS_CAPTURE"))) {
@@ -1213,6 +1214,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyLeaveGuard(context);
             verifyServerSwitcher(context);
             verifyServerList(context);
+            verifyFriendsPage(context);
             verifyChatSlide(context);
             verifyLessClutter(context);
             verifyBorderless(context);
@@ -2841,6 +2843,129 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes); });
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
+    }
+
+    /** Pictures of the friends page (signed out, then with made-up friends), the wardrobe and the welcome page. */
+    private static void capturePages(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var themes = dev.mapleclient.core.theme.Appearance.settings();
+        for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 4}}) for (String theme : new String[] {"Light", "Dark"}) {
+            String name = size[0] + "-gui" + size[2] + "-" + theme.toLowerCase(java.util.Locale.ROOT);
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.runOnClient(mc -> {
+                dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme);
+                mc.options.guiScale().set(size[2]);
+                mc.resizeDisplay();
+            });
+            page(context, dev.mapleclient.client.MapleWelcomeScreen::new, "welcome-" + name);
+            page(context, WardrobeScreen::new, "wardrobe-" + name);
+            fakeSocial(false);
+            page(context, SocialScreen::new, "social-out-" + name);
+            fakeSocial(true);
+            for (String tab : new String[] {"FRIENDS", "CHATS", "REQUESTS", "FIND", "BLOCKED", "PRIVACY"}) page(context, parent -> {
+                var screen = new SocialScreen(parent);
+                socialField(SocialScreen.class, screen, "activeSubTab", java.util.Arrays.stream(socialType("activeSubTab").getEnumConstants()).filter(v -> v.toString().equals(tab)).findFirst().orElseThrow());
+                return screen;
+            }, "social-" + tab.toLowerCase(java.util.Locale.ROOT) + "-" + name);
+            page(context, parent -> new SocialScreen(parent).withConversation("c1"), "social-open-" + name);
+        }
+        fakeSocial(false);
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes));
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    /** In a small window: a row that is scrolled out of sight takes no clicks, and every privacy choice can be reached. */
+    private static void verifyFriendsPage(ClientGameTestContext context) {
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        context.runOnClient(mc -> { mc.options.guiScale().set(4); mc.resizeDisplay(); });
+        fakeSocial(true);
+        context.setScreen(() -> new SocialScreen(null));
+        context.waitTicks(2);
+        var layout = (dev.mapleclient.core.layout.SocialLayout) context.computeOnClient(mc -> socialValue(mc.screen, "layout"));
+        check("the small friends page shows icons", layout.iconTabs);
+        clickGui(context, center(layout.tab(1)), 0);
+        check("a tab opens its section", context.computeOnClient(mc -> socialValue(mc.screen, "activeSubTab").toString()).equals("CHATS"));
+        context.runOnClient(mc -> { socialField(SocialScreen.class, mc.screen, "listScroll", 20f); socialField(SocialScreen.class, mc.screen, "listScrollTarget", 20f); });
+        context.waitTicks(2);
+        clickGui(context, center(layout.tab(5)), 0);
+        check("a hidden row does not take the click on a tab", context.computeOnClient(mc -> socialValue(mc.screen, "selectedConversationId")) == null);
+        check("the privacy section opens", context.computeOnClient(mc -> socialValue(mc.screen, "activeSubTab").toString()).equals("PRIVACY"));
+        context.runOnClient(mc -> socialField(SocialScreen.class, mc.screen, "listScrollTarget", 500f));
+        context.waitTicks(20);
+        context.runOnClient(mc -> check("the last privacy choice can be clicked", ((java.util.List<?>) socialValue(mc.screen, "hitActions")).stream()
+            .filter(hit -> (int) socialValue(hit, "h") == 18 && (int) socialValue(hit, "w") > 60 && (int) socialValue(hit, "y") > layout.friendsList.y()).count() >= 2));
+        fakeSocial(false);
+        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    private static int[] center(dev.mapleclient.core.layout.MenuLayout.Rect r) { return new int[] {r.x() + r.w() / 2, r.y() + r.h() / 2}; }
+
+    private static Object socialValue(Object target, String field) {
+        try {
+            var f = target.getClass().getDeclaredField(field);
+            f.setAccessible(true);
+            return f.get(target);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void page(ClientGameTestContext context, java.util.function.Function<Screen, Screen> screen, String name) {
+        context.setScreen(() -> screen.apply(null));
+        context.waitTicks(4);
+        context.takeScreenshot("page-" + name);
+    }
+
+    private static Class<?> socialType(String field) {
+        try { return SocialScreen.class.getDeclaredField(field).getType(); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void socialField(Class<?> owner, Object target, String field, Object value) {
+        try {
+            var f = owner.getDeclaredField(field);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void fakeSocial(boolean signedIn) {
+        var client = dev.mapleclient.client.bridge.MapleSocialClient.class;
+        var friends = new java.util.ArrayList<dev.mapleclient.client.bridge.MapleSocialClient.FriendItem>();
+        var chats = new java.util.ArrayList<dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem>();
+        String[] names = {"Alder", "Birch_Builder", "ALongNameOf16Char", "Cedar", "Willow", "Rowan", "Hazel", "Juniper"};
+        for (int i = 0; signedIn && i < names.length; i++) {
+            var card = card(names[i], i);
+            var presence = new dev.mapleclient.client.bridge.MapleSocialClient.Presence(card.minecraftUuid(), i == 0 ? "online" : i == 1 ? "away" : i == 2 ? "dnd" : "offline", i < 3 ? "mod" : null,
+                i == 0 ? "bright-network.example.com" : null, "2026-12-28T10:00:00Z", null, false);
+            friends.add(new dev.mapleclient.client.bridge.MapleSocialClient.FriendItem("f" + i, "2026-12-01T10:00:00Z", card, presence));
+            if (i < 4) chats.add(new dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem("c" + (i + 1), card.minecraftUuid(), card, presence, "m1", i == 0 ? "Want to join the server later today, around eight?" : "See you!",
+                "2026-12-28T1" + i + ":00:00Z", i == 1 ? 3 : 0, null, null, i != 3, i == 3 ? "This player only accepts messages from friends." : null, "2026-12-28T10:00:00Z"));
+        }
+        var requests = !signedIn ? dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestsList.EMPTY : new dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestsList(
+            java.util.List.of(new dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem("r1", "incoming", "pending", "a", "b", "2026-12-28T10:00:00Z", card("Maple_Fan", 20))),
+            java.util.List.of(new dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem("r2", "outgoing", "pending", "b", "c", "2026-12-28T10:00:00Z", card("Sycamore", 21))));
+        var messages = new java.util.ArrayList<dev.mapleclient.client.bridge.MapleSocialClient.DmMessageItem>();
+        String[] texts = {"Hi! Are you building tonight?", "Yes, I'm finishing the roof of the big hall. It takes longer than I thought because of all the stairs.", "Nice", "Want to join the server later today, around eight?"};
+        for (int i = 0; i < texts.length; i++) messages.add(new dev.mapleclient.client.bridge.MapleSocialClient.DmMessageItem("m" + i, "c1", i % 2 == 0 ? card("Alder", 0).minecraftUuid() : "me", "x", texts[i], null, "2026-12-28T10:0" + i + ":00Z"));
+        socialField(client, null, "signedIn", signedIn);
+        socialField(client, null, "selfUuidNormalized", signedIn ? "me" : "");
+        socialField(client, null, "friends", java.util.List.copyOf(friends));
+        socialField(client, null, "conversations", java.util.List.copyOf(chats));
+        socialField(client, null, "requests", requests);
+        socialField(client, null, "friendLimit", signedIn ? new dev.mapleclient.client.bridge.MapleSocialClient.FriendLimitMetadata(8, 50, 42, false, false) : dev.mapleclient.client.bridge.MapleSocialClient.FriendLimitMetadata.UNKNOWN);
+        socialField(client, null, "blocks", signedIn ? java.util.List.of(new dev.mapleclient.client.bridge.MapleSocialClient.BlockItem(card("Spammer", 30).minecraftUuid(), "spam", "2026-12-28T10:00:00Z", card("Spammer", 30))) : java.util.List.of());
+        try {
+            var f = client.getDeclaredField("MESSAGES_BY_CONVERSATION");
+            f.setAccessible(true);
+            @SuppressWarnings("unchecked") var pages = (Map<String, Object>) f.get(null);
+            pages.clear();
+            if (signedIn) pages.put("c1", new dev.mapleclient.client.bridge.MapleSocialClient.MessagesPage("c1", java.util.List.copyOf(messages), false, null, null));
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+
+    private static dev.mapleclient.client.bridge.MapleSocialClient.PlayerCard card(String name, int id) {
+        return new dev.mapleclient.client.bridge.MapleSocialClient.PlayerCard(new java.util.UUID(0x4000L, 0x8000000000000000L + id).toString(), name, id < 2, null, id == 0, null);
     }
 
     private static net.minecraft.client.gui.screens.multiplayer.ServerSelectionList serverList(net.minecraft.client.Minecraft mc) {

@@ -34,7 +34,7 @@ public final class ProfilesPage {
 
     public ProfilesPage(Minecraft mc) {
         this.profiles = new Profiles(mc.gameDirectory.toPath());
-        this.nameBox = new EditBox(mc.font, 0, 0, 100, 12, Component.literal("Profile name"));
+        this.nameBox = new MapleEditBox(mc.font, 0, 0, 100, 12, Component.literal("Profile name"));
         nameBox.setBordered(false);
         nameBox.setTextShadow(false);
         nameBox.setMaxLength(24);
