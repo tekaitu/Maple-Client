@@ -12,7 +12,7 @@ public final class StopwatchMod extends TextHudMod {
     private String text;
 
     public StopwatchMod() {
-        super("stopwatch", "Stopwatch", "A timer you run with keys: J starts and pauses it, K resets it, unless you change them in the game's Controls.", Icons.CLOCK, "Timer", "", "0:00.0", FormatTemplate.MAPLE, 88,
+        super("stopwatch", "Stopwatch", "A timer you run with keys: J starts and pauses it, K resets it, unless you change them in the game's Controls.", Icons.CLOCK, "Timer", "", "0:00.0", FormatTemplate.MAPLE, 248,
             Setting.toggle("tenths", "Tenths", "Show tenths of a second.", true).group("Text"),
             Setting.toggle("hideidle", "Hide when idle", "Show nothing until you start it.", false).group("Behaviour"));
     }

@@ -1,7 +1,7 @@
 package dev.mapleclient.client.ui;
 
 import dev.mapleclient.client.MapleJoinMultiplayerScreen;
-import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.WardrobeScreen;
@@ -105,7 +105,7 @@ public final class TopNavBar {
                 else mc.setScreen(mc.level != null ? new PauseScreen(true) : new MapleTitleScreen());
             }
             case MULTIPLAYER -> { if (mc.level == null) mc.setScreen(new MapleJoinMultiplayerScreen(back(host, menuTarget))); }
-            case MODS -> { if (!(host instanceof MapleMenuScreen)) mc.setScreen(new MapleMenuScreen(back(host, menuTarget))); }
+            case MODS -> { if (!MapleMenus.isMods(host)) mc.setScreen(MapleMenus.mods(back(host, menuTarget))); }
             case WARDROBE -> { if (!(host instanceof WardrobeScreen)) mc.setScreen(new WardrobeScreen(back(host, menuTarget))); }
             case SOCIAL -> { if (!(host instanceof SocialScreen)) mc.setScreen(new SocialScreen(back(host, menuTarget))); }
             case OPTIONS -> mc.setScreen(new OptionsScreen(host, mc.options));

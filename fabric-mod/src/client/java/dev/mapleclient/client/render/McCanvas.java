@@ -4,6 +4,7 @@ import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.core.perf.PerfCounters;
 import dev.mapleclient.core.render.Canvas;
+import dev.mapleclient.core.render.PixelBounds;
 import dev.mapleclient.core.text.TextStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -38,7 +39,21 @@ public final class McCanvas implements Canvas {
 
     @Override public void endPixels() { g.pose().popMatrix(); }
 
+    /**
+     * Minecraft orders GUI elements by their bounds in whole GUI units and rounds the size, not the far edge. A rectangle between
+     * two units can therefore end past its bounds, and a thin outline drawn there later lands underneath it. Such a rectangle is
+     * cut at its last whole unit, which gives both parts exact bounds.
+     */
     @Override public void fill(int x0, int y0, int x1, int y1, int argb) {
+        int s = scale();
+        int cutX = PixelBounds.cut(x0, x1, s), cutY = PixelBounds.cut(y0, y1, s);
+        quad(x0, y0, cutX, cutY, argb);
+        if (cutX < x1) quad(cutX, y0, x1, cutY, argb);
+        if (cutY < y1) quad(x0, cutY, cutX, y1, argb);
+        if (cutX < x1 && cutY < y1) quad(cutX, cutY, x1, y1, argb);
+    }
+
+    private void quad(int x0, int y0, int x1, int y1, int argb) {
         PerfCounters.fills++;
         g.fill(x0, y0, x1, y1, argb);
     }

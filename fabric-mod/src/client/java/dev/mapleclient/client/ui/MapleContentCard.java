@@ -1,6 +1,6 @@
 package dev.mapleclient.client.ui;
 
-import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.PlatformOpen;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.dashboard.DashboardConfig;
@@ -84,7 +84,7 @@ public final class MapleContentCard {
         int index = items.size() <= 1 ? 0 : (int) ((System.currentTimeMillis() / 9000L) % items.size());
         CardItem item = items.get(index);
         if (item.openModsFallback()) {
-            Minecraft.getInstance().setScreen(new MapleMenuScreen(host));
+            Minecraft.getInstance().setScreen(MapleMenus.mods(host));
             return true;
         }
         return !item.url().isEmpty() && PlatformOpen.link(host, item.url());

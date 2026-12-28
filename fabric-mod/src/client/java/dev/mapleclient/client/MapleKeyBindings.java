@@ -23,7 +23,7 @@ final class MapleKeyBindings {
             while (key.consumeClick()) {
                 // In gameplay and vanilla navigation screens Right Shift opens the mod menu. Inside Maple screens MapleScreen closes itself.
                 if (client.screen == null || client.screen instanceof TitleScreen || client.screen instanceof PauseScreen) {
-                    client.setScreen(new MapleMenuScreen(client.screen));
+                    client.setScreen(MapleMenus.mods(client.screen));
                 }
             }
         });

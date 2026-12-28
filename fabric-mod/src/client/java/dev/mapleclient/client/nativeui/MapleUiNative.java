@@ -9,6 +9,7 @@ import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.log.CoreLog;
+import dev.mapleclient.core.module.ModsScreenModel;
 import dev.mapleclient.core.ui.UiClock;
 import dev.mapleclient.core.config.DataDir;
 import dev.mapleclient.core.runtime.PackagedLibrary;
@@ -128,10 +129,20 @@ public final class MapleUiNative {
         long handle = nativeCreateHudEditor(width, height, scale, HudEditorModel.ids(), HudEditorModel.labels(),
             HudEditorModel.geometry(config, width, height), HudEditorModel.states(config), HudEditorModel.indexOf(selectedId), HudEditorModel.ALL_SCREENS,
             MapleDashboardDesign.palette(theme), HOST_TEXT_MEASURER);
-        if (handle <= 0) return null;
-        Session session = new Session(handle, width, height, scale);
+        return handle > 0 ? withLeaf(new Session(handle, width, height, scale)) : null;
+    }
+
+    /** Maple-UI asks for the leaf by this number. */
+    private static Session withLeaf(Session session) {
         session.registerTexture(1, MapleAssetTextures.mark(), 256, 256);
         return session;
+    }
+
+    /** The Mods screen. {@link ModsScreenModel} fills it. */
+    public static Session createModsScreen(int width, int height, float scale, MapleTheme theme) {
+        if (!available()) return null;
+        long handle = nativeCreateModsScreen(width, height, scale, MapleDashboardDesign.palette(theme), HOST_TEXT_MEASURER);
+        return handle > 0 ? withLeaf(new Session(handle, width, height, scale)) : null;
     }
 
     static Component mapleText(String value, float fontSize, int weight) {
@@ -193,6 +204,11 @@ public final class MapleUiNative {
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, int features, int[] palette,
         HostTextMeasurer textMeasurer);
+    private static native long nativeCreateModsScreen(int width, int height, float scale, int[] palette, HostTextMeasurer textMeasurer);
+    private static native void nativeModsSetMods(long handle, String[] strings, int[] numbers);
+    private static native void nativeModsSetPalette(long handle, int[] palette);
+    private static native void nativeModsOpen(long handle, int page);
+    private static native void nativeModsSetPageState(long handle, int page, String[] values);
     private static native void nativeHudEditorSyncWidget(long handle, int index, float x, float y,
         float width, float height, int state);
     private static native void nativeHudEditorSetSettings(long handle, String[] rows, int[] ranges);
@@ -221,7 +237,7 @@ public final class MapleUiNative {
     private static native int nativeActivationCount(long handle);
     private static native int nativePollAction(long handle);
 
-    public static final class Session implements AutoCloseable, HudEditorModel.Session {
+    public static final class Session implements AutoCloseable, HudEditorModel.Session, ModsScreenModel.Session {
         private long handle;
         private int width;
         private int height;
@@ -315,6 +331,12 @@ public final class MapleUiNative {
         @Override public void setHudSettings(String[] rows, int[] ranges) {
             if (handle != 0) nativeHudEditorSetSettings(handle, rows, ranges);
         }
+        @Override public String pollEvent() { return pollHudEvent(); }
+        @Override public void setMods(String[] strings, int[] numbers) { if (handle != 0) nativeModsSetMods(handle, strings, numbers); }
+        @Override public void setSettings(String[] strings, int[] numbers) { setHudSettings(strings, numbers); }
+        @Override public void setPalette(int[] palette) { if (handle != 0) nativeModsSetPalette(handle, palette); }
+        @Override public void openPage(int page) { if (handle != 0) nativeModsOpen(handle, page); }
+        @Override public void setPageState(int page, String[] values) { if (handle != 0) nativeModsSetPageState(handle, page, values); }
         public String narration() { return handle == 0 ? "" : nativeNarration(handle); }
         public String selectedText() { return handle == 0 ? null : nativeSelectedText(handle); }
         public boolean cutSelection() { return handle != 0 && nativeCutSelection(handle); }

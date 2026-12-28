@@ -86,6 +86,15 @@ public final class ModsScreenModel {
         mods = ModRegistry.userVisible();
     }
 
+    /** Chooses the first page: {@code appearance}, {@code profiles}, {@code keys} or the id of a mod. Anything else is the list. */
+    public ModsScreenModel startAt(String place) {
+        if (place.equals("appearance")) show(APPEARANCE);
+        else if (place.equals("profiles")) show(PROFILES);
+        else if (place.equals("keys")) show(KEYS);
+        else for (int i = 0; i < mods.size(); i++) if (mods.get(i).id().equals(place)) show(i);
+        return this;
+    }
+
     /** Starts talking to a session on the page that was open last, or stops when it is null. */
     public void attach(Session next) {
         session = next;

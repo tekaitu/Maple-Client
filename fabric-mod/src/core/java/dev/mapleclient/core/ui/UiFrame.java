@@ -26,6 +26,8 @@ public final class UiFrame {
     public static final int MAX_COMMANDS = 4096;
     /** Glyphs in the Maple icon atlas. */
     private static final int GLYPHS = 64;
+    /** Float noise below this does not push a clip to the next GUI unit. */
+    private static final float SNAP = 0.01f;
     private static final float BORDER_WIDTH = 0.5f;
 
     private byte[] encoded;
@@ -37,10 +39,11 @@ public final class UiFrame {
     private static final class PushClip implements Command {
         private final int x, y, width, height;
         PushClip(float x, float y, float width, float height) {
-            this.x = Math.round(x);
-            this.y = Math.round(y);
-            this.width = Math.max(0, Math.round(width));
-            this.height = Math.max(0, Math.round(height));
+            // Clips are whole GUI units: grow outward, or an outline on a fractional edge loses its last pixels.
+            this.x = (int) Math.floor(x + SNAP);
+            this.y = (int) Math.floor(y + SNAP);
+            this.width = width > 0 ? Math.max(0, (int) Math.ceil(x + width - SNAP) - this.x) : 0;
+            this.height = height > 0 ? Math.max(0, (int) Math.ceil(y + height - SNAP) - this.y) : 0;
         }
         @Override public void draw(UiFrameHost host) { host.canvas().pushClip(x, y, width, height); }
     }

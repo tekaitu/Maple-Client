@@ -1,7 +1,7 @@
 package dev.mapleclient.client.runtime;
 
 import dev.mapleclient.client.MapleHudSettings;
-import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.MapleWelcomeScreen;
 import dev.mapleclient.client.asset.AssetManager;
@@ -130,7 +130,7 @@ public final class MapleHooks {
             int y = Math.max(8, screen.height - 30);
             Component label = Component.literal("Maple  ·  Right Shift");
             addWidget.accept(MapleButton.of(x, y, buttonWidth, 22, label,
-                button -> mc.setScreen(new MapleMenuScreen(screen))));
+                button -> mc.setScreen(MapleMenus.mods(screen))));
             TopNavBar.attach(screen, TopNavBar.Tab.MENU, null, addWidget);
         } catch (Throwable t) {
             if (HookRegistry.recordFailure(HookId.SCREEN_INIT, t)) {

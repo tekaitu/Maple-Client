@@ -56,6 +56,8 @@ The modern change is neutral within noise. The largest costs on 1.21.11 are the 
 | FPS settings | 797 | 2.0 ms |
 | Profiles | 458 | 1.0 ms |
 
+The Mods menu, its settings and the profiles have since moved to the shared tree; the feature tracker has the new figures.
+
 Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Java 8 and 21): 6–7 µs per frame. On an idle Dashboard every frame's bytes were identical. The engine is not the bottleneck; expanding shapes and text into Minecraft draws is.
 
 ## Findings
@@ -115,8 +117,8 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 | 1. Ship Maple-UI libraries with the mod for each platform (built, awaiting release) | Unlocks everything after it; without it players never see this engine | Medium: signing, antivirus |
 | 2. Shared header and navigation, on 1.8.9 too | 1.8.9 has an empty strip where the header belongs | Low |
 | 3. Style roles and state tables | Must exist before more screens move | Low |
-| 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 | The most used screens | Medium |
-| 5. Batch and cache drawing on 1.21.11 (1016 operations in the Mods menu, 120 KB per Dashboard frame) | Largest measured cost | Medium |
+| 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 (done) | The most used screens | Medium |
+| 5. Batch and cache drawing on 1.21.11 (the Mods menu fell from 1021 operations to 455 with step 4; 120 KB per Dashboard frame) | Largest measured cost | Medium |
 | 6. HUD editor on 1.8.9 (done), then Social and Wardrobe | Largest screens | High |
 | 7. Remove each Java copy once its shared screen has shipped | Ends double maintenance | Low after step 1 |
 

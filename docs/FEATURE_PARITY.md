@@ -51,7 +51,6 @@ The Scoreboard widget shows only what the game was stopped from drawing, so the 
 
 Known HUD limits:
 
-- In 1.21.11, Maple's own Keybinds page lists only the on/off keys. The keys for zoom, free look and the stopwatch are in the game's Controls; the shared screen on 1.8.9 lists them all.
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
@@ -90,15 +89,17 @@ Gameplay mod notes:
 | Dashboard | Done (G) | Partial: Wardrobe and Friends say "Not available yet" (R) |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done (R) |
-| Mods list: search, categories, favourites, on/off | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
-| Mod settings with preview, colour picker, reset; appearance | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
-| Profiles, key binds | Done (from earlier work), Java only | Done on the shared Maple-UI tree (U, R) |
+| Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
+| Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
+| Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
 
-On 1.8.9 the Appearance page leaves out "Blur" and "Animations", because that version does not support them yet. Maple-UI also ignores "Animations" on 1.21.11.
+On 1.8.9 the Appearance page leaves out "Blur" and "Animations", because that version does not support them yet. Maple-UI also ignores "Animations" on 1.21.11, where only the Java screens follow it.
+
+On 1.21.11 the shared Appearance page picks a theme from a list; the old menu's gallery of theme previews has not been moved. Cosmetics, chat and notifications were pages of the old menu too, and are still reached from Home and the HUD editor.
 
 Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
@@ -120,9 +121,18 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 - A hidden HUD (F1 or F3) and a HUD with no widgets return before any drawing.
 - Changed settings are written to disk together, a quarter of a second after the first change, on a background thread. Dragging a widget used to write the file on every movement.
 
+Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, about 150 frames each. "Draws" counts Maple's drawing calls, which Minecraft batches further.
+
+| 1.21.11 Mods list | Average | 95th percentile | Draws |
+| --- | --- | --- | --- |
+| Old Java menu | 3.84 ms | 5.13 ms | 1021 |
+| Shared screen | 1.08 ms | 1.69 ms | 455 |
+
+- Minecraft 1.21.11 orders GUI elements by bounds in whole GUI units and can lose the last fraction of a unit, which hid the right edge of some outlines at GUI scale 3. Maple cuts such rectangles in two, so this list draws 455 instead of 434.
+
 ## Next
 
-1. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
-2. Add cooldowns to the HUD.
+1. Add cooldowns to the HUD.
+2. Add chat filters and stacked repeats.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

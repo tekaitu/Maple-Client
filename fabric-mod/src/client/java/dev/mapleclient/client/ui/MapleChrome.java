@@ -3,7 +3,7 @@ package dev.mapleclient.client.ui;
 import dev.mapleclient.client.HudEditorScreen;
 import dev.mapleclient.client.MapleDashboardScreen;
 import dev.mapleclient.client.MapleJoinMultiplayerScreen;
-import dev.mapleclient.client.MapleMenuScreen;
+import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.PlatformOpen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.WardrobeScreen;
@@ -231,9 +231,9 @@ public final class MapleChrome {
         Minecraft mc = Minecraft.getInstance();
         Screen back = rootParent;
         switch (s) {
-            case MODS -> mc.setScreen(new MapleMenuScreen(back));
-            case APPEARANCE -> mc.setScreen(new MapleMenuScreen(back).withAppearance());
-            case PROFILES -> mc.setScreen(new MapleMenuScreen(back, true));
+            case MODS -> mc.setScreen(MapleMenus.mods(back));
+            case APPEARANCE -> mc.setScreen(MapleMenus.appearance(back));
+            case PROFILES -> mc.setScreen(MapleMenus.profiles(back));
             case WARDROBE -> mc.setScreen(new WardrobeScreen(back));
             case SOCIAL -> mc.setScreen(new SocialScreen(back));
             case HOME -> mc.setScreen(new MapleDashboardScreen(back));

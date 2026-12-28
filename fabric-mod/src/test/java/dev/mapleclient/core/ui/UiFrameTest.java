@@ -86,6 +86,14 @@ class UiFrameTest {
         assertEquals(1, frame.size());
     }
 
+    @Test void clipsOnFractionalEdgesKeepEveryPixelInside() {
+        UiFrame frame = new UiFrame();
+        frame.update(frame(4, clip(10.5f, 4.25f, 167.5f, 20f), new byte[] {4}, clip(10.001f, 4f, 20f, 0f), new byte[] {4}));
+        RecordingHost host = new RecordingHost();
+        frame.draw(host);
+        assertEquals(Arrays.asList("clip 10,4 168x21", "unclip", "clip 10,4 20x0", "unclip"), host.calls);
+    }
+
     @Test void clipsAreClosedWhenTheHostFails() {
         UiFrame frame = new UiFrame();
         frame.update(frame(3, clip(), icon(8f), new byte[] {4}));
@@ -116,8 +124,10 @@ class UiFrameTest {
         return out.array();
     }
 
-    private static byte[] clip() {
-        return ByteBuffer.allocate(17).order(ByteOrder.LITTLE_ENDIAN).put((byte) 3).putFloat(1).putFloat(1).putFloat(8).putFloat(8).array();
+    private static byte[] clip() { return clip(1, 1, 8, 8); }
+
+    private static byte[] clip(float x, float y, float w, float h) {
+        return ByteBuffer.allocate(17).order(ByteOrder.LITTLE_ENDIAN).put((byte) 3).putFloat(x).putFloat(y).putFloat(w).putFloat(h).array();
     }
 
     private static byte[] icon(float size) {
