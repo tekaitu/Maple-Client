@@ -70,6 +70,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TntCountdownMod TNT = new dev.mapleclient.core.visual.TntCountdownMod(true);
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final dev.mapleclient.core.visual.SnapLookMod SNAPLOOK = new dev.mapleclient.core.visual.SnapLookMod();
+    public static final dev.mapleclient.core.player.LeaveGuardMod LEAVE = new dev.mapleclient.core.player.LeaveGuardMod();
+    public static final dev.mapleclient.core.pack.PackOrganizerMod PACKS = new dev.mapleclient.core.pack.PackOrganizerMod(false);
     public static final dev.mapleclient.core.visual.SoundsMod SOUNDS = new dev.mapleclient.core.visual.SoundsMod(false);
     public static final dev.mapleclient.core.visual.FlatItemsMod FLAT_ITEMS = new dev.mapleclient.core.visual.FlatItemsMod();
     public static final dev.mapleclient.core.visual.ShinyPotionsMod SHINY_POTIONS = new dev.mapleclient.core.visual.ShinyPotionsMod();
@@ -91,7 +93,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, PACKS, LEAVE, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -430,6 +432,30 @@ public final class PvpHooks {
     // ---- Particles ------------------------------------------------------------------------------------------------------------
 
     private static boolean addingHitParticles;
+
+    /** The leave button of the pause menu was clicked. Returns false, and asks on the button, if that was only the first click. */
+    public static boolean mayLeave(net.minecraft.client.gui.components.Button button, boolean ownWorld) {
+        if (LEAVE.clicked(cfg(), ownWorld, System.currentTimeMillis())) return true;
+        button.setMessage(net.minecraft.network.chat.Component.literal(dev.mapleclient.core.player.LeaveGuardMod.LABEL));
+        return false;
+    }
+
+    public static boolean sortsPacks() { return on(PACKS); }
+    public static void nextPackOrder() { PACKS.next(cfg()); }
+    public static net.minecraft.network.chat.Component packOrder() { return net.minecraft.network.chat.Component.literal(PACKS.button(cfg())); }
+
+    /** The packs that aren't chosen, in the player's order. Only those from the pack folder have a time. */
+    public static java.util.stream.Stream<net.minecraft.client.gui.screens.packs.PackSelectionModel.Entry> sortedPacks(
+            java.util.stream.Stream<net.minecraft.client.gui.screens.packs.PackSelectionModel.Entry> packs, java.nio.file.Path folder) {
+        if (!on(PACKS)) return packs;
+        return PACKS.sorted(cfg(), packs.toList(), new dev.mapleclient.core.pack.PackOrganizerMod.Packs<net.minecraft.client.gui.screens.packs.PackSelectionModel.Entry>() {
+            @Override public String name(net.minecraft.client.gui.screens.packs.PackSelectionModel.Entry pack) { return pack.getTitle().getString(); }
+            @Override public long time(net.minecraft.client.gui.screens.packs.PackSelectionModel.Entry pack) {
+                String id = pack.getId();
+                return id.startsWith("file/") ? folder.resolve(id.substring(5)).toFile().lastModified() : 0;
+            }
+        }).stream();
+    }
 
     /** How loud to play a sound the game wants to play this loud. */
     public static float soundVolume(net.minecraft.client.resources.sounds.SoundInstance sound, float volume) {

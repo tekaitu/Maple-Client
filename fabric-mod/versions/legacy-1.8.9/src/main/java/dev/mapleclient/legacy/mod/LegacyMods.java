@@ -7,6 +7,8 @@ import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.player.HeldKeysMod;
+import dev.mapleclient.core.player.LeaveGuardMod;
 import dev.mapleclient.core.player.NametagMod;
 import dev.mapleclient.core.player.NickHiderMod;
 import dev.mapleclient.core.pvp.CrosshairMod;
@@ -37,6 +39,7 @@ import dev.mapleclient.core.visual.ClassicPvpMod;
 import dev.mapleclient.core.visual.FlatItemsMod;
 import dev.mapleclient.core.visual.ItemPhysicsMod;
 import dev.mapleclient.core.visual.ShinyPotionsMod;
+import dev.mapleclient.core.pack.PackOrganizerMod;
 import dev.mapleclient.core.visual.SnapLookMod;
 import dev.mapleclient.core.visual.SoundsMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
@@ -48,6 +51,7 @@ import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.core.waypoint.WaypointsMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.hud.LegacyWorldView;
+import dev.mapleclient.legacy.mixin.ResourcePackEntryAccessor;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
@@ -60,6 +64,8 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.json.ModelTransformation;
+import net.minecraft.client.gui.screen.resourcepack.ResourcePackEntryWidget;
+import net.minecraft.client.gui.screen.resourcepack.ResourcePackWidget;
 import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.world.ClientWorld;
@@ -125,6 +131,9 @@ public final class LegacyMods {
     private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final SnapLookMod SNAPLOOK = new SnapLookMod();
+    public static final LeaveGuardMod LEAVE = new LeaveGuardMod();
+    private static final HeldKeysMod HELD_KEYS = new HeldKeysMod();
+    public static final PackOrganizerMod PACKS = new PackOrganizerMod(true);
     private static final SoundsMod SOUNDS = new SoundsMod(true);
     private static final FlatItemsMod FLAT_ITEMS = new FlatItemsMod();
     private static final ShinyPotionsMod SHINY_POTIONS = new ShinyPotionsMod();
@@ -137,7 +146,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, PACKS, LEAVE, HELD_KEYS, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -205,6 +214,21 @@ public final class LegacyMods {
         if (blended) GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
     }
+
+    /** The mouse belongs to the world again after a menu. The game let go of all keys when the menu opened. */
+    public static void menuClosed(MinecraftClient game) {
+        if (!on(HELD_KEYS)) return;
+        // Mouse buttons have numbers below 0. They stay out, as in newer versions: the click that closed the menu must not hit anything.
+        for (KeyBinding key : game.options.allKeys) if (key.getCode() > 0 && Keyboard.isKeyDown(key.getCode())) KeyBinding.setKeyPressed(key.getCode(), true);
+    }
+
+    /** The rows of the game's resource pack screen. */
+    public static final PackOrganizerMod.Packs<ResourcePackWidget> PACK_FILES = new PackOrganizerMod.Packs<ResourcePackWidget>() {
+        @Override public String name(ResourcePackWidget pack) { return pack instanceof ResourcePackEntryWidget ? ((ResourcePackEntryWidget) pack).getEntry().getName() : ""; }
+        @Override public long time(ResourcePackWidget pack) {
+            return pack instanceof ResourcePackEntryWidget ? ((ResourcePackEntryAccessor) ((ResourcePackEntryWidget) pack).getEntry()).maple$file().lastModified() : 0;
+        }
+    };
 
     /** How loud to play a sound the game wants to play this loud. The sound library of this version knows nothing above 1. */
     public static float soundVolume(SoundInstance sound, float volume) {
