@@ -113,7 +113,7 @@ public abstract class MapleScreen extends Screen {
         if (chrome == null || !chrome.isNotificationsOpen()) {
             MapleTooltip.renderTracked(g, font, width, height, t);
         }
-        float open = Anim.easeOut((Anim.now() - openedAt) / 180f);
+        float open = Motion.off() ? 1f : Anim.easeOut((Anim.now() - openedAt) / 180f);
         if (open < 1f) McCanvas.of(g).fill(0, 0, width, height, Gfx.withAlpha(0xFF000000, Math.round((1f - open) * 90)));
         dev.mapleclient.core.perf.PerfMeter.MENU.end();
         dev.mapleclient.core.perf.PerfOverlay.draw(dev.mapleclient.client.render.McCanvas.of(g), height);

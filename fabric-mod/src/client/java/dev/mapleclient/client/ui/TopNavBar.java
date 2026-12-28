@@ -140,8 +140,8 @@ public final class TopNavBar {
             Minecraft mc = Minecraft.getInstance();
             MapleTheme t = MapleTheme.current(MapleConfig.get(mc.gameDirectory.toPath()));
             float dt = clock.tick();
-            hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
-            selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
+            hover = Motion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
+            selectedBlend = Motion.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             MapleComponentKit.Ink navInk = MapleComponentKit.button(g, x, y + 1, w, h - 2, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.NAV,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected), hover, 0f, selectedBlend, t);

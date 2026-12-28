@@ -146,7 +146,7 @@ Gameplay mod notes:
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
 
-On 1.8.9 the Appearance page leaves out "Blur" and "Animations", because that version does not support them yet. Maple-UI also ignores "Animations" on 1.21.11, where only the Java screens follow it.
+"Animations" works in every Maple menu on both versions (U, R): with it off, switches, lists, hover colours and scrolling change at once. The setting existed before, but nothing read it. HUD widgets have their own options. On 1.8.9 the Appearance page leaves out "Blur", because the Menu Blur mod does that there, for Maple's menus and the game's.
 
 On 1.21.11 the shared Appearance page picks a theme from a list; the old menu's gallery of theme previews has not been moved. Cosmetics, chat and notifications were pages of the old menu too, and are still reached from Home and the HUD editor.
 
@@ -190,5 +190,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps from the tables above: "Blur" and "Animations" on 1.8.9, "Animations" in the shared screens, and the gallery of theme previews.
+1. Smaller gaps from the tables above: the gallery of theme previews.
 

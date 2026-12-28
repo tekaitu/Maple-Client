@@ -124,7 +124,7 @@ public final class SettingsPanel {
     private float toggleProgress(String key, boolean on) {
         float target = on ? 1f : 0f;
         Float cur = toggleAnim.get(key);
-        if (cur == null) { toggleAnim.put(key, target); return target; }
+        if (cur == null || Motion.off()) { toggleAnim.put(key, target); return target; }
         long now = System.nanoTime();
         float dt = lastAnimNanos == 0 ? 0f : Math.min(0.1f, (now - lastAnimNanos) / 1e9f);
         if (dt > 0f && cur != target) {
@@ -378,7 +378,7 @@ public final class SettingsPanel {
 
     private void drawDropdown(GuiGraphics g, Font font, int mx, int my, MapleTheme t) {
         int[] r = ddRect();
-        float p = Math.min(1f, (System.nanoTime() - ddOpenedAt) / (DD_MS * 1e6f));
+        float p = Motion.progress(ddOpenedAt, DD_MS);
         float e = 1f - (1f - p) * (1f - p) * (1f - p);            // ease out: opens quickly, settles softly
         int shownH = Math.max(1, Math.round(r[3] * (0.55f + 0.45f * e)));
         McCanvas.of(g).pushClip(r[0] - 2, r[1], r[2] + 4, shownH);

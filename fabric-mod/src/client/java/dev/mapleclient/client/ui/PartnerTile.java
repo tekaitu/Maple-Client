@@ -46,7 +46,7 @@ public final class PartnerTile extends Button {
     @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
         Minecraft mc = Minecraft.getInstance();
         MapleTheme t = Look.CURRENT;
-        hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 16f);
+        hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 16f);
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(6f, h * 0.24f);
         int baseFill = t.light ? Gfx.withAlpha(t.panel, 0xE6) : Gfx.withAlpha(t.panel | 0xFF000000, t.glass ? 0x8A : 0xB8);

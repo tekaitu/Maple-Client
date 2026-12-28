@@ -20,6 +20,7 @@ import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.ModPane;
 import dev.mapleclient.client.ui.ProfilesPage;
 import dev.mapleclient.client.ui.SettingsPanel;
+import dev.mapleclient.client.ui.Motion;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -499,7 +500,7 @@ public final class MapleMenuScreen extends MapleScreen {
         rebuild();
         syncWidgets();
         scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget));
-        scroll = listGlide.step(scroll, scrollTarget, 16f, dt);
+        scroll = listGlide.step(scroll, scrollTarget, Motion.rate(16f), dt);
 
         if (chrome != null) chrome.drawHeader(g, t);
 

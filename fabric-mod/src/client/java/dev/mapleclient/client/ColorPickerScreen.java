@@ -118,7 +118,7 @@ public final class ColorPickerScreen extends Screen {
 
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         parent.render(g, -1, -1, delta);
-        float p = Math.min(1f, (System.nanoTime() - openedAt) / (POP_MS * 1e6f));
+        float p = dev.mapleclient.client.ui.Motion.progress(openedAt, POP_MS);
         float back = 1f + 2.70158f * (float) Math.pow(p - 1f, 3) + 1.70158f * (float) Math.pow(p - 1f, 2);
         float scale = 0.86f + 0.14f * back;
         g.fill(0, 0, width, height, (int) (0x88 * Math.min(1f, p * 1.6f)) << 24);

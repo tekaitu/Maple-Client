@@ -1223,6 +1223,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         clickGui(context, new int[] {289, 149}, 0);
         context.waitTicks(8);
         context.takeScreenshot("mods-options-1280x720-gui2");
+        verifyAnimationsSwitch(context);
         context.getInput().pressKey(Keys.ESCAPE);
         context.waitTicks(4);
         context.runOnClient(mc -> check("Escape goes from the options to the list", mc.screen instanceof MapleModsScreen));
@@ -2169,6 +2170,46 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** Shows enchanted items with the game's shine, two colours of Maple's and none. */
+    /** With "Animations" off the switch of an open mod is at its end right after the click, and buttons drawn in Java follow too. */
+    private static void verifyAnimationsSwitch(ClientGameTestContext context) {
+        var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        var animations = dev.mapleclient.core.settings.ModSettings.find(all, "animations");
+        for (boolean on : new boolean[] {true, false}) {
+            context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.set(config, dev.mapleclient.core.theme.Appearance.ID, animations, Boolean.toString(on)));
+            context.setScreen(() -> MapleMenus.options(null, "fps")); // A menu reads the look when it opens and after each click in it.
+            context.waitTicks(8);
+            context.runOnClient(mc -> {
+                try {
+                    var field = MapleModsScreen.class.getDeclaredField("ui");
+                    field.setAccessible(true);
+                    var ui = (MapleUiNative.Session) field.get(mc.screen);
+                    if (ui == null) return; // No library for this system: the Java menus are checked below.
+                    float[] box = ui.componentBounds(36); // ENABLED in Maple-UI's mods_screen.rs
+                    float x = box[0] + 10, y = box[1] + box[3] / 2;
+                    // Twice, so that the mod ends as it was.
+                    for (int click = 0; click < 2; click++) {
+                        ui.mouse(x, y, 0, true);
+                        ui.mouse(x, y, 0, false);
+                        byte[] first = ui.render(x, y);
+                        ui.frame();
+                        Thread.sleep(400);
+                        ui.frame();
+                        check("a switch " + (on ? "moves" : "does not move") + " after the click with animations " + (on ? "on" : "off"),
+                            java.util.Arrays.equals(first, ui.render(x, y)) != on);
+                    }
+                } catch (ReflectiveOperationException | InterruptedException e) { throw new IllegalStateException(e); }
+            });
+            context.waitTicks(4);
+            context.runOnClient(mc -> {
+                dev.mapleclient.client.ui.Look.refresh(config);
+                check("menus drawn in Java follow the switch", dev.mapleclient.client.ui.Motion.off() != on
+                    && dev.mapleclient.client.ui.Motion.approach(0f, 1f, 0.01f, 18f) == 1f != on);
+            });
+        }
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(config, dev.mapleclient.core.theme.Appearance.ID, all));
+    }
+
     private static void verifyGlint(ClientGameTestContext context) {
         check("the glint hooks are applied", hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$hideGlint")
             && hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$tintGlint")

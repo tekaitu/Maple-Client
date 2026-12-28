@@ -6,7 +6,6 @@ import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleTheme;
-import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.layout.ClickGuiLayout;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
@@ -104,7 +103,7 @@ public final class ModPane {
         MapleUi.card(g, x, y, w, h, 8, t.cardSurface, t.border);
         boolean on = mod.enabled(cfg);
         if (progress < 0) progress = on ? 1f : 0f;
-        progress = WalksyMotion.approach(progress, on ? 1f : 0f, 14f, dt, false);
+        progress = WalksyMotion.approach(progress, on ? 1f : 0f, 14f, dt, Motion.off());
         int pad = 8, cy = y + pad;
         if (backBtn != null) {
             boolean hover = backBtn.contains(mx, my);

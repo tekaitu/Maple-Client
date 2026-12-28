@@ -26,7 +26,7 @@ public final class MapleActionCard extends Button {
 
     @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
         MapleTheme t = Look.CURRENT;
-        hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1 : 0, clock.tick(), 18);
+        hover = Motion.approach(hover, isHoveredOrFocused() && active ? 1 : 0, clock.tick(), 18);
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         int accent = t.light ? t.accent : t.accentLight;
         MapleComponentKit.selectionRow(g, x, y, w, h, featured, hover > 0.01f, isFocused(), active, t);

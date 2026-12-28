@@ -16,6 +16,7 @@ import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.ui.Motion;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
@@ -533,7 +534,7 @@ public final class WardrobeScreen extends MapleScreen {
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         float dt = clock.tick();
         gridScrollTarget = Math.max(0f, Math.min(maxGridScroll(), gridScrollTarget));
-        gridScroll = gridGlide.step(gridScroll, gridScrollTarget, 18f, dt);
+        gridScroll = gridGlide.step(gridScroll, gridScrollTarget, Motion.rate(18f), dt);
 
         int accentInk = t.light ? t.accent : t.accentLight;
 

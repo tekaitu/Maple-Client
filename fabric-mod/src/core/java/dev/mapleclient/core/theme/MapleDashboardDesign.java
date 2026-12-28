@@ -197,7 +197,7 @@ public final class MapleDashboardDesign {
         return available / Math.max(1, rows);
     }
 
-    /** Palette packed in the stable order consumed by the Maple-UI dashboard FFI. */
+    /** The theme packed in the stable order that Maple-UI reads: colours, then 1 when animations are on. */
     public static int[] palette(MapleTheme theme) {
         return new int[] {
             theme.panel, theme.cardSurface, theme.cardHoverFill, theme.border,
@@ -207,7 +207,8 @@ public final class MapleDashboardDesign {
             theme.popup, theme.surface, theme.controlTrack, theme.statusOnline,
             (theme.glass ? 0x50 : 0xF5) << 24 | (theme.accent & 0x00FFFFFF),
             0x00FFFFFF | (theme.glass ? 0x50 : 0x38) << 24,
-            theme.onBackdrop
+            theme.onBackdrop,
+            theme.animations ? 1 : 0
         };
     }
 

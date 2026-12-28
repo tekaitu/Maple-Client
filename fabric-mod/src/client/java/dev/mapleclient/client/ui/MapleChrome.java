@@ -500,8 +500,8 @@ public final class MapleChrome {
         @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             MapleTheme t = Look.CURRENT;
             float dt = clock.tick();
-            hover = Anim.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
-            selectedBlend = Anim.approach(selectedBlend, selected ? 1f : 0f, dt, 18f);
+            hover = Motion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
+            selectedBlend = Motion.approach(selectedBlend, selected ? 1f : 0f, dt, 18f);
 
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             MapleComponentKit.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, MapleDesignTokens.RADIUS_CONTROL,
@@ -538,7 +538,7 @@ public final class MapleChrome {
 
         @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             MapleTheme t = Look.CURRENT;
-            hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
+            hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
             MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
@@ -562,7 +562,7 @@ public final class MapleChrome {
 
         @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             MapleTheme t = Look.CURRENT;
-            hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
+            hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
             MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
@@ -598,7 +598,7 @@ public final class MapleChrome {
 
         @Override protected void renderContents(GuiGraphics g, int mx, int my, float delta) {
             MapleTheme t = Look.CURRENT;
-            hover = Anim.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
+            hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
             MapleComponentKit.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.DANGER,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
