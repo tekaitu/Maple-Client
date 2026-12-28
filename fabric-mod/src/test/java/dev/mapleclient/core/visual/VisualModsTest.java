@@ -85,6 +85,30 @@ class VisualModsTest {
         assertTrue(m.water(c));
     }
 
+    @Test void longTitlesShrinkToTheScreen() throws Exception {
+        MapleConfig c = config();
+        TitlesMod m = new TitlesMod();
+        assertEquals(0.6f, m.scale(c, 200, 427), 0.0001f);
+        assertEquals(411f, 1000 * m.scale(c, 1000, 427), 0.01f, "as wide as the screen with a margin");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "fit"), "false");
+        assertEquals(0.6f, m.scale(c, 1000, 427), 0.0001f);
+    }
+
+    @Test void tabListShowsPingAsANumber() throws Exception {
+        MapleConfig c = config();
+        TabListMod m = new TabListMod();
+        assertEquals("48", m.text(c, 48));
+        assertEquals("9999", m.text(c, 123456));
+        assertEquals("?", m.text(c, -1));
+        assertEquals(28, m.room(c, 13));
+        assertNotEquals(m.color(c, 20), m.color(c, 400));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "ping"), "Bars");
+        assertTrue(m.bars(c));
+        assertEquals(13, m.room(c, 13));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "ping"), "Hidden");
+        assertEquals("", m.text(c, 48));
+    }
+
     @Test void theChosenHourReplacesTheTimeButNotTheDay() throws Exception {
         MapleConfig c = config();
         TimeWeatherMod m = new TimeWeatherMod();
