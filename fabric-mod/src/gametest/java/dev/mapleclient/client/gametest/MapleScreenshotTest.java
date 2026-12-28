@@ -2161,6 +2161,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
 
     /** Lets the game draw dropped items and measures where their corners end up, because a world can't be loaded here. */
     private static void verifyItemPhysics(ClientGameTestContext context) {
+        check("the held item hooks are applied", java.util.stream.Stream.of("maple$steady", "maple$swordBlock", "maple$swing")
+            .allMatch(hook -> hasHook("net.minecraft.client.renderer.ItemInHandRenderer", hook)));
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             var mod = dev.mapleclient.client.mod.PvpHooks.ITEM_PHYSICS;

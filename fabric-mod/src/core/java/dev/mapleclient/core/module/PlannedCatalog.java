@@ -32,7 +32,6 @@ public final class PlannedCatalog {
     }
 
     public static final List<Entry> ENTRIES = Collections.unmodifiableList(Arrays.asList(
-        new Entry("classic_pvp", "Classic PvP", "1.8-style combat feel: blocking pose and swing animations.", ModCategory.COMBAT, Icons.SWORD, ""),
 
         new Entry("skin_layers", "3D Skin Layers", "Skin overlay layers rendered with depth.", ModCategory.RENDER, Icons.LAYERS, ""),
 
