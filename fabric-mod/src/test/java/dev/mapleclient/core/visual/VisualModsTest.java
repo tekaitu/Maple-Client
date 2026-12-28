@@ -170,6 +170,18 @@ class VisualModsTest {
         assertEquals(4, count[0]);
     }
 
+    @Test void theClassicLookOnlyHasWhatTheVersionNeeds() throws Exception {
+        MapleConfig c = config();
+        ClassicPvpMod now = new ClassicPvpMod(true), old = new ClassicPvpMod(false);
+        assertFalse(now.steady(c) || now.swings(c) || now.swordBlocks(c), "off by default");
+        now.setEnabled(c, true);
+        assertTrue(now.steady(c) && now.swings(c) && now.swordBlocks(c));
+        assertTrue(old.steady(c) && old.swings(c));
+        assertFalse(old.swordBlocks(c), "no shields in 1.8.9");
+        ModSettings.set(c, now.id(), ModSettings.find(now.settings(), "sword"), "false");
+        assertFalse(now.swordBlocks(c));
+    }
+
     @Test void motionBlurLastsAsLongAtAnyFrameRate() throws Exception {
         MapleConfig c = config();
         MotionBlurMod m = new MotionBlurMod();

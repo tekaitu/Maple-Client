@@ -32,6 +32,7 @@ import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
+import dev.mapleclient.core.visual.ClassicPvpMod;
 import dev.mapleclient.core.visual.ItemPhysicsMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.MotionBlurMod;
@@ -93,6 +94,7 @@ public final class LegacyMods {
     private static final TitlesMod TITLES = new TitlesMod();
     private static final TabListMod TAB_LIST = new TabListMod();
     private static final GlintMod GLINT = new GlintMod();
+    private static final ClassicPvpMod CLASSIC = new ClassicPvpMod(false);
     private static final ItemPhysicsMod ITEM_PHYSICS = new ItemPhysicsMod();
     private static final MotionBlurMod MOTION_BLUR = new MotionBlurMod();
     private static final SaturationMod SATURATION = new SaturationMod();
@@ -119,13 +121,18 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
     private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- classic pvp -----------------------------------------------------------------------------------------------------------
+
+    public static boolean steadyItem() { return CLASSIC.steady(config()); }
+    public static boolean swingsWhileUsing() { return CLASSIC.swings(config()); }
 
     // ---- dropped items ---------------------------------------------------------------------------------------------------------
 

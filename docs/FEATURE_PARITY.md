@@ -81,7 +81,8 @@ Known HUD limits:
 | Damage indicator: how much each own melee hit took, floating beside the target | Yes | Mostly | Done (U; without a world G, not seen in a world) | Done (U, R) |
 | Motion blur with adjustable strength | Yes | Mostly | Done (U; mixing the right colours G, not seen in a world) | Done (U, R) |
 | Item physics: dropped items lie on the ground and tumble while falling | Yes | Mostly | Done (U; where lying items end up G, not seen in a world) | Done (U, R) |
-| 3D skins, classic PvP look | Yes | Mostly | Missing, listed as planned | Missing |
+| Classic PvP look: steady held item, swing while blocking, sword blocks instead of the shield | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R): steady item and swing; the version has no shields |
+| 3D skins | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
@@ -117,6 +118,7 @@ Gameplay mod notes:
 - Damage Indicator compares the health the server sends before and after a hit, with absorption, and counts only the first loss within a second. So a killing hit shows what was left, burning in that moment can be taken for the hit, arrows show nothing, and neither does a server that hides health. Numbers behind a wall are not drawn.
 - Motion Blur mixes the last picture into the new one, after the hand and before the HUD, so the trail lasts as long at 60 as at 240 frames per second. Below about 30 frames per second single pictures become visible. It costs one pass over the screen and one copy for each frame, and two pictures of memory while it is on. That was not measured on a graphics card; drawn by one processor core instead, a 1280×720 world fell from 19 to 15 frames per second.
 - Item Physics changes only the picture of dropped items; they are picked up as before. Flat items lie on their back or face, blocks stand on their bottom. Of a drawn heap of blocks the lowest one touches the ground, because the game spreads the others around the first.
+- Classic PvP changes only the player's own hands in first person. The attack cooldown, damage and blocking stay the game's, and other players see the shield as before. The swing shows only when the item is used right after a hit, as in older versions; clicking while blocking does nothing in either version.
 - Team view is set aside. Lunar gets teammates' positions from servers that take part in its own programme; no server sends them to Maple. Drawing the players this client knows about anyway would show them through walls, which servers forbid. It needs a server plugin or the Maple services first.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
@@ -179,6 +181,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. 3D skins and the classic PvP look.
+1. 3D skins.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
