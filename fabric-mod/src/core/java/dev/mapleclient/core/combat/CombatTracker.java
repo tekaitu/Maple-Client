@@ -1,5 +1,7 @@
 package dev.mapleclient.core.combat;
 
+import java.util.List;
+
 /**
  * What the player's own recent hits looked like: how many landed in a row and how far away the last one was. The version adapter
  * reports attacks and, once per tick, who is hurt. It only reads what the client already knows and never changes an attack.
@@ -25,6 +27,16 @@ public final class CombatTracker {
         pending = true;
         attackAt = now;
         pendingReach = distance;
+    }
+
+    /**
+     * One attack went through several entities. The one the player is already fighting counts if it is among them, so stabbing a
+     * bystander does not end the combo, and otherwise the nearest one.
+     */
+    public void attackedThrough(List<?> entities, double[] distances, long now) {
+        int best = target == null ? -1 : entities.indexOf(target);
+        if (best < 0) for (int i = 0; i < distances.length; i++) if (best < 0 || distances[i] < distances[best]) best = i;
+        if (best >= 0) attacked(entities.get(best), distances[best], now);
     }
 
     /** The entity attacked last, for the adapter to check whether it is hurt; null when there is none. */

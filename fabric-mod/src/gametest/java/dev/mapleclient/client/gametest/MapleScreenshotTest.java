@@ -1191,6 +1191,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 && hasHook(renderer + "LevelRenderer", "maple$outlineColor") && hasHook(renderer + "LevelRenderer", "maple$outlineWidth"));
             verifyFilledBlock(mc);
             check("the fog hook is applied", hasHook(renderer + "fog.FogRenderer", "maple$thinFog"));
+            check("the attack hooks are applied", hasHook("net.minecraft.client.multiplayer.MultiPlayerGameMode", "maple$onAttack")
+                && hasHook("net.minecraft.client.multiplayer.MultiPlayerGameMode", "maple$onStab"));
             check("the hurt camera hook is applied", hasHook(renderer + "GameRenderer", "maple$hurtTilt"));
         });
         verifyTitleAndPing(context);

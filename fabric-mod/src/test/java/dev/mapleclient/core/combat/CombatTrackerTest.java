@@ -2,6 +2,8 @@ package dev.mapleclient.core.combat;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class CombatTrackerTest {
@@ -22,6 +24,20 @@ class CombatTrackerTest {
         t.tick(true, false, 150);
         assertEquals(1, t.combo(150, 3000), "one hurt flash is one hit");
         assertEquals(2.5, t.reach(150, 3000));
+    }
+
+    @Test void anAttackThroughSeveralCountsForTheOneBeingFoughtOrTheNearest() {
+        t.attackedThrough(List.of("far", "near"), new double[] {4.2, 3.1}, 0);
+        assertEquals("near", t.target());
+        t.tick(true, false, 50);
+        t.tick(false, false, 550);
+        assertEquals(3.1, t.reach(550, 3000));
+        t.attackedThrough(List.of("closer", "near"), new double[] {2, 3.9}, 600);
+        t.tick(true, false, 650);
+        assertEquals(2, t.combo(650, 3000), "still the same fight");
+        assertEquals(3.9, t.reach(650, 3000));
+        t.attackedThrough(List.of(), new double[0], 700);
+        assertEquals("near", t.target(), "a stab into the air changes nothing");
     }
 
     @Test void beingHitAnotherTargetOrWaitingEndsTheCombo() {

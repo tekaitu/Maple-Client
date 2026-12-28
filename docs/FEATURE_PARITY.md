@@ -61,7 +61,7 @@ Known HUD limits:
 
 - Linked widgets make room when one of them grows, away from the side of the screen they belong to, and return when it shrinks (U, G, R). Links made before this are left alone until they are made or moved again.
 - Dragging the corner of a widget keeps its shape, as the "Size" option does. The outline used to follow the mouse to sizes the widget could not have.
-- Reach does not count the 1.21.11 spear attack, which uses another game method.
+- The Reach, Combo and damage widgets count a stab with a 1.21.11 spear (U; hook G, not yet used in a world). The game only tells the server that you stabbed, so Maple asks the game's own search what the spear went through. The charge with a held spear is not counted, because only the server knows whom it hits.
 - Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels end in the same rounded corners as the panel itself (U, G, inspected at interface scales 2 and 3).
 - A widget that was removed leaves its place free. It used to take clicks and show an outline there, and the small toolbar then stayed away or beside another widget (U, R).
@@ -192,5 +192,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps: the Reach widget ignores the longer reach of spears on 1.21.11, and links to friends and the wardrobe are missing on the shared Dashboard.
+1. Smaller gaps: links to friends and the wardrobe are missing on the shared Dashboard.
 
