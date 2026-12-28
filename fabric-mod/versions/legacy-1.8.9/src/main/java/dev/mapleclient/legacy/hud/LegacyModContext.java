@@ -162,6 +162,8 @@ public final class LegacyModContext implements ModContext {
     }
 
     @Override public boolean project(double x, double y, double z, float[] out) { return LegacyWorldView.project(x, y, z, out); }
+    @Override public void litTnt(TntVisitor visitor) { LegacyWorldView.litTnt(visitor); }
+    @Override public boolean canSee(double x, double y, double z) { return LegacyWorldView.canSee(x, y, z); }
 
     @Override public List<String> resourcePacks() {
         List<String> names = new ArrayList<String>();

@@ -146,6 +146,24 @@ public final class ClientModContext implements ModContext {
         return true;
     }
 
+    @Override public void litTnt(TntVisitor visitor) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof net.minecraft.world.entity.item.PrimedTnt tnt)) continue;
+            var at = tnt.getPosition(partial);
+            visitor.tnt(tnt.getId(), at.x, at.y, at.z, tnt.getFuse() - partial);
+        }
+    }
+
+    @Override public boolean canSee(double x, double y, double z) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return false;
+        return mc.level.clip(new net.minecraft.world.level.ClipContext(mc.player.getEyePosition(), new net.minecraft.world.phys.Vec3(x, y, z),
+            net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+
     @Override public java.util.List<String> resourcePacks() {
         java.util.List<String> names = new java.util.ArrayList<>();
         for (var pack : Minecraft.getInstance().getResourcePackRepository().getSelectedPacks()) {

@@ -91,6 +91,12 @@ final class TestContext implements ModContext {
         return z > pz;
     }
 
+    /** Lit TNT as {id, x, y, z, ticks left}. */
+    final List<double[]> tnt = new ArrayList<double[]>();
+    java.util.function.Predicate<double[]> hidden = at -> false;
+    @Override public void litTnt(TntVisitor visitor) { for (double[] t : tnt) visitor.tnt((int) t[0], t[1], t[2], t[3], (float) t[4]); }
+    @Override public boolean canSee(double x, double y, double z) { return !hidden.test(new double[] {x, y, z}); }
+
     /** Records what a widget draws. */
     static final class Rec implements Canvas {
         final List<String> texts = new ArrayList<String>();

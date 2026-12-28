@@ -2254,6 +2254,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 && Math.abs(at[0] - game.screenWidth() / 2f) < 0.1f && Math.abs(at[1] - game.screenHeight() / 2f) < 0.1f);
             check("a point above it is higher", game.project(ahead.x() * 10, 5, ahead.z() * 10, at) && Math.abs(at[1] - game.screenHeight() / 4f) < 0.1f);
             check("a point behind has no place", !game.project(ahead.x() * -10, 0, ahead.z() * -10, at));
+            // Without a world there is no TNT either, and asking must be harmless: the HUD does it in every frame.
+            var tnt = dev.mapleclient.client.mod.PvpHooks.TNT;
+            game.litTnt((id, x, y, z, left) -> check("there is no TNT", false));
+            check("nothing is in sight", !game.canSee(0, 0, 0));
+            check("this version knows the fuse", tnt.settings().stream().noneMatch(s -> s.key().equals("fuse")));
             mc.setScreen(MapleMenus.waypoints());
         });
         context.waitTicks(4);
