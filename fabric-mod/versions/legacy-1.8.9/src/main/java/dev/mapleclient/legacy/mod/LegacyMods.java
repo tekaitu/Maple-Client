@@ -1,0 +1,197 @@
+package dev.mapleclient.legacy.mod;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.pvp.CrosshairMod;
+import dev.mapleclient.core.pvp.HitColorMod;
+import dev.mapleclient.core.pvp.HitboxesMod;
+import dev.mapleclient.core.pvp.KeyLatch;
+import dev.mapleclient.core.pvp.LowFireMod;
+import dev.mapleclient.core.pvp.ToggleSprintMod;
+import dev.mapleclient.core.pvp.ZoomMod;
+import dev.mapleclient.core.render.Colors;
+import dev.mapleclient.legacy.hud.LegacyModContext;
+import dev.mapleclient.legacy.ui.LegacyCanvas;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawableHelper;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.Window;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.mob.Monster;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
+
+/** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
+public final class LegacyMods {
+    public static final KeyBinding ZOOM_KEY = new KeyBinding("key.maple.zoom", Keyboard.KEY_C, "key.category.maple_core.general");
+    private static final ZoomMod ZOOM = new ZoomMod();
+    private static final ToggleSprintMod TOGGLE = new ToggleSprintMod();
+    private static final CrosshairMod CROSSHAIR = new CrosshairMod();
+    private static final LowFireMod LOW_FIRE = new LowFireMod();
+    private static final HitColorMod HIT_COLOR = new HitColorMod();
+    private static final HitboxesMod HITBOXES = new HitboxesMod();
+    private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
+    private static final Anim.Clock CLOCK = new Anim.Clock();
+
+    private LegacyMods() { }
+
+    public static void register() {
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES}) ModRegistry.register(mod);
+    }
+
+    private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
+    private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- toggle sprint and sneak ---------------------------------------------------------------------------------------------
+
+    /** Once per tick in a world. The game itself never asks how often these two keys were pressed, so the count is ours to use. */
+    public static void tick(MinecraftClient game) {
+        MapleConfig config = config();
+        boolean enabled = on(TOGGLE);
+        SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
+        SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));
+    }
+
+    private static int presses(KeyBinding key) {
+        int count = 0;
+        while (key.wasPressed()) count++;
+        return count;
+    }
+
+    /** A new world starts with nothing held. */
+    public static void worldChanged() {
+        SPRINT.release();
+        SNEAK.release();
+    }
+
+    /** Whether a toggled key counts as held. Not while a screen is open: the game lets go of every key there too. */
+    public static boolean holds(KeyBinding key) {
+        if (!SPRINT.held() && !SNEAK.held()) return false;
+        MinecraftClient game = MinecraftClient.getInstance();
+        if (game.options == null || game.currentScreen != null) return false;
+        return key == game.options.sprintKey ? SPRINT.held() : key == game.options.sneakKey && SNEAK.held();
+    }
+
+    // ---- zoom ------------------------------------------------------------------------------------------------------------------
+
+    public static float zoom(float fov) {
+        if (!on(ZOOM)) {
+            if (ZOOM.state.active()) ZOOM.state.reset();
+            return fov;
+        }
+        MapleConfig config = config();
+        boolean held = ZOOM_KEY.isPressed() && MinecraftClient.getInstance().currentScreen == null;
+        return fov * ZOOM.state.update(held, ZOOM.target(config), ZOOM.smooth(config), CLOCK.tick());
+    }
+
+    // ---- crosshair -------------------------------------------------------------------------------------------------------------
+
+    /** Draws the player's crosshair in place of the game's, which has decided to show one. Returns false when the module is off. */
+    public static boolean drawCrosshair(DrawableHelper hud) {
+        if (!on(CROSSHAIR)) return false;
+        MinecraftClient game = MinecraftClient.getInstance();
+        MapleConfig config = config();
+        Window window = new Window(game);
+        if (CrosshairMod.isNative(config)) {
+            int argb = CrosshairMod.argb(config);
+            float alpha = Colors.alpha(argb) / 255f, shade = 1f;
+            if (CrosshairMod.nativeBlend(config)) {
+                GlStateManager.blendFuncSeparate(GL11.GL_ONE_MINUS_DST_COLOR, GL11.GL_ONE_MINUS_SRC_COLOR, 1, 0);
+                shade = alpha; // This blend ignores alpha; a darker source inverts less.
+            }
+            GlStateManager.enableAlphaTest();
+            GlStateManager.color((argb >> 16 & 255) / 255f * shade, (argb >> 8 & 255) / 255f * shade, (argb & 255) / 255f * shade, alpha);
+            float scale = CrosshairMod.nativeScale(config);
+            GlStateManager.pushMatrix();
+            // The arms cross in the middle of pixel 7 of the 16-pixel sprite, which the game puts at the middle of the screen.
+            GlStateManager.translate(window.getWidth() / 2 + 0.5f, window.getHeight() / 2 + 0.5f, 0f);
+            GlStateManager.scale(scale, scale, 1f);
+            GlStateManager.translate(-0.5f, -0.5f, 0f);
+            hud.drawTexture(-7, -7, 0, 0, 16, 16);
+            GlStateManager.popMatrix();
+        } else {
+            LegacyCanvas canvas = LegacyCanvas.shared();
+            canvas.begin(0, 0, null);
+            CrosshairMod.draw(canvas, window.getWidth() / 2, window.getHeight() / 2, config);
+            canvas.end();
+            // The game's HUD goes on with its icon sheet and blending.
+            game.getTextureManager().bindTexture(DrawableHelper.GUI_ICONS_TEXTURE);
+            GlStateManager.enableBlend();
+        }
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        return true;
+    }
+
+    // ---- low fire --------------------------------------------------------------------------------------------------------------
+
+    /** How far down the fire overlay goes, or 0 when the module is off. */
+    public static float fireOffset() { return on(LOW_FIRE) ? LOW_FIRE.offset(config()) : 0f; }
+
+    // ---- hit colour ------------------------------------------------------------------------------------------------------------
+
+    public static boolean hitColorOn() { return on(HIT_COLOR); }
+
+    /** One part of the hurt flash: red, green, blue, then strength. {@code vanilla} is returned while the module is off. */
+    public static float hitColor(int part, float vanilla) {
+        if (!on(HIT_COLOR)) return vanilla;
+        MapleConfig config = config();
+        return part == 3 ? HIT_COLOR.strength(config) : (HIT_COLOR.color(config) >> (16 - 8 * part) & 255) / 255f;
+    }
+
+    // ---- hitboxes --------------------------------------------------------------------------------------------------------------
+
+    public static boolean hitboxesOn() { return on(HITBOXES); }
+
+    private static HitboxesMod.Kind kind(Entity entity) {
+        return entity instanceof PlayerEntity ? HitboxesMod.Kind.PLAYER : entity instanceof Monster ? HitboxesMod.Kind.HOSTILE
+            : entity instanceof MobEntity ? HitboxesMod.Kind.PASSIVE : HitboxesMod.Kind.OTHER;
+    }
+
+    /** The game's own F3+B lines with the chosen look, for an entity drawn at (x, y, z). */
+    public static void drawHitbox(Entity entity, double x, double y, double z, float tickDelta) {
+        MapleConfig config = config();
+        if (!HITBOXES.shows(config, kind(entity))) return;
+        int argb = HITBOXES.argb(config), alpha = Colors.alpha(argb);
+        GlStateManager.depthMask(false);
+        GlStateManager.disableTexture();
+        GlStateManager.disableLighting();
+        GlStateManager.disableCull();
+        GlStateManager.enableBlend();
+        GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        GL11.glLineWidth(HITBOXES.lineWidth(config));
+        Box box = entity.getBoundingBox();
+        double dx = x - entity.x, dy = y - entity.y, dz = z - entity.z;
+        WorldRenderer.drawBox(new Box(box.minX + dx, box.minY + dy, box.minZ + dz, box.maxX + dx, box.maxY + dy, box.maxZ + dz),
+            argb >> 16 & 255, argb >> 8 & 255, argb & 255, alpha);
+        double eyes = y + entity.getEyeHeight(), half = entity.width / 2.0;
+        if (entity instanceof LivingEntity && HITBOXES.eyeLine(config))
+            WorldRenderer.drawBox(new Box(x - half, eyes - 0.01, z - half, x + half, eyes + 0.01, z + half), 255, 0, 0, alpha);
+        if (HITBOXES.lookLine(config)) {
+            Vec3d look = entity.getRotationVector(tickDelta);
+            Tessellator tessellator = Tessellator.getInstance();
+            BufferBuilder buffer = tessellator.getBuffer();
+            buffer.begin(GL11.GL_LINE_STRIP, VertexFormats.POSITION_COLOR);
+            buffer.vertex(x, eyes, z).color(0, 0, 255, alpha).next();
+            buffer.vertex(x + look.x * 2, eyes + look.y * 2, z + look.z * 2).color(0, 0, 255, alpha).next();
+            tessellator.draw();
+        }
+        GL11.glLineWidth(1f);
+        GlStateManager.enableTexture();
+        GlStateManager.enableLighting();
+        GlStateManager.enableCull();
+        GlStateManager.disableBlend();
+        GlStateManager.depthMask(true);
+    }
+}

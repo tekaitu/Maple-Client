@@ -4,11 +4,17 @@
   "package": "dev.mapleclient.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
+    "ArmorFeatureRendererMixin",
     "ClientPlayerInteractionManagerMixin",
+    "EntityRenderDispatcherMixin",
     "GameMenuScreenMixin",
     "GameOptionsMixin",
+    "GameRendererMixin",
     "GuiMainMenuMixin",
+    "HeldItemRendererMixin",
     "InGameHudMixin",
+    "KeyBindingMixin",
+    "LivingEntityRendererMixin",
     "MinecraftClientMixin",
     "TextRendererMixin",
     "TranslationStorageMixin"

@@ -178,12 +178,36 @@ class PvpModsTest {
     @Test void hitColorStartsExactlyLikeTheGamesOwnFlashAndFollowsTheSettings() {
         HitColorMod m = new HitColorMod();
         MapleConfig c = ctx.config();
-        assertEquals(HitColorMod.vanillaArgb(), m.argb(c), "defaults equal the game's red at 70%");
+        assertEquals(HitColorMod.vanillaArgb(), m.argb(c), "defaults equal the game's own red");
         List<Setting> s = m.settings();
         ModSettings.set(c, "hit_color", ModSettings.find(s, "color"), "#5AA9FF");
-        ModSettings.set(c, "hit_color", ModSettings.find(s, "opacity"), "100");
-        assertEquals(0xFF5AA9FF, m.argb(c));
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "strength"), "50");
+        assertEquals(0x7F5AA9FF, m.argb(c), "alpha is the share of the entity's own texture");
+        assertEquals(0.5f, m.strength(c));
+        ModSettings.set(c, "hit_color", ModSettings.find(s, "strength"), "100");
+        assertEquals(0x015AA9FF, m.argb(c), "the strongest flash hides the texture and is not mistaken for no flash");
         assertFalse(m.defaultEnabled());
+    }
+
+    @Test void aLatchHoldsAKeyUntilItIsPressedAgain() {
+        KeyLatch latch = new KeyLatch();
+        latch.update(true, 1);
+        assertTrue(latch.held());
+        latch.update(true, 0);
+        assertTrue(latch.held(), "stays held without the key");
+        latch.update(true, 2);
+        assertTrue(latch.held(), "two presses in one tick cancel out");
+        latch.update(true, 1);
+        assertFalse(latch.held());
+        latch.update(true, 1);
+        latch.update(false, 0);
+        assertFalse(latch.held(), "switching the module off lets go");
+        latch.update(false, 1);
+        latch.update(true, 0);
+        assertFalse(latch.held(), "presses while the module is off do not count");
+        latch.update(true, 1);
+        latch.release();
+        assertFalse(latch.held());
     }
 
     @Test void crosshairStartsAsAThinWhitePlusLikeTheGamesOwn() {
