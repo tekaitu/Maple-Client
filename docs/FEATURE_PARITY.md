@@ -81,7 +81,10 @@ Known HUD limits:
 | Titles: smaller, fitted to the screen, or hidden | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
 | Tab list: ping as a number, server text hidden | Yes | Mostly | Done (U; the ping G, the hidden text only attached) | Done (U; the ping R, the hidden text only attached) |
 | Enchantment glint: colour, or hidden | Yes | Mostly | Missing: this version draws the shine from a coloured picture | Done (U, R; hiding C) |
-| Colour saturation, menu blur, scrollable tooltips, chunk borders | Yes | Mostly | Missing | Missing |
+| Colour saturation of the world | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
+| Scrollable tooltips | Yes | Mostly | Done (U, G) | Done (U, R) |
+| Chunk borders | Yes | Mostly | The game's own F3 + G | Done (U, R) |
+| Menu blur | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
@@ -93,6 +96,8 @@ Gameplay mod notes:
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
 - Fog in water, lava and powder snow, and that of blindness and darkness, always stays as the game makes it. The closer fog of places such as the Nether changes only with its own switch, off by default. Without distance fog, the edge of the loaded world shows as a hard border.
 - On 1.8.9 the filled sides cover the block's whole box, as the game's own outline does, so stairs are tinted beyond their steps. On 1.21.11 they follow the shape.
+- Colour Saturation uses the game's own screen effect and runs only while the mod is on and not at 100%. It takes steps of 25%, because 1.21.11 needs a prepared effect for each step. Its cost was not measured on a graphics card.
+- Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
 - Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
@@ -148,6 +153,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Of the missing options above, colour saturation, scrollable tooltips and chunk borders come first.
+1. Block information, auto text and nick hider, then menu blur.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

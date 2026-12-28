@@ -1124,6 +1124,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("the hurt camera hook is applied", hasHook(renderer + "GameRenderer", "maple$hurtTilt"));
         });
         verifyTitleAndPing(context);
+        verifySaturation(context);
+        verifyTallTooltip(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
@@ -2031,6 +2033,59 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */
+    /** Runs the saturation effects on the picture of the last frame, as the game does with the world. */
+    private static void verifySaturation(ClientGameTestContext context) {
+        check("the saturation hook is applied", hasHook("net.minecraft.client.renderer.GameRenderer", "maple$saturate"));
+        var mod = dev.mapleclient.client.mod.PvpHooks.SATURATION;
+        var amount = mod.settings().get(0);
+        for (int percent : new int[] {0, 50, 200}) {
+            var shots = new java.util.concurrent.ConcurrentLinkedQueue<int[]>();
+            context.runOnClient(mc -> {
+                var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+                mod.setEnabled(cfg, true);
+                dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), amount, Integer.toString(percent));
+                java.util.function.Consumer<com.mojang.blaze3d.platform.NativeImage> keep = image -> { try (image) { shots.add(image.getPixels()); } };
+                var target = mc.getMainRenderTarget();
+                com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().clearColorTexture(target.getColorTexture(), 0xFF805040);
+                net.minecraft.client.Screenshot.takeScreenshot(target, keep);
+                dev.mapleclient.client.mod.PvpHooks.saturate(com.mojang.blaze3d.resource.GraphicsResourceAllocator.UNPOOLED);
+                net.minecraft.client.Screenshot.takeScreenshot(target, keep);
+                dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), amount, amount.defaultValue());
+                mod.setEnabled(cfg, false);
+            });
+            context.waitTicks(5);
+            check("both pictures were read back", shots.size() == 2);
+            int before = shots.poll()[1000], after = shots.poll()[1000];
+            float[] rgb = {before >> 16 & 255, before >> 8 & 255, before & 255};
+            float luma = rgb[0] * 0.3f + rgb[1] * 0.59f + rgb[2] * 0.11f;
+            for (int i = 0; i < 3; i++) {
+                float expected = Math.max(0, Math.min(255, luma + (rgb[i] - luma) * percent / 100f));
+                int actual = after >> 16 - 8 * i & 255;
+                check(percent + "% saturation turns " + Integer.toHexString(before) + " into the right colour, not " + Integer.toHexString(after), Math.abs(expected - actual) <= 3);
+            }
+        }
+    }
+
+    private static void verifyTallTooltip(ClientGameTestContext context) {
+        check("the tooltip hooks are applied", hasHook("net.minecraft.client.gui.GuiGraphics", "maple$placeTooltip") && hasHook("net.minecraft.client.MouseHandler", "maple$scroll"));
+        var mod = dev.mapleclient.client.mod.PvpHooks.TOOLTIPS;
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), true));
+        context.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+                g.fill(0, 0, width, height, 0xFF405060);
+                var lines = new java.util.ArrayList<net.minecraft.network.chat.Component>();
+                for (int i = 1; i <= 60; i++) lines.add(net.minecraft.network.chat.Component.literal("Line " + i));
+                g.setComponentTooltipForNextFrame(font, lines, 100, 100);
+            }
+        });
+        context.waitTicks(4);
+        context.takeScreenshot("tooltip-tall");
+        context.getInput().scroll(-5);
+        context.waitTicks(4);
+        context.takeScreenshot("tooltip-tall-scrolled");
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false));
+    }
+
     /** Shows the game's own title and tab list ping on a bare screen, as the game draws them and with the mods on. */
     private static void verifyTitleAndPing(ClientGameTestContext context) {
         String tab = "net.minecraft.client.gui.components.PlayerTabOverlay";

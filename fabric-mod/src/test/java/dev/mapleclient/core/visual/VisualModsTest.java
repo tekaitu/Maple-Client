@@ -109,6 +109,49 @@ class VisualModsTest {
         assertEquals("", m.text(c, 48));
     }
 
+    @Test void onlyTallTooltipsScroll() throws Exception {
+        MapleConfig c = config();
+        TooltipScrollMod m = new TooltipScrollMod();
+        assertEquals(40, m.top(c, 40, 100, 240, 1, 0), "one that fits stays where the game put it");
+        m.scrolled(-1, 10);
+        assertEquals(6, m.top(c, -66, 300, 240, 1, 20), "a tall one starts at its first line, whatever was scrolled before");
+        m.scrolled(-1, 30);
+        assertEquals(-14, m.top(c, -66, 300, 240, 1, 40));
+        m.scrolled(-50, 50);
+        assertEquals(240 - 6, m.top(c, -66, 300, 240, 1, 60) + 300, "it stops at the last line");
+        m.scrolled(50, 70);
+        assertEquals(6, m.top(c, -66, 300, 240, 1, 80), "and at the first");
+        m.scrolled(-1, 90);
+        assertEquals(6, m.top(c, -66, 300, 240, 2, 100), "another item starts again");
+        m.scrolled(-1, 110);
+        assertEquals(6, m.top(c, -66, 300, 240, 2, 900), "so does one that is opened again");
+    }
+
+    @Test void chunkBordersDrawEveryLineOnce() throws Exception {
+        MapleConfig c = config();
+        ChunkBordersMod m = new ChunkBordersMod();
+        java.util.Set<String> lines = new java.util.HashSet<>();
+        int[] count = {0};
+        m.draw(c, 256, (x0, y0, z0, x1, y1, z1) -> {
+            count[0]++;
+            lines.add(x0 + " " + z0 + " " + y0 + " " + x1 + " " + z1 + " " + y1);
+            assertTrue((x0 == x1 && (x0 == 0 || x0 == 16)) || (z0 == z1 && (z0 == 0 || z0 == 16)), "on a side of the chunk");
+        });
+        assertEquals(32 + 129 * 4, count[0]);
+        assertEquals(count[0], lines.size());
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "grid"), "false");
+        count[0] = 0;
+        m.draw(c, 256, (x0, y0, z0, x1, y1, z1) -> count[0]++);
+        assertEquals(4, count[0]);
+    }
+
+    @Test void everySaturationStepHasItsEffect() throws Exception {
+        for (int p = 0; p <= 200; p += 25)
+            assertEquals(p != 100, getClass().getResource("/assets/maple_core/post_effect/saturation_" + p + ".json") != null, p + "%");
+        var step = ModSettings.find(new SaturationMod().settings(), "amount");
+        assertEquals(25, step.step());
+    }
+
     @Test void theChosenHourReplacesTheTimeButNotTheDay() throws Exception {
         MapleConfig c = config();
         TimeWeatherMod m = new TimeWeatherMod();

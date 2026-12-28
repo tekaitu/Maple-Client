@@ -48,6 +48,13 @@ public abstract class GameRendererMixin {
     @ModifyArg(method = "bobViewWhenHurt(F)V", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;rotate(FFFF)V", ordinal = 2), index = 0)
     private float maple$hurtTilt(float vanilla) { return LegacyMods.hurtTilt(vanilla); }
 
+    /** Colour Saturation: the world and the hand are drawn, the HUD is not. */
+    @Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/WorldRenderer;drawEntityOutlineFramebuffer()V", shift = At.Shift.AFTER))
+    private void maple$saturate(float tickDelta, long time, CallbackInfo ci) { LegacyMods.saturate(tickDelta); }
+
+    @Inject(method = "renderWorld(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
+    private void maple$chunkBorders(int pass, float tickDelta, long time, CallbackInfo ci) { LegacyMods.drawChunkBorders(tickDelta); }
+
     @ModifyConstant(method = "getFov(FZ)F", constant = @Constant(floatValue = 60f))
     private float maple$underwaterFov(float vanilla) { return LegacyMods.underwaterFov(vanilla); }
 
