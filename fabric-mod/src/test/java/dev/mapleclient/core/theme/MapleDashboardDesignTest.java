@@ -108,4 +108,13 @@ class MapleDashboardDesignTest {
         assertTrue(MapleDashboardDesign.quickActions(modern).stream().allMatch(MapleDashboardDesign.Action::enabled));
         assertTrue(MapleDashboardDesign.quickActions(legacy).stream().allMatch(action -> !action.description().isEmpty()));
     }
+
+    @Test
+    void cardsWithoutAScreenGiveWayToOnesThatWork() {
+        PlatformDescriptor legacy = new PlatformDescriptor("1.8.9", "legacy-fabric", 8,
+            EnumSet.of(PlatformCapability.MAPLE_MODULE_SETTINGS, PlatformCapability.MAPLE_HUD_EDITOR));
+        assertEquals(java.util.Arrays.asList("Settings", "Waypoints", "Profiles", "Edit HUD"),
+            MapleDashboardDesign.quickActions(legacy).stream().map(MapleDashboardDesign.Action::title).collect(java.util.stream.Collectors.toList()));
+        assertTrue(MapleDashboardDesign.quickActions(legacy).stream().allMatch(MapleDashboardDesign.Action::enabled));
+    }
 }

@@ -37,7 +37,8 @@ class ModsScreenModelTest {
         @Override public void setPageState(int id, String[] values) { page = values; sent++; }
         @Override public void setPalette(int[] palette) { palettes++; }
         /** Maple-UI reports a page it opens for the host the same way as one the player opened. */
-        @Override public void openPage(int page) { events.add(page == -2 ? "page\tappearance" : page == -3 ? "page\tprofiles" : page == -4 ? "page\tkeys" : page == -5 ? "page\twaypoints" : "open\t" + page); }
+        final List<Integer> pages = new ArrayList<>();
+        @Override public void openPage(int page) { pages.add(page); events.add(page == -2 ? "page\tappearance" : page == -3 ? "page\tprofiles" : page == -4 ? "page\tkeys" : page == -5 ? "page\twaypoints" : "open\t" + page); }
         @Override public String pollEvent() { return events.poll(); }
 
         List<String> settingKeys() {
@@ -245,6 +246,20 @@ class ModsScreenModelTest {
         model.drainEvents();
         assertTrue(opened.isEmpty());
         assertTrue(mod(ModRegistry.userVisible().get(0).id()).enabled(config));
+    }
+
+    @Test void aNewSessionFirstHearsWhereTheScreenStarted() {
+        model.startAt("profiles").attach(session);
+        assertEquals(List.of(-3), session.pages);
+        event("page", "appearance");
+        FakeSession resized = new FakeSession();
+        model.attach(resized);
+        assertEquals(List.of(-3, -2), resized.pages);
+        resized.events.add("page\tmods");
+        model.drainEvents();
+        resized = new FakeSession();
+        model.attach(resized);
+        assertEquals(List.of(-3, -1), resized.pages);
     }
 
     @Test void waypointsAreManagedOnTheirPage() {

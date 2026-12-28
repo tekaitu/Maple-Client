@@ -23,6 +23,11 @@ public final class MapleDashboardDesign {
         new Action(5, dev.mapleclient.core.render.Icons.HUD, "Edit HUD", "Arrange widgets")
     ));
 
+    /** Pages of the shared Mods screen, in the place of cards that the running Minecraft version has no screen for. */
+    public static final int WAYPOINTS = 8, PROFILES = 9;
+    private static final Action WAYPOINTS_CARD = new Action(WAYPOINTS, dev.mapleclient.core.render.Icons.PIN, "Waypoints", "Places you marked");
+    private static final Action PROFILES_CARD = new Action(PROFILES, dev.mapleclient.core.render.Icons.LIST, "Profiles", "Switch your setup");
+
     /** Description of an action the running Minecraft version does not offer yet; short enough for the narrowest card. */
     public static final String UNAVAILABLE = "Not available yet";
 
@@ -40,6 +45,10 @@ public final class MapleDashboardDesign {
         };
         for (int index = 0; index < QUICK_ACTIONS.size(); index++) {
             Action action = QUICK_ACTIONS.get(index);
+            if (!platform.supports(required[index]) && platform.supports(PlatformCapability.MAPLE_MODULE_SETTINGS)) {
+                if (required[index] == PlatformCapability.MAPLE_COSMETICS) { resolved.add(WAYPOINTS_CARD); continue; }
+                if (required[index] == PlatformCapability.MAPLE_SOCIAL) { resolved.add(PROFILES_CARD); continue; }
+            }
             resolved.add(new Action(action.id(), action.icon(), action.title(),
                 platform.supports(required[index]) ? action.description() : UNAVAILABLE, platform.supports(required[index])));
         }

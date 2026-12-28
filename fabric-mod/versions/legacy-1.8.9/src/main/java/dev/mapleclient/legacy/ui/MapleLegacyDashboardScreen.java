@@ -5,6 +5,8 @@ import dev.mapleclient.compat.PlatformDescriptor;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.render.Shapes;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
@@ -26,11 +28,15 @@ import java.util.List;
  * behavior are created by the same Maple-UI session used by the modern native path.</p>
  */
 public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
+    private static final int CLOSE = 20;
+
     private MapleDashboardDesign.Layout layout;
     private int contentWidth;
     private int contentHeight;
     private int laidOutScreenWidth;
     private int laidOutScreenHeight;
+    /** The bar above the session: its height, and how far its top is above the session. */
+    private int headerHeight, headerRise;
 
     public MapleLegacyDashboardScreen(Screen parent) {
         super(parent);
@@ -46,6 +52,12 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         int stageWidth = Math.min(width - margin * 2, MapleDesignTokens.CONTENT_MAX_WIDTH);
         originX = (width - stageWidth) / 2;
         originY = compact ? MapleDesignTokens.HEADER_HEIGHT_COMPACT + 7 : MapleDesignTokens.HEADER_HEIGHT + 15;
+        headerHeight = MapleDesignTokens.HEADER_HEIGHT_COMPACT;
+        headerRise = originY - 3;
+        if (!compact) {
+            headerHeight = MapleDesignTokens.HEADER_HEIGHT + 2;
+            headerRise = originY - 5;
+        }
         contentWidth = Math.max(0, stageWidth);
         contentHeight = Math.max(0, height - margin - originY);
         laidOutScreenWidth = width;
@@ -95,11 +107,41 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
     }
 
     @Override
+    void drawAround(LegacyCanvas canvas, int mouseX, int mouseY) {
+        MapleTheme theme = Appearance.theme(LegacyModContext.INSTANCE.config());
+        int top = -headerRise, middle = top + headerHeight / 2;
+        Shapes.fillRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, theme.panel);
+        Shapes.strokeRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, 0.5F, theme.border);
+        canvas.texture(LegacyCanvas.MARK_HANDLE, 8, middle - 9, 18, 18, 0xFFFFFFFF);
+        canvas.text("MAPLE CLIENT", 32, middle - 5, theme.text, MapleDashboardDesign.TYPOGRAPHY.heading(), LegacyCanvas.WEIGHT_BOLD, LegacyCanvas.ALIGN_LEFT);
+        int close = closeLeft();
+        boolean hovered = onClose(mouseX, mouseY);
+        if (hovered) Shapes.fillRound(canvas, close, middle - CLOSE / 2, CLOSE, CLOSE, MapleDesignTokens.RADIUS_CONTROL, theme.cardHoverFill);
+        canvas.icon(Icons.CLOSE, close + (CLOSE - 10) / 2, middle - 5, 10, hovered ? theme.text : theme.muted);
+    }
+
+    private int closeLeft() { return contentWidth - CLOSE - 6; }
+
+    /** In the session's coordinates. */
+    private boolean onClose(int x, int y) {
+        int top = -headerRise + headerHeight / 2 - CLOSE / 2;
+        return x >= closeLeft() && x < closeLeft() + CLOSE && y >= top && y < top + CLOSE;
+    }
+
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (ui != null && button == 0 && onClose(mouseX - originX, mouseY - originY)) client.setScreen(parent);
+        else super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
     void drain() {
         MapleUiNative.Session source = ui;
         for (int action; source == ui && ui != null && (action = source.pollAction()) >= 0;) {
             if (action == 5 || action == 1 && client.world != null) client.setScreen(new MapleLegacyHudEditorScreen(this));
             else if (action == 2) client.setScreen(new MapleLegacyModsScreen(this));
+            else if (action == MapleDashboardDesign.WAYPOINTS) client.setScreen(new MapleLegacyModsScreen(this, "waypoint_list"));
+            else if (action == MapleDashboardDesign.PROFILES) client.setScreen(new MapleLegacyModsScreen(this, "profiles"));
             else if (action == 1 || action == 6 || action == 7) client.setScreen(new MultiplayerScreen(this));
         }
     }

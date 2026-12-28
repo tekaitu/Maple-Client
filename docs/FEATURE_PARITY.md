@@ -61,7 +61,7 @@ Known HUD limits:
 
 - Linked widgets make room when one of them grows, away from the side of the screen they belong to, and return when it shrinks (U, G, R). Links made before this are left alone until they are made or moved again.
 - Dragging the corner of a widget keeps its shape, as the "Size" option does. The outline used to follow the mouse to sizes the widget could not have.
-- Reach does not count the 1.21.11 spear attack, which uses another game method.
+- The Reach, Combo and damage widgets count a stab with a 1.21.11 spear (U; hook G, not yet used in a world). The game only tells the server that you stabbed, so Maple asks the game's own search what the spear went through. The charge with a held spear is not counted, because only the server knows whom it hits.
 - Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels end in the same rounded corners as the panel itself (U, G, inspected at interface scales 2 and 3).
 - A widget that was removed leaves its place free. It used to take clicks and show an outline there, and the small toolbar then stayed away or beside another widget (U, R).
@@ -136,7 +136,7 @@ Gameplay mod notes:
 
 | Screen | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- |
-| Dashboard | Done (G) | Partial: Wardrobe and Friends say "Not available yet" (R) |
+| Dashboard | Done (G) | Done (U, R), with Waypoints and Profiles where 1.21.11 has Wardrobe and Friends |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done (R) |
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
@@ -147,6 +147,8 @@ Gameplay mod notes:
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
+
+Escape leaves a page of the Mods screen to where it was opened from: the Dashboard, the HUD editor or the game. Before, it always went to the list of mods first (U, R).
 
 "Animations" works in every Maple menu on both versions (U, R): with it off, switches, lists, hover colours and scrolling change at once. The setting existed before, but nothing read it. HUD widgets have their own options. On 1.8.9 the Appearance page leaves out "Blur", because the Menu Blur mod does that there, for Maple's menus and the game's.
 
@@ -192,5 +194,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps: the Reach widget ignores the longer reach of spears on 1.21.11, and links to friends and the wardrobe are missing on the shared Dashboard.
+1. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 
