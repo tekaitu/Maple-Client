@@ -19,7 +19,7 @@ class PlannedCatalogTest {
         ModCategory.SOCIAL, List.of("Friends", "Private Chats", "Voice Chat", "3D Proximity Voice Chat"));
     /** Modules that exist as real classes (Potion Timer is the compact style of Potion Effects) (see MapleFabricClient); everything else must be in the catalogue. */
     private static final Set<String> IMPLEMENTED = Set.of("Armor Status", "FPS", "Ping", "Keystrokes", "CPS", "Coordinates", "Potion Effects", "Potion Timer", "Custom Crosshair", "Hitboxes",
-        "Friends" /* an on-hold HUD base, FriendsListMod */, "Toggle Sprint/Sneak", "Zoom", "Low Fire", "Fullbright", "Time & Weather Changer", "Perspective", "Chat Tools", "Raw Mouse Input", "Particles", "Damage Indicator", "Motion Blur", "Item Physics", "Classic PvP", "Hit Color", "Damage Tilt" /* the brief's second name for Hit Color: how a hit looks on the target */);
+        "Friends" /* an on-hold HUD base, FriendsListMod */, "Toggle Sprint/Sneak", "Zoom", "Low Fire", "Fullbright", "Time & Weather Changer", "Perspective", "Chat Tools", "3D Skin Layers", "Raw Mouse Input", "Particles", "Damage Indicator", "Motion Blur", "Item Physics", "Classic PvP", "Hit Color", "Damage Tilt" /* the brief's second name for Hit Color: how a hit looks on the target */);
 
     @Test void everyRequestedAddonIsAccountedForInItsCategory() {
         int total = 0;

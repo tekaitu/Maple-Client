@@ -54,6 +54,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
     public static final dev.mapleclient.core.visual.ClassicPvpMod CLASSIC = new dev.mapleclient.core.visual.ClassicPvpMod(true);
     public static final dev.mapleclient.core.visual.ItemPhysicsMod ITEM_PHYSICS = new dev.mapleclient.core.visual.ItemPhysicsMod();
+    public static final dev.mapleclient.core.visual.SkinLayersMod SKIN_LAYERS = new dev.mapleclient.core.visual.SkinLayersMod();
     public static final dev.mapleclient.core.visual.MotionBlurMod MOTION_BLUR = new dev.mapleclient.core.visual.MotionBlurMod();
     public static final dev.mapleclient.core.visual.SaturationMod SATURATION = new dev.mapleclient.core.visual.SaturationMod();
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
@@ -85,7 +86,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, ITEM_PHYSICS, CLASSIC, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -330,6 +331,12 @@ public final class PvpHooks {
         return CLASSIC.swordBlocks(cfg()) && player.getOffhandItem().getItem() instanceof net.minecraft.world.item.ShieldItem
             && player.getMainHandItem().is(net.minecraft.tags.ItemTags.SWORDS);
     }
+
+    // ---- Player skins ---------------------------------------------------------------------------------------------------------
+
+    public static boolean raisesSkin(double distanceSquared) { return SKIN_LAYERS.near(cfg(), distanceSquared); }
+    public static boolean raisesOwnSleeve() { return SKIN_LAYERS.hand(cfg()); }
+    public static float skinDepth() { return SKIN_LAYERS.depth(cfg()); }
 
     // ---- Dropped items --------------------------------------------------------------------------------------------------------
 

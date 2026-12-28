@@ -1182,6 +1182,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyTitleAndPing(context);
         verifySaturation(context);
         verifyMotionBlur(context);
+        verifySkinLayers(context);
         verifyItemPhysics(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
@@ -2157,6 +2158,59 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("motion blur shows " + Integer.toHexString(pixel) + " instead of red " + expected[0] + " and blue " + expected[1],
                 Math.abs((pixel >> 16 & 255) - expected[0]) <= 2 && Math.abs((pixel & 255) - expected[1]) <= 2);
         }
+    }
+
+    /** Shows players with the flat and with the raised outer layer beside each other, because a world can't be loaded here. */
+    private static void verifySkinLayers(ClientGameTestContext context) {
+        String renderer = "net.minecraft.client.renderer.entity.player.AvatarRenderer";
+        check("the skin hooks are applied", hasHook(renderer, "maple$raiseSkin") && hasHook(renderer, "maple$raiseSleeve"));
+        var players = new java.util.ArrayList<net.minecraft.client.renderer.entity.state.AvatarRenderState>();
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var mod = dev.mapleclient.client.mod.PvpHooks.SKIN_LAYERS;
+            for (String skin : new String[] {"wide/steve", "slim/alex"}) for (boolean on : new boolean[] {false, true}) {
+                var state = new net.minecraft.client.renderer.entity.state.AvatarRenderState();
+                state.entityType = net.minecraft.world.entity.EntityType.PLAYER;
+                state.lightCoords = 0xF000F0;
+                state.boundingBoxHeight = 1.8f;
+                state.skin = net.minecraft.world.entity.player.PlayerSkin.insecure(
+                    new net.minecraft.core.ClientAsset.ResourceTexture(net.minecraft.resources.Identifier.withDefaultNamespace("entity/player/" + skin)), null, null,
+                    skin.startsWith("slim") ? net.minecraft.world.entity.player.PlayerModelType.SLIM : net.minecraft.world.entity.player.PlayerModelType.WIDE);
+                mod.setEnabled(cfg, on);
+                dev.mapleclient.client.render.SkinLayers.prepare(state);
+                var raised = (dev.mapleclient.client.render.RaisedSkin) state;
+                check(skin + " has a shape only with the mod", (raised.maple$shape() != null) == on);
+                for (var part : dev.mapleclient.core.visual.SkinShape.Part.values()) check(part + " is raised only with the mod", raised.maple$raised(part) == on);
+                check("the game draws either its layer or none", state.showHat != on && state.showJacket != on && state.showLeftSleeve != on && state.showRightPants != on);
+                players.add(state);
+            }
+            players.get(1).distanceToCameraSq = 0;
+            var far = new net.minecraft.client.renderer.entity.state.AvatarRenderState();
+            far.skin = players.get(1).skin;
+            far.distanceToCameraSq = 100 * 100;
+            dev.mapleclient.client.render.SkinLayers.prepare(far);
+            check("players far away stay flat", far.showHat && ((dev.mapleclient.client.render.RaisedSkin) far).maple$shape() == null);
+            mod.setEnabled(cfg, false);
+        });
+        for (int turn : new int[] {35, 215}) {
+            context.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+                @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+                    g.fill(0, 0, width, height, 0xFF6F8FAF);
+                    for (int i = 0; i < 4; i++) {
+                        var state = players.get(i);
+                        state.bodyRot = turn;
+                        state.walkAnimationPos = 1;
+                        state.walkAnimationSpeed = 0.5f;
+                        g.submitEntityRenderState(state, height * 0.42f, new org.joml.Vector3f(0, 0.95f, 0),
+                            new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateX(0.25f), null, i * width / 4, 0, (i + 1) * width / 4, height);
+                    }
+                }
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("skin-layers-" + turn);
+        }
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
     }
 
     /** Lets the game draw dropped items and measures where their corners end up, because a world can't be loaded here. */
