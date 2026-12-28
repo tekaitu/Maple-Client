@@ -9,6 +9,7 @@ import java.util.List;
 public final class CoreWidgets {
     private static StopwatchMod stopwatch;
     private static CooldownsMod cooldowns;
+    private static ItemTrackerMod itemTracker;
 
     private CoreWidgets() { }
 
@@ -17,6 +18,9 @@ public final class CoreWidgets {
 
     /** The registered cooldowns widget, for its options. */
     public static CooldownsMod cooldowns() { return cooldowns; }
+
+    /** The registered item tracker, which the adapter tells what the player carries. */
+    public static ItemTrackerMod itemTracker() { return itemTracker; }
 
     public static void register() { register(true); }
 
@@ -37,6 +41,7 @@ public final class CoreWidgets {
         widgets.add(new DirectionMod());
         widgets.addAll(InfoWidgets.create());
         widgets.add(new ItemCounterMod());
+        widgets.add(itemTracker = new ItemTrackerMod());
         widgets.add(new BlockInfoMod());
         widgets.add(new ScoreboardMod());
         widgets.add(new BossBarMod());

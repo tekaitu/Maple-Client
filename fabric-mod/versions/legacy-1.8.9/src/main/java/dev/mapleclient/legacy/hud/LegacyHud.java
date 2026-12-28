@@ -8,6 +8,7 @@ import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.hud.HudPlaces;
+import dev.mapleclient.core.hud.ItemTrackerMod;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.legacy.mod.LegacyMods;
@@ -21,6 +22,9 @@ import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.util.Window;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.inventory.slot.Slot;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.Box;
 import org.lwjgl.input.Keyboard;
 
@@ -104,8 +108,34 @@ public final class LegacyHud {
         while (WAYPOINT_ADD.wasPressed()) game.inGameHud.setOverlayMessage(LegacyMods.WAYPOINTS.add(LegacyModContext.INSTANCE, "", ""), false);
         LegacyMods.WAYPOINTS.tick(LegacyModContext.INSTANCE, game.player.getHealth() > 0);
         LegacyMods.TNT.tick(LegacyModContext.INSTANCE);
+        trackItems(game.player, config);
         LegacyMods.DAMAGE.tick(LegacyModContext.INSTANCE, System.currentTimeMillis());
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
+    }
+
+    private static final ItemTrackerMod.Stacks STACKS = new ItemTrackerMod.Stacks() {
+        @Override public String name(Object stack) { return ((ItemStack) stack).getCustomName(); }
+        @Override public Object icon(Object stack) {
+            ItemStack copy = ((ItemStack) stack).copy();
+            copy.count = 1;
+            return copy;
+        }
+    };
+
+    /** Tells the item tracker what the player carries. The stack on the mouse and in the small crafting grid haven't left yet. */
+    private static void trackItems(PlayerEntity player, MapleConfig config) {
+        ItemTrackerMod tracker = CoreWidgets.itemTracker();
+        long now = System.currentTimeMillis();
+        if (!tracker.begin(config, player, player.getHealth() > 0, now)) return;
+        List<Slot> slots = player.playerScreenHandler.slots;
+        for (int i = 1; i < slots.size(); i++) trackItem(tracker, slots.get(i).getStack());
+        trackItem(tracker, player.inventory.getCursorStack());
+        tracker.end(config, now);
+    }
+
+    private static void trackItem(ItemTrackerMod tracker, ItemStack stack) {
+        boolean empty = stack == null || stack.count <= 0;
+        tracker.slot(empty ? null : stack, empty ? 0 : stack.count, STACKS);
     }
 
     /** The local player is attacking {@code target}. */

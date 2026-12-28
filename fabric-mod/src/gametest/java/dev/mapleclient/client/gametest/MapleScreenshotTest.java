@@ -2580,12 +2580,51 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("other particles stay", !dev.mapleclient.client.mod.PvpHooks.hidesParticle(net.minecraft.core.particles.ParticleTypes.FLAME, 0, 0, 0));
             dev.mapleclient.core.settings.ModSettings.reset(config, particles.id(), particles.settings());
             particles.setEnabled(config, false);
+            check("the sound hooks are applied", hasHook("net.minecraft.client.sounds.SoundEngine", "maple$volume") && hasHook("net.minecraft.client.sounds.SoundEngine", "maple$startVolume"));
+            var sounds = dev.mapleclient.client.mod.PvpHooks.SOUNDS;
+            var click = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1);
+            click.resolve(mc.getSoundManager());
+            float normal = engineVolume(mc, click);
+            check("a sound is as loud as the game makes it", normal > 0);
+            sounds.setEnabled(config, true);
+            check("so it is before the player changes a kind", engineVolume(mc, click) == normal);
+            dev.mapleclient.core.settings.ModSettings.set(config, sounds.id(), dev.mapleclient.core.settings.ModSettings.find(sounds.settings(), "menu"), "50");
+            check("the game plays this kind at half its volume", Math.abs(engineVolume(mc, click) - normal / 2) < 0.001f);
+            dev.mapleclient.core.settings.ModSettings.reset(config, sounds.id(), sounds.settings());
+            sounds.setEnabled(config, false);
+            var used = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE);
+            var tracker = dev.mapleclient.core.hud.CoreWidgets.itemTracker();
+            Object someone = new Object();
+            tracker.setEnabled(config, true);
+            for (int i = 0; i < 3; i++) {
+                check("the item tracker listens", tracker.begin(config, someone, true, 10_000 + i * 3000));
+                if (i == 2) used.shrink(1);
+                tracker.slot(used.isEmpty() ? null : used, used.getCount(), dev.mapleclient.client.mod.PvpHooks.STACKS);
+                tracker.end(config, 10_000 + i * 3000);
+            }
+            check("a used up item keeps its name and picture", tracker.lines().equals(java.util.List.of("-1 Golden Apple")) && tracker.pictures().stream().noneMatch(s -> ((net.minecraft.world.item.ItemStack) s).isEmpty()));
+            tracker.setEnabled(config, false);
+            // Every sound of this version, so that a kind whose names changed in an update is found.
+            var kinds = new java.util.HashSet<String>();
+            for (var id : net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.keySet()) { String kind = sounds.kindOf(id.getPath()); if (kind != null) kinds.add(kind); }
+            check("every kind of sound exists in this version: " + kinds, kinds.size() == sounds.settings().size());
             mc.setScreen(MapleMenus.waypoints());
         });
         context.waitTicks(4);
         context.takeScreenshot("maple-waypoints");
         context.runOnClient(mc -> check("the page opens", mc.screen instanceof MapleModsScreen));
         context.setScreen(MapleTitleScreen::new);
+    }
+
+    /** How loud the game's sound engine would play this. */
+    private static float engineVolume(net.minecraft.client.Minecraft mc, net.minecraft.client.resources.sounds.SoundInstance sound) {
+        try {
+            var engine = net.minecraft.client.sounds.SoundManager.class.getDeclaredField("soundEngine");
+            engine.setAccessible(true);
+            var volume = net.minecraft.client.sounds.SoundEngine.class.getDeclaredMethod("calculateVolume", net.minecraft.client.resources.sounds.SoundInstance.class);
+            volume.setAccessible(true);
+            return (float) volume.invoke(engine.get(mc.getSoundManager()), sound);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
 
     private static void verifyTallTooltip(ClientGameTestContext context) {
