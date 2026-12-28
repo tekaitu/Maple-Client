@@ -35,7 +35,7 @@ import java.util.List;
  * gold partner star underneath the indicator, delayed {@link MapleTooltip} cards, and non-destructive button theming.
  */
 public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
-    private static final int STAR = 0xFFFACC15;
+    private static final int STAR = 0xFFFACC15, STAR_ON_LIGHT = 0xFFC27803;
     private static final Component EDIT = Component.translatable("selectServer.edit"), DELETE = Component.translatable("selectServer.delete");
 
     private final List<PartnerEntry> partnerEntries = new ArrayList<>();
@@ -61,17 +61,21 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         chrome = new MapleChrome(this, MapleChrome.Section.MULTIPLAYER, parent, this::onClose, null);
         chrome.attach(left, stageW, this::addRenderableWidget);
     }
+    /** The page: the list, the details beside it where there is room, and one or two rows of buttons below. */
+    private record Layout(int x, int stageW, int listY, int listW, int listH, int footerY, int perRow) {
+        static Layout of(int width, int height) {
+            int margin = width < 360 ? 8 : 12, stageW = Math.min(780, width - margin * 2), perRow = stageW >= 490 ? 6 : 3;
+            int listY = stageW < 360 ? 42 : 46, footerY = height - margin - 6 / perRow * 24;
+            int listW = stageW >= 480 ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
+            return new Layout((width - stageW) / 2, stageW, listY, listW, Math.max(24, footerY - listY - 8), footerY, perRow);
+        }
+        boolean details() { return listW < stageW; }
+    }
+
     @Override protected void repositionElements() {
         super.repositionElements();
-        int margin = width < 360 ? 8 : 12;
-        int stageW = Math.min(780, width - margin * 2);
-        int left = (width - stageW) / 2;
-        boolean split = stageW >= 480;
-        int listW = split ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
-        int footerRows = stageW >= 490 ? 1 : 2;
-        int listY = stageW < 360 ? 78 : 92, footerY = height - margin - footerRows * 24;
-        if (serverSelectionList != null)
-            serverSelectionList.updateSizeAndPosition(listW, Math.max(24, footerY - listY - 8), left, listY);
+        Layout at = Layout.of(width, height);
+        if (serverSelectionList != null) serverSelectionList.updateSizeAndPosition(at.listW, at.listH - 4, at.x, at.listY + 2);
         String[] keys = {"selectServer.direct", "selectServer.add", "selectServer.refresh", "selectServer.edit", "selectServer.delete", "selectServer.select"};
         for (var child : List.copyOf(children())) {
             if (child instanceof net.minecraft.client.gui.components.StringWidget label) { label.visible = false; continue; }
@@ -81,55 +85,63 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
                 b.visible = false;
                 continue;
             }
-            int index = -1;
-            for (int i = 0; i < keys.length; i++) if (keys[i].equals(key)) { index = i; break; }
+            int index = List.of(keys).indexOf(key);
             if (index < 0) continue;
-            int perRow = footerRows == 1 ? 6 : 3;
-            int gap = 4, bw = (stageW - gap * (perRow - 1)) / perRow;
-            int col = index % perRow, row = index / perRow;
-            b.setX(left + col * (bw + gap)); b.setY(footerY + row * 24);
+            int gap = 4, bw = (at.stageW - gap * (at.perRow - 1)) / at.perRow;
+            b.setX(at.x + index % at.perRow * (bw + gap)); b.setY(at.footerY + index / at.perRow * 24);
             b.setWidth(bw); b.setHeight(20);
+            b.setAlpha(0f);   // Maple draws it in drawMapleButtons.
         }
     }
 
     private void drawWorkspace(GuiGraphics g) {
         var t = dev.mapleclient.client.ui.Look.CURRENT;
-        int margin = width < 360 ? 8 : 12, stageW = Math.min(780, width - margin * 2);
-        int x = (width - stageW) / 2;
-        int headerY = 46, headerH = 38;
-        if (stageW < 360) { headerY = 42; headerH = 28; }
-        dev.mapleclient.client.ui.MaplePage.surface(g, x, headerY, stageW, headerH, t);
-        MapleUi.headingText(g, font, "Multiplayer", x + 14, headerY + (stageW < 360 ? 2 : 5), t.text);
-        if (stageW >= 360) MapleUi.smallText(g, font, "Saved and local servers", x + 14, headerY + 19, t.muted, false);
-        boolean split = stageW >= 480;
-        int listW = split ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
-        int rows = stageW >= 490 ? 1 : 2;
-        int footerY = height - margin - rows * 24;
-        int listY = stageW < 360 ? 78 : 92;
-        int listH = Math.max(24, footerY - listY - 8);
-        dev.mapleclient.client.ui.MaplePage.surface(g, x, stageW < 360 ? 78 : 92, listW, listH, t);
-        if (split) {
-            int sx = x + listW + 8, sw = stageW - listW - 8;
-            dev.mapleclient.client.ui.MaplePage.surface(g, sx, stageW < 360 ? 78 : 92, sw, listH, t);
-            dev.mapleclient.client.ui.MaplePage.section(g, font, sx + 10, 104, "Server details", t);
-            dev.mapleclient.client.ui.MaplePanel.divider(g, sx + 10, 119, sw - 20, t);
-            var selected = serverSelectionList == null ? null : serverSelectionList.getSelected();
-            if (selected instanceof ServerSelectionList.OnlineServerEntry entry) {
-                var data = entry.getServerData();
-                MapleUi.text(g, font, MapleUi.fitBody(font, data.name, sw - 20), sx + 10, 130, t.text, false);
-                MapleUi.smallText(g, font, MapleUi.fitSmall(font, data.ip, sw - 20), sx + 10, 145, t.muted, false);
-            } else {
-                for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", sw - 20, 3)) {
-                    int i = 0;
-                    // Draw the wrapped description below the section heading.
-                }
-                int ty = 130;
-                for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", sw - 20, 3)) {
-                    MapleUi.smallText(g, font, line, sx + 10, ty, t.muted, false); ty += 11;
-                }
+        Layout at = Layout.of(width, height);
+        dev.mapleclient.client.ui.MaplePage.surface(g, at.x, at.listY, at.listW, at.listH, t);
+        if (!at.details()) return;
+        int x = at.x + at.listW + 8, w = at.stageW - at.listW - 8, left = x + 10, room = w - 20, bottom = at.listY + at.listH - 8;
+        dev.mapleclient.client.ui.MaplePage.surface(g, x, at.listY, w, at.listH, t);
+        dev.mapleclient.client.ui.MaplePage.section(g, font, left, at.listY + 12, "Server details", t);
+        dev.mapleclient.client.ui.MaplePanel.divider(g, left, at.listY + 27, room, t);
+        int y = at.listY + 38;
+        if (serverSelectionList == null || !(serverSelectionList.getSelected() instanceof ServerSelectionList.OnlineServerEntry entry)) {
+            for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", room, 3)) {
+                MapleUi.smallText(g, font, line, left, y, t.muted, false);
+                y += 11;
             }
+            return;
+        }
+        ServerData data = entry.getServerData();
+        MapleUi.text(g, font, MapleUi.fitBody(font, data.name, room), left, y, t.text, false);
+        y += 17;
+        for (String[] row : details(data)) {
+            if (y + 20 > bottom) return;
+            MapleUi.smallText(g, font, row[0], left, y, t.muted, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, row[1], room), left, y + 10, t.text, false);
+            y += 25;
         }
     }
+
+    /** What is known about a server, as pairs of a label and a value. */
+    private static List<String[]> details(ServerData data) {
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[] {"Address", data.ip});
+        boolean answered = data.state() == ServerData.State.SUCCESSFUL || data.state() == ServerData.State.INCOMPATIBLE;
+        rows.add(new String[] {"Status", switch (data.state()) {
+            case SUCCESSFUL -> "Online";
+            case INCOMPATIBLE -> "Another version of Minecraft";
+            case UNREACHABLE -> "Can't be reached";
+            default -> "Checking";
+        }});
+        if (!answered) return rows;
+        if (data.state() == ServerData.State.SUCCESSFUL) {
+            if (data.status != null && !data.status.getString().isBlank()) rows.add(new String[] {"Players", data.status.getString()});
+            rows.add(new String[] {"Ping", data.ping + " ms"});
+        }
+        if (data.version != null && !data.version.getString().isBlank()) rows.add(new String[] {"Version", data.version.getString()});
+        return rows;
+    }
+
     @Override public void tick() {
         super.tick();
         syncPartners();
@@ -200,7 +212,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         };
     }
 
-    /** The START button can sit outside the row, where the list does not deliver clicks, so the screen handles it. */
+    /** The START button joins with one click, where a row needs two, so the screen handles it. */
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         ServerSelectionList list = this.serverSelectionList;
         if (chrome.mouseClicked(event.x(), event.y(), event.button())) return true;
@@ -295,7 +307,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
 
     /** A partner row: normal vanilla server row + subtle gold star underneath the 5-bar ping indicator + optional START CTA. */
     static final class PartnerEntry extends ServerSelectionList.OnlineServerEntry {
-        private static final int START_W = 46, START_H = 18;
+        private static final int START_W = 42, START_H = 14;
         private final ServerData data;
         private final boolean advertised;
         private final String startLabel;
@@ -317,11 +329,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         @Override public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float delta) {
             int x = getContentX(), y = getContentY(), w = getContentWidth(), h = getContentHeight();
             var t = dev.mapleclient.client.ui.Look.CURRENT;
-            int accentInk = t.light ? t.accent : t.accentLight;
-            if (advertised) {
-                Gfx.fillRound(g, x - 3, y - 3, w + 6, h + 6, 4, t.accentGlow);
-                Gfx.strokeRound(g, x - 3, y - 3, w + 6, h + 6, 4, 1f, accentInk);
-            }
+            if (advertised) Gfx.fillRound(g, getX(), getY(), getWidth(), getHeight(), 5, t.accentGlow);
             super.renderContent(g, mouseX, mouseY, hovered, delta);
 
             if (!startLabel.isEmpty()) drawStart(g, mouseX, mouseY, x, y, w, h);
@@ -332,7 +340,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
             if (startVisible && starX + starSize >= startX - 2 && starY + starSize >= startY) {
                 starX = Math.max(x + 36, startX - starSize - 4);
             }
-            Glyphs.draw(g, Icons.STAR, starX, starY, starSize, STAR);
+            Glyphs.draw(g, Icons.STAR, starX, starY, starSize, t.light ? STAR_ON_LIGHT : STAR);
             if (mouseX >= starX - 2 && mouseX < starX + starSize + 2 && mouseY >= starY - 2 && mouseY < starY + starSize + 2) {
                 MapleTooltip.track(starTipKey, "Official Maple partner server", mouseX, mouseY);
             }
@@ -341,12 +349,10 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         private void drawStart(GuiGraphics g, int mouseX, int mouseY, int x, int y, int w, int h) {
             var font = Minecraft.getInstance().font;
             var t = dev.mapleclient.client.ui.Look.CURRENT;
-            int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-            boolean outside = x + w + 6 + START_W + 4 <= screenW;
-            startW = outside ? START_W : 40;
-            startH = outside ? START_H : 13;
-            startX = outside ? x + w + 6 : x + w - startW - 3;
-            startY = outside ? y + (h - startH) / 2 : y + h - startH - 1;
+            startW = START_W;
+            startH = START_H;
+            startX = x + w - startW - 3;
+            startY = y + h - startH;
             startVisible = true;
             boolean over = mouseX >= startX && mouseX < startX + startW && mouseY >= startY && mouseY < startY + startH;
             Gfx.fillRound(g, startX, startY, startW, startH, 5, over ? t.accentLight : t.accent);
