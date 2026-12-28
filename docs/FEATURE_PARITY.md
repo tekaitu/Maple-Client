@@ -58,7 +58,9 @@ Known HUD limits:
 | Nametag, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
 | Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
+| Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
+| Chat filters, stacked repeats | Yes | Mostly | Missing | Missing |
+| Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
@@ -110,7 +112,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Add the most requested missing mods: chat tools, saturation, item counter, scoreboard options.
+1. Add the most requested missing mods: saturation, item counter, scoreboard options.
 2. Add profiles and key binds to the shared screen.
 3. Bring nametag and raw input to 1.8.9.
 4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.

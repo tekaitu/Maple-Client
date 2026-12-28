@@ -11,6 +11,7 @@
     "AvatarRenderStateMixin",
     "LivingEntityRendererAccessor",
     "CameraMixin",
+    "ChatComponentMixin",
     "GameRendererMixin",
     "LightTextureMixin",
     "LevelMixin",

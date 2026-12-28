@@ -13,6 +13,7 @@ import dev.mapleclient.core.pvp.LowFireMod;
 import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
+import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
@@ -41,6 +42,7 @@ public final class PvpHooks {
     public static final RawInputMod RAW = new RawInputMod();
     public static final HitboxesMod HITBOXES = new HitboxesMod();
     public static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
@@ -60,7 +62,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -138,6 +140,20 @@ public final class PvpHooks {
     public static long dayTime(net.minecraft.world.level.Level level, long real) { return changesSky(level) ? TIME_WEATHER.time(cfg(), real) : real; }
     public static float rain(net.minecraft.world.level.Level level, float real) { return changesSky(level) ? TIME_WEATHER.rain(cfg(), real) : real; }
     public static float thunder(net.minecraft.world.level.Level level, float real) { return changesSky(level) ? TIME_WEATHER.thunder(cfg(), real) : real; }
+
+    /** A chat message as it is shown: with its time in front, which copies the message when it is clicked. */
+    public static net.minecraft.network.chat.Component chatMessage(net.minecraft.network.chat.Component message) {
+        if (!on(CHAT)) return message;
+        String stamp = CHAT.stamp(cfg(), java.time.LocalTime.now());
+        if (stamp.isEmpty()) return message;
+        var time = net.minecraft.network.chat.Component.literal(stamp).withStyle(net.minecraft.ChatFormatting.GRAY);
+        if (CHAT.copies(cfg())) time.withStyle(style -> style
+            .withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(message.getString()))
+            .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(net.minecraft.network.chat.Component.literal("Click to copy"))));
+        return net.minecraft.network.chat.Component.empty().append(time).append(" ").append(message);
+    }
+
+    public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
 
     // ---- Hitboxes: how the game's own boxes are drawn -----------------------------------------------------------------------
 

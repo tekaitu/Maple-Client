@@ -2,6 +2,7 @@ package dev.mapleclient.legacy.mod;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
@@ -32,11 +33,18 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.text.ClickEvent;
+import net.minecraft.text.HoverEvent;
+import net.minecraft.text.LiteralText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
+
+import java.time.LocalTime;
 
 /** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
 public final class LegacyMods {
@@ -49,6 +57,7 @@ public final class LegacyMods {
     private static final HitColorMod HIT_COLOR = new HitColorMod();
     private static final HitboxesMod HITBOXES = new HitboxesMod();
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
@@ -57,7 +66,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, PERSPECTIVE, CHAT}) ModRegistry.register(mod);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
@@ -210,6 +219,34 @@ public final class LegacyMods {
 
     public static float rain(World world, float real) { return changesSky(world) ? TIME_WEATHER.rain(config(), real) : real; }
     public static float thunder(World world, float real) { return changesSky(world) ? TIME_WEATHER.thunder(config(), real) : real; }
+
+    // ---- chat ------------------------------------------------------------------------------------------------------------------
+
+    /** This version cannot copy on a click. As its own class it can't be confused with an event sent by a server. */
+    private static final class CopyEvent extends ClickEvent {
+        CopyEvent(String text) { super(Action.SUGGEST_COMMAND, text); }
+    }
+
+    /** A chat message as it is shown: with its time in front, which copies the message when it is clicked. */
+    public static Text chatMessage(Text message) {
+        if (!on(CHAT)) return message;
+        String stamp = CHAT.stamp(config(), LocalTime.now());
+        if (stamp.isEmpty()) return message;
+        Text time = new LiteralText(stamp);
+        time.getStyle().setFormatting(Formatting.GRAY);
+        if (CHAT.copies(config())) time.getStyle()
+            .setClickEvent(new CopyEvent(Formatting.strip(message.asUnformattedString())))
+            .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new LiteralText("Click to copy")));
+        return new LiteralText("").append(time).append(" ").append(message);
+    }
+
+    /** The text to copy when this part of the chat is clicked, or null when it is not one of our times. */
+    public static String copied(Text clicked) {
+        ClickEvent event = clicked == null ? null : clicked.getStyle().getClickEvent();
+        return event instanceof CopyEvent ? event.getValue() : null;
+    }
+
+    public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
 
     // ---- hit colour ------------------------------------------------------------------------------------------------------------
 

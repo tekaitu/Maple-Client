@@ -6,6 +6,7 @@
   "client": [
     "ArmorFeatureRendererMixin",
     "CameraMixin",
+    "ChatHudMixin",
     "ClientPlayerInteractionManagerMixin",
     "EntityRenderDispatcherMixin",
     "GameMenuScreenMixin",
@@ -17,6 +18,7 @@
     "KeyBindingMixin",
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
+    "ScreenMixin",
     "TextRendererMixin",
     "TranslationStorageMixin",
     "WorldMixin",
