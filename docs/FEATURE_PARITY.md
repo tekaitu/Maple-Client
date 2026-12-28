@@ -89,7 +89,7 @@ Known HUD limits:
 | Field of view: steady while sprinting, drawing a bow or diving | Yes | Mostly | The game's own "FOV Effects" option | Done (U, R) |
 | Titles: smaller, fitted to the screen, or hidden | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
 | Tab list: ping as a number, server text hidden | Yes | Mostly | Done (U; the ping G, the hidden text only attached) | Done (U; the ping R, the hidden text only attached) |
-| Enchantment glint: colour, or hidden | Yes | Mostly | Missing: this version draws the shine from a coloured picture | Done (U, R; hiding C) |
+| Enchantment glint: colour, or hidden | Yes | Mostly | Done (U, G for items; worn armour takes the same path but was not seen) | Done (U, R; hiding C) |
 | Colour saturation of the world | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
 | Scrollable tooltips | Yes | Mostly | Done (U, G) | Done (U, R) |
 | Chunk borders | Yes | Mostly | The game's own F3 + G | Done (U, R) |
@@ -190,5 +190,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps from the tables above: the enchantment glint on 1.21.11, "Blur" and "Animations" on 1.8.9, "Animations" in the shared screens, and the gallery of theme previews.
+1. Smaller gaps from the tables above: "Blur" and "Animations" on 1.8.9, "Animations" in the shared screens, and the gallery of theme previews.
 

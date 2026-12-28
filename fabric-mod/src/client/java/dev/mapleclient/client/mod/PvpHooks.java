@@ -52,6 +52,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
     public static final dev.mapleclient.core.visual.TitlesMod TITLES = new dev.mapleclient.core.visual.TitlesMod();
     public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
+    public static final dev.mapleclient.core.visual.GlintMod GLINT = new dev.mapleclient.core.visual.GlintMod();
     public static final dev.mapleclient.core.visual.ClassicPvpMod CLASSIC = new dev.mapleclient.core.visual.ClassicPvpMod(true);
     public static final dev.mapleclient.core.visual.ItemPhysicsMod ITEM_PHYSICS = new dev.mapleclient.core.visual.ItemPhysicsMod();
     public static final dev.mapleclient.core.visual.SkinLayersMod SKIN_LAYERS = new dev.mapleclient.core.visual.SkinLayersMod();
@@ -86,7 +87,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -272,6 +273,10 @@ public final class PvpHooks {
         if (!on(TITLES)) return 1;
         return TITLES.scale(cfg(), Math.max(font.width(title) * 4, subtitle == null ? 0 : font.width(subtitle) * 2), screenWidth);
     }
+
+    public static boolean glintHidden() { return on(GLINT) && !GLINT.shows(cfg()); }
+    public static boolean glintColored() { return on(GLINT); }
+    public static int glintColor() { return GLINT.argb(cfg()); }
 
     public static int tabPingRoom(int vanilla) { return on(TAB_LIST) ? TAB_LIST.room(cfg(), vanilla) : vanilla; }
     public static boolean tabHeaderHidden() { return on(TAB_LIST) && !TAB_LIST.header(cfg()); }

@@ -1182,6 +1182,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifySaturation(context);
         verifyMotionBlur(context);
         verifySkinLayers(context);
+        verifyGlint(context);
         verifyItemPhysics(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
@@ -2165,6 +2166,49 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("motion blur shows " + Integer.toHexString(pixel) + " instead of red " + expected[0] + " and blue " + expected[1],
                 Math.abs((pixel >> 16 & 255) - expected[0]) <= 2 && Math.abs((pixel & 255) - expected[1]) <= 2);
         }
+    }
+
+    /** Shows enchanted items with the game's shine, two colours of Maple's and none. */
+    private static void verifyGlint(ClientGameTestContext context) {
+        check("the glint hooks are applied", hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$hideGlint")
+            && hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$tintGlint")
+            && hasHook("net.minecraft.client.renderer.rendertype.RenderSetup", "maple$grayGlint"));
+        var mod = dev.mapleclient.client.mod.PvpHooks.GLINT;
+        context.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+                g.fill(0, 0, width, height, 0xFF202020);
+                g.pose().pushMatrix();
+                g.pose().scale(6, 6);
+                var items = new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.IRON_SWORD, net.minecraft.world.item.Items.IRON_CHESTPLATE, net.minecraft.world.item.Items.BOW};
+                for (int i = 0; i < items.length; i++) {
+                    var stack = new net.minecraft.world.item.ItemStack(items[i]);
+                    stack.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                    g.renderItem(stack, 10 + 30 * i, 20);
+                }
+                g.pose().popMatrix();
+            }
+        });
+        for (String look : new String[] {"game", "#E25303", "#20E040", "hidden"}) {
+            context.runOnClient(mc -> {
+                var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+                mod.setEnabled(cfg, !look.equals("game"));
+                dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), mod.settings().get(0), Boolean.toString(!look.equals("hidden")));
+                if (look.startsWith("#")) dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), mod.settings().get(1), look);
+            });
+            context.runOnClient(mc -> {
+                for (var picture : new net.minecraft.resources.Identifier[] {net.minecraft.client.renderer.entity.ItemRenderer.ENCHANTED_GLINT_ITEM, net.minecraft.client.renderer.entity.ItemRenderer.ENCHANTED_GLINT_ARMOR}) {
+                    var view = mc.getTextureManager().getTexture(picture).getTextureView();
+                    check(picture + " is replaced only with the mod", (dev.mapleclient.client.render.GlintColor.picture(view) == view) == look.equals("game"));
+                }
+            });
+            context.waitTicks(6);
+            context.takeScreenshot("glint-" + look.replace("#", ""));
+        }
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            for (var setting : mod.settings()) dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), setting, setting.defaultValue());
+            mod.setEnabled(cfg, false);
+        });
     }
 
     /** Shows players with the flat and with the raised outer layer beside each other, because a world can't be loaded here. */

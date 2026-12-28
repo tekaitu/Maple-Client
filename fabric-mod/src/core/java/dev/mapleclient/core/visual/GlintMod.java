@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** The moving shine on enchanted items and armour. Newer versions draw it from a coloured picture, so only old ones list this. */
+/** The moving shine on enchanted items and armour. */
 public final class GlintMod implements MapleMod {
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.<Setting>asList(
         Setting.toggle("show", "Show the shine", "Off makes enchanted items look like plain ones.", true),
