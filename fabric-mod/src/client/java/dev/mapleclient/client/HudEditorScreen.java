@@ -15,6 +15,7 @@ import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MapleScreen;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
+import dev.mapleclient.client.ui.MapleEditBox;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.SettingsPanel;
 import dev.mapleclient.client.nativeui.MapleUiNative;
@@ -159,7 +160,7 @@ public final class HudEditorScreen extends MapleScreen {
         buttonCentreX[0] = hubX + hubW / 2; buttonCentreY[0] = hubY + hubH / 2;
         buttonCentreX[1] = qx + widgetsW / 2; buttonCentreY[1] = quickY + quickSize / 2;
         buttonCentreX[2] = doneX + (smallHub ? 34 : 42) / 2; buttonCentreY[2] = quickY + quickSize / 2;
-        search = new EditBox(font, 0, 0, 100, 12, Component.literal("Search widgets"));
+        search = new MapleEditBox(font, 0, 0, 100, 12, Component.literal("Search widgets"));
         search.setBordered(false);
         search.setTextShadow(false);
         search.addFormatter((value, cursor) -> MapleUi.formatSearch(value));
@@ -516,7 +517,7 @@ public final class HudEditorScreen extends MapleScreen {
                 case CUSTOMIZE -> "Customize";
             };
             MapleUi.text(g, font, label, popX + 12, ry + (MENU_ROW - MapleUi.LINE) / 2, t.text, false);
-            if (menuActs.get(i) == Act.CUSTOMIZE) MapleUi.icon(g, popX + popW - 22, ry + (MENU_ROW - 10) / 2, 10, MapleUi.ICON_SETTINGS, hover ? accentInk : t.muted);
+            if (menuActs.get(i) == Act.CUSTOMIZE) Glyphs.draw(g, Icons.SETTINGS, popX + popW - 22, ry + (MENU_ROW - 10) / 2, 10, hover ? accentInk : t.muted);
         }
     }
 
@@ -553,7 +554,7 @@ public final class HudEditorScreen extends MapleScreen {
 
         boolean overClose = !confirmResetModal.isOpen() && mx >= popX + popW - 26 && mx < popX + popW - 8 && my >= popY + 8 && my < popY + 26;
         if (overClose) Gfx.fillRound(g, popX + popW - 26, popY + 8, 18, 18, 5, t.cardHoverFill);
-        MapleUi.icon(g, popX + popW - 22, popY + 12, 10, MapleUi.ICON_CLOSE, overClose ? t.text : t.muted);
+        Glyphs.draw(g, Icons.CLOSE, popX + popW - 22, popY + 12, 10, overClose ? t.text : t.muted);
         style.render(g, mx, my, t, true);
         int cw = chipW(), fy = footY();
         drawChip(g, popX + POP_PAD, fy, cw, "Reset options", !confirmResetModal.isOpen() && mx >= popX + POP_PAD && mx < popX + POP_PAD + cw && my >= fy && my < fy + 20, t);
@@ -571,7 +572,7 @@ public final class HudEditorScreen extends MapleScreen {
         int sx = popX + POP_PAD, sy = popY + 28, sw = popW - POP_PAD * 2;
         boolean focus = search != null && search.isFocused();
         MapleTextField.drawChrome(g, sx, sy, sw, 18, 6f, focus, t);
-        MapleUi.icon(g, sx + 6, sy + 4, 10, MapleUi.ICON_SEARCH, focus ? accentInk : t.muted);
+        Glyphs.draw(g, Icons.SEARCH, sx + 6, sy + 4, 10, focus ? accentInk : t.muted);
         List<HudElement> rows = listMatches();
         if (rows.isEmpty()) { MapleUi.centeredSmall(g, font, "No widgets match.", popX + popW / 2, listTop() + 7, t.muted); return; }
         for (int i = 0; i < listVisible; i++) {

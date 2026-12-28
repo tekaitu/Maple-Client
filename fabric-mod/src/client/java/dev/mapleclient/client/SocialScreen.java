@@ -62,6 +62,7 @@ import java.util.function.Supplier;
  */
 public final class SocialScreen extends MapleScreen {
     private enum SubTab { FRIENDS, CHATS, REQUESTS, FIND, BLOCKED, PRIVACY }
+    private static final int[] SUB_TAB_ICONS = {Icons.PLAYERS, Icons.CHAT, Icons.ADD_FRIEND, Icons.SEARCH, Icons.BLOCKED, Icons.SHIELD};
 
     private static final String[] REPORT_CATEGORIES = {
         "spam", "harassment", "impersonation", "scam", "inappropriate_content", "other"
@@ -74,6 +75,10 @@ public final class SocialScreen extends MapleScreen {
         HitAction(int x, int y, int w, int h, Runnable action, Runnable rightAction) {
             this.x = x; this.y = y; this.w = w; this.h = h;
             this.action = action; this.rightAction = rightAction;
+        }
+        HitAction within(int top, int bottom) {
+            int from = Math.max(y, top);
+            return new HitAction(x, from, w, Math.max(0, Math.min(y + h, bottom) - from), action, rightAction);
         }
         boolean hit(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -164,8 +169,7 @@ public final class SocialScreen extends MapleScreen {
 
         MessagesPage currentPage = selectedConversationId != null ? MapleSocialClient.messagesFor(selectedConversationId) : null;
         boolean hasLoadOlder = canLoadOlderPage(selectedConversationId, currentPage);
-        int headerReserve = MapleChrome.reserve(width, height) + (width < 360 ? 36 : 40);
-        layout = new SocialLayout(width, height, headerReserve, hasLoadOlder);
+        layout = new SocialLayout(contentX, contentY, contentW, contentBottom - contentY, hasLoadOlder);
 
         if (!MapleSocialClient.isSignedIn()) {
             MapleSocialClient.setSocialScreenState(true, null);
@@ -186,7 +190,7 @@ public final class SocialScreen extends MapleScreen {
                 }));
             currentPage = MapleSocialClient.messagesFor(initialConvId);
             hasLoadOlder = canLoadOlderPage(initialConvId, currentPage);
-            layout = new SocialLayout(width, height, headerReserve, hasLoadOlder);
+            layout = new SocialLayout(contentX, contentY, contentW, contentBottom - contentY, hasLoadOlder);
         }
 
         boolean showLeft = layout.split || selectedConversationId == null;
@@ -424,7 +428,6 @@ public final class SocialScreen extends MapleScreen {
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
         if (reportReasonBox != null) { reportReasonBox.setTextColor(t.text); reportReasonBox.setTextColorUneditable(t.muted); }
 
-        MaplePage.header(g, font, contentX, contentY, contentW, "Social", "Friends, presence and private conversations", t);
         McCanvas canvas = McCanvas.of(g);
 
         if (!MapleSocialClient.isSignedIn()) {
@@ -459,7 +462,8 @@ public final class SocialScreen extends MapleScreen {
         MenuLayout.Rect stage = layout.stage;
         boolean compactState = stage.h() < 108;
         int cardW = Math.min(340, stage.w() - 16);
-        int cardH = Math.max(56, Math.min(compactState ? 72 : 132, stage.h() - 8));
+        List<String> body = MapleUi.wrapSmall(font, MapleLanguage.tr("social.signInBody"), cardW - 24, 3);
+        int cardH = Math.max(56, Math.min(compactState ? 72 : 84 + body.size() * 11, stage.h() - 8));
         int x = stage.x() + (stage.w() - cardW) / 2, y = stage.y() + (stage.h() - cardH) / 2;
         MaplePage.surface(g, x, y, cardW, cardH, t);
         int accent = t.light ? t.accent : t.accentLight;
@@ -481,7 +485,7 @@ public final class SocialScreen extends MapleScreen {
         int ty = y + 60;
         MapleUi.text(g, font, MapleUi.fitBody(font, MapleLanguage.tr("social.signInTitle"), cardW - 24), x + 12, ty, t.text, false);
         ty += 15;
-        for (String line : MapleUi.wrapSmall(font, MapleLanguage.tr("social.signInBody"), cardW - 24, 3)) {
+        for (String line : body) {
             if (ty + 10 > y + cardH - 4) break;
             MapleUi.smallText(g, font, line, x + 12, ty, t.muted, false); ty += 11;
         }
@@ -569,47 +573,48 @@ public final class SocialScreen extends MapleScreen {
         // 4. List content
         int lx = layout.friendsList.x();
         int lw = layout.friendsList.w();
+        int firstRow = hitActions.size();
         switch (activeSubTab) {
             case FRIENDS -> drawFriendsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
             case CHATS -> drawChatsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
             case REQUESTS -> drawRequestsList(g, canvas, lx, listTop, lw, listH, mx, my, t);
             case FIND -> drawFindList(g, canvas, lx, listTop, lw, listH, mx, my, t);
             case BLOCKED -> drawBlockedList(g, canvas, lx, listTop, lw, listH, mx, my, t);
-            case PRIVACY -> drawPrivacyPanel(g, lx, listTop, lw, listH, mx, my, t);
+            case PRIVACY -> drawPrivacyPanel(g, canvas, lx, listTop, lw, listH, mx, my, t);
         }
+        // Rows that are scrolled out of sight must not take clicks meant for the tabs or the search field above them.
+        for (int i = firstRow; i < hitActions.size(); i++) hitActions.set(i, hitActions.get(i).within(listTop, listTop + listH));
     }
 
     private void drawTabsStrip(GuiGraphics g, int mx, int my, MapleTheme t) {
-        MenuLayout.Rect tb = layout.sectionTabs;
         int reqCount = MapleSocialClient.requests().incoming().size();
         int unreadTotal = MapleSocialClient.totalUnreadMessages();
         int friendCount = MapleSocialClient.friends().size();
         String[] labels = {
             MapleLanguage.tr("social.tab.friends") + (friendCount > 0 ? " " + friendCount : ""),
             MapleLanguage.tr("social.tab.chats") + (unreadTotal > 0 ? " " + unreadTotal : ""),
-            MapleLanguage.tr("social.tab.requests") + (reqCount > 0 ? " " + reqCount : ""),
+            MapleLanguage.tr("social.tab.requests"),
             MapleLanguage.tr("social.tab.find"),
             MapleLanguage.tr("social.tab.blocked"),
             MapleLanguage.tr("social.tab.privacy")
         };
-        SubTab[] vals = SubTab.values();
-        int gap = 3;
-        int tabW = (tb.w() - gap * (vals.length - 1)) / vals.length;
-        int x = tb.x();
-        for (int i = 0; i < vals.length; i++) {
-            SubTab target = vals[i];
-            int w = (i == vals.length - 1) ? (tb.right() - x) : tabW;
-            boolean sel = activeSubTab == target;
-            boolean hover = mx >= x && mx < x + w && my >= tb.y() && my < tb.bottom();
+        for (SubTab target : SubTab.values()) {
+            MenuLayout.Rect tab = layout.tab(target.ordinal());
+            boolean sel = activeSubTab == target, hover = tab.contains(mx, my);
             boolean alert = (target == SubTab.CHATS && unreadTotal > 0) || (target == SubTab.REQUESTS && reqCount > 0);
-            MapleTab.draw(g, font, x, tb.y(), w, tb.h(), labels[i], sel, hover, alert, t);
-            hitActions.add(new HitAction(x, tb.y(), w, tb.h(), () -> {
+            String label = labels[target.ordinal()];
+            if (layout.iconTabs) {
+                MapleTab.drawIcon(g, tab.x(), tab.y(), tab.w(), tab.h(), SUB_TAB_ICONS[target.ordinal()], sel, hover, alert, t);
+                if (hover) MapleTooltip.track("social.tab." + target, label, mx, my);
+            } else {
+                MapleTab.draw(g, font, tab.x(), tab.y(), tab.w(), tab.h(), label, sel, hover, alert, t);
+            }
+            hitActions.add(new HitAction(tab.x(), tab.y(), tab.w(), tab.h(), () -> {
                 activeSubTab = target;
                 listScroll = listScrollTarget = 0f;
                 if (target == SubTab.FIND && !layout.split) selectConversation(null, false);
                 rebuildWidgetsSafe();
             }, null));
-            x += w + gap;
         }
     }
 
@@ -968,7 +973,7 @@ public final class SocialScreen extends MapleScreen {
         canvas.popClip();
     }
 
-    private void drawPrivacyPanel(GuiGraphics g, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
+    private void drawPrivacyPanel(GuiGraphics g, McCanvas canvas, int x, int y, int w, int h, int mx, int my, MapleTheme t) {
         PrivacySettings p = MapleSocialClient.privacy();
         int accentInk = t.light ? t.accent : t.accentLight;
         String[][] rows = {
@@ -976,9 +981,15 @@ public final class SocialScreen extends MapleScreen {
             {MapleLanguage.tr("social.privacy.presence"), p.presencePolicy(), "pr"},
             {MapleLanguage.tr("social.privacy.dm"), p.dmPolicy(), "dm"}
         };
-        int ry = y + 2;
+        int totalH = rows.length * 38 - 4;
+        float maxScroll = Math.max(0, totalH - h);
+        listScrollTarget = Math.max(0, Math.min(maxScroll, listScrollTarget));
+        listScroll = Math.max(0, Math.min(maxScroll, listScroll));
+        int right = x + w, top = y;
+        if (maxScroll > 0) w -= 5;
+        canvas.pushClip(x, y, w, h);
+        int ry = y - Math.round(listScroll);
         for (String[] row : rows) {
-            if (ry + 36 > y + h) break;
             MaplePanel.card(g, x, ry, w, 34, 6, t.cardFill, t.border, 0);
             String nice = switch (row[1]) {
                 case "everyone" -> "Everyone";
@@ -998,6 +1009,8 @@ public final class SocialScreen extends MapleScreen {
             hitActions.add(new HitAction(pillX, ry + 8, pillW, 18, () -> cyclePrivacy(kind, p), null));
             ry += 38;
         }
+        canvas.popClip();
+        if (maxScroll > 0) MapleUi.scrollbar(g, right - 3, top, h, listScroll / maxScroll, (float) h / totalH, t);
     }
 
     private void drawConversationsPanel(GuiGraphics g, McCanvas canvas, int mx, int my, MapleTheme t) {
@@ -1063,7 +1076,7 @@ public final class SocialScreen extends MapleScreen {
             MapleUi.centered(g, font, MapleUi.fitBody(font, "Start of your private DM with " + peerName, Math.max(40, msgW - 12)),
                 msgX + msgW / 2, feedTopY + feedHeight / 2 - 8, t.text);
             int ey = feedTopY + feedHeight / 2 + 6;
-            for (String line : MapleUi.wrapSmall(font, "Type below to send an encrypted launcher-relayed DM", Math.max(40, msgW - 12), 2)) {
+            for (String line : MapleUi.wrapSmall(font, "Write the first message below", Math.max(40, msgW - 12), 2)) {
                 if (ey + 10 > feedTopY + feedHeight) break;
                 MapleUi.centeredSmall(g, font, line, msgX + msgW / 2, ey, t.muted);
                 ey += 11;

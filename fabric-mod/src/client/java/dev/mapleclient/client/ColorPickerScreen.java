@@ -5,6 +5,7 @@ import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.MapleButton;
 import dev.mapleclient.client.ui.MaplePanel;
 import dev.mapleclient.client.ui.MapleTextField;
+import dev.mapleclient.client.ui.MapleEditBox;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.settings.ColorValue;
 import dev.mapleclient.core.theme.MapleTheme;
@@ -70,7 +71,7 @@ public final class ColorPickerScreen extends Screen {
         barX = svX + svW + 10;
         fy = svY + svH + 8;
 
-        hex = new EditBox(font, svX + 6, fy + 6, 62, 9, Component.literal("Hex colour"));
+        hex = new MapleEditBox(font, svX + 6, fy + 6, 62, 9, Component.literal("Hex colour"));
         hex.setBordered(false);
         hex.setTextShadow(false);
         hex.setMaxLength(7);

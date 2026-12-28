@@ -241,7 +241,11 @@ public final class MapleChrome {
     }
 
     public void drawHeader(GuiGraphics g, MapleTheme t) {
-        if (compact || barRect == null) return;
+        if (barRect == null) return;
+        if (compact) {
+            Gfx.fillRound(g, barRect.x() - 3, barRect.y() - 1, barRect.w() + 6, 24, 8, t.panel);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         int ink = t.light ? t.accent : t.accentLight;
@@ -258,7 +262,7 @@ public final class MapleChrome {
                 boolean hover = profileMenuOpen || profileRect.contains(mx, my);
                 Gfx.fillRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, hover ? t.cardHoverFill : t.cardSurface);
                 Gfx.strokeRound(g, profileRect.x(), profileRect.y(), profileRect.w(), profileRect.h(), 7, 0.5f, hover ? t.accent : t.border);
-                MapleAvatar.drawWithStatus(g, skinLookup.get(), playerName, profileRect.x() + 4, profileRect.y() + 3, profileRect.h() - 6,
+                MapleAvatar.drawWithStatus(g, skinLookup.get(), playerName, profileRect.x() + (profileRect.w() - profileRect.h() + 6) / 2, profileRect.y() + 3, profileRect.h() - 6,
                     MaplePlatformState.current().signedIn() ? MapleNavigationBar.statusColor(MapleSocialClient.selfStatus(), t) : 0, t);
             } else {
                 MapleNavigationBar.drawProfileChip(g, font, profileRect, skinLookup.get(), playerName, profileMenuOpen || profileRect.contains(mx, my), true, t);

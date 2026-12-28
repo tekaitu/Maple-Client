@@ -11,7 +11,7 @@ public final class MapleTextField {
     private MapleTextField() { }
 
     public static EditBox create(Font font, int x, int y, int w, int h, String narration, String hint, int maxLength) {
-        EditBox box = new EditBox(font, x, y, Math.max(20, w), Math.max(10, h), Component.literal(narration));
+        EditBox box = new MapleEditBox(font, x, y, Math.max(20, w), Math.max(10, h), Component.literal(narration));
         box.setBordered(false);
         box.setTextShadow(false);
         box.setMaxLength(maxLength);

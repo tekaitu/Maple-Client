@@ -75,11 +75,11 @@ public final class MapleButton extends Button {
         String label = getMessage().getString();
         int pad = w < 90 ? 6 : 8;
         if (style == Style.ICON || (iconKind >= 0 && label.isEmpty())) {
-            int is = Math.min(MapleComponentKit.ICON_GLYPH, h - 4);
-            MapleUi.icon(g, x + (w - is) / 2, y + (h - is) / 2, is, iconKind, iconColor);
+            int is = Math.min(MapleComponentKit.ICON_GLYPH, Math.round(h * 0.56f));
+            Glyphs.draw(g, iconKind, x + (w - is) / 2, y + (h - is) / 2, is, iconColor);
         } else if ((style == Style.NAV || style == Style.TAB) && iconKind >= 0) {
             int is = w < 90 ? 12 : Math.min(14, h - 6);
-            MapleUi.icon(g, x + pad, y + (h - is) / 2, is, iconKind, iconColor);
+            Glyphs.draw(g, iconKind, x + pad, y + (h - is) / 2, is, iconColor);
             String fitted = MapleUi.fitBody(font, label, w - pad * 2 - is - 6);
             MapleUi.text(g, font, fitted, x + pad + is + 6, ty, textColor, false);
         } else {

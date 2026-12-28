@@ -178,7 +178,7 @@ Gameplay mod notes:
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
 | Title, welcome, multiplayer | Done, Java only; the server list follows the theme and shows players, ping and version (G) | Vanilla title with a Maple button |
-| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
+| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows (G, with made-up friends) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
 
@@ -192,7 +192,7 @@ Profiles can be shared as a code through the clipboard. An account switcher, hos
 
 ### Icons and logo
 
-- Maple draws its own 121 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
+- Maple draws its own 123 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
 - The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
 - The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
