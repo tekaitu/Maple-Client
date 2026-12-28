@@ -37,7 +37,7 @@ class ModsScreenModelTest {
         @Override public void setPageState(int id, String[] values) { page = values; sent++; }
         @Override public void setPalette(int[] palette) { palettes++; }
         /** Maple-UI reports a page it opens for the host the same way as one the player opened. */
-        @Override public void openPage(int page) { events.add(page == -2 ? "page\tappearance" : page == -3 ? "page\tprofiles" : page == -4 ? "page\tkeys" : "open\t" + page); }
+        @Override public void openPage(int page) { events.add(page == -2 ? "page\tappearance" : page == -3 ? "page\tprofiles" : page == -4 ? "page\tkeys" : page == -5 ? "page\twaypoints" : "open\t" + page); }
         @Override public String pollEvent() { return events.poll(); }
 
         List<String> settingKeys() {
@@ -230,5 +230,41 @@ class ModsScreenModelTest {
         model.drainEvents();
         assertTrue(opened.isEmpty());
         assertTrue(mod(ModRegistry.userVisible().get(0).id()).enabled(config));
+    }
+
+    @Test void waypointsAreManagedOnTheirPage() {
+        ModRegistry.register(new dev.mapleclient.core.waypoint.WaypointsMod());
+        model = new ModsScreenModel(config, List.of(), new Profiles(directory), keys, new ModsScreenModel.Host() {
+            @Override public String clipboard() { return ""; }
+            @Override public void copy(String text) { }
+            @Override public void editHud(String id) { }
+            @Override public void done() { }
+        }).startAt("waypoint_list");
+        model.attach(session);
+        model.drainEvents();
+        assertEquals(List.of("", "world", "", "", ""), List.of(session.page));
+        event("waypoint", "add", "Base", "1 2");
+        assertTrue(session.page[0].startsWith("Write"));
+        event("waypoint", "add", "Base", "1 2 3");
+        assertEquals("Added Base.", session.page[0]);
+        assertEquals(List.of("Base", "1 2 3 \u00B7 Overworld \u00B7 4 m", "#E25303", "shown"), Arrays.asList(session.page).subList(5, 9));
+        assertEquals(1 | 4, state("waypoints"), "it was switched on");
+        event("waypoint", "edit", "0");
+        assertEquals(List.of("0", "Base", "1 2 3"), Arrays.asList(session.page).subList(2, 5));
+        event("waypoint", "save", "Farm", "nowhere");
+        assertEquals("0", session.page[2], "still open to be corrected");
+        event("waypoint", "save", "Farm", "4 5 6");
+        assertEquals("", session.page[2]);
+        event("waypoint", "color", "0");
+        event("waypoint", "toggle", "0");
+        assertEquals(List.of("Farm", "#3FB950", "hidden"), List.of(session.page[5], session.page[7], session.page[8]));
+        event("enabled", "" + index("waypoints"), "false");
+        event("page", "mods");
+        event("page", "waypoints");
+        assertTrue(session.page[0].contains("switched off"));
+        event("waypoint", "delete", "0");
+        event("waypoint", "delete", "0");
+        assertEquals("That waypoint is gone.", session.page[0]);
+        assertEquals(5, session.page.length);
     }
 }

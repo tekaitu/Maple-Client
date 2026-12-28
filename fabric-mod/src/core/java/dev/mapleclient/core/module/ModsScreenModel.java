@@ -6,12 +6,15 @@ import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.profile.ProfileStore;
 import dev.mapleclient.core.profile.Profiles;
+import dev.mapleclient.core.settings.ColorValue;
 import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.settings.SettingRows;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.waypoint.Waypoint;
+import dev.mapleclient.core.waypoint.WaypointsMod;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,7 +32,7 @@ import java.util.Set;
  */
 public final class ModsScreenModel {
     /** Pages of the screen besides the page of each mod; must match {@code open_page} in Maple-UI. */
-    private static final int LIST = -1, APPEARANCE = -2, PROFILES = -3, KEYS = -4;
+    private static final int LIST = -1, APPEARANCE = -2, PROFILES = -3, KEYS = -4, WAYPOINTS = -5;
     /** State bits; must match {@code ModEntry::parse} in Maple-UI. */
     private static final int ENABLED = 1, FAVORITE = 2, SWITCHABLE = 4;
 
@@ -40,7 +43,7 @@ public final class ModsScreenModel {
         void setSettings(String[] strings, int[] numbers);
         void setPalette(int[] palette);
         void openPage(int page);
-        /** What the profiles or key binds page shows; the order of the values must match {@code set_page_state} in Maple-UI. */
+        /** What the profiles, key binds or waypoints page shows; the order of the values must match {@code set_page_state} in Maple-UI. */
         void setPageState(int page, String[] values);
         /** The next event, or null when there is none. */
         String pollEvent();
@@ -70,6 +73,10 @@ public final class ModsScreenModel {
     /** What the last profile action did. */
     private String status = "";
     private List<String> profileNames = Collections.emptyList();
+    /** Null where this version has none. */
+    private final WaypointsMod waypoints;
+    /** The waypoint whose name and place are in the form, or -1. */
+    private int editing = -1;
     /** The key that waits for the player to press something, or -1. */
     private int listening = -1;
 
@@ -84,13 +91,17 @@ public final class ModsScreenModel {
         for (Setting s : Appearance.settings()) if (!hidden.contains(s.key())) shown.add(s);
         appearance = Collections.unmodifiableList(shown);
         mods = ModRegistry.userVisible();
+        WaypointsMod found = null;
+        for (MapleMod mod : mods) if (mod instanceof WaypointsMod) found = (WaypointsMod) mod;
+        waypoints = found;
     }
 
-    /** Chooses the first page: {@code appearance}, {@code profiles}, {@code keys} or the id of a mod. Anything else is the list. */
+    /** Chooses the first page: {@code appearance}, {@code profiles}, {@code keys}, {@code waypoint_list} or the id of a mod. Anything else is the list. */
     public ModsScreenModel startAt(String place) {
         if (place.equals("appearance")) show(APPEARANCE);
         else if (place.equals("profiles")) show(PROFILES);
         else if (place.equals("keys")) show(KEYS);
+        else if (place.equals("waypoint_list")) show(WAYPOINTS);
         else for (int i = 0; i < mods.size(); i++) if (mods.get(i).id().equals(place)) show(i);
         return this;
     }
@@ -119,7 +130,7 @@ public final class ModsScreenModel {
             session.setPalette(MapleDashboardDesign.palette(now));
         }
         syncMods();
-        if (page == PROFILES || page == KEYS) syncPage();
+        if (page == PROFILES || page == KEYS || page == WAYPOINTS) syncPage();
         else if (page != LIST) syncSettings();
     }
 
@@ -129,6 +140,8 @@ public final class ModsScreenModel {
             values.add(profiles.active());
             values.add(status);
             values.addAll(profileNames);
+        } else if (page == WAYPOINTS) {
+            addWaypoints(values);
         } else {
             for (int i = 0; i < keys.count(); i++) {
                 String conflict = keys.conflict(i);
@@ -205,13 +218,16 @@ public final class ModsScreenModel {
                 else if (value.equals("hud")) host.editHud("");
                 return;
             case "page":
-                show(value.equals("appearance") ? APPEARANCE : value.equals("profiles") ? PROFILES : value.equals("keys") ? KEYS : LIST);
+                show(value.equals("appearance") ? APPEARANCE : value.equals("profiles") ? PROFILES : value.equals("keys") ? KEYS : value.equals("waypoints") ? WAYPOINTS : LIST);
                 return;
             case "profile":
                 profile(value, f.length > 2 ? f[2] : "");
                 return;
             case "key":
                 key(value, f.length > 2 ? f[2] : "");
+                return;
+            case "waypoint":
+                if (waypoints != null) waypoint(value, f);
                 return;
             case "setting":
                 if (f.length > 2 && hasOptions()) set(value, f[2]);
@@ -240,6 +256,7 @@ public final class ModsScreenModel {
         sentPage = null;
         listening = -1;
         status = "";
+        editing = -1;
         if (next == PROFILES) profileNames = profiles.names();
     }
 
@@ -295,6 +312,48 @@ public final class ModsScreenModel {
 
     private static int number(String text) {
         try { return Integer.parseInt(text); } catch (NumberFormatException damaged) { return -1; }
+    }
+
+    // ---- waypoints ---------------------------------------------------------------------------------------------------------
+
+    /** A message, whether there is a world, the row being edited with its name and place, then name, detail, colour and state of each waypoint. */
+    private void addWaypoints(List<String> values) {
+        ModContext m = ModRegistry.context();
+        boolean ready = waypoints != null && m.inWorld();
+        Waypoint edited = ready ? waypoints.find(m, editing) : null;
+        if (edited == null) editing = -1;
+        String off = ready && !waypoints.enabled(config) && !waypoints.points(m).isEmpty() ? "Waypoints is switched off, so none are shown in the world." : "";
+        values.add(status.isEmpty() ? off : status);
+        values.add(ready ? "world" : "");
+        values.add(edited == null ? "" : Integer.toString(editing));
+        values.add(edited == null ? "" : edited.name);
+        values.add(edited == null ? "" : edited.position());
+        if (!ready) return;
+        for (Waypoint point : waypoints.points(m)) {
+            values.add(point.name);
+            values.add(waypoints.detail(m, point));
+            values.add(ColorValue.hex(point.rgb));
+            values.add(point.shown ? "shown" : "hidden");
+        }
+    }
+
+    private void waypoint(String action, String[] f) {
+        ModContext m = ModRegistry.context();
+        String first = f.length > 2 ? f[2] : "", second = f.length > 3 ? f[3] : "";
+        int row = number(first);
+        switch (action) {
+            case "add": status = waypoints.add(m, first, second); return;
+            case "save":
+                status = waypoints.change(m, editing, first, second);
+                if (status.startsWith("Changed")) editing = -1;
+                return;
+            case "cancel": editing = -1; status = ""; return;
+            case "edit": editing = row; status = ""; return;
+            case "color": waypoints.nextColor(m, row); return;
+            case "toggle": waypoints.toggle(m, row); return;
+            case "delete": status = waypoints.delete(m, row); editing = -1; return;
+            default:
+        }
     }
 
     // ---- key binds ---------------------------------------------------------------------------------------------------------

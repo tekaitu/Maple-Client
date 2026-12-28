@@ -18,6 +18,7 @@ import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
+import dev.mapleclient.core.screenshot.ScreenshotToolsMod;
 import dev.mapleclient.core.visual.BlockOutlineMod;
 import dev.mapleclient.core.visual.BoxSides;
 import dev.mapleclient.core.visual.ChunkBordersMod;
@@ -30,9 +31,12 @@ import dev.mapleclient.core.visual.SaturationMod;
 import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
+import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
+import dev.mapleclient.core.waypoint.WaypointsMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
+import dev.mapleclient.legacy.hud.LegacyWorldView;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
@@ -79,12 +83,15 @@ public final class LegacyMods {
     private static final TabListMod TAB_LIST = new TabListMod();
     private static final GlintMod GLINT = new GlintMod();
     private static final SaturationMod SATURATION = new SaturationMod();
+    private static final MenuBlurMod MENU_BLUR = new MenuBlurMod();
     private static final TooltipScrollMod TOOLTIPS = new TooltipScrollMod();
     private static final ChunkBordersMod CHUNK_BORDERS = new ChunkBordersMod();
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
+    public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
+    private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(true);
     private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -96,7 +103,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, NICK_HIDER, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -308,6 +315,11 @@ public final class LegacyMods {
         return event instanceof CopyEvent ? event.getValue() : null;
     }
 
+    public static Text screenshotSaved(Text message) { return on(SCREENSHOTS) ? LegacyScreenshots.saved(SCREENSHOTS, config(), message) : message; }
+
+    /** Whether the clicked part of the chat was a button behind a screenshot's message. */
+    public static boolean screenshotButton(Text clicked) { return LegacyScreenshots.clicked(clicked); }
+
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
 
     // ---- auto text and nick hider ---------------------------------------------------------------------------------------------
@@ -374,13 +386,32 @@ public final class LegacyMods {
     public static boolean glintHidden() { return on(GLINT) && !GLINT.shows(config()); }
     public static int glintColor(int vanilla) { return on(GLINT) ? GLINT.argb(config()) : vanilla; }
 
-    // ---- colour saturation, tooltips, chunk borders ---------------------------------------------------------------------------
+    // ---- colour saturation, menu blur, tooltips, chunk borders ----------------------------------------------------------------
+
+    private static final LegacyScreenEffect SATURATE = new LegacyScreenEffect("Colour Saturation", "desaturate", "Saturation");
+    private static final LegacyScreenEffect BLUR = new LegacyScreenEffect("Menu Blur", "blur", "Radius");
 
     /** Recolours the finished world picture, before the HUD is drawn on it. */
     public static void saturate(float tickDelta) {
         int percent = on(SATURATION) ? SATURATION.percent(config()) : 100;
-        if (percent != 100) LegacySaturation.render(percent / 100f, tickDelta);
+        if (percent != 100) SATURATE.render(percent / 100f, tickDelta);
     }
+
+    /** Blurs the world and the HUD before a menu is drawn over them. */
+    public static void blurBehindMenu() {
+        MinecraftClient game = MinecraftClient.getInstance();
+        if (game.world == null || !on(MENU_BLUR)) return;
+        int radius = MENU_BLUR.radius(config(), game.height, System.nanoTime());
+        if (radius == 0) return;
+        // The game's effect weighs every pixel in reach the same, which leaves double edges. Twice looks smooth.
+        BLUR.render(radius, 0);
+        BLUR.render(radius, 0);
+        // The effect switches off what menus rely on.
+        GlStateManager.enableDepthTest();
+        GlStateManager.enableAlphaTest();
+    }
+
+    public static int menuShade(int argb) { return on(MENU_BLUR) ? MENU_BLUR.shade(config(), argb) : argb; }
 
     public static void scrollTooltip(int wheel) { if (wheel != 0 && on(TOOLTIPS)) TOOLTIPS.scrolled(wheel / 120.0, System.currentTimeMillis()); }
 
@@ -390,7 +421,13 @@ public final class LegacyMods {
         return TOOLTIPS.top(config(), placed, height, screenHeight, lines.hashCode(), System.currentTimeMillis());
     }
 
-    public static void drawChunkBorders(float tickDelta) {
+    /** Everything in the world is drawn; the hand and the HUD come next. */
+    public static void worldDrawn(float tickDelta) {
+        if (on(WAYPOINTS)) LegacyWorldView.drawn(tickDelta);
+        drawChunkBorders(tickDelta);
+    }
+
+    private static void drawChunkBorders(float tickDelta) {
         Entity camera = MinecraftClient.getInstance().getCameraEntity();
         if (!on(CHUNK_BORDERS) || camera == null) return;
         int argb = CHUNK_BORDERS.argb(config());

@@ -54,6 +54,20 @@ public interface ModContext {
     /** Address of the current server; empty in singleplayer or without a world. */
     default String serverAddress() { return ""; }
 
+    /** A name of the current world or server that stays the same between visits; empty without a world. */
+    default String worldId() { return ""; }
+
+    /** The dimension the player is in, such as {@code minecraft:overworld}. */
+    default String dimension() { return "minecraft:overworld"; }
+
+    /**
+     * Where a point of the world is on the screen in the frame being drawn, in GUI units.
+     *
+     * @param out receives the place from the left and from the top
+     * @return false when the point is behind the camera
+     */
+    default boolean project(double x, double y, double z, float[] out) { return false; }
+
     /** Names of the player's active resource packs, the one with the highest priority first; empty when only the default is in use. */
     default java.util.List<String> resourcePacks() { return java.util.Collections.emptyList(); }
 
