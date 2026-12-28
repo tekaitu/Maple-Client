@@ -34,7 +34,9 @@ import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
+import dev.mapleclient.core.waypoint.WaypointsMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
+import dev.mapleclient.legacy.hud.LegacyWorldView;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
@@ -86,6 +88,7 @@ public final class LegacyMods {
     private static final ChunkBordersMod CHUNK_BORDERS = new ChunkBordersMod();
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
+    public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
     private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(true);
@@ -100,7 +103,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -418,7 +421,13 @@ public final class LegacyMods {
         return TOOLTIPS.top(config(), placed, height, screenHeight, lines.hashCode(), System.currentTimeMillis());
     }
 
-    public static void drawChunkBorders(float tickDelta) {
+    /** Everything in the world is drawn; the hand and the HUD come next. */
+    public static void worldDrawn(float tickDelta) {
+        if (on(WAYPOINTS)) LegacyWorldView.drawn(tickDelta);
+        drawChunkBorders(tickDelta);
+    }
+
+    private static void drawChunkBorders(float tickDelta) {
         Entity camera = MinecraftClient.getInstance().getCameraEntity();
         if (!on(CHUNK_BORDERS) || camera == null) return;
         int argb = CHUNK_BORDERS.argb(config());

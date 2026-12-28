@@ -53,7 +53,7 @@ public abstract class GameRendererMixin {
     private void maple$saturate(float tickDelta, long time, CallbackInfo ci) { LegacyMods.saturate(tickDelta); }
 
     @Inject(method = "renderWorld(IFJ)V", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
-    private void maple$chunkBorders(int pass, float tickDelta, long time, CallbackInfo ci) { LegacyMods.drawChunkBorders(tickDelta); }
+    private void maple$worldDrawn(int pass, float tickDelta, long time, CallbackInfo ci) { LegacyMods.worldDrawn(tickDelta); }
 
     @ModifyConstant(method = "getFov(FZ)F", constant = @Constant(floatValue = 60f))
     private float maple$underwaterFov(float vanilla) { return LegacyMods.underwaterFov(vanilla); }

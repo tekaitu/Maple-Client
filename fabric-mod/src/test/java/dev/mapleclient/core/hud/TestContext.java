@@ -81,6 +81,16 @@ final class TestContext implements ModContext {
     dev.mapleclient.core.module.BlockInfo block;
     @Override public dev.mapleclient.core.module.BlockInfo lookedAtBlock() { return block; }
 
+    String worldId = "world test", dimension = "minecraft:overworld";
+    @Override public String worldId() { return worldId; }
+    @Override public String dimension() { return dimension; }
+    /** Looks along +z from the player: one block is one unit, however far away. */
+    @Override public boolean project(double x, double y, double z, float[] out) {
+        out[0] = (float) (screenW / 2.0 + x - px);
+        out[1] = (float) (screenH / 2.0 - y + py);
+        return z > pz;
+    }
+
     /** Records what a widget draws. */
     static final class Rec implements Canvas {
         final List<String> texts = new ArrayList<String>();

@@ -47,6 +47,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** The Minecraft 1.8.9 implementation of {@link ModContext}. */
@@ -137,6 +138,30 @@ public final class LegacyModContext implements ModContext {
         return game.isIntegratedServerRunning() || game.getCurrentServerEntry() == null || game.getCurrentServerEntry().address == null
             ? "" : game.getCurrentServerEntry().address;
     }
+
+    private Object idSource;
+    private String worldId = "";
+
+    /** Put together again only when the player goes to another world or server. */
+    @Override public String worldId() {
+        MinecraftClient game = game();
+        Object source = game.isIntegratedServerRunning() ? game.getServer() : game.getCurrentServerEntry();
+        if (source != idSource) {
+            idSource = source;
+            worldId = game.isIntegratedServerRunning() ? "world " + game.getServer().getLevelName()
+                : serverAddress().isEmpty() ? "" : "server " + serverAddress().toLowerCase(Locale.ROOT);
+        }
+        return worldId;
+    }
+
+    /** Named as in later versions, which have the same three. */
+    @Override public String dimension() {
+        if (game().world == null) return "";
+        int id = game().world.dimension.getType();
+        return id == 0 ? "minecraft:overworld" : id == -1 ? "minecraft:the_nether" : id == 1 ? "minecraft:the_end" : "dimension:" + id;
+    }
+
+    @Override public boolean project(double x, double y, double z, float[] out) { return LegacyWorldView.project(x, y, z, out); }
 
     @Override public List<String> resourcePacks() {
         List<String> names = new ArrayList<String>();

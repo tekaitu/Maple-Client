@@ -12,6 +12,7 @@ import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import dev.mapleclient.legacy.ui.MapleLegacyHudEditorScreen;
+import dev.mapleclient.legacy.ui.MapleLegacyModsScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
@@ -34,10 +35,12 @@ public final class LegacyHud {
     private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH = new KeyBinding("key.maple.stopwatch", Keyboard.KEY_J, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH_RESET = new KeyBinding("key.maple.stopwatch_reset", Keyboard.KEY_K, "key.category.maple_core.general");
+    private static final KeyBinding WAYPOINTS = new KeyBinding("key.maple.waypoints", Keyboard.KEY_B, "key.category.maple_core.general");
+    private static final KeyBinding WAYPOINT_ADD = new KeyBinding("key.maple.waypoint_add", Keyboard.KEY_NONE, "key.category.maple_core.general");
     /** The keys of the saved messages; the player chooses them. */
     private static final KeyBinding[] MESSAGES = new KeyBinding[AutoTextMod.MESSAGES];
     /** Maple's keys that are not a module's on/off key, in the order they are listed. */
-    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET));
+    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET, WAYPOINTS, WAYPOINT_ADD));
     static {
         for (int i = 0; i < MESSAGES.length; i++)
             ACTIONS.add(MESSAGES[i] = new KeyBinding("key.maple.auto_text_" + (i + 1), Keyboard.KEY_NONE, "key.category.maple_core.general"));
@@ -95,6 +98,9 @@ public final class LegacyHud {
         while (STOPWATCH.wasPressed()) CoreWidgets.stopwatch().toggle(config, System.nanoTime());
         while (STOPWATCH_RESET.wasPressed()) CoreWidgets.stopwatch().reset(config);
         for (int i = 0; i < MESSAGES.length; i++) while (MESSAGES[i].wasPressed()) LegacyMods.sendText(i);
+        while (WAYPOINTS.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyModsScreen(null, "waypoint_list"));
+        while (WAYPOINT_ADD.wasPressed()) game.inGameHud.setOverlayMessage(LegacyMods.WAYPOINTS.add(LegacyModContext.INSTANCE, "", ""), false);
+        LegacyMods.WAYPOINTS.tick(LegacyModContext.INSTANCE, game.player.getHealth() > 0);
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
     }
 
@@ -122,6 +128,11 @@ public final class LegacyHud {
         List<HudElement> all = HudElementRegistry.all();
         LegacyCanvas canvas = null;
         int width = 0, height = 0;
+        if (LegacyMods.WAYPOINTS.enabled(config) && !editorOpen()) {
+            LegacyCanvas.shared().begin(0, 0, null);
+            LegacyMods.WAYPOINTS.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE);
+            LegacyCanvas.shared().end();
+        }
         for (int i = 0; i < all.size(); i++) {
             HudElement element = all.get(i);
             if (!element.visible(config)) continue;

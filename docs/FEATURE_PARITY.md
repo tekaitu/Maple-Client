@@ -89,7 +89,7 @@ Known HUD limits:
 | Auto text: five saved messages or commands on keys | Yes | Partly | Done (U; keys G, sending C) | Done (U, R) |
 | Nick hider: chat, tab list, sidebar, name tag, Maple's menus | Yes | Partly | Done (U; chat, tab list and menus G; the sidebar only attached, the name tag C) | Done (U, R; the Scoreboard widget C) |
 | Screenshot tools: copy, open the folder, delete | Yes | Partly | Partial: no copying (U, G) | Done (U, R; opening the folder C) |
-| Waypoints | Yes | Partly | Missing | Missing |
+| Waypoints: add, change, hide and delete; own list for each world and server; last death | Yes | Partly | Done (U; page without a world and the projection G, in a world C) | Done (U, R; multiplayer C) |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
 Gameplay mod notes:
@@ -103,6 +103,7 @@ Gameplay mod notes:
 - Colour Saturation uses the game's own screen effect and runs only while the mod is on and not at 100%. It takes steps of 25%, because 1.21.11 needs a prepared effect for each step. Its cost was not measured on a graphics card.
 - Menu Blur uses the game's own blur effect, twice for a smooth look, and only while a menu is open over the world. Chat and the HUD editor stay sharp. Its cost was not measured on a graphics card; drawn by one processor core instead, a 1280×720 inventory fell from 18 to 6 frames per second.
 - Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so copying there needs help from the native library.
+- Waypoints are drawn with the HUD, so they show through walls and disappear with F1 and F3. Each world and server has its own list, saved as a small text file in `config/maple-client/waypoints`. A server that moves to another address starts a new list. The last death is marked while the mod is on, and the next death replaces it unless the player changed it. The old Java menu has the options but no list.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
 - Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
@@ -122,6 +123,7 @@ Gameplay mod notes:
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
+| Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
 | Title, welcome, multiplayer | Done (from earlier work), Java only | Vanilla title with a Maple button |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
@@ -144,6 +146,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 | HUD editor, every widget on | 1.41 ms, 87 KB, 322 draws | 1.32 ms, 26 KB, 322 draws | 0.74 ms, 26 KB, 2 draws |
 | Mods list, 17 mods | | | 0.69 ms, 11 KB, 2 draws |
 
+- 101 waypoints on the screen at once add 0.9 ms, 19 KB and 1 draw to the HUD on 1.8.9, compared with the mod switched off. That is about 0.01 ms for each.
 - Each cell is CPU time, memory allocated and draw calls. Items and potion icons add draws of their own.
 - Resolved settings and the theme are kept until a setting changes. That code is shared, so 1.21.11 uses it too; it was not measured there.
 - Minecraft 1.8.9 draws text one character at a time. Maple now draws plain ASCII from a copy of the same font sheet, so it looks the same and joins the batch. Other scripts, formatting codes, the unicode font and font sheets wider than 512 pixels still use Minecraft's own drawing.
@@ -162,6 +165,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Waypoints, then copying screenshots on 1.21.11.
+1. Copying screenshots on 1.21.11, then linked widgets and "apply to all" in the HUD editor.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

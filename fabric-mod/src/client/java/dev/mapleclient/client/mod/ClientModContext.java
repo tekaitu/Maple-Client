@@ -97,6 +97,55 @@ public final class ClientModContext implements ModContext {
         return server == null || server.ip == null ? "" : server.ip;
     }
 
+    private Object idSource;
+    private String worldId = "";
+
+    /** Put together again only when the player goes to another world or server. */
+    @Override public String worldId() {
+        Minecraft mc = Minecraft.getInstance();
+        Object source = mc.hasSingleplayerServer() ? mc.getSingleplayerServer() : mc.getCurrentServer();
+        if (source != idSource) {
+            idSource = source;
+            worldId = source instanceof net.minecraft.server.MinecraftServer server
+                ? "world " + server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName()
+                : serverAddress().isEmpty() ? "" : "server " + serverAddress().toLowerCase(java.util.Locale.ROOT);
+        }
+        return worldId;
+    }
+
+    private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimensionKey;
+    private String dimension = "";
+
+    @Override public String dimension() {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return "";
+        if (level.dimension() != dimensionKey) {
+            dimensionKey = level.dimension();
+            dimension = dimensionKey.identifier().toString();
+        }
+        return dimension;
+    }
+
+    // From the world to the screen, as the last frame of the world was drawn.
+    private final org.joml.Matrix4f view = new org.joml.Matrix4f();
+    private final org.joml.Vector4f projected = new org.joml.Vector4f();
+    private net.minecraft.world.phys.Vec3 eye;
+
+    /** The world is about to be drawn with this projection, view bobbing included. */
+    public void look(org.joml.Matrix4f projection, net.minecraft.client.Camera camera) {
+        view.set(projection).rotate(camera.rotation().conjugate(new org.joml.Quaternionf()));
+        eye = camera.position();
+    }
+
+    @Override public boolean project(double x, double y, double z, float[] out) {
+        if (eye == null) return false;
+        view.transform(projected.set((float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z), 1f));
+        if (projected.w <= 0.05f) return false;
+        out[0] = (projected.x / projected.w + 1) / 2 * screenWidth();
+        out[1] = (1 - projected.y / projected.w) / 2 * screenHeight();
+        return true;
+    }
+
     @Override public java.util.List<String> resourcePacks() {
         java.util.List<String> names = new java.util.ArrayList<>();
         for (var pack : Minecraft.getInstance().getResourcePackRepository().getSelectedPacks()) {

@@ -10,6 +10,7 @@ public final class MapleMenus {
     public static Screen mods(Screen parent) { return at(parent, ""); }
     public static Screen appearance(Screen parent) { return at(parent, "appearance"); }
     public static Screen profiles(Screen parent) { return at(parent, "profiles"); }
+    public static Screen waypoints() { return at(null, "waypoint_list"); }
     /** The options of one mod. */
     public static Screen options(Screen parent, String modId) { return at(parent, modId); }
 
@@ -20,6 +21,7 @@ public final class MapleMenus {
     static Screen fallback(Screen parent, String place) {
         return switch (place) {
             case "appearance" -> new MapleMenuScreen(parent).withAppearance();
+            case "waypoint_list" -> new MapleMenuScreen(parent).withModule("waypoints");
             case "profiles" -> new MapleMenuScreen(parent, true);
             default -> new MapleMenuScreen(parent).withModule(place);
         };

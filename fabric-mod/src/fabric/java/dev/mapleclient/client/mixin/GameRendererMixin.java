@@ -27,6 +27,12 @@ public abstract class GameRendererMixin {
     @ModifyArg(method = "bobHurt", at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;", ordinal = 2), index = 0, require = 0)
     private float maple$hurtTilt(float vanilla) { return PvpHooks.hurtTilt(vanilla); }
 
+    @Shadow @Final private Camera mainCamera;
+
+    /** Waypoints: where the world's points are on the screen. */
+    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/PerspectiveProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"), require = 0)
+    private org.joml.Matrix4f maple$worldProjection(org.joml.Matrix4f projection) { return PvpHooks.worldProjection(projection, mainCamera); }
+
     /** Colour Saturation: the world and the hand are drawn, the HUD is not. */
     @Inject(method = "render", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;doEntityOutline()V", shift = At.Shift.AFTER))
     private void maple$saturate(CallbackInfo ci) { PvpHooks.saturate(resourcePool); }

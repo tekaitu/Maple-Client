@@ -35,7 +35,10 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
         }
     };
 
-    public MapleLegacyModsScreen(Screen parent) {
+    public MapleLegacyModsScreen(Screen parent) { this(parent, ""); }
+
+    /** @param place see {@link ModsScreenModel#startAt} */
+    public MapleLegacyModsScreen(Screen parent, String place) {
         super(parent);
         // 1.8.9 cannot blur the game behind a menu, and Maple-UI's short transitions have no switch yet.
         model = new ModsScreenModel(config, Arrays.asList("blur", "animations"), new Profiles(RuntimeEnvironment.gameDirectory()), new LegacyKeyBinds(), new ModsScreenModel.Host() {
@@ -43,7 +46,7 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
             @Override public void done() { client.setScreen(MapleLegacyModsScreen.this.parent); }
             @Override public String clipboard() { return getClipboard(); }
             @Override public void copy(String text) { setClipboard(text); }
-        });
+        }).startAt(place);
     }
 
     @Override LegacyCanvas.HostWidgets hostWidgets() { return previews; }

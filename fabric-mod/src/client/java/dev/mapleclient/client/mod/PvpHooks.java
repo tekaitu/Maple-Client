@@ -21,6 +21,7 @@ import dev.mapleclient.core.screenshot.ScreenshotToolsMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
+import dev.mapleclient.core.waypoint.WaypointsMod;
 import dev.mapleclient.client.runtime.MapleClientBootstrap;
 import dev.mapleclient.client.runtime.MapleKeyRegistry;
 import dev.mapleclient.core.runtime.HookId;
@@ -57,6 +58,7 @@ public final class PvpHooks {
     public static final AutoTextMod AUTO_TEXT = new AutoTextMod();
     public static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(false);
     public static final NickHiderMod NICK_HIDER = new NickHiderMod();
+    public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
@@ -76,7 +78,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -103,6 +105,14 @@ public final class PvpHooks {
         MapleKeyRegistry.onClientTick(mc -> {
             for (int i = 0; i < messages.length; i++) while (messages[i].consumeClick()) sendText(mc, i);
             refreshChatNames(mc);
+        });
+        KeyMapping waypoints = MapleKeyRegistry.register(new KeyMapping("key.maple.waypoints", InputConstants.Type.KEYSYM, 66 /* GLFW_KEY_B */, ModKeys.CATEGORY));
+        KeyMapping addWaypoint = MapleKeyRegistry.register(new KeyMapping("key.maple.waypoint_add", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), ModKeys.CATEGORY));
+        MapleKeyRegistry.onClientTick(mc -> {
+            while (waypoints.consumeClick()) if (mc.screen == null && mc.player != null) mc.setScreen(dev.mapleclient.client.MapleMenus.waypoints());
+            while (addWaypoint.consumeClick())
+                if (mc.player != null) mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(WAYPOINTS.add(ClientModContext.INSTANCE, "", "")), false);
+            if (mc.player != null) WAYPOINTS.tick(ClientModContext.INSTANCE, mc.player.isAlive());
         });
         MapleKeyRegistry.onClientTick(PvpHooks::apply);
         MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
@@ -287,6 +297,12 @@ public final class PvpHooks {
         if (!on(TOOLTIPS)) return placed;
         int top = TOOLTIPS.top(cfg(), placed.y(), height, screenHeight, 31 * width + height, System.currentTimeMillis());
         return top == placed.y() ? placed : new org.joml.Vector2i(placed.x(), top);
+    }
+
+    /** The projection the world is drawn with, kept while markers need it. */
+    public static org.joml.Matrix4f worldProjection(org.joml.Matrix4f projection, net.minecraft.client.Camera camera) {
+        if (on(WAYPOINTS)) ClientModContext.INSTANCE.look(projection, camera);
+        return projection;
     }
 
     // ---- Block outline, fog, hurt camera ---------------------------------------------------------------------------------------

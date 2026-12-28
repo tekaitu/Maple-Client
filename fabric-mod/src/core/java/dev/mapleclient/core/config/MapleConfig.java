@@ -48,6 +48,9 @@ public final class MapleConfig {
 
     private MapleConfig(Path gameDir) { file = DataDir.configDir(gameDir).resolve("settings.properties"); }
 
+    /** The folder for everything Maple keeps in this game directory. */
+    public Path folder() { return file.getParent(); }
+
     public static synchronized MapleConfig get(Path gameDir) {
         if (instance == null || !instance.file.equals(DataDir.configDir(gameDir).resolve("settings.properties"))) {
             if (instance != null) instance.flush();
