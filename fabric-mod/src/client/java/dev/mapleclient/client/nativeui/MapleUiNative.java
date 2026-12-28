@@ -15,6 +15,9 @@ import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.log.CoreLog;
 import dev.mapleclient.core.ui.UiClock;
+import dev.mapleclient.core.config.DataDir;
+import dev.mapleclient.core.runtime.PackagedLibrary;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.ui.UiFrame;
 import dev.mapleclient.core.ui.UiType;
 import net.minecraft.client.gui.Font;
@@ -27,11 +30,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
@@ -183,40 +182,15 @@ public final class MapleUiNative {
                 logLoadFailure("Could not load Maple UI native library from maple.ui.native.path", error);
             }
         }
-        String resource = "/natives/" + platformDirectory() + "/" + libraryFileName();
-        try (InputStream input = MapleUiNative.class.getResourceAsStream(resource)) {
-            if (input == null) {
-                try {
-                    System.loadLibrary("maple_ui_ffi");
-                    loaded = true;
-                    return;
-                } catch (LinkageError | SecurityException error) {
-                    logLoadFailure("Maple UI native library is not packaged; the optional Rust UI demo is unavailable", error);
-                    return;
-                }
-            }
-            Path extracted = Files.createTempFile("maple-ui-", libraryFileName());
-            Files.copy(input, extracted, StandardCopyOption.REPLACE_EXISTING);
-            extracted.toFile().deleteOnExit();
-            System.load(extracted.toAbsolutePath().toString());
+        try {
+            Path library = PackagedLibrary.extract(MapleUiNative.class,
+                DataDir.configDir(RuntimeEnvironment.gameDirectory()).resolve("native"));
+            if (library == null) System.loadLibrary("maple_ui_ffi");
+            else System.load(library.toAbsolutePath().toString());
             loaded = true;
         } catch (IOException | LinkageError | SecurityException error) {
-            logLoadFailure("Could not extract or load the Maple UI native library", error);
+            logLoadFailure("Maple UI native library is missing or could not be loaded; using the Java screens", error);
         }
-    }
-
-    private static String platformDirectory() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String platform = os.contains("win") ? "windows" : os.contains("mac") ? "macos" : "linux";
-        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        if (arch.equals("amd64") || arch.equals("x86_64")) arch = "x86_64";
-        else if (arch.equals("aarch64") || arch.equals("arm64")) arch = "aarch64";
-        return platform + "-" + arch;
-    }
-
-    private static String libraryFileName() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        return os.contains("win") ? "maple_ui_ffi.dll" : os.contains("mac") ? "libmaple_ui_ffi.dylib" : "libmaple_ui_ffi.so";
     }
 
     private static void logLoadFailure(String message, Throwable error) {

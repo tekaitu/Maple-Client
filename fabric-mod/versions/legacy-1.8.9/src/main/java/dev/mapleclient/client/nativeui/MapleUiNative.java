@@ -1,15 +1,14 @@
 package dev.mapleclient.client.nativeui;
 
+import dev.mapleclient.core.config.DataDir;
+import dev.mapleclient.core.runtime.PackagedLibrary;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
@@ -53,35 +52,15 @@ public final class MapleUiNative {
     }
 
     private static void loadPackagedOrSystemLibrary() {
-        String resource = "/natives/" + platformDirectory() + "/" + libraryFileName();
-        InputStream input = MapleUiNative.class.getResourceAsStream(resource);
-        if (input == null) {
-            System.loadLibrary("maple_ui_ffi");
-            return;
-        }
-        try (InputStream source = input) {
-            Path extracted = Files.createTempFile("maple-ui-legacy-", libraryFileName());
-            Files.copy(source, extracted, StandardCopyOption.REPLACE_EXISTING);
-            extracted.toFile().deleteOnExit();
-            System.load(extracted.toAbsolutePath().toString());
+        Path library;
+        try {
+            library = PackagedLibrary.extract(MapleUiNative.class,
+                DataDir.configDir(RuntimeEnvironment.gameDirectory()).resolve("native"));
         } catch (IOException error) {
-            throw new UnsatisfiedLinkError("Could not extract packaged Maple-UI native library: " + error);
+            throw new UnsatisfiedLinkError("Could not extract the packaged Maple-UI library: " + error);
         }
-    }
-
-    private static String platformDirectory() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String platform = os.contains("win") ? "windows" : os.contains("mac") ? "macos" : "linux";
-        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        if ("amd64".equals(arch) || "x86_64".equals(arch)) arch = "x86_64";
-        else if ("aarch64".equals(arch) || "arm64".equals(arch)) arch = "aarch64";
-        return platform + "-" + arch;
-    }
-
-    private static String libraryFileName() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        return os.contains("win") ? "maple_ui_ffi.dll"
-            : os.contains("mac") ? "libmaple_ui_ffi.dylib" : "libmaple_ui_ffi.so";
+        if (library == null) System.loadLibrary("maple_ui_ffi");
+        else System.load(library.toAbsolutePath().toString());
     }
 
     public static Session createDashboard(int width, int height, float scale, boolean inWorld,

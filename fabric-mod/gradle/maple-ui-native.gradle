@@ -1,0 +1,51 @@
+// Packages Maple-UI's native library into a mod jar as natives/<platform>/<library>, where PackagedLibrary looks for it.
+//
+//   -PmapleUiNativeDir=<dir>   release builds: a folder holding every platform below; an incomplete folder fails the build
+//   -PmapleUiNativeFile=<file> local builds: one library, for the computer doing the build
+//
+// Without either property the jar has no native library: 1.21.11 uses its Java screens and 1.8.9 shows an "unavailable" message.
+//
+// The applying script sets ext.mapleUiResourcesTask to the name of the task that collects its jar's resources.
+def libraries = [
+    'windows-x86_64': 'maple_ui_ffi.dll',
+    'linux-x86_64'  : 'libmaple_ui_ffi.so',
+    'macos-x86_64'  : 'libmaple_ui_ffi.dylib',
+    'macos-aarch64' : 'libmaple_ui_ffi.dylib'
+]
+def directory = providers.gradleProperty('mapleUiNativeDir')
+def single = providers.gradleProperty('mapleUiNativeFile')
+if (directory.isPresent() && single.isPresent()) {
+    throw new GradleException('Use either mapleUiNativeDir or mapleUiNativeFile, not both')
+}
+
+if (directory.isPresent()) {
+    def root = file(directory.get())
+    def expected = libraries.collect { platform, library -> "${platform}/${library}".toString() }
+    tasks.named(mapleUiResourcesTask).configure {
+        from(root) {
+            include expected
+            into 'natives'
+        }
+        inputs.property 'mapleUiNativePlatforms', expected
+        doFirst {
+            def missing = expected.findAll { !new File(root, it).isFile() }
+            if (!missing.isEmpty()) throw new GradleException("mapleUiNativeDir ${root} lacks ${missing}")
+        }
+    }
+} else if (single.isPresent()) {
+    def library = file(single.get())
+    def osName = System.getProperty('os.name', '').toLowerCase(java.util.Locale.ROOT)
+    def arch = System.getProperty('os.arch', '').toLowerCase(java.util.Locale.ROOT)
+    def platform = (osName.contains('mac') ? 'macos' : osName.contains('win') ? 'windows' : 'linux') + '-' +
+        (arch == 'amd64' ? 'x86_64' : arch == 'arm64' ? 'aarch64' : arch)
+    tasks.named(mapleUiResourcesTask).configure {
+        from(library) {
+            into "natives/${platform}"
+            rename { platform.startsWith('windows') ? 'maple_ui_ffi.dll' : platform.startsWith('macos') ? 'libmaple_ui_ffi.dylib' : 'libmaple_ui_ffi.so' }
+        }
+        inputs.file library
+        doFirst {
+            if (!library.isFile()) throw new GradleException("mapleUiNativeFile does not point to a built native library: ${library}")
+        }
+    }
+}

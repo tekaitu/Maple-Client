@@ -60,16 +60,18 @@ Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Ja
 
 1. **Sharing was real for the tree but not for drawing.** Two decoders and two shape renderers had drifted apart. Fixed: one reader and one set of shapes.
 2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. All other screens (Social, Wardrobe, Mods, Title, Servers) are Java only and are not available on 1.8.9.
-3. **The reason for the Java copies is distribution.** No Maple-Client workflow passes a native library to the mod build, so a CI build can only show the Java version. Maple-UI's own CI already builds Windows, Linux and macOS libraries.
+3. **The reason for the Java copies was distribution.** No Maple-Client workflow passed a native library to the mod build, so a CI build could only show the Java version. This is step 1 of the roadmap and is now in place; see "Shipping the library".
 4. **Layout is specific to one screen.** The Dashboard passes 72 floats computed in Core. The Rust engine already has row and column layout, but no production Dashboard uses it.
 5. **Styling is a palette, not a system.** Component states are colour choices in Rust code, and a missing role silently fell back to a default (the grey disabled cards).
 6. **Game tests do not catch visual defects.** The HUD editor passed while its labels were cut off. Screenshots need looking at, or text-fit assertions.
 
 ## Direction
 
-### Keep the engine, ship it everywhere, then remove the Java copies
+### Decision: keep the engine, ship it everywhere, then remove the Java copies
 
-| | A. Keep Rust and ship it on every platform (recommended) | B. Port the engine to Java 8 Core |
+Taken on 2026-12-28 while this work is still on a branch, so it can change before a release. The trade-off accepted: a native file per platform to build, ship and possibly get past antivirus software, in exchange for one menu codebase without rewriting the engine.
+
+| | A. Keep Rust and ship it on every platform (chosen) | B. Port the engine to Java 8 Core |
 | --- | --- | --- |
 | New screen | Written once, works on every version | Written once, works on every version |
 | Cost to get there | CI wiring; then remove fallbacks screen by screen | Rewrite the tree, components and their tests first |
@@ -77,6 +79,14 @@ Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Ja
 | Speed | Measured: 6–7 µs | Unknown; unlikely to matter at this size |
 
 Measured speed does not justify native code by itself. A wins because the engine exists, is tested, and is already built for three platforms.
+
+### Shipping the library
+
+- `fabric-mod/maple-ui.ref` pins the Maple-UI commit. `maple-ui-native.yml` builds it for Windows x86-64, Linux x86-64, and macOS on Intel and Apple silicon, and reuses the result until the pin changes. After changing Maple-UI, update the pin and the two contract fixtures together.
+- Release builds pass `-PmapleUiNativeDir`; a missing platform fails the build. Local builds can pass one library with `-PmapleUiNativeFile`.
+- `PackagedLibrary` copies the library to `config/maple-client/native/<sha-256>/` in the game folder, reuses it only when its contents match, and removes older versions.
+- If the library is missing, blocked, damaged or has another API version, 1.21.11 uses its Java screens and 1.8.9 shows its "unavailable" message. A Java screen may only be removed once the native version has shipped and proven reliable, and Minecraft's own menus must stay reachable without it.
+- The libraries are not code-signed. Other platforms, such as Windows and Linux on ARM, use the fallback.
 
 ### Styling
 
@@ -93,7 +103,7 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 
 | Step | Why now | Risk |
 | --- | --- | --- |
-| 1. Ship Maple-UI libraries with the mod for each platform | Unlocks everything after it; without it players never see this engine | Medium: packaging, signing, antivirus |
+| 1. Ship Maple-UI libraries with the mod for each platform (built, awaiting release) | Unlocks everything after it; without it players never see this engine | Medium: signing, antivirus |
 | 2. Shared header and navigation, on 1.8.9 too | 1.8.9 has an empty strip where the header belongs | Low |
 | 3. Style roles and state tables | Must exist before more screens move | Low |
 | 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 | The most used screens | Medium |
@@ -115,7 +125,9 @@ A stylesheet format only becomes worthwhile if themes are edited outside the cod
 | 1.8.9 dark theme and Minecraft font option | Captures inspected by eye |
 | Arabic text on 1.8.9 | **Not tested** |
 | 1.8.9 while in a world | **Not tested** |
-| Windows, macOS, real GPU | **Not tested** |
+| Packaged library loads, 1.21.11 and 1.8.9 on Linux | Passed in the real client |
+| Damaged packaged library on 1.21.11 | Falls back to the Java screens; Dashboard GameTest passed |
+| Library loading inside Minecraft on Windows and macOS; real GPU | **Not tested** |
 
 | 1.8.9 before | 1.8.9 after |
 | --- | --- |

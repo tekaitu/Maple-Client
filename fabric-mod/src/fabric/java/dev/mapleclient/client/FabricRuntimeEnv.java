@@ -4,6 +4,7 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.compat.PlatformCapability;
 import dev.mapleclient.compat.PlatformDescriptor;
 import net.fabricmc.loader.api.FabricLoader;
+import java.nio.file.Path;
 import java.util.EnumSet;
 
 /**
@@ -51,6 +52,11 @@ final class FabricRuntimeEnv implements RuntimeEnvironment.Provider {
     @Override
     public int installedModCount() {
         return FabricLoader.getInstance().getAllMods().size();
+    }
+
+    @Override
+    public Path gameDirectory() {
+        return FabricLoader.getInstance().getGameDir();
     }
 
     @Override
