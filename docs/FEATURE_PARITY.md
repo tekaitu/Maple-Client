@@ -136,7 +136,7 @@ Gameplay mod notes:
 
 | Screen | Maple 1.21.11 | Maple 1.8.9 |
 | --- | --- | --- |
-| Dashboard | Done (G) | Partial: Wardrobe and Friends say "Not available yet" (R) |
+| Dashboard | Done (G) | Done (U, R), with Waypoints and Profiles where 1.21.11 has Wardrobe and Friends |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done (R) |
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
@@ -147,6 +147,8 @@ Gameplay mod notes:
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
+
+Escape leaves a page of the Mods screen to where it was opened from: the Dashboard, the HUD editor or the game. Before, it always went to the list of mods first (U, R).
 
 "Animations" works in every Maple menu on both versions (U, R): with it off, switches, lists, hover colours and scrolling change at once. The setting existed before, but nothing read it. HUD widgets have their own options. On 1.8.9 the Appearance page leaves out "Blur", because the Menu Blur mod does that there, for Maple's menus and the game's.
 
@@ -192,5 +194,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps: links to friends and the wardrobe are missing on the shared Dashboard.
+1. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

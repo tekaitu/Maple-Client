@@ -44,7 +44,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
 
     private static final String MARK = "/assets/maple_core/textures/gui/maple-mark.png";
     /** The handle Maple-UI uses for the Maple mark. */
-    private static final int MARK_HANDLE = 1;
+    static final int MARK_HANDLE = 1;
     /** Minecraft's font sheet: 16 by 16 cells of 8 units, with ASCII characters at their own code. Also its atlas key. */
     private static final Identifier FONT = new Identifier("textures/font/ascii.png");
     private static final Identifier INVENTORY = new Identifier("textures/gui/container/inventory.png");

@@ -65,6 +65,8 @@ public final class ModsScreenModel {
     private final List<MapleMod> mods;
     private Session session;
     private int page = LIST;
+    /** Where {@link #startAt} opened the screen. */
+    private int start = LIST;
     private MapleTheme theme;
     private String[] sentMods;
     private int[] sentStates;
@@ -103,6 +105,7 @@ public final class ModsScreenModel {
         else if (place.equals("keys")) show(KEYS);
         else if (place.equals("waypoint_list")) show(WAYPOINTS);
         else for (int i = 0; i < mods.size(); i++) if (mods.get(i).id().equals(place)) show(i);
+        start = page;
         return this;
     }
 
@@ -117,7 +120,10 @@ public final class ModsScreenModel {
         theme = Appearance.theme(config);
         if (next == null) return;
         syncMods();
-        if (page != LIST) next.openPage(page);
+        // The first page a session hears about is where Escape closes the screen, also after a resize on another page.
+        int current = page;
+        if (start != LIST) next.openPage(start);
+        if (current != start) next.openPage(current);
         drainEvents();
     }
 

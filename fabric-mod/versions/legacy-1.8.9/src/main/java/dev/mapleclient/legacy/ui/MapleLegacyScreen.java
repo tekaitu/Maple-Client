@@ -31,6 +31,9 @@ public abstract class MapleLegacyScreen extends Screen {
     /** What the frame's live HUD widgets are drawn with; null when the screen has none. */
     LegacyCanvas.HostWidgets hostWidgets() { return null; }
 
+    /** Draws what surrounds the session, in the session's coordinates. */
+    void drawAround(LegacyCanvas canvas, int mouseX, int mouseY) { }
+
     @Override public final void init() {
         closeUi();
         Keyboard.enableRepeatEvents(true);
@@ -66,6 +69,7 @@ public abstract class MapleLegacyScreen extends Screen {
         canvas.begin(originX, originY, hostWidgets());
         try {
             frame.draw(canvas);
+            drawAround(canvas, mouseX - originX, mouseY - originY);
         } finally {
             canvas.end();
         }

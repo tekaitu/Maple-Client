@@ -1240,10 +1240,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         clickGui(context, new int[] {289, 149}, 0);
         context.waitTicks(8);
         context.takeScreenshot("mods-options-1280x720-gui2");
-        verifyAnimationsSwitch(context);
         context.getInput().pressKey(Keys.ESCAPE);
         context.waitTicks(4);
         context.runOnClient(mc -> check("Escape goes from the options to the list", mc.screen instanceof MapleModsScreen));
+        verifyAnimationsSwitch(context);
+        context.setScreen(() -> MapleMenus.options(null, "fps"));
+        context.waitTicks(4);
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(4);
+        context.runOnClient(mc -> check("Escape closes options that were opened directly", !(mc.screen instanceof MapleModsScreen)));
+        context.setScreen(() -> MapleMenus.mods(null));
+        context.waitTicks(6);
 
         clickGui(context, new int[] {70, 190}, 0);
         context.waitTicks(6);
@@ -2192,7 +2199,6 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
     }
 
-    /** Shows enchanted items with the game's shine, two colours of Maple's and none. */
     /** With "Animations" off the switch of an open mod is at its end right after the click, and buttons drawn in Java follow too. */
     private static void verifyAnimationsSwitch(ClientGameTestContext context) {
         var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
@@ -2233,6 +2239,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(config, dev.mapleclient.core.theme.Appearance.ID, all));
     }
 
+    /** Shows enchanted items with the game's shine, two colours of Maple's and none. */
     private static void verifyGlint(ClientGameTestContext context) {
         check("the glint hooks are applied", hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$hideGlint")
             && hasHook("net.minecraft.client.renderer.rendertype.RenderType", "maple$tintGlint")
