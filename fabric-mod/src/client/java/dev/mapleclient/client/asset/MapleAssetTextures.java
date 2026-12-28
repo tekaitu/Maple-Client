@@ -1,6 +1,7 @@
 package dev.mapleclient.client.asset;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.mapleclient.client.render.GlintColor;
 import dev.mapleclient.client.render.SharpImages;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.core.asset.AssetDensity;
@@ -235,6 +236,7 @@ public final class MapleAssetTextures {
         UNAVAILABLE_ICON_VARIANTS.clear();
         activeIconVariant = null;
         SharpImages.release(client);
+        GlintColor.release();
     }
 
     /** The bundled Maple leaf mark (always available; not part of the downloadable asset set). */

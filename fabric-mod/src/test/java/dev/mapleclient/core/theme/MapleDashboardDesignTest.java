@@ -3,6 +3,8 @@ package dev.mapleclient.core.theme;
 import org.junit.jupiter.api.Test;
 import dev.mapleclient.compat.PlatformCapability;
 import dev.mapleclient.compat.PlatformDescriptor;
+import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.settings.ModSettings;
 
 import java.util.EnumSet;
 
@@ -61,13 +63,22 @@ class MapleDashboardDesignTest {
     @Test
     void paletteUsesTheCurrentMapleThemeAndOrangeAccent() {
         int[] palette = MapleDashboardDesign.palette(MapleTheme.LIGHT);
-        assertEquals(23, palette.length);
+        assertEquals(24, palette.length);
+        assertEquals(1, palette[23]);
         assertEquals(MapleTheme.LIGHT.onBackdrop, palette[22]);
         assertEquals(Brand.MAIN, palette[7]);
         assertEquals(MapleTheme.LIGHT.onAccent, palette[14]);
         assertEquals(0xF5E25303, palette[20]);
         assertEquals(0x38FFFFFF, palette[21]);
         assertEquals(new MapleDashboardDesign.Typography(7, 9, 12, 9), MapleDashboardDesign.TYPOGRAPHY);
+    }
+
+    @Test
+    void paletteTellsMapleUiWhenAnimationsAreOff(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+        MapleConfig config = MapleConfig.get(folder);
+        assertEquals(1, MapleDashboardDesign.palette(Appearance.theme(config))[23]);
+        ModSettings.set(config, Appearance.ID, ModSettings.find(Appearance.settings(), "animations"), "false");
+        assertEquals(0, MapleDashboardDesign.palette(Appearance.theme(config))[23]);
     }
 
     @Test

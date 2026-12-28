@@ -40,6 +40,8 @@ public final class MapleTheme {
     public final boolean glass;
     /** True for light themes (warm parchment): inks stay dark and shadows/tracks invert cleanly. */
     public final boolean light;
+    /** False when the player turned off "Animations": menus then change at once instead of moving. */
+    public final boolean animations;
 
     public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
                       int surfaceHover, int field, int fieldHover, int popup) {
@@ -53,6 +55,12 @@ public final class MapleTheme {
 
     public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
                       int surfaceHover, int field, int fieldHover, int popup, boolean glass, boolean light) {
+        this(overlay, panel, surface, border, accent, accentLight, accentDark, text, muted, good, surfaceHover, field, fieldHover, popup, glass, light, true);
+    }
+
+    public MapleTheme(int overlay, int panel, int surface, int border, int accent, int accentLight, int accentDark, int text, int muted, int good,
+                      int surfaceHover, int field, int fieldHover, int popup, boolean glass, boolean light, boolean animations) {
+        this.animations = animations;
         this.glass = glass;
         this.light = light;
         this.overlay = overlay; this.panel = panel; this.surface = surface; this.border = border;

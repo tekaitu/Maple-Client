@@ -49,12 +49,12 @@ public final class MapleButton extends Button {
         Minecraft mc = Minecraft.getInstance();
         MapleTheme t = MapleTheme.current(MapleConfig.get(mc.gameDirectory.toPath()));
         float dt = clock.tick();
-        hover = WalksyMotion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, 18f, dt, false);
-        press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, false);
+        hover = WalksyMotion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, 18f, dt, Motion.off());
+        press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, Motion.off());
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(MapleDesignTokens.RADIUS_CONTROL, h / 2f);
-        selectedBlend = WalksyMotion.approach(selectedBlend, selected ? 1f : 0f, 16f, dt, false);
+        selectedBlend = WalksyMotion.approach(selectedBlend, selected ? 1f : 0f, 16f, dt, Motion.off());
         MapleComponentKit.ButtonVariant variant = switch (style) {
             case PRIMARY -> MapleComponentKit.ButtonVariant.PRIMARY;
             case SECONDARY -> MapleComponentKit.ButtonVariant.SECONDARY;

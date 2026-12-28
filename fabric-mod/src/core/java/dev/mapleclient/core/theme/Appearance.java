@@ -124,12 +124,12 @@ public final class Appearance {
         int revision = config.revision();
         if (known != null && known.config == config && known.revision == revision) return known.theme;
         MapleTheme t = build(themeIndex(get(config, "theme")), 0xFF000000 | ColorValue.parse(get(config, "accent")), index(TEXTS, get(config, "textcolor")),
-            Integer.parseInt(get(config, "menuopacity")), Integer.parseInt(get(config, "dim")));
+            Integer.parseInt(get(config, "menuopacity")), Integer.parseInt(get(config, "dim")), animations(config));
         cached = new Resolved(config, revision, t);
         return t;
     }
 
-    static MapleTheme build(int theme, int accentBase, int text, int menuOpacity, int dim) {
+    static MapleTheme build(int theme, int accentBase, int text, int menuOpacity, int dim, boolean animations) {
         int panelAlpha = Math.round(255f * menuOpacity / 100f * PANEL_ALPHA_SCALE[theme] / 100f);
         int opaquePanel = 0xFF000000 | PANEL[theme];
         int panel = Colors.withAlpha(opaquePanel, panelAlpha);
@@ -179,7 +179,7 @@ public final class Appearance {
             : (text == 0 ? base.muted : Colors.mix(textColor, 0xFF8A8F98, 0.35f));
         int good = light ? 0xFF327251 : (theme == 2 ? 0xFF79B48D : base.good);
         int overlay = Colors.withAlpha(0xFF000000, Math.round(255f * dim / 100f));
-        return new MapleTheme(overlay, panel, surface, border, resolvedAccent, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light);
+        return new MapleTheme(overlay, panel, surface, border, resolvedAccent, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light, animations);
     }
 
     /** Palette summary for Theme preview cards: {panelRgb, popupRgb, cardRgb, textRgb, isLight(0/1), isGlass(0/1)}. */

@@ -29,6 +29,7 @@ import dev.mapleclient.client.ui.MapleTab;
 import dev.mapleclient.client.ui.MapleTextField;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.ui.Motion;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -416,8 +417,8 @@ public final class SocialScreen extends MapleScreen {
     @Override
     protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         float scrollDt = scrollClock.tick();
-        listScroll = listGlide.step(listScroll, listScrollTarget, 18f, scrollDt);
-        chatScrollBottomOffset = chatGlide.step(chatScrollBottomOffset, chatScrollTarget, 18f, scrollDt);
+        listScroll = listGlide.step(listScroll, listScrollTarget, Motion.rate(18f), scrollDt);
+        chatScrollBottomOffset = chatGlide.step(chatScrollBottomOffset, chatScrollTarget, Motion.rate(18f), scrollDt);
         hitActions.clear();
         if (filterBox != null) { filterBox.setTextColor(t.text); filterBox.setTextColorUneditable(t.muted); }
         if (chatBox != null) { chatBox.setTextColor(t.text); chatBox.setTextColorUneditable(t.muted); }
