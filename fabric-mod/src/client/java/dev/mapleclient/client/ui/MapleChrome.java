@@ -20,6 +20,7 @@ import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -392,8 +393,8 @@ public final class MapleChrome {
             selectedBlend = Motion.approach(selectedBlend, selected ? 1f : 0f, dt, 18f);
 
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, MapleDesignTokens.RADIUS_CONTROL,
-                MapleComponentKit.ButtonVariant.NAV, new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected),
+            Buttons.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, MapleDesignTokens.RADIUS_CONTROL,
+                Buttons.Variant.NAV, new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected),
                 hover, 0f, selectedBlend, t);
             Font font = Minecraft.getInstance().font;
             if (showLabel) {
@@ -428,7 +429,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
+            Buttons.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.max(9, Math.round(size * 0.55f));
             Glyphs.draw(g, glyph, x + (size - is) / 2, y + (size - is) / 2, is, ink.icon());
@@ -452,7 +453,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
+            Buttons.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int discordInk = hover > 0.1f ? 0xFF818CF8 : ink.icon();
             int bx = x + (size - 12) / 2;
@@ -488,7 +489,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            MapleComponentKit.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.DANGER,
+            Buttons.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.DANGER,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.min(10, h - 8);
             Glyphs.draw(g, Icons.CLOSE, x + (w - is) / 2, y + (h - is) / 2, is, buttonInk.icon());

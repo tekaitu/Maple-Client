@@ -9,16 +9,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Adds an actual entry point to the Maple dashboard without replacing the vanilla title screen. */
+/** The way into Maple from Minecraft's own title screen, for players who switched Maple's off. */
 @Mixin(TitleScreen.class)
 public abstract class GuiMainMenuMixin extends Screen {
     private static final int MAPLE_BUTTON_ID = 2741;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void maple$addDashboardButton(CallbackInfo callback) {
-        int x = Math.max(10, width - 112);
-        int y = Math.max(10, height - 32);
-        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, x, y, 100, 20, "Maple Client"));
+        // The corner that Minecraft leaves empty at every window size.
+        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, width - 106, 6, 100, 20, "Maple Client"));
     }
 
     @Inject(method = "buttonClicked", at = @At("HEAD"), cancellable = true)

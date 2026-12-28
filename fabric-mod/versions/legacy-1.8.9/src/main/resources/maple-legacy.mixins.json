@@ -42,6 +42,7 @@
     "ScreenshotUtilsMixin",
     "ShaderEffectAccessor",
     "SoundSystemMixin",
+    "TitleScreenAccessor",
     "TextRendererMixin",
     "TranslationStorageMixin",
     "WorldMixin",

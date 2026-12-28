@@ -3,7 +3,8 @@ package dev.mapleclient.client;
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.dashboard.ServerStatus;
-import dev.mapleclient.client.ui.Gfx;
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleNavigationBar;
 import dev.mapleclient.client.ui.MapleNotificationIndicator;
@@ -16,9 +17,10 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.MenuLayout;
+import dev.mapleclient.core.layout.TitleLayout;
 import dev.mapleclient.core.render.Icons;
-import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.TitleArt;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -42,7 +44,7 @@ public final class MapleTitleScreen extends TitleScreen {
         convId -> minecraft.setScreen(new SocialScreen(this).withConversation(convId))
     );
 
-    private SceneMenuLayout layout;
+    private TitleLayout layout;
     private DashboardConfig dashboard;
     private Supplier<PlayerSkin> skin;
     private String playerName = "";
@@ -67,12 +69,12 @@ public final class MapleTitleScreen extends TitleScreen {
         String coreVer = modVersion("maple_core");
         if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = modVersion("cirrus_fabric");
         if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = RuntimeEnvironment.coreVersion();
-        versionLine = Brand.SHORT + " " + coreVer + "  ·  Minecraft " + RuntimeEnvironment.minecraftVersion();
+        versionLine = TitleArt.versionLine(coreVer, RuntimeEnvironment.minecraftVersion());
 
         var snap = MaplePlatformState.current();
         boolean verifiedLeaf = snap.signedIn() && snap.verifiedPlayer();
         int nameWidth = MapleUi.bodyWidth(font, playerName) + (verifiedLeaf ? 16 : 0);
-        layout = new SceneMenuLayout(width, height, nameWidth);
+        layout = new TitleLayout(width, height, nameWidth);
 
         MenuLayout.Rect[] b = layout.buttons;
         boolean oneColumn = layout.leftPanel == null;
@@ -87,19 +89,13 @@ public final class MapleTitleScreen extends TitleScreen {
         add(SceneTitleButton.list(b[3].x(), b[3].y(), b[3].w(), b[3].h(), "Screenshots", Icons.SCREENSHOTS,
             x -> PlatformOpen.folder(PlatformOpen.screenshots())).centered(oneColumn));
 
-        String primaryLabel = store.label() == null || store.label().isBlank() || store.label().equals("STORE") ? "Store" : store.label();
-        SceneTitleButton storeButton = SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), primaryLabel, Icons.STORE,
-            x -> {
-                if (store.enabled()) PlatformOpen.link(this, store.url());
-                else minecraft.setScreen(MapleMenus.mods(this));
-            });
-        storeButton.centered(oneColumn);
-        if (!store.enabled()) {
-            storeButton.mapleTooltip("Open Mod Menu & Maple Hub");
-        } else if (!dashboard.storePromos().isEmpty()) {
-            storeButton.mapleTooltip(dashboard.storePromos().get(0).text());
-        }
-        add(storeButton);
+        // Without a store the place is for a page that exists.
+        SceneTitleButton last = store.enabled()
+            ? SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), store.label() == null || store.label().isBlank() || store.label().equals("STORE") ? "Store" : store.label(),
+                Icons.STORE, x -> PlatformOpen.link(this, store.url()))
+            : SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), "HUD Editor", Icons.HUD, x -> minecraft.setScreen(new HudEditorScreen(this)));
+        if (store.enabled() && !dashboard.storePromos().isEmpty()) last.mapleTooltip(dashboard.storePromos().get(0).text());
+        add(last.centered(oneColumn));
         if (layout.settings != null) {
             var s = layout.settings;
             var m = layout.mods;
@@ -162,13 +158,8 @@ public final class MapleTitleScreen extends TitleScreen {
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
         renderPanorama(g, delta);
         if (layout == null) return;
-        MapleTheme t = theme();
-        var start = layout.leftPanel == null ? layout.profile : layout.bell;
-        int x = start.x() - 3, y = start.y() - 3;
-        int last = layout.settings == null ? 4 : 2;
-        int w = layout.icons[last].right() - x + 3, h = layout.bell.h() + 6;
-        Gfx.fillRound(g, x, y, w, h, 9, t.light ? t.cardSurface : 0xB51D1B18);
-        Gfx.strokeRound(g, x, y, w, h, 9, 0.5f, t.light ? t.border : 0x99776551);
+        g.fillGradient(0, height - TitleArt.shadeHeight(layout), width, height, 0, TitleArt.SHADE);
+        TitleArt.bar(McCanvas.of(g), layout, theme());
     }
     @Override public void render(GuiGraphics g, int mx, int my, float delta) {
         Look.refresh(MapleConfig.get(minecraft.gameDirectory.toPath()));
@@ -182,10 +173,7 @@ public final class MapleTitleScreen extends TitleScreen {
         drawSceneHeader(g, t);
         for (AbstractWidget w : widgets) w.render(g, mx, my, delta);
 
-        int footerRight = width - (width < 400 ? 5 : 14);
-        int maxVersionW = Math.max(40, footerRight - layout.quit.right() - 8);
-        MapleUi.rightSmall(g, font, MapleUi.fitSmall(font, versionLine, maxVersionW), footerRight, layout.versionY,
-            t.light ? 0xFFEAE5DC : Gfx.scaleAlpha(t.muted, 0.90f));
+        TitleArt.version(McCanvas.of(g), McTextMetrics.INSTANCE, layout, versionLine);
 
         boolean hoveredProfile = layout.profile != null && layout.profile.contains(mx, my);
         MapleNavigationBar.drawProfileChip(g, font, layout.profile, skin.get(), playerName, hoveredProfile || profileMenu.isOpen(), t);
@@ -204,28 +192,11 @@ public final class MapleTitleScreen extends TitleScreen {
 
     private void drawSceneHeader(GuiGraphics g, MapleTheme t) {
         var m = layout.logoMark;
-        float leaf = m.w() * 0.55f;
+        float leaf = TitleArt.leaf(layout);
         dev.mapleclient.client.render.SharpImages.logo(g, m.x() + (m.w() - leaf) / 2, m.y() + (m.h() - leaf) / 2, leaf, 0xFFFFFFFF);
-        if (layout.leftPanel != null) {
-            g.pose().pushMatrix();
-            g.pose().translate(width / 2f, layout.titleY);
-            float scale = width >= 850 && height >= 500 ? 2.2f : 1.8f;
-            g.pose().scale(scale, scale);
-            MapleUi.centeredHeading(g, font, "MAPLE CLIENT", 0, 0, 0xFFFFE6C4);
-            g.pose().popMatrix();
-        } else {
-            MapleUi.centeredSmall(g, font, "MAPLE CLIENT", width / 2, layout.titleY, 0xFFFFE6C4);
-        }
-        if (layout.leftPanel != null) {
-            var left = layout.leftPanel;
-            g.pose().pushMatrix();
-            g.pose().translate(left.x() + 9, left.y() + 7);
-            float scale = width >= 850 && height >= 500 ? 1.35f : 1f;
-            g.pose().scale(scale, scale);
-            MapleUi.smallText(g, font, "QUICK ACCESS", 0, 0, 0xFFFFD6A9, true);
-            g.pose().popMatrix();
-        }
+        TitleArt.headings(McCanvas.of(g), McTextMetrics.INSTANCE, layout);
     }
+
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
         if (profileMenu.isOpen() && profileMenu.mouseClicked(mx, my, event.button(), layout.profile)) return true;

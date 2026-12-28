@@ -1,14 +1,14 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.client.ui.Glyphs;
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.Motion;
-import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.MapleTooltip;
-import dev.mapleclient.client.ui.MapleComponentKit;
 import dev.mapleclient.client.ui.WalksyMotion;
 import dev.mapleclient.core.anim.Anim;
-import dev.mapleclient.core.theme.MapleDesignTokens;
+import dev.mapleclient.core.ui.Buttons;
+import dev.mapleclient.core.ui.TitleArt;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -43,22 +43,8 @@ final class SceneTitleButton extends Button {
         float dt = clock.tick();
         hover = WalksyMotion.approach(hover, hot ? 1f : 0f, 14f, dt, Motion.off());
         press = WalksyMotion.approach(press, hot && net.minecraft.client.Minecraft.getInstance().mouseHandler.isLeftPressed() ? 1f : 0f, 22f, dt, Motion.off());
-        float radius = Math.min(MapleDesignTokens.RADIUS_CONTROL, h * 0.34f);
-        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius,
-            primary ? MapleComponentKit.ButtonVariant.PRIMARY : MapleComponentKit.ButtonVariant.SECONDARY,
-            new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, false), hover, press, 0f, Look.CURRENT);
-        var font = net.minecraft.client.Minecraft.getInstance().font;
-        float textScale = h >= 38 ? 1.35f : 1f;
-        int size = Math.max(9, Math.min(h >= 38 ? 17 : 13, h - 5));
-        String label = MapleUi.fitBody(font, getMessage().getString(), Math.max(12, (int) ((w - size - 20) / textScale)));
-        int labelWidth = Math.round(MapleUi.bodyWidth(font, label) * textScale);
-        int contentX = centered ? x + (w - size - 6 - labelWidth) / 2 : x + 7;
-        Glyphs.draw(g, glyph, contentX, y + (h - size) / 2, size, ink.icon());
-        g.pose().pushMatrix();
-        g.pose().translate(contentX + size + 6, y + (h - MapleUi.LINE * textScale) / 2f);
-        g.pose().scale(textScale, textScale);
-        MapleUi.text(g, font, label, 0, 0, ink.text(), false);
-        g.pose().popMatrix();
+        TitleArt.button(McCanvas.of(g), McTextMetrics.INSTANCE, x, y, w, h, getMessage().getString(), glyph, primary, centered,
+            new Buttons.State(active, isFocused(), false, hover, press, 0f), Look.CURRENT);
         if (isHovered() && tooltip != null) MapleTooltip.track(this, tooltip, mouseX, mouseY);
     }
 }

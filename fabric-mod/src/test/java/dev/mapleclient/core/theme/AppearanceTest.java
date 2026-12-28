@@ -20,6 +20,13 @@ class AppearanceTest {
         }
     }
 
+    @Test void maplesTitleScreenIsOnUntilThePlayerSwitchesItOff() {
+        MapleConfig c = config();
+        assertTrue(Appearance.titleScreen(c));
+        set(c, "titlescreen", "false");
+        assertFalse(Appearance.titleScreen(c));
+    }
+
     @Test void defaultsMatchTheMapleWebsiteLightPalette() {
         MapleTheme t = Appearance.theme(config());
         assertEquals(MapleWebsiteTokens.LIGHT_BACKGROUND_PRIMARY, t.panel, "the Website light canvas is the product default");

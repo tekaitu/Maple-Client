@@ -29,17 +29,18 @@ final class LegacyFont {
 
     private final Font regular;
     private final Font semibold;
-    private final int scale;
+    /** Pixels per GUI unit. */
+    private final double scale;
     private final Map<UiType, Font> faces = new EnumMap<UiType, Font>(UiType.class);
     private final Map<UiType, Font> fallbacks = new EnumMap<UiType, Font>(UiType.class);
     private final Map<UiType, float[]> asciiAdvances = new EnumMap<UiType, float[]>(UiType.class);
 
-    private LegacyFont(Font regular, Font semibold, int scale) {
+    private LegacyFont(Font regular, Font semibold, double scale) {
         this.regular = regular;
         this.semibold = semibold;
         this.scale = scale;
         for (UiType type : UiType.values()) {
-            float pixels = type.emSize * (float) scale;
+            float pixels = (float) (type.emSize * scale);
             faces.put(type, (type.semibold ? semibold : regular).deriveFont(pixels));
             fallbacks.put(type, new Font(Font.SANS_SERIF, type.semibold ? Font.BOLD : Font.PLAIN, 1).deriveFont(pixels));
             float[] advances = new float[128];
@@ -48,14 +49,12 @@ final class LegacyFont {
         }
     }
 
-    static LegacyFont load(int scale) throws IOException {
+    static LegacyFont load(double scale) throws IOException {
         return new LegacyFont(read("inter-regular.ttf"), read("inter-semibold.ttf"), scale);
     }
 
-    /** The same faces for another GUI scale. */
-    LegacyFont withScale(int nextScale) { return nextScale == scale ? this : new LegacyFont(regular, semibold, nextScale); }
-
-    int scale() { return scale; }
+    /** The same faces for another size. */
+    LegacyFont withScale(double nextScale) { return nextScale == scale ? this : new LegacyFont(regular, semibold, nextScale); }
 
     private static Font read(String name) throws IOException {
         try (InputStream in = LegacyFont.class.getResourceAsStream("/assets/maple_core/font/" + name)) {
@@ -79,10 +78,10 @@ final class LegacyFont {
     /** Advance of the whole string in GUI units. */
     float width(String text, UiType type) {
         if (text.isEmpty()) return 0f;
-        if (isComplex(text)) return new TextLayout(text, faceFor(type, text), CONTEXT).getAdvance() / scale;
+        if (isComplex(text)) return new TextLayout(text, faceFor(type, text), CONTEXT).getAdvance() / (float) scale;
         float pixels = 0f;
         for (int i = 0; i < text.length(); i++) pixels += advance(type, text.charAt(i));
-        return pixels / scale;
+        return pixels / (float) scale;
     }
 
     /** Advance of one character in pixels. */

@@ -2924,7 +2924,36 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** The title screen with its two menus, signed out and signed in, in Light and Dark and in small windows. */
+    /** "Maple title screen" decides what the game's own title screen becomes, and what a Maple one becomes after the switch was turned off. */
+    private static void verifyTitleChoice(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        var choice = dev.mapleclient.core.settings.ModSettings.find(all, "titlescreen");
+        context.runOnClient(mc -> {
+            cfg.put("onboarding.complete", "true");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, choice, "false");
+            mc.setScreen(new MapleTitleScreen());
+            check("Minecraft's own title screen shows when Maple's is off", mc.screen.getClass() == net.minecraft.client.gui.screens.TitleScreen.class);
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("title-minecraft");
+        context.runOnClient(mc -> {
+            var button = mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().equals("Maple Client"))
+                .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElse(null);
+            check("Minecraft's title screen has one button for Maple", button != null);
+            for (var other : mc.screen.children())
+                check("the Maple button covers nothing", other == button || !(other instanceof net.minecraft.client.gui.components.AbstractWidget w)
+                    || w.getX() >= button.getRight() || w.getRight() <= button.getX() || w.getY() >= button.getBottom() || w.getBottom() <= button.getY());
+            mc.screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(button.getX() + 5, button.getY() + 5, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+            check("that button opens Maple Home", mc.screen instanceof MapleDashboardScreen);
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, choice, "true");
+            mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+            check("Maple's title screen shows when it is on", mc.screen instanceof MapleTitleScreen);
+        });
+    }
+
     private static void verifyTitleMenus(ClientGameTestContext context) {
+        verifyTitleChoice(context);
         var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
         var themes = dev.mapleclient.core.theme.Appearance.settings();
         int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());

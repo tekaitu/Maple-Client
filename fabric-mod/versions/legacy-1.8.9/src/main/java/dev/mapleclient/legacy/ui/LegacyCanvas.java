@@ -30,6 +30,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Minecraft 1.8.9 implementation of Maple's {@link Canvas} and frame host.
@@ -73,6 +75,8 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     private final Deque<double[]> clips = new ArrayDeque<double[]>();
     private final Deque<double[]> transforms = new ArrayDeque<double[]>();
     private LegacyFont inter;
+    /** Larger or smaller faces for headings, by their zoom. */
+    private final Map<Double, LegacyFont> zoomed = new HashMap<Double, LegacyFont>();
     private boolean interUnavailable;
     private boolean vanillaText;
     private IconSheet icons;
@@ -95,6 +99,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             // Everything in the atlas was rasterized for the previous pixel size.
             scale = guiScale;
             atlas.close();
+            zoomed.clear();
         }
         if (inter == null && !interUnavailable) {
             try {
@@ -336,7 +341,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             vanilla(text, absoluteX(x), absoluteY(y), zoom, argb, shadow);
             return;
         }
-        text(text, type(style), x, y, argb);
+        text(text, type(style), x, y + type(style).nudge, argb);
     }
 
     @Override public void pushTransform(float x, float y, float factor) {
@@ -385,12 +390,13 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             vanilla(value, absoluteX(x), absoluteY(y), zoom, argb, false);
             return;
         }
+        LegacyFont font = zoom == 1 ? inter : zoomed.computeIfAbsent(zoom, factor -> inter.withScale(scale * factor));
         double pen = absoluteX(x) * scale;
         long baseline = Math.round(absoluteY(y + UiType.BASELINE) * scale);
         if (LegacyFont.isComplex(value)) {
-            String key = "run/" + type + "/" + value;
+            String key = "run/" + zoom + "/" + type + "/" + value;
             LegacyAtlas.Region region = atlas.get(key);
-            if (region == null) region = store(key, inter.run(type, value));
+            if (region == null) region = store(key, font.run(type, value));
             image(region, Math.round(pen), baseline, argb);
             return;
         }
@@ -400,11 +406,12 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             long quarters = Math.round(pen * LegacyFont.PHASES);
             int phase = (int) Math.floorMod(quarters, (long) LegacyFont.PHASES);
             // The top bit keeps glyph keys apart from the small integers used for corner masks.
-            Integer key = 1 << 30 | type.ordinal() << 20 | phase << 16 | c;
+            Object key = 1 << 30 | type.ordinal() << 20 | phase << 16 | c;
+            if (zoom != 1) key = zoom + "/" + key;
             LegacyAtlas.Region region = atlas.get(key);
-            if (region == null) region = store(key, inter.glyph(type, c, phase));
+            if (region == null) region = store(key, font.glyph(type, c, phase));
             image(region, (quarters - phase) / LegacyFont.PHASES, baseline, argb);
-            pen += inter.advance(type, c);
+            pen += font.advance(type, c);
         }
     }
 

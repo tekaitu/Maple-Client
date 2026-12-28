@@ -1,7 +1,11 @@
 package dev.mapleclient.client.ui;
 
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -57,22 +61,10 @@ public final class MenuButton extends Button {
         press = WalksyMotion.approach(press, isHovered() && active && mc.mouseHandler.isLeftPressed() ? 1f : 0f, 30f, dt, Motion.off());
 
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        float radius = Math.min(h * 0.24f, 6.5f);
-        MapleComponentKit.ButtonVariant variant = switch (kind) {
-            case LIST -> MapleComponentKit.ButtonVariant.SECONDARY;
-            case PRIMARY -> MapleComponentKit.ButtonVariant.PRIMARY;
-            case QUIT -> MapleComponentKit.ButtonVariant.DANGER;
-            case SQUARE -> MapleComponentKit.ButtonVariant.ICON;
-        };
-        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius, variant,
-            new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, false), hover, press, 0f, t);
-        int text = ink.text();
-        int icon = ink.icon();
-
-        Font font = mc.font;
+        Buttons.State state = new Buttons.State(active, isFocused(), false, hover, press, 0f);
+        Canvas canvas = McCanvas.of(g);
         if (kind == Kind.SQUARE) {
-            int s = Math.max(9, Math.round(h * 0.54f));
-            Glyphs.draw(g, glyph, x + (w - s) / 2, y + (h - s) / 2, s, icon);
+            Buttons.tile(canvas, x, y, w, glyph, state, t);
             if (alertDot) {
                 MapleNotificationIndicator.drawDot(g, x + w - 7, y + 2, 5, t);
             }
@@ -81,6 +73,13 @@ public final class MenuButton extends Button {
             }
             return;
         }
+        Buttons.Ink ink = Buttons.paint(canvas, x, y, w, h, Math.min(h * 0.24f, 6.5f), switch (kind) {
+            case PRIMARY -> Buttons.Variant.PRIMARY;
+            case QUIT -> Buttons.Variant.DANGER;
+            default -> Buttons.Variant.SECONDARY;
+        }, state, t);
+        int icon = ink.icon();
+        Font font = mc.font;
         if (kind == Kind.QUIT && w < 50 && glyph >= 0) {
             // Keep the small corner action legible instead of squeezing "Quit" down to an ellipsis.
             int s = Math.max(9, Math.min(16, h - 4));
@@ -101,23 +100,7 @@ public final class MenuButton extends Button {
                 return;
             }
         }
-        int ty = y + (h - MapleUi.LINE) / 2 + (kind == Kind.PRIMARY || kind == Kind.QUIT ? 1 : 0);
-        int gs = Math.max(9, Math.round(h * 0.52f));
-        int pad = Math.max(8, Math.round(h * 0.48f));
-        int maxText = w - (glyph >= 0 ? pad * 2 + gs + 6 : pad * 2);
-        boolean bold = kind == Kind.PRIMARY || kind == Kind.QUIT;
-        String fitted = bold ? MapleUi.fit(font, label, maxText, MapleUi::heading) : MapleUi.fitBody(font, label, maxText);
-
-        // Center the icon and label together inside list and primary buttons.
-        int textW = bold ? MapleUi.headingWidth(font, fitted) : MapleUi.bodyWidth(font, fitted);
-        int contentW = (glyph >= 0 ? gs + 6 : 0) + textW;
-        int startX = x + Math.max(pad, (w - contentW) / 2);
-        if (glyph >= 0) {
-            Glyphs.draw(g, glyph, startX, y + (h - gs) / 2, gs, icon);
-            startX += gs + 6;
-        }
-        if (bold) MapleUi.headingText(g, font, fitted, startX, ty, text);
-        else MapleUi.text(g, font, fitted, startX, ty, text, false);
+        Buttons.label(canvas, McTextMetrics.INSTANCE, x, y, w, h, label, glyph, kind == Kind.PRIMARY, ink);
         if (isHovered() && hoverTip != null && !hoverTip.isBlank()) {
             MapleTooltip.track(this, hoverTip, mouseX, mouseY);
         }

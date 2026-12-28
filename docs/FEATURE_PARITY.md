@@ -173,7 +173,7 @@ Gameplay mod notes:
 | Dashboard | Done (G) | Done (U, R), with Waypoints and Profiles where 1.21.11 has Wardrobe and Friends |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
 | Pause menu entry | Done (from earlier work) | Done, in the row that Minecraft leaves empty (R) |
-| Title screen in Maple's look | Done (G) | Missing: Minecraft's own, with a Maple button in the corner |
+| Title screen in Maple's look, or Minecraft's own with a Maple button | Done (G) | Done (R); one layout and one look for both versions |
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |

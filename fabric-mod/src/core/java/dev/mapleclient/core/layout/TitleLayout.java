@@ -1,17 +1,26 @@
-package dev.mapleclient.client;
+package dev.mapleclient.core.layout;
 
 import dev.mapleclient.core.layout.MenuLayout.Rect;
 
-/** Responsive composition based on the classic lobby's center and side regions. */
-final class SceneMenuLayout {
-    final Rect panel, leftPanel, rightPanel, preview, logoMark, profile, bell, quit, settings, mods;
-    final Rect[] buttons = new Rect[5], icons = new Rect[5];
-    final int versionY, titleY;
+/**
+ * Where everything on the title screen goes: the main buttons in the middle, and on wide screens quick access at the left and the
+ * player at the right. A small screen has one column, and {@link #leftPanel}, {@link #rightPanel}, {@link #preview},
+ * {@link #settings} and {@link #mods} are null; the last two are the first and the last of {@link #icons} there.
+ */
+public final class TitleLayout {
+    public final Rect panel, leftPanel, rightPanel, preview, logoMark, profile, bell, quit, settings, mods;
+    /** 0 and 1 are in the middle, 2 is under the player, 3 and 4 are at the left; or all in one column. */
+    public final Rect[] buttons = new Rect[5], icons = new Rect[5];
+    public final int width, height, versionY, titleY;
+    /** Room for larger text. */
+    public final boolean spacious;
 
-    SceneMenuLayout(int width, int height, int nameWidth) {
+    public TitleLayout(int width, int height, int nameWidth) {
         boolean sides = width >= 470 && height >= 235;
         int margin = width < 400 ? 5 : 14;
-        boolean spacious = height >= 500 && width >= 850;
+        this.width = width;
+        this.height = height;
+        spacious = height >= 500 && width >= 850;
         int bar = width < 400 ? 18 : spacious ? 30 : 24;
         int gap = width < 400 ? 3 : 5;
         int chip = width < 400 ? Math.min(width - 2 * margin - 6 * bar - 6 * gap, Math.min(110, Math.max(62, nameWidth + 28))) : Math.min(144, Math.max(90, nameWidth + 46));
@@ -24,9 +33,10 @@ final class SceneMenuLayout {
         int centerW = spacious ? Math.min(410, Math.max(220, width * 42 / 100))
             : Math.min(210, Math.max(130, width * 32 / 100));
         int centerX = (width - centerW) / 2;
-        int buttonH = sides ? spacious ? 40 : 24 : 14;
-        int rowGap = sides ? spacious ? 9 : 5 : 2;
-        int mark = sides ? spacious ? 100 : 64 : 24;
+        boolean tight = height < 215;
+        int buttonH = sides ? spacious ? 40 : 24 : tight ? 14 : 17;
+        int rowGap = sides ? spacious ? 9 : 5 : tight ? 2 : 4;
+        int mark = sides ? spacious ? 100 : 64 : tight ? 24 : 40;
         int topLimit = margin + bar + 5;
         int titleSpace = sides ? spacious ? 36 : 26 : 20;
         int centerH = mark + titleSpace + (sides ? 3 : 5) * buttonH + (sides ? 2 : 4) * rowGap;

@@ -56,16 +56,7 @@ public final class MapleUi {
      * copy or blur pass. {@code strength} is the brightest highlight alpha (0 to 255).
      */
     public static void glassSheen(GuiGraphics g, int x, int y, int w, int h, float radius, int strength) {
-        if (w < 8 || h < 8) return;
-        int inset = Math.max(3, Math.round(radius));
-        int reach = Math.min(Math.round(h * 0.25f), 26);
-        var c = McCanvas.of(g);
-        if (x + inset >= x + w - inset || reach < 3) return;
-        c.fill(x + inset, y + 1, x + w - inset, y + 2, Gfx.withAlpha(0xFFFFFFFF, Math.min(255, strength * 3)));
-        int band = Math.max(1, reach / 3);
-        c.fill(x + inset, y + 3, x + w - inset, y + 3 + band, Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.42f)));
-        c.fill(x + inset + 2, y + 4 + band, x + w - inset - 2, Math.min(y + h - 2, y + 4 + band * 2), Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.16f)));
-        c.fill(x + w - 2, y + inset, x + w - 1, y + h - inset, Gfx.withAlpha(0xFFFFFFFF, Math.round(strength * 0.24f)));
+        dev.mapleclient.core.ui.Buttons.sheen(McCanvas.of(g), x, y, w, h, radius, strength);
     }
 
     /** Floating surface (context menu, popover, tooltip): elevated shadow halo + near-opaque body. */

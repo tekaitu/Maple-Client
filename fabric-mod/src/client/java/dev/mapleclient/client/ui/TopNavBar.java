@@ -14,6 +14,7 @@ import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -137,7 +138,7 @@ public final class TopNavBar {
             hover = Motion.approach(hover, isHoveredOrFocused() && active ? 1f : 0f, dt, 18f);
             selectedBlend = Motion.approach(selectedBlend, selected ? 1f : 0f, dt, 16f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            MapleComponentKit.Ink navInk = MapleComponentKit.button(g, x, y + 1, w, h - 2, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.NAV,
+            Buttons.Ink navInk = MapleComponentKit.button(g, x, y + 1, w, h - 2, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.NAV,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected), hover, 0f, selectedBlend, t);
             int tint = navInk.icon();
             int is = iconSize();

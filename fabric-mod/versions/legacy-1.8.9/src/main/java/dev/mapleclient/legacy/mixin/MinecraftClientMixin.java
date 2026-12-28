@@ -3,13 +3,17 @@ package dev.mapleclient.legacy.mixin;
 import dev.mapleclient.legacy.hud.LegacyHud;
 import dev.mapleclient.legacy.mod.LegacyBorderless;
 import dev.mapleclient.legacy.mod.LegacyMods;
+import dev.mapleclient.legacy.ui.MapleLegacyTitleScreen;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import org.lwjgl.LWJGLException;
 import org.lwjgl.opengl.Display;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -26,6 +30,10 @@ public abstract class MinecraftClientMixin {
             toggleFullscreen();
         }
     }
+
+    /** The game has chosen by now: with no menu and no world it is going to its title screen. */
+    @ModifyVariable(method = "setScreen", argsOnly = true, at = @At(value = "JUMP", opcode = Opcodes.IFEQ, ordinal = 0))
+    private Screen maple$titleScreen(Screen next) { return MapleLegacyTitleScreen.replace(next); }
 
     @Shadow private boolean fullscreen;
     @Shadow public abstract void toggleFullscreen();

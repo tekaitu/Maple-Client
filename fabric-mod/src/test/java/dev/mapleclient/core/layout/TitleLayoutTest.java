@@ -1,14 +1,14 @@
-package dev.mapleclient.client;
+package dev.mapleclient.core.layout;
 
 import dev.mapleclient.core.layout.MenuLayout.Rect;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SceneMenuLayoutTest {
+class TitleLayoutTest {
     @Test void actionsStayWithinTheScreenAndDoNotOverlap() {
-        for (int[] size : new int[][] {{285, 160}, {470, 235}, {640, 360}, {480, 270}, {1280, 720}}) {
-            var layout = new SceneMenuLayout(size[0], size[1], 120);
+        for (int[] size : new int[][] {{285, 160}, {320, 240}, {427, 240}, {320, 215}, {470, 235}, {640, 360}, {480, 270}, {1280, 720}}) {
+            var layout = new TitleLayout(size[0], size[1], 120);
             for (int i = 0; i < layout.buttons.length; i++) {
                 Rect button = layout.buttons[i];
                 assertTrue(button.x() >= 0 && button.y() >= 0);

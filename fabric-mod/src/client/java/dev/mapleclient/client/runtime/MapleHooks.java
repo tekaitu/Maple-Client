@@ -1,5 +1,6 @@
 package dev.mapleclient.client.runtime;
 
+import dev.mapleclient.client.MapleDashboardScreen;
 import dev.mapleclient.client.MapleHudSettings;
 import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.MapleTitleScreen;
@@ -14,6 +15,8 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.runtime.HookId;
 import dev.mapleclient.core.runtime.HookRegistry;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -83,15 +86,18 @@ public final class MapleHooks {
 
     /**
      * Redirects vanilla {@link TitleScreen} instances to Maple's initialization, onboarding, or main title screen
-     * while leaving third-party title screens untouched.
+     * while leaving third-party title screens untouched. A player who switched Maple's title screen off gets Minecraft's.
      */
     public static Screen replaceTitleScreenIfNeeded(Screen incoming) {
         if (incoming == null || !MapleClientBootstrap.isStarted()) return incoming;
         if (!HookRegistry.isAvailable(HookId.SCREEN_INIT)) return incoming;
-        if (incoming.getClass() != TitleScreen.class) return incoming;
+        boolean maple = incoming instanceof MapleTitleScreen;
+        if (!maple && incoming.getClass() != TitleScreen.class) return incoming;
         try {
             HookRegistry.recordRan(HookId.SCREEN_INIT);
             Minecraft mc = Minecraft.getInstance();
+            MapleConfig config = MapleConfig.get(mc.gameDirectory.toPath());
+            if (maple) return Appearance.titleScreen(config) ? incoming : new TitleScreen();
             AssetManager assets = MapleClientBootstrap.assets();
             if (assets != null && assets.snapshot().finished()) {
                 MapleAssetTextures.load(assets);
@@ -99,10 +105,10 @@ public final class MapleHooks {
             if (assets != null && !assets.snapshot().finished()) {
                 return new MapleInitializationScreen(incoming, assets);
             }
-            if (!MapleConfig.get(mc.gameDirectory.toPath()).getBoolean("onboarding.complete", false)) {
+            if (!config.getBoolean("onboarding.complete", false)) {
                 return new MapleWelcomeScreen(incoming);
             }
-            return new MapleTitleScreen();
+            return Appearance.titleScreen(config) ? new MapleTitleScreen() : incoming;
         } catch (Throwable t) {
             if (HookRegistry.recordFailure(HookId.SCREEN_INIT, t)) {
                 LOG.warn("Maple title screen redirect failed; falling back to vanilla TitleScreen", t);
@@ -111,7 +117,7 @@ public final class MapleHooks {
         }
     }
 
-    /** Attaches Maple's menu button and top navigation bar onto Minecraft's {@link PauseScreen}. */
+    /** Attaches Maple's menu button and top navigation bar onto Minecraft's {@link PauseScreen}, and a button onto its title screen. */
     public static void onScreenInit(Screen screen, Consumer<AbstractWidget> addWidget) {
         if (screen == null || addWidget == null || !MapleClientBootstrap.isStarted()) return;
         if (!HookRegistry.isAvailable(HookId.SCREEN_INIT)) return;
@@ -119,6 +125,12 @@ public final class MapleHooks {
             AssetManager assets = MapleClientBootstrap.assets();
             if (assets != null && assets.snapshot().finished()) {
                 MapleAssetTextures.load(assets);
+            }
+            if (screen.getClass() == TitleScreen.class) {
+                // The corner that Minecraft leaves empty at every window size.
+                addWidget.accept(MapleButton.of(screen.width - 106, 6, 100, 20, Component.literal(Brand.NAME),
+                    button -> Minecraft.getInstance().setScreen(new MapleDashboardScreen(screen))));
+                return;
             }
             if (!(screen instanceof PauseScreen)) {
                 return;
