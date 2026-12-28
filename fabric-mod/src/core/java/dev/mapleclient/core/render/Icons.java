@@ -19,7 +19,7 @@ public final class Icons {
         BACKPACK = 80, COMPASS = 81, TAG = 82, TOOLTIP = 83, TITLE = 84, PLAYERS = 85, CHUNKS = 86, SWORDS = 87,
         TROPHY = 88, PALETTE = 89, PERSPECTIVE = 90, MOON = 91, MOTION = 92, SKIN = 93, SPRINT = 94, LEAF = 95,
         FOOD = 96, AXES = 97, HOME = 98, WEATHER = 99, PACK = 100, HIT = 101, CALENDAR = 102, SLIDERS = 103,
-        CHEVRON_DOWN = 104, CHEVRON_UP = 105, POTION = 106, FLAT_ITEM = 107, SNAPLOOK = 108;
-    public static final int COLUMNS = 8, ROWS = 14, COUNT = 109;
+        CHEVRON_DOWN = 104, CHEVRON_UP = 105, POTION = 106, FLAT_ITEM = 107, SNAPLOOK = 108, SOUNDS = 109, ITEM_TRACKER = 110;
+    public static final int COLUMNS = 8, ROWS = 14, COUNT = 111;
     private Icons() { }
 }

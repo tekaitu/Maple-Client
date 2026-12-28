@@ -38,6 +38,7 @@ import dev.mapleclient.core.visual.FlatItemsMod;
 import dev.mapleclient.core.visual.ItemPhysicsMod;
 import dev.mapleclient.core.visual.ShinyPotionsMod;
 import dev.mapleclient.core.visual.SnapLookMod;
+import dev.mapleclient.core.visual.SoundsMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.MotionBlurMod;
 import dev.mapleclient.core.visual.DamageIndicatorMod;
@@ -59,6 +60,7 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.json.ModelTransformation;
+import net.minecraft.client.sound.SoundInstance;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -123,6 +125,7 @@ public final class LegacyMods {
     private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final SnapLookMod SNAPLOOK = new SnapLookMod();
+    private static final SoundsMod SOUNDS = new SoundsMod(true);
     private static final FlatItemsMod FLAT_ITEMS = new FlatItemsMod();
     private static final ShinyPotionsMod SHINY_POTIONS = new ShinyPotionsMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -134,7 +137,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -201,6 +204,11 @@ public final class LegacyMods {
         if (deep) GlStateManager.enableDepthTest();
         if (blended) GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);
+    }
+
+    /** How loud to play a sound the game wants to play this loud. The sound library of this version knows nothing above 1. */
+    public static float soundVolume(SoundInstance sound, float volume) {
+        return Math.min(1, SOUNDS.volume(config(), sound.getIdentifier().getPath(), volume));
     }
 
     // ---- particles -------------------------------------------------------------------------------------------------------------

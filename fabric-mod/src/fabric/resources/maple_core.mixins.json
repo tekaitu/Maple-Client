@@ -40,7 +40,8 @@
     "MultiPlayerGameModeMixin",
     "PauseScreenMixin",
     "OptionsMixin",
-    "ServerSelectionListMixin"
+    "ServerSelectionListMixin",
+    "SoundEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 0

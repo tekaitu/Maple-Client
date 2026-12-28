@@ -105,8 +105,10 @@ Known HUD limits:
 | Screenshot tools: copy, open the folder, delete | Yes | Partly | Done (U, G; opening the folder C) | Done (U, R; opening the folder C) |
 | Waypoints: add, change, hide and delete; own list for each world and server; last death | Yes | Partly | Done (U; page without a world and the projection G, in a world C) | Done (U, R; multiplayer C) |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
-| Sounds: louder or quieter by kind (Better Sounds) | Yes | Not confirmed | Missing | Missing |
-| Item tracker, PvP info, momentum, UHC overlay | Yes | Not confirmed | Missing | Missing |
+| Sounds: 30 kinds of sound, each louder or quieter | Yes | Not confirmed | Done (U; the real sound engine G, not heard in a world) | Done (U, R: recorded and measured) |
+| Item tracker: what just came into or left the inventory | Yes | Not confirmed | Done (U; real items G, not seen in a world) | Done (U, R) |
+| PvP info, momentum, UHC overlay | Yes | Not confirmed | Missing | Missing |
+| Asking before you leave a server (Smart Disconnect), keys that stay held after a menu closes (Modern Keybind Handling) | Yes | Not confirmed | Not checked yet | Not checked yet |
 | Sorting resource packs (Pack Organizer) | Yes | Not confirmed | Missing | Missing |
 | Mumble Link, WorldEdit selection, Hypixel mods | Yes | Not confirmed | Missing: they need another program, a server mod or one server | Missing |
 
@@ -134,6 +136,8 @@ Gameplay mod notes:
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
 - Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
 - Block Information names what the game itself has under the crosshair, so nothing out of reach and no fluids or fire. The position is off by default, because a stream would show it.
+- Sounds goes by the names the game gives its sounds. Minecraft 1.8.9 has fewer of them, so attacks, shields, totems and the elytra have no slider there. Sounds that a server sends under names of its own are left alone. No sound gets louder than the sound library allows, so above 100% quiet and distant sounds gain the most.
+- Item Tracker compares what the player carries from tick to tick, by name. The stack on the mouse and in the small crafting grid count as carried. The two seconds after joining, respawning or changing worlds are left out, because the server hands out the inventory then. Taking an item from the creative menu counts as getting it.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
 - Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
@@ -201,6 +205,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. The mods of Lunar's list that are still missing above, starting with sounds, the item tracker and sorting resource packs.
+1. The mods of Lunar's list that are still missing above, starting with sorting resource packs, then asking before you leave a server and keys that stay held after a menu closes.
 2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

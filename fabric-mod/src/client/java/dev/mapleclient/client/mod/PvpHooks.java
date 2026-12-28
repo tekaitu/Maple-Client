@@ -70,6 +70,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TntCountdownMod TNT = new dev.mapleclient.core.visual.TntCountdownMod(true);
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final dev.mapleclient.core.visual.SnapLookMod SNAPLOOK = new dev.mapleclient.core.visual.SnapLookMod();
+    public static final dev.mapleclient.core.visual.SoundsMod SOUNDS = new dev.mapleclient.core.visual.SoundsMod(false);
     public static final dev.mapleclient.core.visual.FlatItemsMod FLAT_ITEMS = new dev.mapleclient.core.visual.FlatItemsMod();
     public static final dev.mapleclient.core.visual.ShinyPotionsMod SHINY_POTIONS = new dev.mapleclient.core.visual.ShinyPotionsMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -90,7 +91,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, SOUNDS, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -127,8 +128,30 @@ public final class PvpHooks {
                 if (mc.player != null) mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(WAYPOINTS.add(ClientModContext.INSTANCE, "", "")), false);
             if (mc.player != null) WAYPOINTS.tick(ClientModContext.INSTANCE, mc.player.isAlive());
         });
+        MapleKeyRegistry.onClientTick(mc -> trackItems(mc.player));
         MapleKeyRegistry.onClientTick(PvpHooks::apply);
         MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
+    }
+
+    public static final dev.mapleclient.core.hud.ItemTrackerMod.Stacks STACKS = new dev.mapleclient.core.hud.ItemTrackerMod.Stacks() {
+        @Override public String name(Object stack) { return ((net.minecraft.world.item.ItemStack) stack).getHoverName().getString(); }
+        @Override public Object icon(Object stack) { return ((net.minecraft.world.item.ItemStack) stack).copyWithCount(1); }
+    };
+
+    /** Tells the item tracker what the player carries. The stack on the mouse and in the small crafting grid haven't left yet. */
+    private static void trackItems(net.minecraft.world.entity.player.Player player) {
+        var tracker = CoreWidgets.itemTracker();
+        long now = System.currentTimeMillis();
+        if (!tracker.begin(cfg(), player, player != null && player.isAlive(), now)) return;
+        var slots = player.inventoryMenu.slots;
+        for (int i = 1; i < slots.size(); i++) trackItem(tracker, slots.get(i).getItem());
+        trackItem(tracker, player.containerMenu.getCarried());
+        tracker.end(cfg(), now);
+    }
+
+    private static void trackItem(dev.mapleclient.core.hud.ItemTrackerMod tracker, net.minecraft.world.item.ItemStack stack) {
+        boolean empty = stack.isEmpty();
+        tracker.slot(empty ? null : stack, empty ? 0 : stack.getCount(), STACKS);
     }
 
     // ---- hooks used by the mixins ----------------------------------------------------------------------------------------
@@ -407,6 +430,11 @@ public final class PvpHooks {
     // ---- Particles ------------------------------------------------------------------------------------------------------------
 
     private static boolean addingHitParticles;
+
+    /** How loud to play a sound the game wants to play this loud. */
+    public static float soundVolume(net.minecraft.client.resources.sounds.SoundInstance sound, float volume) {
+        return SOUNDS.volume(cfg(), sound.getIdentifier().getPath(), volume);
+    }
 
     /** Whether the hit particles the game asked for are taken care of, and it must not add its own. */
     public static boolean replaceHitParticles(net.minecraft.client.particle.ParticleEngine engine, net.minecraft.world.entity.Entity entity, net.minecraft.core.particles.ParticleOptions kind) {
