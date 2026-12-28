@@ -8,11 +8,13 @@ import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
-/** Shows when each chat message arrived, copies a message with a click on its time, and remembers more of the chat. */
+/** Shows when each chat message arrived, copies a message with a click on its time, stacks repeats, hides words and remembers more of the chat. */
 public final class ChatToolsMod implements MapleMod {
     /** How many messages the game itself remembers. */
     public static final int VANILLA_HISTORY = 100;
@@ -20,11 +22,18 @@ public final class ChatToolsMod implements MapleMod {
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.asList(
         Setting.choice("time", "Timestamps", "Show when each message arrived. New messages only.", HOURS_24, OFF, HOURS_24, HOURS_12).group("Messages"),
         Setting.toggle("copy", "Click to copy", "Click a message's time, with the chat open, to copy the message.", true).requires("time", "!" + OFF).group("Messages"),
-        Setting.slider("history", "History", "How many lines of chat you can scroll back. The game keeps 100.", 500, VANILLA_HISTORY, 2000, 100, "").group("Messages")));
+        Setting.slider("history", "History", "How many lines of chat you can scroll back. The game keeps 100.", 500, VANILLA_HISTORY, 2000, 100, "").group("Messages"),
+        Setting.toggle("stack", "Stack repeats", "Show a message that comes several times in a row once, with a count such as (x3).", true).group("Messages"),
+        Setting.text("hide", "Hide messages with", "Words or phrases, with commas between them.", 200, "word, another phrase").group("Hidden messages")));
+
+    private String last;
+    private int times;
+    private String hideText = "";
+    private String[] hidden = {};
 
     public String id() { return "chat_tools"; }
     public String name() { return "Chat Tools"; }
-    public String description() { return "Message times, click to copy and a longer chat history."; }
+    public String description() { return "Message times, click to copy, stacked repeats, hidden words and a longer history."; }
     public ModCategory category() { return ModCategory.UTILITY; }
     @Override public int icon() { return Icons.CHAT; }
     @Override public List<Setting> settings() { return SETTINGS; }
@@ -40,5 +49,36 @@ public final class ChatToolsMod implements MapleMod {
     }
 
     public boolean copies(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "copy"); }
+
+    /** Whether a message, without its formatting, has one of the player's hidden words. */
+    public boolean hides(MapleConfig c, String message) {
+        String text = ModSettings.get(c, id(), SETTINGS, "hide");
+        if (!text.equals(hideText)) {
+            List<String> words = new ArrayList<String>();
+            for (String word : text.toLowerCase(Locale.ROOT).split(",")) if (!word.trim().isEmpty()) words.add(word.trim());
+            hidden = words.toArray(new String[0]);
+            hideText = text;
+        }
+        if (hidden.length == 0) return false;
+        String lower = message.toLowerCase(Locale.ROOT);
+        for (String word : hidden) if (lower.contains(word)) return true;
+        return false;
+    }
+
+    /**
+     * How many times in a row this message, without its formatting, has come, this one included.
+     *
+     * @param lastIsNewest whether the last message counted here is still the newest in the chat, so the two can become one
+     */
+    public int times(MapleConfig c, String message, boolean lastIsNewest) {
+        boolean repeats = lastIsNewest && message.equals(last) && !message.trim().isEmpty() && ModSettings.bool(c, id(), SETTINGS, "stack");
+        times = repeats ? times + 1 : 1;
+        last = message;
+        return times;
+    }
+
+    /** What to put behind a message that came {@code times} times; empty for one. */
+    public static String count(int times) { return times > 1 ? " (x" + times + ")" : ""; }
+
     public int history(MapleConfig c) { return ModSettings.number(c, id(), SETTINGS, "history"); }
 }

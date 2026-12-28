@@ -12,7 +12,7 @@ import java.util.function.UnaryOperator;
  * shows it disabled and the feature behaves as if it were off.
  */
 public final class Setting {
-    public enum Kind { TOGGLE, CHOICE, SLIDER, COLOR }
+    public enum Kind { TOGGLE, CHOICE, SLIDER, COLOR, TEXT }
 
     private final String key, label, hint, group, def;
     private final Kind kind;
@@ -49,6 +49,12 @@ public final class Setting {
         return new Setting(key, label, hint, "Options", Kind.SLIDER, Integer.toString(def), Collections.<String>emptyList(), Collections.<String, String>emptyMap(), min, max, step, unit, null, null);
     }
 
+    /** Free text of at most {@code maxLength} characters, empty by default. {@code placeholder} is shown while it is empty. */
+    public static Setting text(String key, String label, String hint, int maxLength, String placeholder) {
+        if (maxLength <= 0) throw new IllegalArgumentException("bad length for " + key);
+        return new Setting(key, label, hint, "Options", Kind.TEXT, "", Collections.<String>emptyList(), Collections.<String, String>emptyMap(), 0, maxLength, 1, placeholder, null, null);
+    }
+
     public Setting group(String name) { return new Setting(key, label, hint, name, kind, def, choices, aliases, min, max, step, unit, requiresKey, requiresValue); }
 
     /** Registers legacy choice names (old -> current) so renamed presets keep loading cleanly. Pure Java 8 compatible. */
@@ -67,7 +73,7 @@ public final class Setting {
     public Setting requires(String otherKey, String value) { return new Setting(key, label, hint, group, kind, def, choices, aliases, min, max, step, unit, otherKey, value); }
 
     public String key() { return key; }
-    /** The unit shown after a slider value ("%", "px", ""); never null. */
+    /** The unit shown after a slider value ("%", "px", ""), or what an empty text shows; never null. */
     public String unit() { return unit == null ? "" : unit; }
     public String label() { return label; }
     public String hint() { return hint; }
@@ -93,6 +99,11 @@ public final class Setting {
                 return def;
             }
             case COLOR: { int rgb = ColorValue.parse(raw, key.equals("bgcolor")); return rgb < 0 ? def : ColorValue.hex(rgb); }
+            case TEXT: {
+                // Spaces at the ends stay, or they would vanish while someone is still typing.
+                String line = raw.replaceAll("\\p{Cntrl}", " ");
+                return line.length() <= max ? line : line.substring(0, Character.isHighSurrogate(line.charAt(max - 1)) ? max - 1 : max);
+            }
             default:
                 try {
                     int v = Integer.parseInt(raw.trim());
@@ -116,7 +127,7 @@ public final class Setting {
         switch (kind) {
             case TOGGLE: return cur.equals("true") ? "false" : "true";
             case CHOICE: return choices.get(Math.floorMod(choices.indexOf(cur) + direction, choices.size()));
-            case COLOR: return cur;
+            case COLOR: case TEXT: return cur;
             default: return normalize(Integer.toString(Integer.parseInt(cur) + direction * step));
         }
     }
@@ -137,6 +148,7 @@ public final class Setting {
         switch (kind) {
             case TOGGLE: return v.equals("true") ? "On" : "Off";
             case CHOICE: case COLOR: return v;
+            case TEXT: return v.trim().isEmpty() ? unit() : v;
             default: return v + unit;
         }
     }

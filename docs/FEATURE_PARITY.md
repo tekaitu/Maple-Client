@@ -44,10 +44,15 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R; own colour and hiding U) |
 | Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
-| Cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
+| Cooldowns | Yes | Partly | Done (U; times checked against the game's cooldowns, not seen in a world) | Ender pearls only (U, R): the time is set by the player |
+| TNT countdown, team view | Yes | Partly | Missing | Missing |
 | Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
 
 The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
+
+Minecraft 1.8.9 has no item cooldowns, so there the Cooldowns widget counts from the player's own ender pearl throw. A throw while it runs does not restart it, because a server with a cooldown refuses that one. It can't know when a server ends a cooldown early.
+
+Widgets show their examples only in Maple's own screens. Behind the chat, the inventory or the death screen they show the real game.
 
 Known HUD limits:
 
@@ -67,7 +72,7 @@ Known HUD limits:
 | Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
-| Chat filters, stacked repeats | Yes | Mostly | Missing | Missing |
+| Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
 | Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
@@ -75,6 +80,7 @@ Known HUD limits:
 
 Gameplay mod notes:
 
+- Hidden words match anywhere in a message, the player's own messages too. In the old Java menu the words are typed in a small window; that was compiled but not used in game.
 - Hit colour intensity is stored under a new name, because an old saved value meant the opposite. A player who had changed it starts again at the game's own 30%.
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
@@ -132,7 +138,7 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Add cooldowns to the HUD.
-2. Add chat filters and stacked repeats.
+1. Add block outline, fog and hurt camera options.
+2. Give Direction, Potion Effects and Boss Bar default places that don't overlap.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

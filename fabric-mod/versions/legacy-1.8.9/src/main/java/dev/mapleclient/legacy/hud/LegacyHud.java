@@ -40,7 +40,7 @@ public final class LegacyHud {
     /** Call once, before the game reads its options. */
     public static void register() {
         ModRegistry.bind(LegacyModContext.INSTANCE);
-        CoreWidgets.register();
+        CoreWidgets.register(false);
         LegacyMods.register();
         ModRegistry.initialize(LegacyModContext.INSTANCE.config());
         for (MapleMod mod : ModRegistry.all())
@@ -72,6 +72,7 @@ public final class LegacyHud {
         if (game.world != world) {
             world = game.world;
             combat.reset();
+            LegacyModContext.INSTANCE.pearls.reset();
             LegacyMods.worldChanged();
         }
         if (game.player == null) return;
@@ -94,6 +95,11 @@ public final class LegacyHud {
         Box box = target.getBoundingBox();
         LegacyModContext.INSTANCE.combat.attacked(target, CombatTracker.distanceToBox(player.x, player.y + player.getEyeHeight(), player.z,
             box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ), System.currentTimeMillis());
+    }
+
+    /** The local player threw an ender pearl. */
+    public static void pearlThrown() {
+        LegacyModContext.INSTANCE.pearls.thrown(CoreWidgets.cooldowns().pearlSeconds(LegacyModContext.INSTANCE.config()), System.nanoTime());
     }
 
     /** The editor draws the widgets itself, and the game's own HUD would only be in the way. */

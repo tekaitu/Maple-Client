@@ -167,7 +167,7 @@ public final class ModSettingsScreen extends MapleScreen {
                 dev.mapleclient.client.ui.MapleToggle.draw(g, listRight - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_WIDTH - 4,
                     cy - dev.mapleclient.client.ui.MapleComponentKit.SWITCH_HEIGHT / 2, on, on ? 1f : 0f, active, t);
             }
-            case CHOICE -> {
+            case CHOICE, TEXT -> {
                 int pillW = 92, x = listRight - pillW - 2;
                 boolean pillHover = active && mx >= x && mx < x + pillW && my >= cy - 9 && my < cy + 9;
                 dev.mapleclient.client.ui.MapleDropdown.drawTrigger(g, font, x, cy, pillW, s.display(v), false, pillHover, active, t);
@@ -244,6 +244,8 @@ public final class ModSettingsScreen extends MapleScreen {
             slideTo(s, event.x());
         } else if (s.kind() == Setting.Kind.COLOR) {
             minecraft.setScreen(new ColorPickerScreen(this, s.label(), value(s), s.defaultValue(), hexValue -> set(s, hexValue)));
+        } else if (s.kind() == Setting.Kind.TEXT) {
+            minecraft.setScreen(ValueEntryScreen.text(this, s, value(s), v -> set(s, v)));
         } else {
             set(s, s.step(value(s), event.button() == 1 ? -1 : 1));
         }

@@ -42,8 +42,12 @@ public final class ClientModContext implements ModContext {
         return info == null ? -1 : info.getLatency();
     }
 
-    /** Any open screen means previewing or arranging; the live HUD is drawn with no screen open. */
-    @Override public boolean editing() { return Minecraft.getInstance().screen != null; }
+    /** Only Maple's screens: behind the chat, the inventory or the death screen the HUD goes on showing the real game. */
+    @Override public boolean editing() {
+        var screen = Minecraft.getInstance().screen;
+        return screen instanceof dev.mapleclient.client.ui.MapleScreen || screen instanceof dev.mapleclient.client.ValueEntryScreen
+            || screen instanceof dev.mapleclient.client.ColorPickerScreen;
+    }
 
     @Override public boolean inWorld() { return Minecraft.getInstance().player != null; }
 
@@ -122,6 +126,28 @@ public final class ClientModContext implements ModContext {
         }
         if (icon == null) icon = sampleItem(kind);
         return new dev.mapleclient.core.module.ItemCount(icon, player == null ? 16 : count);
+    }
+
+    /** The game tells only which part of a cooldown is left, so the time comes from comparing it with the next tick. */
+    @Override public java.util.List<dev.mapleclient.core.module.CooldownInfo> cooldowns() {
+        var player = Minecraft.getInstance().player;
+        return player == null ? java.util.List.of() : cooldowns(player.getCooldowns(), player.getInventory());
+    }
+
+    public static java.util.List<dev.mapleclient.core.module.CooldownInfo> cooldowns(net.minecraft.world.item.ItemCooldowns all, net.minecraft.world.Container inventory) {
+        java.util.List<dev.mapleclient.core.module.CooldownInfo> out = null;
+        java.util.Set<net.minecraft.resources.Identifier> seen = null;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (stack.isEmpty() || !all.isOnCooldown(stack)) continue;
+            if (out == null) {
+                out = new java.util.ArrayList<>();
+                seen = new java.util.HashSet<>();
+            }
+            if (seen.add(all.getCooldownGroup(stack)))
+                out.add(dev.mapleclient.core.module.CooldownInfo.fromParts(stack, all.getCooldownPercent(stack, 0), all.getCooldownPercent(stack, 1)));
+        }
+        return out == null ? java.util.List.of() : out;
     }
 
     private static boolean belongs(dev.mapleclient.core.module.ItemKind kind, net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack held) {

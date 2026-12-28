@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * Type an exact number for a slider option. Applies live to the screen behind it; "Done" keeps the value,
+ * Type an exact number for a slider option, or the words of a text option. Applies live to the screen behind it; "Done" keeps the value,
  * "Cancel" restores the original, and "Default" restores the default. Clamps out-of-range input cleanly.
  */
 public final class ValueEntryScreen extends Screen {
@@ -26,6 +26,8 @@ public final class ValueEntryScreen extends Screen {
     private final Screen parent;
     private final String label, unit, original, defaultValue;
     private final int min, max;
+    /** Null for a number. */
+    private String hint;
     private final Consumer<String> onChange;
     private EditBox box;
     private boolean syncing;
@@ -41,6 +43,13 @@ public final class ValueEntryScreen extends Screen {
         this.max = max;
         this.unit = unit == null ? "" : unit;
         this.onChange = onChange;
+    }
+
+    /** For a text option. */
+    public static ValueEntryScreen text(Screen parent, dev.mapleclient.core.settings.Setting s, String current, Consumer<String> onChange) {
+        ValueEntryScreen screen = new ValueEntryScreen(parent, s.label(), current, s.defaultValue(), 0, s.max(), "", onChange);
+        screen.hint = s.hint();
+        return screen;
     }
 
     /** The typed text as a number inside the option's range, or null while empty or incomplete. */
@@ -60,17 +69,21 @@ public final class ValueEntryScreen extends Screen {
         ph = Math.min(120, Math.max(106, height - 12));
         px = (width - pw) / 2;
         py = Math.max(4, (height - ph) / 2);
-        fieldW = Math.min(92, Math.max(60, pw - PAD * 2 - (unit.isEmpty() ? 0 : 48)));
+        fieldW = hint != null ? pw - PAD * 2 : Math.min(92, Math.max(60, pw - PAD * 2 - (unit.isEmpty() ? 0 : 48)));
 
         int fy = py + 35;
         box = new EditBox(font, px + PAD + 6, fy + 7, Math.max(36, fieldW - 12), 9, Component.literal(label));
         box.setBordered(false);
         box.setTextShadow(false);
-        box.setMaxLength(6);
-        box.setFilter(s -> s.matches(min < 0 ? "-?\\d*" : "\\d*"));
+        box.setMaxLength(hint != null ? max : 6);
+        if (hint == null) box.setFilter(s -> s.matches(min < 0 ? "-?\\d*" : "\\d*"));
         box.setValue(original);
         box.setResponder(v -> {
             if (syncing) return;
+            if (hint != null) {
+                onChange.accept(v);
+                return;
+            }
             Integer n = parse(v, min, max);
             if (n != null) onChange.accept(Integer.toString(n));
         });
@@ -115,7 +128,7 @@ public final class ValueEntryScreen extends Screen {
             int uMaxW = Math.max(16, px + pw - PAD - ux);
             MapleUi.text(g, font, MapleUi.fitBody(font, unit, uMaxW), ux, fy + 6, t.muted, false);
         }
-        String range = "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
+        String range = hint != null ? hint : "Allowed: " + min + " to " + max + (unit.isEmpty() ? "" : " " + unit);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, range, pw - PAD * 2), px + PAD, fy + 27, t.muted, false);
         super.render(g, mx, my, delta);
     }

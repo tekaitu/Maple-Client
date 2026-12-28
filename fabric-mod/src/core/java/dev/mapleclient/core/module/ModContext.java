@@ -67,6 +67,9 @@ public interface ModContext {
     /** What the player carries of one kind; null when there is nothing to count (an empty hand). An example when there is no player. */
     default ItemCount itemCount(ItemKind kind) { return null; }
 
+    /** The items the player carries and can't use yet; empty when there are none. */
+    default java.util.List<CooldownInfo> cooldowns() { return java.util.Collections.emptyList(); }
+
     /** The hunger the food bar shows, 0 to 20, and the hidden saturation that is used up first. */
     default int hunger() { return 20; }
     default float saturation() { return 0; }

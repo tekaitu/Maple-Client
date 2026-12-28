@@ -2,10 +2,13 @@ package dev.mapleclient.legacy.hud;
 
 import dev.mapleclient.core.combat.CombatTracker;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.hud.CoreWidgets;
+import dev.mapleclient.core.hud.PearlTimer;
 import dev.mapleclient.core.input.GameAction;
 import dev.mapleclient.core.input.InputState;
 import dev.mapleclient.core.module.BossBarInfo;
 import dev.mapleclient.core.module.EffectInfo;
+import dev.mapleclient.core.module.CooldownInfo;
 import dev.mapleclient.core.module.ItemCount;
 import dev.mapleclient.core.module.ItemInfo;
 import dev.mapleclient.core.module.ItemKind;
@@ -14,6 +17,7 @@ import dev.mapleclient.core.module.ScoreboardInfo;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
+import dev.mapleclient.legacy.ui.MapleLegacyScreen;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
@@ -42,6 +46,7 @@ public final class LegacyModContext implements ModContext {
     public static final LegacyModContext INSTANCE = new LegacyModContext();
     private final InputState input = new LegacyInput();
     final CombatTracker combat = new CombatTracker();
+    final PearlTimer pearls = new PearlTimer();
     private MapleConfig config;
 
     private LegacyModContext() { }
@@ -60,7 +65,8 @@ public final class LegacyModContext implements ModContext {
     @Override public int screenHeight() { return new Window(game()).getHeight(); }
     @Override public int fps() { return MinecraftClient.getCurrentFps(); }
     @Override public boolean inWorld() { return player() != null; }
-    @Override public boolean editing() { return game().currentScreen != null; }
+    /** Only Maple's screens: behind the chat, the inventory or the death screen the HUD goes on showing the real game. */
+    @Override public boolean editing() { return game().currentScreen instanceof MapleLegacyScreen; }
     @Override public CombatTracker combat() { return combat; }
 
     @Override public int pingMillis() {
@@ -129,6 +135,14 @@ public final class LegacyModContext implements ModContext {
             }
         }
         return new ItemCount(icon == null ? sampleItem(kind) : icon, p == null ? 16 : count);
+    }
+
+    /** This version has no cooldowns; the time since the player's own throw stands in. */
+    @Override public List<CooldownInfo> cooldowns() {
+        int whole = CoreWidgets.cooldowns().pearlSeconds(config());
+        float left = pearls.left(whole, System.nanoTime());
+        return left <= 0 ? Collections.<CooldownInfo>emptyList()
+            : Collections.singletonList(new CooldownInfo(sampleItem(ItemKind.ENDER_PEARLS), left, left / whole));
     }
 
     private static boolean belongs(ItemKind kind, ItemStack stack, ItemStack held) {

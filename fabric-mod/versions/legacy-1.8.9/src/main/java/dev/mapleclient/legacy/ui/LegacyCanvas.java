@@ -305,9 +305,17 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     }
 
     /** The potion icons of 1.8.9 are 18 pixel cells of the inventory texture; {@code sprite} is the cell number. */
+    /** Real effects bring their cell of the sheet as a number; the examples in menus bring newer Minecraft's names. */
+    private static int effectCell(String sprite) {
+        if (sprite.equals("speed")) return 0;
+        if (sprite.equals("strength")) return 4;
+        if (sprite.equals("poison")) return 6;
+        try { return Integer.parseInt(sprite); } catch (NumberFormatException none) { return -1; }
+    }
+
     @Override public boolean effectIcon(String sprite, int x, int y, int size) {
-        int cell;
-        try { cell = Integer.parseInt(sprite); } catch (NumberFormatException none) { return false; }
+        int cell = effectCell(sprite);
+        if (cell < 0) return false;
         flush();
         MinecraftClient.getInstance().getTextureManager().bindTexture(INVENTORY);
         double u = cell % 8 * 18 / 256.0, v = (198 + cell / 8 * 18) / 256.0, part = 18 / 256.0;
