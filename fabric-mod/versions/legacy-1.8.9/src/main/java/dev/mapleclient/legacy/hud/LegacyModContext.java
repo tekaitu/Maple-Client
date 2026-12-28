@@ -4,6 +4,7 @@ import dev.mapleclient.core.combat.CombatTracker;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.input.GameAction;
 import dev.mapleclient.core.input.InputState;
+import dev.mapleclient.core.module.BossBarInfo;
 import dev.mapleclient.core.module.EffectInfo;
 import dev.mapleclient.core.module.ItemCount;
 import dev.mapleclient.core.module.ItemInfo;
@@ -113,6 +114,7 @@ public final class LegacyModContext implements ModContext {
     @Override public int hunger() { return inWorld() ? player().getHungerManager().getFoodLevel() : 20; }
     @Override public float saturation() { return inWorld() ? player().getHungerManager().getSaturationLevel() : 0; }
     @Override public ScoreboardInfo scoreboard() { return LegacySidebar.current(); }
+    @Override public List<BossBarInfo> bossBars() { return LegacyBossBar.current(); }
 
     @Override public ItemCount itemCount(ItemKind kind) {
         ClientPlayerEntity p = player();

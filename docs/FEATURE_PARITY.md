@@ -42,13 +42,16 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Friends list | Yes | No | On hold | Missing |
 | Saturation, item counter | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Boss bar options, stopwatch, cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
+| Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R; own colour and hiding U) |
+| Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
 | Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
 
-The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it.
+The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
 
 Known HUD limits:
 
+- In 1.21.11, Maple's own Keybinds page lists only the on/off keys. The keys for zoom, free look and the stopwatch are in the game's Controls; the shared screen on 1.8.9 lists them all.
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
@@ -120,6 +123,6 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 ## Next
 
 1. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
-2. Add boss bar options, a stopwatch and cooldowns to the HUD.
+2. Add cooldowns to the HUD.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

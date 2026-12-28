@@ -1,5 +1,6 @@
 package dev.mapleclient.client.mixin;
 
+import dev.mapleclient.client.mod.BossBarHook;
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.client.mod.SidebarHook;
 import dev.mapleclient.client.runtime.MapleHooks;
@@ -33,7 +34,10 @@ public abstract class GuiMixin {
     }
 
     @Inject(method = "render", at = @At("HEAD"), require = 0)
-    private void maple$beforeHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) { SidebarHook.beginFrame(); }
+    private void maple$beforeHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        SidebarHook.beginFrame();
+        BossBarHook.beginFrame();
+    }
 
     /** The Scoreboard widget draws the sidebar in its own place. */
     @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true, require = 0)

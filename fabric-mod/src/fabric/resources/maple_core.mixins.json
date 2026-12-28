@@ -17,6 +17,7 @@
     "LevelMixin",
     "ScreenEffectRendererMixin",
     "GuiMixin",
+    "BossHealthOverlayMixin",
     "HumanoidArmorLayerMixin",
     "EquipmentLayerRendererMixin",
     "EntityHitboxDebugRendererMixin",

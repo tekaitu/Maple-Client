@@ -29,6 +29,10 @@ import java.util.Map;
 public final class LegacyHud {
     private static final Map<MapleMod, KeyBinding> TOGGLES = new LinkedHashMap<MapleMod, KeyBinding>();
     private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
+    private static final KeyBinding STOPWATCH = new KeyBinding("key.maple.stopwatch", Keyboard.KEY_J, "key.category.maple_core.general");
+    private static final KeyBinding STOPWATCH_RESET = new KeyBinding("key.maple.stopwatch_reset", Keyboard.KEY_K, "key.category.maple_core.general");
+    /** Maple's keys that are not a module's on/off key, in the order they are listed. */
+    private static final KeyBinding[] ACTIONS = {EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET};
     private static Object world;
 
     private LegacyHud() { }
@@ -45,11 +49,9 @@ public final class LegacyHud {
 
     /** Adds Maple's keys to the game's own list, so they appear in Controls and are saved in options.txt. */
     public static void addKeys(GameOptions options) {
-        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + 3 + TOGGLES.size());
+        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + ACTIONS.length + TOGGLES.size());
         int at = options.allKeys.length;
-        keys[at++] = EDIT;
-        keys[at++] = LegacyMods.ZOOM_KEY;
-        keys[at++] = LegacyMods.PERSPECTIVE_KEY;
+        for (KeyBinding key : ACTIONS) keys[at++] = key;
         for (KeyBinding key : TOGGLES.values()) keys[at++] = key;
         options.allKeys = keys;
         // The constructor has read options.txt already, without these keys.
@@ -59,7 +61,7 @@ public final class LegacyHud {
     /** Maple's own keys, in the order they are listed, with what they do. */
     public static Map<KeyBinding, String> keys() {
         Map<KeyBinding, String> keys = new LinkedHashMap<KeyBinding, String>();
-        for (KeyBinding key : new KeyBinding[] {EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY}) keys.put(key, I18n.translate(key.getTranslationKey()));
+        for (KeyBinding key : ACTIONS) keys.put(key, I18n.translate(key.getTranslationKey()));
         for (Map.Entry<MapleMod, KeyBinding> toggle : TOGGLES.entrySet())
             if (toggle.getKey().available()) keys.put(toggle.getValue(), toggle.getKey().name() + " on/off");
         return keys;
@@ -80,6 +82,8 @@ public final class LegacyHud {
         for (Map.Entry<MapleMod, KeyBinding> toggle : TOGGLES.entrySet()) {
             while (toggle.getValue().wasPressed()) toggle.getKey().setEnabled(config, !toggle.getKey().enabled(config));
         }
+        while (STOPWATCH.wasPressed()) CoreWidgets.stopwatch().toggle(config, System.nanoTime());
+        while (STOPWATCH_RESET.wasPressed()) CoreWidgets.stopwatch().reset(config);
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
     }
 

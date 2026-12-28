@@ -103,6 +103,7 @@ public final class ClientModContext implements ModContext {
     @Override public float saturation() { var p = Minecraft.getInstance().player; return p == null ? 0 : p.getFoodData().getSaturationLevel(); }
 
     @Override public dev.mapleclient.core.module.ScoreboardInfo scoreboard() { return SidebarHook.current(); }
+    @Override public java.util.List<dev.mapleclient.core.module.BossBarInfo> bossBars() { return BossBarHook.current(); }
 
     @Override public dev.mapleclient.core.module.ItemCount itemCount(dev.mapleclient.core.module.ItemKind kind) {
         var player = Minecraft.getInstance().player;

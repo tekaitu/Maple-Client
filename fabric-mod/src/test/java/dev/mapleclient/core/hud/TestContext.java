@@ -65,6 +65,8 @@ final class TestContext implements ModContext {
     @Override public dev.mapleclient.core.combat.CombatTracker combat() { return combat; }
     @Override public List<dev.mapleclient.core.module.EffectInfo> effects() { return effects; }
 
+    List<dev.mapleclient.core.module.BossBarInfo> bossBars = new ArrayList<dev.mapleclient.core.module.BossBarInfo>();
+    @Override public List<dev.mapleclient.core.module.BossBarInfo> bossBars() { return bossBars; }
     int hunger = 20;
     float saturation;
     dev.mapleclient.core.module.ScoreboardInfo scoreboard;

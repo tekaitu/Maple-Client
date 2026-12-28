@@ -74,6 +74,9 @@ public interface ModContext {
     /** The scoreboard the server shows in the sidebar, or null when there is none or the game draws it itself. */
     default ScoreboardInfo scoreboard() { return null; }
 
+    /** The boss bars to show, top first; empty when there are none or the game draws them itself. */
+    default java.util.List<BossBarInfo> bossBars() { return java.util.Collections.emptyList(); }
+
     /** Active potion effects on the player; empty when there is no world. */
     default java.util.List<EffectInfo> effects() { return java.util.Collections.emptyList(); }
 

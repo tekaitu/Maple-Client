@@ -6,6 +6,7 @@ import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
+import dev.mapleclient.core.hud.CoreWidgets;
 import dev.mapleclient.core.pvp.CrosshairMod;
 import dev.mapleclient.core.pvp.HitColorMod;
 import dev.mapleclient.core.pvp.HitboxesMod;
@@ -77,6 +78,12 @@ public final class PvpHooks {
     public static void register() {
         zoomKey = MapleKeyRegistry.register(new KeyMapping("key.maple.zoom", InputConstants.Type.KEYSYM, 67 /* GLFW_KEY_C */, ModKeys.CATEGORY));
         perspectiveKey = MapleKeyRegistry.register(new KeyMapping("key.maple.perspective", InputConstants.Type.KEYSYM, 342 /* GLFW_KEY_LEFT_ALT */, ModKeys.CATEGORY));
+        KeyMapping stopwatch = MapleKeyRegistry.register(new KeyMapping("key.maple.stopwatch", InputConstants.Type.KEYSYM, 74 /* GLFW_KEY_J */, ModKeys.CATEGORY));
+        KeyMapping stopwatchReset = MapleKeyRegistry.register(new KeyMapping("key.maple.stopwatch_reset", InputConstants.Type.KEYSYM, 75 /* GLFW_KEY_K */, ModKeys.CATEGORY));
+        MapleKeyRegistry.onClientTick(mc -> {
+            while (stopwatch.consumeClick()) CoreWidgets.stopwatch().toggle(cfg(), System.nanoTime());
+            while (stopwatchReset.consumeClick()) CoreWidgets.stopwatch().reset(cfg());
+        });
         MapleKeyRegistry.onClientTick(PvpHooks::apply);
         MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
     }
