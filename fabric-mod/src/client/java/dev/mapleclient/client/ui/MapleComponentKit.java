@@ -1,7 +1,9 @@
 package dev.mapleclient.client.ui;
 
-import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.theme.MapleDesignTokens;
+import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -13,7 +15,6 @@ import net.minecraft.client.gui.GuiGraphics;
  */
 public final class MapleComponentKit {
     public enum Surface { PANEL, RAIL, POPUP, CARD, INSET, HUD }
-    public enum ButtonVariant { PRIMARY, SECONDARY, QUIET, ICON, TAB, NAV, DANGER, HAIRLINE, OVERLAY }
 
     /** Minecraft GUI units. These follow the compact control proportions used by OneConfig's Compose kit. */
     public static final int ICON_FRAME = 32;
@@ -29,10 +30,10 @@ public final class MapleComponentKit {
     public record State(boolean enabled, boolean hovered, boolean focused, boolean pressed, boolean selected) {
         public static State idle() { return new State(true, false, false, false, false); }
         public static State unavailable() { return new State(false, false, false, false, false); }
+        Buttons.State with(float hover, float press, float selection) {
+            return new Buttons.State(enabled, focused, selected, hover, pressed ? 1f : press, selection);
+        }
     }
-
-    /** Foreground colors returned by button painting so labels and glyphs stay in contrast with their surface. */
-    public record Ink(int text, int icon) { }
 
     private MapleComponentKit() { }
 
@@ -69,92 +70,10 @@ public final class MapleComponentKit {
         }
     }
 
-    /** Paints shared button chrome and returns the correctly contrasted text/icon inks. */
-    public static Ink button(GuiGraphics g, int x, int y, int w, int h, float radius, ButtonVariant variant,
-                             State state, float hover, float press, float selection, MapleTheme t) {
-        if (w <= 0 || h <= 0) return new Ink(t.muted, t.muted);
-        boolean active = state.enabled();
-        float hovered = active ? clamp(hover) : 0f;
-        float pressed = active ? Math.max(clamp(press), state.pressed() ? 1f : 0f) : 0f;
-        float selected = active && state.selected() ? clamp(selection) : 0f;
-        int fill;
-        int border;
-        switch (variant) {
-            case PRIMARY -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.withAlpha(t.accent, 0xF5), t.accentLight, hovered * 0.35f), t.accentDark, pressed);
-                border = Gfx.withAlpha(0xFFFFFFFF, t.glass ? 0x50 : 0x38);
-            }
-            case DANGER -> {
-                fill = Gfx.mix(Gfx.mix(Gfx.mix(t.dangerBg, t.danger, 0.55f), t.danger, hovered * 0.45f), 0xFF7F1D1D, pressed * 0.22f);
-                border = hovered > 0.01f ? t.danger : t.dangerBorder;
-            }
-            case QUIET -> {
-                fill = Gfx.mix(Gfx.scaleAlpha(t.cardSurface, 0.04f), t.cardHoverFill, hovered * 0.82f);
-                fill = Gfx.mix(fill, t.cardSelected, selected * 0.72f);
-                border = selected > 0.01f ? Gfx.withAlpha(t.accent, 0x86) : Gfx.scaleAlpha(t.border, hovered * 0.85f);
-            }
-            case TAB -> {
-                fill = Gfx.mix(Gfx.mix(t.cardSurface, t.cardHoverFill, hovered), t.cardSelected, selected);
-                border = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90), Math.max(hovered, selected * 0.7f));
-            }
-            case NAV -> {
-                fill = Gfx.mix(0x00FFFFFF, selected > 0.01f ? t.cardHover : t.cardFill, Math.max(hovered, selected * 0.85f));
-                border = selected > 0.01f ? Gfx.scaleAlpha(Gfx.withAlpha(t.accent, 0x80), selected)
-                    : Gfx.scaleAlpha(t.border, hovered);
-            }
-            case ICON -> {
-                // OneConfig's default icon treatment is Ghost: the glyph carries the control until hover/selection.
-                fill = Gfx.mix(0x00000000, Gfx.scaleAlpha(t.cardHoverFill, 0.42f), hovered);
-                fill = Gfx.mix(fill, Gfx.scaleAlpha(t.cardSelected, 0.76f), selected);
-                border = selected > 0.01f ? Gfx.withAlpha(t.accent, 0x86) : Gfx.scaleAlpha(t.border, hovered * 0.7f);
-            }
-            case SECONDARY -> {
-                fill = Gfx.mix(Gfx.mix(t.cardSurface, t.cardHoverFill, hovered), t.cardHoverFill, pressed * 0.55f);
-                fill = Gfx.mix(fill, t.cardSelected, selected);
-                border = Gfx.mix(t.border, Gfx.withAlpha(t.light ? t.accent : t.accentLight, 0x90), Math.max(hovered, selected * 0.7f));
-            }
-            case HAIRLINE -> {
-                fill = Gfx.mix(0x00000000, Gfx.scaleAlpha(t.cardHoverFill, 0.62f), hovered);
-                fill = Gfx.mix(fill, Gfx.scaleAlpha(t.cardSelected, 0.68f), selected);
-                border = Gfx.scaleAlpha(t.elevatedBorder, hovered);
-                if (selected > 0.01f) border = Gfx.mix(border, Gfx.withAlpha(t.accent, 0xA0), selected);
-            }
-            case OVERLAY -> {
-                fill = Gfx.mix(Gfx.scaleAlpha(t.cardSurface, 0.62f), Gfx.scaleAlpha(t.cardHoverFill, 0.92f), hovered);
-                fill = Gfx.mix(fill, Gfx.scaleAlpha(t.cardSelected, 0.92f), selected);
-                border = Gfx.scaleAlpha(t.elevatedBorder, hovered * 0.9f);
-            }
-            default -> throw new IllegalStateException("Unhandled button variant " + variant);
-        }
-        if (!active) {
-            fill = variant == ButtonVariant.ICON || variant == ButtonVariant.HAIRLINE
-                ? 0x00000000 : Gfx.scaleAlpha(t.cardSurface, 0.55f);
-            border = variant == ButtonVariant.ICON || variant == ButtonVariant.HAIRLINE ? 0x00000000 : Gfx.scaleAlpha(t.border, 0.62f);
-        }
-        Gfx.fillRound(g, x, y, w, h, radius, fill);
-        if (active && t.glass && variant != ButtonVariant.TAB && variant != ButtonVariant.QUIET) {
-            MapleUi.glassSheen(g, x, y, w, h, radius, variant == ButtonVariant.PRIMARY ? 0x28 : 0x10 + Math.round(hovered * 8));
-        }
-        if ((variant != ButtonVariant.QUIET && variant != ButtonVariant.ICON && variant != ButtonVariant.HAIRLINE && variant != ButtonVariant.OVERLAY)
-            || hovered > 0.01f || selected > 0.01f || state.focused()) {
-            Gfx.strokeRound(g, x, y, w, h, radius, 0.5f, border);
-        }
-        if (active && state.focused()) {
-            Gfx.strokeRound(g, x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2), Math.max(1f, radius - 1),
-                0.5f, t.light ? t.accentDark : t.accentLight);
-        }
-        if ((variant == ButtonVariant.TAB || variant == ButtonVariant.NAV) && selected > 0.01f && w > 14) {
-            Gfx.fillRound(g, x + 7, y + h - 2.5f, w - 14, 2f, 1f,
-                Gfx.scaleAlpha(variant == ButtonVariant.NAV ? t.accentLight : t.accent, selected));
-        }
-        int ink = !active ? Gfx.scaleAlpha(t.muted, 0.55f)
-            : variant == ButtonVariant.PRIMARY ? t.onAccent
-            : variant == ButtonVariant.DANGER && hovered > 0.01f ? 0xFFFFFFFF
-            : state.selected() && (variant == ButtonVariant.TAB || variant == ButtonVariant.NAV || variant == ButtonVariant.ICON) ? (t.light ? t.accent : t.accentLight)
-            : (variant == ButtonVariant.TAB || variant == ButtonVariant.NAV || variant == ButtonVariant.ICON || variant == ButtonVariant.HAIRLINE) && hovered <= 0.01f ? t.muted
-            : t.text;
-        int icon = active && (hovered > 0.01f || selected > 0.01f) ? (state.selected() ? (t.light ? t.accent : t.accentLight) : t.text) : ink;
-        return new Ink(ink, icon);
+    /** Draws a button without its content; {@link Buttons} says how it looks. */
+    public static Buttons.Ink button(GuiGraphics g, int x, int y, int w, int h, float radius, Buttons.Variant variant,
+                                     State state, float hover, float press, float selection, MapleTheme t) {
+        return Buttons.paint(McCanvas.of(g), x, y, w, h, radius, variant, state.with(hover, press, selection), t);
     }
 
     public static void field(GuiGraphics g, int x, int y, int w, int h, float radius, boolean enabled,

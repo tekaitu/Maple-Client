@@ -25,7 +25,7 @@ public final class ArmorStatusMod extends HudMod {
         Setting.toggle("bar", "Durability bar", "A small bar that shrinks as the item wears down.", true),
         Setting.choice("layout", "Layout", "Stack pieces top to bottom or lay them out side by side.", "Vertical", "Vertical", "Horizontal"),
         Setting.toggle("empty", "Show empty slots", "Keep a placeholder for armor slots you are not wearing.", true),
-        Setting.toggle("colorize", "Color by durability", "Green, amber and red as the item wears down.", true)));
+        Setting.toggle("colorize", "Colour by durability", "Green, amber and red as the item wears down.", true)));
 
     @Override public String id() { return "armor_status"; }
     public String name() { return "Armor Status"; }

@@ -431,8 +431,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 var pauseWidgets = new java.util.ArrayList<net.minecraft.client.gui.components.AbstractWidget>();
                 dev.mapleclient.client.runtime.MapleHooks.onScreenInit(pause, pauseWidgets::add);
                 boolean hasMaplePauseBtn = pauseWidgets.stream().anyMatch(c ->
-                    c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().contains("Maple"));
-                check("PauseScreenMixin attaches the Maple button onto PauseScreen", hasMaplePauseBtn);
+                    c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().equals("Wardrobe"));
+                check("PauseScreenMixin attaches Maple's bar onto PauseScreen", hasMaplePauseBtn);
                 mc.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(pause, mc.options));
                 check("KeyBindsScreen opens cleanly with Maple custom key categories", mc.screen instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen);
             } finally {
@@ -2796,9 +2796,79 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
     }
 
+    /**
+     * The pause menu as a player sees it, over an empty background. Its buttons ask the player's connection for the server's links, so an
+     * empty player and connection stand in while they are made.
+     */
+    private static void verifyPauseMenu(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 3}, {854, 480, 2}}) for (String theme : new String[] {"Light", "Dark"}) {
+            context.setScreen(MapleTitleScreen::new);
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.getInput().setCursorPos(size[0] / 2.0, size[1] * 0.42);
+            context.runOnClient(mc -> {
+                dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "theme"), theme);
+                mc.options.guiScale().set(size[2]);
+                mc.resizeDisplay();
+                openPauseMenu(mc);
+                var widgets = mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.active)
+                    .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).toList();
+                check("the pause menu has its buttons and Maple's", widgets.size() >= 14);
+                for (var a : widgets) for (var b : widgets)
+                    check("nothing in the pause menu overlaps: " + a.getMessage().getString() + ", " + b.getMessage().getString(), a == b
+                        || a.getX() >= b.getRight() || b.getX() >= a.getRight() || a.getY() >= b.getBottom() || b.getY() >= a.getBottom());
+            });
+            context.waitTicks(4);
+            context.takeScreenshot("pause-" + size[0] + "-gui" + size[2] + "-" + theme.toLowerCase(java.util.Locale.ROOT));
+        }
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "pausemenu"), "false");
+            openPauseMenu(mc);
+        });
+        context.waitTicks(4);
+        context.takeScreenshot("pause-minecraft");
+        context.runOnClient(mc -> {
+            mc.setScreen(new MapleTitleScreen());
+            dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, all);
+            mc.options.guiScale().set(guiScale);
+            mc.resizeDisplay();
+        });
+    }
+
+    private static void openPauseMenu(net.minecraft.client.Minecraft mc) {
+        try {
+            var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            var unsafe = (sun.misc.Unsafe) field.get(null);
+            var dialogs = new net.minecraft.core.MappedRegistry<>(net.minecraft.core.registries.Registries.DIALOG, com.mojang.serialization.Lifecycle.stable());
+            dialogs.bindAllTagsToEmpty();
+            dialogs.freeze();
+            var player = (net.minecraft.client.player.LocalPlayer) unsafe.allocateInstance(net.minecraft.client.player.LocalPlayer.class);
+            var connection = unsafe.allocateInstance(net.minecraft.client.multiplayer.ClientPacketListener.class);
+            put(unsafe, player, net.minecraft.client.player.LocalPlayer.class, "connection", connection);
+            put(unsafe, connection, net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class, "serverLinks", net.minecraft.server.ServerLinks.EMPTY);
+            put(unsafe, connection, net.minecraft.client.multiplayer.ClientPacketListener.class, "registryAccess", new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(java.util.List.of(dialogs)).freeze());
+            mc.player = player;
+            var pause = new net.minecraft.client.gui.screens.PauseScreen(true);
+            pause.init(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            mc.screen = pause;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            mc.player = null;
+        }
+    }
+
+    private static void put(sun.misc.Unsafe unsafe, Object target, Class<?> owner, String name, Object value) throws ReflectiveOperationException {
+        unsafe.putObject(target, unsafe.objectFieldOffset(owner.getDeclaredField(name)), value);
+    }
+
     /** Without its buttons the pause menu opens without a world, and Maple's tabs are there. Joining a server needs a world to leave. */
     private static void verifyServerSwitcher(ClientGameTestContext context) {
         check("the hook that leaves the world first is applied", hasHook("net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen", "maple$leaveFirst"));
+        verifyPauseMenu(context);
         context.setScreen(() -> new net.minecraft.client.gui.screens.PauseScreen(false));
         context.waitTicks(2);
         clickTab(context, 1);
@@ -2924,7 +2994,67 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** The title screen with its two menus, signed out and signed in, in Light and Dark and in small windows. */
+    /** "Maple title screen" decides what the game's own title screen becomes, and what a Maple one becomes after the switch was turned off. */
+    private static void verifyTitleChoice(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        var choice = dev.mapleclient.core.settings.ModSettings.find(all, "titlescreen");
+        context.runOnClient(mc -> {
+            cfg.put("onboarding.complete", "true");
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, choice, "false");
+            mc.setScreen(new MapleTitleScreen());
+            check("Minecraft's own title screen shows when Maple's is off", mc.screen.getClass() == net.minecraft.client.gui.screens.TitleScreen.class);
+        });
+        context.waitTicks(3);
+        context.takeScreenshot("title-minecraft");
+        context.runOnClient(mc -> {
+            var button = mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.getMessage().getString().equals("Maple Client"))
+                .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).findFirst().orElse(null);
+            check("Minecraft's title screen has one button for Maple", button != null);
+            for (var other : mc.screen.children())
+                check("the Maple button covers nothing", other == button || !(other instanceof net.minecraft.client.gui.components.AbstractWidget w)
+                    || w.getX() >= button.getRight() || w.getRight() <= button.getX() || w.getY() >= button.getBottom() || w.getBottom() <= button.getY());
+            mc.screen.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(button.getX() + 5, button.getY() + 5, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
+            check("that button opens Maple Home", mc.screen instanceof MapleDashboardScreen);
+            dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, choice, "true");
+            mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+            check("Maple's title screen shows when it is on", mc.screen instanceof MapleTitleScreen);
+        });
+    }
+
+    private static void verifyWelcome(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        for (int leave : new int[] {dev.mapleclient.core.ui.WelcomePage.MODS, dev.mapleclient.core.ui.WelcomePage.START}) {
+            context.runOnClient(mc -> {
+                cfg.put("onboarding.complete", "false");
+                mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+                check("the first start shows the welcome page", mc.screen instanceof dev.mapleclient.client.MapleWelcomeScreen);
+            });
+            for (int look : new int[] {dev.mapleclient.core.ui.WelcomePage.DARK, dev.mapleclient.core.ui.WelcomePage.LIGHT}) {
+                clickGui(context, welcomePart(context, look), 0);
+                context.runOnClient(mc -> check("a look is applied and the page stays", mc.screen instanceof dev.mapleclient.client.MapleWelcomeScreen
+                    && dev.mapleclient.core.theme.Appearance.distinctTheme(cfg).equals(dev.mapleclient.core.ui.WelcomePage.label(look))));
+            }
+            clickGui(context, welcomePart(context, leave), 0);
+            context.waitTicks(2);
+            context.runOnClient(mc -> {
+                check("the welcome page shows once", !dev.mapleclient.core.ui.WelcomePage.wanted(cfg));
+                if (leave == dev.mapleclient.core.ui.WelcomePage.MODS) {
+                    check("Choose mods opens the mods, was " + mc.screen, !(mc.screen instanceof MapleTitleScreen) && !(mc.screen instanceof dev.mapleclient.client.MapleWelcomeScreen));
+                    mc.screen.onClose();
+                }
+                check("then the title screen follows, was " + mc.screen, mc.screen instanceof MapleTitleScreen);
+            });
+        }
+    }
+
+    private static int[] welcomePart(ClientGameTestContext context, int part) {
+        return context.computeOnClient(mc -> center(((dev.mapleclient.core.ui.WelcomePage) socialValue(mc.screen, "page")).part(part)));
+    }
+
     private static void verifyTitleMenus(ClientGameTestContext context) {
+        verifyWelcome(context);
+        verifyTitleChoice(context);
         var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
         var themes = dev.mapleclient.core.theme.Appearance.settings();
         int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
@@ -3160,7 +3290,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     /** Clicks a tab of the strip at the top. */
     private static void clickTab(ClientGameTestContext context, int index) {
         int[] at = context.computeOnClient(mc -> {
-            var tabs = mc.screen.children().stream().filter(c -> c.getClass().getName().endsWith("TopNavBar$NavTab"))
+            var tabs = mc.screen.children().stream().filter(c -> c.getClass().getName().endsWith("MapleChrome$TabTile"))
                 .map(c -> (net.minecraft.client.gui.components.AbstractWidget) c).toList();
             check("the tab works", tabs.get(index).active);
             double k = mc.getWindow().getGuiScale();

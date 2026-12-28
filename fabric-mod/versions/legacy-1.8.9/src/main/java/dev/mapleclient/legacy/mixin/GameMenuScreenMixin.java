@@ -4,7 +4,9 @@ import dev.mapleclient.core.player.LeaveGuardMod;
 import dev.mapleclient.core.player.ServerSwitcherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.mod.LegacyMods;
+import dev.mapleclient.legacy.ui.LegacyPauseMenu;
 import dev.mapleclient.legacy.ui.MapleLegacyDashboardScreen;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
@@ -13,18 +15,21 @@ import net.minecraft.client.resource.language.I18n;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Opens the Maple Dashboard from the pause menu, in the same corner as on the title screen. Also Leave Guard and Server Switcher. */
+/** Opens the Maple Dashboard from the pause menu, in the row that Minecraft leaves empty. Also Leave Guard and Server Switcher. */
 @Mixin(GameMenuScreen.class)
 public abstract class GameMenuScreenMixin extends Screen {
-    private static final int MAPLE_BUTTON_ID = 2741, SWITCH_ID = 2742, LEAVE_ID = 1;
+    private static final int MAPLE_BUTTON_ID = LegacyPauseMenu.MAPLE_ID, SWITCH_ID = 2742, LEAVE_ID = 1;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void maple$addDashboardButton(CallbackInfo callback) {
-        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, Math.max(10, width - 112), Math.max(10, height - 32), 100, 20, "Maple Client"));
-        if (LegacyMods.switchesServers() && !client.isConnectedToRealms())
-            buttons.add(new ButtonWidget(SWITCH_ID, Math.max(10, width - 216), Math.max(10, height - 32), 100, 20, ServerSwitcherMod.LABEL));
+        // Between "Achievements" and "Options", on the same grid as the buttons around it.
+        int left = width / 2 - 100, top = height / 4 + 56;
+        boolean switches = LegacyMods.switchesServers() && !client.isConnectedToRealms();
+        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, left, top, switches ? 98 : 200, 20, "Maple Client"));
+        if (switches) buttons.add(new ButtonWidget(SWITCH_ID, left + 102, top, 98, 20, ServerSwitcherMod.LABEL));
         LegacyMods.LEAVE.reset();
     }
 
@@ -50,5 +55,11 @@ public abstract class GameMenuScreenMixin extends Screen {
         Screen menu = (Screen) (Object) this;
         client.setScreen(button.id == SWITCH_ID ? new MultiplayerScreen(menu) : new MapleLegacyDashboardScreen(menu));
         callback.cancel();
+    }
+
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/GameMenuScreen;drawCenteredString(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;III)V"))
+    private void maple$name(GameMenuScreen menu, TextRenderer font, String name, int x, int y, int color) {
+        if (LegacyPauseMenu.restyled()) LegacyPauseMenu.name(name, x, y);
+        else menu.drawCenteredString(font, name, x, y, color);
     }
 }

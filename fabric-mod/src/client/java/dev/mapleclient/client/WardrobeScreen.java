@@ -865,7 +865,7 @@ public final class WardrobeScreen extends MapleScreen {
         // Accent Color section
         if (!swatchRects.isEmpty()) {
             int labelY = swatchRects.get(0).y() - 14;
-            MapleUi.smallText(g, font, "Accent Color", rx, labelY, t.text, false);
+            MapleUi.smallText(g, font, "Accent colour", rx, labelY, t.text, false);
 
             for (int i = 0; i < swatchRects.size(); i++) {
                 MenuLayout.Rect sr = swatchRects.get(i);
@@ -887,7 +887,7 @@ public final class WardrobeScreen extends MapleScreen {
                 Gfx.strokeRound(g, customColorRect.x(), customColorRect.y(), customColorRect.w(), customColorRect.h(),
                     customColorRect.w() / 2f, 0.6f, hover ? accentInk : t.elevatedBorder);
                 Glyphs.draw(g, Icons.ADD, customColorRect.x() + 3, customColorRect.y() + 3, customColorRect.w() - 6, hover ? t.text : t.muted);
-                if (hover) MapleTooltip.track(customColorRect, "Custom accent color", mx, my);
+                if (hover) MapleTooltip.track(customColorRect, "Custom accent colour", mx, my);
             }
         }
     }
@@ -1026,7 +1026,7 @@ public final class WardrobeScreen extends MapleScreen {
         // Custom color picker
         if (customColorRect != null && customColorRect.contains(mx, my)) {
             String currentHex = ColorValue.hex(Appearance.currentAccent(cfg));
-            minecraft.setScreen(new ColorPickerScreen(this, "Accent Color", currentHex, ColorValue.hex(Appearance.ACCENT_PRESETS[0]), hex -> {
+            minecraft.setScreen(new ColorPickerScreen(this, "Accent colour", currentHex, ColorValue.hex(Appearance.ACCENT_PRESETS[0]), hex -> {
                 Appearance.setAccent(cfg, ColorValue.parse(hex));
                 Look.refresh(cfg);
             }));

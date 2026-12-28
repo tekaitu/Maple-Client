@@ -31,6 +31,9 @@ class MapleDashboardDesignTest {
                 assertTrue(card.y() + card.height() <= size[1]);
             }
             if (layout.session().visible()) {
+                MapleDashboardDesign.Rect lastCard = layout.cards().get(3);
+                assertEquals(layout.hero().y(), layout.session().y(), "the panel starts level with the hero");
+                assertEquals(lastCard.y() + lastCard.height(), layout.session().y() + layout.session().height(), "and ends level with the cards");
                 assertTrue(layout.session().x() + layout.session().width() <= size[0]);
                 for (MapleDashboardDesign.Rect row : layout.sessionRows()) {
                     assertTrue(!row.visible() || row.x() + row.width() <= size[0]);

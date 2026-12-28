@@ -172,12 +172,14 @@ Gameplay mod notes:
 | --- | --- | --- |
 | Dashboard | Done (G) | Done (U, R), with Waypoints and Profiles where 1.21.11 has Wardrobe and Friends |
 | HUD editor | Shared Maple-UI tree, with a Java copy as fallback | Shared Maple-UI tree; needs the native library |
-| Pause menu entry | Done (from earlier work) | Done (R) |
+| Pause menu in Maple's look, or Minecraft's own | Done, with the bar of Maple's pages (G without a world; never opened in a real world here) | Done, with "Maple Client" in the row that Minecraft leaves empty (R) |
+| Welcome page on the first start: Light or Dark, then the mods or the game | Done (U, G) | Done (U, R); one layout and one look for both versions |
+| Title screen in Maple's look, or Minecraft's own with a Maple button | Done (G) | Done (R); one layout and one look for both versions |
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
-| Title, welcome, multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (G) | Vanilla title with a Maple button |
+| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (G) | Title done, see above; the server list is Minecraft's own |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows (G, with made-up friends) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |

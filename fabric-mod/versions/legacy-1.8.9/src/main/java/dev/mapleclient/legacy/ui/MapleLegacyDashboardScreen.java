@@ -113,7 +113,7 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         Shapes.fillRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, theme.panel);
         Shapes.strokeRound(canvas, 0, top, contentWidth, headerHeight, MapleDashboardDesign.CARD_RADIUS, 0.5F, theme.border);
         canvas.texture(LegacyCanvas.MARK_HANDLE, 8, middle - 9, 18, 18, 0xFFFFFFFF);
-        canvas.text("MAPLE CLIENT", 32, middle - 5, theme.text, MapleDashboardDesign.TYPOGRAPHY.heading(), LegacyCanvas.WEIGHT_BOLD, LegacyCanvas.ALIGN_LEFT);
+        canvas.text("MAPLE CLIENT", 32, middle - 3, theme.text, MapleDashboardDesign.TYPOGRAPHY.heading(), LegacyCanvas.WEIGHT_BOLD, LegacyCanvas.ALIGN_LEFT);
         int close = closeLeft();
         boolean hovered = onClose(mouseX, mouseY);
         if (hovered) Shapes.fillRound(canvas, close, middle - CLOSE / 2, CLOSE, CLOSE, MapleDesignTokens.RADIUS_CONTROL, theme.cardHoverFill);

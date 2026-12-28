@@ -33,7 +33,7 @@ public final class MapleInitializationScreen extends MapleScreen {
             Screen nextParent = (parent == null || parent.getClass() == TitleScreen.class)
                 ? new MapleTitleScreen()
                 : parent;
-            client.setScreen(config().getBoolean("onboarding.complete", false) ? nextParent : new MapleWelcomeScreen(nextParent));
+            client.setScreen(dev.mapleclient.core.ui.WelcomePage.wanted(config()) ? new MapleWelcomeScreen(nextParent) : nextParent);
         }
     }
 

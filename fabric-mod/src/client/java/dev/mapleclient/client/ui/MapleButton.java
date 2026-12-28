@@ -4,6 +4,7 @@ import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -55,17 +56,17 @@ public final class MapleButton extends Button {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         float radius = Math.min(MapleDesignTokens.RADIUS_CONTROL, h / 2f);
         selectedBlend = WalksyMotion.approach(selectedBlend, selected ? 1f : 0f, 16f, dt, Motion.off());
-        MapleComponentKit.ButtonVariant variant = switch (style) {
-            case PRIMARY -> MapleComponentKit.ButtonVariant.PRIMARY;
-            case SECONDARY -> MapleComponentKit.ButtonVariant.SECONDARY;
-            case QUIET -> MapleComponentKit.ButtonVariant.QUIET;
-            case NAV -> MapleComponentKit.ButtonVariant.NAV;
-            case ICON -> MapleComponentKit.ButtonVariant.ICON;
-            case TAB -> MapleComponentKit.ButtonVariant.TAB;
-            case HAIRLINE -> MapleComponentKit.ButtonVariant.HAIRLINE;
-            case OVERLAY -> MapleComponentKit.ButtonVariant.OVERLAY;
+        Buttons.Variant variant = switch (style) {
+            case PRIMARY -> Buttons.Variant.PRIMARY;
+            case SECONDARY -> Buttons.Variant.SECONDARY;
+            case QUIET -> Buttons.Variant.QUIET;
+            case NAV -> Buttons.Variant.NAV;
+            case ICON -> Buttons.Variant.ICON;
+            case TAB -> Buttons.Variant.TAB;
+            case HAIRLINE -> Buttons.Variant.HAIRLINE;
+            case OVERLAY -> Buttons.Variant.OVERLAY;
         };
-        MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius, variant,
+        Buttons.Ink ink = MapleComponentKit.button(g, x, y, w, h, radius, variant,
             new MapleComponentKit.State(active, isHovered(), isFocused(), press > 0.1f, selected), hover, press, selectedBlend, t);
 
         Font font = mc.font;

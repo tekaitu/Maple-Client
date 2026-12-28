@@ -60,7 +60,9 @@ public final class Appearance {
         Setting.choice("font", "Font", "Maple's own UI font, or the Minecraft font, for menus and widgets.", "Maple", FONTS).group("Look"),
         Setting.slider("menuopacity", "Menu opacity", "How solid the menu panels are. Menus are solid by default; lower lets more of the game show through.", 100, 15, 100, 5, "%").group("Transparency"),
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
-        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. Liquid Glass blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background")));
+        Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. Liquid Glass blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background"),
+        Setting.toggle("titlescreen", "Maple title screen", "The first screen of the game in Maple's look. Off shows Minecraft's own, with a Maple Client button in the corner.", true).group("Game menus"),
+        Setting.toggle("pausemenu", "Maple pause menu", "The buttons of the pause menu in Maple's look. They do the same as before.", true).group("Game menus")));
 
     /** The Appearance options, in display order. */
     public static List<Setting> settings() { return SETTINGS; }
@@ -218,6 +220,10 @@ public final class Appearance {
         return new int[] {panelRgb, popupRgb, cardRgb, textRgb, light ? 1 : 0, glass ? 1 : 0};
     }
 
+    /** False when the player wants Minecraft's own title screen. */
+    public static boolean titleScreen(MapleConfig config) { return config == null || !"false".equals(get(config, "titlescreen")); }
+    /** False when the pause menu keeps Minecraft's own buttons. */
+    public static boolean pauseMenu(MapleConfig config) { return config == null || !"false".equals(get(config, "pausemenu")); }
     public static boolean animations(MapleConfig config) { return config == null || !"false".equals(get(config, "animations")); }
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
     public static boolean minecraftFont(MapleConfig config) { return config != null && get(config, "font").equals("Minecraft"); }

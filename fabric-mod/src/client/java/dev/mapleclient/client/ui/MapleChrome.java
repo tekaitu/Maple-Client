@@ -20,6 +20,7 @@ import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.ui.Buttons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,7 +59,7 @@ public final class MapleChrome {
     public static final String DISCORD_URL = "https://discord.gg/tWmvXNP7Af";
     public static final String WEBSITE_URL = "https://mapleclient.net";
 
-    private static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
+    static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
 
     private final Screen host;
     private final Section active;
@@ -145,7 +146,7 @@ public final class MapleChrome {
         });
         bell.withAlertDot(MapleNotificationIndicator.hasAlerts()); add.accept(bell);
         right -= size + gap;
-        int chipW = stageW >= 700 ? Math.min(104, 34 + MapleUi.bodyWidth(font, playerName)) : 30;
+        int chipW = stageW >= 700 ? Math.min(136, MapleNavigationBar.profileChipWidth(font, size, playerName, true)) : 30;
         profileRect = new MenuLayout.Rect(right - chipW, by, chipW, size);
         add.accept(new InvisibleButton(profileRect.x(), by, chipW, size, "Account & Online Status", () -> {
             utilityMenuOpen = false; notifications.close(); profileMenu.toggle();
@@ -227,8 +228,12 @@ public final class MapleChrome {
             localSwitch.accept(s);
             return;
         }
+        open(s, rootParent);
+    }
+
+    /** @param back where the page's close button leads */
+    static void open(Section s, Screen back) {
         Minecraft mc = Minecraft.getInstance();
-        Screen back = rootParent;
         switch (s) {
             case MODS -> mc.setScreen(MapleMenus.mods(back));
             case APPEARANCE -> mc.setScreen(MapleMenus.appearance(back));
@@ -253,7 +258,7 @@ public final class MapleChrome {
         // A single navigation rail leaves the panorama and each page's composition visible.
         Gfx.fillRound(g, x, y, w, h, 8, t.panel);
         MapleAssetTextures.drawMark(g, x + 8, y + (h - 18) / 2, 18, 18, ink);
-        MapleUi.headingText(g, font, brandText, x + 32, y + (h - MapleUi.LINE) / 2, t.text);
+        MapleUi.headingText(g, font, brandText, x + 32, y + (h - MapleUi.LINE) / 2 + 2, t.text);
         Gfx.fillRound(g, x + 5, y + h - 1, w - 10, 1, 0.5f, t.border);
         if (profileRect != null) {
             double mx = mc.mouseHandler.xpos() * host.width / Math.max(1, mc.getWindow().getScreenWidth());
@@ -368,7 +373,7 @@ public final class MapleChrome {
         return false;
     }
 
-    private static final class TabTile extends Button {
+    static final class TabTile extends Button {
         private final Section section;
         private final boolean selected;
         private final boolean showLabel;
@@ -392,8 +397,8 @@ public final class MapleChrome {
             selectedBlend = Motion.approach(selectedBlend, selected ? 1f : 0f, dt, 18f);
 
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, MapleDesignTokens.RADIUS_CONTROL,
-                MapleComponentKit.ButtonVariant.NAV, new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected),
+            Buttons.Ink ink = MapleComponentKit.button(g, x + 1, y + 1, w - 2, h - 3, MapleDesignTokens.RADIUS_CONTROL,
+                Buttons.Variant.NAV, new MapleComponentKit.State(active, isHovered(), isFocused(), false, selected),
                 hover, 0f, selectedBlend, t);
             Font font = Minecraft.getInstance().font;
             if (showLabel) {
@@ -410,7 +415,7 @@ public final class MapleChrome {
         }
     }
 
-    private static final class ActionTile extends Button {
+    static final class ActionTile extends Button {
         private final int glyph;
         private final String tip;
         private final boolean alert;
@@ -428,7 +433,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
+            Buttons.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.max(9, Math.round(size * 0.55f));
             Glyphs.draw(g, glyph, x + (size - is) / 2, y + (size - is) / 2, is, ink.icon());
@@ -452,7 +457,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), size = getWidth();
-            MapleComponentKit.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.ICON,
+            Buttons.Ink ink = MapleComponentKit.button(g, x, y, size, size, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.ICON,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int discordInk = hover > 0.1f ? 0xFF818CF8 : ink.icon();
             int bx = x + (size - 12) / 2;
@@ -488,7 +493,7 @@ public final class MapleChrome {
             MapleTheme t = Look.CURRENT;
             hover = Motion.approach(hover, isHoveredOrFocused() ? 1f : 0f, clock.tick(), 20f);
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-            MapleComponentKit.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, MapleDesignTokens.RADIUS_CONTROL, MapleComponentKit.ButtonVariant.DANGER,
+            Buttons.Ink buttonInk = MapleComponentKit.button(g, x, y, w, h, MapleDesignTokens.RADIUS_CONTROL, Buttons.Variant.DANGER,
                 new MapleComponentKit.State(active, isHovered(), isFocused(), false, false), hover, 0f, 0f, t);
             int is = Math.min(10, h - 8);
             Glyphs.draw(g, Icons.CLOSE, x + (w - is) / 2, y + (h - is) / 2, is, buttonInk.icon());
