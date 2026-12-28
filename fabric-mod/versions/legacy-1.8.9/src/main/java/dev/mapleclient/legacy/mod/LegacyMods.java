@@ -33,6 +33,7 @@ import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
+import dev.mapleclient.core.visual.ParticlesMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.core.waypoint.WaypointsMod;
@@ -42,6 +43,8 @@ import dev.mapleclient.legacy.ui.LegacyCanvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.particle.ParticleManager;
+import net.minecraft.client.particle.ParticleType;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
@@ -90,6 +93,7 @@ public final class LegacyMods {
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     public static final WaypointsMod WAYPOINTS = new WaypointsMod();
+    private static final ParticlesMod PARTICLES = new ParticlesMod();
     public static final TntCountdownMod TNT = new TntCountdownMod(false);
     private static final ChatToolsMod CHAT = new ChatToolsMod();
     private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
@@ -105,13 +109,48 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
     private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- particles -------------------------------------------------------------------------------------------------------------
+
+    private static boolean addingHitParticles;
+
+    /** Whether the hit particles the game asked for are taken care of, and it must not add its own. */
+    public static boolean replaceHitParticles(ParticleManager particles, Entity entity, ParticleType kind) {
+        if (addingHitParticles || kind != ParticleType.CRIT && kind != ParticleType.CRIT_MAGIC) return false;
+        int times = PARTICLES.onGameHit(config(), entity.getEntityId(), kind == ParticleType.CRIT ? ParticlesMod.Hit.CRITICAL : ParticlesMod.Hit.ENCHANTED, System.currentTimeMillis());
+        if (times == 1) return false;
+        addHitParticles(particles, entity, kind, times);
+        return true;
+    }
+
+    /** The local player is attacking {@code target}. */
+    public static void attacked(Entity target) {
+        if (!(target instanceof LivingEntity)) return;
+        ParticlesMod.Hit kind = PARTICLES.onAttack(config(), target.getEntityId(), System.currentTimeMillis());
+        if (kind != null) addHitParticles(MinecraftClient.getInstance().particleManager, target, kind == ParticlesMod.Hit.CRITICAL ? ParticleType.CRIT : ParticleType.CRIT_MAGIC, PARTICLES.times(config()));
+    }
+
+    private static void addHitParticles(ParticleManager particles, Entity entity, ParticleType kind, int times) {
+        addingHitParticles = true;
+        try { for (int i = 0; i < times; i++) particles.addEmitter(entity, kind); } finally { addingHitParticles = false; }
+    }
+
+    public static boolean hidesBlockPieces() { return PARTICLES.hidesBlocks(config()); }
+    public static boolean hidesExplosions() { return PARTICLES.hidesExplosions(config()); }
+
+    public static boolean hidesParticle(int kind, double x, double y, double z) {
+        if (kind == ParticleType.LARGE_EXPLOSION.getId() || kind == ParticleType.HUGE_EXPLOSION.getId()) return hidesExplosions();
+        if (kind != ParticleType.MOB_SPELL.getId() && kind != ParticleType.AMBIENT_MOB_SPELL.getId() || !PARTICLES.hidesMyBubbles(config())) return false;
+        Entity player = MinecraftClient.getInstance().player;
+        return player != null && player.getBoundingBox().expand(0.3, 0.3, 0.3).contains(new Vec3d(x, y, z));
+    }
 
     // ---- perspective -----------------------------------------------------------------------------------------------------------
 

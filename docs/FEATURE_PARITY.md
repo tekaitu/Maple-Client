@@ -46,7 +46,7 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Cooldowns | Yes | Partly | Done (U; times checked against the game's cooldowns, not seen in a world) | Ender pearls only (U, R): the time is set by the player |
 | TNT countdown | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Team view | Yes | Partly | Missing | Missing |
+| Team view | Yes | Partly | Set aside, see below | Set aside, see below |
 | Linked widgets, "apply to all" | Yes | Partly | Done (U, G); not in the old Java editor | Done (U, R) |
 
 The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it. The Boss Bar widget works the same way.
@@ -77,7 +77,8 @@ Known HUD limits:
 | Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
 | Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
-| Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
+| Particles: more or fewer on hits, on every hit, and none for blocks, explosions or own effects | Yes | Mostly | Done (U; attached in the real client and hiding G, not seen in a world) | Done (U, R; only creative breaking tried for block pieces) |
+| Motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
@@ -109,6 +110,8 @@ Gameplay mod notes:
 - Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so there Maple-UI copies it; without that library the copy options are left out. On macOS it uses the system's `osascript`.
 - Waypoints are drawn with the HUD, so they show through walls and disappear with F1 and F3. Each world and server has its own list, saved as a small text file in `config/maple-client/waypoints`. A server that moves to another address starts a new list. The last death is marked while the mod is on, and the next death replaces it unless the player changed it. The old Java menu has the options but no list.
 - TNT Countdown labels only TNT whose middle is in sight, at most 24 labels and 64 blocks away; TNT in one spot shares a label. Minecraft 1.21.11 knows each fuse. 1.8.9 does not, so there the time runs from when the TNT appears, with a fuse length the player can set, and TNT lit by another explosion shows "soon". TNT in minecarts has no label. The cost with a lot of TNT was not measured.
+- Particles changes nothing but the picture, and only for this player. The amount goes in steps of 100% because the game adds hit particles in whole bursts. Hiding explosions leaves the puff of a dying mob, which is a different particle. "My potion bubbles" goes by place, so bubbles of someone standing in the same spot disappear too.
+- Team view is set aside. Lunar gets teammates' positions from servers that take part in its own programme; no server sends them to Maple. Drawing the players this client knows about anyway would show them through walls, which servers forbid. It needs a server plugin or the Maple services first.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
 - Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
@@ -170,6 +173,8 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Team view.
+1. Damage indicator.
+2. Motion blur.
+3. Item physics, 3D skins and the classic PvP look.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

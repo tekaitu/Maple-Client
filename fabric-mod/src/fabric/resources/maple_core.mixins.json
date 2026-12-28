@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ClientBrandRetrieverMixin",
+    "ClientLevelMixin",
+    "ParticleEngineMixin",
     "PlayerTabOverlayMixin",
     "EntityRendererMixin",
     "AvatarRendererMixin",
