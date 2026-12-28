@@ -77,7 +77,7 @@ Known HUD limits:
 | Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Field of view: steady while sprinting, drawing a bow or diving | Yes | Yes | The game's own "FOV Effects" option | Done (U, R) |
+| Field of view: steady while sprinting, drawing a bow or diving | Yes | Mostly | The game's own "FOV Effects" option | Done (U, R) |
 | Colour saturation, glint colour, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
