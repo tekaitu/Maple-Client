@@ -1014,6 +1014,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             System.out.println("[maple-pvp] menu background blurriness option = " + mc.options.menuBackgroundBlurriness().get());
         });
 
+        if (nativeAvailable) verifyLinksAndLooks(context);
+
         // Mods opens the Click GUI; Esc comes back to the very same editor with its state.
         HudEditorScreen[] editor = new HudEditorScreen[1];
         context.runOnClient(mc -> editor[0] = (HudEditorScreen) mc.screen);
@@ -1036,6 +1038,60 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(screens.get("hud-editor"));
         context.waitTicks(10);
         context.takeScreenshot("hud-editor-1280x720-gui2");
+    }
+
+    /** In the open editor: linking two widgets with the toolbar, dragging one of them, and giving one widget's look to the others. */
+    private static void verifyLinksAndLooks(ClientGameTestContext context) {
+        final int link = 324, customize = 320, confirm = 350, look = 337, undo = 338;
+        var ctx = dev.mapleclient.client.mod.ClientModContext.INSTANCE;
+        var fps = (dev.mapleclient.core.hud.HudMod) dev.mapleclient.core.hud.HudElementRegistry.find("fps").orElseThrow();
+        var ping = (dev.mapleclient.core.hud.HudMod) dev.mapleclient.core.hud.HudElementRegistry.find("ping").orElseThrow();
+        context.runOnClient(mc -> {
+            fps.setPosition(ctx.config(), 130, 130, ctx.screenWidth(), ctx.screenHeight());
+            dev.mapleclient.core.hud.HudLayout.restore(ping, ctx.config());
+            ping.setPosition(ctx.config(), 130, 132 + fps.height(), ctx.screenWidth(), ctx.screenHeight());
+        });
+        context.setScreen(() -> new HudEditorScreen(null, "fps"));
+        context.waitTicks(4);
+        clickGui(context, onEditor(context, e -> e.componentCentre(link)), 0);
+        context.waitTicks(12);
+        context.takeScreenshot("hud-editor-linked-1280x720-gui2");
+        int[] from = onEditor(context, e -> e.widgetCentre("fps"));
+        moveGui(context, from);
+        context.getInput().holdMouse(0);
+        context.waitTick();
+        moveGui(context, new int[] {from[0] + 70, from[1] + 80});
+        context.waitTicks(2);
+        context.getInput().releaseMouse(0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            int x = fps.x(ctx.config(), ctx.screenWidth()), y = fps.y(ctx.config(), ctx.screenHeight());
+            check("dragging a linked widget moves the other one along", x > 180 && y > 190
+                && ping.x(ctx.config(), ctx.screenWidth()) == x && ping.y(ctx.config(), ctx.screenHeight()) == y + 2 + fps.height());
+            dev.mapleclient.core.settings.ModSettings.set(ctx.config(), "fps", dev.mapleclient.core.settings.ModSettings.find(fps.settings(), "background"), "true");
+        });
+
+        clickGui(context, onEditor(context, e -> e.componentCentre(customize)), 0);
+        context.waitTicks(4);
+        clickGui(context, onEditor(context, e -> e.componentCentre(look)), 0);
+        context.waitTicks(6);
+        clickGui(context, onEditor(context, e -> e.componentCentre(confirm)), 0);
+        context.waitTicks(10);
+        context.takeScreenshot("hud-editor-look-1280x720-gui2");
+        context.runOnClient(mc -> check("one widget's look is given to the others",
+            dev.mapleclient.core.settings.ModSettings.bool(ctx.config(), "ping", ping.settings(), "background")));
+        clickGui(context, onEditor(context, e -> e.componentCentre(undo)), 0);
+        context.waitTicks(3);
+        context.runOnClient(mc -> {
+            check("and taken back", !dev.mapleclient.core.settings.ModSettings.bool(ctx.config(), "ping", ping.settings(), "background"));
+            dev.mapleclient.core.settings.ModSettings.reset(ctx.config(), "fps", fps.settings());
+        });
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(2);
+        clickGui(context, onEditor(context, e -> e.componentCentre(link)), 0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> check("the same button parts them again",
+            dev.mapleclient.core.hud.HudLinks.group(ping, dev.mapleclient.core.hud.HudElementRegistry.all(), ctx.config()) == 0));
     }
 
     /** The shared Mods screen, used with a real mouse and keyboard: pages, a switch, a key bind, a profile, the font, and what the old menu costs next to it. */

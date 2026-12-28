@@ -36,6 +36,8 @@ public final class HudEditorModel {
     private int screenWidth, screenHeight;
     /** What the last layout replaced. */
     private HudPresets.Snapshot beforeLayout;
+    /** What giving every widget the same look replaced. */
+    private HudLook beforeLook;
     private String selected;
     private SettingRows sentSettings;
 
@@ -59,8 +61,10 @@ public final class HudEditorModel {
     public void resizeWidgets(int width, int height) {
         if (width == screenWidth && height == screenHeight) return;
         resize(width, height);
-        for (int i = 0; i < elements().size(); i++) syncWidget(i);
+        syncWidgets();
     }
+
+    private void syncWidgets() { for (int i = 0; i < elements().size(); i++) syncWidget(i); }
 
     public String selectedId() { return selected; }
     public HudElement selectedElement() { return selected.isEmpty() ? null : HudElementRegistry.find(selected).orElse(null); }
@@ -105,9 +109,10 @@ public final class HudEditorModel {
         return -1;
     }
 
-    /** 1 enabled, 2 removed, 4 locked, 8 resizable. */
+    /** 1 enabled, 2 removed, 4 locked, 8 resizable; from bit 8 on the group of linked widgets it moves with, or 0. */
     private static int state(HudElement e, MapleConfig config) {
-        return (e.enabled(config) ? 1 : 0) | (e.removed(config) ? 2 : 0) | (HudLayout.isLocked(e, config) ? 4 : 0) | (scaleOf(e) != null ? 8 : 0);
+        return (e.enabled(config) ? 1 : 0) | (e.removed(config) ? 2 : 0) | (HudLayout.isLocked(e, config) ? 4 : 0) | (scaleOf(e) != null ? 8 : 0)
+            | HudLinks.group(e, elements(), config) << 8;
     }
 
     private static Setting scaleOf(HudElement e) {
@@ -160,6 +165,14 @@ public final class HudEditorModel {
             if (f.length > 1) applyLayout(f[1]);
             return;
         }
+        if (f[0].equals("look-undo")) {
+            if (beforeLook == null) return;
+            beforeLook.restore(config);
+            beforeLook = null;
+            syncSettings();
+            syncWidgets();
+            return;
+        }
         int index = f.length > 1 ? Integer.parseInt(f[1]) : -1;
         if (index < 0 || index >= elements().size()) return;
         HudElement e = elements().get(index);
@@ -185,6 +198,7 @@ public final class HudEditorModel {
                 if (f.length < 3) return;
                 e.setRemoved(config, Boolean.parseBoolean(f[2]));
                 if (e.id().equals(selected)) selected = "";
+                unlink(e);
                 break;
             case "restore":
                 HudLayout.restore(e, config);
@@ -192,7 +206,24 @@ public final class HudEditorModel {
                 selected = e.id();
                 syncSettings();
                 break;
+            case "link":
+                // The widgets it was placed beside.
+                for (int i = 2; i < f.length; i++) {
+                    int other = Integer.parseInt(f[i]);
+                    if (other >= 0 && other < elements().size()) HudLinks.link(e, elements().get(other), elements(), config);
+                }
+                syncWidgets();
+                return;
+            case "unlink":
+                unlink(e);
+                return;
+            case "look":
+                HudLook replaced = HudLook.apply(e, elements(), config);
+                if (replaced != null) beforeLook = replaced;
+                syncWidgets();
+                return;
             case "reset-position":
+                unlink(e);
                 HudLayout.resetPosition(e, config, screenWidth, screenHeight);
                 break;
             case "reset-options":
@@ -206,6 +237,13 @@ public final class HudEditorModel {
         syncWidget(index);
     }
 
+    /** Also tells the editor about the widgets that stay behind, which may no longer be linked to anything. */
+    private void unlink(HudElement e) {
+        if (HudLinks.group(e, elements(), config) == 0) return;
+        HudLinks.unlink(e, elements(), config);
+        syncWidgets();
+    }
+
     private void applyLayout(String name) {
         if (name.equals("undo")) {
             if (beforeLayout == null) return;
@@ -217,7 +255,7 @@ public final class HudEditorModel {
             beforeLayout = before;
         }
         selected = "";
-        for (int i = 0; i < elements().size(); i++) syncWidget(i);
+        syncWidgets();
     }
 
     private void applySetting(String key, String value) {
