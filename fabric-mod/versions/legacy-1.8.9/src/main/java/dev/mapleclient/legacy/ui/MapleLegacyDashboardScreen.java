@@ -10,9 +10,12 @@ import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
-import net.minecraft.client.MinecraftClient;
+import dev.mapleclient.core.ui.UiClock;
+import dev.mapleclient.core.ui.UiFrame;
+import dev.mapleclient.core.ui.UiType;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.util.Window;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
 
@@ -28,7 +31,10 @@ import java.util.List;
  */
 public final class MapleLegacyDashboardScreen extends Screen {
     private final Screen parent;
-    private final MapleLegacyUiRenderer renderer;
+    /** Shared by every opening of the Dashboard so its glyphs are rasterized once; about 4 MB of texture memory. */
+    private static LegacyCanvas canvas;
+    private final UiFrame frame = new UiFrame();
+    private final UiClock clock = new UiClock();
     private MapleUiNative.Session ui;
     private MapleDashboardDesign.Layout layout;
     private int contentX;
@@ -37,12 +43,9 @@ public final class MapleLegacyDashboardScreen extends Screen {
     private int contentHeight;
     private int laidOutScreenWidth;
     private int laidOutScreenHeight;
-    private long lastFrameNanos;
 
     public MapleLegacyDashboardScreen(Screen parent) {
         this.parent = parent;
-        this.renderer = new MapleLegacyUiRenderer(MinecraftClient.getInstance(),
-            MinecraftClient.getInstance().textRenderer);
     }
 
     @Override
@@ -63,6 +66,8 @@ public final class MapleLegacyDashboardScreen extends Screen {
 
         MapleConfig config = MapleConfig.get(client.runDirectory.toPath());
         MapleTheme theme = Appearance.theme(config);
+        if (canvas == null) canvas = new LegacyCanvas(client.textRenderer);
+        canvas.configure(new Window(client).getScaleFactor(), Appearance.minecraftFont(config));
         PlatformDescriptor platform = RuntimeEnvironment.platformDescriptor();
         List<MapleDashboardDesign.Action> actions = MapleDashboardDesign.quickActions(platform);
         MaplePlatformState.Snapshot account = MaplePlatformState.current();
@@ -84,13 +89,10 @@ public final class MapleLegacyDashboardScreen extends Screen {
             new MapleUiNative.HostTextMeasurer() {
                 @Override
                 public float[] measure(String value, float fontSize, int weight) {
-                    float scale = fontSize / 9.0F;
-                    float advance = client.textRenderer.getStringWidth(value) * scale;
-                    if (weight == 1 || weight == 2) advance += scale;
-                    return new float[] {advance, client.textRenderer.fontHeight * scale};
+                    return new float[] {canvas.width(value, UiType.of(fontSize, weight)), UiType.LINE_HEIGHT};
                 }
             });
-        lastFrameNanos = System.nanoTime();
+        clock.reset();
     }
 
     @Override
@@ -111,13 +113,25 @@ public final class MapleLegacyDashboardScreen extends Screen {
         contentWidth = nextWidth;
         contentHeight = nextHeight;
         ui.pointerMoved(mouseX - contentX, mouseY - contentY);
-        long now = System.nanoTime();
-        float delta = Math.min(0.1F, Math.max(0.0F, (now - lastFrameNanos) / 1_000_000_000.0F));
-        lastFrameNanos = now;
-        ui.frame(delta);
-        renderer.draw(ui.render(mouseX - contentX, mouseY - contentY), contentX, contentY, width, height);
+        ui.frame(clock.step(System.nanoTime()));
+        drawFrame(ui.render(mouseX - contentX, mouseY - contentY));
         drainActions();
         super.render(mouseX, mouseY, partialTicks);
+    }
+
+    private void drawFrame(byte[] encoded) {
+        try {
+            frame.update(encoded);
+        } catch (IllegalArgumentException malformed) {
+            System.err.println("[Maple UI] Rejected a malformed frame: " + malformed.getMessage());
+            return;
+        }
+        canvas.begin(contentX, contentY);
+        try {
+            frame.draw(canvas);
+        } finally {
+            canvas.end();
+        }
     }
 
     @Override

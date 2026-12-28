@@ -51,18 +51,9 @@ java {
     withSourcesJar()
 }
 
-// The legacy UI adapter reuses Maple-UI's packaged Maple glyph atlas and the same optional
-// native Rust library. Keep both assets in the adapter artifact without duplicating sources.
+// The adapter reads the icon sheet and Inter from Maple's shared assets straight out of its own jar. Fabric Loader alone does
+// not add mod assets to the 1.8.9 resource manager, so an Identifier lookup would only find the missing texture.
 sourceSets.main.resources.srcDir rootProject.file('../../src/main/resources')
-tasks.named('processResources').configure {
-    // Legacy Fabric's mod resource pack resolves its own namespace. Keep the authoritative
-    // atlas in maple_core for modern clients and mirror this one consumed file into the adapter
-    // namespace at packaging time, without maintaining a second source image.
-    from(rootProject.file('../../src/main/resources/assets/maple_core/textures/gui/glyphs.png')) {
-        into 'assets/maple_client_legacy/textures/gui'
-    }
-}
-
 def mapleUiNativeFile = providers.gradleProperty('mapleUiNativeFile')
 if (mapleUiNativeFile.isPresent()) {
     def nativeFile = file(mapleUiNativeFile.get())
@@ -128,8 +119,10 @@ tasks.register('verifyLegacyArtifact') {
             if (!names.contains('dev/mapleclient/core/theme/MapleDashboardDesign.class')) {
                 throw new GradleException('Legacy artifact does not contain the shared MapleDashboardDesign Core class')
             }
-            if (!names.contains('assets/maple_client_legacy/textures/gui/glyphs.png')) {
-                throw new GradleException('Legacy artifact does not contain the Maple-UI glyph atlas in its adapter namespace')
+            ['textures/gui/glyphs.png', 'font/inter-regular.ttf', 'font/inter-semibold.ttf'].each { asset ->
+                if (!names.contains('assets/maple_core/' + asset)) {
+                    throw new GradleException("Legacy artifact does not contain the shared asset ${asset}")
+                }
             }
             logger.lifecycle("verifyLegacyArtifact OK: ${artifact.name}; adapter and shared Core are Java 8 class files.")
         } finally {

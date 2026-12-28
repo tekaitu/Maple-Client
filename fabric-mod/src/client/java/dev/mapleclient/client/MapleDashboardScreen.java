@@ -93,7 +93,7 @@ public final class MapleDashboardScreen extends MapleScreen {
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
         if (rustUi != null) {
             rustUi.resizeIfNeeded(w, h, (float) minecraft.getWindow().getGuiScale());
-            rustUi.frame(delta);
+            rustUi.frame();
             g.pose().pushMatrix();
             g.pose().translate(contentX, contentY);
             rustUi.draw(g, font, rustUi.render(mx - contentX, my - contentY));
