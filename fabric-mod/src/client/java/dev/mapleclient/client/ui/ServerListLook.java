@@ -38,13 +38,17 @@ public final class ServerListLook {
         writing = false;
         try {
             MapleTheme t = Look.CURRENT;
-            int plain = color == NAME ? t.text : color == PLAIN ? t.muted : Colors.readable(color, t.panel);
-            FormattedCharSequence readable = sink -> line.accept((index, style, codePoint) -> sink.accept(index, onPanel(style, t.panel), codePoint));
-            g.drawString(font, readable, x, y, plain | 0xFF000000, false);
+            readable(g, font, line, x, y, color == NAME ? t.text : color == PLAIN ? t.muted : Colors.readable(color, t.panel), t.panel);
         } finally {
             writing = true;
         }
         return true;
+    }
+
+    /** Writes text whose own colours were made for a black background. {@code plain} is for the parts without a colour. */
+    static void readable(GuiGraphics g, Font font, FormattedCharSequence line, int x, int y, int plain, int panel) {
+        FormattedCharSequence readable = sink -> line.accept((index, style, codePoint) -> sink.accept(index, onPanel(style, panel), codePoint));
+        g.drawString(font, readable, x, y, plain | 0xFF000000, false);
     }
 
     private static Style onPanel(Style style, int panel) {
