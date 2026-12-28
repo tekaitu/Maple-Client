@@ -59,7 +59,7 @@ public abstract class GameMenuScreenMixin extends Screen {
 
     @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/GameMenuScreen;drawCenteredString(Lnet/minecraft/client/font/TextRenderer;Ljava/lang/String;III)V"))
     private void maple$name(GameMenuScreen menu, TextRenderer font, String name, int x, int y, int color) {
-        if (LegacyPauseMenu.restyled()) LegacyPauseMenu.name(name, x, y);
+        if (LegacyPauseMenu.restyled(this)) LegacyPauseMenu.name(name, x, y);
         else menu.drawCenteredString(font, name, x, y, color);
     }
 }

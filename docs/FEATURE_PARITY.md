@@ -180,7 +180,7 @@ Gameplay mod notes:
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
-| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (U, G). The pages that add a server, join by address and confirm are Minecraft's own | Title done, see above. The server list has the look and the details panel of 1.21.11, from the same Core code, without partner servers. Joining, adding, deleting, sorting, scrolling and network games were tried with test servers, also from inside a world (U, R). The pages that add a server, join by address and confirm are Minecraft's own |
+| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (U, G). The pages that add or change a server, join by address, confirm, connect and show a refusal are Maple dialogs around Minecraft's own logic (U, G) | Title done, see above. The server list has the look and the details panel of 1.21.11, from the same Core code, without partner servers. Joining, adding, deleting, sorting, scrolling and network games were tried with test servers, also from inside a world (U, R). The pages that add or change a server, join by address, confirm, connect and show a refusal use the same Core dialog (U, R) |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
@@ -244,7 +244,7 @@ Minecraft 1.21.11, software OpenGL, 1280×720, GUI scale 2, made-up friends and 
 
 ## Next
 
-1. The pages behind the server list (add, edit, direct connection, delete, disconnected) in Maple's look, on both versions.
+1. The world list and the pages behind it (create, edit) in Maple's look, on both versions.
 2. The mods of Lunar's list that are still missing above.
 3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

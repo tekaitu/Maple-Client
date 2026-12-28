@@ -2,6 +2,7 @@ package dev.mapleclient.client.mixin;
 
 import dev.mapleclient.client.ui.Motion;
 import dev.mapleclient.client.ui.PauseButtons;
+import dev.mapleclient.client.ui.ServerDialog;
 import dev.mapleclient.core.anim.Anim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Draws the pause menu's buttons in Maple's look; every other screen keeps Minecraft's. */
+/** Draws the buttons of the pause menu and of dialogs in Maple's look; every other screen keeps Minecraft's. */
 @Mixin(Button.Plain.class)
 public abstract class PlainButtonMixin {
     @Unique private Anim.Clock maple$clock;
@@ -20,11 +21,13 @@ public abstract class PlainButtonMixin {
 
     @Inject(method = "renderContents", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$look(GuiGraphics graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-        if (!PauseButtons.restyled(Minecraft.getInstance().screen)) return;
+        ServerDialog dialog = ServerDialog.of(Minecraft.getInstance().screen);
+        if (dialog == null && !PauseButtons.restyled(Minecraft.getInstance().screen)) return;
         Button button = (Button) (Object) this;
         if (maple$clock == null) maple$clock = new Anim.Clock();
         maple$hover = Motion.approach(maple$hover, button.active && button.isHoveredOrFocused() ? 1f : 0f, maple$clock.tick(), 18f);
-        PauseButtons.draw(graphics, button, maple$hover);
+        if (dialog != null) dialog.drawButton(graphics, button, maple$hover);
+        else PauseButtons.draw(graphics, button, maple$hover);
         ci.cancel();
     }
 }

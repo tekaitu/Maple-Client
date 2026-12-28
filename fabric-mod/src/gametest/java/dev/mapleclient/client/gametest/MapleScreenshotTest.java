@@ -136,6 +136,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         if ("1".equals(System.getenv("MAPLE_SERVERS_CAPTURE"))) {
             context.waitTicks(24);
             verifyServerList(context);
+            verifyServerDialogs(context);
             return;
         }
         if ("1".equals(System.getenv("MAPLE_COST_CAPTURE"))) {
@@ -1225,6 +1226,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyLeaveGuard(context);
             verifyServerSwitcher(context);
             verifyServerList(context);
+            verifyServerDialogs(context);
             verifyFriendsPage(context);
             verifyTitleMenus(context);
             verifyChatSlide(context);
@@ -2926,6 +2928,88 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
     }
+
+    /** Adds, changes and deletes a server and joins one by its address, with the mouse and the keyboard, in the game's own pages that Maple draws. */
+    private static void verifyServerDialogs(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var themes = dev.mapleclient.core.theme.Appearance.settings();
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        try (var silent = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+            String address = "127.0.0.1:" + silent.getLocalPort();
+            for (String theme : new String[] {"Light", "Dark"}) for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}}) {
+                String name = "-" + theme.toLowerCase(java.util.Locale.ROOT) + "-" + size[0];
+                context.runOnClient(mc -> {
+                    dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme);
+                    var none = new net.minecraft.client.multiplayer.ServerList(mc);
+                    none.load();
+                    while (none.size() > 0) none.remove(none.get(0));
+                    none.save();
+                });
+                context.getInput().resizeWindow(size[0], size[1]);
+                context.runOnClient(mc -> { mc.options.guiScale().set(size[2]); mc.resizeDisplay(); });
+                context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
+                context.waitTicks(2);
+                clickGui(context, button(context, "Add Server"), 0);
+                check("adding a server needs an address", context.computeOnClient(mc -> dialog(mc) && !widget(mc, "Done").active));
+                int[] field = context.computeOnClient(mc -> {
+                    var box = mc.screen.children().stream().filter(c -> c instanceof dev.mapleclient.client.ui.MapleEditBox).map(c -> (dev.mapleclient.client.ui.MapleEditBox) c).toList().get(1);
+                    return new int[] {box.getRight() + 4, box.getY() - 4};
+                });
+                clickGui(context, field, 0);
+                context.getInput().typeChars(address);
+                context.waitTicks(2);
+                context.takeScreenshot("server-add" + name);
+                clickGui(context, button(context, "Done"), 0);
+                context.waitTicks(2);
+                check("the server is in the list, " + address, context.computeOnClient(mc -> mc.screen instanceof MapleJoinMultiplayerScreen && serverRows(mc).stream().anyMatch(r -> r.getServerData().ip.equals(address))));
+                Runnable select = () -> context.runOnClient(mc -> {
+                    for (var row : serverRows(mc)) if (row.getServerData().ip.equals(address)) ((net.minecraft.client.gui.components.AbstractSelectionList) serverList(mc)).setSelected(row);
+                });
+                select.run();
+                clickGui(context, button(context, "Edit"), 0);
+                check("the page that changes a server is a dialog", context.computeOnClient(mc -> dialog(mc) && widget(mc, "Done").active));
+                context.takeScreenshot("server-edit" + name);
+                clickGui(context, button(context, "Cancel"), 0);
+                select.run();
+                clickGui(context, button(context, "Delete"), 0);
+                check("the question is a dialog", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ConfirmScreen && dialog(mc)));
+                context.takeScreenshot("server-delete" + name);
+                clickGui(context, button(context, "Delete"), 0);
+                context.waitTicks(2);
+                check("the server is gone", context.computeOnClient(mc -> serverRows(mc).stream().noneMatch(r -> r.getServerData().ip.equals(address))));
+                clickGui(context, button(context, "Direct Connection"), 0);
+                context.runOnClient(mc -> mc.screen.children().stream().filter(c -> c instanceof dev.mapleclient.client.ui.MapleEditBox).forEach(c -> ((dev.mapleclient.client.ui.MapleEditBox) c).setValue("")));
+                context.getInput().typeChars(address);
+                context.waitTicks(2);
+                context.takeScreenshot("server-direct" + name);
+                clickGui(context, button(context, "Join Server"), 0);
+                context.waitTicks(20);
+                check("the game is connecting, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ConnectScreen && dialog(mc)));
+                context.takeScreenshot("server-connecting" + name);
+                clickGui(context, button(context, "Cancel"), 0);
+                context.waitTicks(2);
+                context.setScreen(() -> new net.minecraft.client.gui.screens.ConfirmScreen(yes -> { }, net.minecraft.network.chat.Component.translatable("multiplayer.texturePrompt.line1"),
+                    net.minecraft.network.chat.Component.translatable("multiplayer.texturePrompt.line2")));
+                context.waitTicks(2);
+                context.takeScreenshot("server-question" + name);
+                context.setScreen(() -> new net.minecraft.client.gui.screens.DisconnectedScreen(new MapleJoinMultiplayerScreen(null), net.minecraft.network.chat.Component.translatable("connect.failed"),
+                    net.minecraft.network.chat.Component.literal("\u00a7cYou are not on the list.\u00a7r\n\nAsk at \u00a7bexample.net\u00a7r to be added. This is a longer reason, so that it needs more than one line.")));
+                context.waitTicks(3);
+                context.takeScreenshot("server-refused" + name);
+                clickGui(context, button(context, "Back to Server List"), 0);
+                check("the way back leads to the list, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof MapleJoinMultiplayerScreen));
+            }
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        context.runOnClient(mc -> cfg.put("mod.appearance.titlescreen", "false"));
+        context.setScreen(() -> new net.minecraft.client.gui.screens.DirectJoinServerScreen(null, yes -> { }, new net.minecraft.client.multiplayer.ServerData("", "", net.minecraft.client.multiplayer.ServerData.Type.OTHER)));
+        check("a player who keeps Minecraft's title screen keeps these pages", !context.computeOnClient(MapleScreenshotTest::dialog));
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes); });
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    private static boolean dialog(net.minecraft.client.Minecraft mc) { return dev.mapleclient.client.ui.ServerDialog.of(mc.screen) != null; }
 
     /** Pictures of the friends page (signed out, then with made-up friends), the wardrobe and the welcome page. */
     private static void capturePages(ClientGameTestContext context) {
