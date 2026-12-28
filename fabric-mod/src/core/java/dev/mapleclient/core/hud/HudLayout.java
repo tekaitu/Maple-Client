@@ -1,6 +1,8 @@
 package dev.mapleclient.core.hud;
 
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.module.MapleMod;
+import dev.mapleclient.core.module.ModContext;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -82,6 +84,16 @@ public final class HudLayout {
             }
         }
         if (y != start && y + h <= screenHeight) e.setPosition(c, x, y, screenWidth, screenHeight);
+    }
+
+    /**
+     * Switches a mod on or off for the player, from a menu or a key. A widget that comes back into the layout this way gets a free place,
+     * as it does in the HUD editor.
+     */
+    public static void switchMod(MapleMod mod, boolean on, MapleConfig c, ModContext context) {
+        boolean back = on && mod instanceof HudElement && ((HudElement) mod).removed(c);
+        mod.setEnabled(c, on);
+        if (back) placeFree((HudElement) mod, HudElementRegistry.all(), c, context.screenWidth(), context.screenHeight());
     }
 
     /** Moves a widget back to its default place. */

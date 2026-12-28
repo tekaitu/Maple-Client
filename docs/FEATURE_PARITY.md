@@ -57,7 +57,7 @@ Widgets show their examples only in Maple's own screens. Behind the chat, the in
 Known HUD limits:
 
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
-- Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
+- Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
 
 ## Gameplay and visual mods
@@ -74,10 +74,11 @@ Known HUD limits:
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
 | Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
 | Particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
-| Block outline: colour, opacity, width, or hidden | Yes, filled too | Yes | Done, no filled style yet (U; attached in the real client, not seen in a world) | Done, no filled style yet (U, R) |
+| Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| FOV, colour saturation, glint colour, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
+| Field of view: steady while sprinting, drawing a bow or diving | Yes | Mostly | The game's own "FOV Effects" option | Done (U, R) |
+| Colour saturation, glint colour, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
@@ -88,6 +89,7 @@ Gameplay mod notes:
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
 - Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
 - Fog in water, lava and powder snow, and that of blindness and darkness, always stays as the game makes it. The closer fog of places such as the Nether changes only with its own switch, off by default. Without distance fog, the edge of the loaded world shows as a hard border.
+- On 1.8.9 the filled sides cover the block's whole box, as the game's own outline does, so stairs are tinted beyond their steps. On 1.21.11 they follow the shape.
 - Block Outline leaves the colour of 1.21.11's high contrast outline alone. Hurt Camera leaves the tilt of dying.
 - Perspective turns only the camera; what the player aims at does not move. Some servers forbid free look, so it is off by default.
 - Raw mouse input on 1.8.9 reads the mouse through JInput, which this Minecraft version ships for Windows, because the game's window library has no raw mode. Linux and macOS would need extra rights, so the option is not listed there. If the mouse goes silent while the pointer moves, for example after plugging in another one, the game's own movement takes over and Maple looks for the mouse again, at most four times.
@@ -143,7 +145,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Give Direction, Potion Effects and Boss Bar default places that don't overlap.
-2. Add a filled block outline, and field of view options.
+1. Of the missing options above, colour saturation, glint colour, tab list and titles come first.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

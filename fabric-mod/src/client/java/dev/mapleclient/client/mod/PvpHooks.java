@@ -185,6 +185,22 @@ public final class PvpHooks {
 
     /** The game's high contrast outline is an accessibility choice and keeps its colour. */
     public static int blockOutlineColor(int vanilla) { return on(BLOCK_OUTLINE) && (vanilla & 0xFFFFFF) == 0 ? BLOCK_OUTLINE.argb(cfg()) : vanilla; }
+    /** Tints the sides of the outlined block. It draws at once, so the game's own outline follows as usual. */
+    public static void fillBlock(net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, com.mojang.blaze3d.vertex.PoseStack pose,
+                                 net.minecraft.client.renderer.state.LevelRenderState level) {
+        int argb = on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.fill(cfg()) : 0;
+        var block = level.blockOutlineRenderState;
+        if (argb == 0 || block == null) return;
+        var type = net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox();
+        var out = buffers.getBuffer(type);
+        var at = pose.last();
+        double x = block.pos().getX() - level.cameraRenderState.pos.x, y = block.pos().getY() - level.cameraRenderState.pos.y,
+            z = block.pos().getZ() - level.cameraRenderState.pos.z, edge = 0.002;
+        block.shape().forAllBoxes((x0, y0, z0, x1, y1, z1) -> dev.mapleclient.core.visual.BoxSides.add(x + x0 - edge, y + y0 - edge, z + z0 - edge,
+            x + x1 + edge, y + y1 + edge, z + z1 + edge, (cx, cy, cz) -> out.addVertex(at, (float) cx, (float) cy, (float) cz).setColor(argb)));
+        buffers.endBatch(type);
+    }
+
     public static float blockOutlineWidth(float vanilla) { return on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.width(cfg()) : vanilla; }
 
     public static float hurtTilt(float vanilla) { return on(HURT_CAMERA) ? vanilla * HURT_CAMERA.strength(cfg()) : vanilla; }

@@ -37,7 +37,7 @@ public final class ModKeys {
             for (Map.Entry<String, KeyMapping> e : KEYS.entrySet()) {
                 while (e.getValue().consumeClick()) {
                     if (client.screen == null) {
-                        ModRegistry.find(e.getKey()).ifPresent(m -> m.setEnabled(cfg, !m.enabled(cfg)));
+                        ModRegistry.find(e.getKey()).ifPresent(m -> dev.mapleclient.core.hud.HudLayout.switchMod(m, !m.enabled(cfg), cfg, ClientModContext.INSTANCE));
                     }
                 }
             }

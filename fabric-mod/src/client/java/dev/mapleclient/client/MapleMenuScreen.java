@@ -959,7 +959,7 @@ public final class MapleMenuScreen extends MapleScreen {
                 } else if (gearRect(x, y, cw, ch).contains(mx, my)) {
                     select(m);
                 } else if (cardFooterRect(x, y, cw, ch).contains(mx, my)) {
-                    if (m.available() && !m.isCoreProtected()) m.setEnabled(cfg, !m.enabled(cfg));
+                    if (m.available() && !m.isCoreProtected()) dev.mapleclient.core.hud.HudLayout.switchMod(m, !m.enabled(cfg), cfg, dev.mapleclient.client.mod.ClientModContext.INSTANCE);
                     else select(m);
                 } else {
                     select(m);
@@ -1029,7 +1029,7 @@ public final class MapleMenuScreen extends MapleScreen {
             if (pane != null && pane.focused() && pane.keyPressed(key)) return true;
             if (listVisible() && (key == Keys.UP || key == Keys.DOWN)) { moveSelection(key == Keys.UP ? -1 : 1); return true; }
             if (listVisible() && selected != null && key == Keys.ENTER && selected.available() && !selected.isCoreProtected()) {
-                selected.setEnabled(config(), !selected.enabled(config()));
+                dev.mapleclient.core.hud.HudLayout.switchMod(selected, !selected.enabled(config()), config(), dev.mapleclient.client.mod.ClientModContext.INSTANCE);
                 return true;
             }
             if (listVisible() && selected != null && (key == Keys.SPACE || key == Keys.RIGHT)) { select(selected); return true; }

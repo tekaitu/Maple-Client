@@ -46,6 +46,9 @@ class VisualModsTest {
         ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "color"), "#E25303");
         ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "opacity"), "100");
         assertEquals(0xFFE25303, m.argb(c));
+        assertEquals(0, m.fill(c), "no filled sides until the player asks");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "fill"), "true");
+        assertEquals(0x33E25303, m.fill(c));
     }
 
     @Test void hurtCameraIsStillByDefault() throws Exception {
@@ -54,6 +57,32 @@ class VisualModsTest {
         assertEquals(0f, m.strength(c));
         ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "strength"), "50");
         assertEquals(0.5f, m.strength(c));
+    }
+
+    @Test void everySideOfABoxFacesOutward() {
+        java.util.List<double[]> corners = new java.util.ArrayList<>();
+        BoxSides.add(-1, -1, -1, 1, 1, 1, (x, y, z) -> corners.add(new double[] {x, y, z}));
+        assertEquals(24, corners.size());
+        java.util.Set<String> normals = new java.util.HashSet<>();
+        for (int i = 0; i < 24; i += 4) {
+            double[] a = corners.get(i), b = corners.get(i + 1), d = corners.get(i + 2), e = corners.get(i + 3);
+            double[] u = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v = {d[0] - b[0], d[1] - b[1], d[2] - b[2]};
+            double[] n = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+            assertEquals(4, n[0] * a[0] + n[1] * a[1] + n[2] * a[2], "counterclockwise seen from outside");
+            for (int k = 0; k < 3; k++) assertEquals(a[k] + d[k], b[k] + e[k], "four corners of one square");
+            normals.add(java.util.Arrays.toString(n));
+        }
+        assertEquals(6, normals.size());
+    }
+
+    @Test void fieldOfViewKeepsTheBowButNotTheSprint() throws Exception {
+        MapleConfig c = config();
+        FieldOfViewMod m = new FieldOfViewMod();
+        assertEquals(1f, m.factor(c, 1.15f, 1f), 0.0001f, "sprinting changes nothing");
+        assertEquals(0.85f, m.factor(c, 1.15f * 0.85f, 0.85f), 0.0001f, "the bow still zooms");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "movement"), "100");
+        assertEquals(1.15f * 0.85f, m.factor(c, 1.15f * 0.85f, 0.85f), 0.0001f, "all of it is the game's own");
+        assertTrue(m.water(c));
     }
 
     @Test void theChosenHourReplacesTheTimeButNotTheDay() throws Exception {

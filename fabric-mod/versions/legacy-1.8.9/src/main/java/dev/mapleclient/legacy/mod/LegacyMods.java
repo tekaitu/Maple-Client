@@ -17,6 +17,8 @@ import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.visual.BlockOutlineMod;
+import dev.mapleclient.core.visual.BoxSides;
+import dev.mapleclient.core.visual.FieldOfViewMod;
 import dev.mapleclient.core.visual.FogMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.HurtCameraMod;
@@ -43,6 +45,7 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.item.Items;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -63,6 +66,7 @@ public final class LegacyMods {
     private static final HitboxesMod HITBOXES = new HitboxesMod();
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
     private static final BlockOutlineMod BLOCK_OUTLINE = new BlockOutlineMod();
+    private static final FieldOfViewMod FIELD_OF_VIEW = new FieldOfViewMod();
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
@@ -76,7 +80,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -291,7 +295,17 @@ public final class LegacyMods {
 
     // ---- block outline, fog, hurt camera --------------------------------------------------------------------------------------
 
-    public static boolean blockOutlineHidden() { return on(BLOCK_OUTLINE) && !BLOCK_OUTLINE.shows(config()); }
+    /** Draws the outline and the filled sides of the block the player looks at. The game has set up colour, blending and depth. */
+    public static void drawBlockOutline(Box box) {
+        if (!on(BLOCK_OUTLINE) || BLOCK_OUTLINE.shows(config())) WorldRenderer.drawBox(box);
+        int argb = on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.fill(config()) : 0;
+        if (argb == 0) return;
+        GlStateManager.color((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, Colors.alpha(argb) / 255f);
+        final BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+        buffer.begin(GL11.GL_QUADS, VertexFormats.POSITION);
+        BoxSides.add(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, (x, y, z) -> buffer.vertex(x, y, z).next());
+        Tessellator.getInstance().draw();
+    }
 
     /** One part of the outline's colour: red, green, blue, then opacity. */
     public static float blockOutlineColor(int part, float vanilla) {
@@ -299,6 +313,20 @@ public final class LegacyMods {
     }
 
     public static float blockOutlineWidth(float vanilla) { return on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.width(config()) : vanilla; }
+
+    /** What sprinting, speed and a drawn bow do to the field of view. */
+    public static float fovFactor(PlayerEntity player, float vanilla) {
+        if (!on(FIELD_OF_VIEW)) return vanilla;
+        float bow = 1;
+        if (player.isUsingItem() && player.getUsedItem().getItem() == Items.BOW) {
+            float drawn = Math.min(1, player.getRemainingUseTime() / 20f); // despite its name, the ticks since the draw began
+            bow = 1 - drawn * drawn * 0.15f;
+        }
+        return FIELD_OF_VIEW.factor(config(), vanilla, bow);
+    }
+
+    /** The game narrows the view under water to this many degrees out of 70. */
+    public static float underwaterFov(float vanilla) { return on(FIELD_OF_VIEW) && !FIELD_OF_VIEW.water(config()) ? 70 : vanilla; }
 
     public static float hurtTilt(float vanilla) { return on(HURT_CAMERA) ? vanilla * HURT_CAMERA.strength(config()) : vanilla; }
 

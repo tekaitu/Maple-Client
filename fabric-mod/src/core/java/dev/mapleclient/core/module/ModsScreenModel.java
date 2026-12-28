@@ -227,7 +227,7 @@ public final class ModsScreenModel {
         switch (f[0]) {
             case "open": show(index); return;
             case "position": host.editHud(mod.id()); return;
-            case "enabled": if (f.length > 2) setEnabled(mod, Boolean.parseBoolean(f[2])); return;
+            case "enabled": if (f.length > 2) HudLayout.switchMod(mod, Boolean.parseBoolean(f[2]), config, ModRegistry.context()); return;
             case "favorite": if (f.length > 2) mod.setFavorite(config, Boolean.parseBoolean(f[2])); return;
             default:
         }
@@ -318,13 +318,6 @@ public final class ModsScreenModel {
     public void unbind() { keys.clear(listening); stopListening(); }
     public void stopListening() { listening = -1; sync(); }
 
-    private void setEnabled(MapleMod mod, boolean enabled) {
-        boolean back = enabled && mod instanceof HudElement && ((HudElement) mod).removed(config);
-        mod.setEnabled(config, enabled);
-        if (!back) return;
-        ModContext context = ModRegistry.context();
-        HudLayout.placeFree((HudElement) mod, HudElementRegistry.all(), config, context.screenWidth(), context.screenHeight());
-    }
 
     private void set(String key, String value) {
         for (Setting s : pageSettings()) {

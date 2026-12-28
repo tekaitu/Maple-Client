@@ -5,6 +5,7 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.CoreWidgets;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
+import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.legacy.mod.LegacyMods;
@@ -81,7 +82,7 @@ public final class LegacyHud {
             System.currentTimeMillis());
         MapleConfig config = LegacyModContext.INSTANCE.config();
         for (Map.Entry<MapleMod, KeyBinding> toggle : TOGGLES.entrySet()) {
-            while (toggle.getValue().wasPressed()) toggle.getKey().setEnabled(config, !toggle.getKey().enabled(config));
+            while (toggle.getValue().wasPressed()) HudLayout.switchMod(toggle.getKey(), !toggle.getKey().enabled(config), config, LegacyModContext.INSTANCE);
         }
         while (STOPWATCH.wasPressed()) CoreWidgets.stopwatch().toggle(config, System.nanoTime());
         while (STOPWATCH_RESET.wasPressed()) CoreWidgets.stopwatch().reset(config);

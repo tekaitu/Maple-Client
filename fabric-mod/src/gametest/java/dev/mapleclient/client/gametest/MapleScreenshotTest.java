@@ -1117,8 +1117,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyChatTools(context);
         context.runOnClient(mc -> {
             String renderer = "net.minecraft.client.renderer.";
-            check("the block outline hooks are applied", hasHook(renderer + "LevelRenderer", "maple$hideOutline")
+            check("the block outline hooks are applied", hasHook(renderer + "LevelRenderer", "maple$fillBlock")
                 && hasHook(renderer + "LevelRenderer", "maple$outlineColor") && hasHook(renderer + "LevelRenderer", "maple$outlineWidth"));
+            verifyFilledBlock(mc);
             check("the fog hook is applied", hasHook(renderer + "fog.FogRenderer", "maple$thinFog"));
             check("the hurt camera hook is applied", hasHook(renderer + "GameRenderer", "maple$hurtTilt"));
         });
@@ -2029,6 +2030,45 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */
+    /** Has the game draw the outline of a made-up block through its own method, since no world loads here. */
+    private static void verifyFilledBlock(net.minecraft.client.Minecraft mc) {
+        var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+        var mod = dev.mapleclient.client.mod.PvpHooks.BLOCK_OUTLINE;
+        var level = new net.minecraft.client.renderer.state.LevelRenderState();
+        level.cameraRenderState.pos = new net.minecraft.world.phys.Vec3(0.5, 1, 0.5);
+        level.blockOutlineRenderState = new net.minecraft.client.renderer.state.BlockOutlineRenderState(new net.minecraft.core.BlockPos(0, 0, 3), false, false,
+            net.minecraft.world.phys.shapes.Shapes.block());
+        java.util.Map<String, Integer> drawn = new java.util.HashMap<>();
+        var fill = net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox();
+        var buffers = new net.minecraft.client.renderer.MultiBufferSource.BufferSource(new com.mojang.blaze3d.vertex.ByteBufferBuilder(4096), new java.util.LinkedHashMap<>()) {
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer getBuffer(net.minecraft.client.renderer.rendertype.RenderType type) {
+                drawn.merge(type == fill ? "fill" : "lines", 1, Integer::sum);
+                return super.getBuffer(type);
+            }
+        };
+        try {
+            var draw = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredMethod("renderBlockOutline", net.minecraft.client.renderer.MultiBufferSource.BufferSource.class,
+                com.mojang.blaze3d.vertex.PoseStack.class, boolean.class, net.minecraft.client.renderer.state.LevelRenderState.class);
+            draw.setAccessible(true);
+            mod.setEnabled(cfg, true);
+            draw.invoke(mc.levelRenderer, buffers, new com.mojang.blaze3d.vertex.PoseStack(), false, level);
+            check("the block outline draws lines and no sides by default", drawn.equals(java.util.Map.of("lines", 1)));
+            drawn.clear();
+            for (var s : mod.settings()) if (s.key().equals("fill")) dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), s, "true");
+            draw.invoke(mc.levelRenderer, buffers, new com.mojang.blaze3d.vertex.PoseStack(), false, level);
+            check("the block outline draws filled sides and lines", drawn.equals(java.util.Map.of("fill", 1, "lines", 1)));
+            drawn.clear();
+            for (var s : mod.settings()) if (s.key().equals("show")) dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), s, "false");
+            draw.invoke(mc.levelRenderer, buffers, new com.mojang.blaze3d.vertex.PoseStack(), false, level);
+            check("the sides stay when the lines are hidden", drawn.equals(java.util.Map.of("fill", 1)));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("the game's block outline could not be drawn", e);
+        } finally {
+            for (var s : mod.settings()) dev.mapleclient.core.settings.ModSettings.set(cfg, mod.id(), s, s.defaultValue());
+            mod.setEnabled(cfg, false);
+        }
+    }
+
     private static boolean hasHook(String className) { return hasHook(className, "maple$prefixVerified"); }
 
     private static boolean hasHook(String className, String handler) {
