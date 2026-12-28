@@ -17,7 +17,8 @@
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
     "TextRendererMixin",
-    "TranslationStorageMixin"
+    "TranslationStorageMixin",
+    "WorldMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

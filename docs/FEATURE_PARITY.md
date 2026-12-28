@@ -56,7 +56,8 @@ Known HUD limits:
 | Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
 | Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
 | Nametag, raw input | Yes | Yes | Done (from earlier work, not rechecked here) | Missing |
-| Fullbright, time and weather, free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
+| Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Free look, particles, motion blur, item physics, 3D skins, classic PvP look, damage indicator, chat tools | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline, fog, FOV, colour saturation, glint colour, hurt camera, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
@@ -65,6 +66,7 @@ Gameplay mod notes:
 
 - Hit colour intensity is stored under a new name, because an old saved value meant the opposite. A player who had changed it starts again at the game's own 30%.
 - On 1.8.9, toggled keys do nothing while a screen is open, and a new world starts with nothing held. The mods never change the game's own options.
+- Fullbright leaves the Darkness effect as dark as the game makes it. Time and weather change only what is drawn; the Day widget keeps the real day. On 1.8.9 the clock item follows the chosen time.
 - On 1.8.9, hitboxes use the game's F3+B display, so invisible entities stay hidden.
 
 ## Screens
@@ -106,7 +108,7 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Add the most requested missing mods: fullbright, time and weather, free look, chat tools, saturation, item counter, scoreboard options.
+1. Add the most requested missing mods: free look, chat tools, saturation, item counter, scoreboard options.
 2. Add profiles and key binds to the shared screen.
 3. Bring nametag and raw input to 1.8.9.
 4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.

@@ -11,7 +11,7 @@ not already see, or changes what is sent to a server. Every one starts **off** f
 | Custom Crosshair | HUD | Native (default), Cross / Dot / Circle / Cross and dot; colour, size, thickness, gap, opacity, outline. The default Native shape is the game's own crosshair sprite, drawn by the game's own call and only tinted/scaled (colour, opacity, size, optional inverting blend), so quality is the game's; the other shapes replace it with a drawn one. The module settings show a live preview over a light and a dark backdrop | Core `CrosshairMod`; `GuiMixin` redirects the `blitSprite` call for `hud/crosshair` inside `Gui.renderCrosshair` for Native, and for the drawn shapes `CrosshairMod.draw` through `Canvas` while the mixin on `Gui.renderCrosshair` cancels the vanilla one only while the module is on and the player is in first person. The vanilla attack-cooldown indicator is replaced too. |
 | Zoom | Movement | Hold a key (default C, rebindable in Controls > Maple) to zoom; level and smoothing | Core `ZoomState`; mixin on `GameRenderer.getFov`. |
 | Toggle Sprint/Sneak | Movement | Tap once to sprint / sneak | Switches the game's own *Toggle Sprint* / *Toggle Sneak* options. |
-| Hit Color | Combat | Colour and strength of the flash an entity shows when you hit it, armour included | Core `HitColorMod`; `PvpHooks.paintHitFlash` repaints the red rows (0 to 7) of the game's 16x16 `OverlayTexture` and re-uploads it, and puts the game's own red (70%) back when the module is off. Only changes how a hit looks on your own screen. Replaces "Damage Tilt", which was a misreading of this feature. |
+| Hit Color | Combat | Colour and strength of the flash an entity shows when you hit it, armour included | Core `HitColorMod`; `PvpHooks.paintHitFlash` repaints the red rows (0 to 7) of the game's 16x16 `OverlayTexture` and re-uploads it, and puts the game's own red (30% strong) back when the module is off. Only changes how a hit looks on your own screen. Replaces "Damage Tilt", which was a misreading of this feature. |
 | Low Fire | Render | Moves the first-person fire overlay down | Mixin on `ScreenEffectRenderer.renderFire`, wrapped in its own push/pop. |
 | Raw Mouse Input | Player | Unaccelerated mouse | Switches the game's own *Raw Input* option. |
 | Hitboxes | Combat | Shows entity hitboxes | Switches the game's own hitbox debug display (same as F3+B). **No custom colour or thickness**: that would need Maple's own world renderer. |
@@ -30,7 +30,7 @@ Zoom, Low Fire, Hitboxes on screen and the in-world crosshair have been **checke
 them in the Windows build: zoom with C, take damage, stand in fire, and look at the crosshair.
 
 ## Still planned
-Classic PvP, Damage Indicator, Perspective, Fullbright, Item Physics, 3D Skin Layers, Particles, Motion Blur, Time & Weather, Chat Tools,
+Classic PvP, Damage Indicator, Perspective, Item Physics, 3D Skin Layers, Particles, Motion Blur, Chat Tools,
 Clip System and the platform features.
 
 ## Also in this update

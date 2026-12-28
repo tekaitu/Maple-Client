@@ -13,6 +13,8 @@ import dev.mapleclient.core.pvp.LowFireMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.render.Colors;
+import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import net.minecraft.client.MinecraftClient;
@@ -23,6 +25,7 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.Window;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
@@ -30,6 +33,7 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
@@ -42,13 +46,15 @@ public final class LegacyMods {
     private static final LowFireMod LOW_FIRE = new LowFireMod();
     private static final HitColorMod HIT_COLOR = new HitColorMod();
     private static final HitboxesMod HITBOXES = new HitboxesMod();
+    private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
+    private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
     private static final Anim.Clock CLOCK = new Anim.Clock();
 
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER}) ModRegistry.register(mod);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
@@ -138,6 +144,22 @@ public final class LegacyMods {
 
     /** How far down the fire overlay goes, or 0 when the module is off. */
     public static float fireOffset() { return on(LOW_FIRE) ? LOW_FIRE.offset(config()) : 0f; }
+
+    // ---- light, time and weather -----------------------------------------------------------------------------------------------
+
+    public static float brightness(float vanilla) { return on(FULLBRIGHT) ? FULLBRIGHT.brightness(config()) : vanilla; }
+
+    /** Whether this world's sky follows the module: only the client's copy, and only where there is a sky. */
+    private static boolean changesSky(World world) { return world instanceof ClientWorld && on(TIME_WEATHER) && !world.dimension.hasNoSkylight(); }
+
+    public static float skyAngle(World world, float real, float tickDelta) {
+        if (!changesSky(world)) return real;
+        long time = world.getTimeOfDay(), shown = TIME_WEATHER.time(config(), time);
+        return shown == time ? real : world.dimension.getSkyAngle(shown, tickDelta);
+    }
+
+    public static float rain(World world, float real) { return changesSky(world) ? TIME_WEATHER.rain(config(), real) : real; }
+    public static float thunder(World world, float real) { return changesSky(world) ? TIME_WEATHER.thunder(config(), real) : real; }
 
     // ---- hit colour ------------------------------------------------------------------------------------------------------------
 
