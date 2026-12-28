@@ -6,15 +6,21 @@ import dev.mapleclient.client.mod.SidebarHook;
 import dev.mapleclient.client.runtime.MapleHooks;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.scores.Objective;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArgs;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 /**
  * Custom Crosshair and Maple HUD overlay pass. The Native shape restyles the game's own crosshair sprite where the game draws it;
@@ -43,6 +49,21 @@ public abstract class GuiMixin {
     @Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true, require = 0)
     private void maple$sidebar(GuiGraphics graphics, Objective objective, CallbackInfo ci) {
         if (SidebarHook.take(objective)) ci.cancel();
+    }
+
+    @Shadow @Nullable private Component title;
+    @Shadow @Nullable private Component subtitle;
+    @Shadow public abstract Font getFont();
+
+    @Inject(method = "renderTitle", at = @At("HEAD"), cancellable = true, require = 0)
+    private void maple$hideTitle(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) { if (PvpHooks.titlesHidden()) ci.cancel(); }
+
+    /** Both lines are scaled around the middle of the screen. */
+    @ModifyArgs(method = "renderTitle", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix3x2fStack;scale(FF)Lorg/joml/Matrix3x2f;"), require = 0)
+    private void maple$titleSize(Args args, GuiGraphics graphics, DeltaTracker deltaTracker) {
+        float scale = PvpHooks.titleScale(getFont(), title, subtitle, graphics.guiWidth());
+        args.set(0, args.<Float>get(0) * scale);
+        args.set(1, args.<Float>get(1) * scale);
     }
 
     @Inject(method = "render", at = @At("TAIL"), require = 0)

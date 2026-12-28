@@ -21,7 +21,10 @@ import dev.mapleclient.core.visual.BoxSides;
 import dev.mapleclient.core.visual.FieldOfViewMod;
 import dev.mapleclient.core.visual.FogMod;
 import dev.mapleclient.core.visual.FullbrightMod;
+import dev.mapleclient.core.visual.GlintMod;
 import dev.mapleclient.core.visual.HurtCameraMod;
+import dev.mapleclient.core.visual.TabListMod;
+import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
 import dev.mapleclient.legacy.hud.LegacyModContext;
@@ -67,6 +70,9 @@ public final class LegacyMods {
     private static final FullbrightMod FULLBRIGHT = new FullbrightMod();
     private static final BlockOutlineMod BLOCK_OUTLINE = new BlockOutlineMod();
     private static final FieldOfViewMod FIELD_OF_VIEW = new FieldOfViewMod();
+    private static final TitlesMod TITLES = new TitlesMod();
+    private static final TabListMod TAB_LIST = new TabListMod();
+    private static final GlintMod GLINT = new GlintMod();
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
@@ -80,7 +86,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -292,6 +298,33 @@ public final class LegacyMods {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
+
+    // ---- titles, tab list, glint ----------------------------------------------------------------------------------------------
+
+    public static boolean titlesHidden() { return on(TITLES) && !TITLES.shows(config()); }
+
+    /** The size of both title lines as a part of the game's own. */
+    public static float titleScale(String title, String subtitle) {
+        if (!on(TITLES)) return 1;
+        net.minecraft.client.font.TextRenderer font = MinecraftClient.getInstance().textRenderer;
+        return TITLES.scale(config(), Math.max(font.getStringWidth(title) * 4, font.getStringWidth(subtitle) * 2), LegacyModContext.INSTANCE.screenWidth());
+    }
+
+    public static int tabPingRoom(int vanilla) { return on(TAB_LIST) ? TAB_LIST.room(config(), vanilla) : vanilla; }
+    public static boolean tabHeaderHidden() { return on(TAB_LIST) && !TAB_LIST.header(config()); }
+    public static boolean tabFooterHidden() { return on(TAB_LIST) && !TAB_LIST.footer(config()); }
+
+    /** Draws a player's ping in the tab list; false leaves it to the game. */
+    public static boolean drawTabPing(int right, int y, int ms) {
+        if (!on(TAB_LIST) || TAB_LIST.bars(config())) return false;
+        String text = TAB_LIST.text(config(), ms);
+        net.minecraft.client.font.TextRenderer font = MinecraftClient.getInstance().textRenderer;
+        if (!text.isEmpty()) font.drawWithShadow(text, right - 1 - font.getStringWidth(text), y, TAB_LIST.color(config(), ms));
+        return true;
+    }
+
+    public static boolean glintHidden() { return on(GLINT) && !GLINT.shows(config()); }
+    public static int glintColor(int vanilla) { return on(GLINT) ? GLINT.argb(config()) : vanilla; }
 
     // ---- block outline, fog, hurt camera --------------------------------------------------------------------------------------
 

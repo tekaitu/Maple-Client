@@ -46,6 +46,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.BlockOutlineMod BLOCK_OUTLINE = new dev.mapleclient.core.visual.BlockOutlineMod();
     public static final dev.mapleclient.core.visual.FogMod FOG = new dev.mapleclient.core.visual.FogMod();
     public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
+    public static final dev.mapleclient.core.visual.TitlesMod TITLES = new dev.mapleclient.core.visual.TitlesMod();
+    public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -66,7 +68,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, PERSPECTIVE, CHAT, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, PERSPECTIVE, CHAT, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -178,6 +180,29 @@ public final class PvpHooks {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
+
+    // ---- Titles and the tab list -------------------------------------------------------------------------------------------------
+
+    public static boolean titlesHidden() { return on(TITLES) && !TITLES.shows(cfg()); }
+
+    /** The size of both title lines as a part of the game's own. */
+    public static float titleScale(net.minecraft.client.gui.Font font, net.minecraft.network.chat.Component title, net.minecraft.network.chat.Component subtitle, int screenWidth) {
+        if (!on(TITLES)) return 1;
+        return TITLES.scale(cfg(), Math.max(font.width(title) * 4, subtitle == null ? 0 : font.width(subtitle) * 2), screenWidth);
+    }
+
+    public static int tabPingRoom(int vanilla) { return on(TAB_LIST) ? TAB_LIST.room(cfg(), vanilla) : vanilla; }
+    public static boolean tabHeaderHidden() { return on(TAB_LIST) && !TAB_LIST.header(cfg()); }
+    public static boolean tabFooterHidden() { return on(TAB_LIST) && !TAB_LIST.footer(cfg()); }
+
+    /** Draws a player's ping in the tab list; false leaves it to the game. */
+    public static boolean drawTabPing(net.minecraft.client.gui.GuiGraphics g, int right, int y, int ms) {
+        if (!on(TAB_LIST) || TAB_LIST.bars(cfg())) return false;
+        String text = TAB_LIST.text(cfg(), ms);
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        if (!text.isEmpty()) g.drawString(font, text, right - 1 - font.width(text), y, TAB_LIST.color(cfg(), ms));
+        return true;
+    }
 
     // ---- Block outline, fog, hurt camera ---------------------------------------------------------------------------------------
 

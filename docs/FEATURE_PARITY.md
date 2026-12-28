@@ -78,7 +78,10 @@ Known HUD limits:
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Field of view: steady while sprinting, drawing a bow or diving | Yes | Mostly | The game's own "FOV Effects" option | Done (U, R) |
-| Colour saturation, glint colour, menu blur, scrollable tooltips, tab list, titles, chunk borders | Yes | Mostly | Missing | Missing |
+| Titles: smaller, fitted to the screen, or hidden | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
+| Tab list: ping as a number, server text hidden | Yes | Mostly | Done (U; the ping G, the hidden text only attached) | Done (U; the ping R, the hidden text only attached) |
+| Enchantment glint: colour, or hidden | Yes | Mostly | Missing: this version draws the shine from a coloured picture | Done (U, R; hiding C) |
+| Colour saturation, menu blur, scrollable tooltips, chunk borders | Yes | Mostly | Missing | Missing |
 | Waypoints, nick hider, auto text, block information, screenshot tools | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
@@ -145,6 +148,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Of the missing options above, colour saturation, glint colour, tab list and titles come first.
+1. Of the missing options above, colour saturation, scrollable tooltips and chunk borders come first.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

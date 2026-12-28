@@ -1123,6 +1123,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("the fog hook is applied", hasHook(renderer + "fog.FogRenderer", "maple$thinFog"));
             check("the hurt camera hook is applied", hasHook(renderer + "GameRenderer", "maple$hurtTilt"));
         });
+        verifyTitleAndPing(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
@@ -2030,6 +2031,53 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
     }
 
     /** True when a mixin handler named maple$prefixVerified has been merged into the class (Mixin renames merged handlers). */
+    /** Shows the game's own title and tab list ping on a bare screen, as the game draws them and with the mods on. */
+    private static void verifyTitleAndPing(ClientGameTestContext context) {
+        String tab = "net.minecraft.client.gui.components.PlayerTabOverlay";
+        check("the tab list hooks are applied", hasHook(tab, "maple$pingRoom") && hasHook(tab, "maple$ping") && hasHook(tab, "maple$header") && hasHook(tab, "maple$footer"));
+        check("the title hooks are applied", hasHook("net.minecraft.client.gui.Gui", "maple$hideTitle") && hasHook("net.minecraft.client.gui.Gui", "maple$titleSize"));
+        context.getInput().resizeWindow(1280, 720);
+        for (boolean on : new boolean[] {false, true}) {
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(2);
+                mc.resizeDisplay();
+                var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+                dev.mapleclient.client.mod.PvpHooks.TITLES.setEnabled(cfg, on);
+                dev.mapleclient.client.mod.PvpHooks.TAB_LIST.setEnabled(cfg, on);
+                mc.gui.setTimes(0, 1000, 0);
+                mc.gui.setSubtitle(net.minecraft.network.chat.Component.literal("A subtitle under it"));
+                mc.gui.setTitle(net.minecraft.network.chat.Component.literal("A long title from the server"));
+            });
+            context.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+                @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mx, int my, float delta) {
+                    g.fill(0, 0, width, height, 0xFF405060);
+                    try {
+                        var title = net.minecraft.client.gui.Gui.class.getDeclaredMethod("renderTitle", net.minecraft.client.gui.GuiGraphics.class, net.minecraft.client.DeltaTracker.class);
+                        title.setAccessible(true);
+                        title.invoke(minecraft.gui, g, net.minecraft.client.DeltaTracker.ZERO);
+                        var info = new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(new java.util.UUID(1, 2), "Maple"), false);
+                        var latency = net.minecraft.client.multiplayer.PlayerInfo.class.getDeclaredMethod("setLatency", int.class);
+                        latency.setAccessible(true);
+                        latency.invoke(info, 87);
+                        var ping = net.minecraft.client.gui.components.PlayerTabOverlay.class.getDeclaredMethod("renderPingIcon", net.minecraft.client.gui.GuiGraphics.class,
+                            int.class, int.class, int.class, net.minecraft.client.multiplayer.PlayerInfo.class);
+                        ping.setAccessible(true);
+                        g.fill(40, 40, 140, 48, 0x40FFFFFF);
+                        ping.invoke(minecraft.gui.getTabList(), g, 100, 40, 40, info);
+                    } catch (ReflectiveOperationException e) { throw new AssertionError("the game's title or ping could not be drawn", e); }
+                }
+            });
+            context.waitTicks(3);
+            context.takeScreenshot("title-and-ping-" + (on ? "maple" : "game"));
+        }
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            dev.mapleclient.client.mod.PvpHooks.TITLES.setEnabled(cfg, false);
+            dev.mapleclient.client.mod.PvpHooks.TAB_LIST.setEnabled(cfg, false);
+            mc.gui.clearTitles();
+        });
+    }
+
     /** Has the game draw the outline of a made-up block through its own method, since no world loads here. */
     private static void verifyFilledBlock(net.minecraft.client.Minecraft mc) {
         var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
@@ -2050,6 +2098,14 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             var draw = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredMethod("renderBlockOutline", net.minecraft.client.renderer.MultiBufferSource.BufferSource.class,
                 com.mojang.blaze3d.vertex.PoseStack.class, boolean.class, net.minecraft.client.renderer.state.LevelRenderState.class);
             draw.setAccessible(true);
+            // Fabric API listens to this method too and looks the block up in the world being drawn.
+            for (var field : net.minecraft.client.renderer.LevelRenderer.class.getDeclaredFields()) {
+                if (!field.getType().getSimpleName().equals("WorldRenderContextImpl")) continue;
+                field.setAccessible(true);
+                var state = field.getType().getDeclaredField("worldRenderState");
+                state.setAccessible(true);
+                state.set(field.get(mc.levelRenderer), level);
+            }
             mod.setEnabled(cfg, true);
             draw.invoke(mc.levelRenderer, buffers, new com.mojang.blaze3d.vertex.PoseStack(), false, level);
             check("the block outline draws lines and no sides by default", drawn.equals(java.util.Map.of("lines", 1)));
