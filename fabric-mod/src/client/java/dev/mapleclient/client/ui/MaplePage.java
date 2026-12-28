@@ -26,7 +26,12 @@ public final class MaplePage {
     }
 
     public static void section(GuiGraphics g, Font font, int x, int y, String label, MapleTheme t) {
-        MapleUi.smallText(g, font, label.toUpperCase(java.util.Locale.ROOT), x, y, t.muted, false);
+        section(g, font, x, y, label, t.muted);
+    }
+
+    /** Section heading in an explicit colour, for headings drawn on the backdrop rather than on a surface. */
+    public static void section(GuiGraphics g, Font font, int x, int y, String label, int color) {
+        MapleUi.smallText(g, font, label.toUpperCase(java.util.Locale.ROOT), x, y, color, false);
     }
 
     public static void empty(GuiGraphics g, Font font, int x, int y, int w, int h,

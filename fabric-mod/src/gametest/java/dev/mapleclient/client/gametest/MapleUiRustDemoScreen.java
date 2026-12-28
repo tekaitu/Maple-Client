@@ -32,7 +32,7 @@ final class MapleUiRustDemoScreen extends MapleScreen {
             return;
         }
         session.resizeIfNeeded(width, height, (float) minecraft.getWindow().getGuiScale());
-        session.frame(delta);
+        session.frame();
         session.draw(graphics, font, session.render(mouseX, mouseY));
     }
 

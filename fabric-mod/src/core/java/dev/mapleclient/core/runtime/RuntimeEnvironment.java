@@ -3,6 +3,8 @@ package dev.mapleclient.core.runtime;
 import dev.mapleclient.compat.PlatformCapability;
 import dev.mapleclient.compat.PlatformDescriptor;
 import dev.mapleclient.compat.PlatformProvider;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Collections;
 
 /**
@@ -31,6 +33,9 @@ public final class RuntimeEnvironment {
 
         /** Number of user/platform mods present (0 on pure Vanilla). */
         int installedModCount();
+
+        /** Folder of the running Minecraft instance. Launchers start the game inside it, so that is the default. */
+        default Path gameDirectory() { return Paths.get("").toAbsolutePath(); }
 
         /** Default descriptor keeps existing adapters source-compatible while advertising no unverified features. */
         @Override
@@ -90,6 +95,8 @@ public final class RuntimeEnvironment {
     public static int installedModCount() {
         return Math.max(0, active.installedModCount());
     }
+
+    public static Path gameDirectory() { return active.gameDirectory(); }
 
     /** Returns the active adapter's immutable capability descriptor. */
     public static PlatformDescriptor platformDescriptor() {

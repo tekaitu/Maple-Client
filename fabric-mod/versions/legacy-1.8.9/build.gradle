@@ -51,6 +51,13 @@ java {
     withSourcesJar()
 }
 
+// The adapter reads the icon sheet and Inter from Maple's shared assets straight out of its own jar. Fabric Loader alone does
+// not add mod assets to the 1.8.9 resource manager, so an Identifier lookup would only find the missing texture.
+sourceSets.main.resources.srcDir rootProject.file('../../src/main/resources')
+
+ext.mapleUiResourcesTask = 'processResources'
+apply from: rootProject.file('../../gradle/maple-ui-native.gradle')
+
 tasks.withType(JavaCompile).configureEach {
     options.release = 8
     options.encoding = 'UTF-8'
@@ -92,6 +99,11 @@ tasks.register('verifyLegacyArtifact') {
             }
             if (!names.contains('dev/mapleclient/core/theme/MapleDashboardDesign.class')) {
                 throw new GradleException('Legacy artifact does not contain the shared MapleDashboardDesign Core class')
+            }
+            ['textures/gui/glyphs.png', 'font/inter-regular.ttf', 'font/inter-semibold.ttf'].each { asset ->
+                if (!names.contains('assets/maple_core/' + asset)) {
+                    throw new GradleException("Legacy artifact does not contain the shared asset ${asset}")
+                }
             }
             logger.lifecycle("verifyLegacyArtifact OK: ${artifact.name}; adapter and shared Core are Java 8 class files.")
         } finally {

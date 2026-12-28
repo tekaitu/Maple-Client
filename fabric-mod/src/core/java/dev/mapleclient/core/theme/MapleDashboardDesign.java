@@ -1,9 +1,12 @@
 package dev.mapleclient.core.theme;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import dev.mapleclient.compat.PlatformCapability;
+import dev.mapleclient.compat.PlatformDescriptor;
 
 /**
  * Dashboard layout and visual handoff shared by the Minecraft fallback and the native Maple-UI adapter.
@@ -11,6 +14,73 @@ import java.util.Objects;
  */
 public final class MapleDashboardDesign {
     private MapleDashboardDesign() { }
+
+    /** Product actions shared by the native and Java dashboard renderers; action ids are the stable UI handoff. */
+    private static final List<Action> QUICK_ACTIONS = Collections.unmodifiableList(Arrays.asList(
+        new Action(2, dev.mapleclient.core.render.Icons.SETTINGS, "Settings", "Modules & keys"),
+        new Action(3, dev.mapleclient.core.render.Icons.COSMETICS, "Wardrobe", "Manage cosmetics"),
+        new Action(4, dev.mapleclient.core.render.Icons.CHAT, "Friends", "Friends and chat"),
+        new Action(5, dev.mapleclient.core.render.Icons.HUD, "Edit HUD", "Arrange widgets")
+    ));
+
+    /** Description of an action the running Minecraft version does not offer yet; short enough for the narrowest card. */
+    public static final String UNAVAILABLE = "Not available yet";
+
+    public static List<Action> quickActions() { return QUICK_ACTIONS; }
+
+    /** Resolves shared Dashboard actions against capabilities declared by the active Minecraft adapter. */
+    public static List<Action> quickActions(PlatformDescriptor platform) {
+        if (platform == null) return QUICK_ACTIONS;
+        List<Action> resolved = new ArrayList<Action>(QUICK_ACTIONS.size());
+        PlatformCapability[] required = {
+            PlatformCapability.MAPLE_MODULE_SETTINGS,
+            PlatformCapability.MAPLE_COSMETICS,
+            PlatformCapability.MAPLE_SOCIAL,
+            PlatformCapability.MAPLE_HUD_EDITOR
+        };
+        for (int index = 0; index < QUICK_ACTIONS.size(); index++) {
+            Action action = QUICK_ACTIONS.get(index);
+            resolved.add(new Action(action.id(), action.icon(), action.title(),
+                platform.supports(required[index]) ? action.description() : UNAVAILABLE, platform.supports(required[index])));
+        }
+        return Collections.unmodifiableList(resolved);
+    }
+
+    public static String heroTitle(boolean inWorld) { return inWorld ? "HUD editor" : "Multiplayer"; }
+    public static String heroDescription(boolean inWorld) {
+        return inWorld ? "Arrange your on-screen widgets." : "Your saved and featured servers.";
+    }
+    public static String primaryAction(boolean inWorld) { return inWorld ? "Edit HUD" : "Browse servers"; }
+
+    /** Immutable product action contract consumed by each host renderer. */
+    public static final class Action {
+        private final int id;
+        private final int icon;
+        private final String title;
+        private final String description;
+        private final boolean enabled;
+
+        public Action(int id, int icon, String title, String description) {
+            this(id, icon, title, description, true);
+        }
+
+        public Action(int id, int icon, String title, String description, boolean enabled) {
+            if (id <= 0 || icon < 0 || icon >= dev.mapleclient.core.render.Icons.COLUMNS * dev.mapleclient.core.render.Icons.ROWS) {
+                throw new IllegalArgumentException("Invalid Maple dashboard action identity");
+            }
+            this.id = id;
+            this.icon = icon;
+            this.title = Objects.requireNonNull(title, "title");
+            this.description = Objects.requireNonNull(description, "description");
+            this.enabled = enabled;
+        }
+
+        public int id() { return id; }
+        public int icon() { return icon; }
+        public String title() { return title; }
+        public String description() { return description; }
+        public boolean enabled() { return enabled; }
+    }
 
     public static final int GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_GAP;
     public static final int CARD_GAP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_CARD_GAP;
@@ -136,7 +206,8 @@ public final class MapleDashboardDesign {
             theme.dangerBg, theme.subtleSurface, theme.onAccent, theme.divider,
             theme.popup, theme.surface, theme.controlTrack, theme.statusOnline,
             (theme.glass ? 0x50 : 0xF5) << 24 | (theme.accent & 0x00FFFFFF),
-            0x00FFFFFF | (theme.glass ? 0x50 : 0x38) << 24
+            0x00FFFFFF | (theme.glass ? 0x50 : 0x38) << 24,
+            theme.onBackdrop
         };
     }
 

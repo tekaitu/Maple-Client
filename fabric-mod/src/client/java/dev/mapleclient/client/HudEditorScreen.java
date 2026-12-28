@@ -477,7 +477,7 @@ public final class HudEditorScreen extends MapleScreen {
         if (rustUi != null) {
             rustUi.resizeIfNeeded(width, height, (float) minecraft.getWindow().getGuiScale());
             if (rustUi.hudPopup() == 2) syncNativeSettings();
-            rustUi.frame(delta);
+            rustUi.frame();
             rustUi.draw(g, font, rustUi.render(mx, my), (graphics, hostId, x, y, widgetWidth, widgetHeight, flags) -> {
                 List<HudElement> elements = HudElementRegistry.all();
                 if (hostId >= elements.size()) return;

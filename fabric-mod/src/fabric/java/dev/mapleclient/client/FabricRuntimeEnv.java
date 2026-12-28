@@ -4,6 +4,7 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.compat.PlatformCapability;
 import dev.mapleclient.compat.PlatformDescriptor;
 import net.fabricmc.loader.api.FabricLoader;
+import java.nio.file.Path;
 import java.util.EnumSet;
 
 /**
@@ -54,6 +55,11 @@ final class FabricRuntimeEnv implements RuntimeEnvironment.Provider {
     }
 
     @Override
+    public Path gameDirectory() {
+        return FabricLoader.getInstance().getGameDir();
+    }
+
+    @Override
     public PlatformDescriptor platformDescriptor() {
         EnumSet<PlatformCapability> capabilities = EnumSet.of(
             PlatformCapability.SCREEN_LIFECYCLE,
@@ -67,7 +73,11 @@ final class FabricRuntimeEnv implements RuntimeEnvironment.Provider {
             PlatformCapability.PLAYER_PREVIEW,
             PlatformCapability.HUD_RENDERING,
             PlatformCapability.WORLD_LIFECYCLE,
-            PlatformCapability.SERVER_LIFECYCLE
+            PlatformCapability.SERVER_LIFECYCLE,
+            PlatformCapability.MAPLE_MODULE_SETTINGS,
+            PlatformCapability.MAPLE_COSMETICS,
+            PlatformCapability.MAPLE_SOCIAL,
+            PlatformCapability.MAPLE_HUD_EDITOR
         );
         return new PlatformDescriptor(minecraftVersion(), loaderName(), Runtime.version().feature(), capabilities);
     }

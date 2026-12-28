@@ -31,6 +31,9 @@ public final class MapleTheme {
     /** Solid matte card & semantic button tokens (opaque unless Glass or explicitly lowered Menu opacity). */
     public final int cardSurface, cardHoverFill, subtleSurface, goodBg, goodBorder, dangerBg, dangerText, dangerBorder;
     public final int statusOnline, statusAway, statusIdle, statusDnd, statusPlaying, statusOffline;
+    /** Secondary text drawn straight on the darkened backdrop instead of on a surface; light in every theme because the backdrop is dark. */
+    public final int onBackdrop = MapleWebsiteTokens.DARK_TEXT_SECONDARY;
+
     /** Semantic control and feedback tokens that adapt to light and dark surfaces. */
     public final int controlTrack, danger, warning, onAccent;
     /** True for the Glass theme: surfaces get layered tint, a soft reflection and a brighter rim over Minecraft's menu blur. */

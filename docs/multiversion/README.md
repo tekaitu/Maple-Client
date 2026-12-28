@@ -19,7 +19,7 @@ Core compilation or loader metadata alone is not a runtime support claim. Promot
 
 `coreJava8Jar` packages the compatibility API and `src/core/java` into `fabric-mod/build/libs/maple-core-0.1.0-java8.jar`. `verifyCoreJava8` checks class-file major 52 and scans for host references. The 1.21.11 adapter consumes the same Core output. The two isolated adapters embed that jar in their own artifacts.
 
-The 1.8.9 adapter lives in `fabric-mod/versions/legacy-1.8.9`. It targets Legacy Fabric and Legacy Yarn `1.8.9+build.604`, adds one vanilla-title entry, and opens a live runtime screen. It reuses `MapleDashboardDesign.layout`, `Appearance`/`MapleTheme` and `RuntimeEnvironment`; it does not provide account, social, cosmetics, HUD, settings or native UI parity. Its screen/input/rendering glue uses the old mapped `Screen`, `TitleScreen` and `ButtonWidget` classes.
+The 1.8.9 adapter lives in `fabric-mod/versions/legacy-1.8.9`. It targets Legacy Fabric and Legacy Yarn `1.8.9+build.604`, adds one vanilla-title entry, and opens a live runtime screen. It reuses `MapleDashboardDesign.layout`, `Appearance`/`MapleTheme` and `RuntimeEnvironment`; its Dashboard is the shared Maple-UI tree (see [the UI architecture](../architecture/maple-architecture-consolidation.md)). It does not provide account, social, cosmetics, HUD or settings features. Its screen/input/rendering glue uses the old mapped `Screen`, `TitleScreen` and `ButtonWidget` classes.
 
 The 1.19.4 adapter lives in `fabric-mod/versions/fabric-1.19.4`. It is Fabric Loader-only and targets the Java 17/PoseStack generation. Its title Mixin, `Screen`, `PoseStack` renderer, font drawing and input/lifecycle glue stay in the version adapter. The runtime dashboard reads shared Core theme, layout and platform information. This is a minimal real adapter, not full feature parity.
 
@@ -84,7 +84,7 @@ These files are screenshots captured from running Minecraft windows. Their dimen
 
 The launcher’s future responsibility is to select a pinned Maple adapter artifact and matching Java runtime, validate loader/mod constraints and report incompatibilities without deleting user mods. This change does not alter launcher installation behavior.
 
-Maple-UI remains an independent Rust repository. Native artifacts need per-OS/architecture builds compatible with the target JVM. No native binary is required by the 1.8.9 or 1.19.4 adapters; both currently use Java-side screen rendering. The Java capability contract does not assert cross-version native compatibility. The native-required 1.21.11 GameTest used a temporary DLL built from the user’s existing dirty Maple-UI worktree; the Java HUD JNI declaration now matches that worktree’s palette-aware signature. No Maple-UI files or native binaries were added here, so the Java bridge and delivered native library must stay on the same FFI revision before packaging.
+Maple-UI remains an independent Rust repository. Native artifacts need per-OS/architecture builds compatible with the target JVM. The 1.8.9 Dashboard needs the native library and shows an "unavailable" message without it; the 1.19.4 adapter does not use it. The Java capability contract does not assert cross-version native compatibility. The Java bridge and the native library must be on the same native API version; `JniContractTest` checks every declared signature.
 
 ## Sources
 

@@ -1,7 +1,6 @@
 package dev.mapleclient.client.nativeui;
 
 import dev.mapleclient.client.asset.MapleAssetTextures;
-import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.config.MapleConfig;
@@ -15,6 +14,12 @@ import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.settings.ModSettings;
 import dev.mapleclient.core.settings.Setting;
 import dev.mapleclient.core.log.CoreLog;
+import dev.mapleclient.core.ui.UiClock;
+import dev.mapleclient.core.config.DataDir;
+import dev.mapleclient.core.runtime.PackagedLibrary;
+import dev.mapleclient.core.runtime.RuntimeEnvironment;
+import dev.mapleclient.core.ui.UiFrame;
+import dev.mapleclient.core.ui.UiType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
@@ -25,22 +30,19 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
+    private static final int NATIVE_API_VERSION = 4;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
+    private static volatile boolean apiVerified;
+    private static volatile boolean apiCompatible;
     private static volatile boolean loadWarningLogged;
 
-    private record TextureSpec(Identifier id, int width, int height) { }
+    record TextureSpec(Identifier id, int width, int height) { }
 
     /** Host callback contract passed to Rust. It contains no Minecraft types. */
     @FunctionalInterface
@@ -69,7 +71,26 @@ public final class MapleUiNative {
     public static boolean available() {
         if (Boolean.getBoolean("maple.ui.native.disable")) return false;
         if (LOAD_ATTEMPTED.compareAndSet(false, true)) loadLibrary();
-        return loaded;
+        if (!loaded) return false;
+        if (!apiVerified) {
+            synchronized (MapleUiNative.class) {
+                if (!apiVerified) {
+                    try {
+                        int loadedApiVersion = nativeApiVersion();
+                        apiCompatible = loadedApiVersion == NATIVE_API_VERSION;
+                        if (!apiCompatible) {
+                            logLoadFailure("Maple UI native API version " + loadedApiVersion + " is incompatible with "
+                                + NATIVE_API_VERSION + "; using the Java fallback", null);
+                        }
+                    } catch (LinkageError | RuntimeException error) {
+                        logLoadFailure("Maple UI native library has no compatible JNI contract; using Java fallback", error);
+                    } finally {
+                        apiVerified = true;
+                    }
+                }
+            }
+        }
+        return apiCompatible;
     }
 
     public static Session create(int width, int height, float scale) {
@@ -80,11 +101,28 @@ public final class MapleUiNative {
 
     /** Creates the production dashboard tree from the current live Maple session snapshot. */
     public static Session createDashboard(int width, int height, float scale, boolean inWorld,
-                                          String heroDescription, String account, int enabled, int total, int unread,
-                                          List<String> featuredRows, float[] geometry, int[] palette) {
+                                          String heroTitle, String heroDescription, String primaryAction,
+                                          String runtimeLabel, String account,
+                                          int enabled, int total, int unread,
+                                          List<String> featuredRows, List<MapleDashboardDesign.Action> quickActions,
+                                          float[] geometry, int[] palette) {
         if (!available()) return null;
-        long handle = nativeCreateDashboard(width, height, scale, inWorld, heroDescription, account, enabled, total,
-            unread, featuredRows.toArray(String[]::new), geometry, palette, HOST_TEXT_MEASURER);
+        String[] actionRows = new String[quickActions.size() * 2];
+        int[] actionIds = new int[quickActions.size()];
+        int[] actionIcons = new int[quickActions.size()];
+        int[] actionEnabled = new int[quickActions.size()];
+        for (int i = 0; i < quickActions.size(); i++) {
+            MapleDashboardDesign.Action action = quickActions.get(i);
+            actionRows[i * 2] = action.title();
+            actionRows[i * 2 + 1] = action.description();
+            actionIds[i] = action.id();
+            actionIcons[i] = action.icon();
+            actionEnabled[i] = action.enabled() ? 1 : 0;
+        }
+        long handle = nativeCreateDashboard(width, height, scale, inWorld, heroTitle, heroDescription,
+            primaryAction, runtimeLabel, account, enabled, total,
+            unread, featuredRows.toArray(String[]::new), actionRows, actionIds, actionIcons,
+            actionEnabled, geometry, palette, HOST_TEXT_MEASURER);
         return handle > 0 ? new Session(handle, width, height, scale) : null;
     }
 
@@ -119,235 +157,14 @@ public final class MapleUiNative {
         return session;
     }
 
-    /** Paints the versioned primitive buffer using Minecraft's current GUI pipeline. */
-    public static void draw(GuiGraphics graphics, Font font, byte[] frame) {
-        draw(graphics, font, frame, null, Map.of(), null);
-    }
-
-    private static void draw(GuiGraphics graphics, Font font, byte[] frame, MapleUiBlurRenderer blurRenderer,
-                             Map<Integer, TextureSpec> textures, HostWidgetRenderer hostWidgets) {
-        if (frame == null || frame.length < Integer.BYTES) return;
-        ByteBuffer buffer = ByteBuffer.wrap(frame).order(ByteOrder.LITTLE_ENDIAN);
-        int count = buffer.getInt();
-        if (count < 0 || count > 4096) return;
-        int clips = 0;
-        try {
-            for (int index = 0; index < count; index++) {
-                int kind = Byte.toUnsignedInt(buffer.get());
-                switch (kind) {
-                    case 1 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        float radius = buffer.getFloat();
-                        int fill = buffer.getInt();
-                        int border = buffer.getInt();
-                        Gfx.fillRound(graphics, x, y, width, height, radius, fill);
-                        if (border != 0) Gfx.strokeRound(graphics, x, y, width, height, radius, 0.5f, border);
-                    }
-                    case 2 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        int color = buffer.getInt();
-                        int align = Byte.toUnsignedInt(buffer.get());
-                        int size = Byte.toUnsignedInt(buffer.get());
-                        int length = buffer.getInt();
-                        if (length < 0 || length > buffer.remaining() || align > 2 || size > 2) {
-                            throw new IllegalArgumentException("Invalid Maple UI text command");
-                        }
-                        byte[] bytes = new byte[length];
-                        buffer.get(bytes);
-                        String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                        Component component = switch (size) {
-                            case 0 -> MapleUi.small(text);
-                            case 1 -> MapleUi.body(text);
-                            default -> MapleUi.heading(text);
-                        };
-                        // GUI logical units are already scaled by Minecraft. Keep text rasterization native to Minecraft.
-                        int tx = Math.round(x);
-                        int ty = Math.round(y);
-                        if (align == 1) graphics.drawCenteredString(font, component, tx, ty, color);
-                        else graphics.drawString(font, component, align == 2 ? tx - font.width(component) : tx, ty, color, false);
-                    }
-                    case 3 -> {
-                        int x = Math.round(buffer.getFloat());
-                        int y = Math.round(buffer.getFloat());
-                        int width = Math.max(0, Math.round(buffer.getFloat()));
-                        int height = Math.max(0, Math.round(buffer.getFloat()));
-                        graphics.enableScissor(x, y, x + width, y + height);
-                        clips++;
-                    }
-                    case 4 -> {
-                        if (clips > 0) {
-                            graphics.disableScissor();
-                            clips--;
-                        }
-                    }
-                    case 5 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        int color = buffer.getInt();
-                        float fontSize = buffer.getFloat();
-                        float lineHeight = buffer.getFloat();
-                        int align = Byte.toUnsignedInt(buffer.get());
-                        int weight = Byte.toUnsignedInt(buffer.get());
-                        int length = buffer.getInt();
-                        if (length < 0 || length > buffer.remaining() || !Float.isFinite(fontSize) || fontSize < 4 || fontSize > 64 || !Float.isFinite(lineHeight) || align > 2 || weight > 2) {
-                            throw new IllegalArgumentException("Invalid Maple UI styled text command");
-                        }
-                        byte[] bytes = new byte[length];
-                        buffer.get(bytes);
-                        String value = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                        Component component = mapleText(value, fontSize, weight);
-                        int textWidth = font.width(component);
-                        float left = align == 1 ? x - textWidth * 0.5f : align == 2 ? x - textWidth : x;
-                        int ty = Math.round(y) + (fontSize <= 10.0f ? MapleUi.NUDGE : 0);
-                        graphics.drawString(font, component, Math.round(left), ty, color, false);
-                        if (weight == 1 && Look.MINECRAFT_FONT) graphics.drawString(font, component, Math.round(left) + 1, ty, color, false);
-                    }
-                    case 6 -> {
-                        int glyph = buffer.getInt();
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        int color = buffer.getInt();
-                        if (glyph < 0 || glyph > 63 || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
-                            throw new IllegalArgumentException("Invalid Maple UI icon command");
-                        }
-                        dev.mapleclient.client.ui.Glyphs.draw(graphics, glyph, Math.round(x), Math.round(y),
-                            Math.max(1, Math.round(Math.min(width, height))), color);
-                    }
-                    case 7 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        float radius = buffer.getFloat();
-                        float spread = buffer.getFloat();
-                        int color = buffer.getInt();
-                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
-                            || !Float.isFinite(radius) || !Float.isFinite(spread) || width <= 0 || height <= 0
-                            || radius < 0 || spread <= 0 || spread > 64) {
-                            throw new IllegalArgumentException("Invalid Maple UI shadow command");
-                        }
-                        Gfx.shadow(graphics, x, y, width, height, radius, spread, color);
-                    }
-                    case 8 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        int start = buffer.getInt();
-                        int end = buffer.getInt();
-                        int axis = Byte.toUnsignedInt(buffer.get());
-                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
-                            || width <= 0 || height <= 0 || axis > 1) {
-                            throw new IllegalArgumentException("Invalid Maple UI gradient command");
-                        }
-                        if (axis == 0) Gfx.horizontalGradient(graphics, x, y, width, height, start, end);
-                        else graphics.fillGradient(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height), start, end);
-                    }
-                    case 9 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        float radius = buffer.getFloat();
-                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
-                            || !Float.isFinite(radius) || width <= 0 || height <= 0 || radius < 0.5f || radius > 32.0f) {
-                            throw new IllegalArgumentException("Invalid Maple UI backdrop blur command");
-                        }
-                        if (blurRenderer != null) blurRenderer.draw(graphics, x, y, width, height, radius);
-                    }
-                    case 10 -> {
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        int axis = Byte.toUnsignedInt(buffer.get());
-                        int stops = Byte.toUnsignedInt(buffer.get());
-                        if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
-                            || width <= 0 || height <= 0 || axis > 1 || stops < 2 || stops > 8
-                            || buffer.remaining() < stops * (Float.BYTES + Integer.BYTES)) {
-                            throw new IllegalArgumentException("Invalid Maple UI multi-stop gradient command");
-                        }
-                        float previous = -1.0f;
-                        float[] positions = new float[stops];
-                        int[] colors = new int[stops];
-                        for (int stop = 0; stop < stops; stop++) {
-                            positions[stop] = buffer.getFloat();
-                            colors[stop] = buffer.getInt();
-                            if (!Float.isFinite(positions[stop]) || positions[stop] < previous || positions[stop] < 0 || positions[stop] > 1) {
-                                throw new IllegalArgumentException("Invalid Maple UI gradient stop");
-                            }
-                            previous = positions[stop];
-                        }
-                        for (int stop = 0; stop < stops - 1; stop++) {
-                            float from = positions[stop], to = positions[stop + 1];
-                            if (to <= from) continue;
-                            if (axis == 0) {
-                                float left = x + width * from, right = x + width * to;
-                                Gfx.horizontalGradient(graphics, left, y, right - left, height, colors[stop], colors[stop + 1]);
-                            } else {
-                                graphics.fillGradient(Math.round(x), Math.round(y + height * from),
-                                    Math.round(x + width), Math.round(y + height * to), colors[stop], colors[stop + 1]);
-                            }
-                        }
-                    }
-                    case 11 -> {
-                        if (buffer.remaining() < Integer.BYTES * 6) {
-                            throw new IllegalArgumentException("Truncated Maple UI texture command");
-                        }
-                        int handle = buffer.getInt();
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        int tint = buffer.getInt();
-                        if (handle <= 0 || !Float.isFinite(x) || !Float.isFinite(y)
-                            || !Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
-                            throw new IllegalArgumentException("Invalid Maple UI texture command");
-                        }
-                        TextureSpec texture = textures.get(handle);
-                        if (texture != null) {
-                            graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture.id(),
-                                Math.round(x), Math.round(y), 0.0f, 0.0f, Math.round(width), Math.round(height),
-                                texture.width(), texture.height(), texture.width(), texture.height(), tint);
-                        }
-                    }
-                    case 12 -> {
-                        if (buffer.remaining() < Integer.BYTES * 6) {
-                            throw new IllegalArgumentException("Truncated Maple UI host widget command");
-                        }
-                        int hostId = buffer.getInt();
-                        float x = buffer.getFloat();
-                        float y = buffer.getFloat();
-                        float width = buffer.getFloat();
-                        float height = buffer.getFloat();
-                        int flags = buffer.getInt();
-                        if (hostId < 0 || !Float.isFinite(x) || !Float.isFinite(y)
-                            || !Float.isFinite(width) || !Float.isFinite(height)
-                            || width <= 0 || height <= 0) {
-                            throw new IllegalArgumentException("Invalid Maple UI host widget command");
-                        }
-                        if (hostWidgets != null) hostWidgets.render(graphics, hostId, x, y, width, height, flags);
-                    }
-                    default -> throw new IllegalArgumentException("Unknown Maple UI draw command " + kind);
-                }
-            }
-        } catch (RuntimeException error) {
-            logLoadFailure("Maple UI returned an invalid draw buffer; skipping this frame", error);
-        } finally {
-            while (clips-- > 0) graphics.disableScissor();
-        }
-    }
-
-    private static Component mapleText(String value, float fontSize, int weight) {
-        if (weight == 0) return fontSize < 8.0f ? MapleUi.smallRegular(value) : MapleUi.bodyRegular(value);
-        Component component = fontSize < 8.0f ? MapleUi.small(value)
-            : fontSize > 10.0f ? MapleUi.heading(value) : MapleUi.body(value);
+    static Component mapleText(String value, float fontSize, int weight) {
+        Component component = switch (UiType.of(fontSize, weight)) {
+            case SMALL_REGULAR -> MapleUi.smallRegular(value);
+            case BODY_REGULAR -> MapleUi.bodyRegular(value);
+            case SMALL -> MapleUi.small(value);
+            case BODY -> MapleUi.body(value);
+            case HEADING -> MapleUi.heading(value);
+        };
         return weight == 2 && Look.MINECRAFT_FONT
             ? component.copy().withStyle(style -> style.withBold(true))
             : component;
@@ -365,40 +182,15 @@ public final class MapleUiNative {
                 logLoadFailure("Could not load Maple UI native library from maple.ui.native.path", error);
             }
         }
-        String resource = "/natives/" + platformDirectory() + "/" + libraryFileName();
-        try (InputStream input = MapleUiNative.class.getResourceAsStream(resource)) {
-            if (input == null) {
-                try {
-                    System.loadLibrary("maple_ui_ffi");
-                    loaded = true;
-                    return;
-                } catch (LinkageError | SecurityException error) {
-                    logLoadFailure("Maple UI native library is not packaged; the optional Rust UI demo is unavailable", error);
-                    return;
-                }
-            }
-            Path extracted = Files.createTempFile("maple-ui-", libraryFileName());
-            Files.copy(input, extracted, StandardCopyOption.REPLACE_EXISTING);
-            extracted.toFile().deleteOnExit();
-            System.load(extracted.toAbsolutePath().toString());
+        try {
+            Path library = PackagedLibrary.extract(MapleUiNative.class,
+                DataDir.configDir(RuntimeEnvironment.gameDirectory()).resolve("native"));
+            if (library == null) System.loadLibrary("maple_ui_ffi");
+            else System.load(library.toAbsolutePath().toString());
             loaded = true;
         } catch (IOException | LinkageError | SecurityException error) {
-            logLoadFailure("Could not extract or load the Maple UI native library", error);
+            logLoadFailure("Maple UI native library is missing or could not be loaded; using the Java screens", error);
         }
-    }
-
-    private static String platformDirectory() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String platform = os.contains("win") ? "windows" : os.contains("mac") ? "macos" : "linux";
-        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-        if (arch.equals("amd64") || arch.equals("x86_64")) arch = "x86_64";
-        else if (arch.equals("aarch64") || arch.equals("arm64")) arch = "aarch64";
-        return platform + "-" + arch;
-    }
-
-    private static String libraryFileName() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        return os.contains("win") ? "maple_ui_ffi.dll" : os.contains("mac") ? "libmaple_ui_ffi.dylib" : "libmaple_ui_ffi.so";
     }
 
     private static void logLoadFailure(String message, Throwable error) {
@@ -411,10 +203,15 @@ public final class MapleUiNative {
         logLoadFailure("Maple UI region blur failed; affected surfaces will render without blur", error);
     }
 
+    private static native int nativeApiVersion();
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
-                                                      String heroDescription, String account, int enabled, int total, int unread,
-                                                      String[] featuredRows, float[] geometry, int[] palette,
+                                                      String heroTitle, String heroDescription, String primaryAction,
+                                                      String runtimeLabel, String account,
+                                                      int enabled, int total, int unread,
+                                                      String[] featuredRows, String[] actionRows, int[] actionIds,
+                                                      int[] actionIcons, int[] actionEnabled,
+                                                      float[] geometry, int[] palette,
                                                       HostTextMeasurer textMeasurer);
     private static native long nativeCreateHudEditor(int width, int height, float scale, String[] widgetIds,
         String[] widgetLabels, float[] geometry, int[] states, int selected, int[] palette,
@@ -453,6 +250,8 @@ public final class MapleUiNative {
         private int height;
         private float scale;
         private final MapleUiBlurRenderer blurRenderer = new MapleUiBlurRenderer();
+        private final UiFrame retained = new UiFrame();
+        private final UiClock clock = new UiClock();
 
         private Session(long handle, int width, int height, float scale) {
             this.handle = handle;
@@ -471,12 +270,17 @@ public final class MapleUiNative {
 
         public byte[] render(float mouseX, float mouseY) { return handle == 0 ? null : nativeRender(handle, mouseX, mouseY); }
         public void draw(GuiGraphics graphics, Font font, byte[] frame) {
-            blurRenderer.beginFrame();
-            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures, null);
+            draw(graphics, font, frame, null);
         }
         public void draw(GuiGraphics graphics, Font font, byte[] frame, HostWidgetRenderer hostWidgets) {
+            try {
+                retained.update(frame);
+            } catch (IllegalArgumentException malformed) {
+                logLoadFailure("Maple UI returned an invalid draw buffer; skipping this frame", malformed);
+                return;
+            }
             blurRenderer.beginFrame();
-            MapleUiNative.draw(graphics, font, frame, blurRenderer, textures, hostWidgets);
+            retained.draw(new McUiFrameHost(graphics, font, blurRenderer, textures, hostWidgets));
         }
         private final Map<Integer, TextureSpec> textures = new ConcurrentHashMap<>();
         /** Registers a host texture reference. The session stores no GPU ownership and releases the reference on close. */
@@ -519,7 +323,8 @@ public final class MapleUiNative {
             }
             return nativeKeyWithModifiers(handle, event.key(), pressed, shift, control, alt, meta);
         }
-        public void frame(float deltaSeconds) { if (handle != 0) nativeFrame(handle, deltaSeconds); }
+        /** Advances UI animation by the real time since the previous call. Minecraft's own screen delta is in ticks. */
+        public void frame() { if (handle != 0) nativeFrame(handle, clock.step(System.nanoTime())); }
         public boolean focused() { return handle != 0 && nativeFocused(handle); }
         public float scrollOffset() { return handle == 0 ? 0.0f : nativeScrollOffset(handle); }
         public int activationCount() { return handle == 0 ? 0 : nativeActivationCount(handle); }

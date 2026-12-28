@@ -6,6 +6,7 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
+import java.nio.file.Path;
 import java.util.EnumSet;
 
 /** Thin Legacy Fabric bootstrap; shared feature decisions remain in the Java 8 Maple Core. */
@@ -32,6 +33,7 @@ public final class MapleLegacyEntrypoint implements ClientModInitializer {
             return FabricLoader.getInstance().getModContainer(id)
                 .map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("?");
         }
+        @Override public Path gameDirectory() { return FabricLoader.getInstance().getGameDir(); }
         @Override public int installedModCount() {
             return FabricLoader.getInstance().getAllMods().size();
         }

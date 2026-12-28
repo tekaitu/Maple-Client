@@ -72,6 +72,16 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             return;
         }
         if ("1".equals(System.getenv("MAPLE_DASHBOARD_CAPTURE"))) {
+            boolean nativeAvailable = MapleUiNative.available();
+            System.out.println("[maple-dashboard] nativeAvailable=" + nativeAvailable
+                + " nativeRequired=" + Boolean.getBoolean("maple.ui.native.required")
+                + " fallbackRequired=" + Boolean.getBoolean("maple.ui.fallback.required"));
+            if (Boolean.getBoolean("maple.ui.native.required")) {
+                check("the real Maple Dashboard loads the required Rust UI library", nativeAvailable);
+            }
+            if (Boolean.getBoolean("maple.ui.fallback.required")) {
+                check("the real Maple Dashboard uses Java fallback when native is disabled or incompatible", !nativeAvailable);
+            }
             String path = MapleUiNative.available() ? "rust" : "java-fallback";
             context.waitTicks(20);
             context.runOnClient(mc -> {
@@ -790,6 +800,37 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(3);
         context.runOnClient(mc -> check("the Minecraft mouse click activates the dashboard primary action",
             mc.screen instanceof MapleJoinMultiplayerScreen));
+        context.getInput().pressKey(Keys.ESCAPE);
+        context.waitTicks(3);
+        context.runOnClient(mc -> check("Escape returns from multiplayer to the same dashboard path",
+            mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
+
+        Class<?>[] destinations = {MapleMenuScreen.class, WardrobeScreen.class, SocialScreen.class, HudEditorScreen.class};
+        String[] actionNames = {"settings", "wardrobe", "friends", "hud"};
+        for (int i = 0; i < destinations.length; i++) {
+            int[] bounds = new int[4];
+            int actionIndex = i;
+            context.runOnClient(mc -> {
+                if (mc.screen instanceof MapleDashboardScreen dashboard) {
+                    int[] action = dashboard.quickActionBounds(actionIndex);
+                    System.arraycopy(action, 0, bounds, 0, action.length);
+                }
+            });
+            check("dashboard quick action has visible bounds: " + actionNames[i], bounds[2] > 0 && bounds[3] > 0);
+            int[] centre = {bounds[0] + bounds[2] / 2, bounds[1] + bounds[3] / 2};
+            moveGui(context, centre);
+            context.takeScreenshot("maple-dashboard-" + (nativeAvailable ? "rust" : "java-fallback")
+                + "-quick-" + actionNames[i] + "-hover-1280x720-gui2");
+            clickGui(context, centre, 0);
+            context.waitTicks(3);
+            Class<?> destination = destinations[i];
+            context.runOnClient(mc -> check("dashboard quick action opens " + actionNames[actionIndex],
+                mc.screen != null && destination.isInstance(mc.screen)));
+            context.getInput().pressKey(Keys.ESCAPE);
+            context.waitTicks(3);
+            context.runOnClient(mc -> check("Escape returns from " + actionNames[actionIndex] + " to the dashboard",
+                mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
+        }
     }
 
     private static void moveGui(ClientGameTestContext context, int[] gui) {
@@ -1593,7 +1634,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                     for (var s : servers) {
                         if (!s.isStopped()) {
                             System.out.println("[maple-world] Integrated server still running after " + step + " ticks; requesting clean halt(false)");
-                            s.halt(false);
+                            // halt() waits for the server thread, which itself waits for this test phase to end, so calling it
+                            // here would deadlock. On the server thread it runs without waiting.
+                            var server = s;
+                            server.execute(() -> server.halt(false));
                         }
                     }
                 }
