@@ -6,6 +6,7 @@ import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.text.Text;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -19,6 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerListHudMixin {
     @Shadow private Text header;
     @Shadow private Text footer;
+
+    /** Nick Hider: the player's own row. */
+    @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
+    private void maple$hideName(PlayerListEntry entry, CallbackInfoReturnable<String> cir) { cir.setReturnValue(LegacyMods.hideName(cir.getReturnValue())); }
 
     /** The room at the end of each row for the ping. */
     @ModifyConstant(method = "render", constant = @Constant(intValue = 13))

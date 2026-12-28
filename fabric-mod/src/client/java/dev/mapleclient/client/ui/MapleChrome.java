@@ -99,7 +99,7 @@ public final class MapleChrome {
         this.onClose = onClose;
         this.localSwitch = localSwitch;
         Minecraft mc = Minecraft.getInstance();
-        this.playerName = mc.getUser() == null ? "Player" : mc.getUser().getName();
+        this.playerName = dev.mapleclient.client.mod.PvpHooks.ownName();
         this.skinLookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
         this.notifications = new MapleNotificationTray(convId -> mc.setScreen(new SocialScreen(rootParent).withConversation(convId)));
         this.modVersion = RuntimeEnvironment.coreVersion();

@@ -6,6 +6,7 @@ import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/** Chat tools: hidden words, stacked repeats, message times and a longer history. */
+/** Chat tools: hidden words, stacked repeats, message times and a longer history. Nick Hider: the player's name in the lines shown. */
 @Mixin(ChatHud.class)
 public abstract class ChatHudMixin {
     @Shadow @Final private List<ChatHudLine> messages;
@@ -50,6 +51,10 @@ public abstract class ChatHudMixin {
 
     @Inject(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At(value = "INVOKE", target = "Ljava/util/List;add(ILjava/lang/Object;)V", ordinal = 0))
     private void maple$countLine(Text message, int id, int tick, boolean again, CallbackInfo ci) { maple$newestLines++; }
+
+    @ModifyArg(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", index = 0, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/util/Texts;wrapLines(Lnet/minecraft/text/Text;ILnet/minecraft/client/font/TextRenderer;ZZ)Ljava/util/List;"))
+    private Text maple$hideName(Text message) { return LegacyMods.hideNameInChat(message); }
 
     @ModifyConstant(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", constant = @Constant(intValue = 100), require = 2)
     private int maple$history(int vanilla) { return LegacyMods.chatHistory(vanilla); }

@@ -2,11 +2,13 @@ package dev.mapleclient.legacy.mod;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.chat.AutoTextMod;
 import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.player.NametagMod;
+import dev.mapleclient.core.player.NickHiderMod;
 import dev.mapleclient.core.pvp.CrosshairMod;
 import dev.mapleclient.core.pvp.HitColorMod;
 import dev.mapleclient.core.pvp.HitboxesMod;
@@ -82,6 +84,8 @@ public final class LegacyMods {
     private static final FogMod FOG = new FogMod();
     private static final HurtCameraMod HURT_CAMERA = new HurtCameraMod();
     private static final ChatToolsMod CHAT = new ChatToolsMod();
+    private static final AutoTextMod AUTO_TEXT = new AutoTextMod();
+    private static final NickHiderMod NICK_HIDER = new NickHiderMod();
     private static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     private static final NametagMod NAMETAG = new NametagMod(false);
@@ -92,7 +96,7 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, NICK_HIDER, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
@@ -156,6 +160,7 @@ public final class LegacyMods {
     /** Once per tick in a world. The game itself never asks how often these two keys were pressed, so the count is ours to use. */
     public static void tick(MinecraftClient game) {
         MapleConfig config = config();
+        refreshChatNames(game);
         boolean enabled = on(TOGGLE);
         SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
         SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));
@@ -304,6 +309,43 @@ public final class LegacyMods {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(config()) : vanilla; }
+
+    // ---- auto text and nick hider ---------------------------------------------------------------------------------------------
+
+    /** The key of a saved message was pressed. A command starts with a slash, as in the chat. */
+    public static void sendText(int index) {
+        String text = AUTO_TEXT.pressed(config(), index, System.nanoTime());
+        if (text != null) MinecraftClient.getInstance().player.sendChatMessage(text);
+    }
+
+    private static String chatName;
+
+    private static String realName() { return MinecraftClient.getInstance().getSession().getUsername(); }
+
+    /** A name or a line with the player's own name in it, as this screen shows it. */
+    public static String hideName(String text) { return NickHiderMod.replace(text, realName(), NICK_HIDER.shown(config(), realName())); }
+
+    /** A chat message with the player's name replaced; every piece keeps its style. The chat keeps the real one. */
+    public static Text hideNameInChat(Text message) {
+        String own = realName(), shown = NICK_HIDER.shownInChat(config(), own);
+        if (own.equals(shown)) return message;
+        String plain = message.asUnformattedString();
+        if (NickHiderMod.replace(plain, own, shown) == plain) return message;
+        Text out = new LiteralText("");
+        for (Text part : message) {
+            Text piece = new LiteralText(NickHiderMod.replace(part.computeValue(), own, shown));
+            piece.setStyle(part.getStyle().deepCopy());
+            out.append(piece);
+        }
+        return out;
+    }
+
+    /** Lays the chat out again when the name shown in it has changed. */
+    private static void refreshChatNames(MinecraftClient game) {
+        String name = NICK_HIDER.shownInChat(config(), realName());
+        if (chatName != null && !chatName.equals(name)) game.inGameHud.getChatHud().reset();
+        chatName = name;
+    }
 
     // ---- titles, tab list, glint ----------------------------------------------------------------------------------------------
 

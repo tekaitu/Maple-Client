@@ -72,7 +72,7 @@ public final class MapleTitleScreen extends TitleScreen {
         dashboard = MapleDashboard.get();
         Minecraft mc = minecraft;
         if (skin == null) skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
-        playerName = mc.getUser().getName();
+        playerName = dev.mapleclient.client.mod.PvpHooks.ownName();
         String coreVer = modVersion("maple_core");
         if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = modVersion("cirrus_fabric");
         if ("?".equals(coreVer) || "${version}".equals(coreVer)) coreVer = RuntimeEnvironment.coreVersion();

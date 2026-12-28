@@ -63,6 +63,34 @@ public final class ClientModContext implements ModContext {
 
     @Override public long worldTime() { var level = Minecraft.getInstance().level; return level == null ? -1 : level.getLevelData().getDayTime(); }
 
+    private net.minecraft.world.level.block.state.BlockState lookedState;
+    private net.minecraft.core.BlockPos lookedPos;
+    private dev.mapleclient.core.module.BlockInfo looked, exampleBlock;
+
+    /** Put together again only when the crosshair moves to another block or the block changes. */
+    @Override public dev.mapleclient.core.module.BlockInfo lookedAtBlock() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        var state = mc.level.getBlockState(hit.getBlockPos());
+        if (state.isAir()) return null;
+        if (state != lookedState || !hit.getBlockPos().equals(lookedPos)) {
+            lookedState = state;
+            lookedPos = hit.getBlockPos().immutable();
+            var stack = state.getCloneItemStack(mc.level, lookedPos, false);
+            looked = new dev.mapleclient.core.module.BlockInfo(stack.isEmpty() ? null : stack, state.getBlock().getName().getString(),
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), lookedPos.getX(), lookedPos.getY(), lookedPos.getZ());
+        }
+        return looked;
+    }
+
+    @Override public dev.mapleclient.core.module.BlockInfo exampleBlock() {
+        if (exampleBlock == null) {
+            var block = net.minecraft.world.level.block.Blocks.GRASS_BLOCK;
+            exampleBlock = new dev.mapleclient.core.module.BlockInfo(new net.minecraft.world.item.ItemStack(block), block.getName().getString(), "minecraft:grass_block", 0, 64, 0);
+        }
+        return exampleBlock;
+    }
+
     @Override public String serverAddress() {
         Minecraft mc = Minecraft.getInstance();
         var server = mc.hasSingleplayerServer() ? null : mc.getCurrentServer();

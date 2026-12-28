@@ -14,11 +14,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/** Chat tools: hidden words, stacked repeats, message times and a longer history. */
+/** Chat tools: hidden words, stacked repeats, message times and a longer history. Nick Hider: the player's name in the lines shown. */
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentMixin {
     @Shadow @Final private List<GuiMessage> allMessages;
@@ -55,6 +56,9 @@ public abstract class ChatComponentMixin {
         }
         chatScrollbarPos = Math.max(0, chatScrollbarPos - lines);
     }
+
+    @ModifyVariable(method = "addMessageToDisplayQueue", at = @At("HEAD"), argsOnly = true, require = 0)
+    private GuiMessage maple$hideName(GuiMessage message) { return PvpHooks.hideNameInChat(message); }
 
     @ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100), require = 0)
     private int maple$history(int vanilla) { return PvpHooks.chatHistory(vanilla); }

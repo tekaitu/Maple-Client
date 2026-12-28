@@ -14,7 +14,9 @@ import dev.mapleclient.core.pvp.LowFireMod;
 import dev.mapleclient.core.pvp.RawInputMod;
 import dev.mapleclient.core.pvp.ToggleSprintMod;
 import dev.mapleclient.core.pvp.ZoomMod;
+import dev.mapleclient.core.chat.AutoTextMod;
 import dev.mapleclient.core.chat.ChatToolsMod;
+import dev.mapleclient.core.player.NickHiderMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
@@ -51,6 +53,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.SaturationMod SATURATION = new dev.mapleclient.core.visual.SaturationMod();
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
+    public static final AutoTextMod AUTO_TEXT = new AutoTextMod();
+    public static final NickHiderMod NICK_HIDER = new NickHiderMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
@@ -70,7 +74,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, NICK_HIDER, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -90,6 +94,13 @@ public final class PvpHooks {
         MapleKeyRegistry.onClientTick(mc -> {
             while (stopwatch.consumeClick()) CoreWidgets.stopwatch().toggle(cfg(), System.nanoTime());
             while (stopwatchReset.consumeClick()) CoreWidgets.stopwatch().reset(cfg());
+        });
+        KeyMapping[] messages = new KeyMapping[AutoTextMod.MESSAGES];
+        for (int i = 0; i < messages.length; i++)
+            messages[i] = MapleKeyRegistry.register(new KeyMapping("key.maple.auto_text_" + (i + 1), InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), ModKeys.CATEGORY));
+        MapleKeyRegistry.onClientTick(mc -> {
+            for (int i = 0; i < messages.length; i++) while (messages[i].consumeClick()) sendText(mc, i);
+            refreshChatNames(mc);
         });
         MapleKeyRegistry.onClientTick(PvpHooks::apply);
         MapleClientBootstrap.onShutdown(() -> releaseAll(Minecraft.getInstance()));
@@ -182,6 +193,55 @@ public final class PvpHooks {
     }
 
     public static int chatHistory(int vanilla) { return on(CHAT) ? CHAT.history(cfg()) : vanilla; }
+
+    // ---- Auto Text and Nick Hider ------------------------------------------------------------------------------------------------
+
+    private static void sendText(Minecraft mc, int index) {
+        if (mc.player == null) return;
+        String text = AUTO_TEXT.pressed(cfg(), index, System.nanoTime());
+        if (text == null) return;
+        if (text.startsWith("/")) mc.player.connection.sendCommand(text.substring(1));
+        else mc.player.connection.sendChat(text);
+    }
+
+    private static String chatName;
+
+    private static String realName() { return Minecraft.getInstance().getUser().getName(); }
+
+    /** The player's name as this screen shows it: their own, or the one the Nick Hider puts in its place. */
+    public static String ownName() { return NICK_HIDER.shown(cfg(), realName()); }
+
+    /** A name or a line with the player's own name in it, as this screen shows it. */
+    public static net.minecraft.network.chat.Component hideName(net.minecraft.network.chat.Component text) { return replaceName(text, ownName()); }
+
+    public static String hideName(String text) { return NickHiderMod.replace(text, realName(), ownName()); }
+
+    /** The chat keeps the real message, so switching the Nick Hider off brings the name back. */
+    public static net.minecraft.client.GuiMessage hideNameInChat(net.minecraft.client.GuiMessage message) {
+        var content = replaceName(message.content(), NICK_HIDER.shownInChat(cfg(), realName()));
+        return content == message.content() ? message : new net.minecraft.client.GuiMessage(message.addedTime(), content, message.signature(), message.tag());
+    }
+
+    /** Every piece of the text keeps its style, clicks included. */
+    private static net.minecraft.network.chat.Component replaceName(net.minecraft.network.chat.Component text, String shown) {
+        String own = realName();
+        if (text == null || own.equals(shown)) return text;
+        String plain = text.getString();
+        if (NickHiderMod.replace(plain, own, shown) == plain) return text;
+        var out = net.minecraft.network.chat.Component.empty();
+        text.visit((style, part) -> {
+            out.append(net.minecraft.network.chat.Component.literal(NickHiderMod.replace(part, own, shown)).withStyle(style));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+        return out;
+    }
+
+    /** Lays the chat out again when the name shown in it has changed. */
+    private static void refreshChatNames(Minecraft mc) {
+        String name = NICK_HIDER.shownInChat(cfg(), realName());
+        if (chatName != null && !chatName.equals(name)) mc.gui.getChat().rescaleChat();
+        chatName = name;
+    }
 
     // ---- Titles and the tab list -------------------------------------------------------------------------------------------------
 

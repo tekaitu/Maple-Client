@@ -9,6 +9,7 @@ import dev.mapleclient.core.input.InputState;
 import dev.mapleclient.core.module.BossBarInfo;
 import dev.mapleclient.core.module.EffectInfo;
 import dev.mapleclient.core.module.CooldownInfo;
+import dev.mapleclient.core.module.BlockInfo;
 import dev.mapleclient.core.module.ItemCount;
 import dev.mapleclient.core.module.ItemInfo;
 import dev.mapleclient.core.module.ItemKind;
@@ -18,6 +19,9 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
 import dev.mapleclient.legacy.ui.MapleLegacyScreen;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
@@ -31,8 +35,12 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.ClientPlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -87,6 +95,42 @@ public final class LegacyModContext implements ModContext {
     }
 
     @Override public long worldTime() { return game().world == null ? -1 : game().world.getTimeOfDay(); }
+
+    private BlockState lookedState;
+    private BlockPos lookedPos;
+    private BlockInfo looked, exampleBlock;
+
+    /** Put together again only when the crosshair moves to another block or the block changes. */
+    @Override public BlockInfo lookedAtBlock() {
+        MinecraftClient game = game();
+        BlockHitResult hit = game.result;
+        if (game.world == null || hit == null || hit.type != BlockHitResult.Type.BLOCK) return null;
+        BlockPos pos = hit.getBlockPos();
+        BlockState state = game.world.getBlockState(pos);
+        if (state.getBlock() == Blocks.AIR) return null;
+        if (state != lookedState || !pos.equals(lookedPos)) {
+            lookedState = state;
+            lookedPos = pos;
+            looked = describe(state.getBlock(), pos);
+        }
+        return looked;
+    }
+
+    /** The item is found the way the game does when the player picks a block. */
+    private static BlockInfo describe(Block block, BlockPos pos) {
+        Item item = block.getPickItem(game().world, pos);
+        ItemStack stack = null;
+        if (item != null) {
+            Block source = item instanceof BlockItem && !block.isFlowerPot() ? Block.getBlockFromItem(item) : block;
+            stack = new ItemStack(item, 1, source.getMeta(game().world, pos));
+        }
+        return new BlockInfo(stack, stack == null ? block.getTranslatedName() : stack.getCustomName(), String.valueOf(Block.REGISTRY.getIdentifier(block)), pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    @Override public BlockInfo exampleBlock() {
+        if (exampleBlock == null) exampleBlock = new BlockInfo(new ItemStack(Blocks.GRASS), Blocks.GRASS.getTranslatedName(), "minecraft:grass", 0, 64, 0);
+        return exampleBlock;
+    }
 
     @Override public String serverAddress() {
         MinecraftClient game = game();

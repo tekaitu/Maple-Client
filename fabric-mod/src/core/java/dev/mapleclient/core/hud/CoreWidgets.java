@@ -37,6 +37,7 @@ public final class CoreWidgets {
         widgets.add(new DirectionMod());
         widgets.addAll(InfoWidgets.create());
         widgets.add(new ItemCounterMod());
+        widgets.add(new BlockInfoMod());
         widgets.add(new ScoreboardMod());
         widgets.add(new BossBarMod());
         widgets.add(stopwatch = new StopwatchMod());

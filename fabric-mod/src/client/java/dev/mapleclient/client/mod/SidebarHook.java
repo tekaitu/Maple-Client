@@ -58,7 +58,7 @@ public final class SidebarHook {
         List<ScoreboardInfo.Row> rows = new ArrayList<>();
         scoreboard.listPlayerScores(objective).stream().filter(entry -> !entry.isHidden()).sorted(ORDER).limit(ROWS)
             .forEach(entry -> rows.add(new ScoreboardInfo.Row(
-                line(PlayerTeam.formatNameForTeam(scoreboard.getPlayersTeam(entry.owner()), entry.ownerName())), line(entry.formatValue(format)))));
+                line(PvpHooks.hideName(PlayerTeam.formatNameForTeam(scoreboard.getPlayersTeam(entry.owner()), entry.ownerName()))), line(entry.formatValue(format)))));
         return new ScoreboardInfo(line(objective.getDisplayName()), rows);
     }
 

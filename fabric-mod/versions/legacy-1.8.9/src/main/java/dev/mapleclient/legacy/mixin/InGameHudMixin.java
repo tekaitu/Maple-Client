@@ -9,6 +9,8 @@ import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.util.Window;
 import net.minecraft.scoreboard.ScoreboardObjective;
 import org.objectweb.asm.Opcodes;
+import net.minecraft.scoreboard.AbstractTeam;
+import net.minecraft.scoreboard.Team;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -44,6 +46,10 @@ public abstract class InGameHudMixin {
     private void maple$sidebar(ScoreboardObjective objective, Window window, CallbackInfo ci) {
         if (LegacySidebar.take(objective)) ci.cancel();
     }
+
+    /** Nick Hider: the player's own row in the game's sidebar, both where it is measured and where it is drawn. */
+    @Redirect(method = "renderScoreboardObjective", at = @At(value = "INVOKE", target = "Lnet/minecraft/scoreboard/Team;decorateName(Lnet/minecraft/scoreboard/AbstractTeam;Ljava/lang/String;)Ljava/lang/String;"))
+    private String maple$sidebarName(AbstractTeam team, String name) { return LegacyMods.hideName(Team.decorateName(team, name)); }
 
     /** The Boss Bar widget draws the bar in its own place. */
     @Inject(method = "renderBossBar()V", at = @At("HEAD"), cancellable = true)

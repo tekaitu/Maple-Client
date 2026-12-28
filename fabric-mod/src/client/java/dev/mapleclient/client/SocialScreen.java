@@ -495,7 +495,7 @@ public final class SocialScreen extends MapleScreen {
         MaplePanel.card(g, sc.x(), sc.y(), sc.w(), sc.h(), 8, t.cardFill, t.elevatedBorder, accentInk);
         String curStatus = MapleSocialClient.normalizeStatus(MapleSocialClient.selfStatus());
         int selfDot = MapleNavigationBar.statusColor(curStatus, t);
-        String selfName = minecraft.getUser() != null ? minecraft.getUser().getName() : "Player";
+        String selfName = dev.mapleclient.client.mod.PvpHooks.ownName();
         PlayerSkin skin = localSkin != null ? localSkin.get() : null;
         MapleAvatar.drawWithStatus(g, skin, selfName, sc.x() + 7, sc.y() + 5, 20, selfDot, t);
 

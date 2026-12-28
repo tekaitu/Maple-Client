@@ -1,5 +1,6 @@
 package dev.mapleclient.legacy.hud;
 
+import dev.mapleclient.core.chat.AutoTextMod;
 import dev.mapleclient.core.combat.CombatTracker;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.CoreWidgets;
@@ -21,6 +22,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Box;
 import org.lwjgl.input.Keyboard;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,8 +34,14 @@ public final class LegacyHud {
     private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH = new KeyBinding("key.maple.stopwatch", Keyboard.KEY_J, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH_RESET = new KeyBinding("key.maple.stopwatch_reset", Keyboard.KEY_K, "key.category.maple_core.general");
+    /** The keys of the saved messages; the player chooses them. */
+    private static final KeyBinding[] MESSAGES = new KeyBinding[AutoTextMod.MESSAGES];
     /** Maple's keys that are not a module's on/off key, in the order they are listed. */
-    private static final KeyBinding[] ACTIONS = {EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET};
+    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, STOPWATCH, STOPWATCH_RESET));
+    static {
+        for (int i = 0; i < MESSAGES.length; i++)
+            ACTIONS.add(MESSAGES[i] = new KeyBinding("key.maple.auto_text_" + (i + 1), Keyboard.KEY_NONE, "key.category.maple_core.general"));
+    }
     private static Object world;
 
     private LegacyHud() { }
@@ -50,7 +58,7 @@ public final class LegacyHud {
 
     /** Adds Maple's keys to the game's own list, so they appear in Controls and are saved in options.txt. */
     public static void addKeys(GameOptions options) {
-        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + ACTIONS.length + TOGGLES.size());
+        KeyBinding[] keys = Arrays.copyOf(options.allKeys, options.allKeys.length + ACTIONS.size() + TOGGLES.size());
         int at = options.allKeys.length;
         for (KeyBinding key : ACTIONS) keys[at++] = key;
         for (KeyBinding key : TOGGLES.values()) keys[at++] = key;
@@ -86,6 +94,7 @@ public final class LegacyHud {
         }
         while (STOPWATCH.wasPressed()) CoreWidgets.stopwatch().toggle(config, System.nanoTime());
         while (STOPWATCH_RESET.wasPressed()) CoreWidgets.stopwatch().reset(config);
+        for (int i = 0; i < MESSAGES.length; i++) while (MESSAGES[i].wasPressed()) LegacyMods.sendText(i);
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
     }
 

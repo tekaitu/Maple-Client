@@ -11,6 +11,7 @@ import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.legacy.hud.LegacyModContext;
+import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 
@@ -57,7 +58,7 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         List<MapleDashboardDesign.Action> actions = MapleDashboardDesign.quickActions(platform);
         MaplePlatformState.Snapshot account = MaplePlatformState.current();
         String accountName = account.signedIn()
-            ? (account.username() == null ? "Connected" : account.username())
+            ? (account.username() == null ? "Connected" : LegacyMods.hideName(account.username()))
             : "Sign in via Launcher";
         int moduleTotal = ModRegistry.userVisible().size();
         int enabledModules = 0;

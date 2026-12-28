@@ -1125,7 +1125,8 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         verifyTitleAndPing(context);
         verifySaturation(context);
-        verifyTallTooltip(context);
+        verifyNickHider(context);
+            verifyTallTooltip(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             check("the Mods menu is the shared screen", MapleMenus.mods(null) instanceof MapleModsScreen);
@@ -2064,6 +2065,64 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 check(percent + "% saturation turns " + Integer.toHexString(before) + " into the right colour, not " + Integer.toHexString(after), Math.abs(expected - actual) <= 3);
             }
         }
+    }
+
+    /** The player's name in chat, in the tab list and in Maple's menus, hidden and shown again. */
+    private static void verifyNickHider(ClientGameTestContext context) {
+        check("the Nick Hider hooks are applied", hasHook("net.minecraft.client.gui.components.ChatComponent", "maple$hideName") && hasHook("net.minecraft.client.gui.Gui", "maple$sidebarName"));
+        var mod = dev.mapleclient.client.mod.PvpHooks.NICK_HIDER;
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            String own = mc.getUser().getName();
+            var chat = mc.gui.getChat();
+            chat.clearMessages(true);
+            chat.addMessage(net.minecraft.network.chat.Component.translatable("chat.type.text", net.minecraft.network.chat.Component.literal(own).withStyle(net.minecraft.ChatFormatting.GOLD), "hello, it's " + own));
+            check("the chat shows the real name while the mod is off", chatText(chat).contains(own));
+            mod.setEnabled(cfg, true);
+        });
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            String own = mc.getUser().getName(), text = chatText(mc.gui.getChat());
+            check("switching the mod on hides the name in older messages: " + text, !text.contains(own) && text.contains("<You> hello, it's You"));
+            check("the coloured name keeps its colour", net.minecraft.ChatFormatting.GOLD.getColor().equals(chatColour(mc.gui.getChat(), 'Y')));
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(new java.util.UUID(1, 2), own), false);
+            info.setTabListDisplayName(net.minecraft.network.chat.Component.literal(own));
+            check("the tab list hides the name", mc.gui.getTabList().getNameForDisplay(info).getString().endsWith("You"));
+            check("Maple's menus hide the name", dev.mapleclient.client.mod.PvpHooks.ownName().equals("You"));
+            mod.setEnabled(cfg, false);
+        });
+        context.waitTicks(2);
+        context.runOnClient(mc -> {
+            check("switching the mod off brings the name back", chatText(mc.gui.getChat()).contains(mc.getUser().getName()));
+            mc.gui.getChat().clearMessages(true);
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static java.util.List<net.minecraft.client.GuiMessage.Line> chatLines(net.minecraft.client.gui.components.ChatComponent chat) {
+        try {
+            var lines = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("trimmedMessages");
+            lines.setAccessible(true);
+            return (java.util.List<net.minecraft.client.GuiMessage.Line>) lines.get(chat);
+        } catch (ReflectiveOperationException e) { throw new AssertionError("the lines of the chat could not be read", e); }
+    }
+
+    private static String chatText(net.minecraft.client.gui.components.ChatComponent chat) {
+        var text = new StringBuilder();
+        for (var line : chatLines(chat)) line.content().accept((at, style, codePoint) -> { text.appendCodePoint(codePoint); return true; });
+        return text.toString();
+    }
+
+    /** The colour of the first such letter in the chat, or null. */
+    private static Integer chatColour(net.minecraft.client.gui.components.ChatComponent chat, char letter) {
+        Integer[] found = {null};
+        for (var line : chatLines(chat)) line.content().accept((at, style, codePoint) -> {
+            if (codePoint != letter) return true;
+            found[0] = style.getColor() == null ? null : style.getColor().getValue();
+            return false;
+        });
+        return found[0];
     }
 
     private static void verifyTallTooltip(ClientGameTestContext context) {
