@@ -126,7 +126,8 @@ class HudEditorModelTest {
     @Test void addedWidgetsDoNotLandOnOthers() {
         for (HudElement e : HudElementRegistry.all()) if (e.removed(config)) event("restore", e.id());
         HudElement direction = widget("direction"), potions = widget("potion_effects");
-        assertTrue(direction.y(config, 240) >= potions.y(config, 240) + potions.height());
+        int d = direction.y(config, 240), p = potions.y(config, 240);
+        assertTrue(d >= p + potions.height() || p >= d + direction.height());
         event("move", "clock", "200", "100", "50", "16");
         event("removed", "clock", "true");
         event("restore", "clock");

@@ -57,7 +57,7 @@ Widgets show their examples only in Maple's own screens. Behind the chat, the in
 Known HUD limits:
 
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
-- Direction and Potion Effects share a default place. Adding a widget in the editor avoids the overlap; switching one on with its key does not.
+- Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
 
 ## Gameplay and visual mods
@@ -143,7 +143,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Give Direction, Potion Effects and Boss Bar default places that don't overlap.
-2. Add a filled block outline, and field of view options.
+1. Add a filled block outline, and field of view options.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

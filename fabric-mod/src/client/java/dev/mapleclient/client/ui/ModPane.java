@@ -217,7 +217,7 @@ public final class ModPane {
         if (backBtn != null && backBtn.contains(mx, my)) { back.run(); return true; }
         if (!mod.available()) return true;
         if (enabledRow != null && enabledRow.contains(mx, my)) {
-            if (!mod.isCoreProtected()) mod.setEnabled(cfg, !mod.enabled(cfg));
+            if (!mod.isCoreProtected()) dev.mapleclient.core.hud.HudLayout.switchMod(mod, !mod.enabled(cfg), cfg, dev.mapleclient.client.mod.ClientModContext.INSTANCE);
             return true;
         }
         if (keyBtn != null && keyBtn.contains(mx, my)) { listening = true; return true; }
