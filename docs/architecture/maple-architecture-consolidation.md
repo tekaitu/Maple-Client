@@ -1,53 +1,115 @@
-# Maple Dashboard convergence
+# Maple in-game UI architecture
 
-## Technical choice
+Status: 2026-12-28. This describes what the code does now, what was measured, and where it should go next.
 
-The 1.8.9 adapter hosts Maple-UI's existing Rust Dashboard through the same JNI API v3 entry point used by the 1.21.11 native path. JNI is appropriate here because both Java 8 and Java 21 can call the stable JNI ABI, and the native library owns the Dashboard tree, interaction state, and draw-command generation. The Minecraft adapters translate host input and implement the draw commands with the APIs available to each runtime.
+## How a frame is made
 
-The Java 8 adapter does not implement a second Dashboard component hierarchy. A native library with an incompatible API or no native library produces an explicit unavailable state on this legacy screen. Modern 1.21.11 keeps its existing Java fallback for installations without a compatible native library.
+1. **Core** (`src/core`, Java 8 bytecode, no Minecraft or loader dependency) owns themes, tokens, dashboard content, dashboard geometry, shape construction and the type scale.
+2. **Maple-UI** (Rust, separate repository) owns the component tree: focus, input, animation and state. It paints into a compact byte stream.
+3. **`UiFrame`** (Core) is the only reader of that stream. It validates the whole frame before drawing any of it, keeps the decoded commands while the bytes do not change, and always closes clips.
+4. **`UiFrameHost`** (Core interface) is what a Minecraft version implements: a `Canvas`, text, gradients, and the optional blur, texture and host-widget commands.
 
-## Shared Dashboard responsibilities
-
-| Responsibility | Shared owner | Notes |
+| Per version | 1.21.11 | 1.8.9 |
 | --- | --- | --- |
-| Product capabilities, theme selection, live dashboard data | Maple Core / compatibility contract | Core is Java 8 bytecode and has no Minecraft or Fabric dependency. Legacy exposes only the capabilities it actually implements. |
-| Dashboard logical geometry | `MapleDashboardDesign` in Maple Core | Both native adapters pass the same flattened geometry contract and palette to Rust. |
-| Dashboard component hierarchy and states | Maple-UI Rust `Session::dashboard_from_shared_spec` | Modern native and legacy JNI create the same tree, component IDs, enabled/disabled action states, action IDs, focus/input behavior, and render command stream. |
-| Keyboard/mouse behavior and action queue | Maple-UI Rust | Each adapter translates host events and dispatches returned shared action IDs through its own screen lifecycle. |
-| Text metrics | Host callback | Rust layout asks the active Minecraft font backend for measurements. |
+| Host | `McUiFrameHost` on `McCanvas` / `GuiGraphics` | `LegacyCanvas`, one texture and one vertex batch |
+| Text | Minecraft font engine with Inter | Inter rasterized by Java2D at the display's pixel size (`LegacyFont`) |
+| Region blur, textures, HUD host widgets | Yes | Not yet; no 1.8.9 screen uses them |
+| Without the native library | Separate Java widgets (`MapleComponentKit`) | "Unavailable" message |
 
-The Dashboard currently consumes Core-computed geometry rather than the generic Rust flex layout engine. The tree and behavior are shared; the logical geometry algorithm is the Core Dashboard contract.
+Animation time comes from `UiClock` in real seconds. Before this, modern screens passed Minecraft's tick delta where seconds were expected.
 
-## Version-specific rendering and lifecycle
+### Contracts between the repositories
 
-- **1.21.11 native:** Java 21 Fabric screen lifecycle, Minecraft `GuiGraphics`/render pipelines, Minecraft font and texture management, and modern input translation.
-- **1.8.9:** Java 8 Legacy Fabric screen lifecycle, LWJGL 2 input translation, Minecraft `TextRenderer` metrics, and a fixed-function OpenGL 2D draw-command backend. The backend restores texture/blend/scissor/cull enable state after a frame. Region blur and texture/host-widget draw commands are not implemented by this backend; the current Dashboard does not rely on those commands.
-- **Modern Java fallback:** MapleComponentKit remains a separate Java component renderer. It consumes the shared Core layout/theme/action/data contract, but it does not execute the Rust component tree. Its continued existence is intentional for native-unavailable 1.21.11 installs; exact component-tree parity with the Rust path is not claimed.
-- **Screen shell:** The Minecraft panorama and each version's enclosing screen/navigation lifecycle remain host-owned. This slice shares the Dashboard body, not every surrounding title-screen or global navigation element.
+JNI links by method name only, so a parameter mismatch still loads. This happened: the HUD editor's Rust export had no palette parameter, read the colour array as the text measurer, and every label measured zero wide. Three things now guard the boundary:
 
-## Runtime capability behavior
+- the native API version (currently **4**), checked at load;
+- `jni_signatures.txt`, generated from the Rust exports and checked against each adapter's Java declarations (`JniContractTest`);
+- `all_commands.hex`, one frame with every draw command, written by Rust and decoded by `UiFrameTest`.
 
-The Core descriptor determines whether each quick action is enabled. The 1.8.9 adapter currently advertises Multiplayer only; module/settings, cosmetics/wardrobe, social, and HUD actions are rendered disabled with an unavailable explanation instead of being routed to non-existent services. 1.21.11 retains its existing live actions.
+When either file changes, copy it from Maple-UI in the same change.
 
-Native loading checks API version 3 before creating a session. A mismatch logs a warning and selects the Java fallback on modern Minecraft. On legacy, native absence/incompatibility is displayed explicitly because this slice does not add an independent Java Dashboard implementation.
+## Measurements
 
-## Verification record
+Linux container, software OpenGL (llvmpipe), 1280×720, GUI scale 2. Use these to compare before and after, not as player frame times; no GPU hardware was tested.
 
-- Modern 1.21.11 native GameTest: passed with the built Windows Maple-UI DLL; exercised dashboard layout combinations and interaction checks.
-- Modern Java fallback GameTest: passed with native disabled.
-- Incompatible JNI API test: passed; the API v1 library was rejected against API v3 and Java fallback was selected.
-- Modern Java/Core checks: `check`, `build`, `verifyCoreJava8`, and `verifyRemapJarIsolation` passed after the client-side API v3 changes. Core class files remain Java 8 major 52.
-- Maple-UI Rust: `cargo fmt --check`, workspace tests (86 passed), strict Clippy, and release build passed.
-- Legacy artifact checks: `build` and `verifyLegacyArtifact` passed after both renderer fixes. The check verifies Java class major 52 and requires the shared glyph atlas to be copied into the 1.8.9 mod namespace.
-- Legacy runtime: launched as Java 8 under the JDK 21 Gradle host and loaded the packaged `maple_ui_ffi.dll` (verified through the Java process module list). The shared Dashboard opened; Browse Servers reached Minecraft's Multiplayer screen, and Escape returned through the Dashboard to the vanilla title screen. The runtime was closed with Alt+F4. Legacy logs are unusable for app diagnostics because this 1.8.9 toolchain's Log4j configuration is invalid; it also emits the existing Twitch initialization warning.
-- Legacy visual inspection: the live screenshot at 856×512 after the triangle-fan fix showed complete panel surfaces, with no diagonal holes. It also showed the missing-texture block in icon slots. Runtime lookup traced this to `maple_core:textures/gui/glyphs.png` not being visible through the 1.8.9 resource manager despite the file being packaged. The adapter now mirrors the authoritative atlas into its own `maple_client_legacy` namespace and points its backend there; artifact verification confirms the mirror is packaged. The corrected atlas path has not yet been visually verified in a fresh runtime capture.
-- Screenshot captured before the glyph namespace fix: [`2026-12-27_22.45.27.png`](../../fabric-mod/versions/legacy-1.8.9/build/run/screenshots/2026-12-27_22.45.27.png). This screenshot is diagnostic evidence for the panel fix, not final visual acceptance evidence.
+| 1.8.9 Dashboard, whole `render()`, 300 frames after 300 warm-up | Before | After |
+| --- | --- | --- |
+| GL draws per frame | 541 | 2 |
+| CPU time, median | 1.00 ms | 0.50 ms |
+| CPU time, p95 | 1.46 ms | 0.72 ms |
+| Java allocation per frame | 4.7 KB | 9.2 KB |
 
-## Remaining limitations
+Allocation went up because glyph lookups box their keys; it is small, and worth removing when text moves to more screens. Opening the Dashboard 16 times left one native tree and an unchanged texture count.
 
-1. Capture and visually inspect a fresh legacy Dashboard after the adapter-namespace atlas fix, at more than one GUI scale/window size.
-2. Exercise legacy Dashboard open, primary action, Escape return, repeated open/close, and clean shutdown again after the atlas fix.
-3. Add a Java fallback backed by the shared tree only if modern deployments require identical component-tree execution without native libraries; the current compatibility fallback is separate by design.
-4. Implement legacy blur and texture commands only if a shared production Dashboard starts requiring them.
+| 1.21.11 Dashboard body, 20-frame windows in the GameTest | Before | After |
+| --- | --- | --- |
+| CPU time, median (range over the last five windows) | 0.44–0.58 ms | 0.48–0.54 ms |
+| Java allocation per frame | about 120 KB | about 120 KB |
 
-The project should not describe the legacy Dashboard as fully runtime-qualified until the first two items are completed.
+The modern change is neutral within noise. The 120 KB per frame is the next thing to attack there.
+
+Native engine alone (JNI, tree, paint, encode, decode; a plain timing loop on Java 8 and 21): 6–7 µs per frame. On an idle Dashboard every frame's bytes were identical. The engine is not the bottleneck; expanding shapes and text into Minecraft draws is.
+
+## Findings
+
+1. **Sharing was real for the tree but not for drawing.** Two decoders and two shape renderers had drifted apart. Fixed: one reader and one set of shapes.
+2. **Every native screen still exists twice.** The Dashboard and HUD editor have a Rust and a Java version. All other screens (Social, Wardrobe, Mods, Title, Servers) are Java only and are not available on 1.8.9.
+3. **The reason for the Java copies is distribution.** No Maple-Client workflow passes a native library to the mod build, so a CI build can only show the Java version. Maple-UI's own CI already builds Windows, Linux and macOS libraries.
+4. **Layout is specific to one screen.** The Dashboard passes 72 floats computed in Core. The Rust engine already has row and column layout, but no production Dashboard uses it.
+5. **Styling is a palette, not a system.** Component states are colour choices in Rust code, and a missing role silently fell back to a default (the grey disabled cards).
+6. **Game tests do not catch visual defects.** The HUD editor passed while its labels were cut off. Screenshots need looking at, or text-fit assertions.
+
+## Direction
+
+### Keep the engine, ship it everywhere, then remove the Java copies
+
+| | A. Keep Rust and ship it on every platform (recommended) | B. Port the engine to Java 8 Core |
+| --- | --- | --- |
+| New screen | Written once, works on every version | Written once, works on every version |
+| Cost to get there | CI wiring; then remove fallbacks screen by screen | Rewrite the tree, components and their tests first |
+| Risk | An unsupported platform or a blocked DLL has no Maple menus, so vanilla menus must stay reachable | A long period with two engines |
+| Speed | Measured: 6–7 µs | Unknown; unlikely to matter at this size |
+
+Measured speed does not justify native code by itself. A wins because the engine exists, is tested, and is already built for three platforms.
+
+### Styling
+
+Build a small typed style system in Maple-UI, without a CSS parser or a browser:
+
+- **Roles, not colours.** Components ask for `surface.disabled` or `text.on-backdrop`. A theme must define every role; a missing one fails a test instead of falling back.
+- **Variants and states.** Each component has a style table keyed by variant and state (hover, pressed, focused, disabled), resolved once per theme change and cached.
+- **Flex layout for screens.** Use the engine's row and column layout for new screens and replace the 72 floats. If wrapping or grids become necessary, [Taffy](https://github.com/DioxusLabs/taffy) provides flexbox, block and grid layout without styling or rendering; adopt it only when a screen needs it.
+- **Text styles** come from one scale (`UiType` in Core).
+
+A stylesheet format only becomes worthwhile if themes are edited outside the code.
+
+### Roadmap
+
+| Step | Why now | Risk |
+| --- | --- | --- |
+| 1. Ship Maple-UI libraries with the mod for each platform | Unlocks everything after it; without it players never see this engine | Medium: packaging, signing, antivirus |
+| 2. Shared header and navigation, on 1.8.9 too | 1.8.9 has an empty strip where the header belongs | Low |
+| 3. Style roles and state tables | Must exist before more screens move | Low |
+| 4. Move Settings and Mods to the shared tree, and enable them on 1.8.9 | The most used screens | Medium |
+| 5. Skip redrawing unchanged frames on 1.21.11 and cut the 120 KB per frame | Largest measured cost | Medium |
+| 6. HUD editor on 1.8.9 (host widgets), then Social and Wardrobe | Largest screens | High |
+| 7. Remove each Java copy once its shared screen has shipped | Ends double maintenance | Low after step 1 |
+
+## Verification of this milestone
+
+| Check | Result |
+| --- | --- |
+| Maple-UI `fmt`, clippy with warnings denied, workspace tests | Passed (95 tests) |
+| 1.21.11 `check` (Core on Java 8, unit tests, artifact isolation) | Passed |
+| 1.21.11 GameTest: Dashboard native, Dashboard Java fallback, HUD editor native | Passed; a sample of the captures inspected by eye |
+| 1.21.11 in-world GameTests | WORLD_RESULT |
+| 1.8.9 `build verifyLegacyArtifact` | Passed |
+| 1.8.9 in the real client: GUI scales 1–4 at 1920×1080, Auto at 854×480, Tab, Enter, hover, click, disabled card, Escape, 16 reopenings | Driven by script, captures inspected by eye |
+| 1.8.9 dark theme and Minecraft font option | Captures inspected by eye |
+| Arabic text on 1.8.9 | **Not tested** |
+| 1.8.9 while in a world | **Not tested** |
+| Windows, macOS, real GPU | **Not tested** |
+
+| 1.8.9 before | 1.8.9 after |
+| --- | --- |
+| ![Before](../multiversion/screenshots/legacy-1.8.9-dashboard-before-1280x720.png) | ![After](../multiversion/screenshots/legacy-1.8.9-dashboard-after-1280x720.png) |

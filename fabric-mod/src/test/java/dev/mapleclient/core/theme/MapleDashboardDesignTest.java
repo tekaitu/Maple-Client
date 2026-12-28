@@ -61,7 +61,8 @@ class MapleDashboardDesignTest {
     @Test
     void paletteUsesTheCurrentMapleThemeAndOrangeAccent() {
         int[] palette = MapleDashboardDesign.palette(MapleTheme.LIGHT);
-        assertEquals(22, palette.length);
+        assertEquals(23, palette.length);
+        assertEquals(MapleTheme.LIGHT.onBackdrop, palette[22]);
         assertEquals(Brand.MAIN, palette[7]);
         assertEquals(MapleTheme.LIGHT.onAccent, palette[14]);
         assertEquals(0xF5E25303, palette[20]);

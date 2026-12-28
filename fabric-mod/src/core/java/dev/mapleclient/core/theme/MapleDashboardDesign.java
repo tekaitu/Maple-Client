@@ -23,6 +23,9 @@ public final class MapleDashboardDesign {
         new Action(5, dev.mapleclient.core.render.Icons.HUD, "Edit HUD", "Arrange widgets")
     ));
 
+    /** Description of an action the running Minecraft version does not offer yet; short enough for the narrowest card. */
+    public static final String UNAVAILABLE = "Not available yet";
+
     public static List<Action> quickActions() { return QUICK_ACTIONS; }
 
     /** Resolves shared Dashboard actions against capabilities declared by the active Minecraft adapter. */
@@ -37,8 +40,8 @@ public final class MapleDashboardDesign {
         };
         for (int index = 0; index < QUICK_ACTIONS.size(); index++) {
             Action action = QUICK_ACTIONS.get(index);
-            resolved.add(new Action(action.id(), action.icon(), action.title(), action.description(),
-                platform.supports(required[index])));
+            resolved.add(new Action(action.id(), action.icon(), action.title(),
+                platform.supports(required[index]) ? action.description() : UNAVAILABLE, platform.supports(required[index])));
         }
         return Collections.unmodifiableList(resolved);
     }
@@ -203,7 +206,8 @@ public final class MapleDashboardDesign {
             theme.dangerBg, theme.subtleSurface, theme.onAccent, theme.divider,
             theme.popup, theme.surface, theme.controlTrack, theme.statusOnline,
             (theme.glass ? 0x50 : 0xF5) << 24 | (theme.accent & 0x00FFFFFF),
-            0x00FFFFFF | (theme.glass ? 0x50 : 0x38) << 24
+            0x00FFFFFF | (theme.glass ? 0x50 : 0x38) << 24,
+            theme.onBackdrop
         };
     }
 

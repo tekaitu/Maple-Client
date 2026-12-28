@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
 public final class MapleUiNative {
-    private static final int API_VERSION = 3;
+    private static final int API_VERSION = 4;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean compatible;

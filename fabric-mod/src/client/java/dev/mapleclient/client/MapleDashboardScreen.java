@@ -69,7 +69,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             MapleDashboardDesign.Action item = quickActions.get(i);
             MapleDashboardDesign.Rect rect = design.cards().get(i);
             MapleActionCard card = new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
-                item.icon(), item.title(), item.enabled() ? item.description() : "Unavailable on this adapter", false, b -> {
+                item.icon(), item.title(), item.description(), false, b -> {
                 switch (item.id()) {
                     case 2 -> minecraft.setScreen(new MapleMenuScreen(this));
                     case 3 -> minecraft.setScreen(new WardrobeScreen(this));
@@ -110,9 +110,9 @@ public final class MapleDashboardScreen extends MapleScreen {
         MapleUi.smallText(g, font, heroDescription,
             x + 13, titleY + 13, t.muted, false);
         MapleDashboardDesign.Rect quick = design.quickHeading();
-        MaplePage.section(g, font, x + quick.x(), y + quick.y(), "Quick access", t);
+        MaplePage.section(g, font, x + quick.x(), y + quick.y(), "Quick access", t.onBackdrop);
         MapleDashboardDesign.Rect featuredHeading = design.featuredHeading();
-        if (featuredHeading.visible()) MaplePage.section(g, font, x + featuredHeading.x(), y + featuredHeading.y(), "Featured servers", t);
+        if (featuredHeading.visible()) MaplePage.section(g, font, x + featuredHeading.x(), y + featuredHeading.y(), "Featured servers", t.onBackdrop);
         MapleDashboardDesign.Rect session = design.session();
         if (!session.visible()) return;
         MaplePage.surface(g, x + session.x(), y + session.y(), session.width(), session.height(), t);
