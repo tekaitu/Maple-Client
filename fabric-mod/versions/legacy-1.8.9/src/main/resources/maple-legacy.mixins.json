@@ -19,6 +19,7 @@
     "HeldItemRendererMixin",
     "InGameHudMixin",
     "ItemEntityRendererMixin",
+    "PotionItemMixin",
     "ItemRendererMixin",
     "KeyBindingMixin",
     "LivingEntityRendererMixin",

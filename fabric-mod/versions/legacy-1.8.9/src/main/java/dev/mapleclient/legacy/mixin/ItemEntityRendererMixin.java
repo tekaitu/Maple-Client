@@ -1,6 +1,9 @@
 package dev.mapleclient.legacy.mixin;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import dev.mapleclient.legacy.mod.LegacyMods;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.entity.ItemEntityRenderer;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.entity.ItemEntity;
@@ -9,9 +12,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Item Physics: dropped items lie on the ground. */
+/** Item Physics: dropped items lie on the ground. 2D Items: flat ones face the player. */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
     /** How many items a stack is drawn as. */
@@ -20,9 +24,21 @@ public abstract class ItemEntityRendererMixin {
     /** This places the item and returns how many to draw. */
     @Inject(method = "method_10221", at = @At("HEAD"), cancellable = true)
     private void maple$lay(ItemEntity item, double x, double y, double z, float tickDelta, BakedModel model, CallbackInfoReturnable<Integer> cir) {
-        if (!LegacyMods.itemsLie() || item.getItemStack().getItem() == null) return;
+        if (!LegacyMods.itemsLie() || LegacyMods.facesPlayer(model) || item.getItemStack().getItem() == null) return;
         int count = method_10222(item.getItemStack());
         LegacyMods.layItem(item, x, y, z, model, count);
         cir.setReturnValue(count);
+    }
+
+    /** The only turn here is the slow spin. */
+    @Redirect(method = "method_10221", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;rotate(FFFF)V"))
+    private void maple$face(float angle, float x, float y, float z, ItemEntity item, double atX, double atY, double atZ, float tickDelta, BakedModel model) {
+        if (!LegacyMods.facesPlayer(model)) {
+            GlStateManager.rotate(angle, x, y, z);
+            return;
+        }
+        EntityRenderDispatcher view = MinecraftClient.getInstance().getEntityRenderManager();
+        GlStateManager.rotate(180 - view.yaw, 0, 1, 0);
+        GlStateManager.rotate(view.options.perspective == 2 ? view.pitch : -view.pitch, 1, 0, 0);
     }
 }

@@ -69,10 +69,13 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.DamageIndicatorMod DAMAGE = new dev.mapleclient.core.visual.DamageIndicatorMod();
     public static final dev.mapleclient.core.visual.TntCountdownMod TNT = new dev.mapleclient.core.visual.TntCountdownMod(true);
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
+    public static final dev.mapleclient.core.visual.SnapLookMod SNAPLOOK = new dev.mapleclient.core.visual.SnapLookMod();
+    public static final dev.mapleclient.core.visual.FlatItemsMod FLAT_ITEMS = new dev.mapleclient.core.visual.FlatItemsMod();
+    public static final dev.mapleclient.core.visual.ShinyPotionsMod SHINY_POTIONS = new dev.mapleclient.core.visual.ShinyPotionsMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
     public static final dev.mapleclient.core.player.NametagMod NAMETAG = new dev.mapleclient.core.player.NametagMod();
 
-    private static KeyMapping zoomKey, perspectiveKey;
+    private static KeyMapping zoomKey, perspectiveKey, snapKey;
     private static net.minecraft.client.CameraType cameraBefore;
     /** Lets the in-game check hold the zoom key without a keyboard. Never set by the game itself. */
     public static volatile boolean testHoldZoom;
@@ -87,7 +90,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, FLAT_ITEMS, SHINY_POTIONS, SKIN_LAYERS, CLASSIC, TOOLTIPS, PERSPECTIVE, SNAPLOOK, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -102,6 +105,7 @@ public final class PvpHooks {
     public static void register() {
         zoomKey = MapleKeyRegistry.register(new KeyMapping("key.maple.zoom", InputConstants.Type.KEYSYM, 67 /* GLFW_KEY_C */, ModKeys.CATEGORY));
         perspectiveKey = MapleKeyRegistry.register(new KeyMapping("key.maple.perspective", InputConstants.Type.KEYSYM, 342 /* GLFW_KEY_LEFT_ALT */, ModKeys.CATEGORY));
+        snapKey = MapleKeyRegistry.register(new KeyMapping("key.maple.snaplook", InputConstants.Type.KEYSYM, 86 /* GLFW_KEY_V */, ModKeys.CATEGORY));
         KeyMapping stopwatch = MapleKeyRegistry.register(new KeyMapping("key.maple.stopwatch", InputConstants.Type.KEYSYM, 74 /* GLFW_KEY_J */, ModKeys.CATEGORY));
         KeyMapping stopwatchReset = MapleKeyRegistry.register(new KeyMapping("key.maple.stopwatch_reset", InputConstants.Type.KEYSYM, 75 /* GLFW_KEY_K */, ModKeys.CATEGORY));
         MapleKeyRegistry.onClientTick(mc -> {
@@ -152,9 +156,19 @@ public final class PvpHooks {
     }
 
     private static void applyPerspective(Minecraft mc, MapleConfig c) {
-        boolean allowed = on(PERSPECTIVE) && mc.player != null && mc.screen == null && mc.getCameraEntity() == mc.player;
+        boolean inGame = mc.player != null && mc.screen == null && mc.getCameraEntity() == mc.player, looks = perspectiveKey != null && perspectiveKey.isDown();
+        boolean allowed = on(PERSPECTIVE) && inGame;
+        // Perspective goes first: Snaplook lets go of the view before the other one takes it.
+        if (SNAPLOOK.update(on(SNAPLOOK) && inGame && !PERSPECTIVE.look.active() && !(allowed && looks), snapKey != null && snapKey.isDown())) {
+            if (SNAPLOOK.active()) {
+                cameraBefore = mc.options.getCameraType();
+                mc.options.setCameraType(SNAPLOOK.front(c) ? net.minecraft.client.CameraType.THIRD_PERSON_FRONT : net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            } else {
+                mc.options.setCameraType(cameraBefore);
+            }
+        }
         float yaw = allowed ? mc.player.getYRot() : 0f, pitch = allowed ? mc.player.getXRot() : 0f;
-        if (!PERSPECTIVE.look.update(allowed, perspectiveKey != null && perspectiveKey.isDown(), PERSPECTIVE.tap(c), yaw, pitch)) return;
+        if (!PERSPECTIVE.look.update(allowed, looks, PERSPECTIVE.tap(c), yaw, pitch)) return;
         if (PERSPECTIVE.look.active()) {
             cameraBefore = mc.options.getCameraType();
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -346,6 +360,26 @@ public final class PvpHooks {
     // ---- Dropped items --------------------------------------------------------------------------------------------------------
 
     public static boolean itemsLie() { return on(ITEM_PHYSICS); }
+
+    /** Whether this item is a flat picture that turns to the player; that goes before Item Physics. */
+    public static boolean facesPlayer(net.minecraft.client.renderer.entity.state.ItemEntityRenderState state) {
+        return on(FLAT_ITEMS) && state.item.getModelBoundingBox().getZsize() <= 0.0625f;
+    }
+
+    // ---- Potions --------------------------------------------------------------------------------------------------------------
+
+    public static boolean potionShines(net.minecraft.world.item.ItemStack stack) {
+        var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+        return potion != null && potion.hasEffects() && SHINY_POTIONS.enabled(cfg()) && SHINY_POTIONS.shines(cfg());
+    }
+
+    /** Fills the place of a potion in a menu or the hotbar before the potion is drawn. */
+    public static void behindItem(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.world.item.ItemStack stack, int x, int y) {
+        var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+        if (potion == null || !potion.hasEffects()) return;
+        int argb = SHINY_POTIONS.behind(cfg(), potion.getColor());
+        if (argb != 0) dev.mapleclient.core.visual.ShinyPotionsMod.fill(graphics::fill, x, y, argb);
+    }
 
     /** Places a dropped item on the ground, whatever its size and shape. */
     public static void layItem(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.entity.state.ItemEntityRenderState state) {

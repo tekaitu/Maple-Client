@@ -1200,6 +1200,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyMotionBlur(context);
         verifySkinLayers(context);
         verifyGlint(context);
+        verifyShinyPotions(context);
         verifyItemPhysics(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
@@ -2282,6 +2283,34 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
     }
 
+    /** Potions beside a bottle of water, as the game shows them and with the mod. */
+    private static void verifyShinyPotions(ClientGameTestContext context) {
+        var mod = dev.mapleclient.client.mod.PvpHooks.SHINY_POTIONS;
+        var potions = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
+        context.runOnClient(mc -> {
+            for (var kind : java.util.List.of(net.minecraft.world.item.alchemy.Potions.HEALING, net.minecraft.world.item.alchemy.Potions.SWIFTNESS, net.minecraft.world.item.alchemy.Potions.FIRE_RESISTANCE, net.minecraft.world.item.alchemy.Potions.WATER))
+                potions.add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.POTION, kind));
+        });
+        context.setScreen(() -> new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+                g.fill(0, 0, width, height, 0xFF8B8B8B);
+                g.pose().pushMatrix();
+                g.pose().scale(6, 6);
+                for (int i = 0; i < potions.size(); i++) g.renderItem(potions.get(i), 8 + 20 * i, 20);
+                g.pose().popMatrix();
+            }
+        });
+        for (boolean on : new boolean[] {false, true}) {
+            context.runOnClient(mc -> {
+                mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), on);
+                for (int i = 0; i < 4; i++) check("potion " + i + " shines only with the mod, and water never", potions.get(i).hasFoil() == (on && i < 3));
+            });
+            context.waitTicks(4);
+            context.takeScreenshot("potions-" + (on ? "maple" : "game"));
+        }
+        context.runOnClient(mc -> mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false));
+    }
+
     /** Shows players with the flat and with the raised outer layer beside each other, because a world can't be loaded here. */
     private static void verifySkinLayers(ClientGameTestContext context) {
         String renderer = "net.minecraft.client.renderer.entity.player.AvatarRenderer";
@@ -2353,12 +2382,30 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("a stack lies on the ground: " + java.util.Arrays.toString(stack), stack[0] >= 0 && stack[0] < 0.02f && stack[1] > flat[1] && stack[1] < 0.3f);
             check("a block stands on the ground: " + java.util.Arrays.toString(one), one[0] >= 0 && one[0] < 0.02f && Math.abs(one[1] - 0.26f) < 0.02f);
             check("a heap of blocks does too: " + java.util.Arrays.toString(heap), heap[0] >= 0 && heap[0] < 0.02f && heap[1] > one[1]);
+            var pictures = dev.mapleclient.client.mod.PvpHooks.FLAT_ITEMS;
+            var view = new org.joml.Quaternionf().rotationYXZ(2, -0.6f, 0);
+            check("the game turns a sword its own way", droppedItem(mc, sword, 1, view)[2] > 0.1f);
+            pictures.setEnabled(cfg, true);
+            mod.setEnabled(cfg, true);
+            float[] facing = droppedItem(mc, sword, 1, view), cube = droppedItem(mc, block, 1, view);
+            mod.setEnabled(cfg, false);
+            pictures.setEnabled(cfg, false);
+            check("a 2D item faces the player, also with Item Physics: " + java.util.Arrays.toString(facing), facing[2] < 0.04f && facing[0] > 0.05f && facing[1] - facing[0] > 0.3f);
+            check("a block is not a picture", cube[0] >= 0 && cube[0] < 0.02f && cube[2] > 0.2f);
         });
     }
 
-    /** The lowest and the highest point of a dropped item above the ground. */
-    @SuppressWarnings("unchecked")
     private static float[] droppedItem(net.minecraft.client.Minecraft mc, net.minecraft.world.item.ItemStack stack, int count) {
+        return droppedItem(mc, stack, count, new org.joml.Quaternionf());
+    }
+
+    /** The lowest and the highest point of a dropped item above the ground, and how deep it is for a player who looks this way. */
+    @SuppressWarnings("unchecked")
+    private static float[] droppedItem(net.minecraft.client.Minecraft mc, net.minecraft.world.item.ItemStack stack, int count, org.joml.Quaternionf view) {
+        var camera = new net.minecraft.client.renderer.state.CameraRenderState();
+        camera.orientation = view;
+        var toView = new org.joml.Quaternionf(view).invert();
+        float[] depth = {Float.MAX_VALUE, -Float.MAX_VALUE};
         var state = new net.minecraft.client.renderer.entity.state.ItemEntityRenderState();
         state.entityType = net.minecraft.world.entity.EntityType.ITEM;
         state.count = count;
@@ -2372,14 +2419,17 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 if (args == null || args.length != 9) return null;
                 var pose = ((com.mojang.blaze3d.vertex.PoseStack) args[0]).last().pose();
                 for (var quad : (java.util.List<net.minecraft.client.renderer.block.model.BakedQuad>) args[6]) for (int i = 0; i < 4; i++) {
-                    float y = pose.transformPosition(quad.position(i), new org.joml.Vector3f()).y;
+                    var point = pose.transformPosition(quad.position(i), new org.joml.Vector3f());
+                    float y = point.y, away = toView.transform(point).z;
+                    depth[0] = Math.min(depth[0], away);
+                    depth[1] = Math.max(depth[1], away);
                     range[0] = Math.min(range[0], y);
                     range[1] = Math.max(range[1], y);
                 }
                 return null;
             });
-        mc.getEntityRenderDispatcher().getRenderer(state).submit(state, new com.mojang.blaze3d.vertex.PoseStack(), collector, new net.minecraft.client.renderer.state.CameraRenderState());
-        return range;
+        mc.getEntityRenderDispatcher().getRenderer(state).submit(state, new com.mojang.blaze3d.vertex.PoseStack(), collector, camera);
+        return new float[] {range[0], range[1], depth[1] - depth[0]};
     }
 
     /** The player's name in chat, in the tab list and in Maple's menus, hidden and shown again. */

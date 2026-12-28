@@ -93,6 +93,9 @@ Known HUD limits:
 | Tab list: ping as a number, server text hidden | Yes | Mostly | Done (U; the ping G, the hidden text only attached) | Done (U; the ping R, the hidden text only attached) |
 | Enchantment glint: colour, or hidden | Yes | Mostly | Done (U, G for items; worn armour takes the same path but was not seen) | Done (U, R; hiding C) |
 | Colour saturation of the world | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
+| Shiny potions: shine, and their colour behind them in slots | Yes | Not confirmed | Done (U, G) | Done (U, R; taking the shine away C) |
+| 2D items: dropped items face the player | Yes | Not confirmed | Done (G; not seen in a world) | Done (R) |
+| Snaplook: see your character while a key is held | Yes | Not confirmed | Done (U; in a world C) | Done (U, R) |
 | Scrollable tooltips | Yes | Mostly | Done (U, G) | Done (U, R) |
 | Chunk borders | Yes | Mostly | The game's own F3 + G | Done (U, R) |
 | Menu blur | Yes | Mostly | The game's own "Menu Background Blur" option | Done (U, R) |
@@ -102,6 +105,10 @@ Known HUD limits:
 | Screenshot tools: copy, open the folder, delete | Yes | Partly | Done (U, G; opening the folder C) | Done (U, R; opening the folder C) |
 | Waypoints: add, change, hide and delete; own list for each world and server; last death | Yes | Partly | Done (U; page without a world and the projection G, in a world C) | Done (U, R; multiplayer C) |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
+| Sounds: louder or quieter by kind (Better Sounds) | Yes | Not confirmed | Missing | Missing |
+| Item tracker, PvP info, momentum, UHC overlay | Yes | Not confirmed | Missing | Missing |
+| Sorting resource packs (Pack Organizer) | Yes | Not confirmed | Missing | Missing |
+| Mumble Link, WorldEdit selection, Hypixel mods | Yes | Not confirmed | Missing: they need another program, a server mod or one server | Missing |
 
 Gameplay mod notes:
 
@@ -154,11 +161,11 @@ Escape leaves a page of the Mods screen to where it was opened from: the Dashboa
 
 The Appearance page shows every theme as a small picture, in the player's own accent and text colour, on both versions (U, R). "Default" is left out there because it looks exactly like "Light"; a player who has it sees "Light" chosen. Cosmetics, chat and notifications were pages of the old menu too, and are still reached from Home and the HUD editor.
 
-Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
+Profiles can be shared as a code through the clipboard. An account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
 ### Icons and logo
 
-- Maple draws its own 106 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
+- Maple draws its own 109 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
 - The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
 - The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
@@ -194,5 +201,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
+1. The mods of Lunar's list that are still missing above, starting with sounds, the item tracker and sorting resource packs.
+2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 
