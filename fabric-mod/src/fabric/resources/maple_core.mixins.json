@@ -7,6 +7,8 @@
     "ClientBrandRetrieverMixin",
     "ClientLevelMixin",
     "ParticleEngineMixin",
+    "ItemEntityRendererMixin",
+    "ItemEntityRenderStateMixin",
     "PlayerTabOverlayMixin",
     "EntityRendererMixin",
     "AvatarRendererMixin",

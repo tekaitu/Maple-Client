@@ -52,6 +52,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
     public static final dev.mapleclient.core.visual.TitlesMod TITLES = new dev.mapleclient.core.visual.TitlesMod();
     public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
+    public static final dev.mapleclient.core.visual.ItemPhysicsMod ITEM_PHYSICS = new dev.mapleclient.core.visual.ItemPhysicsMod();
     public static final dev.mapleclient.core.visual.MotionBlurMod MOTION_BLUR = new dev.mapleclient.core.visual.MotionBlurMod();
     public static final dev.mapleclient.core.visual.SaturationMod SATURATION = new dev.mapleclient.core.visual.SaturationMod();
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
@@ -83,7 +84,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, ITEM_PHYSICS, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -317,6 +318,33 @@ public final class PvpHooks {
         if (on(WAYPOINTS) || on(TNT) || on(DAMAGE)) ClientModContext.INSTANCE.look(projection, camera);
         return projection;
     }
+
+    // ---- Dropped items --------------------------------------------------------------------------------------------------------
+
+    public static boolean itemsLie() { return on(ITEM_PHYSICS); }
+
+    /** Places a dropped item on the ground, whatever its size and shape. */
+    public static void layItem(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.entity.state.ItemEntityRenderState state) {
+        if (!(state instanceof dev.mapleclient.client.render.RestingItem item)) return;
+        var box = state.item.getModelBoundingBox();
+        float depth = (float) box.getZsize(), halfHeight = (float) box.getYsize() / 2;
+        // The game's own rule for what it stacks in layers and what in a heap.
+        boolean flat = depth <= 0.0625f;
+        float halfDepth = flat ? depth * (1 + 1.5f * (state.count - 1)) / 2 : depth / 2;
+        float angle = ITEM_PHYSICS.angle(cfg(), item.maple$entity(), item.maple$resting(), flat, System.nanoTime());
+        float heap = 0;
+        if (!flat && state.count > 1) {
+            HEAP.setSeed(state.seed);
+            heap = dev.mapleclient.core.visual.ItemPhysicsMod.lowest(HEAP::nextFloat, state.count);
+        }
+        pose.translate(0, dev.mapleclient.core.visual.ItemPhysicsMod.lift(angle, halfHeight, halfDepth) + heap + dev.mapleclient.core.visual.ItemPhysicsMod.layer(item.maple$entity()), 0);
+        pose.mulPose(com.mojang.math.Axis.YP.rotation(state.bobOffset));
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(angle));
+        var middle = box.getCenter();
+        pose.translate(-middle.x, -middle.y, -middle.z);
+    }
+
+    private static final net.minecraft.util.RandomSource HEAP = net.minecraft.util.RandomSource.create();
 
     // ---- Particles ------------------------------------------------------------------------------------------------------------
 

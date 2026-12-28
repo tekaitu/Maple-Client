@@ -32,6 +32,7 @@ import dev.mapleclient.core.visual.TabListMod;
 import dev.mapleclient.core.visual.TitlesMod;
 import dev.mapleclient.core.visual.TntCountdownMod;
 import dev.mapleclient.core.visual.TooltipScrollMod;
+import dev.mapleclient.core.visual.ItemPhysicsMod;
 import dev.mapleclient.core.visual.MenuBlurMod;
 import dev.mapleclient.core.visual.MotionBlurMod;
 import dev.mapleclient.core.visual.DamageIndicatorMod;
@@ -51,9 +52,12 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
@@ -71,6 +75,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 
 import java.time.LocalTime;
+import java.util.Random;
 
 /** Where the shared gameplay modules meet Minecraft 1.8.9. The mixins only ask this class. Nothing here is written to the game's options. */
 public final class LegacyMods {
@@ -88,6 +93,7 @@ public final class LegacyMods {
     private static final TitlesMod TITLES = new TitlesMod();
     private static final TabListMod TAB_LIST = new TabListMod();
     private static final GlintMod GLINT = new GlintMod();
+    private static final ItemPhysicsMod ITEM_PHYSICS = new ItemPhysicsMod();
     private static final MotionBlurMod MOTION_BLUR = new MotionBlurMod();
     private static final SaturationMod SATURATION = new SaturationMod();
     private static final MenuBlurMod MENU_BLUR = new MenuBlurMod();
@@ -113,13 +119,34 @@ public final class LegacyMods {
     private LegacyMods() { }
 
     public static void register() {
-        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
+        for (MapleMod mod : new MapleMod[] {ZOOM, TOGGLE, CROSSHAIR, LOW_FIRE, HIT_COLOR, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FIELD_OF_VIEW, FOG, HURT_CAMERA, TITLES, TAB_LIST, GLINT, SATURATION, MOTION_BLUR, ITEM_PHYSICS, MENU_BLUR, TOOLTIPS, CHUNK_BORDERS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}) ModRegistry.register(mod);
         // Where the mouse can't be read directly the option would do nothing, so it is not listed.
         if (LegacyRawMouse.supported()) ModRegistry.register(RAW_INPUT);
     }
 
     private static MapleConfig config() { return LegacyModContext.INSTANCE.config(); }
     private static boolean on(MapleMod mod) { return mod.enabled(config()); }
+
+    // ---- dropped items ---------------------------------------------------------------------------------------------------------
+
+    /** The game places the blocks of every drawn stack by the same numbers. */
+    private static final long HEAP_SEED = 187;
+
+    public static boolean itemsLie() { return on(ITEM_PHYSICS); }
+
+    /** Places a dropped item on the ground. The game draws it in half its size, around this point. */
+    public static void layItem(ItemEntity item, double x, double y, double z, BakedModel model, int count) {
+        boolean flat = !model.hasDepth();
+        float scale = model.getTransformation().getTransformation(ModelTransformation.Mode.GROUND).scale.y;
+        float layers = 0.046875f * (count - 1), halfHeight = (flat ? 0.25f : 0.125f) * scale, halfDepth = flat ? (0.03125f * scale + layers) / 2 : halfHeight;
+        float angle = ITEM_PHYSICS.angle(config(), item.getEntityId(), item.onGround || item.isTouchingWater(), flat, System.nanoTime());
+        float heap = flat || count == 1 ? 0 : ItemPhysicsMod.lowest(new Random(HEAP_SEED)::nextFloat, count);
+        GlStateManager.translate((float) x, (float) y + ItemPhysicsMod.lift(angle, halfHeight, halfDepth) + heap + ItemPhysicsMod.layer(item.getEntityId()), (float) z);
+        GlStateManager.rotate((float) Math.toDegrees(item.hoverHeight), 0, 1, 0);
+        GlStateManager.rotate(angle, 1, 0, 0);
+        if (flat) GlStateManager.translate(0, 0, -layers / 2);
+        GlStateManager.color(1, 1, 1, 1);
+    }
 
     // ---- particles -------------------------------------------------------------------------------------------------------------
 
