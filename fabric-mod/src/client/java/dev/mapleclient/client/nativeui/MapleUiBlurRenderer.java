@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.mapleclient.core.render.RoundedRows;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelTargetBundle;
@@ -59,7 +60,7 @@ final class MapleUiBlurRenderer implements AutoCloseable {
 
     void beginFrame() { for (Backdrop backdrop : backdrops.values()) backdrop.captured = false; }
 
-    void draw(GuiGraphics graphics, float x, float y, float width, float height, float logicalRadius) {
+    void draw(GuiGraphics graphics, float x, float y, float width, float height, float logicalRadius, float corner) {
         if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(width) || !Float.isFinite(height)
             || !Float.isFinite(logicalRadius) || width <= 0 || height <= 0 || logicalRadius <= 0) return;
 
@@ -68,19 +69,26 @@ final class MapleUiBlurRenderer implements AutoCloseable {
         if ((long) main.width * main.height > MAX_PIXELS) return;
         float scaleX = (float) main.width / Math.max(1, minecraft.getWindow().getGuiScaledWidth());
         float scaleY = (float) main.height / Math.max(1, minecraft.getWindow().getGuiScaledHeight());
-        int left = Math.round(x), top = Math.round(y), right = Math.round(x + width), bottom = Math.round(y + height);
+        // In screen pixels, so that rounded corners are smooth at every GUI scale.
+        int left = Math.round(x * scaleX), top = Math.round(y * scaleY);
+        int right = Math.round((x + width) * scaleX), bottom = Math.round((y + height) * scaleY);
         if (right <= left || bottom <= top) return;
         var matrix = graphics.pose();
-        Vector2f from = matrix.transformPosition(left, top, new Vector2f());
-        Vector2f to = matrix.transformPosition(right, bottom, new Vector2f());
 
         try {
             Backdrop backdrop = capture(minecraft, main, Math.max(1, Math.min(32, Math.round(logicalRadius * Math.max(scaleX, scaleY)))));
             if (backdrop == null) return;
-            // Textures start at the bottom row, the screen at the top one.
-            graphics.blit(RenderPipelines.GUI_TEXTURED, backdrop.id, left, top, from.x * scaleX, main.height - from.y * scaleY,
-                right - left, bottom - top, Math.round((to.x - from.x) * scaleX), -Math.round((to.y - from.y) * scaleY),
-                main.width, main.height, -1);
+            matrix.pushMatrix();
+            matrix.scale(1 / scaleX, 1 / scaleY);
+            RoundedRows.of(right - left, bottom - top, corner * scaleX, (inset, start, end) -> {
+                Vector2f from = matrix.transformPosition(left + inset, top + start, new Vector2f());
+                Vector2f to = matrix.transformPosition(right - inset, top + end, new Vector2f());
+                // Textures start at the bottom row, the screen at the top one.
+                graphics.blit(RenderPipelines.GUI_TEXTURED, backdrop.id, left + inset, top + start, from.x * scaleX, main.height - from.y * scaleY,
+                    right - left - 2 * inset, end - start, Math.round((to.x - from.x) * scaleX), -Math.round((to.y - from.y) * scaleY),
+                    main.width, main.height, -1);
+            });
+            matrix.popMatrix();
             // What follows is drawn on top of the blur.
             graphics.nextStratum();
         } catch (RuntimeException | LinkageError error) {

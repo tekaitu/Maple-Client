@@ -25,8 +25,8 @@ public interface UiFrameHost {
     /** Two-colour linear gradient, left to right when {@code horizontal}, otherwise top to bottom. */
     void gradient(float x, float y, float width, float height, int startArgb, int endArgb, boolean horizontal);
 
-    /** Blurs what is already on screen under the rectangle. Hosts without the capability do nothing. */
-    void backdropBlur(float x, float y, float width, float height, float radius);
+    /** Blurs what is already on screen under the rectangle, whose corners are rounded by {@code corner}. Hosts without the capability do nothing. */
+    void backdropBlur(float x, float y, float width, float height, float radius, float corner);
 
     /** Draws a texture the host registered under {@code handle}. Unknown handles are ignored. */
     void texture(int handle, float x, float y, float width, float height, int tintArgb);

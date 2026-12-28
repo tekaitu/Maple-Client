@@ -1055,6 +1055,21 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         clickGui(context, onEditor(context, e -> e.componentCentre(link)), 0);
         context.waitTicks(12);
         context.takeScreenshot("hud-editor-linked-1280x720-gui2");
+        int small = fps.height();
+        int[] corner = onEditor(context, e -> new int[] {fps.x(ctx.config(), ctx.screenWidth()) + fps.width() - 1, fps.y(ctx.config(), ctx.screenHeight()) + fps.height() - 1});
+        moveGui(context, corner);
+        context.getInput().holdMouse(0);
+        context.waitTick();
+        moveGui(context, new int[] {corner[0] + 60, corner[1] + 20});
+        context.waitTicks(3);
+        context.takeScreenshot("hud-editor-linked-resized-1280x720-gui2");
+        context.runOnClient(mc -> check("a linked widget makes room for the one that is made larger", fps.height() > small
+            && ping.y(ctx.config(), ctx.screenHeight()) == fps.y(ctx.config(), ctx.screenHeight()) + fps.height() + 2));
+        moveGui(context, corner);
+        context.waitTicks(2);
+        context.getInput().releaseMouse(0);
+        context.waitTicks(2);
+        context.runOnClient(mc -> check("and comes back when it is made smaller again", fps.height() == small && ping.y(ctx.config(), ctx.screenHeight()) == 132 + small));
         int[] from = onEditor(context, e -> e.widgetCentre("fps"));
         moveGui(context, from);
         context.getInput().holdMouse(0);

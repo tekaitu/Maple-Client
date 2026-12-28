@@ -5,6 +5,7 @@ import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
+import dev.mapleclient.core.hud.HudPlaces;
 import dev.mapleclient.core.perf.PerfMeter;
 import dev.mapleclient.core.render.Canvas;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,7 @@ import java.util.List;
 
 /** Draws every widget that is on the HUD each frame. Allocation-free: registry snapshot, cached config, shared canvas. */
 public final class MapleHudSettings {
+    private static final HudPlaces PLACES = new HudPlaces();
     private MapleHudSettings() {}
 
     public static void render(GuiGraphics g) {
@@ -31,9 +33,10 @@ public final class MapleHudSettings {
         dev.mapleclient.client.mod.PvpHooks.TNT.draw(canvas, ctx);
         dev.mapleclient.client.mod.PvpHooks.DAMAGE.draw(canvas, ctx, System.currentTimeMillis());
         List<HudElement> all = HudElementRegistry.all();
+        PLACES.update(all, cfg, w, h);
         for (int i = 0; i < all.size(); i++) {
             HudElement e = all.get(i);
-            if (e.visible(cfg)) e.render(canvas, e.x(cfg, w), e.y(cfg, h), 0, ctx);
+            if (e.visible(cfg)) e.render(canvas, PLACES.x(i), PLACES.y(i), 0, ctx);
         }
         PerfMeter.HUD.end();
     }

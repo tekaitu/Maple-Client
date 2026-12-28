@@ -7,6 +7,7 @@ import dev.mapleclient.core.hud.CoreWidgets;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
+import dev.mapleclient.core.hud.HudPlaces;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.legacy.mod.LegacyMods;
@@ -31,6 +32,7 @@ import java.util.Map;
 
 /** Runs the shared Maple widgets in Minecraft 1.8.9: registration, keys, the per-tick update and drawing. Called by the mixins. */
 public final class LegacyHud {
+    private static final HudPlaces PLACES = new HudPlaces();
     private static final Map<MapleMod, KeyBinding> TOGGLES = new LinkedHashMap<MapleMod, KeyBinding>();
     private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH = new KeyBinding("key.maple.stopwatch", Keyboard.KEY_J, "key.category.maple_core.general");
@@ -147,8 +149,9 @@ public final class LegacyHud {
                 height = window.getHeight();
                 canvas = LegacyCanvas.shared();
                 canvas.begin(0, 0, null);
+                PLACES.update(all, config, width, height);
             }
-            element.render(canvas, element.x(config, width), element.y(config, height), 0f, LegacyModContext.INSTANCE);
+            element.render(canvas, PLACES.x(i), PLACES.y(i), 0f, LegacyModContext.INSTANCE);
         }
         if (canvas != null) canvas.end();
     }
