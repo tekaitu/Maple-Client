@@ -1182,6 +1182,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyTitleAndPing(context);
         verifySaturation(context);
         verifyMotionBlur(context);
+        verifyItemPhysics(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
             verifyTallTooltip(context);
@@ -2156,6 +2157,51 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("motion blur shows " + Integer.toHexString(pixel) + " instead of red " + expected[0] + " and blue " + expected[1],
                 Math.abs((pixel >> 16 & 255) - expected[0]) <= 2 && Math.abs((pixel & 255) - expected[1]) <= 2);
         }
+    }
+
+    /** Lets the game draw dropped items and measures where their corners end up, because a world can't be loaded here. */
+    private static void verifyItemPhysics(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+            var mod = dev.mapleclient.client.mod.PvpHooks.ITEM_PHYSICS;
+            var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+            var block = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GRASS_BLOCK);
+            float[] before = droppedItem(mc, sword, 1);
+            check("the game lets a sword float upright: " + java.util.Arrays.toString(before), before[0] > 0.05f && before[1] - before[0] > 0.3f);
+            mod.setEnabled(cfg, true);
+            float[] flat = droppedItem(mc, sword, 1), stack = droppedItem(mc, sword, 5), one = droppedItem(mc, block, 1), heap = droppedItem(mc, block, 5);
+            mod.setEnabled(cfg, false);
+            check("a sword lies on the ground: " + java.util.Arrays.toString(flat), flat[0] >= 0 && flat[0] < 0.02f && flat[1] < 0.06f);
+            check("a stack lies on the ground: " + java.util.Arrays.toString(stack), stack[0] >= 0 && stack[0] < 0.02f && stack[1] > flat[1] && stack[1] < 0.3f);
+            check("a block stands on the ground: " + java.util.Arrays.toString(one), one[0] >= 0 && one[0] < 0.02f && Math.abs(one[1] - 0.26f) < 0.02f);
+            check("a heap of blocks does too: " + java.util.Arrays.toString(heap), heap[0] >= 0 && heap[0] < 0.02f && heap[1] > one[1]);
+        });
+    }
+
+    /** The lowest and the highest point of a dropped item above the ground. */
+    @SuppressWarnings("unchecked")
+    private static float[] droppedItem(net.minecraft.client.Minecraft mc, net.minecraft.world.item.ItemStack stack, int count) {
+        var state = new net.minecraft.client.renderer.entity.state.ItemEntityRenderState();
+        state.entityType = net.minecraft.world.entity.EntityType.ITEM;
+        state.count = count;
+        state.seed = net.minecraft.client.renderer.entity.state.ItemClusterRenderState.getSeedForItemStack(stack);
+        state.bobOffset = 1;
+        ((dev.mapleclient.client.render.RestingItem) state).maple$rest(1, true);
+        mc.getItemModelResolver().updateForTopItem(state.item, stack, net.minecraft.world.item.ItemDisplayContext.GROUND, null, null, 0);
+        float[] range = {Float.MAX_VALUE, -Float.MAX_VALUE};
+        var collector = (net.minecraft.client.renderer.SubmitNodeCollector) java.lang.reflect.Proxy.newProxyInstance(MapleScreenshotTest.class.getClassLoader(),
+            new Class<?>[] {net.minecraft.client.renderer.SubmitNodeCollector.class}, (proxy, method, args) -> {
+                if (args == null || args.length != 9) return null;
+                var pose = ((com.mojang.blaze3d.vertex.PoseStack) args[0]).last().pose();
+                for (var quad : (java.util.List<net.minecraft.client.renderer.block.model.BakedQuad>) args[6]) for (int i = 0; i < 4; i++) {
+                    float y = pose.transformPosition(quad.position(i), new org.joml.Vector3f()).y;
+                    range[0] = Math.min(range[0], y);
+                    range[1] = Math.max(range[1], y);
+                }
+                return null;
+            });
+        mc.getEntityRenderDispatcher().getRenderer(state).submit(state, new com.mojang.blaze3d.vertex.PoseStack(), collector, new net.minecraft.client.renderer.state.CameraRenderState());
+        return range;
     }
 
     /** The player's name in chat, in the tab list and in Maple's menus, hidden and shown again. */
