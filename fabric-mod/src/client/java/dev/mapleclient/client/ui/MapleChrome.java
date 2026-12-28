@@ -59,7 +59,7 @@ public final class MapleChrome {
     public static final String DISCORD_URL = "https://discord.gg/tWmvXNP7Af";
     public static final String WEBSITE_URL = "https://mapleclient.net";
 
-    private static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
+    static final Section[] PRIMARY_TABS = { Section.HOME, Section.MULTIPLAYER, Section.WARDROBE, Section.SOCIAL, Section.MODS };
 
     private final Screen host;
     private final Section active;
@@ -228,8 +228,12 @@ public final class MapleChrome {
             localSwitch.accept(s);
             return;
         }
+        open(s, rootParent);
+    }
+
+    /** @param back where the page's close button leads */
+    static void open(Section s, Screen back) {
         Minecraft mc = Minecraft.getInstance();
-        Screen back = rootParent;
         switch (s) {
             case MODS -> mc.setScreen(MapleMenus.mods(back));
             case APPEARANCE -> mc.setScreen(MapleMenus.appearance(back));
@@ -369,7 +373,7 @@ public final class MapleChrome {
         return false;
     }
 
-    private static final class TabTile extends Button {
+    static final class TabTile extends Button {
         private final Section section;
         private final boolean selected;
         private final boolean showLabel;
@@ -411,7 +415,7 @@ public final class MapleChrome {
         }
     }
 
-    private static final class ActionTile extends Button {
+    static final class ActionTile extends Button {
         private final int glyph;
         private final String tip;
         private final boolean alert;

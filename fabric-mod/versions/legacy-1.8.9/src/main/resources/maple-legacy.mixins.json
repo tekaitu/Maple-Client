@@ -11,6 +11,7 @@
     "SkullBlockEntityRendererMixin",
     "StuckArrowsFeatureRendererMixin",
     "ArmorFeatureRendererMixin",
+    "ButtonWidgetMixin",
     "CameraMatricesAccessor",
     "CameraMixin",
     "ChatHudMixin",

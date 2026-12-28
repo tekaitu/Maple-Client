@@ -2,9 +2,14 @@ package dev.mapleclient.client.mixin;
 
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.client.runtime.MapleHooks;
+import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.ui.PauseBar;
+import dev.mapleclient.client.ui.PauseButtons;
 import dev.mapleclient.core.player.LeaveGuardMod;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.StringWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -32,6 +37,13 @@ public abstract class PauseScreenMixin extends Screen {
     private void maple$onPauseInit(CallbackInfo ci) {
         MapleHooks.onScreenInit(this, this::addRenderableWidget);
         PvpHooks.LEAVE.reset();
+        if (!PauseButtons.restyled(this)) return;
+        for (GuiEventListener child : children())
+            if (child instanceof StringWidget name) {
+                name.setMessage(MapleUi.heading(name.getMessage().getString()));
+                name.setX((width - name.getWidth()) / 2);
+                name.setY(PauseBar.nameTop(this));
+            }
     }
 
     /** Leave Guard: what the game does when its leave button is clicked. */

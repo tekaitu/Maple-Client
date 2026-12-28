@@ -1,6 +1,5 @@
 package dev.mapleclient.legacy.ui;
 
-import dev.mapleclient.core.anim.Anim;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.layout.MenuLayout.Rect;
 import dev.mapleclient.core.layout.TitleLayout;
@@ -13,8 +12,8 @@ import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.ui.Buttons;
 import dev.mapleclient.core.ui.TitleArt;
+import dev.mapleclient.core.ui.WelcomePage;
 import dev.mapleclient.legacy.hud.LegacyModContext;
-import dev.mapleclient.legacy.mixin.TitleScreenAccessor;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
@@ -23,69 +22,53 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.options.SkinOptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
-import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.apache.logging.log4j.LogManager;
-import org.lwjgl.input.Keyboard;
-import org.lwjgl.input.Mouse;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Maple's title screen on 1.8.9, over Minecraft's own moving background. {@link TitleLayout} and {@link TitleArt} say where everything
  * goes and how it looks, as on newer versions; this class has the pages that 1.8.9 has. It works without Maple's menu engine.
  */
-public final class MapleLegacyTitleScreen extends TitleScreen {
+public final class MapleLegacyTitleScreen extends LegacyTitlePage {
     private enum Kind { LARGE, TILE, QUIT, PROFILE }
 
-    private static final class Entry {
+    private static final class Entry extends Spot {
         final Kind kind;
-        final Rect place;
         final String label;
         final int icon;
-        final Runnable action;
         boolean primary, centered;
-        float hover, press;
 
         Entry(Kind kind, Rect place, String label, int icon, Runnable action) {
+            super(place, action);
             this.kind = kind;
-            this.place = place;
             this.label = label;
             this.icon = icon;
-            this.action = action;
         }
     }
 
     /** One for the whole session, so the skin is looked up once. */
     private static LegacyPlayerPreview player;
 
-    private final List<Entry> entries = new ArrayList<Entry>();
-    private final Anim.Clock clock = new Anim.Clock();
     private TitleLayout layout;
     private String versions = "";
-    /** The button that Enter presses, or -1 until the player uses the keyboard. */
-    private int focused = -1;
 
-    /** What to show instead of a screen that the game is about to open: Minecraft's title screen becomes Maple's, or the reverse when the player switched Maple's off. */
+    /** What to show instead of a screen that the game is about to open. The first time that is the welcome page. After that, Minecraft's title screen becomes Maple's, or the reverse when the player switched Maple's off. */
     public static Screen replace(Screen next) {
         boolean maple = next instanceof MapleLegacyTitleScreen;
-        if (!maple && (next == null || next.getClass() != TitleScreen.class)) return next;
-        boolean wanted = Appearance.titleScreen(LegacyModContext.INSTANCE.config()) && !MinecraftClient.getInstance().isDemo();
+        if (!maple && (next == null || next.getClass() != TitleScreen.class) || MinecraftClient.getInstance().isDemo()) return next;
+        MapleConfig config = LegacyModContext.INSTANCE.config();
+        if (WelcomePage.wanted(config)) return new MapleLegacyWelcomeScreen();
+        boolean wanted = Appearance.titleScreen(config);
         return wanted == maple ? next : wanted ? new MapleLegacyTitleScreen() : new TitleScreen();
     }
 
-    @Override public void init() {
-        super.init(); // Minecraft prepares its background here.
-        buttons.clear();
-        entries.clear();
-        focused = -1;
+    @Override void lay() {
         if (player == null) player = new LegacyPlayerPreview();
         final LegacyCanvas canvas = LegacyCanvas.shared();
         String name = LegacyMods.hideName(client.getSession().getUsername());
@@ -104,7 +87,7 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
         large(layout.buttons[3], "Screenshots", Icons.SCREENSHOTS, column, this::screenshots);
         large(layout.buttons[4], "HUD Editor", Icons.HUD, column, () -> client.setScreen(new MapleLegacyHudEditorScreen(this)));
 
-        entries.add(new Entry(Kind.PROFILE, layout.profile, name, -1, this::home));
+        spots.add(new Entry(Kind.PROFILE, layout.profile, name, -1, this::home));
         Rect[] tiles = layout.icons;
         tile(layout.bell, "Waypoints", Icons.PIN, () -> mods("waypoint_list"));
         if (column) tile(tiles[0], "Mods", Icons.GRID, () -> mods(""));
@@ -113,17 +96,17 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
         tile(tiles[next + 1], "Appearance", Icons.DROPLET, () -> mods("appearance"));
         tile(tiles[next + 2], "Maple Home", Icons.HOME, this::home);
         if (column) tile(tiles[4], "Settings", Icons.SETTINGS, this::settings);
-        entries.add(new Entry(Kind.QUIT, layout.quit, "Quit", Icons.CLOSE, client::scheduleStop));
+        spots.add(new Entry(Kind.QUIT, layout.quit, "Quit", Icons.CLOSE, client::scheduleStop));
     }
 
     private Entry large(Rect place, String label, int icon, boolean centered, Runnable action) {
         Entry entry = new Entry(Kind.LARGE, place, label, icon, action);
         entry.centered = centered;
-        entries.add(entry);
+        spots.add(entry);
         return entry;
     }
 
-    private void tile(Rect place, String label, int icon, Runnable action) { entries.add(new Entry(Kind.TILE, place, label, icon, action)); }
+    private void tile(Rect place, String label, int icon, Runnable action) { spots.add(new Entry(Kind.TILE, place, label, icon, action)); }
 
     private void settings() { client.setScreen(new SettingsScreen(this, client.options)); }
     private void mods(String page) { client.setScreen(new MapleLegacyModsScreen(this, page)); }
@@ -147,11 +130,8 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
     }
 
     @Override public void render(int mouseX, int mouseY, float partialTicks) {
-        ((TitleScreenAccessor) (TitleScreen) this).maple$panorama(mouseX, mouseY, partialTicks);
-        MapleConfig config = LegacyModContext.INSTANCE.config();
-        MapleTheme theme = Appearance.theme(config);
-        float time = clock.tick();
-        Entry pointed = at(mouseX, mouseY);
+        background(mouseX, mouseY, partialTicks);
+        MapleTheme theme = Appearance.theme(LegacyModContext.INSTANCE.config());
 
         LegacyCanvas canvas = LegacyCanvas.shared();
         canvas.begin(0, 0, null);
@@ -162,15 +142,8 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
         Rect mark = layout.logoMark;
         canvas.texture(LegacyCanvas.MARK_HANDLE, mark.x() + (mark.w() - leaf) / 2, mark.y() + (mark.h() - leaf) / 2, leaf, leaf, 0xFFFFFFFF);
         TitleArt.headings(canvas, canvas, layout);
-        for (int i = 0; i < entries.size(); i++) {
-            Entry entry = entries.get(i);
-            boolean hot = entry == pointed || i == focused;
-            boolean pressed = entry == pointed && Mouse.isButtonDown(0);
-            boolean still = !Appearance.animations(config);
-            entry.hover = still ? hot ? 1f : 0f : Anim.approach(entry.hover, hot ? 1f : 0f, time, 14f);
-            entry.press = still ? pressed ? 1f : 0f : Anim.approach(entry.press, pressed ? 1f : 0f, time, 22f);
-            draw(canvas, entry, new Buttons.State(true, i == focused, false, entry.hover, entry.press, 0f), theme);
-        }
+        Buttons.State[] states = states(mouseX, mouseY);
+        for (int i = 0; i < states.length; i++) draw(canvas, (Entry) spots.get(i), states[i], theme);
         TitleArt.version(canvas, canvas, layout, versions);
         canvas.end();
 
@@ -178,7 +151,7 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
         player.face(face.x(), face.y(), face.w());
         if (layout.preview != null) player.draw(layout.preview, mouseX, mouseY);
 
-        Entry named = pointed != null ? pointed : focused >= 0 ? entries.get(focused) : null;
+        Entry named = (Entry) current(mouseX, mouseY);
         if (named != null && (named.kind == Kind.TILE || named.kind == Kind.PROFILE)) {
             canvas.begin(0, 0, null);
             tooltip(canvas, named, theme);
@@ -224,28 +197,5 @@ public final class MapleLegacyTitleScreen extends TitleScreen {
         Shapes.fillRound(canvas, x, y, w, h, 5, theme.popup);
         Shapes.strokeRound(canvas, x, y, w, h, 5, 0.5f, theme.elevatedBorder);
         canvas.text(text, TextStyle.SMALL, x + 6, y + (h - TextFit.LINE) / 2, theme.text, false);
-    }
-
-    private Entry at(int x, int y) {
-        for (Entry entry : entries) if (entry.place.contains(x, y)) return entry;
-        return null;
-    }
-
-    private void press(Entry entry) {
-        client.getSoundManager().play(PositionedSoundInstance.master(new Identifier("gui.button.press"), 1f));
-        entry.action.run();
-    }
-
-    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
-        Entry entry = button == 0 ? at(mouseX, mouseY) : null;
-        focused = -1;
-        if (entry != null) press(entry);
-    }
-
-    @Override protected void keyPressed(char typed, int keyCode) {
-        int step = keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_TAB && hasShiftDown() ? -1
-            : keyCode == Keyboard.KEY_DOWN || keyCode == Keyboard.KEY_TAB ? 1 : 0;
-        if (step != 0) focused = focused < 0 ? step > 0 ? 0 : entries.size() - 1 : (focused + step + entries.size()) % entries.size();
-        else if (focused >= 0 && (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER || keyCode == Keyboard.KEY_SPACE)) press(entries.get(focused));
     }
 }

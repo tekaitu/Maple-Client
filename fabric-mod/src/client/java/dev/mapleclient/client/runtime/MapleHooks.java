@@ -8,9 +8,10 @@ import dev.mapleclient.client.MapleWelcomeScreen;
 import dev.mapleclient.client.asset.AssetManager;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.asset.MapleInitializationScreen;
+import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleButton;
 import dev.mapleclient.client.ui.MapleTooltip;
-import dev.mapleclient.client.ui.TopNavBar;
+import dev.mapleclient.client.ui.PauseBar;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.runtime.HookId;
 import dev.mapleclient.core.runtime.HookRegistry;
@@ -18,6 +19,7 @@ import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.Brand;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.WelcomePage;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -105,7 +107,7 @@ public final class MapleHooks {
             if (assets != null && !assets.snapshot().finished()) {
                 return new MapleInitializationScreen(incoming, assets);
             }
-            if (!config.getBoolean("onboarding.complete", false)) {
+            if (WelcomePage.wanted(config)) {
                 return new MapleWelcomeScreen(incoming);
             }
             return Appearance.titleScreen(config) ? new MapleTitleScreen() : incoming;
@@ -117,7 +119,7 @@ public final class MapleHooks {
         }
     }
 
-    /** Attaches Maple's menu button and top navigation bar onto Minecraft's {@link PauseScreen}, and a button onto its title screen. */
+    /** Attaches Maple's bar onto Minecraft's {@link PauseScreen}, and a button onto its title screen. */
     public static void onScreenInit(Screen screen, Consumer<AbstractWidget> addWidget) {
         if (screen == null || addWidget == null || !MapleClientBootstrap.isStarted()) return;
         if (!HookRegistry.isAvailable(HookId.SCREEN_INIT)) return;
@@ -137,13 +139,8 @@ public final class MapleHooks {
             }
             HookRegistry.recordRan(HookId.SCREEN_INIT);
             Minecraft mc = Minecraft.getInstance();
-            int buttonWidth = Math.min(150, Math.max(112, screen.width / 5));
-            int x = Math.max(8, screen.width - buttonWidth - 8);
-            int y = Math.max(8, screen.height - 30);
-            Component label = Component.literal("Maple  ·  Right Shift");
-            addWidget.accept(MapleButton.of(x, y, buttonWidth, 22, label,
-                button -> mc.setScreen(MapleMenus.mods(screen))));
-            TopNavBar.attach(screen, TopNavBar.Tab.MENU, null, addWidget);
+            Look.refresh(MapleConfig.get(mc.gameDirectory.toPath()));
+            PauseBar.attach(screen, addWidget);
         } catch (Throwable t) {
             if (HookRegistry.recordFailure(HookId.SCREEN_INIT, t)) {
                 LOG.warn("Maple PauseScreen init hook tripped and was disabled for safety", t);

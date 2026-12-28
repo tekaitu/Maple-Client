@@ -49,6 +49,7 @@
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
     "PauseScreenMixin",
+    "PlainButtonMixin",
     "TitleScreenMixin",
     "OptionsMixin",
     "ServerSelectionListMixin",

@@ -27,6 +27,14 @@ class AppearanceTest {
         assertFalse(Appearance.titleScreen(c));
     }
 
+    @Test void maplesPauseMenuIsOnUntilThePlayerSwitchesItOff() {
+        MapleConfig c = config();
+        assertTrue(Appearance.pauseMenu(c));
+        set(c, "pausemenu", "false");
+        assertFalse(Appearance.pauseMenu(c));
+        assertTrue(Appearance.titleScreen(c), "the title screen has its own switch");
+    }
+
     @Test void defaultsMatchTheMapleWebsiteLightPalette() {
         MapleTheme t = Appearance.theme(config());
         assertEquals(MapleWebsiteTokens.LIGHT_BACKGROUND_PRIMARY, t.panel, "the Website light canvas is the product default");

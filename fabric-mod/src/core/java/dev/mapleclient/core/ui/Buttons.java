@@ -139,7 +139,7 @@ public final class Buttons {
     /** Icon and label in the middle of a button, or only the icon when {@code icon} is not negative and there is no room for more. */
     public static void label(Canvas c, TextMetrics m, int x, int y, int w, int h, String label, int icon, boolean bold, Ink ink) {
         TextStyle style = bold ? TextStyle.HEADING : TextStyle.BODY;
-        int size = Math.max(9, Math.round(h * 0.52f)), pad = Math.max(8, Math.round(h * 0.48f));
+        int size = Math.max(9, Math.round(h * 0.52f)), pad = icon >= 0 ? Math.max(8, Math.round(h * 0.48f)) : 4;
         int lead = icon >= 0 ? size + 6 : 0;
         String fitted = TextFit.fit(m, label, w - pad * 2 - lead, style);
         int left = x + Math.max(pad, (w - lead - m.width(fitted, style)) / 2);

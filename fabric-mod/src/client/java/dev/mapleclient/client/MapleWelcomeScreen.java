@@ -1,97 +1,71 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.core.theme.Brand;
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
+import dev.mapleclient.client.render.SharpImages;
+import dev.mapleclient.client.ui.MapleScreen;
+import dev.mapleclient.client.ui.Motion;
+import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.layout.MenuLayout.Rect;
 import dev.mapleclient.core.theme.MapleTheme;
-import dev.mapleclient.client.ui.*;
+import dev.mapleclient.core.ui.Buttons;
+import dev.mapleclient.core.ui.WelcomePage;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
-
-/** First-run choices are persisted per game directory; skipping completes onboarding with defaults. */
+/** Shown once per game folder, until the player leaves it. {@link WelcomePage} says what is on it. */
 public final class MapleWelcomeScreen extends MapleScreen {
-    private int px, py, pw, ph, brandSize, btnY, innerPad;
-    private boolean tiny, showBrandText;
-    private List<String> primaryLines = List.of();
-    private List<String> subLines = List.of();
+    private final Part[] parts = new Part[WelcomePage.PARTS];
+    private final Anim.Clock clock = new Anim.Clock();
+    private WelcomePage page;
 
     public MapleWelcomeScreen(Screen parent) { super(Component.literal("Welcome to Maple"), parent); }
 
     @Override protected void init() {
-        tiny = width < 320 || height < 200;
-        int margin = tiny ? 6 : 12;
-        pw = Math.min(340, Math.max(180, width - margin * 2));
-        innerPad = tiny ? 14 : 20;
-        int textW = Math.max(80, pw - innerPad * 2);
-        brandSize = tiny ? 20 : 28;
-        showBrandText = MapleUi.brandWidth(font, brandSize) <= textW;
-
-        primaryLines = MapleUi.wrapBody(font, "Press Right Shift in game to open the Maple menu.", textW, 2);
-        subLines = height >= 210
-            ? MapleUi.wrapSmall(font, "Enable modules, arrange HUD widgets, and customize themes in Settings.", textW, 3)
-            : List.of();
-
-        int topPad = tiny ? 10 : 16;
-        int dividerBlock = tiny ? 12 : 16;
-        int headingH = 14;
-        int primaryH = primaryLines.size() * 11;
-        int subH = subLines.isEmpty() ? 0 : 4 + subLines.size() * 10;
-        int btnGap = tiny ? 10 : 16;
-        int rowH = 22;
-        int bottomPad = tiny ? 10 : 14;
-
-        int neededH = topPad + brandSize + dividerBlock + headingH + primaryH + subH + btnGap + rowH + bottomPad;
-        ph = Math.min(height - margin * 2, Math.max(120, neededH));
-        px = (width - pw) / 2;
-        py = (height - ph) / 2;
-
-        int bw = Math.max(80, pw - innerPad * 2);
-        int bx = px + innerPad;
-        btnY = py + ph - bottomPad - rowH;
-        int half = (bw - 6) / 2;
-        addRenderableWidget(MapleButton.primary(bx, btnY, half, rowH, Component.literal("Continue"), b -> finish()));
-        addRenderableWidget(MapleButton.of(bx + half + 6, btnY, bw - half - 6, rowH, Component.literal("Skip"), b -> finish()));
+        page = new WelcomePage(width, height, "Press Right Shift while you play to open the Maple menu.", McTextMetrics.INSTANCE);
+        for (int i = 0; i < parts.length; i++) parts[i] = addRenderableWidget(new Part(i));
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {
-        MaplePanel.floating(g, px, py, pw, ph, tiny ? 12 : 14, t);
-        int cx = width / 2;
-        int y = py + (tiny ? 10 : 16);
-        if (showBrandText) {
-            MapleUi.brand(g, (width - MapleUi.brandWidth(font, brandSize)) / 2, y, brandSize, t);
-        } else {
-            MapleUi.mark(g, cx - Brand.markWidth(brandSize) / 2, y, brandSize, t);
+        float time = clock.tick();
+        var states = new Buttons.State[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            Part part = parts[i];
+            part.hover = Motion.approach(part.hover, part.isHoveredOrFocused() ? 1f : 0f, time, 18f);
+            states[i] = new Buttons.State(true, part.isFocused(), false, part.hover, 0f, 0f);
         }
-        y += brandSize + (tiny ? 6 : 8);
-        MaplePanel.divider(g, px + innerPad, y, pw - innerPad * 2, t);
-        y += tiny ? 6 : 8;
+        page.draw(McCanvas.of(g), McTextMetrics.INSTANCE, config(), states);
+        SharpImages.logo(g, page.leaf.x(), page.leaf.y(), page.leaf.w(), 0xFFFFFFFF);
+    }
 
-        int textW = Math.max(80, pw - innerPad * 2);
-        MapleUi.centeredHeading(g, font, MapleUi.fit(font, "WELCOME TO MAPLE", textW, MapleUi::heading), cx, y, t.text);
-        y += 14;
-
-        for (String line : primaryLines) {
-            if (y + 10 > btnY - 4) break;
-            MapleUi.centered(g, font, line, cx, y, t.text);
-            y += 11;
-        }
-        if (!subLines.isEmpty()) {
-            y += 4;
-            for (String line : subLines) {
-                if (y + 9 > btnY - 4) break;
-                MapleUi.centeredSmall(g, font, line, cx, y, t.muted);
-                y += 10;
-            }
-        }
+    private void press(int part) {
+        if (WelcomePage.choose(config(), part)) return;
+        finish();
+        if (part == WelcomePage.MODS) minecraft.setScreen(MapleMenus.mods(minecraft.screen));
     }
 
     private void finish() {
-        config().put("onboarding.complete", "true");
-        Screen target = (parent == null || parent.getClass() == TitleScreen.class) ? new MapleTitleScreen() : parent;
-        minecraft.setScreen(target);
+        WelcomePage.done(config());
+        minecraft.setScreen(parent == null || parent.getClass() == TitleScreen.class ? new MapleTitleScreen() : parent);
     }
 
     @Override public void onClose() { finish(); }
+
+    /** The page draws the part; this takes the clicks and the keys, and tells the narrator what it is. */
+    private final class Part extends Button {
+        private float hover;
+
+        Part(int index) {
+            this(index, page.part(index));
+        }
+
+        private Part(int index, Rect place) {
+            super(place.x(), place.y(), place.w(), place.h(), Component.literal(WelcomePage.label(index)), b -> press(index), DEFAULT_NARRATION);
+        }
+
+        @Override protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) { }
+    }
 }
