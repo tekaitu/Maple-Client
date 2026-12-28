@@ -1181,6 +1181,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         verifyTitleAndPing(context);
         verifySaturation(context);
+        verifyMotionBlur(context);
         verifyNickHider(context);
             verifyScreenshotTools(context);
             verifyTallTooltip(context);
@@ -2122,6 +2123,38 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 int actual = after >> 16 - 8 * i & 255;
                 check(percent + "% saturation turns " + Integer.toHexString(before) + " into the right colour, not " + Integer.toHexString(after), Math.abs(expected - actual) <= 3);
             }
+        }
+    }
+
+    /** Shows a red and then a blue picture, as if the world changed from one frame to the next. */
+    private static void verifyMotionBlur(ClientGameTestContext context) {
+        var shots = new java.util.concurrent.ConcurrentLinkedQueue<int[]>();
+        context.runOnClient(mc -> {
+            var blur = new dev.mapleclient.client.render.MotionBlur();
+            var target = mc.getMainRenderTarget();
+            var commands = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder();
+            java.util.function.Consumer<com.mojang.blaze3d.platform.NativeImage> keep = image -> { try (image) { shots.add(image.getPixels()); } };
+            commands.clearColorTexture(target.getColorTexture(), 0xFFFF0000);
+            blur.apply(target, 0.5f);
+            net.minecraft.client.Screenshot.takeScreenshot(target, keep);
+            for (float amount : new float[] {0.75f, 0.5f}) {
+                commands.clearColorTexture(target.getColorTexture(), 0xFF0000FF);
+                blur.apply(target, amount);
+                net.minecraft.client.Screenshot.takeScreenshot(target, keep);
+            }
+            for (int i = 0; i < 300; i++) {
+                commands.clearColorTexture(target.getColorTexture(), 0xFF0000FF);
+                blur.apply(target, 0.999f);
+            }
+            net.minecraft.client.Screenshot.takeScreenshot(target, keep);
+            blur.close();
+        });
+        context.waitTicks(5);
+        check("all pictures were read back", shots.size() == 4);
+        for (int[] expected : new int[][] {{255, 0}, {191, 64}, {96, 159}, {0, 255}}) {
+            int pixel = shots.poll()[1000];
+            check("motion blur shows " + Integer.toHexString(pixel) + " instead of red " + expected[0] + " and blue " + expected[1],
+                Math.abs((pixel >> 16 & 255) - expected[0]) <= 2 && Math.abs((pixel & 255) - expected[1]) <= 2);
         }
     }
 

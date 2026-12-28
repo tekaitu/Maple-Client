@@ -170,6 +170,21 @@ class VisualModsTest {
         assertEquals(4, count[0]);
     }
 
+    @Test void motionBlurLastsAsLongAtAnyFrameRate() throws Exception {
+        MapleConfig c = config();
+        MotionBlurMod m = new MotionBlurMod();
+        long start = 5_000_000_000L, second = 1_000_000_000L;
+        assertEquals(0, m.keep(c, start), "nothing to keep yet");
+        assertEquals(0.5, m.keep(c, start + second / 60), 0.001);
+        assertEquals(0.25, m.keep(c, start + second / 60 + second / 30), 0.001);
+        double kept = 1;
+        for (int i = 0; i < 4; i++) kept *= m.keep(c, start + second / 60 + second / 30 + (i + 1) * second / 240);
+        assertEquals(0.5, kept, 0.001, "four fast frames are one slow one");
+        assertEquals(0, m.keep(c, start + 2 * second), "a loading screen ends the trail");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "strength"), "90");
+        assertEquals(0.9, m.keep(c, start + 2 * second + second / 60), 0.001);
+    }
+
     @Test void everySaturationStepHasItsEffect() throws Exception {
         for (int p = 0; p <= 200; p += 25)
             assertEquals(p != 100, getClass().getResource("/assets/maple_core/post_effect/saturation_" + p + ".json") != null, p + "%");

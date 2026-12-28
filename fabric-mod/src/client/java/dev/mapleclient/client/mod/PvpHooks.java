@@ -52,6 +52,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.HurtCameraMod HURT_CAMERA = new dev.mapleclient.core.visual.HurtCameraMod();
     public static final dev.mapleclient.core.visual.TitlesMod TITLES = new dev.mapleclient.core.visual.TitlesMod();
     public static final dev.mapleclient.core.visual.TabListMod TAB_LIST = new dev.mapleclient.core.visual.TabListMod();
+    public static final dev.mapleclient.core.visual.MotionBlurMod MOTION_BLUR = new dev.mapleclient.core.visual.MotionBlurMod();
     public static final dev.mapleclient.core.visual.SaturationMod SATURATION = new dev.mapleclient.core.visual.SaturationMod();
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
@@ -82,7 +83,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, MOTION_BLUR, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -283,6 +284,14 @@ public final class PvpHooks {
     }
 
     // ---- Colour saturation and tooltips ------------------------------------------------------------------------------------------
+
+    private static final dev.mapleclient.client.render.MotionBlur MOTION = new dev.mapleclient.client.render.MotionBlur();
+
+    /** Mixes the last world picture into the finished one, before the HUD is drawn on it. */
+    public static void blurMotion() {
+        if (!on(MOTION_BLUR)) { MOTION.close(); return; }
+        MOTION.apply(Minecraft.getInstance().getMainRenderTarget(), MOTION_BLUR.keep(cfg(), System.nanoTime()));
+    }
 
     /** Recolours the finished world picture, before the HUD is drawn on it. */
     public static void saturate(com.mojang.blaze3d.resource.GraphicsResourceAllocator resources) {
