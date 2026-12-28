@@ -3,16 +3,24 @@ package dev.mapleclient.client;
 import dev.mapleclient.client.dashboard.DashboardConfig;
 import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.asset.MapleAssetTextures;
+import dev.mapleclient.client.runtime.MapleNearbyServerAccess;
 import dev.mapleclient.client.runtime.MapleServerListAccess;
 import dev.mapleclient.client.ui.MapleChrome;
 import dev.mapleclient.client.ui.Gfx;
 import dev.mapleclient.client.ui.Glyphs;
 import dev.mapleclient.client.ui.MapleTooltip;
 import dev.mapleclient.client.ui.MapleUi;
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
+import dev.mapleclient.client.ui.Motion;
+import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.layout.ServersLayout;
 import dev.mapleclient.core.runtime.HookId;
 import dev.mapleclient.core.runtime.HookRegistry;
 import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.ui.Buttons;
+import dev.mapleclient.core.ui.ServersPage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -43,6 +51,8 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
     private MapleChrome chrome;
     private DashboardConfig applied;
     private ServerSelectionList appliedList;
+    private final Anim.Clock clock = new Anim.Clock();
+    private final float[] hover = new float[ServersPage.Action.values().length];
 
     public MapleJoinMultiplayerScreen(Screen parent) { super(parent); this.parent = parent; }
 
@@ -61,85 +71,40 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         chrome = new MapleChrome(this, MapleChrome.Section.MULTIPLAYER, parent, this::onClose, null);
         chrome.attach(left, stageW, this::addRenderableWidget);
     }
-    /** The page: the list, the details beside it where there is room, and one or two rows of buttons below. */
-    private record Layout(int x, int stageW, int listY, int listW, int listH, int footerY, int perRow) {
-        static Layout of(int width, int height) {
-            int margin = width < 360 ? 8 : 12, stageW = Math.min(780, width - margin * 2), perRow = stageW >= 490 ? 6 : 3;
-            int listY = stageW < 360 ? 42 : 46, footerY = height - margin - 6 / perRow * 24;
-            int listW = stageW >= 480 ? stageW - Math.min(182, stageW / 3) - 8 : stageW;
-            return new Layout((width - stageW) / 2, stageW, listY, listW, Math.max(24, footerY - listY - 8), footerY, perRow);
-        }
-        boolean details() { return listW < stageW; }
-    }
-
     @Override protected void repositionElements() {
         super.repositionElements();
-        Layout at = Layout.of(width, height);
-        if (serverSelectionList != null) serverSelectionList.updateSizeAndPosition(at.listW, at.listH - 4, at.x, at.listY + 2);
-        String[] keys = {"selectServer.direct", "selectServer.add", "selectServer.refresh", "selectServer.edit", "selectServer.delete", "selectServer.select"};
+        ServersLayout at = new ServersLayout(width, height);
+        if (serverSelectionList != null) serverSelectionList.updateSizeAndPosition(at.list.w(), at.list.h() - 4, at.list.x(), at.list.y() + 2);
         for (var child : List.copyOf(children())) {
             if (child instanceof net.minecraft.client.gui.components.StringWidget label) { label.visible = false; continue; }
-            if (!(child instanceof Button b) || !(b.getMessage().getContents() instanceof TranslatableContents tc)) continue;
-            String key = tc.getKey();
-            if (key.equals("gui.back")) {
-                b.visible = false;
-                continue;
-            }
-            int index = List.of(keys).indexOf(key);
-            if (index < 0) continue;
-            int gap = 4, bw = (at.stageW - gap * (at.perRow - 1)) / at.perRow;
-            b.setX(at.x + index % at.perRow * (bw + gap)); b.setY(at.footerY + index / at.perRow * 24);
-            b.setWidth(bw); b.setHeight(20);
+            if (!(child instanceof Button b)) continue;
+            if (b.getMessage().getContents() instanceof TranslatableContents tc && tc.getKey().equals("gui.back")) { b.visible = false; continue; }
+            ServersPage.Action action = actionOf(b);
+            if (action == null) continue;
+            var place = at.button(action.ordinal());
+            b.setX(place.x()); b.setY(place.y());
+            b.setWidth(place.w()); b.setHeight(place.h());
             b.setAlpha(0f);   // Maple draws it in drawMapleButtons.
         }
     }
 
-    private void drawWorkspace(GuiGraphics g) {
-        var t = dev.mapleclient.client.ui.Look.CURRENT;
-        Layout at = Layout.of(width, height);
-        dev.mapleclient.client.ui.MaplePage.surface(g, at.x, at.listY, at.listW, at.listH, t);
-        if (!at.details()) return;
-        int x = at.x + at.listW + 8, w = at.stageW - at.listW - 8, left = x + 10, room = w - 20, bottom = at.listY + at.listH - 8;
-        dev.mapleclient.client.ui.MaplePage.surface(g, x, at.listY, w, at.listH, t);
-        dev.mapleclient.client.ui.MaplePage.section(g, font, left, at.listY + 12, "Server details", t);
-        dev.mapleclient.client.ui.MaplePanel.divider(g, left, at.listY + 27, room, t);
-        int y = at.listY + 38;
-        if (serverSelectionList == null || !(serverSelectionList.getSelected() instanceof ServerSelectionList.OnlineServerEntry entry)) {
-            for (String line : MapleUi.wrapSmall(font, "Select a server to see its details.", room, 3)) {
-                MapleUi.smallText(g, font, line, left, y, t.muted, false);
-                y += 11;
-            }
-            return;
+    /** What the details panel shows, or null when nothing is selected. */
+    private ServersPage.Server selected() {
+        if (serverSelectionList == null) return null;
+        if (serverSelectionList.getSelected() instanceof ServerSelectionList.OnlineServerEntry entry) {
+            ServerData data = entry.getServerData();
+            return new ServersPage.Server(data.name, data.ip, switch (data.state()) {
+                case SUCCESSFUL -> ServersPage.Status.ONLINE;
+                case INCOMPATIBLE -> ServersPage.Status.OTHER_VERSION;
+                case UNREACHABLE -> ServersPage.Status.UNREACHABLE;
+                default -> ServersPage.Status.CHECKING;
+            }, data.status == null ? null : data.status.getString(), data.ping, data.version == null ? null : data.version.getString());
         }
-        ServerData data = entry.getServerData();
-        MapleUi.text(g, font, MapleUi.fitBody(font, data.name, room), left, y, t.text, false);
-        y += 17;
-        for (String[] row : details(data)) {
-            if (y + 20 > bottom) return;
-            MapleUi.smallText(g, font, row[0], left, y, t.muted, false);
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, row[1], room), left, y + 10, t.text, false);
-            y += 25;
+        if (serverSelectionList.getSelected() instanceof MapleNearbyServerAccess entry) {
+            var game = entry.maple$server();
+            return new ServersPage.Server(game.getMotd(), minecraft.options.hideServerAddress ? null : game.getAddress(), ServersPage.Status.NEARBY, null, 0, null);
         }
-    }
-
-    /** What is known about a server, as pairs of a label and a value. */
-    private static List<String[]> details(ServerData data) {
-        List<String[]> rows = new ArrayList<>();
-        rows.add(new String[] {"Address", data.ip});
-        boolean answered = data.state() == ServerData.State.SUCCESSFUL || data.state() == ServerData.State.INCOMPATIBLE;
-        rows.add(new String[] {"Status", switch (data.state()) {
-            case SUCCESSFUL -> "Online";
-            case INCOMPATIBLE -> "Another version of Minecraft";
-            case UNREACHABLE -> "Can't be reached";
-            default -> "Checking";
-        }});
-        if (!answered) return rows;
-        if (data.state() == ServerData.State.SUCCESSFUL) {
-            if (data.status != null && !data.status.getString().isBlank()) rows.add(new String[] {"Players", data.status.getString()});
-            rows.add(new String[] {"Ping", data.ping + " ms"});
-        }
-        if (data.version != null && !data.version.getString().isBlank()) rows.add(new String[] {"Version", data.version.getString()});
-        return rows;
+        return null;
     }
 
     @Override public void tick() {
@@ -158,7 +123,7 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
         syncPartners();
         chrome.drawHeader(g, dev.mapleclient.client.ui.Look.CURRENT);
         for (PartnerEntry e : partnerEntries) e.startVisible = false;
-        drawWorkspace(g);
+        ServersPage.draw(McCanvas.of(g), McTextMetrics.INSTANCE, new ServersLayout(width, height), selected(), dev.mapleclient.client.ui.Look.CURRENT);
         super.render(g, mouseX, mouseY, delta);
         drawMapleButtons(g);
         chrome.drawOverlay(g, mouseX, mouseY, dev.mapleclient.client.ui.Look.CURRENT);
@@ -175,40 +140,29 @@ public class MapleJoinMultiplayerScreen extends JoinMultiplayerScreen {
      * their original rendering untouched.
      */
     private void drawMapleButtons(GuiGraphics g) {
-        var font = Minecraft.getInstance().font;
-        var t = dev.mapleclient.client.ui.Look.CURRENT;
-        int accentInk = t.light ? t.accent : t.accentLight;
+        float seconds = clock.tick();
         for (var child : this.children()) {
             if (!(child instanceof Button b) || !b.visible) continue;
-            Component label = b.getMessage();
-            int icon = iconFor(label);
-            if (icon < 0) continue;
-            int x = b.getX(), y = b.getY(), w = b.getWidth(), h = b.getHeight();
-            boolean lit = b.active && b.isHoveredOrFocused();
-            int fill = !b.active ? Gfx.scaleAlpha(t.panel, 0.72f) : (lit ? t.cardHoverFill : (t.panel | 0xFF000000));
-            if (t.glass && b.active && !lit) fill = Gfx.withAlpha(t.panel, 0xCC);
-            int edge = !b.active ? t.border : lit ? Gfx.withAlpha(accentInk, 0xB8) : t.border;
-            Gfx.fillRound(g, x, y, w, h, 5, fill);
-            Gfx.strokeRound(g, x, y, w, h, 5, 0.5f, edge);
-            int color = b.active ? t.text : t.muted;
-            int textW = font.width(label), iconW = textW + 22 <= w ? 10 : 0;
-            int total = textW + (iconW > 0 ? iconW + 4 : 0), left = x + (w - total) / 2, ty = y + (h - 8) / 2;
-            if (iconW > 0) { Glyphs.draw(g, icon, left, y + (h - 10) / 2, 10, lit ? accentInk : color); left += iconW + 4; }
-            MapleUi.text(g, font, MapleUi.fitBody(font, label.getString(), Math.max(12, x + w - left - 5)), left, ty, color, false);
+            ServersPage.Action action = actionOf(b);
+            if (action == null) continue;
+            int i = action.ordinal();
+            hover[i] = Motion.approach(hover[i], b.active && b.isHovered() ? 1f : 0f, seconds, 18f);
+            ServersPage.button(McCanvas.of(g), McTextMetrics.INSTANCE, b.getX(), b.getY(), b.getWidth(), b.getHeight(), action, b.getMessage().getString(),
+                new Buttons.State(b.active, b.isFocused(), false, hover[i], 0f, 0f), dev.mapleclient.client.ui.Look.CURRENT);
         }
     }
 
-    private static int iconFor(Component label) {
-        if (!(label.getContents() instanceof TranslatableContents tc)) return -1;
+    /** Null for a button that is not one of Minecraft's own on this page. */
+    private static ServersPage.Action actionOf(Button button) {
+        if (!(button.getMessage().getContents() instanceof TranslatableContents tc)) return null;
         return switch (tc.getKey()) {
-            case "selectServer.select" -> Icons.MULTIPLAYER;
-            case "selectServer.direct" -> Icons.GLOBE;
-            case "selectServer.add" -> Icons.ADD;
-            case "selectServer.edit" -> Icons.EDIT;
-            case "selectServer.delete" -> Icons.DELETE;
-            case "selectServer.refresh" -> Icons.REFRESH;
-            case "gui.back" -> Icons.BACK;
-            default -> -1;
+            case "selectServer.select" -> ServersPage.Action.JOIN;
+            case "selectServer.direct" -> ServersPage.Action.DIRECT;
+            case "selectServer.add" -> ServersPage.Action.ADD;
+            case "selectServer.edit" -> ServersPage.Action.EDIT;
+            case "selectServer.delete" -> ServersPage.Action.DELETE;
+            case "selectServer.refresh" -> ServersPage.Action.REFRESH;
+            default -> null;
         };
     }
 

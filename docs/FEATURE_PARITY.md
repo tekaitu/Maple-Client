@@ -158,6 +158,7 @@ Gameplay mod notes:
 - Less Clutter only leaves things undrawn. Landed arrows can still be picked up, and hidden heads still block the way.
 - Borderless Fullscreen was tried on Linux only. It always has the resolution of the desktop, and it isn't listed on macOS, where the menu bar would stay in front.
 - Steady Inventory leaves the inventory to the game in a window too small to show the effects beside it.
+- Minecraft 1.8.9 says "Can't connect to server" about working servers the first time its list opens: the threads that ask the servers need an object that the first of them creates, and the others don't wait for it. Maple creates it before they start, also for Minecraft's own list (R, before and after with the same servers).
 - Switching servers leaves the world only when another server is joined. If that server can't be reached, the list is still there, but the old server has to be joined again.
 - Leave Guard covers the pause menu. Closing the window or losing the connection is not asked about.
 - Held Keys leaves mouse buttons out, as newer versions do.
@@ -179,7 +180,7 @@ Gameplay mod notes:
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
-| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (G) | Title done, see above; the server list is Minecraft's own |
+| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (U, G). The pages that add a server, join by address and confirm are Minecraft's own | Title done, see above. The server list has the look and the details panel of 1.21.11, from the same Core code, without partner servers. Joining, adding, deleting, sorting, scrolling and network games were tried with test servers, also from inside a world (U, R). The pages that add a server, join by address and confirm are Minecraft's own |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
@@ -243,6 +244,7 @@ Minecraft 1.21.11, software OpenGL, 1280×720, GUI scale 2, made-up friends and 
 
 ## Next
 
-1. The mods of Lunar's list that are still missing above.
-2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
+1. The pages behind the server list (add, edit, direct connection, delete, disconnected) in Maple's look, on both versions.
+2. The mods of Lunar's list that are still missing above.
+3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

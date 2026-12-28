@@ -54,6 +54,7 @@
     "EditBoxMixin",
     "TitleScreenMixin",
     "OptionsMixin",
+    "NetworkServerEntryMixin",
     "ServerSelectionListMixin",
     "SoundEngineMixin"
   ],
