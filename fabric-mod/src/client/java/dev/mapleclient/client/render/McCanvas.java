@@ -78,6 +78,13 @@ public final class McCanvas implements Canvas {
         }
     }
 
+    @Override public void gameText(Object text, int x, int y, boolean shadow) {
+        PerfCounters.texts++;
+        var font = Minecraft.getInstance().font;
+        if (text instanceof net.minecraft.network.chat.Component component) g.drawString(font, component, x, y, 0xFFFFFFFF, shadow);
+        else g.drawString(font, String.valueOf(text), x, y, 0xFFFFFFFF, shadow);
+    }
+
     @Override public void pushTransform(float x, float y, float scale) {
         g.pose().pushMatrix();
         g.pose().translate(x, y);

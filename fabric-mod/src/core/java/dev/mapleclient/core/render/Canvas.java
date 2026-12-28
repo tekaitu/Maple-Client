@@ -44,6 +44,9 @@ public interface Canvas {
 
     void text(String text, TextStyle style, int x, int y, int argb, boolean shadow);
 
+    /** Draws text the game supplied, in its own font and with its own colours; white where it has none. A plain string may carry formatting codes. */
+    default void gameText(Object text, int x, int y, boolean shadow) { text(String.valueOf(text), TextStyle.HUD, x, y, 0xFFFFFFFF, shadow); }
+
     /**
      * Draws everything until {@link #popTransform()} translated to {@code (x, y)} and scaled uniformly by {@code scale}, in the
      * current space; drawing at {@code (0, 0)} then lands on {@code (x, y)}. Transforms nest and must be balanced.

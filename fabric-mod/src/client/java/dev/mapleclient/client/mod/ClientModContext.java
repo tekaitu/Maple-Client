@@ -99,6 +99,56 @@ public final class ClientModContext implements ModContext {
         return stack;
     }
 
+    @Override public int hunger() { var p = Minecraft.getInstance().player; return p == null ? 20 : p.getFoodData().getFoodLevel(); }
+    @Override public float saturation() { var p = Minecraft.getInstance().player; return p == null ? 0 : p.getFoodData().getSaturationLevel(); }
+
+    @Override public dev.mapleclient.core.module.ScoreboardInfo scoreboard() { return SidebarHook.current(); }
+
+    @Override public dev.mapleclient.core.module.ItemCount itemCount(dev.mapleclient.core.module.ItemKind kind) {
+        var player = Minecraft.getInstance().player;
+        var held = player == null ? net.minecraft.world.item.ItemStack.EMPTY : player.getMainHandItem();
+        if (kind == dev.mapleclient.core.module.ItemKind.HELD && (held.isEmpty() || held.isDamageableItem())) return null;
+        net.minecraft.world.item.ItemStack icon = null;
+        int count = 0;
+        if (player != null) {
+            var inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                var stack = inventory.getItem(i);
+                if (stack.isEmpty() || !belongs(kind, stack, held)) continue;
+                if (icon == null) icon = stack;
+                count += stack.getCount();
+            }
+        }
+        if (icon == null) icon = sampleItem(kind);
+        return new dev.mapleclient.core.module.ItemCount(icon, player == null ? 16 : count);
+    }
+
+    private static boolean belongs(dev.mapleclient.core.module.ItemKind kind, net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack held) {
+        return switch (kind) {
+            case HELD -> net.minecraft.world.item.ItemStack.isSameItemSameComponents(stack, held);
+            case ARROWS -> stack.is(net.minecraft.tags.ItemTags.ARROWS);
+            case GOLDEN_APPLES -> stack.is(net.minecraft.world.item.Items.GOLDEN_APPLE) || stack.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE);
+            case ENDER_PEARLS -> stack.is(net.minecraft.world.item.Items.ENDER_PEARL);
+            case HEALING_POTIONS -> {
+                var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+                yield potion != null && !stack.is(net.minecraft.tags.ItemTags.ARROWS)
+                    && (potion.is(net.minecraft.world.item.alchemy.Potions.HEALING) || potion.is(net.minecraft.world.item.alchemy.Potions.STRONG_HEALING));
+            }
+            case BLOCKS -> stack.getItem() instanceof net.minecraft.world.item.BlockItem;
+        };
+    }
+
+    private static final java.util.Map<dev.mapleclient.core.module.ItemKind, net.minecraft.world.item.ItemStack> SAMPLES = new java.util.EnumMap<>(dev.mapleclient.core.module.ItemKind.class);
+    private static net.minecraft.world.item.ItemStack sampleItem(dev.mapleclient.core.module.ItemKind kind) {
+        return SAMPLES.computeIfAbsent(kind, k -> switch (k) {
+            case ARROWS -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW);
+            case GOLDEN_APPLES -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE);
+            case ENDER_PEARLS -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL);
+            case HEALING_POTIONS -> net.minecraft.world.item.alchemy.PotionContents.createItemStack(net.minecraft.world.item.Items.SPLASH_POTION, net.minecraft.world.item.alchemy.Potions.STRONG_HEALING);
+            default -> new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE);
+        });
+    }
+
     @Override public dev.mapleclient.core.combat.CombatTracker combat() { return CombatHooks.TRACKER; }
 
     @Override public java.util.List<dev.mapleclient.core.module.EffectInfo> effects() {

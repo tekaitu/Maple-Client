@@ -15,7 +15,7 @@ public final class InfoWidgets {
 
     /** New instances, in the order they are listed. */
     public static List<HudMod> create() {
-        return Arrays.<HudMod>asList(new Clock(), new Playtime(), new Combo(), new Reach(), new Speed(), new Day(), new Server(), new Memory(), new Pack());
+        return Arrays.<HudMod>asList(new Clock(), new Playtime(), new Combo(), new Reach(), new Speed(), new Day(), new Server(), new Memory(), new Pack(), new Saturation());
     }
 
     static String twoDigits(long n) { return n < 10 ? "0" + n : Long.toString(n); }
@@ -137,6 +137,22 @@ public final class InfoWidgets {
         }
         @Override protected String value(ModContext m, long now) { return text.get(m, now); }
         @Override protected String sample(ModContext m) { return format(860L << 20, 2048L << 20, "Megabytes".equals(opt(m.config(), "show"))); }
+    }
+
+    static final class Saturation extends TextHudMod {
+        Saturation() {
+            super("saturation", "Saturation", "Shows the hidden food reserve that is used up before your hunger bar.", Icons.HEART, "Saturation", "", "12.8", FormatTemplate.MAPLE, 228,
+                Setting.toggle("hunger", "Hunger too", "Show the hunger bar as a number in front, such as 18 / 5.2.", false).group("Text"));
+        }
+        static String format(int hunger, float saturation, boolean both) {
+            String s = String.format(Locale.ROOT, "%.1f", saturation);
+            return both ? hunger + " / " + s : s;
+        }
+        private final Slow text = new Slow(100) {
+            @Override String compute(ModContext m) { return format(m.hunger(), m.saturation(), on(m.config(), "hunger")); }
+        };
+        @Override protected String value(ModContext m, long now) { return text.get(m, now); }
+        @Override protected String sample(ModContext m) { return format(18, 12.8f, on(m.config(), "hunger")); }
     }
 
     static final class Pack extends TextHudMod {

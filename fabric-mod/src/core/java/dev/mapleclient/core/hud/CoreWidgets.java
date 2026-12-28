@@ -21,6 +21,8 @@ public final class CoreWidgets {
         widgets.add(new PotionEffectsMod());
         widgets.add(new DirectionMod());
         widgets.addAll(InfoWidgets.create());
+        widgets.add(new ItemCounterMod());
+        widgets.add(new ScoreboardMod());
         for (HudMod widget : widgets) {
             ModRegistry.register(widget);
             HudElementRegistry.register(widget);

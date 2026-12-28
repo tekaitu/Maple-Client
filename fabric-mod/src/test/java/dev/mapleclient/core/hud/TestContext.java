@@ -64,6 +64,15 @@ final class TestContext implements ModContext {
     @Override public dev.mapleclient.core.combat.CombatTracker combat() { return combat; }
     @Override public List<dev.mapleclient.core.module.EffectInfo> effects() { return effects; }
 
+    int hunger = 20;
+    float saturation;
+    dev.mapleclient.core.module.ScoreboardInfo scoreboard;
+    final java.util.Map<dev.mapleclient.core.module.ItemKind, dev.mapleclient.core.module.ItemCount> items = new java.util.HashMap<dev.mapleclient.core.module.ItemKind, dev.mapleclient.core.module.ItemCount>();
+    @Override public int hunger() { return hunger; }
+    @Override public float saturation() { return saturation; }
+    @Override public dev.mapleclient.core.module.ScoreboardInfo scoreboard() { return scoreboard; }
+    @Override public dev.mapleclient.core.module.ItemCount itemCount(dev.mapleclient.core.module.ItemKind kind) { return items.get(kind); }
+
     /** Records what a widget draws. */
     static final class Rec implements Canvas {
         final List<String> texts = new ArrayList<String>();

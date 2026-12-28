@@ -5,11 +5,15 @@ import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.input.GameAction;
 import dev.mapleclient.core.input.InputState;
 import dev.mapleclient.core.module.EffectInfo;
+import dev.mapleclient.core.module.ItemCount;
 import dev.mapleclient.core.module.ItemInfo;
+import dev.mapleclient.core.module.ItemKind;
 import dev.mapleclient.core.module.ModContext;
+import dev.mapleclient.core.module.ScoreboardInfo;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
+import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.option.GameOptions;
@@ -20,13 +24,17 @@ import net.minecraft.client.util.Window;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.ClientPlayerEntity;
+import net.minecraft.item.BlockItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /** The Minecraft 1.8.9 implementation of {@link ModContext}. */
 public final class LegacyModContext implements ModContext {
@@ -99,6 +107,52 @@ public final class LegacyModContext implements ModContext {
     private static ItemStack sampleArmor(int slot) {
         ItemStack stack = new ItemStack(slot == 0 ? Items.DIAMOND_HELMET : slot == 1 ? Items.DIAMOND_CHESTPLATE : slot == 2 ? Items.IRON_LEGGINGS : Items.GOLDEN_BOOTS);
         stack.setDamage(new int[] {40, 120, 180, 60}[slot]);
+        return stack;
+    }
+
+    @Override public int hunger() { return inWorld() ? player().getHungerManager().getFoodLevel() : 20; }
+    @Override public float saturation() { return inWorld() ? player().getHungerManager().getSaturationLevel() : 0; }
+    @Override public ScoreboardInfo scoreboard() { return LegacySidebar.current(); }
+
+    @Override public ItemCount itemCount(ItemKind kind) {
+        ClientPlayerEntity p = player();
+        ItemStack held = p == null ? null : p.inventory.getMainHandStack(), icon = null;
+        if (kind == ItemKind.HELD && (held == null || held.isDamageable())) return null;
+        int count = 0;
+        if (p != null) {
+            for (ItemStack stack : p.inventory.main) {
+                if (stack == null || !belongs(kind, stack, held)) continue;
+                if (icon == null) icon = stack;
+                count += stack.count;
+            }
+        }
+        return new ItemCount(icon == null ? sampleItem(kind) : icon, p == null ? 16 : count);
+    }
+
+    private static boolean belongs(ItemKind kind, ItemStack stack, ItemStack held) {
+        Item item = stack.getItem();
+        switch (kind) {
+            case HELD: return stack.equalsIgnoreNbt(held) && ItemStack.equalsIgnoreDamage(stack, held);
+            case ARROWS: return item == Items.ARROW;
+            case GOLDEN_APPLES: return item == Items.GOLDEN_APPLE;
+            case ENDER_PEARLS: return item == Items.ENDER_PEARL;
+            case HEALING_POTIONS: return item == Items.POTION && (stack.getData() & 0xF) == HEALING;
+            default: return item instanceof BlockItem;
+        }
+    }
+
+    /** Potions of this version keep their kind in the lowest four bits of the item's number. */
+    private static final int HEALING = 5, SPLASH_HEALING_II = 16421;
+    private static final Map<ItemKind, ItemStack> SAMPLES = new EnumMap<ItemKind, ItemStack>(ItemKind.class);
+
+    private static ItemStack sampleItem(ItemKind kind) {
+        ItemStack stack = SAMPLES.get(kind);
+        if (stack == null) {
+            stack = kind == ItemKind.ARROWS ? new ItemStack(Items.ARROW) : kind == ItemKind.GOLDEN_APPLES ? new ItemStack(Items.GOLDEN_APPLE)
+                : kind == ItemKind.ENDER_PEARLS ? new ItemStack(Items.ENDER_PEARL)
+                : kind == ItemKind.HEALING_POTIONS ? new ItemStack(Items.POTION, 1, SPLASH_HEALING_II) : new ItemStack(Blocks.STONE);
+            SAMPLES.put(kind, stack);
+        }
         return stack;
     }
 

@@ -40,8 +40,12 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Combo counter, reach display | Yes | Partly | Done (U; attack hook C) | Done (U, R against a zombie) |
 | Server address, resource pack, memory | Yes | Partly | Done (U; in a world C) | Done (U; server address C) |
 | Friends list | Yes | No | On hold | Missing |
-| Item counter, saturation, scoreboard options, boss bar options, stopwatch, cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
+| Saturation, item counter | Yes | Partly | Done (U; in a world C) | Done (U, R) |
+| Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Boss bar options, stopwatch, cooldowns, TNT countdown, team view | Yes | Partly | Missing | Missing |
 | Linked widgets, "apply to all" | Yes | Partly | Missing | Missing |
+
+The Scoreboard widget shows only what the game was stopped from drawing, so the sidebar never appears twice or gets lost when the hook cannot attach. While the widget is off, the game's own sidebar is untouched. Behind F3 the game draws it.
 
 Known HUD limits:
 
@@ -112,9 +116,9 @@ Minecraft 1.8.9 in a singleplayer world, software OpenGL, 1280×720, GUI scale 2
 
 ## Next
 
-1. Add the most requested missing mods: saturation, item counter, scoreboard options.
-2. Add profiles and key binds to the shared screen.
-3. Bring nametag and raw input to 1.8.9.
-4. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+1. Add profiles and key binds to the shared screen.
+2. Bring nametag and raw input to 1.8.9.
+3. Move the 1.21.11 Mods menu (1016 draw operations per frame) to the shared screen.
+4. Add boss bar options, a stopwatch and cooldowns to the HUD.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
