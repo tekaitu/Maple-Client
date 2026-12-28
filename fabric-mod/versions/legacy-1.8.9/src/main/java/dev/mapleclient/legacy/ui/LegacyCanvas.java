@@ -479,7 +479,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     }
 
     /** 1.8.9 has no region blur; surfaces keep their tint and border. */
-    @Override public void backdropBlur(float x, float y, float width, float height, float radius) { }
+    @Override public void backdropBlur(float x, float y, float width, float height, float radius, float corner) { }
 
     /** Only the Maple logo: always square and in its own colors, so only the opacity of the tint counts. */
     @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) {

@@ -36,8 +36,8 @@ record McUiFrameHost(GuiGraphics graphics, Font font, MapleUiBlurRenderer blur,
         else graphics.fillGradient(Math.round(x), Math.round(y), Math.round(x + width), Math.round(y + height), startArgb, endArgb);
     }
 
-    @Override public void backdropBlur(float x, float y, float width, float height, float radius) {
-        blur.draw(graphics, x, y, width, height, radius);
+    @Override public void backdropBlur(float x, float y, float width, float height, float radius, float corner) {
+        blur.draw(graphics, x, y, width, height, radius, corner);
     }
 
     @Override public void texture(int handle, float x, float y, float width, float height, int tintArgb) {

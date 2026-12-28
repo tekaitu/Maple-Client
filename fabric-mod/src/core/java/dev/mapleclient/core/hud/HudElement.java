@@ -27,19 +27,24 @@ public interface HudElement {
     default boolean startsRemoved() { return false; }
     /** Whether the widget is drawn on the HUD: switched on and not removed. */
     default boolean visible(MapleConfig config) { return enabled(config) && !removed(config); }
-    default int x(MapleConfig config, int screenWidth) {
-        String anchor = config.getString(MapleConfig.key("hud.anchor.", id()), defaultAnchor());
-        if (anchor.equals("TOP_RIGHT") || anchor.equals("BOTTOM_RIGHT")) return Math.max(0, screenWidth - width() - 8);
-        if (anchor.equals("TOP_CENTER") || anchor.equals("BOTTOM_CENTER")) return Math.max(0, (screenWidth - width()) / 2);
-        return place(config.getString(MapleConfig.key("hud.fromx.", id()), ""), config.getInt(MapleConfig.key("hud.x.", id()), defaultX()), screenWidth, width());
+    /** Where the player put it. {@link HudPlaces} says where it is drawn. */
+    default int x(MapleConfig config, int screenWidth) { return x(this, config, screenWidth, width()); }
+    default int y(MapleConfig config, int screenHeight) { return y(this, config, screenHeight, height()); }
+
+    /** The place of a widget if it were {@code width} wide. */
+    static int x(HudElement e, MapleConfig config, int screenWidth, int width) {
+        String anchor = config.getString(MapleConfig.key("hud.anchor.", e.id()), e.defaultAnchor());
+        if (anchor.equals("TOP_RIGHT") || anchor.equals("BOTTOM_RIGHT")) return Math.max(0, screenWidth - width - 8);
+        if (anchor.equals("TOP_CENTER") || anchor.equals("BOTTOM_CENTER")) return Math.max(0, (screenWidth - width) / 2);
+        return place(config.getString(MapleConfig.key("hud.fromx.", e.id()), ""), config.getInt(MapleConfig.key("hud.x.", e.id()), e.defaultX()), screenWidth, width);
     }
 
-    default int y(MapleConfig config, int screenHeight) {
-        String anchor = config.getString(MapleConfig.key("hud.anchor.", id()), defaultAnchor());
+    static int y(HudElement e, MapleConfig config, int screenHeight, int height) {
+        String anchor = config.getString(MapleConfig.key("hud.anchor.", e.id()), e.defaultAnchor());
         // In the middle the bottom edge belongs to the hotbar, the health and food rows and the held item's name.
         if (anchor.startsWith("BOTTOM_"))
-            return clamp(screenHeight - height() - (anchor.equals("BOTTOM_CENTER") ? 64 : 8), 0, Math.max(0, screenHeight - height()));
-        return place(config.getString(MapleConfig.key("hud.fromy.", id()), ""), config.getInt(MapleConfig.key("hud.y.", id()), defaultY(screenHeight)), screenHeight, height());
+            return clamp(screenHeight - height - (anchor.equals("BOTTOM_CENTER") ? 64 : 8), 0, Math.max(0, screenHeight - height));
+        return place(config.getString(MapleConfig.key("hud.fromy.", e.id()), ""), config.getInt(MapleConfig.key("hud.y.", e.id()), e.defaultY(screenHeight)), screenHeight, height);
     }
 
     /**
@@ -54,6 +59,7 @@ public interface HudElement {
         config.put(MapleConfig.key("hud.y.", id()), Integer.toString(top));
         config.put(MapleConfig.key("hud.fromx.", id()), side(left, screenWidth, width()));
         config.put(MapleConfig.key("hud.fromy.", id()), side(top, screenHeight, height()));
+        HudPlaces.setSize(this, config, HudPlaces.sizeNow(this));
     }
 
     /** {@code START:n}, {@code CENTER:n} or {@code END:n}, for the third of the screen the middle of the widget is in. */

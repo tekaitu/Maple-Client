@@ -59,10 +59,12 @@ Widgets are linked in the editor to whatever they were placed beside, up to 6 un
 
 Known HUD limits:
 
-- Linked widgets keep their places when one of them grows, so a widening one can still reach into its neighbour.
+- Linked widgets make room when one of them grows, away from the side of the screen they belong to, and return when it shrinks (U, G, R). Links made before this are left alone until they are made or moved again.
+- Dragging the corner of a widget keeps its shape, as the "Size" option does. The outline used to follow the mouse to sizes the widget could not have.
 - Reach does not count the 1.21.11 spear attack, which uses another game method.
 - Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
-- In 1.21.11, blurred panels have faintly square corners, because the blur is not cut to the rounded shape.
+- In 1.21.11, blurred panels end in the same rounded corners as the panel itself (U, G, inspected at interface scales 2 and 3).
+- A widget that was removed leaves its place free. It used to take clicks and show an outline there, and the small toolbar then stayed away or beside another widget (U, R).
 
 ## Gameplay and visual mods
 
@@ -190,5 +192,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps: rounded corners for blurred panels in the HUD editor on 1.21.11, and linked widgets that make room when one of them grows.
+1. Smaller gaps: the Reach widget ignores the longer reach of spears on 1.21.11, and links to friends and the wardrobe are missing on the shared Dashboard.
 

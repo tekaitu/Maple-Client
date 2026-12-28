@@ -44,7 +44,7 @@ class UiFrameTest {
             "gradient 1.0,2.0 30.0x4.0 #ff000000 #0 horizontal=false",
             "gradient 0.0,0.0 25.0x4.0 #ff000001 #ff000002 horizontal=true",
             "gradient 25.0,0.0 75.0x4.0 #ff000002 #ff000003 horizontal=true",
-            "blur 3.0,3.0 9.0x9.0 r=8.0",
+            "blur 3.0,3.0 9.0x9.0 r=8.0 corner=4.0",
             "texture 1 7.0,7.0 16.0x16.0 #ffffffff",
             "widget 4 8.0,9.0 40.0x10.0 flags=5",
             "unclip"), host.calls);
@@ -160,7 +160,7 @@ class UiFrameTest {
         @Override public void gradient(float x, float y, float w, float h, int a, int b, boolean horizontal) {
             calls.add("gradient " + box(x, y, w, h) + " " + hex(a) + " " + hex(b) + " horizontal=" + horizontal);
         }
-        @Override public void backdropBlur(float x, float y, float w, float h, float r) { calls.add("blur " + box(x, y, w, h) + " r=" + r); }
+        @Override public void backdropBlur(float x, float y, float w, float h, float r, float corner) { calls.add("blur " + box(x, y, w, h) + " r=" + r + " corner=" + corner); }
         @Override public void texture(int handle, float x, float y, float w, float h, int tint) {
             calls.add("texture " + handle + " " + box(x, y, w, h) + " " + hex(tint));
         }

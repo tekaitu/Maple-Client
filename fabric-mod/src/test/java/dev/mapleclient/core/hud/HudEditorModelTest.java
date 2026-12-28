@@ -109,6 +109,21 @@ class HudEditorModelTest {
         assertEquals(0, group("coordinates"));
     }
 
+    @Test void linkedWidgetsMakeRoomForTheOneThatIsResized() {
+        HudElement fps = widget("fps"), ping = widget("ping");
+        fps.setPosition(config, 20, 100, 427, 240);
+        int beside = 20 + fps.width() + 2, small = fps.width(), high = fps.height();
+        ping.setPosition(config, beside, 100, 427, 240);
+        event("link", "ping", index("fps"));
+        event("move", "fps", "20", "100", Integer.toString(small * 2), Integer.toString(high * 2));
+        assertTrue(fps.width() > small, "it was made larger");
+        assertEquals(20 + fps.width() + 2, ping.x(config, 427));
+        assertTrue(session.synced.contains(HudEditorModel.indexOf("ping")));
+        event("move", "fps", "20", "100", Integer.toString(fps.width()), Integer.toString(fps.height()));
+        event("move", "fps", "20", "100", Integer.toString(small), Integer.toString(high));
+        assertEquals(20 + fps.width() + 2, ping.x(config, 427), "it comes back while the size is still being chosen");
+    }
+
     @Test void aLockAppliesToEverythingThatJoins() {
         event("locked", "ping", "true");
         event("link", "fps", index("ping"));

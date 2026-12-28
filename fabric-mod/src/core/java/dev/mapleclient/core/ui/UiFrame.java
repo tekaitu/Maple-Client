@@ -226,10 +226,10 @@ public final class UiFrame {
     }
 
     private static Command blur(ByteBuffer in) {
-        final float x = in.getFloat(), y = in.getFloat(), w = in.getFloat(), h = in.getFloat(), radius = in.getFloat();
-        if (!drawable(x, y, w, h) || !finite(radius) || radius < 0.5f || radius > 32f) return null;
+        final float x = in.getFloat(), y = in.getFloat(), w = in.getFloat(), h = in.getFloat(), radius = in.getFloat(), corner = in.getFloat();
+        if (!drawable(x, y, w, h) || !finite(radius) || radius < 0.5f || radius > 32f || !finite(corner)) return null;
         return new Command() {
-            @Override public void draw(UiFrameHost host) { host.backdropBlur(x, y, w, h, radius); }
+            @Override public void draw(UiFrameHost host) { host.backdropBlur(x, y, w, h, radius, corner); }
         };
     }
 
