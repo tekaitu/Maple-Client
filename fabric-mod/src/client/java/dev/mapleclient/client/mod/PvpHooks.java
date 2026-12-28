@@ -56,7 +56,8 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final AutoTextMod AUTO_TEXT = new AutoTextMod();
-    public static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(false);
+    /** Copying needs the Maple-UI library, so without it the option is not offered. */
+    public static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(dev.mapleclient.client.nativeui.MapleUiNative.available());
     public static final NickHiderMod NICK_HIDER = new NickHiderMod();
     public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
