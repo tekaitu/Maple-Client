@@ -23,13 +23,13 @@ public final class FormatTemplate {
 
     /** The "Format" option with another default (FPS and Ping start with the Maple style). */
     public static Setting setting(String defaultStyle) {
-        return Setting.choice("format", "Format", "How the value is written, for example (400), 400, FPS: 400, 400 FPS, or FPS : 400 with the name in its own colour.", defaultStyle,
+        return Setting.choice("format", "Format", "How the value is written. The Maple format gives the name its own colour.", defaultStyle,
             STYLES.toArray(new String[0])).group("Text");
     }
 
     /** The shared "Format" option for informational widgets; the widget supplies its label and unit when it draws. */
     public static Setting setting() {
-        return Setting.choice("format", "Format", "How the value is written, for example (400), 400, FPS: 400 or 400 FPS.", DEFAULT,
+        return Setting.choice("format", "Format", "How the value is written, for example 400 FPS.", DEFAULT,
             STYLES.toArray(new String[0])).group("Text");
     }
 

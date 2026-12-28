@@ -83,7 +83,7 @@ public final class AppearancePage {
         String title = preferencesMode ? "Preferences" : "Themes & Appearance";
         String sub = preferencesMode
             ? "Customise font, text contrast, menu opacity, and background blur."
-            : "Select a visual theme, accent color, animations, and typography.";
+            : "Select a visual theme, accent colour, animations, and typography.";
         MapleUi.text(g, font, title, x + pad + 24, y + pad, t.text, false);
         MapleUi.smallText(g, font, MapleUi.fitSmall(font, sub, w - pad * 2 - 24), x + pad + 24, y + pad + 11, t.muted, false);
 
@@ -208,7 +208,7 @@ public final class AppearancePage {
         if (button == 0 && resetBtn.contains(mx, my)) {
             resetModal.open(
                 "Reset Appearance",
-                "Restore theme, accent color, font, opacity, and blur options to Maple defaults?",
+                "Restore theme, accent colour, font, opacity, and blur options to Maple defaults?",
                 "Reset",
                 "Cancel",
                 Icons.DROPLET,

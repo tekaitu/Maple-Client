@@ -29,6 +29,14 @@ public final class MapleNavigationBar {
         };
     }
 
+    /** Width at which {@link #drawProfileChip} shows the whole name. */
+    public static int profileChipWidth(Font font, int height, String username, boolean showChevron) {
+        MaplePlatformState.Snapshot snap = MaplePlatformState.current();
+        int pad = Math.max(4, height / 5), face = Math.max(10, height - 7);
+        return pad - 1 + face + pad + (snap.signedIn() && snap.verifiedPlayer() ? 14 : 0) + MapleUi.bodyWidth(font, username)
+            + (showChevron ? 12 : 0) + pad;
+    }
+
     public static void drawProfileChip(GuiGraphics g, Font font, MenuLayout.Rect rect, PlayerSkin skin, String username,
                                        boolean hovered, MapleTheme t) {
         drawProfileChip(g, font, rect, skin, username, hovered, false, t);

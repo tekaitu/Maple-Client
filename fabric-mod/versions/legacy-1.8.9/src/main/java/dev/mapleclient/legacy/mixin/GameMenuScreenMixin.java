@@ -15,16 +15,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Opens the Maple Dashboard from the pause menu, in the same corner as on the title screen. Also Leave Guard and Server Switcher. */
+/** Opens the Maple Dashboard from the pause menu, in the row that Minecraft leaves empty. Also Leave Guard and Server Switcher. */
 @Mixin(GameMenuScreen.class)
 public abstract class GameMenuScreenMixin extends Screen {
     private static final int MAPLE_BUTTON_ID = 2741, SWITCH_ID = 2742, LEAVE_ID = 1;
 
     @Inject(method = "init", at = @At("TAIL"))
     private void maple$addDashboardButton(CallbackInfo callback) {
-        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, Math.max(10, width - 112), Math.max(10, height - 32), 100, 20, "Maple Client"));
-        if (LegacyMods.switchesServers() && !client.isConnectedToRealms())
-            buttons.add(new ButtonWidget(SWITCH_ID, Math.max(10, width - 216), Math.max(10, height - 32), 100, 20, ServerSwitcherMod.LABEL));
+        // Between "Achievements" and "Options", on the same grid as the buttons around it.
+        int left = width / 2 - 100, top = height / 4 + 56;
+        boolean switches = LegacyMods.switchesServers() && !client.isConnectedToRealms();
+        buttons.add(new ButtonWidget(MAPLE_BUTTON_ID, left, top, switches ? 98 : 200, 20, "Maple Client"));
+        if (switches) buttons.add(new ButtonWidget(SWITCH_ID, left + 102, top, 98, 20, ServerSwitcherMod.LABEL));
         LegacyMods.LEAVE.reset();
     }
 

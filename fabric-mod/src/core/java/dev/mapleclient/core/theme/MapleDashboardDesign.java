@@ -120,7 +120,6 @@ public final class MapleDashboardDesign {
     public static final int SESSION_ROW_FIRST_Y = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_FIRST_Y;
     public static final int SESSION_ROW_STEP = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_STEP;
     public static final int SESSION_ROW_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_ROW_HEIGHT;
-    public static final int SESSION_PANEL_MAX_HEIGHT = MapleWebsiteTokens.MINECRAFT_DASHBOARD_SESSION_PANEL_MAX_HEIGHT;
     /** Website's type hierarchy adapted to Minecraft logical sizes and the host font line boxes. */
     public static final Typography TYPOGRAPHY = new Typography(
         MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_SMALL, MapleWebsiteTokens.MINECRAFT_TYPE_SCALE_BODY,
@@ -165,8 +164,10 @@ public final class MapleDashboardDesign {
             cards.add(new Rect(column * (cardWidth + CARD_GAP), cardsTop + row * (cardHeight + CARD_GAP), cardWidth, cardHeight));
         }
 
-        int sessionHeight = split ? Math.min(bodyHeight, SESSION_PANEL_MAX_HEIGHT) : 0;
-        Rect session = split ? new Rect(mainWidth + GAP, bodyY, sideWidth, sessionHeight) : Rect.EMPTY;
+        int cardsEnd = cardsTop + rows * cardHeight + (rows - 1) * CARD_GAP;
+        // Level with the hero at the top and the last quick card at the bottom.
+        int sessionHeight = split ? Math.min(safeHeight, cardsEnd) : 0;
+        Rect session = split ? new Rect(mainWidth + GAP, 0, sideWidth, sessionHeight) : Rect.EMPTY;
         Rect sessionHeading = split
             ? new Rect(session.x() + SESSION_INSET, session.y() + SESSION_TITLE_Y, Math.max(0, sideWidth - SESSION_INSET * 2), 9)
             : Rect.EMPTY;
@@ -182,7 +183,6 @@ public final class MapleDashboardDesign {
                 : Rect.EMPTY);
         }
 
-        int cardsEnd = cardsTop + rows * cardHeight + (rows - 1) * CARD_GAP;
         Rect featuredHeading = visibleFeatured > 0
             ? new Rect(0, cardsEnd + FEATURE_GAP, mainWidth, 10) : Rect.EMPTY;
         List<Rect> featuredCards = new ArrayList<>(2);

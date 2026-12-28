@@ -145,7 +145,7 @@ public final class MapleChrome {
         });
         bell.withAlertDot(MapleNotificationIndicator.hasAlerts()); add.accept(bell);
         right -= size + gap;
-        int chipW = stageW >= 700 ? Math.min(104, 34 + MapleUi.bodyWidth(font, playerName)) : 30;
+        int chipW = stageW >= 700 ? Math.min(136, MapleNavigationBar.profileChipWidth(font, size, playerName, true)) : 30;
         profileRect = new MenuLayout.Rect(right - chipW, by, chipW, size);
         add.accept(new InvisibleButton(profileRect.x(), by, chipW, size, "Account & Online Status", () -> {
             utilityMenuOpen = false; notifications.close(); profileMenu.toggle();
@@ -253,7 +253,7 @@ public final class MapleChrome {
         // A single navigation rail leaves the panorama and each page's composition visible.
         Gfx.fillRound(g, x, y, w, h, 8, t.panel);
         MapleAssetTextures.drawMark(g, x + 8, y + (h - 18) / 2, 18, 18, ink);
-        MapleUi.headingText(g, font, brandText, x + 32, y + (h - MapleUi.LINE) / 2, t.text);
+        MapleUi.headingText(g, font, brandText, x + 32, y + (h - MapleUi.LINE) / 2 + 2, t.text);
         Gfx.fillRound(g, x + 5, y + h - 1, w - 10, 1, 0.5f, t.border);
         if (profileRect != null) {
             double mx = mc.mouseHandler.xpos() * host.width / Math.max(1, mc.getWindow().getScreenWidth());
