@@ -1126,6 +1126,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         verifyTitleAndPing(context);
         verifySaturation(context);
         verifyNickHider(context);
+            verifyScreenshotTools(context);
             verifyTallTooltip(context);
         context.runOnClient(mc -> {
             dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
@@ -2123,6 +2124,59 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             return false;
         });
         return found[0];
+    }
+
+    /** Takes a real screenshot and clicks through the buttons of its message. */
+    private static void verifyScreenshotTools(ClientGameTestContext context) {
+        check("the screenshot hooks are applied", hasHook("net.minecraft.client.Screenshot", "maple$saved") && hasHook("net.minecraft.client.gui.screens.ChatScreen", "maple$screenshotButton"));
+        var mod = dev.mapleclient.client.mod.PvpHooks.SCREENSHOTS;
+        var folder = new java.io.File(System.getProperty("java.io.tmpdir"), "maple-shots-" + System.nanoTime());
+        check("a folder for the screenshot", folder.mkdirs());
+        var file = new java.io.File(folder, "screenshots/shot.png");
+        context.runOnClient(mc -> {
+            mc.gui.getChat().clearMessages(true);
+            mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), true);
+            net.minecraft.client.Screenshot.grab(folder, "shot.png", mc.getMainRenderTarget(), 1, message -> mc.execute(() -> mc.gui.getChat().addMessage(message)));
+        });
+        context.waitFor(mc -> chatText(mc.gui.getChat()).contains("[Delete]"));
+        context.runOnClient(mc -> {
+            check("the message has its buttons: " + chatText(mc.gui.getChat()), chatText(mc.gui.getChat()).contains("shot.png [Folder] [Delete]"));
+            check("the folder button opens the folder", chatStyle(mc.gui.getChat(), "Folder").getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.OpenFile open && open.file().equals(file.getParentFile()));
+            clickChat(mc, chatStyle(mc.gui.getChat(), "Delete"));
+            check("the first click only asks", file.isFile() && chatText(mc.gui.getChat()).contains("for good?"));
+            clickChat(mc, chatStyle(mc.gui.getChat(), "[Delete]"));
+            check("the second click deletes", !file.exists() && chatText(mc.gui.getChat()).contains("Deleted shot.png."));
+            mod.setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false);
+            mc.gui.getChat().clearMessages(true);
+        });
+        file.getParentFile().delete();
+        folder.delete();
+    }
+
+    private static void clickChat(net.minecraft.client.Minecraft mc, net.minecraft.network.chat.Style style) {
+        try {
+            var click = net.minecraft.client.gui.screens.ChatScreen.class.getDeclaredMethod("handleComponentClicked", net.minecraft.network.chat.Style.class, boolean.class);
+            click.setAccessible(true);
+            check("the click was used", (boolean) click.invoke(new net.minecraft.client.gui.screens.ChatScreen("", false), style, false));
+        } catch (ReflectiveOperationException e) { throw new AssertionError("the chat could not be clicked", e); }
+    }
+
+    /** The style of the first such text in the newest line that has it. */
+    private static net.minecraft.network.chat.Style chatStyle(net.minecraft.client.gui.components.ChatComponent chat, String text) {
+        for (var line : chatLines(chat)) {
+            var letters = new StringBuilder();
+            var styles = new java.util.ArrayList<net.minecraft.network.chat.Style>();
+            line.content().accept((at, style, codePoint) -> {
+                letters.append((char) codePoint);
+                styles.add(style);
+                return true;
+            });
+            int at = letters.indexOf(text);
+            // "Delete shot.png" is a question, not a button.
+            while (at >= 0 && styles.get(at).getClickEvent() == null) at = letters.indexOf(text, at + 1);
+            if (at >= 0) return styles.get(at);
+        }
+        throw new AssertionError("no button " + text + " in the chat");
     }
 
     private static void verifyTallTooltip(ClientGameTestContext context) {

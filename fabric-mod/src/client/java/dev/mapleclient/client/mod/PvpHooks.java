@@ -17,6 +17,7 @@ import dev.mapleclient.core.pvp.ZoomMod;
 import dev.mapleclient.core.chat.AutoTextMod;
 import dev.mapleclient.core.chat.ChatToolsMod;
 import dev.mapleclient.core.player.NickHiderMod;
+import dev.mapleclient.core.screenshot.ScreenshotToolsMod;
 import dev.mapleclient.core.visual.FullbrightMod;
 import dev.mapleclient.core.visual.PerspectiveMod;
 import dev.mapleclient.core.visual.TimeWeatherMod;
@@ -54,6 +55,7 @@ public final class PvpHooks {
     public static final dev.mapleclient.core.visual.TooltipScrollMod TOOLTIPS = new dev.mapleclient.core.visual.TooltipScrollMod();
     public static final ChatToolsMod CHAT = new ChatToolsMod();
     public static final AutoTextMod AUTO_TEXT = new AutoTextMod();
+    public static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(false);
     public static final NickHiderMod NICK_HIDER = new NickHiderMod();
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -74,7 +76,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, NICK_HIDER, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */

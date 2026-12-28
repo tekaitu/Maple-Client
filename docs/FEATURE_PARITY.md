@@ -84,11 +84,12 @@ Known HUD limits:
 | Colour saturation of the world | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
 | Scrollable tooltips | Yes | Mostly | Done (U, G) | Done (U, R) |
 | Chunk borders | Yes | Mostly | The game's own F3 + G | Done (U, R) |
-| Menu blur | Yes | Mostly | Missing | Missing |
+| Menu blur | Yes | Mostly | The game's own "Menu Background Blur" option | Done (U, R) |
 | Block information: name, picture, id and position | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Auto text: five saved messages or commands on keys | Yes | Partly | Done (U; keys G, sending C) | Done (U, R) |
 | Nick hider: chat, tab list, sidebar, name tag, Maple's menus | Yes | Partly | Done (U; chat, tab list and menus G; the sidebar only attached, the name tag C) | Done (U, R; the Scoreboard widget C) |
-| Waypoints, screenshot tools | Yes | Partly | Missing | Missing |
+| Screenshot tools: copy, open the folder, delete | Yes | Partly | Partial: no copying (U, G) | Done (U, R; opening the folder C) |
+| Waypoints | Yes | Partly | Missing | Missing |
 | Replay and clips | Yes | No | Missing, clips listed as planned | Missing |
 
 Gameplay mod notes:
@@ -100,6 +101,8 @@ Gameplay mod notes:
 - Fog in water, lava and powder snow, and that of blindness and darkness, always stays as the game makes it. The closer fog of places such as the Nether changes only with its own switch, off by default. Without distance fog, the edge of the loaded world shows as a hard border.
 - On 1.8.9 the filled sides cover the block's whole box, as the game's own outline does, so stairs are tinted beyond their steps. On 1.21.11 they follow the shape.
 - Colour Saturation uses the game's own screen effect and runs only while the mod is on and not at 100%. It takes steps of 25%, because 1.21.11 needs a prepared effect for each step. Its cost was not measured on a graphics card.
+- Menu Blur uses the game's own blur effect, twice for a smooth look, and only while a menu is open over the world. Chat and the HUD editor stay sharp. Its cost was not measured on a graphics card; drawn by one processor core instead, a 1280×720 inventory fell from 18 to 6 frames per second.
+- Screenshot Tools deletes only the picture of that message, after a second click. Minecraft 1.21.11 runs Java without a clipboard for pictures, so copying there needs help from the native library.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
 - Nick Hider changes only what this screen shows. It does not reach titles, the line above the hotbar, signs, books, screens of other mods, or the text shown when pointing at a name in chat. The skin stays visible.
@@ -159,6 +162,6 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Menu blur, then screenshot tools and waypoints.
+1. Waypoints, then copying screenshots on 1.21.11.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.

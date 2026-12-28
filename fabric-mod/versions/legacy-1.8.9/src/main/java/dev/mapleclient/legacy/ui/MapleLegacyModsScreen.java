@@ -9,6 +9,7 @@ import dev.mapleclient.core.profile.Profiles;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.legacy.hud.LegacyModContext;
+import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.gui.screen.Screen;
 import org.lwjgl.input.Keyboard;
 
@@ -77,7 +78,10 @@ public final class MapleLegacyModsScreen extends MapleLegacyScreen {
 
     @Override public void render(int mouseX, int mouseY, float partialTicks) {
         if (client.world == null) renderBackground();
-        else fill(0, 0, width, height, Appearance.theme(config).overlay);
+        else {
+            LegacyMods.blurBehindMenu();
+            fill(0, 0, width, height, Appearance.theme(config).overlay);
+        }
         if (ui == null) {
             drawUnavailable("The Mods screen is unavailable");
             return;

@@ -127,6 +127,31 @@ class VisualModsTest {
         assertEquals(6, m.top(c, -66, 300, 240, 2, 900), "so does one that is opened again");
     }
 
+    @Test void menuBlurGrowsWhenAMenuOpensAndFollowsTheWindow() throws Exception {
+        MapleConfig c = config();
+        MenuBlurMod m = new MenuBlurMod();
+        long ms = 1_000_000L, start = -5_000 * ms;
+        assertEquals(0, m.radius(c, 1080, start));
+        assertEquals(4, m.radius(c, 1080, start + 75 * ms));
+        assertEquals(8, m.radius(c, 1080, start + 150 * ms));
+        assertEquals(16, m.radius(c, 2160, start + 200 * ms));
+        assertEquals(0, m.radius(c, 1080, start + 500 * ms), "another menu, later");
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "fade"), "false");
+        assertEquals(8, m.radius(c, 1080, start + 2000 * ms));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "strength"), "0");
+        assertEquals(0, m.radius(c, 1080, start + 2100 * ms));
+    }
+
+    @Test void menuBlurOnlyChangesHowStrongTheShadeIs() throws Exception {
+        MapleConfig c = config();
+        MenuBlurMod m = new MenuBlurMod();
+        assertEquals(0x73101010, m.shade(c, 0xC0101010));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "darkness"), "100");
+        assertEquals(0xD0101010, m.shade(c, 0xD0101010));
+        ModSettings.set(c, m.id(), ModSettings.find(m.settings(), "darkness"), "0");
+        assertEquals(0x00101010, m.shade(c, 0xD0101010));
+    }
+
     @Test void chunkBordersDrawEveryLineOnce() throws Exception {
         MapleConfig c = config();
         ChunkBordersMod m = new ChunkBordersMod();
