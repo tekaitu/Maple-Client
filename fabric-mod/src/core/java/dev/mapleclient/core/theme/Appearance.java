@@ -182,6 +182,30 @@ public final class Appearance {
         return new MapleTheme(overlay, panel, surface, border, resolvedAccent, accentLight, accentDark, textColor, muted, good, surfaceHover, field, fieldHover, popup, glass, light, animations);
     }
 
+    /** The themes that differ from each other: "Default" looks exactly like "Light", which says what it is. */
+    public static List<String> distinctThemes() { return Arrays.asList(THEMES).subList(1, THEMES.length); }
+    /** The one of {@link #distinctThemes} that looks like the current theme. */
+    public static String distinctTheme(MapleConfig config) {
+        String theme = get(config, "theme");
+        return theme.equals(THEMES[DEFAULT]) ? THEMES[LIGHT] : theme;
+    }
+
+    /** Four solid colours for the picture of each of {@link #distinctThemes}, with the player's own accent and text colour: background, surface, text and accent. */
+    public static int[] themeColours(MapleConfig config) {
+        int accent = 0xFF000000 | ColorValue.parse(get(config, "accent")), text = index(TEXTS, get(config, "textcolor"));
+        List<String> themes = distinctThemes();
+        int[] all = new int[themes.size() * 4];
+        for (int i = 0; i < themes.size(); i++) {
+            MapleTheme theme = build(themeIndex(themes.get(i)), accent, text, 100, 0, false);
+            int background = 0xFF000000 | theme.panel;
+            all[i * 4] = background;
+            all[i * 4 + 1] = Colors.mix(background, 0xFF000000 | theme.cardSurface, (theme.cardSurface >>> 24) / 255f);
+            all[i * 4 + 2] = theme.text;
+            all[i * 4 + 3] = theme.accent;
+        }
+        return all;
+    }
+
     /** Palette summary for Theme preview cards: {panelRgb, popupRgb, cardRgb, textRgb, isLight(0/1), isGlass(0/1)}. */
     public static int[] previewColors(int themeIndex) {
         int i = Math.max(0, Math.min(THEMES.length - 1, themeIndex));

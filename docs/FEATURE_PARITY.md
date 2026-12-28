@@ -148,13 +148,13 @@ Gameplay mod notes:
 
 "Animations" works in every Maple menu on both versions (U, R): with it off, switches, lists, hover colours and scrolling change at once. The setting existed before, but nothing read it. HUD widgets have their own options. On 1.8.9 the Appearance page leaves out "Blur", because the Menu Blur mod does that there, for Maple's menus and the game's.
 
-On 1.21.11 the shared Appearance page picks a theme from a list; the old menu's gallery of theme previews has not been moved. Cosmetics, chat and notifications were pages of the old menu too, and are still reached from Home and the HUD editor.
+The Appearance page shows every theme as a small picture, in the player's own accent and text colour, on both versions (U, R). "Default" is left out there because it looks exactly like "Light"; a player who has it sees "Light" chosen. Cosmetics, chat and notifications were pages of the old menu too, and are still reached from Home and the HUD editor.
 
 Profile sharing codes, an account switcher, hosted worlds and a voice chat exist in Lunar and not in Maple in game.
 
 ### Icons and logo
 
-- Maple draws its own 104 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
+- Maple draws its own 106 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
 - The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
 - The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
@@ -190,5 +190,5 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Smaller gaps from the tables above: the gallery of theme previews.
+1. Smaller gaps: rounded corners for blurred panels in the HUD editor on 1.21.11, and linked widgets that make room when one of them grows.
 
