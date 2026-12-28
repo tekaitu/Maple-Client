@@ -95,6 +95,12 @@ final class TestContext implements ModContext {
     final List<double[]> tnt = new ArrayList<double[]>();
     java.util.function.Predicate<double[]> hidden = at -> false;
     @Override public void litTnt(TntVisitor visitor) { for (double[] t : tnt) visitor.tnt((int) t[0], t[1], t[2], t[3], (float) t[4]); }
+    final java.util.Map<Integer, double[]> living = new java.util.HashMap<Integer, double[]>();
+    @Override public boolean living(int id, double[] out) {
+        double[] it = living.get(id);
+        if (it != null) System.arraycopy(it, 0, out, 0, 4);
+        return it != null;
+    }
     @Override public boolean canSee(double x, double y, double z) { return !hidden.test(new double[] {x, y, z}); }
 
     /** Records what a widget draws. */

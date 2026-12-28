@@ -2261,6 +2261,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             game.litTnt((id, x, y, z, left) -> check("there is no TNT", false));
             check("nothing is in sight", !game.canSee(0, 0, 0));
             check("this version knows the fuse", tnt.settings().stream().noneMatch(s -> s.key().equals("fuse")));
+            check("nothing lives here", !game.living(1, new double[4]));
             var particles = dev.mapleclient.client.mod.PvpHooks.PARTICLES;
             var config = game.config();
             var explosion = net.minecraft.core.particles.ParticleTypes.EXPLOSION;

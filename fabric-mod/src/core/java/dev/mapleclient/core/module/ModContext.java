@@ -74,6 +74,14 @@ public interface ModContext {
     /** All lit TNT the game knows about. */
     default void litTnt(TntVisitor visitor) { }
 
+    /**
+     * What the game knows about a living entity.
+     *
+     * @param out receives the middle of its head and its health with absorption, as x, y, z and health points
+     * @return false when there is no such entity here
+     */
+    default boolean living(int id, double[] out) { return false; }
+
     /** Whether no block hides a point of the world from the player's eyes. */
     default boolean canSee(double x, double y, double z) { return true; }
 

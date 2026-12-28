@@ -61,6 +61,7 @@ public final class PvpHooks {
     public static final NickHiderMod NICK_HIDER = new NickHiderMod();
     public static final WaypointsMod WAYPOINTS = new WaypointsMod();
     public static final dev.mapleclient.core.visual.ParticlesMod PARTICLES = new dev.mapleclient.core.visual.ParticlesMod();
+    public static final dev.mapleclient.core.visual.DamageIndicatorMod DAMAGE = new dev.mapleclient.core.visual.DamageIndicatorMod();
     public static final dev.mapleclient.core.visual.TntCountdownMod TNT = new dev.mapleclient.core.visual.TntCountdownMod(true);
     public static final PerspectiveMod PERSPECTIVE = new PerspectiveMod();
     public static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
@@ -81,7 +82,7 @@ public final class PvpHooks {
 
     private PvpHooks() { }
 
-    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, PARTICLES, NAMETAG}; }
+    public static MapleMod[] modules() { return new MapleMod[] {ZOOM, HIT_COLOR, LOW_FIRE, CROSSHAIR, TOGGLE, RAW, HITBOXES, FULLBRIGHT, TIME_WEATHER, BLOCK_OUTLINE, FOG, HURT_CAMERA, TITLES, TAB_LIST, SATURATION, TOOLTIPS, PERSPECTIVE, CHAT, AUTO_TEXT, SCREENSHOTS, NICK_HIDER, WAYPOINTS, TNT, DAMAGE, PARTICLES, NAMETAG}; }
 
     private static MapleConfig cfg() { return ClientModContext.INSTANCE.config(); }
     /** Whether the Hit Color module is on (armour takes its tint too). */
@@ -304,7 +305,7 @@ public final class PvpHooks {
 
     /** The projection the world is drawn with, kept while markers need it. */
     public static org.joml.Matrix4f worldProjection(org.joml.Matrix4f projection, net.minecraft.client.Camera camera) {
-        if (on(WAYPOINTS) || on(TNT)) ClientModContext.INSTANCE.look(projection, camera);
+        if (on(WAYPOINTS) || on(TNT) || on(DAMAGE)) ClientModContext.INSTANCE.look(projection, camera);
         return projection;
     }
 
@@ -326,6 +327,7 @@ public final class PvpHooks {
     /** The local player is attacking {@code target}. */
     public static void attacked(net.minecraft.world.entity.Entity target) {
         if (!(target instanceof net.minecraft.world.entity.LivingEntity)) return;
+        DAMAGE.attacked(ClientModContext.INSTANCE, target.getId(), System.currentTimeMillis());
         var kind = PARTICLES.onAttack(cfg(), target.getId(), System.currentTimeMillis());
         if (kind != null) addHitParticles(Minecraft.getInstance().particleEngine, target, kind == dev.mapleclient.core.visual.ParticlesMod.Hit.CRITICAL
             ? net.minecraft.core.particles.ParticleTypes.CRIT : net.minecraft.core.particles.ParticleTypes.ENCHANTED_HIT, PARTICLES.times(cfg()));

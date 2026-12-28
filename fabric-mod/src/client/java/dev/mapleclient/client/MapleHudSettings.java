@@ -29,6 +29,7 @@ public final class MapleHudSettings {
         PerfMeter.HUD.begin();
         dev.mapleclient.client.mod.PvpHooks.WAYPOINTS.draw(canvas, ctx);
         dev.mapleclient.client.mod.PvpHooks.TNT.draw(canvas, ctx);
+        dev.mapleclient.client.mod.PvpHooks.DAMAGE.draw(canvas, ctx, System.currentTimeMillis());
         List<HudElement> all = HudElementRegistry.all();
         for (int i = 0; i < all.size(); i++) {
             HudElement e = all.get(i);

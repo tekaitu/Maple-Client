@@ -78,7 +78,8 @@ Known HUD limits:
 | Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
 | Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
 | Particles: more or fewer on hits, on every hit, and none for blocks, explosions or own effects | Yes | Mostly | Done (U; attached in the real client and hiding G, not seen in a world) | Done (U, R; only creative breaking tried for block pieces) |
-| Motion blur, item physics, 3D skins, classic PvP look, damage indicator | Yes | Mostly | Missing, listed as planned | Missing |
+| Damage indicator: how much each own melee hit took, floating beside the target | Yes | Mostly | Done (U; without a world G, not seen in a world) | Done (U, R) |
+| Motion blur, item physics, 3D skins, classic PvP look | Yes | Mostly | Missing, listed as planned | Missing |
 | Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
 | Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
@@ -111,6 +112,7 @@ Gameplay mod notes:
 - Waypoints are drawn with the HUD, so they show through walls and disappear with F1 and F3. Each world and server has its own list, saved as a small text file in `config/maple-client/waypoints`. A server that moves to another address starts a new list. The last death is marked while the mod is on, and the next death replaces it unless the player changed it. The old Java menu has the options but no list.
 - TNT Countdown labels only TNT whose middle is in sight, at most 24 labels and 64 blocks away; TNT in one spot shares a label. Minecraft 1.21.11 knows each fuse. 1.8.9 does not, so there the time runs from when the TNT appears, with a fuse length the player can set, and TNT lit by another explosion shows "soon". TNT in minecarts has no label. The cost with a lot of TNT was not measured.
 - Particles changes nothing but the picture, and only for this player. The amount goes in steps of 100% because the game adds hit particles in whole bursts. Hiding explosions leaves the puff of a dying mob, which is a different particle. "My potion bubbles" goes by place, so bubbles of someone standing in the same spot disappear too.
+- Damage Indicator compares the health the server sends before and after a hit, with absorption, and counts only the first loss within a second. So a killing hit shows what was left, burning in that moment can be taken for the hit, arrows show nothing, and neither does a server that hides health. Numbers behind a wall are not drawn.
 - Team view is set aside. Lunar gets teammates' positions from servers that take part in its own programme; no server sends them to Maple. Drawing the players this client knows about anyway would show them through walls, which servers forbid. It needs a server plugin or the Maple services first.
 - Scrollable Tooltips moves only tooltips that are taller than the screen; the menu behind still gets the mouse wheel too.
 - Auto Text sends only when its key is pressed, once per press and at most one message a second. There are no timers or triggers.
@@ -173,8 +175,7 @@ Minecraft 1.21.11 at the title screen, software OpenGL, 1280×720, GUI scale 2, 
 
 ## Next
 
-1. Damage indicator.
-2. Motion blur.
-3. Item physics, 3D skins and the classic PvP look.
+1. Motion blur.
+2. Item physics, 3D skins and the classic PvP look.
 
 Decisions for the owner: the white leaf on the light toolbar has low contrast.
