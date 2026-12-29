@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.mapleclient.client.cosmetics.MapleAvatarRenderStateAccess;
 import dev.mapleclient.client.cosmetics.MapleCosmeticLayer;
 import dev.mapleclient.client.cosmetics.MapleCosmeticManager;
+import dev.mapleclient.client.glyph.Nametags;
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.client.render.SkinLayers;
 import dev.mapleclient.core.visual.SkinShape;
@@ -62,7 +63,8 @@ public abstract class AvatarRendererMixin {
                 MapleCosmeticLayer.prepare(state, MapleCosmeticManager.cosmeticsForPlayer(uuid));
             }
             if (state != null && state.nameTag != null && avatar instanceof net.minecraft.world.entity.player.Player) {
-                state.nameTag = PvpHooks.hideName(dev.mapleclient.client.glyph.MapleGlyph.decorate(state.nameTag, uuid));
+                state.nameTag = PvpHooks.hideName(Nametags.decorate(state.nameTag, avatar));
+                state.nameTagAttachment = Nametags.place(state.nameTagAttachment, avatar);
             }
         }
     }
@@ -90,6 +92,6 @@ public abstract class AvatarRendererMixin {
         if (cir.getReturnValueZ()) return;
         Minecraft mc = Minecraft.getInstance();
         if (avatar != mc.player || mc.options.hideGui || mc.options.getCameraType().isFirstPerson()) return;
-        if (PvpHooks.showOwnNametag()) cir.setReturnValue(true);
+        if (Nametags.showsOwn(mc.player)) cir.setReturnValue(true);
     }
 }

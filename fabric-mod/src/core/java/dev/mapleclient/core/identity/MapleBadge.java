@@ -116,10 +116,14 @@ public final class MapleBadge {
             case "developement":
                 return new MapleBadge("development", "Development", Category.ROLE, Color.BLUE, 42, null, null);
             case "moderation":
+            case "moderator":
             case "mod":
                 return new MapleBadge("moderation", "Moderation", Category.ROLE, Color.CYAN, 45, null, null);
             case "production":
                 return new MapleBadge("production", "Production", Category.ROLE, Color.GREEN, 48, null, null);
+            case "helper":
+            case "support":
+                return new MapleBadge("helper", "Helper", Category.ROLE, Color.GREEN, 49, null, null);
             case "maple_team":
             case "team":
             case "staff":

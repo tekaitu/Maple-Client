@@ -139,7 +139,8 @@ public final class MapleModsScreen extends MapleScreen {
 
     @Override public boolean charTyped(CharacterEvent event) {
         shiftTapped = false;
-        return ui != null && drained(ui.compositionCommit(event.codepointAsString())) || super.charTyped(event);
+        // Text that no field takes starts a search; only plain text input knows that.
+        return ui != null && drained(ui.compositionCommit(event.codepointAsString()) || ui.text(event.codepointAsString())) || super.charTyped(event);
     }
 
     /** Applies what the player just did. */

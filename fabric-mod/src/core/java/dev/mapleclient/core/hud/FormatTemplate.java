@@ -83,4 +83,21 @@ public final class FormatTemplate {
 
         private static boolean same(String a, String b) { return a == null ? b == null : a.equals(b); }
     }
+
+    /** What a style writes before and after the value, kept until the style changes. */
+    static final class Parts {
+        private String style, label, unit;
+        String before = "", after = "", afterLabel = "";
+
+        void update(String style, String label, String unit) {
+            if (Cache.same(style, this.style) && Cache.same(label, this.label) && Cache.same(unit, this.unit)) return;
+            this.style = style; this.label = label; this.unit = unit;
+            String template = template(style, label, unit);
+            if (!valid(template)) template = VALUE;
+            int at = template.indexOf(VALUE);
+            before = template.substring(0, at);
+            after = template.substring(at + VALUE.length());
+            afterLabel = label != null && before.startsWith(label) ? before.substring(label.length()) : before;
+        }
+    }
 }

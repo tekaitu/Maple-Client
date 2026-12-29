@@ -19,6 +19,7 @@ public abstract class MapleLegacyScreen extends Screen {
     MapleUiNative.Session ui;
     /** Where the session's top-left corner is on the screen. */
     int originX, originY;
+    private boolean shiftTapped;
 
     MapleLegacyScreen(Screen parent) { this.parent = parent; }
 
@@ -96,6 +97,7 @@ public abstract class MapleLegacyScreen extends Screen {
     // ---- input ----------------------------------------------------------------------------------------------------
 
     @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        shiftTapped = false;
         if (ui != null && ui.mouse(mouseX - originX, mouseY - originY, button, true)) drain();
         else super.mouseClicked(mouseX, mouseY, button);
     }
@@ -118,13 +120,21 @@ public abstract class MapleLegacyScreen extends Screen {
 
     @Override public void handleKeyboard() {
         super.handleKeyboard();
-        if (!Keyboard.getEventKeyState() && ui != null) {
+        if (Keyboard.getEventKeyState()) return;
+        // Right Shift opens Maple and closes it again. It can also begin a capital letter, so only a tap on its own counts.
+        if (shiftTapped && Keyboard.getEventKey() == Keyboard.KEY_RSHIFT) {
+            shiftTapped = false;
+            client.setScreen(client.world == null ? parent : null);
+            return;
+        }
+        if (ui != null) {
             int key = LegacyKeys.toGlfw(Keyboard.getEventKey());
             if (key >= 0) ui.key(key, false, hasShiftDown(), hasControlDown(), hasAltDown());
         }
     }
 
     @Override protected void keyPressed(char typed, int keyCode) {
+        shiftTapped = keyCode == Keyboard.KEY_RSHIFT && !Keyboard.isRepeatEvent();
         if (ui != null && (key(keyCode) | type(typed))) {
             drain();
             return;

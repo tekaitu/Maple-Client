@@ -35,10 +35,12 @@ public final class IconSheet {
     private static final double STROKE = 2, SOFT = .24;
     private static final int MOD_COLUMNS = 10, MOD_UNITS = 48, MOD_PIXELS = 256;
     private static final double MOD_STROKE = 2.5, MOD_SOFT = .14, MOD_HAZE = .3, MARGIN = 6;
-    private static final int LOGO = 512, RANK_LEAF = 32, BRAND_LEAF = 64;
+    private static final int LOGO = 512;
+    /** Heights in pixels in which the marks beside names are drawn: 9 GUI units at every GUI scale, and steps between for nametags. */
+    private static final int[] MARKS = {9, 12, 15, 18, 22, 27, 36, 45, 64};
     private static final Pattern NUMBER = Pattern.compile("-?(?:\\d+\\.?\\d*|\\.\\d+)");
     private static final Pattern COMMAND = Pattern.compile("([MLHVCAZ])([^MLHVCAZ]*)");
-    private static final Pattern RANK = Pattern.compile("\", 0xFF([0-9A-F]{6}), '\\\\uE\\d{3}', \"([a-z_]+\\.png)\"");
+    private static final Pattern RANK = Pattern.compile("[A-Z_]+\\(\"[a-z_]+\", \"[^\"]+\", 0xFF([0-9A-F]{6}), '(\\\\uE[0-9A-F]{3})'");
 
     private IconSheet() { }
 
@@ -53,15 +55,60 @@ public final class IconSheet {
         double[] box = numbers(logo.getAttribute("viewBox"));
         write(leaf(leaf, box, LOGO, 0, gradient(logo)), textures.resolve("gui/maple-mark.png"));
 
-        write(leaf(leaf, box, BRAND_LEAF, 4, Color.WHITE), textures.resolve("font/maple_brand.png"));
-
+        // The marks beside names: the same leaf in the colour of each rank.
         Matcher rank = RANK.matcher(Files.readString(root.resolve("src/core/java/dev/mapleclient/core/identity/MapleRank.java")));
-        int ranks = 0;
-        for (; rank.find(); ranks++) {
-            Color color = new Color(Integer.parseInt(rank.group(1), 16));
-            write(leaf(leaf, box, RANK_LEAF, 1.5, color), textures.resolve("font/" + rank.group(2)));
+        List<Color> colors = new ArrayList<>();
+        StringBuilder characters = new StringBuilder();
+        while (rank.find()) {
+            colors.add(new Color(Integer.parseInt(rank.group(1), 16)));
+            characters.append(rank.group(2));
         }
-        if (ranks == 0) throw new IOException("Found no rank leaves in MapleRank.java");
+        if (colors.isEmpty()) throw new IOException("Found no ranks in MapleRank.java");
+        for (int size : MARKS) {
+            BufferedImage sheet = new BufferedImage(colors.size() * size, size, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < colors.size(); i++) mark(sheet, i * size, size, leaf, box, colors.get(i));
+            write(sheet, textures.resolve("font/marks_" + size + ".png"));
+            Files.writeString(textures.resolveSibling("font").resolve("marks_" + size + ".json"), """
+                {
+                  "providers": [
+                    { "type": "bitmap", "file": "maple_core:font/marks_%d.png", "ascent": 8, "height": 9, "chars": ["%s"] },
+                    { "type": "space", "advances": { " ": 1 } }
+                  ]
+                }
+                """.formatted(size, characters));
+        }
+    }
+
+    /** One mark, drawn large and averaged down, so that a small one is as smooth as a large one. */
+    private static void mark(BufferedImage sheet, int left, int size, Shape leaf, double[] box, Color color) {
+        int times = Math.max(4, 256 / size), large = size * times;
+        BufferedImage image = leaf(leaf, box, large, large / 24.0, shaded(color, box));
+        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+            long a = 0, r = 0, gr = 0, b = 0;
+            for (int v = 0; v < times; v++) for (int u = 0; u < times; u++) {
+                int p = image.getRGB(x * times + u, y * times + v), alpha = p >>> 24;
+                a += alpha;
+                r += alpha * (p >> 16 & 255);
+                gr += alpha * (p >> 8 & 255);
+                b += alpha * (p & 255);
+            }
+            int alpha = (int) Math.round(a / (double) (times * times));
+            // Minecraft measures a glyph up to its last column that is not empty. This makes every mark equally wide at every size.
+            if (x == size - 1 && y == size / 2) alpha = Math.max(1, alpha);
+            if (a == 0) sheet.setRGB(left + x, y, alpha << 24 | color.getRGB() & 0xFFFFFF);
+            else sheet.setRGB(left + x, y, alpha << 24 | (int) (r / a) << 16 | (int) (gr / a) << 8 | (int) (b / a));
+        }
+    }
+
+    /** The colour with the light of the logo's gradient: a little brighter at the top, a little darker at the bottom. */
+    private static Paint shaded(Color color, double[] box) {
+        return new LinearGradientPaint(new Point2D.Double(0, box[1]), new Point2D.Double(0, box[1] + box[3]), new float[] {0, .5f, 1},
+            new Color[] {blend(color, 255, .16), color, blend(color, 0, .1)});
+    }
+
+    private static Color blend(Color color, int to, double part) {
+        return new Color((int) Math.round(color.getRed() + (to - color.getRed()) * part), (int) Math.round(color.getGreen() + (to - color.getGreen()) * part),
+            (int) Math.round(color.getBlue() + (to - color.getBlue()) * part));
     }
 
     private static BufferedImage icons(Path source) throws Exception {

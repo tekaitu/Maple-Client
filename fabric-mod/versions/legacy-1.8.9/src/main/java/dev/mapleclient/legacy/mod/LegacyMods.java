@@ -360,9 +360,11 @@ public final class LegacyMods {
     /** Your own name over your head in third person. Menus that draw the player turn entity shadows off first and stay without a name. */
     public static boolean showsOwnName(LivingEntity entity) {
         MinecraftClient game = MinecraftClient.getInstance();
-        return entity == game.player && game.options.perspective != 0 && MinecraftClient.isHudEnabled() && entity.rider == null && !entity.isInvisible()
-            && game.getEntityRenderManager().shouldRenderShadows() && NAMETAG.showOwn(config());
+        return entity == game.player && game.options.perspective != 0 && MinecraftClient.isHudEnabled()
+            && game.getEntityRenderManager().shouldRenderShadows() && LegacyNametags.showsOwn(entity, NAMETAG);
     }
+
+    static boolean marksServerNames() { return NAMETAG.marksServerNames(config()); }
 
     // ---- toggle sprint and sneak ---------------------------------------------------------------------------------------------
 
@@ -370,6 +372,7 @@ public final class LegacyMods {
     public static void tick(MinecraftClient game) {
         MapleConfig config = config();
         refreshChatNames(game);
+        LegacyNametags.tick(game, NAMETAG);
         boolean enabled = on(TOGGLE);
         SPRINT.update(enabled && TOGGLE.sprint(config), presses(game.options.sprintKey));
         SNEAK.update(enabled && TOGGLE.sneak(config), presses(game.options.sneakKey));

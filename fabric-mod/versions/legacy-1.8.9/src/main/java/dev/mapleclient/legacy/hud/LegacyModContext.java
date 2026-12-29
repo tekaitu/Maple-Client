@@ -18,6 +18,7 @@ import dev.mapleclient.core.module.ScoreboardInfo;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.legacy.ui.LegacyCanvas;
+import dev.mapleclient.legacy.ui.LegacyKeyBinds;
 import dev.mapleclient.legacy.ui.MapleLegacyScreen;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.Block;
@@ -175,9 +176,15 @@ public final class LegacyModContext implements ModContext {
     @Override public List<ItemInfo> armor() {
         ClientPlayerEntity p = player();
         List<ItemInfo> out = new ArrayList<ItemInfo>(4);
+        // While the HUD is arranged without armor on, examples show what the widget will look like.
+        boolean example = p == null;
+        if (!example && editing()) {
+            example = true;
+            for (ItemStack worn : p.inventory.armor) example &= worn == null;
+        }
         for (int i = 0; i < 4; i++) {
             // The game counts from the boots up.
-            ItemStack stack = p == null ? sampleArmor(i) : p.inventory.armor[3 - i];
+            ItemStack stack = example ? sampleArmor(i) : p.inventory.armor[3 - i];
             out.add(stack == null ? null : new ItemInfo(stack, stack.isDamageable() ? stack.getMaxDamage() : 0, stack.getMaxDamage() - stack.getDamage()));
         }
         return out;
@@ -258,19 +265,25 @@ public final class LegacyModContext implements ModContext {
         return out;
     }
 
-    @Override public boolean isActionDown(GameAction action) {
+    @Override public boolean isActionDown(GameAction action) { return key(action).isPressed(); }
+
+    @Override public String actionKey(GameAction action) {
+        int code = key(action).getCode();
+        // The game counts mouse buttons from -100.
+        if (code < 0) return code == -100 ? "LMB" : code == -99 ? "RMB" : code == -98 ? "MMB" : "M" + (code + 101);
+        return code == 0 ? "" : LegacyKeyBinds.label(code);
+    }
+
+    private static KeyBinding key(GameAction action) {
         GameOptions o = game().options;
-        KeyBinding key;
         switch (action) {
-            case FORWARD: key = o.forwardKey; break;
-            case LEFT: key = o.leftKey; break;
-            case BACK: key = o.backKey; break;
-            case RIGHT: key = o.rightKey; break;
-            case JUMP: key = o.jumpKey; break;
-            case ATTACK: key = o.attackKey; break;
-            case USE: key = o.useKey; break;
-            default: return false;
+            case FORWARD: return o.forwardKey;
+            case LEFT: return o.leftKey;
+            case BACK: return o.backKey;
+            case RIGHT: return o.rightKey;
+            case JUMP: return o.jumpKey;
+            case ATTACK: return o.attackKey;
+            default: return o.useKey;
         }
-        return key.isPressed();
     }
 }

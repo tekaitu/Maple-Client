@@ -41,11 +41,11 @@ No check here was made on Windows, macOS, a real graphics card or a multiplayer 
 | Server address, resource pack, memory | Yes | Partly | Done (U; in a world C) | Done (U; server address C) |
 | Friends list | Yes | No | On hold | Missing |
 | Saturation, item counter | Yes | Partly | Done (U; in a world C) | Done (U, R) |
-| Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R; own colour and hiding U) |
+| Scoreboard: move, resize, hide the numbers, the title or all of it | Yes | Mostly | Done (U, R) | Done (U, R) |
+| Boss bar: move, resize, recolour, percentage, hide | Yes | Partly | Done (U, R) | Done (U, R; own colour and hiding U) |
 | Stopwatch with start, pause and reset keys | Yes | Partly | Done (U; in a world C) | Done (U, R) |
 | Cooldowns | Yes | Partly | Done (U; times checked against the game's cooldowns, not seen in a world) | Ender pearls only (U, R): the time is set by the player |
-| TNT countdown | Yes | Partly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| TNT countdown | Yes | Partly | Done (U, R) | Done (U, R) |
 | Team view | Yes | Partly | Set aside, see below | Set aside, see below |
 | Linked widgets, "apply to all" | Yes | Partly | Done (U, G); not in the old Java editor | Done (U, R) |
 
@@ -62,6 +62,7 @@ Known HUD limits:
 - Linked widgets make room when one of them grows, away from the side of the screen they belong to, and return when it shrinks (U, G, R). Links made before this are left alone until they are made or moved again.
 - Dragging the corner of a widget keeps its shape, as the "Size" option does. The outline used to follow the mouse to sizes the widget could not have.
 - The Reach, Combo and damage widgets count a stab with a 1.21.11 spear (U; hook G, not yet used in a world). The game only tells the server that you stabbed, so Maple asks the game's own search what the spear went through. The charge with a held spear is not counted, because only the server knows whom it hits.
+- Widgets make room for the scoreboard, boss bars, effects, action bar and hotbar, and hide behind the player list and the open chat, without changing the layout (U, R on both versions). See [GAME_AND_SERVER_HUD.md](fabric-ui/GAME_AND_SERVER_HUD.md).
 - Every widget has its own default place, and one that is switched on in the menu, with its key or in the editor moves below whatever is already there (U). Widgets with a changing size, such as several boss bars at once, can still grow into another one.
 - In 1.21.11, blurred panels end in the same rounded corners as the panel itself (U, G, inspected at interface scales 2 and 3).
 - A widget that was removed leaves its place free. It used to take clicks and show an outline there, and the small toolbar then stayed away or beside another widget (U, R).
@@ -72,22 +73,23 @@ Known HUD limits:
 | --- | --- | --- | --- | --- |
 | Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
 | Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
-| Your own nametag in third person | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
+| Your own nametag in third person, once also where the server draws names itself | Yes | Yes | Done (U, R) | Done (U, R) |
+| The leaf in the colour of the role | Yes | Partly | Done (U, R with test roles) | Done (U, R with test roles) |
 | Maple leaf beside players who use Maple right now, on any server, with a privacy switch | Own badge | Own badge | @@ | Done (U, R with two games on two local servers and test identities; never with official accounts) |
 | Raw mouse input | Yes | Yes | Done (from earlier work, not rechecked here) | Windows only (U; R with a simulated mouse, not yet tried on Windows) |
-| Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R; long history C) |
+| Fullbright, time and weather | Yes | Mostly | Done (U, R) | Done (U, R) |
+| Free look (Perspective) | Yes | Yes | Done (U, R) | Done (U, R) |
+| Chat tools: message times, click to copy, longer history | Yes | Mostly | Done (U, R) | Done (U, R; long history C) |
 | Chat: hidden words, stacked repeats | Yes | Mostly | Done (U; checked in the running client's chat, not in a world) | Done (U, R) |
 | Particles: more or fewer on hits, on every hit, and none for blocks, explosions or own effects | Yes | Mostly | Done (U; attached in the real client and hiding G, not seen in a world) | Done (U, R; only creative breaking tried for block pieces) |
 | Damage indicator: how much each own melee hit took, floating beside the target | Yes | Mostly | Done (U; without a world G, not seen in a world) | Done (U, R) |
 | Motion blur with adjustable strength | Yes | Mostly | Done (U; mixing the right colours G, not seen in a world) | Done (U, R) |
 | Item physics: dropped items lie on the ground and tumble while falling | Yes | Mostly | Done (U; where lying items end up G, not seen in a world) | Done (U, R) |
-| Classic PvP look: steady held item, swing while blocking, sword blocks instead of the shield | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R): steady item and swing; the version has no shields |
+| Classic PvP look: steady held item, swing while blocking, sword blocks instead of the shield | Yes | Mostly | Done (U, R) | Done (U, R): steady item and swing; the version has no shields |
 | 3D skins: the outer layer stands out, with adjustable depth and distance | Yes | Mostly | Done (U; players drawn by the real client G, not seen in a world; own arm only attached) | Done (U, R) |
 | Block outline: colour, opacity, width, filled sides, or hidden | Yes | Yes | Done (U; drawn through the real client's own method, not seen in a world) | Done (U, R) |
-| Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
-| Hurt camera: weaker or no shake | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
+| Fog: thinned or removed in the distance, and in the Nether if asked | Yes | Mostly | Done (U, R) | Done (U, R) |
+| Hurt camera: weaker or no shake | Yes | Yes | Done (U, R) | Done (U, R) |
 | Field of view: steady while sprinting, drawing a bow or diving | Yes | Mostly | The game's own "FOV Effects" option | Done (U, R) |
 | Titles: smaller, fitted to the screen, or hidden | Yes | Mostly | Done (U, G; not seen in a world) | Done (U, R) |
 | Tab list: ping as a number, server text hidden | Yes | Mostly | Done (U; the ping G, the hidden text only attached) | Done (U; the ping R, the hidden text only attached) |
@@ -206,7 +208,7 @@ Profiles can be shared as a code through the clipboard. An account switcher, hos
 - Reading and scaling a large icon takes about 3 ms, so it happens beside the game and an icon appears a frame or two after its card. Measured on 1.21.11 with software rendering: the first two frames of the Mods screen take 25 to 28 ms together (32 ms with the small icons, so no slower), and each later frame 0.23 ms (0.20 before).
 - The texture that holds icons starts at 1024 by 1024 pixels and grows once to 2048 by 2048 when it is full, which only happens when somebody scrolls through all mods at GUI scale 3 or more. Above scale 4 it can fill again, and the icons then blink for a frame or two.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
-- The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
+- The small leaf before a player's name is a game font. It is drawn at nine sizes, and the game takes the one closest to the size on the screen (R). See [MAPLE_GLYPH.md](fabric-ui/MAPLE_GLYPH.md).
 - Seen in the real game: every mod's icon in the light theme on 1.21.11 and in the dark theme on 1.8.9; the title screen, dashboard and HUD editor on 1.21.11 at GUI scales 1 to 4.
 
 ## What each frame costs

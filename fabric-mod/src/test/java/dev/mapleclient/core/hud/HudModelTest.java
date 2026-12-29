@@ -252,6 +252,31 @@ class HudModelTest {
         assertTrue(keys.height() < full);
     }
 
+    @Test void keystrokesNamesAreTheOnesOnThePlayersKeyboard() {
+        assertEquals("LSHIFT", KeystrokesMod.brief("Left Shift"));
+        assertEquals("RCTRL", KeystrokesMod.brief("Right Control"));
+        assertEquals("UP", KeystrokesMod.brief("Up Arrow"));
+        assertEquals("KP5", KeystrokesMod.brief("Keypad 5"));
+        assertEquals("Z", KeystrokesMod.brief("z"));
+        assertEquals("LEFT", KeystrokesMod.brief("LEFT"));
+    }
+
+    @Test void aLineKeepsToItsSideOfTheScreenAndToTheMiddleOfAPanel() {
+        CpsMod cps = new CpsMod();
+        ModRegistry.register(cps);
+        int box = cps.baseWidth(ctx), middle = (ctx.screenWidth() - box) / 2;
+        cps.render(new TestContext.Rec(), 0, 0, 0, ctx);
+        assertEquals(5, cps.inset(ctx, box, box - 16));
+        cps.render(new TestContext.Rec(), ctx.screenWidth() - box, 0, 0, ctx);
+        assertEquals(11, cps.inset(ctx, box, box - 16));
+        cps.render(new TestContext.Rec(), middle, 0, 0, ctx);
+        assertEquals(8, cps.inset(ctx, box, box - 16));
+        ctx.config().put("mod.cps.background", "true");
+        cps.render(new TestContext.Rec(), 0, 0, 0, ctx);
+        assertEquals(8, cps.inset(ctx, box, box - 16));
+        assertEquals(0, cps.inset(ctx, box, box + 9));
+    }
+
     @Test void hudModuleSwitchControlsTheWidgetAndRunsLifecycleOnce() {
         final int[] enabled = {0}, disabled = {0};
         HudMod m = new HudMod() {

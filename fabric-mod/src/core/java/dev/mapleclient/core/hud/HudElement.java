@@ -27,6 +27,8 @@ public interface HudElement {
     default boolean startsRemoved() { return false; }
     /** Whether the widget is drawn on the HUD: switched on and not removed. */
     default boolean visible(MapleConfig config) { return enabled(config) && !removed(config); }
+    /** Whether it has anything to show right now. A widget without is not drawn, and nothing makes room for it. */
+    default boolean hasContent(dev.mapleclient.core.module.ModContext context) { return true; }
     /** Where the player put it. {@link HudPlaces} says where it is drawn. */
     default int x(MapleConfig config, int screenWidth) { return x(this, config, screenWidth, width()); }
     default int y(MapleConfig config, int screenHeight) { return y(this, config, screenHeight, height()); }

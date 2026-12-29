@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Maple's keys in the controls of Minecraft 1.8.9, which saves them in options.txt. */
-final class LegacyKeyBinds implements KeyBinds {
+public final class LegacyKeyBinds implements KeyBinds {
     private final List<KeyBinding> keys = new ArrayList<KeyBinding>();
     private final List<String> names = new ArrayList<String>();
 
@@ -31,7 +31,7 @@ final class LegacyKeyBinds implements KeyBinds {
     @Override public String key(int row) { return label(keys.get(row).getCode()); }
 
     /** The game calls these keys LMENU and the like. */
-    private static String label(int code) {
+    public static String label(int code) {
         switch (code) {
             case Keyboard.KEY_NONE: return "None";
             case Keyboard.KEY_LSHIFT: return "Left Shift";

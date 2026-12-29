@@ -26,6 +26,7 @@ public final class FriendsListMod extends HudMod {
     private static final List<Setting> OWN = Collections.unmodifiableList(Arrays.asList(
         Setting.slider("maxrows", "Friends shown", "How many friends fit on the list before it stops.", 5, 3, 10, 1, "").group("List"),
         Setting.toggle("offline", "Show offline friends", "Also list friends who are not online, below the ones who are.", false).group("List"),
+        Setting.toggle("always", "Show when nobody is online", "Keep the list on screen while it is empty.", false).group("List"),
         Setting.toggle("dots", "Status dots", "A coloured dot before each name: online, in a game, away.", true).group("List"),
         Setting.toggle("subtext", "Presence label", "Show compact status text (Online, In Game, Away) under each friend.", true).group("List")));
 
@@ -84,6 +85,10 @@ public final class FriendsListMod extends HudMod {
     }
 
     private int countOnline() { int n = 0; for (FriendEntry f : SocialData.friends()) if (f.online()) n++; return n; }
+
+    @Override public boolean hasContent(ModContext m) {
+        return m.editing() || !m.inWorld() || on(m.config(), "always") || !rows(m.config()).isEmpty();
+    }
 
     @Override protected int baseWidth(ModContext m) {
         MapleConfig c = m.config();

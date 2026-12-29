@@ -179,7 +179,7 @@ public final class MapleAssetTextures {
     }
 
     public static void drawRankLeaf(GuiGraphics g, MapleRank rank, int x, int y, int size) {
-        SharpImages.leaf(g, x, y, size, (rank == null ? MapleRank.REGULAR : rank).argb());
+        SharpImages.mark(g, rank == null ? MapleRank.REGULAR : rank, x, y, size);
     }
 
 

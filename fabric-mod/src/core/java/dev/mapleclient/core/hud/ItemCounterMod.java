@@ -92,6 +92,7 @@ public final class ItemCounterMod extends HudMod {
         return (horizontal(m) ? Math.max(widest, row) : widest) + PAD * 2;
     }
 
+    @Override public boolean hasContent(ModContext m) { return !shown(m).isEmpty(); }
     @Override protected int baseHeight(ModContext m) { return PAD * 2 - 2 + ROW * (horizontal(m) ? 1 : Math.max(1, shown(m).size())); }
 
     @Override protected void draw(Canvas canvas, int x, int y, float tick, ModContext m) {

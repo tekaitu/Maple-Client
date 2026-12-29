@@ -21,7 +21,7 @@ public final class BossBarHook {
     /** The game is about to draw these bars. Returns true when the widget draws them instead; behind F3 the game keeps them. */
     public static boolean take(Collection<? extends BossEvent> events) {
         Minecraft mc = Minecraft.getInstance();
-        if (events.isEmpty() || mc.getDebugOverlay().showDebugScreen()) return false;
+        if (events.isEmpty() || mc.debugEntries.isOverlayVisible()) return false;
         var config = ClientModContext.INSTANCE.config();
         if (HudElementRegistry.find("boss_bar").filter(widget -> widget.visible(config)).isEmpty()) return false;
         List<BossBarInfo> taken = new ArrayList<>(events.size());

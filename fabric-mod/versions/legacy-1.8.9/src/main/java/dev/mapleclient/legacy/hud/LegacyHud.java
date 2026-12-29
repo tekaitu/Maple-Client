@@ -2,12 +2,13 @@ package dev.mapleclient.legacy.hud;
 
 import dev.mapleclient.core.chat.AutoTextMod;
 import dev.mapleclient.core.combat.CombatTracker;
+import dev.mapleclient.core.compose.GameHud;
+import dev.mapleclient.core.compose.HudStage;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.CoreWidgets;
 import dev.mapleclient.core.hud.HudElement;
 import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
-import dev.mapleclient.core.hud.HudPlaces;
 import dev.mapleclient.core.hud.ItemTrackerMod;
 import dev.mapleclient.core.identity.LauncherRecognition;
 import dev.mapleclient.core.identity.PlayerRecognition;
@@ -38,9 +39,10 @@ import java.util.Map;
 
 /** Runs the shared Maple widgets in Minecraft 1.8.9: registration, keys, the per-tick update and drawing. Called by the mixins. */
 public final class LegacyHud {
-    private static final HudPlaces PLACES = new HudPlaces();
+    private static final HudStage STAGE = new HudStage(GameHud.LIVE);
     private static final Map<MapleMod, KeyBinding> TOGGLES = new LinkedHashMap<MapleMod, KeyBinding>();
-    private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
+    private static final KeyBinding OPEN = new KeyBinding("key.maple.open_gui", Keyboard.KEY_RSHIFT, "key.category.maple_core.general");
+    private static final KeyBinding EDIT = new KeyBinding("key.maple.hud_editor", Keyboard.KEY_NONE, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH = new KeyBinding("key.maple.stopwatch", Keyboard.KEY_J, "key.category.maple_core.general");
     private static final KeyBinding STOPWATCH_RESET = new KeyBinding("key.maple.stopwatch_reset", Keyboard.KEY_K, "key.category.maple_core.general");
     private static final KeyBinding WAYPOINTS = new KeyBinding("key.maple.waypoints", Keyboard.KEY_B, "key.category.maple_core.general");
@@ -48,7 +50,7 @@ public final class LegacyHud {
     /** The keys of the saved messages; the player chooses them. */
     private static final KeyBinding[] MESSAGES = new KeyBinding[AutoTextMod.MESSAGES];
     /** Maple's keys that are not a module's on/off key, in the order they are listed. */
-    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, LegacyMods.SNAPLOOK_KEY, STOPWATCH, STOPWATCH_RESET, WAYPOINTS, WAYPOINT_ADD));
+    private static final List<KeyBinding> ACTIONS = new ArrayList<KeyBinding>(Arrays.asList(OPEN, EDIT, LegacyMods.ZOOM_KEY, LegacyMods.PERSPECTIVE_KEY, LegacyMods.SNAPLOOK_KEY, STOPWATCH, STOPWATCH_RESET, WAYPOINTS, WAYPOINT_ADD));
     static {
         for (int i = 0; i < MESSAGES.length; i++)
             ACTIONS.add(MESSAGES[i] = new KeyBinding("key.maple.auto_text_" + (i + 1), Keyboard.KEY_NONE, "key.category.maple_core.general"));
@@ -79,6 +81,11 @@ public final class LegacyHud {
         options.allKeys = keys;
         // The constructor has read options.txt already, without these keys.
         options.load();
+        // Right Shift opened the editor here before it opened the menu, as on newer versions. A key saved then would now belong to both.
+        if (OPEN.getCode() == Keyboard.KEY_RSHIFT && EDIT.getCode() == Keyboard.KEY_RSHIFT) {
+            EDIT.setCode(Keyboard.KEY_NONE);
+            KeyBinding.updateKeysByCode();
+        }
     }
 
     /** Maple's own keys, in the order they are listed, with what they do. */
@@ -99,6 +106,12 @@ public final class LegacyHud {
             LegacyMods.worldChanged();
         }
         if (game.player == null) return;
+        // F3 with another key is a command of the game, but this version also counts it as a press of whatever that key does: F3+B
+        // opened the waypoints.
+        if (Keyboard.isKeyDown(Keyboard.KEY_F3)) {
+            for (KeyBinding key : ACTIONS) while (key.wasPressed()) { }
+            for (KeyBinding key : TOGGLES.values()) while (key.wasPressed()) { }
+        }
         LegacyMods.tick(game);
         combat.tick(combat.target() instanceof LivingEntity && ((LivingEntity) combat.target()).hurtTime > 0, game.player.hurtTime > 0,
             System.currentTimeMillis());
@@ -115,6 +128,7 @@ public final class LegacyHud {
         LegacyMods.TNT.tick(LegacyModContext.INSTANCE);
         trackItems(game.player, config);
         LegacyMods.DAMAGE.tick(LegacyModContext.INSTANCE, System.currentTimeMillis());
+        while (OPEN.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyModsScreen(null));
         while (EDIT.wasPressed()) if (game.currentScreen == null) game.setScreen(new MapleLegacyHudEditorScreen(null));
     }
 
@@ -167,7 +181,6 @@ public final class LegacyHud {
         MapleConfig config = LegacyModContext.INSTANCE.config();
         List<HudElement> all = HudElementRegistry.all();
         LegacyCanvas canvas = null;
-        int width = 0, height = 0;
         if ((LegacyMods.WAYPOINTS.enabled(config) || LegacyMods.TNT.enabled(config) || LegacyMods.DAMAGE.enabled(config)) && !editorOpen()) {
             LegacyCanvas.shared().begin(0, 0, null);
             LegacyMods.WAYPOINTS.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE);
@@ -175,18 +188,16 @@ public final class LegacyHud {
             LegacyMods.DAMAGE.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE, System.currentTimeMillis());
             LegacyCanvas.shared().end();
         }
+        if (editorOpen()) return;
+        Window window = new Window(game);
+        STAGE.update(all, LegacyModContext.INSTANCE, window.getWidth(), window.getHeight(), System.currentTimeMillis());
         for (int i = 0; i < all.size(); i++) {
-            HudElement element = all.get(i);
-            if (!element.visible(config)) continue;
+            if (!STAGE.visible(i)) continue;
             if (canvas == null) {
-                Window window = new Window(game);
-                width = window.getWidth();
-                height = window.getHeight();
                 canvas = LegacyCanvas.shared();
                 canvas.begin(0, 0, null);
-                PLACES.updateVisible(all, config, width, height);
             }
-            element.render(canvas, PLACES.x(i), PLACES.y(i), 0f, LegacyModContext.INSTANCE);
+            all.get(i).render(canvas, STAGE.x(i), STAGE.y(i), 0f, LegacyModContext.INSTANCE);
         }
         if (canvas != null) canvas.end();
     }

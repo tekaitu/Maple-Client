@@ -19,6 +19,7 @@ final class MapleKeyBindings {
             Keys.RIGHT_SHIFT,
             MapleKeyRegistry.registerCategory(Identifier.fromNamespaceAndPath("maple_core", "general"))
         ));
+        KeyMapping edit = MapleKeyRegistry.register(new KeyMapping("key.maple.hud_editor", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), key.getCategory()));
         MapleKeyRegistry.onClientTick(client -> {
             while (key.consumeClick()) {
                 // In gameplay and vanilla navigation screens Right Shift opens the mod menu. Inside Maple screens MapleScreen closes itself.
@@ -26,6 +27,7 @@ final class MapleKeyBindings {
                     client.setScreen(MapleMenus.mods(client.screen));
                 }
             }
+            while (edit.consumeClick()) if (client.screen == null) client.setScreen(new HudEditorScreen(null));
         });
     }
 }

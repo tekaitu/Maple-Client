@@ -69,6 +69,7 @@ public final class BossBarMod extends HudMod {
 
     private int rowHeight(MapleConfig c) { return Math.max(BAR, (textLine(c) ? NAME : 0) + (on(c, "bar") ? BAR : 0)); }
 
+    @Override public boolean hasContent(ModContext m) { return !shown(m).isEmpty(); }
     @Override protected int baseWidth(ModContext m) {
         int w = WIDTH;
         if (on(m.config(), "name")) {

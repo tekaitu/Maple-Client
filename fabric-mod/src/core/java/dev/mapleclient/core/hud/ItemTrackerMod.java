@@ -239,6 +239,7 @@ public final class ItemTrackerMod extends HudMod {
         return PAD * 2 + ICON + GAP + widest;
     }
 
+    @Override public boolean hasContent(ModContext m) { return !shown(m).isEmpty(); }
     @Override protected int baseWidth(ModContext m) { return width(m, shown(m)); }
     @Override protected int baseHeight(ModContext m) { return PAD * 2 - 2 + ROW * Math.max(1, shown(m).size()); }
 

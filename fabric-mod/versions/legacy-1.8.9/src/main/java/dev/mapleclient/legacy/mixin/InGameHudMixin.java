@@ -1,10 +1,14 @@
 package dev.mapleclient.legacy.mixin;
 
+import dev.mapleclient.core.compose.GameArea;
+import dev.mapleclient.core.compose.GameHud;
 import dev.mapleclient.legacy.hud.LegacyBossBar;
+import dev.mapleclient.legacy.hud.LegacyGameHud;
 import dev.mapleclient.legacy.hud.LegacyHud;
 import dev.mapleclient.legacy.hud.LegacySidebar;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawableHelper;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.util.Window;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -27,6 +31,7 @@ public abstract class InGameHudMixin {
     @Inject(method = "render(F)V", at = @At("HEAD"), cancellable = true)
     private void maple$hideWhileEditing(float tickDelta, CallbackInfo ci) {
         if (!LegacyHud.editorOpen()) {
+            LegacyGameHud.beginFrame();
             LegacySidebar.beginFrame();
             LegacyBossBar.beginFrame();
             return;
@@ -53,7 +58,10 @@ public abstract class InGameHudMixin {
 
     /** The Boss Bar widget draws the bar in its own place. */
     @Inject(method = "renderBossBar()V", at = @At("HEAD"), cancellable = true)
-    private void maple$bossBar(CallbackInfo ci) { if (LegacyBossBar.take()) ci.cancel(); }
+    private void maple$bossBar(CallbackInfo ci) {
+        if (LegacyBossBar.take()) ci.cancel();
+        else LegacyGameHud.bossBar();
+    }
 
     // The two names are swapped in the mappings: "subtitle" holds the large line.
     @Shadow private String title;
@@ -71,6 +79,21 @@ public abstract class InGameHudMixin {
         for (int i = 0; i < 3; i++) args.set(i, args.<Float>get(i) * scale);
     }
 
-    @Inject(method = "render(F)V", at = @At("TAIL"))
+    /** Above the hotbar and the boss bar, below what a server writes on the screen: action bar, titles, scoreboard, chat, player list. */
+    @Inject(method = "render(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;isDemo()Z"))
     private void maple$renderWidgets(float tickDelta, CallbackInfo ci) { LegacyHud.render(); }
+
+    // ---- where the game draws its own elements, so that widgets can make room (core/compose) ----------------------------------------
+
+    @Redirect(method = "renderScoreboardObjective", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/InGameHud;fill(IIIII)V"))
+    private void maple$sidebarArea(int left, int top, int right, int bottom, int color) {
+        GameHud.LIVE.drawn(GameArea.SIDEBAR, left, top, right, bottom);
+        DrawableHelper.fill(left, top, right, bottom, color);
+    }
+
+    @Shadow private String overlayMessage;
+    @Shadow private int overlayRemaining;
+
+    @Inject(method = "render(F)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;isDemo()Z"))
+    private void maple$actionBarArea(float tickDelta, CallbackInfo ci) { if (overlayRemaining > 0) LegacyGameHud.actionBar(overlayMessage); }
 }

@@ -38,7 +38,7 @@ public final class PingMod extends HudMod {
         return 0xFFFF5C5C;
     }
     @Override protected List<Setting> appearance() { return SIMPLE; }
-    @Override protected int baseWidth(ModContext m) { return m.text().width(FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), "Ping", "ms"), "000"), TextStyle.HUD) + 10; }
+    @Override protected int baseWidth(ModContext m) { return lineWidth(m, "Ping", "ms", "000"); }
     @Override protected int baseHeight(ModContext m) { return 16; }
     @Override public String defaultAnchor() { return "TOP_RIGHT"; }
     @Override public int defaultX() { return 84; }
@@ -49,6 +49,6 @@ public final class PingMod extends HudMod {
         int ping = m.inWorld() ? m.pingMillis() : SAMPLE;
         surface(canvas, x, y, baseWidth(m), 16, 6, c, MapleTheme.current(c));
         int vc = on(c, "latencycolor") && ping >= 0 ? latencyColor(ping) : textColor(c);
-        drawInfo(canvas, x + 5, y + 3, c, m, "Ping", "ms", ping < 0 ? "--" : Integer.toString(ping), vc);
+        drawInfo(canvas, x, y + 3, baseWidth(m), c, m, "Ping", "ms", ping < 0 ? "--" : Integer.toString(ping), vc);
     }
 }

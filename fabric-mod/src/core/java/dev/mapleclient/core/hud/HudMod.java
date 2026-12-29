@@ -15,7 +15,9 @@ import dev.mapleclient.core.theme.MapleTheme;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Base for modules that are both a library entry (toggle, favourite) and a movable HUD element. One switch controls both.
@@ -51,6 +53,11 @@ public abstract class HudMod implements MapleMod, HudElement {
     public static final List<Setting> TEXT = Collections.unmodifiableList(Arrays.asList(FormatTemplate.setting(), HudColors.setting()));
 
     private List<Setting> all;
+    private Set<String> keys;
+    private final FormatTemplate.Cache widest = new FormatTemplate.Cache();
+    private final FormatTemplate.Parts parts = new FormatTemplate.Parts();
+    /** The middle of the widget on the screen while it is drawn. */
+    private int middle;
 
     @Override public boolean defaultEnabled() { return true; }
     @Override public boolean enabled(MapleConfig c) { return MapleMod.super.enabled(c); }
@@ -81,6 +88,8 @@ public abstract class HudMod implements MapleMod, HudElement {
         if (all == null) {
             List<Setting> list = new ArrayList<Setting>(featureSettings());
             list.addAll(appearance());
+            keys = new HashSet<String>();
+            for (Setting setting : list) keys.add(setting.key());
             all = Collections.unmodifiableList(list);
         }
         return all;
@@ -92,30 +101,43 @@ public abstract class HudMod implements MapleMod, HudElement {
     protected final boolean on(MapleConfig c, String key) { return ModSettings.bool(c, id(), settings(), key); }
     protected final int num(MapleConfig c, String key) { return ModSettings.number(c, id(), settings(), key); }
 
-    private boolean has(String key) { for (Setting s : settings()) if (s.key().equals(key)) return true; return false; }
+    private boolean has(String key) { settings(); return keys.contains(key); }
     protected final boolean backgroundOn(MapleConfig c) { return on(c, "background"); }
     protected final boolean borderOn(MapleConfig c) { return on(c, "background") && (!has("border") || on(c, "border")); }
     /** Simple elements have no shadow option: text gets a shadow when there is no background behind it. */
     protected final boolean shadowOn(MapleConfig c) { return has("shadow") ? on(c, "shadow") : !on(c, "background"); }
     /** The chosen text colour, or white for widgets without the option. */
+    /** The room a line with this value takes, with the space beside it. For the widest value a widget expects, which hardly changes. */
+    protected final int lineWidth(ModContext m, String label, String unit, String value) {
+        return m.text().width(widest.get(opt(m.config(), "format"), label, unit, value), TextStyle.HUD) + 10;
+    }
+
+    /**
+     * Where a line of text starts in a box that keeps room for the widest one. With a panel the text is in its middle. Without one the
+     * line keeps to the side of the screen the widget is on, so that it looks lined up with the edge and with its neighbours.
+     */
+    protected final int inset(ModContext m, int box, int text) {
+        int free = Math.max(0, box - text);
+        if (backgroundOn(m.config())) return free / 2;
+        return middle * 3 < m.screenWidth() ? Math.min(5, free) : middle * 3 > m.screenWidth() * 2 ? Math.max(0, free - 5) : free / 2;
+    }
+
     /**
      * Draws an informational line: the template's text in the text colour, the number in {@code valueColor}, and (Maple style) the
      * widget's name in its own colour ("Label colour"), e.g. an orange "FPS", then " : " and a white number.
      */
-    protected final void drawInfo(Canvas canvas, int x, int y, MapleConfig c, ModContext m, String label, String unit, String value, int valueColor) {
-        String tpl = FormatTemplate.template(opt(c, "format"), label, unit);
-        if (!FormatTemplate.valid(tpl)) tpl = FormatTemplate.VALUE;
-        int at = tpl.indexOf(FormatTemplate.VALUE);
-        String pre = tpl.substring(0, at), post = tpl.substring(at + FormatTemplate.VALUE.length());
-        int base = textColor(c), cx = x;
+    protected final void drawInfo(Canvas canvas, int x, int y, int w, MapleConfig c, ModContext m, String label, String unit, String value, int valueColor) {
+        String format = opt(c, "format");
+        parts.update(format, label, unit);
+        String pre = parts.before, post = parts.after;
+        int base = textColor(c);
+        int cx = x + inset(m, w, m.text().width(pre, TextStyle.HUD) + m.text().width(value, TextStyle.HUD) + m.text().width(post, TextStyle.HUD));
         boolean shadow = shadowOn(c);
-        int named = FormatTemplate.MAPLE.equals(opt(c, "format")) && !label.isEmpty() ? pre.indexOf(label) : -1;
-        if (named >= 0) {
-            String a = pre.substring(0, named), b = pre.substring(named + label.length());
+        boolean named = FormatTemplate.MAPLE.equals(format) && !label.isEmpty() && pre.startsWith(label);
+        if (named) {
             int accent = has("labelcolor") ? HudColors.argb(opt(c, "labelcolor")) : MapleTheme.current(c).accent;
-            cx = seg(canvas, m, a, cx, y, base, shadow);
             cx = seg(canvas, m, label, cx, y, accent, shadow);
-            cx = seg(canvas, m, b, cx, y, base, shadow);
+            cx = seg(canvas, m, parts.afterLabel, cx, y, base, shadow);
         } else cx = seg(canvas, m, pre, cx, y, base, shadow);
         cx = seg(canvas, m, value, cx, y, valueColor, shadow);
         seg(canvas, m, post, cx, y, base, shadow);
@@ -164,6 +186,7 @@ public abstract class HudMod implements MapleMod, HudElement {
 
     @Override public final void render(Canvas canvas, int x, int y, float tick, ModContext context) {
         float s = scale(context.config());
+        middle = x + Math.round(baseWidth(context) * s) / 2;
         if (s == 1f) { draw(canvas, x, y, tick, context); return; }
         canvas.pushTransform(x, y, s);
         draw(canvas, 0, 0, tick, context);

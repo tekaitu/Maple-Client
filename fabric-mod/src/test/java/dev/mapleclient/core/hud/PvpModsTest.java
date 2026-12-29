@@ -339,9 +339,19 @@ class PvpModsTest {
         assertTrue(m.recognizable(c), "other Maple players see you by default");
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "recognizable"), "false");
         assertFalse(m.recognizable(c), "and you can hide from them");
-        assertEquals(2, m.settings().size(), "the leaf of others is not an option");
+        assertEquals(java.util.Arrays.asList("own", "serverown", "servermark", "recognizable"), m.settings().stream().map(Setting::key).sorted(java.util.Comparator.comparingInt(java.util.Arrays.asList("own", "serverown", "servermark", "recognizable")::indexOf)).toList(),
+            "the leaf on Minecraft's own nametags is not an option");
+        assertTrue(m.showOwn(c, false, false));
+        assertFalse(m.showOwn(c, true, false), "a name the server hides from everybody stays hidden");
+        assertFalse(m.showOwn(c, false, true), "the server draws it already");
+        assertTrue(m.marksServerNames(c));
+        ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "serverown"), "Both");
+        assertTrue(m.showOwn(c, true, true));
+        ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "servermark"), "false");
+        assertFalse(m.marksServerNames(c));
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "false");
         assertFalse(m.showOwn(c));
+        assertFalse(m.showOwn(c, false, false));
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "true");
         assertTrue(m.isCoreProtected(), "core Maple nametag identity cannot be disabled");
         m.setEnabled(c, false);

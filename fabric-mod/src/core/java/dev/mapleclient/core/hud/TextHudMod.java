@@ -21,6 +21,7 @@ public abstract class TextHudMod extends HudMod {
     private final String id, name, description, label, unit, sample;
     private final int icon, defaultY;
     private final List<Setting> own;
+    private final FormatTemplate.Cache live = new FormatTemplate.Cache();
 
     /**
      * @param label  names the value in formats that show a name ("Combo")
@@ -67,14 +68,9 @@ public abstract class TextHudMod extends HudMod {
         return live != null || (m.inWorld() && !m.editing()) ? live : sample(m);
     }
 
-    private int widthOf(ModContext m, String value) {
-        String text = FormatTemplate.apply(FormatTemplate.template(opt(m.config(), "format"), label, unit), value);
-        return m.text().width(text, TextStyle.HUD) + 10;
-    }
-
     @Override protected final int baseWidth(ModContext m) {
         String value = shown(m);
-        return Math.max(widthOf(m, sample(m)), value == null ? 0 : widthOf(m, value));
+        return Math.max(lineWidth(m, label, unit, sample(m)), value == null ? 0 : m.text().width(live.get(opt(m.config(), "format"), label, unit, value), TextStyle.HUD) + 10);
     }
     @Override protected final int baseHeight(ModContext m) { return 16; }
 
@@ -83,6 +79,6 @@ public abstract class TextHudMod extends HudMod {
         if (value == null) return;
         MapleConfig c = m.config();
         surface(canvas, x, y, baseWidth(m), 16, 6, c, MapleTheme.current(c));
-        drawInfo(canvas, x + 5, y + 3, c, m, label, unit, value, textColor(c));
+        drawInfo(canvas, x, y + 3, baseWidth(m), c, m, label, unit, value, textColor(c));
     }
 }

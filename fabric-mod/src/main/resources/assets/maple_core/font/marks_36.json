@@ -1,0 +1,6 @@
+{
+  "providers": [
+    { "type": "bitmap", "file": "maple_core:font/marks_36.png", "ascent": 8, "height": 9, "chars": ["\uE000\uE001\uE002\uE003\uE004\uE005\uE006\uE007\uE008\uE009"] },
+    { "type": "space", "advances": { " ": 1 } }
+  ]
+}

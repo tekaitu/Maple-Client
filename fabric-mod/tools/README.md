@@ -1,6 +1,6 @@
 # Maple's icons and leaf
 
-Every icon and leaf the game shows is drawn from three vector files:
+Every icon and leaf the game shows is drawn from four vector files:
 
 - `icons/icons.svg`: Maple's own icons, 24 by 24 units each, in the order of `dev.mapleclient.core.render.Icons`. Open it in a browser or an editor to see the whole set.
 - `icons/mod-icons.svg`: the large icons on the cards and settings pages of the mods, 48 by 48 units each, in the same order. They are drawings of their own, not the small icons enlarged.
@@ -12,7 +12,7 @@ After changing one of them, run this from `fabric-mod` (needs only a JDK, versio
 java tools/IconSheet.java
 ```
 
-It writes `textures/gui/icons.png` (128 pixels per icon), one 256 pixel file per large icon in `textures/gui/mods`, `textures/gui/maple-mark.png`, and the small leaves of the name tag font in `textures/font`. The game never draws these files directly at a smaller size: it averages each image to its exact size on screen first (`ImageScaler`), so one large sheet serves every GUI scale.
+It writes `textures/gui/icons.png` (128 pixels per icon), one 256 pixel file per large icon in `textures/gui/mods`, `textures/gui/maple-mark.png`, and the marks beside names: `textures/font/marks_<height>.png`, one row per height, with the fonts that use them. The colours come from `MapleRank`, so a new rank only needs a line there. The game never draws the icon files directly at a smaller size: it averages each image to its exact size on screen first (`ImageScaler`), so one large sheet serves every GUI scale.
 
 How the icons are drawn: a 2 unit line with round ends, a 24% fill for the main body, solid shapes for the detail that matters, and one square corner on rounded boxes. An icon uses circles and paths with absolute `M L H V C A Z` commands only.
 

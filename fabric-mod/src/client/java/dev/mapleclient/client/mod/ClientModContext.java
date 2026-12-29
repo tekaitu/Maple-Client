@@ -187,8 +187,14 @@ public final class ClientModContext implements ModContext {
     @Override public java.util.List<dev.mapleclient.core.module.ItemInfo> armor() {
         var player = Minecraft.getInstance().player;
         java.util.List<dev.mapleclient.core.module.ItemInfo> out = new java.util.ArrayList<>(4);
+        // While the HUD is arranged without armor on, examples show what the widget will look like.
+        boolean example = player == null;
+        if (!example && editing()) {
+            example = true;
+            for (var slot : ARMOR) example &= player.getItemBySlot(slot).isEmpty();
+        }
         for (int i = 0; i < ARMOR.length; i++) {
-            var stack = player == null ? sampleArmor(i) : player.getItemBySlot(ARMOR[i]);
+            var stack = example ? sampleArmor(i) : player.getItemBySlot(ARMOR[i]);
             out.add(stack.isEmpty() ? null : new dev.mapleclient.core.module.ItemInfo(stack,
                 stack.isDamageableItem() ? stack.getMaxDamage() : 0, stack.getMaxDamage() - stack.getDamageValue()));
         }
@@ -298,19 +304,27 @@ public final class ClientModContext implements ModContext {
         return colon >= 0 ? registeredName.substring(colon + 1) : registeredName;
     }
 
-    @Override public boolean isActionDown(GameAction action) {
+    @Override public boolean isActionDown(GameAction action) { return key(action).isDown(); }
+
+    @Override public String actionKey(GameAction action) {
+        KeyMapping key = key(action);
+        if (key.isUnbound()) return "";
+        var bound = com.mojang.blaze3d.platform.InputConstants.getKey(key.saveString());
+        if (bound.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE)
+            return switch (bound.getValue()) { case 0 -> "LMB"; case 1 -> "RMB"; case 2 -> "MMB"; default -> "M" + (bound.getValue() + 1); };
+        return key.getTranslatedKeyMessage().getString();
+    }
+
+    private static KeyMapping key(GameAction action) {
         var o = Minecraft.getInstance().options;
-        KeyMapping key;
-        switch (action) {
-            case FORWARD: key = o.keyUp; break;
-            case LEFT: key = o.keyLeft; break;
-            case BACK: key = o.keyDown; break;
-            case RIGHT: key = o.keyRight; break;
-            case JUMP: key = o.keyJump; break;
-            case ATTACK: key = o.keyAttack; break;
-            case USE: key = o.keyUse; break;
-            default: return false;
-        }
-        return key.isDown();
+        return switch (action) {
+            case FORWARD -> o.keyUp;
+            case LEFT -> o.keyLeft;
+            case BACK -> o.keyDown;
+            case RIGHT -> o.keyRight;
+            case JUMP -> o.keyJump;
+            case ATTACK -> o.keyAttack;
+            case USE -> o.keyUse;
+        };
     }
 }

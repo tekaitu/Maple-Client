@@ -3,6 +3,8 @@ package dev.mapleclient.client.render;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.mapleclient.core.render.IconSheet;
+import dev.mapleclient.core.identity.MapleRank;
+import dev.mapleclient.core.identity.NameMarks;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.render.ModIcons;
@@ -32,7 +34,8 @@ public final class SharpImages {
     /** The texture starts small and grows once: only the large icons of all mods at GUI scale 3 or more need the room. */
     private static final int SMALL = 1024, LARGE = 2048, MAX_PIXELS = 512;
     /** Image numbers after the last icon. */
-    private static final int COLORED_LEAF = Icons.COUNT, WHITE_LEAF = Icons.COUNT + 1, FLAGS = Icons.COUNT + 2;
+    private static final int LEAF = Icons.COUNT, MARKS = Icons.COUNT + 1, FLAGS = MARKS + NameMarks.COUNT;
+    private static final int MARK_PIXELS = 64;
 
     private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
     private static int size = SMALL;
@@ -42,12 +45,13 @@ public final class SharpImages {
     private static IconSheet icons;
     private static int[] leaf;
     private static int leafWidth;
+    private static int[] marks;
     private static final ModIcons MOD_ICONS = new ModIcons();
     private static boolean unreadable, clearing;
 
     private record Region(int x, int y) { }
 
-    private record Files(IconSheet icons, int[] leaf, int leafWidth) { }
+    private record Files(IconSheet icons, int[] leaf, int leafWidth, int[] marks) { }
 
     private SharpImages() { }
 
@@ -56,10 +60,10 @@ public final class SharpImages {
     }
 
     /** The logo in its own colors; {@code tint} is white unless it fades. */
-    public static void logo(GuiGraphics g, float x, float y, float size, int tint) { draw(g, COLORED_LEAF, x, y, size, tint); }
+    public static void logo(GuiGraphics g, float x, float y, float size, int tint) { draw(g, LEAF, x, y, size, tint); }
 
-    /** The shape of the logo in one color. */
-    public static void leaf(GuiGraphics g, float x, float y, float size, int argb) { draw(g, WHITE_LEAF, x, y, size, argb); }
+    /** The leaf a player with this rank has beside the name. */
+    public static void mark(GuiGraphics g, MapleRank rank, float x, float y, float size) { draw(g, MARKS + rank.ordinal(), x, y, size, -1); }
 
     /** @return its width, which follows from the height */
     public static float flag(GuiGraphics g, Country country, float x, float y, float height) {
@@ -108,15 +112,15 @@ public final class SharpImages {
         Region region = new Region(packer.x(), packer.y());
         upload(region, w, h, country != null ? ImageScaler.resize(country.flag, country.flagWidth, country.flagHeight, w, h)
             : large != null ? large.length > 0 ? large : icons.image(image < ModIcons.DETAILS ? ModIcons.icon(image) : -1, pixels)
-            : image < Icons.COUNT ? icons.image(image, pixels) : leaf(image == WHITE_LEAF, pixels));
+            : image < Icons.COUNT ? icons.image(image, pixels) : image >= MARKS && image < FLAGS ? mark(image - MARKS, pixels) : ImageScaler.resize(leaf, leafWidth, leafWidth, pixels, pixels));
         REGIONS.put(key, region);
         return region;
     }
 
-    private static int[] leaf(boolean white, int pixels) {
-        int[] argb = ImageScaler.resize(leaf, leafWidth, leafWidth, pixels, pixels);
-        if (white) for (int i = 0; i < argb.length; i++) argb[i] |= 0xFFFFFF;
-        return argb;
+    private static int[] mark(int mark, int pixels) {
+        int[] own = new int[MARK_PIXELS * MARK_PIXELS];
+        for (int y = 0; y < MARK_PIXELS; y++) System.arraycopy(marks, (y * NameMarks.COUNT + mark) * MARK_PIXELS, own, y * MARK_PIXELS, MARK_PIXELS);
+        return ImageScaler.resize(own, MARK_PIXELS, MARK_PIXELS, pixels, pixels);
     }
 
     private static void upload(Region region, int w, int h, int[] argb) {
@@ -132,9 +136,11 @@ public final class SharpImages {
     }
 
     private static Files readFiles() {
-        try (NativeImage sheet = read(Identifier.fromNamespaceAndPath("maple_core", IconSheet.PATH)); NativeImage mark = read(LOGO)) {
+        try (NativeImage sheet = read(Identifier.fromNamespaceAndPath("maple_core", IconSheet.PATH)); NativeImage mark = read(LOGO);
+             NativeImage marks = read(Identifier.fromNamespaceAndPath("maple_core", "textures/font/marks_" + MARK_PIXELS + ".png"))) {
             if (mark.getWidth() != mark.getHeight()) throw new IllegalArgumentException("The Maple logo is not square");
-            return new Files(new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight()), mark.getPixels(), mark.getWidth());
+            if (marks.getWidth() != NameMarks.COUNT * MARK_PIXELS || marks.getHeight() != MARK_PIXELS) throw new IllegalArgumentException("The marks don't match the ranks");
+            return new Files(new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight()), mark.getPixels(), mark.getWidth(), marks.getPixels());
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
@@ -148,6 +154,7 @@ public final class SharpImages {
             icons = files.icons;
             leaf = files.leaf;
             leafWidth = files.leafWidth;
+            marks = files.marks;
             create();
             return true;
         } catch (Exception e) {
@@ -190,6 +197,7 @@ public final class SharpImages {
         reading = null;
         icons = null;
         leaf = null;
+        marks = null;
         unreadable = false;
     }
 }
