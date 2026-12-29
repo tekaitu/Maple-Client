@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit;
  */
 public final class MapleConfig {
     private static final int VERSION = 1;
-    private static MapleConfig instance;
-    private final Path file;
+    private static volatile MapleConfig instance;
+    private final Path gameDir, file;
     private final Properties values = new Properties();
 
     private static final long SAVE_DELAY_MS = 250;
@@ -46,15 +46,26 @@ public final class MapleConfig {
     /** True while a write is scheduled, so a burst of changes becomes one write. */
     private boolean scheduled;
 
-    private MapleConfig(Path gameDir) { file = DataDir.configDir(gameDir).resolve("settings.properties"); }
+    private MapleConfig(Path gameDir) {
+        this.gameDir = gameDir;
+        file = DataDir.configDir(gameDir).resolve("settings.properties");
+    }
 
     /** The folder for everything Maple keeps in this game directory. */
     public Path folder() { return file.getParent(); }
 
-    public static synchronized MapleConfig get(Path gameDir) {
+    /** Asked for many times per frame, nearly always for the same folder. */
+    public static MapleConfig get(Path gameDir) {
+        MapleConfig last = instance;
+        return last != null && last.gameDir.equals(gameDir) ? last : open(gameDir);
+    }
+
+    private static synchronized MapleConfig open(Path gameDir) {
         if (instance == null || !instance.file.equals(DataDir.configDir(gameDir).resolve("settings.properties"))) {
             if (instance != null) instance.flush();
-            instance = new MapleConfig(gameDir); instance.load();
+            MapleConfig next = new MapleConfig(gameDir);
+            next.load();
+            instance = next;
         }
         return instance;
     }

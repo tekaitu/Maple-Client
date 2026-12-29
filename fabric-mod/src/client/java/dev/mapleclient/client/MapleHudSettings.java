@@ -33,10 +33,9 @@ public final class MapleHudSettings {
         dev.mapleclient.client.mod.PvpHooks.TNT.draw(canvas, ctx);
         dev.mapleclient.client.mod.PvpHooks.DAMAGE.draw(canvas, ctx, System.currentTimeMillis());
         List<HudElement> all = HudElementRegistry.all();
-        PLACES.update(all, cfg, w, h);
+        PLACES.updateVisible(all, cfg, w, h);
         for (int i = 0; i < all.size(); i++) {
-            HudElement e = all.get(i);
-            if (e.visible(cfg)) e.render(canvas, PLACES.x(i), PLACES.y(i), 0, ctx);
+            if (PLACES.visible(i)) all.get(i).render(canvas, PLACES.x(i), PLACES.y(i), 0, ctx);
         }
         PerfMeter.HUD.end();
     }

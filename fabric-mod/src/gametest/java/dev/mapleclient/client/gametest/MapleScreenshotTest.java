@@ -3401,12 +3401,23 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         screens.put("mods", () -> dev.mapleclient.client.MapleMenus.mods(null));
         screens.put("appearance", () -> dev.mapleclient.client.MapleMenus.appearance(null));
         screens.put("hud editor", () -> new HudEditorScreen(null, "fps"));
-        String profile = System.getenv("MAPLE_COST_PROFILE");
+        // The widgets as they are drawn over the game, once with the values they show without a world and once with their examples.
+        screens.put("hud", () -> new Screen(net.minecraft.network.chat.Component.empty()) {
+            @Override public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float tick) { dev.mapleclient.client.MapleHudSettings.render(g); }
+            @Override public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float tick) { }
+        });
+        screens.put("hud-examples", () -> new dev.mapleclient.client.ui.MapleScreen(net.minecraft.network.chat.Component.empty(), null) {
+            @Override protected void drawSurfaces(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float tick, dev.mapleclient.core.theme.MapleTheme theme) { dev.mapleclient.client.MapleHudSettings.render(g); }
+            @Override public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float tick) { }
+        });
+        String profile = System.getenv("MAPLE_COST_PROFILE"), only = System.getenv("MAPLE_COST_ONLY");
+        if (only != null) screens.keySet().retainAll(java.util.Arrays.asList(only.split(",")));
+        Map<String, double[]> opened = new java.util.HashMap<>();
         for (int round = 0; round < 2; round++) for (var entry : screens.entrySet()) {
-            boolean first = round == 0;
+            boolean warmUp = round == 0;
             context.setScreen(() -> null);
             context.waitTicks(2);
-            double[] opened = context.computeOnClient(mc -> {
+            double[] open = context.computeOnClient(mc -> {
                 long start = System.nanoTime();
                 mc.setScreen(entry.getValue().get());
                 long made = System.nanoTime();
@@ -3415,55 +3426,54 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 gui.draw();
                 return new double[] {(made - start) / 1e6, (System.nanoTime() - made) / 1e6};
             });
+            opened.putIfAbsent(entry.getKey(), open);
             context.waitTicks(10);
             context.runOnClient(mc -> {
                 var gui = GuiCost.of(mc);
-                int frames = 1500;
-                long[] build = new long[frames], draw = new long[frames], raster = new long[200];
-                long bytes = 0, drawBytes = 0;
-                for (int i = 0; i < 300; i++) { gui.build(mc); gui.draw(); }
+                for (long end = System.nanoTime() + 2_000_000_000L; System.nanoTime() < end; gui.draw()) gui.build(mc);
+                if (warmUp) return;
                 jdk.jfr.Recording recording = null;
-                if (!first && profile != null) {
+                if (profile != null) {
                     recording = new jdk.jfr.Recording();
                     recording.enable("jdk.ObjectAllocationSample").with("throttle", "3000/s").withStackTrace();
                     recording.enable("jdk.ExecutionSample").withPeriod(java.time.Duration.ofMillis(10)).withStackTrace();
+                    recording.enable("jdk.NativeMethodSample").withPeriod(java.time.Duration.ofMillis(10)).withStackTrace();
                     recording.start();
                 }
-                for (int i = 0; i < frames; i++) {
-                    long before = GuiCost.THREADS.getCurrentThreadAllocatedBytes(), start = System.nanoTime();
-                    gui.build(mc);
-                    build[i] = System.nanoTime() - start;
-                    long between = GuiCost.THREADS.getCurrentThreadAllocatedBytes();
-                    start = System.nanoTime();
-                    gui.draw();
-                    draw[i] = System.nanoTime() - start;
-                    bytes += between - before;
-                    drawBytes += GuiCost.THREADS.getCurrentThreadAllocatedBytes() - between;
-                }
+                double[] build = cost(recording == null ? 1 : 4, () -> gui.build(mc), gui::draw);
+                gui.draw();
                 if (recording != null) {
                     recording.stop();
                     try { recording.dump(java.nio.file.Path.of(profile, entry.getKey().replace(' ', '-') + ".jfr")); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
                     recording.close();
                 }
-                for (int i = 0; i < raster.length; i++) {
-                    org.lwjgl.opengl.GL11.glFinish();
-                    long start = System.nanoTime();
-                    gui.build(mc);
-                    gui.draw();
-                    org.lwjgl.opengl.GL11.glFinish();
-                    raster[i] = System.nanoTime() - start;
-                }
-                java.util.Arrays.sort(build);
-                java.util.Arrays.sort(draw);
-                java.util.Arrays.sort(raster);
-                System.out.printf("[maple-cost] %s %-16s open %.1f + %.1f ms | page %.3f ms, p95 %.3f, %d KB | Minecraft %.3f ms, p95 %.3f, %d KB | %s | finished %.2f ms%n", first ? "cold" : "warm", entry.getKey(),
-                    opened[0], opened[1], build[frames / 2] / 1e6, build[frames * 95 / 100] / 1e6, bytes / frames / 1024, draw[frames / 2] / 1e6, draw[frames * 95 / 100] / 1e6, drawBytes / frames / 1024,
-                    gui.counts(mc), raster[raster.length / 2] / 1e6);
+                double[] draw = cost(2, gui::draw, () -> gui.build(mc));
+                double[] cold = opened.get(entry.getKey()), again = open;
+                System.out.printf("[maple-cost] %-16s first open %.1f + %.1f ms, again %.1f + %.1f ms | page %.3f ms, p95 %.3f, %.0f KB | Minecraft %.3f ms, p95 %.3f, %.0f KB | %s%n", entry.getKey(),
+                    cold[0], cold[1], again[0], again[1], build[0], build[1], build[2], draw[0], draw[1], draw[2], gui.counts(mc));
             });
         }
         fakeSocial(false);
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
+    }
+
+    private static final long[] COST_TIMES = new long[200_000];
+
+    /** Median and 95th percentile in milliseconds and the memory of one run in KB, over the given time. */
+    private static double[] cost(int seconds, Runnable part, Runnable before) {
+        var times = COST_TIMES;
+        int runs = 0;
+        long bytes = 0;
+        for (long end = System.nanoTime() + seconds * 1_000_000_000L; System.nanoTime() < end && runs < times.length; runs++) {
+            before.run();
+            long used = GuiCost.THREADS.getCurrentThreadAllocatedBytes(), start = System.nanoTime();
+            part.run();
+            times[runs] = System.nanoTime() - start;
+            bytes += GuiCost.THREADS.getCurrentThreadAllocatedBytes() - used;
+        }
+        java.util.Arrays.sort(times, 0, runs);
+        return new double[] {times[runs / 2] / 1e6, times[runs * 95 / 100] / 1e6, bytes / 1024.0 / runs};
     }
 
     /** Runs one frame of a page through the game's own GUI renderer, in two parts: what Maple does, and what the game then does with it. */

@@ -114,16 +114,22 @@ public final class MapleUi {
 
     // ---- typography -----------------------------------------------------------------------------------------------
 
-    public static Component body(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_FONT_DESC)); }
-    public static Component bodyRegular(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_REGULAR_DESC)); }
-    public static Component small(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_DESC)); }
-    public static Component smallRegular(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_SMALL_REGULAR_DESC)); }
-    public static Component heading(String value) { return Look.MINECRAFT_FONT ? Component.literal(value) : Component.literal(value).withStyle(s -> s.withFont(UI_DISPLAY_DESC)); }
+    private static final StyledTexts BODY = new StyledTexts(UI_FONT_DESC), BODY_REGULAR = new StyledTexts(UI_REGULAR_DESC), SMALL = new StyledTexts(UI_SMALL_DESC),
+        SMALL_REGULAR = new StyledTexts(UI_SMALL_REGULAR_DESC), HEADING = new StyledTexts(UI_DISPLAY_DESC);
+    /** The game's own font, which the widgets on the HUD use. */
+    public static final StyledTexts GAME = new StyledTexts(null);
+
+    // These are kept and shared. Take a copy() before changing one.
+    public static Component body(String value) { return BODY.get(value); }
+    public static Component bodyRegular(String value) { return BODY_REGULAR.get(value); }
+    public static Component small(String value) { return SMALL.get(value); }
+    public static Component smallRegular(String value) { return SMALL_REGULAR.get(value); }
+    public static Component heading(String value) { return HEADING.get(value); }
     public static FormattedCharSequence formatSearch(String value) { return Language.getInstance().getVisualOrder(body(value)); }
 
-    public static int bodyWidth(Font f, String v) { return f.width(body(v)); }
-    public static int smallWidth(Font f, String v) { return f.width(small(v)); }
-    public static int headingWidth(Font f, String v) { return f.width(heading(v)); }
+    public static int bodyWidth(Font f, String v) { return BODY.width(f, v); }
+    public static int smallWidth(Font f, String v) { return SMALL.width(f, v); }
+    public static int headingWidth(Font f, String v) { return HEADING.width(f, v); }
 
     public static String fit(Font f, String value, int maxWidth, java.util.function.Function<String, Component> style) {
         if (maxWidth <= 0) return "";
