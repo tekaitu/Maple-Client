@@ -1,5 +1,6 @@
 package dev.mapleclient.legacy.ui;
 
+import dev.mapleclient.core.runtime.Background;
 import dev.mapleclient.core.ui.UiType;
 
 import java.awt.Color;
@@ -17,6 +18,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 /**
  * Rasterizes Maple's Inter faces for Minecraft 1.8.9, whose own font renderer only knows bitmap fonts. Glyphs are drawn at the
@@ -26,6 +29,9 @@ final class LegacyFont {
     /** Horizontal sub-pixel positions kept per glyph; without them letter spacing visibly wobbles at small sizes. */
     static final int PHASES = 4;
     private static final FontRenderContext CONTEXT = new FontRenderContext(new AffineTransform(), true, true);
+
+    private static final FutureTask<LegacyFont> READING = new FutureTask<LegacyFont>(
+        () -> new LegacyFont(read("inter-regular.ttf"), read("inter-semibold.ttf"), 2));
 
     private final Font regular;
     private final Font semibold;
@@ -49,8 +55,21 @@ final class LegacyFont {
         }
     }
 
+    /** Starts to read the faces beside the game. Not on macOS, where Java's fonts and the game's window share system code; there they are read when needed. */
+    static void prepare() {
+        if (!System.getProperty("os.name", "").startsWith("Mac")) Background.THREADS.execute(READING);
+    }
+
     static LegacyFont load(double scale) throws IOException {
-        return new LegacyFont(read("inter-regular.ttf"), read("inter-semibold.ttf"), scale);
+        READING.run(); // Does nothing when it runs or ran already.
+        try {
+            return READING.get().withScale(scale);
+        } catch (ExecutionException failed) {
+            throw new IOException(failed.getCause());
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new IOException(stopped);
+        }
     }
 
     /** The same faces for another size. */

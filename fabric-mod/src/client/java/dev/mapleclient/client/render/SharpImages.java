@@ -7,6 +7,7 @@ import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.render.ModIcons;
 import dev.mapleclient.core.render.ShelfPacker;
+import dev.mapleclient.core.runtime.Background;
 import dev.mapleclient.core.server.Country;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import net.minecraft.resources.Identifier;
 import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Maple's icons and leaf, and the flags of the server list, on Minecraft 1.21.11. Minecraft samples GUI textures without smoothing, so an image drawn smaller than its
@@ -36,6 +38,7 @@ public final class SharpImages {
     private static int size = SMALL;
     private static ShelfPacker packer = new ShelfPacker(SMALL);
     private static GpuImage texture;
+    private static CompletableFuture<Files> reading;
     private static IconSheet icons;
     private static int[] leaf;
     private static int leafWidth;
@@ -43,6 +46,8 @@ public final class SharpImages {
     private static boolean unreadable, clearing;
 
     private record Region(int x, int y) { }
+
+    private record Files(IconSheet icons, int[] leaf, int leafWidth) { }
 
     private SharpImages() { }
 
@@ -121,13 +126,28 @@ public final class SharpImages {
         }
     }
 
-    private static boolean load() {
-        if (texture != null) return true;
+    /** Starts to read the files beside the game, so that the first icon does not have to wait for them. */
+    public static void prepare() {
+        if (reading == null) reading = CompletableFuture.supplyAsync(SharpImages::readFiles, Background.THREADS);
+    }
+
+    private static Files readFiles() {
         try (NativeImage sheet = read(Identifier.fromNamespaceAndPath("maple_core", IconSheet.PATH)); NativeImage mark = read(LOGO)) {
             if (mark.getWidth() != mark.getHeight()) throw new IllegalArgumentException("The Maple logo is not square");
-            icons = new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight());
-            leaf = mark.getPixels();
-            leafWidth = mark.getWidth();
+            return new Files(new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight()), mark.getPixels(), mark.getWidth());
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static boolean load() {
+        if (texture != null) return true;
+        try {
+            prepare();
+            Files files = reading.join();
+            icons = files.icons;
+            leaf = files.leaf;
+            leafWidth = files.leafWidth;
             create();
             return true;
         } catch (Exception e) {
@@ -167,6 +187,7 @@ public final class SharpImages {
         if (texture != null) client.getTextureManager().release(TEXTURE);
         texture = null;
         size = SMALL;
+        reading = null;
         icons = null;
         leaf = null;
         unreadable = false;

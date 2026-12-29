@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.SimpleTexture;
@@ -25,6 +26,8 @@ import net.minecraft.world.entity.player.PlayerModelType;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /** Draws the outer layer of player skins with depth, in place of the game's flat boxes. */
 public final class SkinLayers extends RenderLayer<AvatarRenderState, PlayerModel> {
@@ -33,9 +36,9 @@ public final class SkinLayers extends RenderLayer<AvatarRenderState, PlayerModel
     /** The texture is a new one after a skin has loaded or the resource packs have changed. */
     private record Key(GpuTexture texture, boolean slim, float depth) { }
 
-    /** The shapes of the skins seen last. A skin without a usable picture is kept as null. */
-    private static final Map<Key, SkinShape> SHAPES = new LinkedHashMap<>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<Key, SkinShape> eldest) { return size() > KEPT; }
+    /** The shapes of the skins seen last, also those that are still being built. */
+    private static final Map<Key, CompletableFuture<SkinShape>> SHAPES = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Key, CompletableFuture<SkinShape>> eldest) { return size() > KEPT; }
     };
 
     public SkinLayers(RenderLayerParent<AvatarRenderState, PlayerModel> parent) { super(parent); }
@@ -79,27 +82,34 @@ public final class SkinLayers extends RenderLayer<AvatarRenderState, PlayerModel
         }
     }
 
-    /** The shape of a skin, or null when the game has no picture of it in the usual size. */
+    /** The shape of a skin, or null while it is being built and when the game has no picture of it in the usual size. */
     public static SkinShape shape(Identifier skin, boolean slim) {
         var texture = Minecraft.getInstance().getTextureManager().getTexture(skin);
         Key key = new Key(texture.getTexture(), slim, PvpHooks.skinDepth());
-        SkinShape shape = SHAPES.get(key);
-        if (shape != null || SHAPES.containsKey(key)) return shape;
-        if (texture instanceof DynamicTexture loaded) shape = shape(loaded.getPixels(), key);
-        else if (texture instanceof SimpleTexture file) {
-            try (var in = Minecraft.getInstance().getResourceManager().open(file.resourceId()); NativeImage image = NativeImage.read(in)) {
-                shape = shape(image, key);
-            } catch (IOException missing) {
-                // The game shows its missing texture then, which stays flat.
-            }
-        }
-        SHAPES.put(key, shape);
-        return shape;
+        var known = SHAPES.get(key);
+        if (known == null) SHAPES.put(key, known = SkinShape.later(pixels(texture), slim, key.depth));
+        return known.getNow(null);
     }
 
-    private static SkinShape shape(NativeImage image, Key key) {
-        if (image == null || image.getWidth() != SkinShape.SIZE || image.getHeight() != SkinShape.SIZE) return null;
-        return new SkinShape(image.getPixels(), key.slim, key.depth);
+    private static Supplier<int[]> pixels(AbstractTexture texture) {
+        if (texture instanceof DynamicTexture loaded) {
+            // The game can replace or close this picture at any time, so it is copied now.
+            int[] copy = pixels(loaded.getPixels());
+            return () -> copy;
+        }
+        if (!(texture instanceof SimpleTexture file)) return () -> null;
+        return () -> {
+            try (var in = Minecraft.getInstance().getResourceManager().open(file.resourceId()); NativeImage image = NativeImage.read(in)) {
+                return pixels(image);
+            } catch (IOException missing) {
+                // The game shows its missing texture then, which stays flat.
+                return null;
+            }
+        };
+    }
+
+    private static int[] pixels(NativeImage image) {
+        return image == null || image.getWidth() != SkinShape.SIZE || image.getHeight() != SkinShape.SIZE ? null : image.getPixels();
     }
 
     @Override

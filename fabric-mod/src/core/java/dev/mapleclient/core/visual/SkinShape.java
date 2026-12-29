@@ -1,6 +1,10 @@
 package dev.mapleclient.core.visual;
 
+import dev.mapleclient.core.runtime.Background;
+
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * The outer layer of a player skin as solid shapes: every painted pixel stands out from the body, and unpainted ones leave a gap with
@@ -55,6 +59,19 @@ public final class SkinShape {
     public SkinShape(int[] pixels, boolean slim, float depth) {
         if (pixels.length != SIZE * SIZE) throw new IllegalArgumentException("not a 64 × 64 skin");
         for (Part part : Part.values()) parts[part.ordinal()] = new Builder(pixels, part, slim, Math.min(LIMIT, depth + part.extra)).build();
+    }
+
+    /**
+     * Builds a shape beside the game. The game shows the flat layer until it is ready.
+     *
+     * @param pixels reads the skin, also beside the game, or gives null when it has no usable picture
+     * @return the shape, or null without a usable picture
+     */
+    public static CompletableFuture<SkinShape> later(Supplier<int[]> pixels, boolean slim, float depth) {
+        return CompletableFuture.supplyAsync(() -> {
+            int[] skin = pixels.get();
+            return skin == null ? null : new SkinShape(skin, slim, depth);
+        }, Background.THREADS).exceptionally(unusable -> null);
     }
 
     /** The corners of a piece, {@link #STRIDE} numbers each. Empty when nothing is painted. Not a copy. */

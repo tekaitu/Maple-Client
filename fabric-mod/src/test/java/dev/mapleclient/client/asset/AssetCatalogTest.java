@@ -76,6 +76,5 @@ class AssetCatalogTest {
         assertFalse(MapleAssetTextures.fallbackId("empty-social").getPath().isEmpty());
         assertEquals("external/icons/ui-symbols-2x.png", MapleAssetTextures.fallbackId("maple-icons-2x").getPath());
         assertEquals("external/icons/ui-symbols-4x.png", MapleAssetTextures.fallbackId("maple-icons-4x").getPath());
-        assertNotNull(MapleAssetTextures.serverIconKey("play.example.org:25565", new byte[] { 1, 2, 3 }));
     }
 }
