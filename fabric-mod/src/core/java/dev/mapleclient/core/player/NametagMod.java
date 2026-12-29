@@ -16,19 +16,13 @@ import java.util.List;
  */
 public final class NametagMod implements MapleMod {
     private static final List<Setting> SETTINGS = Collections.unmodifiableList(Arrays.<Setting>asList(
-        Setting.toggle("own", "Show my own nametag", "Shows your own name, with the rank or prefix your server gives you, above your head in third person. Only you see it.", true).group("Nametag")));
-
-    private final boolean leaf;
-
-    public NametagMod() { this(true); }
-
-    /** @param leaf whether this Minecraft version knows which players use Maple and can mark their names */
-    public NametagMod(boolean leaf) { this.leaf = leaf; }
+        Setting.toggle("own", "Show my own nametag", "Shows your own name, with the rank or prefix your server gives you, above your head in third person. Only you see it.", true).group("Nametag"),
+        Setting.toggle("recognizable", "Let Maple players recognize me", "Other Maple players see the leaf beside your name while you play. They never learn which server you are on. When off, Maple tells nobody that you use it, and you still see the leaf of others.", true).group("Privacy")));
 
     @Override public String id() { return "nametag"; }
     @Override public String name() { return "Nametag"; }
     @Override public String description() {
-        return leaf ? "Shows the Maple leaf beside Maple players' names and your own nametag in third person." : "Shows your own nametag in third person.";
+        return "Shows the Maple leaf beside the names of players who use Maple now, and your own nametag in third person.";
     }
     @Override public ModCategory category() { return ModCategory.PLAYER; }
     @Override public int icon() { return Icons.TAG; }
@@ -38,4 +32,7 @@ public final class NametagMod implements MapleMod {
 
     /** Whether your own nametag is drawn in third person. */
     public boolean showOwn(MapleConfig c) { return enabled(c) && ModSettings.bool(c, id(), SETTINGS, "own"); }
+
+    /** Whether other Maple players may see that this player uses Maple. */
+    public boolean recognizable(MapleConfig c) { return ModSettings.bool(c, id(), SETTINGS, "recognizable"); }
 }

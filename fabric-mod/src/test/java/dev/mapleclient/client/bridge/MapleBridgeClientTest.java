@@ -98,6 +98,7 @@ class MapleBridgeClientTest {
             lookupRequests.incrementAndGet();
             sendJson(exchange, 200, "{"
                 + "\"verifiedUuids\":[\"" + BUDDY_A + "\",\"" + BUDDY_B + "\"],"
+                + "\"activeUuids\":[\"" + BUDDY_A.toString().replace("-", "") + "\",\"" + BUDDY_B.toString().replace("-", "") + "\"],"
                 + "\"players\":{"
                 + "\"aaaaaaaa000011112222333344445555\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"username\":\"BuddyA\",\"mapleVerified\":true,\"maplePlusActive\":true,\"badges\":[{\"id\":\"creator_partner\",\"label\":\"Creator Partner\",\"category\":\"partner\",\"colorToken\":\"purple\",\"priority\":60,\"equipped\":true}],\"equippedCosmetics\":[{\"id\":\"c2\",\"kind\":\"cloaks\",\"name\":\"Creator Cloak\",\"equipped\":true}]},"
                 + "\"bbbbbbbb000011112222333344445555\":{\"minecraftUuid\":\"" + BUDDY_B + "\",\"username\":\"BuddyB\",\"mapleVerified\":true,\"maplePlusActive\":false,\"badges\":[],\"equippedCosmetics\":[]}"
@@ -438,6 +439,7 @@ class MapleBridgeClientTest {
             + "}"));
         server.createContext("/v1/verified-players", exchange -> sendJson(exchange, 200, "{"
             + "\"verifiedUuids\":[\"" + BUDDY_A + "\"],"
+            + "\"activeUuids\":[\"" + BUDDY_A + "\"],"
             + "\"players\":{"
             + "\"aaaaaaaa000011112222333344445555\":{\"minecraftUuid\":\"" + BUDDY_A + "\",\"username\":\"BuddyMod\",\"mapleVerified\":true,\"maplePlusActive\":true,\"primaryRole\":{\"id\":\"opaque_role_42\",\"slug\":\"moderation\"},\"badges\":[],\"equippedCosmetics\":[]}"
             + "}}"));

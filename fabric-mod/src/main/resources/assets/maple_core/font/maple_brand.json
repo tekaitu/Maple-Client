@@ -3,8 +3,8 @@
     {
       "type": "bitmap",
       "file": "maple_core:font/maple_brand.png",
-      "ascent": 10,
-      "height": 12,
+      "ascent": 8,
+      "height": 9,
       "chars": ["\uE00A"]
     },
     {

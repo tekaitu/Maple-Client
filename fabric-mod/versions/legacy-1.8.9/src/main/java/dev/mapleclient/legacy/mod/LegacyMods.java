@@ -154,7 +154,7 @@ public final class LegacyMods {
     private static final FlatItemsMod FLAT_ITEMS = new FlatItemsMod();
     private static final ShinyPotionsMod SHINY_POTIONS = new ShinyPotionsMod();
     private static final TimeWeatherMod TIME_WEATHER = new TimeWeatherMod();
-    private static final NametagMod NAMETAG = new NametagMod(false);
+    private static final NametagMod NAMETAG = new NametagMod();
     private static final RawInputMod RAW_INPUT = new RawInputMod();
     private static final KeyLatch SPRINT = new KeyLatch(), SNEAK = new KeyLatch();
     private static final Anim.Clock CLOCK = new Anim.Clock();
@@ -353,6 +353,9 @@ public final class LegacyMods {
     public static boolean rawMouse() { return LegacyRawMouse.supported() && on(RAW_INPUT); }
 
     // ---- nametag ---------------------------------------------------------------------------------------------------------------
+
+    /** Whether other Maple players may see that you are using Maple. */
+    public static boolean recognizable() { return NAMETAG.recognizable(config()); }
 
     /** Your own name over your head in third person. Menus that draw the player turn entity shadows off first and stay without a name. */
     public static boolean showsOwnName(LivingEntity entity) {

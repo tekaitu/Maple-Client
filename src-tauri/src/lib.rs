@@ -15,6 +15,7 @@ pub mod java;
 pub mod maple_assets;
 pub mod maple_auth;
 pub mod maple_partners;
+pub mod maple_presence;
 pub mod maple_social;
 pub mod migration;
 pub mod mod_upload;

@@ -336,7 +336,10 @@ class PvpModsTest {
         assertTrue(m.available());
         assertTrue(m.enabled(c), "the Nametag module starts on");
         assertTrue(m.showOwn(c), "and shows your own name by default");
-        assertEquals(1, m.settings().size(), "the Maple leaf is not an option: only your own name can be switched");
+        assertTrue(m.recognizable(c), "other Maple players see you by default");
+        ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "recognizable"), "false");
+        assertFalse(m.recognizable(c), "and you can hide from them");
+        assertEquals(2, m.settings().size(), "the leaf of others is not an option");
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "false");
         assertFalse(m.showOwn(c));
         ModSettings.set(c, "nametag", ModSettings.find(m.settings(), "own"), "true");
@@ -345,7 +348,6 @@ class PvpModsTest {
         assertTrue(m.enabled(c), "core-protected Nametag module remains active");
         assertTrue(m.showOwn(c), "and third-person own-nametag option still applies");
         assertTrue(m.description().contains("leaf"));
-        assertFalse(new dev.mapleclient.core.player.NametagMod(false).description().contains("leaf"), "no promise where names get no leaf");
     }
 
     @Test void formatChoicesPreviewHowTheyWillLook() {
