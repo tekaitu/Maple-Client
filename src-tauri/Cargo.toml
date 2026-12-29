@@ -43,6 +43,13 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # Discord Rich Presence over Discord's local IPC pipe (no network, no login)
 discord-rich-presence = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+# Closing the window keeps the launcher in the tray, so the shortcut must reopen it, not start a second one.
+tauri-plugin-single-instance = "2"
+# The versions Tauri itself uses: lets a hidden launcher window hand its cached memory back to Windows.
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [dev-dependencies]
 tempfile = "3"
 

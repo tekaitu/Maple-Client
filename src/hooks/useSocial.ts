@@ -612,7 +612,8 @@ export function useSocial({
       } finally {
         inFlight = false;
         if (alive) {
-          const delay = activeOnFriendsPage ? 4000 : 20000;
+          // Quick only while someone is looking at the chat.
+          const delay = activeOnFriendsPage && !document.hidden ? 4000 : 20000;
           timeoutId = window.setTimeout(pollOnce, delay);
         }
       }

@@ -96,6 +96,7 @@ function ProfileCard({
 /** Every account saved on this PC, with a way to switch or forget each one. */
 function SavedAccounts({ data }: { data: AppData }) {
   const account = data.account;
+  const playAs = usePlayAs();
   const [confirm, setConfirm] = useState<string | null>(null);
   if (account.accounts.length === 0) return null;
   return (
@@ -127,7 +128,10 @@ function SavedAccounts({ data }: { data: AppData }) {
                   type="button"
                   className="btn btn-small"
                   aria-label={`Switch to ${entry.name}`}
-                  onClick={() => account.switchAccount(entry.id)}
+                  onClick={() => {
+                    account.switchAccount(entry.id);
+                    playAs.useMicrosoft();
+                  }}
                 >
                   Use
                 </button>

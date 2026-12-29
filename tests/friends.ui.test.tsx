@@ -184,7 +184,7 @@ const INITIAL_MESSAGES: DmMessage[] = [
 
 function goToFriends() {
   const nav = screen.getByRole("navigation", { name: "Main" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Friends" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Chat" }));
 }
 
 beforeEach(() => {
@@ -336,7 +336,7 @@ describe("Friends & Chat page", () => {
   it("renders Online, Away, and Offline friends with role leaf, equipped badge, server status, no role text, and sidebar badge", async () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const friendsNavBtn = within(nav).getByRole("button", { name: "Friends" });
+    const friendsNavBtn = within(nav).getByRole("button", { name: "Chat" });
     await waitFor(() => expect(within(friendsNavBtn).getByText("1")).toBeTruthy());
     expect(within(friendsNavBtn).getByLabelText("1 pending friend requests")).toBeTruthy();
 

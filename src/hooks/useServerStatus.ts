@@ -66,8 +66,18 @@ export function useServerStatus(address: string) {
 
   useEffect(() => {
     void refresh();
-    const id = window.setInterval(() => void refresh(true), REFRESH_MS);
-    return () => window.clearInterval(id);
+    // Nobody reads player counts in a hidden window, so it asks again once it is back.
+    const id = window.setInterval(() => {
+      if (!document.hidden) void refresh(true);
+    }, REFRESH_MS);
+    const onVisible = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refresh]);
 
   return { state, refresh };

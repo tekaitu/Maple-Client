@@ -2,7 +2,7 @@ import type { PageId } from "../components/Navigation";
 
 /** Alt + number jumps to a page. Fixed, and shown on the Keybinds tab in Settings. */
 export const PAGE_SHORTCUTS: Array<{ key: string; page: PageId; label: string }> = [
-  { key: "1", page: "home", label: "Go to Home" },
+  { key: "1", page: "home", label: "Go to Play" },
   { key: "2", page: "versions", label: "Go to Versions" },
   { key: "3", page: "browse", label: "Go to Browse" },
   { key: "4", page: "mods", label: "Go to Mods" },
@@ -11,7 +11,7 @@ export const PAGE_SHORTCUTS: Array<{ key: string; page: PageId; label: string }>
   { key: "7", page: "servers", label: "Go to Servers" },
   { key: "8", page: "settings", label: "Go to Settings" },
   { key: "9", page: "about", label: "Go to About" },
-  { key: "0", page: "friends", label: "Go to Friends" },
+  { key: "0", page: "friends", label: "Go to Chat" },
 ];
 
 export function pageForShortcut(e: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "key">): PageId | null {

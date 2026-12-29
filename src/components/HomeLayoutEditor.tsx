@@ -15,6 +15,9 @@ import { useSeasonalExperience, type SeasonalPreference } from "../core/seasonal
 import { CloseIcon } from "./Icons";
 import { useTranslation } from "../i18n";
 
+/** These two have their own place on the Play screen, so they can only be shown or hidden. */
+const FIXED_PLACE = new Set<HomeWidgetId>(["recentServer", "insights"]);
+
 export function HomeLayoutEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, dir } = useTranslation();
   const layout = useHomeLayout();
@@ -51,11 +54,11 @@ export function HomeLayoutEditor({ open, onClose }: { open: boolean; onClose: ()
       case "quickJoin":
         return { label: t("ecosystem.layout.widgetQuickJoin"), description: t("ecosystem.layout.widgetQuickJoinDesc") };
       case "recentServer":
-        return { label: t("ecosystem.layout.widgetRecentServer"), description: t("ecosystem.layout.widgetRecentServerDesc") };
+        return { label: t("launcher.servers"), description: t("ecosystem.layout.widgetRecentServerDesc") };
       case "downloads":
         return { label: t("ecosystem.layout.widgetDownloads"), description: t("ecosystem.layout.widgetDownloadsDesc") };
       case "insights":
-        return { label: t("ecosystem.layout.widgetInsights"), description: t("ecosystem.layout.widgetInsightsDesc") };
+        return { label: t("launcher.activity"), description: t("ecosystem.layout.widgetInsightsDesc") };
     }
   };
 
@@ -122,6 +125,7 @@ export function HomeLayoutEditor({ open, onClose }: { open: boolean; onClose: ()
           <ul className="eco-layout-list">
             {layout.widgets.map((widget, idx) => {
               const meta = widgetText(widget.id);
+              const movable = !FIXED_PLACE.has(widget.id);
               return (
                 <li key={widget.id} className={`eco-layout-row ${widget.visible ? "" : "is-hidden"}`.trim()}>
                   <div className="eco-layout-info">
@@ -129,34 +133,38 @@ export function HomeLayoutEditor({ open, onClose }: { open: boolean; onClose: ()
                     <span className="muted small">{meta.description}</span>
                   </div>
                   <div className="eco-layout-controls">
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      disabled={idx === 0}
-                      aria-label={t("ecosystem.layout.moveUp", { name: meta.label })}
-                      title={t("ecosystem.layout.moveUp", { name: meta.label })}
-                      onClick={() => moveHomeWidget(widget.id, "up")}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-small"
-                      disabled={idx === layout.widgets.length - 1}
-                      aria-label={t("ecosystem.layout.moveDown", { name: meta.label })}
-                      title={t("ecosystem.layout.moveDown", { name: meta.label })}
-                      onClick={() => moveHomeWidget(widget.id, "down")}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-small ${widget.size === "wide" ? "is-active" : ""}`.trim()}
-                      onClick={() => setHomeWidgetSize(widget.id, widget.size === "wide" ? "normal" : "wide")}
-                      aria-pressed={widget.size === "wide"}
-                    >
-                      {widget.size === "wide" ? t("ecosystem.layout.sizeWide") : t("ecosystem.layout.sizeNormal")}
-                    </button>
+                    {movable && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          disabled={idx === 0}
+                          aria-label={t("ecosystem.layout.moveUp", { name: meta.label })}
+                          title={t("ecosystem.layout.moveUp", { name: meta.label })}
+                          onClick={() => moveHomeWidget(widget.id, "up")}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          disabled={idx === layout.widgets.length - 1}
+                          aria-label={t("ecosystem.layout.moveDown", { name: meta.label })}
+                          title={t("ecosystem.layout.moveDown", { name: meta.label })}
+                          onClick={() => moveHomeWidget(widget.id, "down")}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className={`btn btn-small ${widget.size === "wide" ? "is-active" : ""}`.trim()}
+                          onClick={() => setHomeWidgetSize(widget.id, widget.size === "wide" ? "normal" : "wide")}
+                          aria-pressed={widget.size === "wide"}
+                        >
+                          {widget.size === "wide" ? t("ecosystem.layout.sizeWide") : t("ecosystem.layout.sizeNormal")}
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className={`btn btn-small ${widget.visible ? "btn-primary" : ""}`.trim()}

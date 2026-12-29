@@ -82,4 +82,26 @@ describe("settings IPC write ordering", () => {
     expect(writes[1]).toMatchObject({ memoryMb: 6144, language: "es" });
     expect(writes[1].gameDir).toBe(initial.gameDir);
   });
+
+  it("keeps the Java that an install just configured when another setting is saved", async () => {
+    const java = "C:\\Maple\\runtime\\bin\\javaw.exe";
+    const writes: Settings[] = [];
+    invokeMock.mockImplementation(async (command, args) => {
+      if (command === "load_settings") return state(initial) as never;
+      if (command === "install_java") {
+        return { status: "installed", message: null, javaPath: java, configured: true, settings: state({ ...initial, javaPath: java }) } as never;
+      }
+      if (command === "save_settings") {
+        const requested = (args as { settings: Settings }).settings;
+        writes.push(requested);
+        return { ok: true, errors: [], state: state(requested) } as never;
+      }
+      throw new Error(`Unexpected command ${command}`);
+    });
+
+    await api.loadSettings();
+    await api.installJava(21);
+    await api.updateSettings({ memoryMb: 6144 });
+    expect(writes[0]).toMatchObject({ memoryMb: 6144, javaPath: java });
+  });
 });

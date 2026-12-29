@@ -12,112 +12,12 @@
    ========================================================================== */
 
 /* ------------------------------------------------------------ scene behind the window */
-.app-bg[data-backdrop="home"] .app-bg-img {
-  filter: var(--scene-filter);
-}
 /* The Home column sits in the middle of the picture, so the veil is lighter at
    the top, darkest at the bottom, and strongest right behind the menu. */
-.app-bg[data-backdrop="home"] .app-bg-veil {
-  background:
-    radial-gradient(115% 85% at 50% 40%, rgba(9, 9, 9, 0.2) 0%, rgba(9, 9, 9, 0.56) 52%, rgba(7, 7, 7, 0.92) 100%),
-    linear-gradient(180deg, rgba(9, 9, 9, 0.72) 0%, rgba(9, 9, 9, 0.26) 38%, rgba(9, 9, 9, 0.9) 100%);
-}
 
 /* ------------------------------------------------------------ top bar
    A quiet strip that blends into the picture, with the page icons in a single
    dark pill and the account as a matching chip on the right. */
-.hdr {
-  height: 62px;
-  gap: 12px;
-  padding: 0 clamp(14px, 2vw, 26px);
-  background: linear-gradient(180deg, rgba(8, 8, 8, 0.82), rgba(8, 8, 8, 0));
-  border-bottom: 1px solid rgba(192, 192, 192, 0.05);
-}
-.hdr-brand {
-  gap: 9px;
-  padding: 5px 12px 5px 5px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease);
-}
-.hdr-brand:hover {
-  background: rgba(30, 30, 30, 0.7);
-  border-color: var(--glass-border);
-}
-.hdr-brand .logo-mark {
-  width: auto;
-  border-radius: 0;
-  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55));
-}
-.hdr-brand-name {
-  font-size: 0.9rem;
-  font-weight: 800;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  color: #ffffff;
-}
-
-.hdr-tabs ul {
-  box-sizing: border-box;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid rgba(192, 192, 192, 0.1);
-  border-radius: 12px;
-  background: rgba(13, 13, 13, 0.6);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(14px) saturate(130%);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-}
-.hdr-tab {
-  box-sizing: border-box;
-  width: 38px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--muted);
-  transition: color var(--fast), background var(--fast) var(--ease), border-color var(--fast) var(--ease);
-}
-.hdr-tab:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-}
-.hdr-tab.active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: none;
-}
-.hdr-tab.active::before {
-  display: none;
-}
-.hdr-tools ul {
-  box-sizing: border-box;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid rgba(192, 192, 192, 0.1);
-  border-radius: 12px;
-  background: rgba(13, 13, 13, 0.55);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-.hdr .hdr-tool {
-  box-sizing: border-box;
-  width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--text-soft);
-}
-.hdr .hdr-tool:hover:not(:disabled) {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-}
-.hdr .hdr-tool.active {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow: none;
-}
 .hdr-account {
   height: 40px;
   gap: 9px;
@@ -137,15 +37,10 @@
 .hdr-account .skin-head {
   border-radius: 6px;
 }
-.hdr-account-text small {
-  color: var(--accent-2);
-}
 .hdr-win button {
   border-radius: 8px;
 }
 /* The strip stays dark in both appearances, so its pills stay dark too. */
-:root[data-theme="light"] .hdr-tabs ul,
-:root[data-theme="light"] .hdr-tools ul,
 :root[data-theme="light"] .hdr-account {
   background: rgba(8, 8, 8, 0.55);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
@@ -153,9 +48,6 @@
 /* The top bar is a dark strip in both appearances (it sits on the picture), so
    the brand keeps its white mark and white lettering — including on light pages,
    where the strip is stated explicitly instead of fading into pale chrome. */
-:root[data-theme="light"] .hdr {
-  background: linear-gradient(180deg, rgba(14, 14, 14, 0.94) 0%, rgba(14, 14, 14, 0.72) 68%, rgba(14, 14, 14, 0));
-}
 
 /* ------------------------------------------------------------ buttons
    One control: fixed height, hairline border, flat surface. Only the primary
@@ -318,95 +210,7 @@ textarea {
 .home {
   max-width: 1240px;
 }
-.home-screen {
-  /* exactly the space the window gives it: header, footer and content padding */
-  min-height: calc(100vh - 136px);
-  justify-content: space-between;
-  gap: 18px;
-}
-.home-hero {
-  position: relative;
-  width: min(720px, 100%);
-  align-items: center;
-  text-align: center;
-  gap: 8px;
-  max-width: 720px;
-  margin: auto auto 0;
-  padding: clamp(18px, 5vh, 56px) 0 0;
-}
 /* A soft shadow behind the menu so the white type holds on any picture. */
-.home-hero::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  top: -80px;
-  left: 50%;
-  width: min(760px, 110vw);
-  height: 520px;
-  transform: translateX(-50%);
-  background: radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.2) 46%, transparent 72%);
-  pointer-events: none;
-}
-.home-hero > * {
-  position: relative;
-  z-index: 1;
-}
-:root[data-theme="light"] .home-hero::before {
-  background: radial-gradient(circle at 50% 42%, rgba(0, 0, 0, 0.42), transparent 70%);
-}
-
-.home-lockup {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.home-lockup .logo-mark {
-  width: auto;
-  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.6));
-}
-.home-lockup-name {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.42em;
-  font-family: var(--font-display);
-  font-size: 1.02rem;
-  font-weight: 800;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  text-transform: uppercase;
-  color: #ffffff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
-}
-.home-lockup-name em {
-  font-style: normal;
-  font-weight: 600;
-  font-size: 0.86em;
-  letter-spacing: 0.34em;
-  /* sits on the picture in both appearances, so it stays light */
-  color: rgba(255, 255, 255, 0.62);
-}
-
-.home-title {
-  margin-top: 10px;
-  font-size: clamp(2.5rem, 5.4vw, 4rem);
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
-}
-.home-sub {
-  margin: 0 0 16px;
-  font-size: 0.94rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.72);
-}
-:root[data-theme="light"] .home-sub {
-  color: rgba(255, 255, 255, 0.8);
-}
 
 /* the one loud control on the page */
 .play-panel.lp-quick {
@@ -469,75 +273,9 @@ textarea {
 }
 
 /* the account line under the play button */
-.home-identity {
-  width: auto;
-  max-width: 100%;
-  margin: 18px auto 0;
-  padding: 6px 14px 6px 6px;
-  gap: 10px;
-  border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: rgba(12, 12, 12, 0.6);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  text-align: left;
-  transition: border-color var(--fast), background var(--fast);
-}
-.home-identity:hover {
-  border-color: rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.08);
-}
 /* The chip stays dark in both appearances: it sits on the picture, not on a page. */
-:root[data-theme="light"] .home-identity {
-  color: #ffffff;
-}
-:root[data-theme="light"] .home-id-meta {
-  color: rgba(255, 255, 255, 0.66);
-}
-.home-identity .skin-head {
-  border-radius: 50%;
-}
-.home-id-name {
-  font-size: 0.84rem;
-}
-.home-id-name small {
-  color: rgba(255, 255, 255, 0.62);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.64rem;
-}
-.home-id-meta {
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.home-id-actions .ui-btn {
-  height: 30px;
-  border-radius: 999px;
-  padding: 0 14px;
-}
-.home-last {
-  margin: 12px auto 0;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.48);
-}
 
 /* ------------------------------------------------------------ the version dock */
-.home-versions {
-  margin-top: auto;
-}
-.vrow {
-  gap: 12px;
-  /* Room for the selected ring and the hover shadow inside the scroll box, with
-     the extra padding taken back by the margins so the dock keeps its height. */
-  padding: 12px 14px 14px;
-  margin: -6px -14px -4px;
-  /* the dock scrolls sideways only; a vertical bar here would be noise */
-  overflow-y: hidden;
-}
-.vrow > li {
-  flex: 0 0 clamp(200px, 19vw, 260px);
-}
 .vc {
   box-sizing: border-box;
   border-radius: 12px;
@@ -569,20 +307,6 @@ textarea {
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
-}
-.vc-more {
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 92px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: rgba(16, 16, 16, 0.7);
-  color: var(--text-soft);
-}
-.vc-more:hover {
-  border-color: rgba(255, 255, 255, 0.32);
-  background: var(--raised-2);
-  transform: none;
 }
 
 /* ------------------------------------------------------------ footer
@@ -617,12 +341,6 @@ textarea {
 }
 
 /* ------------------------------------------------------------ account panel */
-.acct-drawer {
-  width: min(424px, 100%);
-  background: #0c0c0c;
-  border-left: 1px solid rgba(192, 192, 192, 0.12);
-  box-shadow: -30px 0 80px rgba(0, 0, 0, 0.6);
-}
 .acct-head {
   padding: 22px 22px 16px;
   border-bottom: 1px solid var(--border);
@@ -631,20 +349,6 @@ textarea {
 .acct-head h2 {
   font-size: 1.45rem;
   letter-spacing: -0.025em;
-}
-.acct-body {
-  gap: 12px;
-  padding: 16px 18px 26px;
-}
-.acct-body .card {
-  background: linear-gradient(180deg, rgba(26, 26, 26, 0.9), rgba(16, 16, 16, 0.92));
-  border-color: var(--border);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.acct-body .card:hover {
-  border-color: rgba(255, 255, 255, 0.24);
 }
 .offline-form .ui-btn {
   align-self: stretch;
@@ -666,56 +370,11 @@ textarea {
 
 /* ------------------------------------------------------------ motion
    The menu arrives once, from the bottom, a beat apart. Nothing loops. */
-@keyframes home-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.home-hero > * {
-  animation: home-in 0.55s var(--ease) both;
-}
-.home-hero > *:nth-child(1) {
-  animation-delay: 0.04s;
-}
-.home-hero > *:nth-child(2) {
-  animation-delay: 0.1s;
-}
-.home-hero > *:nth-child(3) {
-  animation-delay: 0.15s;
-}
-.home-hero > *:nth-child(4) {
-  animation-delay: 0.2s;
-}
-.home-hero > *:nth-child(5) {
-  animation-delay: 0.26s;
-}
 
 /* ------------------------------------------------------------ small screens */
 @media (max-width: 900px) {
-  .home-hero {
-    padding-top: clamp(12px, 3vh, 32px);
-  }
-  .home-title {
-    font-size: clamp(2.1rem, 8vw, 3rem);
-  }
   .play-panel.lp-quick .ui-btn.lp-go {
     min-width: min(300px, 78vw);
-  }
-  .home-lockup .logo-mark {
-    height: 60px !important;
-  }
-}
-@media (max-width: 620px) {
-  .home-identity {
-    border-radius: 12px;
-  }
-  .home-id-meta {
-    white-space: normal;
   }
 }
 
@@ -732,26 +391,11 @@ textarea {
 /* ------------------------------------------------------------ page ground
    Only Home keeps the picture. Every other page is nearly flat, so the type,
    the artwork and the hairlines are what the eye reads. */
-.app-bg:not([data-backdrop="home"]) .app-bg-img {
-  opacity: 0;
-}
-.app-bg:not([data-backdrop="home"]) .app-bg-veil {
-  background: radial-gradient(110% 80% at 50% 0%, #1e1e1e 0%, #141414 48%, #0d0d0d 100%);
-}
-.app-bg:not([data-backdrop="home"]) .app-bg-vignette {
-  display: none;
-}
-:root[data-theme="light"] .app-bg:not([data-backdrop="home"]) .app-bg-veil {
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(240, 240, 240, 0.94) 64%),
-    linear-gradient(180deg, rgba(246, 246, 246, 0.94) 0%, rgba(238, 238, 238, 0.97) 100%);
-}
 
 /* ------------------------------------------------------------ cards are sections
    A card is a place in the page, not a plate on it: one top rule, generous
    space above the title, no border around the sides, no shadow. */
 .card,
-.acct-body .card,
 .accounts-main .account-card {
   gap: 14px;
   padding: 24px 0 6px;
@@ -868,8 +512,7 @@ textarea {
 .chip {
   background: transparent;
 }
-.chip-on,
-.chip-accent {
+.chip-on {
   border-color: rgba(255, 255, 255, 0.5);
   background: transparent;
   color: var(--text);
@@ -886,70 +529,6 @@ textarea {
 /* ------------------------------------------------------------ top bar
    No pill around the page icons: they sit on the strip itself, gray until
    their page is open, then white with a short underline. */
-.hdr {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0) 100%);
-  border-bottom-color: transparent;
-}
-.hdr-tabs ul,
-.hdr-tools ul {
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.hdr-tools ul {
-  gap: 4px;
-}
-.hdr-tab {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-  color: rgba(255, 255, 255, 0.48);
-}
-.hdr-tab:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.05);
-}
-.hdr-tab.active {
-  border-color: transparent;
-  color: #ffffff;
-  background: transparent;
-  box-shadow: none;
-}
-.hdr-tab.active::before {
-  content: "";
-  display: block;
-  left: 50%;
-  right: auto;
-  bottom: -4px;
-  width: 16px;
-  height: 2px;
-  border-radius: 2px;
-  background: #ffffff;
-  transform: translateX(-50%);
-}
-.hdr .hdr-tool {
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-}
-.hdr .hdr-tool:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
-}
-.hdr .hdr-tool.active {
-  border-color: transparent;
-  color: #ffffff;
-  background: transparent;
-  box-shadow: none;
-}
 .hdr-account {
   border-color: transparent;
   background: transparent;
@@ -961,12 +540,6 @@ textarea {
   border-color: transparent;
   background: rgba(255, 255, 255, 0.06);
 }
-.hdr-brand:hover {
-  border-color: transparent;
-  background: transparent;
-}
-:root[data-theme="light"] .hdr-tabs ul,
-:root[data-theme="light"] .hdr-tools ul,
 :root[data-theme="light"] .hdr-account {
   background: transparent;
   box-shadow: none;
@@ -1305,9 +878,7 @@ textarea {
 
 /* empty states lose their dashed box */
 .empty,
-.empty-big,
-.mp-empty,
-.servers-empty {
+.empty-big {
   padding: 30px 0;
   border: 0;
   border-radius: 0;
@@ -1340,11 +911,7 @@ textarea {
 .crash-icon {
   color: var(--bad);
 }
-.servers-empty-icon,
-.shortcut-icon,
-.vp-trigger-icon,
-.version-mark,
-.account-profile-avatar {
+.vp-trigger-icon {
   width: auto;
   height: auto;
   border: 0;
@@ -1374,18 +941,6 @@ textarea {
   border-top-color: var(--border);
   background: transparent;
 }
-.vc-more {
-  border-style: solid;
-  border-color: var(--border);
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.vc-more:hover {
-  border-color: var(--border-strong);
-  background: transparent;
-  transform: none;
-}
 
 /* ------------------------------------------------------------ settings details */
 .theme-card {
@@ -1404,7 +959,6 @@ textarea {
   box-shadow: none;
 }
 .settings-account-row,
-.account-profile-details > div,
 .account-list li {
   padding: 11px 0;
   border: 0;
@@ -2292,30 +1846,13 @@ textarea {
 
 /* ------------------------------------------------------------ version library */
 .versions-page .versions-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 22px; }
-.version-library { display: flex; flex-direction: column; gap: 14px; }
 .library-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .library-title { margin: 0; font-family: var(--font-display); font-size: 1.12rem; font-weight: 750; letter-spacing: -0.01em; }
 .library-head p { margin: 3px 0 0; }
-.add-version-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px; border-radius: 999px; font-weight: 700; }
-.add-version-plus { font-size: 1.02rem; line-height: 1; margin-top: -1px; }
-.version-library .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.version-library .toolbar .search-box { flex: 1 1 220px; min-width: 0; }
-.version-library .vgrid { margin-top: 2px; }
-.version-library .empty-big .ui-btn, .version-library .empty-big .btn { margin-top: 4px; }
 
 /* Add Version: the catalogue in a window of its own, so the page stays two columns. */
-.add-version-modal {
-  width: min(720px, calc(100vw - 32px));
-  max-height: min(86vh, 780px);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  overflow: hidden;
-}
 .add-version-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .add-version-head p { margin: 4px 0 0; max-width: 54ch; }
-.add-version-modal .version-selector { min-height: 0; }
-.add-version-modal .version-options { flex-wrap: nowrap; }
 
 /* ------------------------------------------------------------ launch panel */
 .launch-block { box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: rgb(255 255 255 / 0.02); box-shadow: none; }
@@ -2358,13 +1895,9 @@ textarea {
 /* Offline is its own mode, not a blackout: the picture stays visible behind a
    light graphite veil, surfaces keep their own fills, and the shell stays as
    readable as it is online. */
-:root[data-play-mode="offline"] .app-bg-img { opacity: 0.42; }
-:root[data-play-mode="offline"] .app-bg-veil { background: var(--scene-veil); }
-:root[data-play-mode="offline"] .app-bg-vignette { background: var(--scene-vignette); }
 :root[data-play-mode="offline"] .card,
 :root[data-play-mode="offline"] .vc,
 :root[data-play-mode="offline"] .modal,
-:root[data-play-mode="offline"] .acct-drawer,
 :root[data-play-mode="offline"] .launch-block,
 :root[data-play-mode="offline"] .launch-advanced,
 :root[data-play-mode="offline"] .studio-stage-card {
@@ -2375,8 +1908,6 @@ textarea {
 :root[data-play-mode="offline"] .vc-selected,
 :root[data-play-mode="offline"] .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
 :root[data-play-mode="offline"] .eyebrow { color: var(--text); }
-:root[data-play-mode="offline"] .hdr { background: linear-gradient(180deg, var(--dock-bg), transparent); }
-:root[data-play-mode="offline"] .hdr-brand-name { letter-spacing: 0.28em; }
 :root[data-play-mode="offline"] .btn-primary,
 :root[data-play-mode="offline"] .ui-btn-primary { box-shadow: none; }
 :root[data-play-mode="offline"] .boot { background: var(--bg); }
@@ -2384,7 +1915,6 @@ textarea {
 :root[data-play-mode="offline"] .mode-switch button.is-on { background: var(--accent); color: var(--on-accent); }
 
 /* A quiet marker that this identity is not a Microsoft account. */
-.offline-flag { display: inline-flex; align-items: center; gap: 6px; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-soft); }
 
 @media (max-width: 1080px) {
   .versions-page .versions-layout { grid-template-columns: 1fr; }
@@ -2398,11 +1928,6 @@ textarea {
 :root[data-play-mode="offline"] .mod-card-art img,
 :root[data-play-mode="offline"] .studio-stage img {
   filter: grayscale(1) contrast(1.05);
-}
-@media (max-width: 720px) {
-  .version-library .toolbar .search-box { flex: 1 1 100%; }
-  .version-library .toolbar .seg { width: 100%; }
-  .version-library .toolbar .seg > button { flex: 1 1 0; }
 }
 
 /* ==========================================================================
@@ -2444,54 +1969,6 @@ textarea {
   gap: 26px;
   padding-bottom: 26px;
 }
-.home .home-hero {
-  max-width: 760px;
-  padding-top: clamp(8px, 4vh, 42px);
-  gap: 10px;
-  background: none;
-}
-.home .home-hero::before { display: none; }
-.home-lockup {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  opacity: 0.9;
-}
-.home-lockup-name {
-  font-family: var(--font-display);
-  font-size: 0.82rem;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--text-soft);
-}
-.home-lockup-name em { font-style: normal; color: var(--muted); }
-.home .home-title {
-  font-size: clamp(2.4rem, 5.2vw, 4.4rem);
-  line-height: 0.98;
-  letter-spacing: -0.035em;
-  margin: 0;
-}
-.home-sub {
-  color: var(--text-soft);
-  font-size: clamp(0.92rem, 1.2vw, 1.05rem);
-  max-width: 58ch;
-  margin: 0;
-}
-.home-sub strong { color: var(--text); font-weight: 600; }
-.home-hero-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 0.9rem;
-}
-.home .home-identity { margin-top: 8px; }
-.home-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  max-width: 980px;
-}
 .shortcut {
   box-sizing: border-box;
   display: flex;
@@ -2511,35 +1988,9 @@ textarea {
   border-color: var(--border-strong);
   background: var(--raised);
 }
-.shortcut-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  border: 0;
-  background: var(--raised);
-  color: var(--text-soft);
-  flex: none;
-}
 .shortcut span { display: flex; flex-direction: column; line-height: 1.25; }
 .shortcut strong { font-size: 0.92rem; font-weight: 600; }
 .shortcut small { font-size: 0.76rem; }
-
-.home-lower {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 22px;
-  align-items: start;
-}
-.home-section {
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: none;
-  padding: 18px;
-}
 .home-section-head {
   display: flex;
   align-items: flex-start;
@@ -2556,84 +2007,6 @@ textarea {
   gap: 8px;
 }
 .home-section-head p { margin: 2px 0 0; }
-
-.recent-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-.recent-card {
-  box-sizing: border-box;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 78px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  box-shadow: none;
-  overflow: hidden;
-  isolation: isolate;
-}
-.recent-card.is-selected { border-color: var(--border-strong); }
-.recent-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(0.7) brightness(0.55);
-  z-index: -2;
-}
-.recent-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.32));
-  z-index: -1;
-}
-.recent-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.recent-name { font-weight: 650; font-size: 0.98rem; color: #fff; }
-.recent-meta { font-size: 0.78rem; color: rgba(255, 255, 255, 0.78); }
-.recent-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-.recent-icon {
-  font-size: 1.5rem;
-  color: rgba(255, 255, 255, 0.4);
-  line-height: 1;
-}
-.recent-empty {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--raised);
-  box-shadow: none;
-}
-.recent-empty strong { display: block; font-size: 0.92rem; }
-.recent-empty p { margin: 2px 0 0; }
-.recent-empty .btn { margin-left: auto; }
-
-.news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.news-item { display: flex; gap: 10px; align-items: flex-start; }
-.news-tag {
-  flex: none;
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 3px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong);
-  color: var(--text-soft);
-  margin-top: 2px;
-}
-.news-item strong { font-size: 0.9rem; font-weight: 600; }
-.news-item p { margin: 2px 0 0; }
-.news-links { display: flex; gap: 14px; margin-top: 14px; }
 
 /* --- Versions: families -------------------------------------------------- */
 .families { display: grid; gap: 14px; }
@@ -2662,51 +2035,6 @@ textarea {
   cursor: pointer;
   isolation: isolate;
 }
-.family-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  aspect-ratio: 16 / 9;
-  filter: grayscale(0.55) brightness(0.7) contrast(1.02);
-  transform: scale(1.01);
-  transition: transform var(--med) var(--ease), filter var(--med) var(--ease);
-  z-index: -2;
-}
-.family-head:hover .family-art { transform: scale(1.04); filter: grayscale(0.4) brightness(0.78); }
-.family-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 55%, rgba(0, 0, 0, 0.25) 100%);
-  z-index: -1;
-}
-.family-text { display: flex; flex-direction: column; gap: 3px; max-width: 62ch; }
-.family-kicker {
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.72);
-}
-.family-title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 650; letter-spacing: -0.01em; }
-.family-blurb { font-size: 0.82rem; color: rgba(255, 255, 255, 0.74); }
-.family-installed {
-  margin-left: auto;
-  font-size: 0.72rem;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: #fff;
-}
-.family-chevron {
-  display: grid;
-  place-items: center;
-  color: rgba(255, 255, 255, 0.8);
-  transition: transform var(--med) var(--ease);
-}
-.family.is-open .family-chevron { transform: rotate(180deg); }
-.family-body { border-top: 1px solid var(--border); padding: 8px 10px 12px; }
 .release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .release-row {
   display: flex;
@@ -2779,49 +2107,7 @@ textarea {
 /* --- Library ------------------------------------------------------------- */
 .library-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .library-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.lib-card {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: none;
-  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.lib-card:hover { border-color: var(--border-strong); }
-.lib-card.is-selected { border-color: var(--accent); background: var(--accent-soft); }
-.lib-icon {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  font-size: 1.25rem;
-  color: var(--text);
-  background: var(--raised);
-}
-.lib-icon-0 { background: linear-gradient(160deg, #3f6b39, #1d2a1b); }
-.lib-icon-1 { background: linear-gradient(160deg, #5a5a5a, #232323); }
-.lib-icon-2 { background: linear-gradient(160deg, #6b3f3f, #2a1b1b); }
-.lib-icon-3 { background: linear-gradient(160deg, #3f5a6b, #1b252a); }
-.lib-icon-4 { background: linear-gradient(160deg, #6b5c3f, #2a241b); }
-.lib-icon-5 { background: linear-gradient(160deg, #4a3f6b, #211b2a); }
-.lib-icon-6 { background: linear-gradient(160deg, #3f6b64, #1b2a27); }
-.lib-icon-7 { background: linear-gradient(160deg, #2f4a2f, #182418); }
-.lib-main { min-width: 0; flex: 1; }
-.lib-title-row { display: flex; align-items: center; gap: 8px; }
-.lib-title-row h2 { margin: 0; font-size: 0.98rem; font-weight: 650; letter-spacing: -0.01em; }
-.lib-meta { margin: 2px 0; font-size: 0.84rem; color: var(--text-soft); }
-.lib-last { margin: 0; }
-.lib-actions { display: flex; align-items: center; gap: 6px; }
 .library-foot { margin: 4px 0 0; }
-.sort-field { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.sort-field select { min-width: 150px; }
 
 /* --- Instance settings --------------------------------------------------- */
 .instance-modal { width: min(720px, 96vw); max-height: 88vh; overflow-y: auto; }
@@ -2938,30 +2224,12 @@ textarea {
 .java-row .path { overflow-wrap: anywhere; }
 
 /* --- Modpack setups ------------------------------------------------------ */
-.setup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.setup-row {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--raised);
-  box-shadow: none;
-}
-.setup-main { flex: 1; min-width: 0; }
 
 /* --- Narrow windows ------------------------------------------------------ */
-@media (max-width: 1080px) {
-  .home-lower { grid-template-columns: minmax(0, 1fr); }
-  .home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 760px) {
   .family-head { min-height: 112px; }
   .install-types { grid-template-columns: 1fr; }
   .instance-form { grid-template-columns: 1fr; }
-  .sort-field { margin-left: 0; }
   .update-notice { flex-wrap: wrap; }
   .update-actions { margin-left: 0; }
   .release-row { flex-wrap: wrap; }

@@ -22,13 +22,8 @@
 [dir="rtl"] .brand-link,
 [dir="rtl"] .nav-item,
 [dir="rtl"] .fr-friend-main,
-[dir="rtl"] .fr-conv-row,
-[dir="rtl"] .hdr-account-text {
+[dir="rtl"] .fr-conv-row {
   text-align: start;
-}
-
-[dir="rtl"] .hdr-account-text {
-  align-items: flex-end;
 }
 
 [dir="rtl"] .collapse-button {
@@ -61,22 +56,6 @@
 }
 
 /* Account drawer slides in from the inline-end (left side in RTL) */
-[dir="rtl"] .acct-drawer {
-  border-left: 0;
-  border-right: 1px solid var(--glass-border);
-  animation-name: drawer-in-rtl;
-}
-
-@keyframes drawer-in-rtl {
-  from {
-    opacity: 0;
-    transform: translateX(-26px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 
 /* Friends & DMs RTL alignment */
 [dir="rtl"] .fr-group-head small,
@@ -231,31 +210,6 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-}
-
-.support-contact-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@media (max-width: 720px) {
-  .support-contact-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.support-identity-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 13px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  font-size: 12.5px;
 }
 
 /* ----------------------------------------------------------------

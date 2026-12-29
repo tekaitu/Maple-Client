@@ -25,9 +25,14 @@ import type {
   MapleAccountSnapshot,
   MapleClientSessionInfo,
   MapleShardTransaction,
+  MapleDashboard,
   PartnerServer,
   ModHit,
   ModInspection,
+  LibraryFile,
+  LibraryState,
+  ModDetails,
+  ModInstallPlan,
   ModInstallReport,
   ModProvider,
   ModSearchResult,
@@ -93,7 +98,7 @@ function socialDesktopRequired(): never {
   throw new Error("Sign in with Microsoft in the desktop app to use Friends and Chat.");
 }
 import { defaultSkinForModel } from "../core/defaultSkins";
-import { rankModHitsByQuery } from "../core/mods";
+import { PAGE_SIZE, rankModHitsByQuery } from "../core/mods";
 import { parseMrpackArchive } from "../core/mrpackWeb";
 import { defaultServerResolver } from "../core/serverRecognition";
 
@@ -332,6 +337,11 @@ interface ModrinthSearchResponse {
     downloads: number;
     icon_url: string | null;
     categories?: string[];
+    display_categories?: string[];
+    follows?: number;
+    date_modified?: string;
+    client_side?: ModHit["clientSide"];
+    server_side?: ModHit["serverSide"];
   }>;
   total_hits: number;
 }
@@ -383,7 +393,7 @@ async function searchModrinth(
   const params = new URLSearchParams({
     query: cleanQuery,
     offset: String(offset),
-    limit: "20",
+    limit: String(projectType === "resourcepack" ? 20 : PAGE_SIZE),
     index: modrinthIndex(sort, cleanQuery.length > 0),
     facets: JSON.stringify(facets),
   });
@@ -398,6 +408,11 @@ async function searchModrinth(
     downloads: h.downloads,
     iconUrl: h.icon_url ?? null,
     pageUrl: `https://modrinth.com/${typePath}/${h.slug}`,
+    followers: h.follows ?? 0,
+    updated: h.date_modified ?? null,
+    categories: h.display_categories ?? [],
+    clientSide: h.client_side ?? null,
+    serverSide: h.server_side ?? null,
   }));
   const hits =
     cleanQuery.length > 0 && (!sort || sort === "relevance")
@@ -1125,7 +1140,12 @@ export const webFallback = {
     sort?: string,
   ): Promise<ModSearchResult> => {
     if (provider === "curseforge") return { hits: [], total: 0 };
-    const extra = category ? [[`categories:${category}`]] : [];
+    const extra = (category ?? "")
+      .split(",")
+      .filter(Boolean)
+      .map((id) =>
+        id === "any-server" ? ["server_side:optional", "server_side:unsupported"] : [`categories:${id}`],
+      );
     return searchModrinth("mod", query, version, offset, extra, sort);
   },
 
@@ -1304,6 +1324,66 @@ export const webFallback = {
     saveModsMap(map);
     syncInstanceModCount(version, profile, next.length);
     return { installed: [fileName], present: [], removed: replace };
+  },
+
+  modLibraryState: async (version: string, profile?: string): Promise<LibraryState> => ({
+    online: true,
+    message: null,
+    checked: false,
+    mods: (loadModsMap()[modScopeKey(version, profile)] ?? []).map((m) => ({
+      fileName: m.fileName,
+      projectId: m.id ?? null,
+      versionId: null,
+      versionName: m.version ?? null,
+      update: null,
+      neededBy: [],
+      problems: [],
+    })),
+  }),
+
+  modDetails: async (id: string, version: string, kind: "mod" | "shader"): Promise<ModDetails> => {
+    const project = await fetchJsonWithTimeout<ModrinthProjectResponse & Record<string, unknown>>(
+      `https://api.modrinth.com/v2/project/${encodeURIComponent(id)}`,
+    );
+    const versions = await webFallback.modVersions(id, version, kind);
+    const word = (key: string) => (typeof project[key] === "string" ? (project[key] as string) : null);
+    const words = (key: string) => (Array.isArray(project[key]) ? (project[key] as string[]) : []);
+    return {
+      id,
+      title: project.title,
+      description: project.description ?? "",
+      body: word("body") ?? "",
+      author: "",
+      downloads: Number(project.downloads ?? 0),
+      followers: Number(project.followers ?? 0),
+      iconUrl: project.icon_url ?? null,
+      pageUrl: `https://modrinth.com/${kind}/${word("slug") ?? id}`,
+      updated: word("updated"),
+      published: word("published"),
+      license: (project.license as { name?: string } | undefined)?.name ?? null,
+      categories: words("categories"),
+      clientSide: word("client_side") as ModDetails["clientSide"],
+      serverSide: word("server_side") as ModDetails["serverSide"],
+      gallery: ((project.gallery as ModDetails["gallery"] | undefined) ?? []).slice(0, 8),
+      gameVersions: words("game_versions"),
+      loaders: words("loaders"),
+      latest: versions.find((v) => v.versionType === "release") ?? versions[0] ?? null,
+      fileName: null,
+      fileSize: null,
+      dependencies: [],
+    };
+  },
+
+  modInstallPlan: async (id: string): Promise<ModInstallPlan> => ({
+    items: [{ projectId: id, title: id, versionName: "", size: null, required: false, replaces: [] }],
+    present: [],
+    enable: [],
+    conflicts: [],
+  }),
+  libraryFiles: async (): Promise<LibraryFile[]> => [],
+  removeShader: async (): Promise<void> => {},
+  openModPage: async (kind: string, id: string): Promise<void> => {
+    window.open(`https://modrinth.com/${kind}/${encodeURIComponent(id)}`, "_blank", "noopener");
   },
 
   searchShaders: async (
@@ -1817,6 +1897,10 @@ export const webFallback = {
   mapleVerifyMinecraft: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleStartDiscordLink: async (): Promise<string> => {
     throw new Error("Sign in with Microsoft in Maple Client first before linking Discord.");
+  },
+  mapleDashboard: async (): Promise<MapleDashboard> => ({ storeUrl: "https://store.mapleclient.net/", news: [] }),
+  openMaplePage: async (url: string): Promise<void> => {
+    window.open(url, "_blank", "noopener,noreferrer");
   },
   maplePartnerServers: async (): Promise<PartnerServer[]> => [],
   checkConnection: async (): Promise<number> => {

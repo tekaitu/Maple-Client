@@ -25,7 +25,7 @@ import type { MrpackInspection } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
 
 type Step = "type" | "setup";
-type InstanceType = "custom" | "project" | "upload" | "import";
+type InstanceType = "custom" | "upload";
 type Loader = "vanilla" | "fabric";
 
 const TYPES: Array<{
@@ -33,38 +33,18 @@ const TYPES: Array<{
   title: string;
   blurb: string;
   icon: JSX.Element;
-  available: boolean;
-  why?: string;
 }> = [
   {
     id: "custom",
     title: "Custom setup",
     blurb: "Start from scratch by picking a loader and game version.",
     icon: <CubeIcon />,
-    available: true,
-  },
-  {
-    id: "project",
-    title: "Start from a mod or modpack",
-    blurb: "Choose a project and we'll use its latest version.",
-    icon: <SparkIcon />,
-    available: false,
-    why: "This build has no modpack installer: the Mods page installs individual mods into an instance that already exists.",
   },
   {
     id: "upload",
     title: "Upload a modpack",
     blurb: "Install a modpack from a .mrpack file on your device.",
     icon: <UploadIcon />,
-    available: true,
-  },
-  {
-    id: "import",
-    title: "Import instance",
-    blurb: "Import an instance from Prism, Modrinth, or similar.",
-    icon: <PackageIcon />,
-    available: false,
-    why: "No importer exists in this build. Instances created here are stored by the launcher itself.",
   },
 ];
 
@@ -118,6 +98,15 @@ export function CreateInstanceDialog({
   const [mrpackReading, setMrpackReading] = useState(false);
   const [mrpackDropping, setMrpackDropping] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // An open list inside the dialog handles Escape first and marks the key as used.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
   const mrpackInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -192,7 +181,6 @@ export function CreateInstanceDialog({
   }, [search]);
 
   const chooseType = (t: (typeof TYPES)[number]) => {
-    if (!t.available) return;
     setType(t.id);
     setError(null);
     setStep("setup");
@@ -350,9 +338,7 @@ export function CreateInstanceDialog({
                 <li key={t.id}>
                   <button
                     type="button"
-                    className={`create-type ${t.available ? "" : "is-unavailable"}`}
-                    aria-disabled={!t.available}
-                    title={t.why}
+                    className="create-type"
                     onClick={() => chooseType(t)}
                   >
                     <span className="create-type-icon" aria-hidden="true">
@@ -361,10 +347,8 @@ export function CreateInstanceDialog({
                     <span className="create-type-text">
                       <strong>
                         {t.title}
-                        {!t.available && <Badge tone="neutral">Not in this build</Badge>}
                       </strong>
                       <span className="muted small">{t.blurb}</span>
-                      {!t.available && t.why && <span className="create-why small">{t.why}</span>}
                     </span>
                   </button>
                 </li>

@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
+import { DownloadCenter } from "./components/DownloadCenter";
+import { HomeLayoutEditor } from "./components/HomeLayoutEditor";
 import { CommandPalette } from "./components/CommandPalette";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
@@ -188,6 +190,8 @@ function AppWorkspace({ data }: { data: AppData }) {
   const [setupRerun, setSetupRerun] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
+  const [downloadsOpen, setDownloadsOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
   const [accepted, setAccepted] = useState(() => {
     try {
       return window.localStorage.getItem("unlimited.license") === LICENSE_VERSION;
@@ -258,8 +262,16 @@ function AppWorkspace({ data }: { data: AppData }) {
   }, [playAs.mode]);
 
   const accountPhase = data.account.state.phase;
+  // Signing in by hand means playing with that account. A login restored at startup
+  // must not replace a saved offline choice.
+  const signingIn = useRef(false);
   useEffect(() => {
-    if (accountPhase === "signedIn") playAs.useMicrosoft();
+    if (accountPhase === "starting" || accountPhase === "waiting") {
+      signingIn.current = true;
+      return;
+    }
+    if (accountPhase === "signedIn" && signingIn.current) playAs.useMicrosoft();
+    signingIn.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountPhase]);
 
@@ -541,7 +553,7 @@ function AppWorkspace({ data }: { data: AppData }) {
 
   const social = useSocial({
     mapleSnapshot: data.maple.snapshot,
-    activeOnFriendsPage: page === "friends" || page === "home",
+    activeOnFriendsPage: page === "friends",
     gameRunning: runPhase === "running",
     serverAddress: effectiveServerAddress,
   });
@@ -559,6 +571,7 @@ function AppWorkspace({ data }: { data: AppData }) {
           onToggleCollapse={toggleCollapsed}
           onNavigate={navigate}
           appVersion={appVersion}
+          updateAvailable={updateCheck ? updateCheck.available : null}
           maple={data.maple}
           socialBadgeCount={social.pendingIncomingCount}
           newsUnread={Boolean(updateCheck?.latest && updateCheck.latest !== seenRelease)}
@@ -567,6 +580,10 @@ function AppWorkspace({ data }: { data: AppData }) {
         <section className="workspace">
           <Header
             page={page}
+            onOpenSearch={() => setPaletteOpen(true)}
+            onOpenDownloads={() => setDownloadsOpen(true)}
+            onCustomize={() => setLayoutOpen(true)}
+            activeDownloads={(instPhase === "running" ? 1 : 0) + (javaInstPhase === "running" ? 1 : 0)}
             onOpenAccount={openAccount}
             onAccountToggle={toggleAccount}
             onNotificationTarget={handleNotificationTarget}
@@ -583,15 +600,14 @@ function AppWorkspace({ data }: { data: AppData }) {
                       data={data}
                       onNavigate={navigate}
                       onOpenAccount={openAccount}
-                      friendCount={social.friends.length}
+                      onOpenDownloads={() => setDownloadsOpen(true)}
                       friends={social.friends}
                       friendsLoading={social.loading}
                       friendsEligible={social.eligible}
                       pendingRequestCount={social.pendingIncomingCount}
                       onOpenFriends={() => navigate("friends")}
+                      onAddFriend={() => handleNotificationTarget({ page: "friends", tab: "find" })}
                       updateCheck={updateCheck}
-                      updateCheckEnabled={readAutoUpdateCheck()}
-                      onOpenNews={() => navigate("news")}
                     />
                   )}
                   {(page === "versions" || page === "library") && (
@@ -604,6 +620,7 @@ function AppWorkspace({ data }: { data: AppData }) {
                   {page === "news" && (
                     <NewsPage
                       check={updateCheck}
+                      version={data.selection.version}
                       checking={updateChecking}
                       error={updateCheckError}
                       onCheck={() => void checkUpdates()}
@@ -692,6 +709,8 @@ function AppWorkspace({ data }: { data: AppData }) {
       {accepted && <SignInDialog account={data.account} />}
       {accepted && <GameDialog data={data} onNavigate={navigate} />}
       {accepted && licenseOpen && <LicenseDialog mode="view" onClose={() => setLicenseOpen(false)} />}
+      <HomeLayoutEditor open={layoutOpen} onClose={() => setLayoutOpen(false)} />
+      <DownloadCenter open={downloadsOpen} onClose={() => setDownloadsOpen(false)} data={data} />
       <Toasts />
       <AccountDrawer
         open={accountOpen}

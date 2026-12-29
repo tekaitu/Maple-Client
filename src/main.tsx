@@ -6,6 +6,7 @@ import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/inter/700.css";
 import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/noto-sans-arabic";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { InstallerApp } from "./installer/InstallerApp";
@@ -31,7 +32,7 @@ import "./styles/friends.css";
 import "./styles/rtl.css";
 import "./styles/maple-identity.css";
 import "./styles/launcher-system.css";
-import "./styles/maple-reference-home.css";
+import "./styles/maple-launcher.css";
 
 initTheme();
 initWindowFrame();

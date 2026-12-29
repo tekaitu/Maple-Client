@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { accountFromStatus, type AccountState, type SignInMethod } from "../core/auth";
 import type { AccountRef, AuthStatus } from "../api/types";
+import { notify } from "../core/notifications";
 import { resetAppearanceCache } from "./useAppearance";
 
 export interface Account {
@@ -133,7 +134,17 @@ export function useAuth(ready: boolean): Account {
       set({ phase: "checking" });
       void (async () => {
         try {
-          adopt(await api.authSwitch(id));
+          const result = await api.authSwitch(id);
+          adopt(result);
+          // The previous account is still signed in, so the panel alone would not show the failure.
+          if (result.state === "signedIn" && result.profile?.id !== id) {
+            notify({
+              title: "Could not switch accounts",
+              body: result.message ?? "The previous account is still in use.",
+              tone: "warn",
+              category: "system",
+            });
+          }
         } catch (e) {
           set({ phase: "error", message: errorMessage(e) });
         } finally {

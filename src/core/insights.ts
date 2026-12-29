@@ -189,6 +189,32 @@ export function buildGamingInsights(
   };
 }
 
+/** Days in a row with a recorded session, and which of the last seven days (oldest first) had one. */
+export function playStreak(
+  recordedSessions: GamingSessionRecord[],
+  now: number = Date.now(),
+): { days: number; week: boolean[] } {
+  const dayOf = (at: number) => new Date(at).toDateString();
+  const played = new Set<string>();
+  for (const s of recordedSessions) {
+    played.add(dayOf(s.startedAt));
+    played.add(dayOf(s.endedAt));
+  }
+  const back = (days: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    return d.toDateString();
+  };
+  // A streak is still alive until the end of the day after the last session.
+  let offset = played.has(back(0)) ? 0 : 1;
+  let days = 0;
+  while (played.has(back(offset))) {
+    days += 1;
+    offset += 1;
+  }
+  return { days, week: [6, 5, 4, 3, 2, 1, 0].map((n) => played.has(back(n))) };
+}
+
 export function evaluateMilestones(input: {
   instances: InstanceView[];
   totalPlayMs: number;

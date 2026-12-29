@@ -6,6 +6,8 @@ import { usePartnerServers } from "../hooks/usePartnerServers";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { usernameError } from "../core/game";
+import { requiredJava } from "../core/instances";
+import { javaForVersion } from "../core/java";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
 import { PageHeading } from "../components/LauncherDesign";
@@ -158,7 +160,11 @@ export function ServersPage({
   const shown = all.filter((server) => matchesServer(server, query, null));
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
-  const java = data.java.status === "ready" ? data.java.data.selected : null;
+  // The same choice as the Play button: the instance's own Java first, then one that fits its version.
+  const javaPath =
+    data.selection.instance?.javaPath ??
+    (data.java.status === "ready" ? javaForVersion(data.java.data, requiredJava(version))?.path : null) ??
+    null;
 
   // A launch that settles clears the button; the game's own state stays the source of truth.
   const runPhase = data.game.run.phase;
@@ -188,7 +194,7 @@ export function ServersPage({
       setNotice({ tone: "warn", text: "Choose a Minecraft version first, then join the server." });
       return;
     }
-    if (!java) {
+    if (!javaPath) {
       setNotice({ tone: "warn", text: "Java is needed before Minecraft can start. Set it up in Settings." });
       return;
     }
@@ -206,7 +212,7 @@ export function ServersPage({
       return;
     }
     setJoining(server.id);
-    data.game.play(java.path, playAs.mode, playAs.name, server.address);
+    data.game.play(javaPath, playAs.mode, playAs.name, server.address);
   };
 
   const copyAddress = async (key: string, address: string) => {

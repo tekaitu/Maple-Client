@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { PerfPackChoice, PerfPackResult } from "../api/types";
 import { requiredJava } from "../core/instances";
@@ -31,6 +32,16 @@ export function PerfPackPromptDialog({
   const [result, setResult] = useState<PerfPackResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const dismissible = open && stage !== "installing" && !saving;
+  useEffect(() => {
+    if (!dismissible) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dismissible, onCancel]);
 
   if (!open) return null;
 
@@ -78,6 +89,12 @@ export function PerfPackPromptDialog({
     }
 
     setSaving(false);
+    // Before the first download there is no instance folder yet. The launcher adds the mods
+    // to the right one when it starts the game with this saved choice.
+    if (!data.game.status?.installed) {
+      onContinueLaunch();
+      return;
+    }
     setStage("installing");
     setStatusLine(
       `Detecting Minecraft ${version} (${loader === "fabric" ? "Fabric" : "Vanilla"}) and Java ${resolvedJava}…`,
@@ -98,7 +115,8 @@ export function PerfPackPromptDialog({
     }
   };
 
-  return (
+  // Rendered outside the page: an animated page would hold a fixed layer inside itself.
+  const dialog = (
     <div className="modal-backdrop" role="presentation" onClick={stage === "installing" ? undefined : onCancel}>
       <div
         className="modal perf-pack-modal"
@@ -184,4 +202,6 @@ export function PerfPackPromptDialog({
       </div>
     </div>
   );
+  const target = typeof document !== "undefined" ? (document.querySelector(".app-shell") ?? document.getElementById("root") ?? document.body) : null;
+  return target ? createPortal(dialog, target) : dialog;
 }

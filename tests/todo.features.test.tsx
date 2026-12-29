@@ -350,7 +350,7 @@ describe("Complete To-Do UI integrations", () => {
 
     expect(screen.getByText(/Total playtime/)).toBeTruthy();
     expect(screen.getAllByText(/3h/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/This instance: 45m/)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.className === "mh-pill" && /Instance playtime: 45m/.test(el.textContent ?? ""))).toBeTruthy();
 
     await goToAccounts();
     await waitFor(() => expect(screen.getByText("Across all games and instances")).toBeTruthy());
@@ -375,7 +375,7 @@ describe("Complete To-Do UI integrations", () => {
     render(<App />);
     await settled();
 
-    goTo("Friends");
+    goTo("Chat");
     await waitFor(() => expect(screen.getAllByText(/95 \/ 100 friends/).length).toBeGreaterThan(0));
     expect(screen.getByText("Approaching free friend limit (95 / 100)")).toBeTruthy();
 
@@ -416,7 +416,7 @@ describe("Complete To-Do UI integrations", () => {
 
     render(<App />);
     await settled();
-    goTo("Friends");
+    goTo("Chat");
     await waitFor(() => expect(screen.getAllByText(/105 friends · Unlimited with Maple\+/).length).toBeGreaterThan(0));
     expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
   });

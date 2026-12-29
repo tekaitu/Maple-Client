@@ -494,6 +494,28 @@ export function recordRecentServer(
   return next;
 }
 
+/** Adds a server the player typed in. It has no play date until it is joined. Returns false for an unusable address. */
+export function addSavedServer(
+  address: string,
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): boolean {
+  const key = normalizeServerAddress(address);
+  if (!key || !storage || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/i.test(address.trim())) return false;
+  const current = readRecentServers(storage);
+  if (current.some((entry) => normalizeServerAddress(entry.address) === key)) return true;
+  const entry: RecentServerEntry = {
+    address: displayServerAddress(address),
+    lastJoinedAt: 0,
+    lastLeftAt: null,
+    instanceId: null,
+    instanceName: null,
+    minecraft: null,
+  };
+  // The list is capped, so a full list makes room by dropping its oldest server.
+  writeRecentServers([...current.slice(0, MAX_RECENT_SERVERS - 1), entry], storage);
+  return true;
+}
+
 /**
  * Stamps the server a player was last connected to when Minecraft closes (or transitions out),
  * keeping that server at the top of Latest servers.

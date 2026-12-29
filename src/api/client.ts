@@ -29,6 +29,10 @@ import type {
   InstalledMod,
   InstalledPack,
   ModInspection,
+  LibraryFile,
+  LibraryState,
+  ModDetails,
+  ModInstallPlan,
   ModInstallReport,
   MrpackInspection,
   MrpackInstallResult,
@@ -56,6 +60,7 @@ import type {
   MapleAccountSnapshot,
   MapleClientSessionInfo,
   MapleShardTransaction,
+  MapleDashboard,
   PartnerServer,
   ConnectionService,
   PlaytimeStats,
@@ -183,7 +188,12 @@ export const api = {
     call<JavaDetectionRaw>("detect_java", { configuredPath }, () => webFallback.detectJava(configuredPath)),
   inspectJava: (path: string) => call<JavaInstallRaw>("inspect_java", { path }, () => webFallback.inspectJava(path)),
   /** Installs a portable runtime; 8, 17 and 21 are supported. */
-  installJava: (major = 21) => call<InstallResult>("install_java", { major }, () => webFallback.installJava(major)),
+  installJava: async (major = 21): Promise<InstallResult> => {
+    const result = await call<InstallResult>("install_java", { major }, () => webFallback.installJava(major));
+    // The backend wrote the new Java path itself; without this the next save would put the old one back.
+    if (result?.settings) persistedSettings = result.settings.settings;
+    return result;
+  },
   cancelJavaInstall: () => call<boolean>("cancel_java_install", undefined, webFallback.cancelJavaInstall),
   /** Subscribe to installer progress. Resolves to an unsubscribe function. */
   onJavaInstallProgress: async (handler: (p: InstallProgress) => void): Promise<() => void> => {
@@ -402,6 +412,25 @@ export const api = {
       { id, versionId, version, profile: profile ?? null, replace },
       () => webFallback.installModVersion(id, versionId, version, profile, replace),
     ),
+  /** Which project each installed mod is, what needs it, what is wrong with it, and whether it has an update. */
+  modLibraryState: (version: string, profile: string | undefined, checkUpdates: boolean) =>
+    call<LibraryState>("mod_library_state", { version, profile: profile ?? null, checkUpdates }, () =>
+      webFallback.modLibraryState(version, profile),
+    ),
+  modDetails: (id: string, version: string, kind: "mod" | "shader" = "mod") =>
+    call<ModDetails>("mod_details", { id, version, kind }, () => webFallback.modDetails(id, version, kind)),
+  /** What installing would add, replace and switch on. Changes nothing. */
+  modInstallPlan: (id: string, versionId: string | null, version: string, profile?: string, replace: string[] = []) =>
+    call<ModInstallPlan>("mod_install_plan", { id, versionId, version, profile: profile ?? null, replace }, () =>
+      webFallback.modInstallPlan(id),
+    ),
+  libraryFiles: (kind: "shader" | "resourcepack", version: string, profile?: string) =>
+    call<LibraryFile[]>("library_files", { kind, version, profile: profile ?? null }, webFallback.libraryFiles),
+  removeShader: (version: string, fileName: string, profile?: string) =>
+    call<void>("remove_shader", { version, fileName, profile: profile ?? null }, webFallback.removeShader),
+  /** Opens a project's page on Modrinth in the browser. */
+  openModPage: (kind: "mod" | "shader" | "resourcepack", id: string) =>
+    call<void>("open_mod_page", { kind, id }, () => webFallback.openModPage(kind, id)),
   /** Modrinth's shader projects (Iris/OptiFine draws them; they are not Fabric mods). */
   searchShaders: (query: string, version: string, offset: number, sort?: string) =>
     call<ModSearchResult>("search_shaders", { query, version, offset, sort: sort ?? null }, () =>
@@ -603,6 +632,10 @@ export const api = {
   /** The partner servers on Maple's website, in the team's order. */
   maplePartnerServers: () =>
     call<PartnerServer[]>("maple_partner_servers", undefined, webFallback.maplePartnerServers),
+  /** The store link and announcements on Maple's website. */
+  mapleDashboard: () => call<MapleDashboard>("maple_dashboard", undefined, webFallback.mapleDashboard),
+  /** Opens a page of Maple's website in the browser. Other addresses are refused. */
+  openMaplePage: (url: string) => call<void>("open_maple_page", { url }, () => webFallback.openMaplePage(url)),
   /** Milliseconds until the service answered. Rejects when it can't be reached. */
   checkConnection: (service: ConnectionService) =>
     call<number>("check_connection", { service }, webFallback.checkConnection),

@@ -14,11 +14,13 @@ pub mod instance;
 pub mod java;
 pub mod maple_assets;
 pub mod maple_auth;
+pub mod maple_dashboard;
 pub mod maple_partners;
 pub mod maple_presence;
 pub mod maple_social;
 pub mod migration;
 pub mod mod_upload;
+pub mod mod_library;
 pub mod mods;
 pub mod mrpack;
 pub mod optifine;
@@ -343,22 +345,31 @@ fn status(
         state,
         configured,
         saved_login: !known.accounts.is_empty() || auth::KeyringStore::default().legacy_saved(),
+        // Without a live session no account is in use, so each of them can be chosen again.
+        active_id: profile.as_ref().map(|p| p.id.clone()),
         profile,
         message,
         accounts: known.accounts,
-        active_id: known.active,
     }
 }
 
 /// Current state without any network traffic.
 #[tauri::command]
 fn auth_status(app: AppHandle, state: State<'_, AuthState>) -> AuthStatus {
-    let configured = client_id_from_settings(&app).is_some();
-    let session = state.session.lock().ok().and_then(|s| s.as_ref().map(|s| s.profile.clone()));
-    match session {
-        Some(profile) => status(&app, "signedIn", configured, Some(profile), None),
-        None if configured => status(&app, "signedOut", true, None, None),
-        None => status(&app, "notConfigured", false, None, None),
+    live_status(&app, &state, client_id_from_settings(&app).is_some(), None)
+}
+
+/// What is true right now: signed in while a session is live, whatever just failed or was removed.
+fn live_status(app: &AppHandle, state: &AuthState, configured: bool, message: Option<String>) -> AuthStatus {
+    let profile = state.session.lock().ok().and_then(|s| s.as_ref().map(|s| s.profile.clone()));
+    status(app, live_state(profile.is_some(), configured), configured, profile, message)
+}
+
+fn live_state(has_session: bool, configured: bool) -> &'static str {
+    match (has_session, configured) {
+        (true, _) => "signedIn",
+        (false, true) => "signedOut",
+        (false, false) => "notConfigured",
     }
 }
 
@@ -613,7 +624,7 @@ async fn auth_switch(app: AppHandle, state: State<'_, AuthState>, id: String) ->
     if !known.accounts.iter().any(|a| a.id == id) {
         return Err("That account is not signed in on this PC.".to_string());
     }
-    accounts::set_active(&path, &id)?;
+    // The list only changes once the new session works; until then the previous account stays in use.
     let store = auth::KeyringStore::for_account(&id);
     let result = tauri::async_runtime::spawn_blocking(move || {
         auth::restore(&auth::Endpoints::production(), &client_id, &store)
@@ -622,14 +633,13 @@ async fn auth_switch(app: AppHandle, state: State<'_, AuthState>, id: String) ->
     .map_err(|e| format!("Switching accounts stopped unexpectedly: {e}"))?;
     Ok(match result {
         Ok(Some(session)) => adopt_session(&app, &state, &path, session, false)?,
-        Ok(None) => status(
+        Ok(None) => live_status(
             &app,
-            "signedOut",
+            &state,
             true,
-            None,
             Some("That account has no saved sign-in left. Sign in again to use it.".to_string()),
         ),
-        Err(e) => status(&app, "signedOut", true, None, Some(e.to_string())),
+        Err(e) => live_status(&app, &state, true, Some(e.to_string())),
     })
 }
 
@@ -676,7 +686,7 @@ fn auth_sign_out(app: AppHandle, state: State<'_, AuthState>, id: Option<String>
         return Err(format!("The Microsoft login was cleared, but the account record could not be updated: {error}"));
     }
 
-    Ok(status(&app, if configured { "signedOut" } else { "notConfigured" }, configured, None, None))
+    Ok(live_status(&app, &state, configured, None))
 }
 
 /// Open the Microsoft sign-in page in the default browser. Only Microsoft
@@ -1679,9 +1689,21 @@ async fn launch_game(
         let mods_dir = target_game_dir.join("mods");
         let mc_version = version.clone();
         let cache_dir = core_cache_dir(&app).ok();
+        let perf_accepted = stored.performance_pack_choice == settings::PerfPackChoice::Accepted;
+        let loader_version = info.loader.clone();
         match tauri::async_runtime::spawn_blocking(move || {
             maple_assets::prepare_assets(&target_game_dir)?;
-            maple_core::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)
+            maple_core::prepare_with_cache(&mods_dir, cache_dir.as_deref(), &mc_version)?;
+            if perf_accepted {
+                perf_pack::apply_saved_choice(
+                    &mods_dir,
+                    &target_game_dir,
+                    &mc_version,
+                    loader_version.as_deref(),
+                    Some(needed_java),
+                );
+            }
+            Ok::<(), String>(())
         })
         .await
         {
@@ -2160,9 +2182,95 @@ async fn install_mod(
 }
 
 #[tauri::command]
-fn list_mods(app: AppHandle, version: String, profile: Option<String>) -> Result<Vec<mods::InstalledMod>, String> {
+async fn list_mods(app: AppHandle, version: String, profile: Option<String>) -> Result<Vec<mods::InstalledMod>, String> {
     let dir = mods_folder(&app, &version, profile.as_deref())?;
-    Ok(mods::list_installed(&dir))
+    tauri::async_runtime::spawn_blocking(move || mods::list_installed(&dir))
+        .await
+        .map_err(|e| format!("The mods folder could not be read: {e}"))
+}
+
+/// Which project each installed mod is, what needs it, what is wrong with it, and
+/// (with `check_updates`) whether there is a newer version.
+#[tauri::command]
+async fn mod_library_state(
+    app: AppHandle,
+    version: String,
+    profile: Option<String>,
+    check_updates: bool,
+) -> Result<mod_library::LibraryState, String> {
+    let dir = mods_folder(&app, &version, profile.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        mod_library::state(mod_library::Site::modrinth(), &dir, &version, check_updates)
+    })
+    .await
+    .map_err(|e| format!("The check stopped unexpectedly: {e}"))
+}
+
+/// Everything the details view of a mod or shader shows, for one Minecraft version.
+#[tauri::command]
+async fn mod_details(id: String, version: String, kind: Option<String>) -> Result<mod_library::ModDetails, String> {
+    check_version(&version)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        mod_library::details(&mod_library::Site::modrinth()?, &id, &version, kind.as_deref() == Some("shader"))
+    })
+    .await
+    .map_err(|e| format!("The request stopped unexpectedly: {e}"))?
+}
+
+/// What installing a mod would add, replace and switch on. Changes nothing.
+#[tauri::command]
+async fn mod_install_plan(
+    app: AppHandle,
+    id: String,
+    version_id: Option<String>,
+    version: String,
+    profile: Option<String>,
+    replace: Vec<String>,
+) -> Result<mod_library::PlanPreview, String> {
+    let dir = mods_folder(&app, &version, profile.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        mod_library::preview(&mod_library::Site::modrinth()?, &id, version_id.as_deref(), &version, &dir, &replace)
+    })
+    .await
+    .map_err(|e| format!("The check stopped unexpectedly: {e}"))?
+}
+
+/// Installed shader or resource pack files, with the project each one came from.
+#[tauri::command]
+async fn library_files(
+    app: AppHandle,
+    kind: String,
+    version: String,
+    profile: Option<String>,
+) -> Result<Vec<mod_library::LibraryFile>, String> {
+    let dir = pack_folder(&app, &kind, &version, profile.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || mod_library::files(mod_library::Site::modrinth(), &dir))
+        .await
+        .map_err(|e| format!("The folder could not be read: {e}"))
+}
+
+/// The `shaderpacks` or `resourcepacks` folder of an instance.
+fn pack_folder(app: &AppHandle, kind: &str, version: &str, profile: Option<&str>) -> Result<PathBuf, String> {
+    match kind {
+        "shader" => mods_folder(app, version, profile)?
+            .parent()
+            .map(|game| game.join("shaderpacks"))
+            .ok_or_else(|| "The instance folder could not be found.".to_string()),
+        "resourcepack" => pack_folders(app, version, profile).map(|(_, packs)| packs),
+        _ => Err("Unknown kind of file.".to_string()),
+    }
+}
+
+#[tauri::command]
+fn remove_shader(app: AppHandle, version: String, file_name: String, profile: Option<String>) -> Result<(), String> {
+    let dir = pack_folder(&app, "shader", &version, profile.as_deref())?;
+    mods::remove_shader(&dir, &file_name)
+}
+
+/// Opens a project's page on Modrinth in the browser.
+#[tauri::command]
+fn open_mod_page(kind: String, id: String) -> Result<(), String> {
+    open_in_browser(&mod_library::page_address(&kind, &id)?)
 }
 
 #[tauri::command]
@@ -2215,7 +2323,9 @@ async fn install_mod_version(
     replace: Vec<String>,
 ) -> Result<mods::InstallReport, String> {
     let dir = mods_folder(&app, &version, profile.as_deref())?;
-    tauri::async_runtime::spawn_blocking(move || mods::install_version(&id, &version_id, &dir, &replace))
+    tauri::async_runtime::spawn_blocking(move || {
+        mod_library::install(&mod_library::Site::modrinth()?, &id, Some(&version_id), &version, &dir, &replace)
+    })
         .await
         .map_err(|e| format!("The install stopped unexpectedly: {e}"))?
 }
@@ -2337,15 +2447,18 @@ fn pack_folders(
     let info = game::installed(&root, version, true)
         .or_else(|| game::installed(&root, version, false))
         .ok_or_else(|| format!("Install Minecraft {version} first (use Play on the Home page)."))?;
-    let instance = match profile {
-        Some(id) => game::list_profiles(&root)
-            .into_iter()
-            .find(|p| p.id == id && p.minecraft == version)
-            .map(|p| p.id)
-            .ok_or("That profile is not for this Minecraft version.")?,
-        None => info.profile_id,
+    // Like mods: a copied instance or one with its own folder is not in the old profile list,
+    // so its packs have to go where that instance's game really looks.
+    let instance_dir = match profile {
+        Some(id) => {
+            let cfg = instance::find(&root, id).ok_or("That instance no longer exists.")?;
+            if cfg.minecraft != version {
+                return Err(format!("This instance runs Minecraft {}, not {version}.", cfg.minecraft));
+            }
+            instance::game_dir(&root, &cfg)
+        }
+        None => game::instance_dir(&root, &info.profile_id),
     };
-    let instance_dir = game::instance_dir(&root, &instance);
     let packs = instance_dir.join("resourcepacks");
     std::fs::create_dir_all(&packs)
         .map_err(|e| format!("Could not create the resourcepacks folder: {e}"))?;
@@ -3281,6 +3394,24 @@ async fn check_connection(service: String) -> Result<u64, String> {
         .map_err(|e| format!("The check stopped unexpectedly: {e}"))?
 }
 
+/// The store link and announcements on Maple's website. Needs no Maple account.
+#[tauri::command]
+async fn maple_dashboard() -> Result<maple_dashboard::MapleDashboard, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        maple_dashboard::fetch(&maple_auth::api_base()).map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not load Maple's news: {e}"))?
+}
+
+/// Open a page of Maple's own website, such as the store or an announcement.
+#[tauri::command]
+fn open_maple_page(url: String) -> Result<(), String> {
+    let page = maple_dashboard::maple_page(&url)
+        .ok_or_else(|| "Only pages on Maple's website can be opened from here.".to_string())?;
+    open_in_browser(&page)
+}
+
 /// The partner servers on Maple's website. Needs no Maple account.
 #[tauri::command]
 async fn maple_partner_servers() -> Result<Vec<maple_partners::PartnerServer>, String> {
@@ -3782,8 +3913,82 @@ async fn maple_social_submit_report(
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Brings the launcher back from the tray or the taskbar.
+/// While nobody can see the window, Windows may take back what the page only keeps to be fast.
+/// Scripts keep running, so messages and presence still work, and the first look back refills it.
+#[cfg(windows)]
+fn set_page_memory(app: &AppHandle, low: bool) {
+    use std::sync::atomic::AtomicBool;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+
+    static IS_LOW: AtomicBool = AtomicBool::new(false);
+    if IS_LOW.swap(low, Ordering::SeqCst) == low {
+        return;
+    }
+    let Some(win) = app.get_webview_window("main") else { return };
+    let _ = win.with_webview(move |view| {
+        let level = if low {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        // Older WebView2 versions lack this; they simply keep their memory.
+        let _ = unsafe {
+            view.controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_19>())
+                .and_then(|core| core.SetMemoryUsageTargetLevel(level))
+        };
+    });
+}
+
+#[cfg(not(windows))]
+fn set_page_memory(_app: &AppHandle, _low: bool) {}
+
+fn show_main_window(app: &AppHandle) {
+    set_page_memory(app, false);
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+/// Size and time of the program file, which change when an update replaces it.
+#[cfg(windows)]
+fn exe_stamp() -> Option<(u64, std::time::SystemTime)> {
+    let meta = std::fs::metadata(std::env::current_exe().ok()?).ok()?;
+    Some((meta.len(), meta.modified().ok()?))
+}
+
+/// Only one launcher runs at a time. Starting it again shows the open one. When an update has
+/// replaced the program in the meantime, the old one makes way for it unless Minecraft is running.
+#[cfg(windows)]
+fn single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    let started_from = exe_stamp();
+    builder.plugin(tauri_plugin_single_instance::init(move |app, _args, _cwd| {
+        let replaced = exe_stamp().is_some_and(|now| Some(now) != started_from);
+        let playing = app.try_state::<GameState>().is_some_and(|state| game_running(&state));
+        if replaced && !playing {
+            if let Some(life) = app.try_state::<AppLifecycleState>() {
+                life.quitting.store(true, Ordering::SeqCst);
+            }
+            app.request_restart();
+            return;
+        }
+        show_main_window(app);
+    }))
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Has to be the first plugin, so a second launcher leaves before it touches anything.
+    #[cfg(windows)]
+    let builder = single_instance(builder);
+    builder
         .manage(InstallState::default())
         .manage(InstallerState::default())
         .manage(AuthState::default())
@@ -3805,7 +4010,16 @@ pub fn run() {
                     if !quitting {
                         api.prevent_close();
                         let _ = window.hide();
+                        set_page_memory(window.app_handle(), true);
                     }
+                }
+                match event {
+                    // Windows reports a minimized window as one without a size.
+                    tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => {
+                        set_page_memory(window.app_handle(), true)
+                    }
+                    tauri::WindowEvent::Focused(true) => set_page_memory(window.app_handle(), false),
+                    _ => {}
                 }
             }
         })
@@ -3849,11 +4063,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "tray_show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.unminimize();
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                        show_main_window(app);
                     }
                     "tray_stop" => {
                         if let Some(gs) = app.try_state::<GameState>() {
@@ -3903,12 +4113,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.unminimize();
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                        show_main_window(tray.app_handle());
                     }
                 });
             if let Some(icon) = app.default_window_icon() {
@@ -3966,6 +4171,8 @@ pub fn run() {
             maple_start_discord_link,
             check_connection,
             maple_partner_servers,
+            maple_dashboard,
+            open_maple_page,
             maple_transactions,
             maple_sessions,
             maple_revoke_session,
@@ -4051,6 +4258,12 @@ pub fn run() {
             list_game_version_catalog,
             curseforge_available,
             search_mods,
+            mod_library_state,
+            mod_details,
+            mod_install_plan,
+            library_files,
+            remove_shader,
+            open_mod_page,
             install_mod,
             list_mods,
             list_skins,
@@ -4109,6 +4322,14 @@ mod tests {
     #[test]
     fn app_info_reports_target_version() {
         assert_eq!(app_info().target_minecraft, "1.21.11");
+    }
+
+    #[test]
+    fn a_live_session_is_never_reported_as_signed_out() {
+        assert_eq!(live_state(true, true), "signedIn");
+        assert_eq!(live_state(true, false), "signedIn");
+        assert_eq!(live_state(false, true), "signedOut");
+        assert_eq!(live_state(false, false), "notConfigured");
     }
 
     #[test]

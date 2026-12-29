@@ -90,17 +90,6 @@ pub fn remove(path: &Path, id: &str) -> Result<KnownAccounts, String> {
     Ok(known)
 }
 
-/// Selects an account that is already in the list.
-pub fn set_active(path: &Path, id: &str) -> Result<KnownAccounts, String> {
-    let mut known = load(path);
-    if !known.accounts.iter().any(|a| a.id == id) {
-        return Err("That account is not signed in on this PC.".to_string());
-    }
-    known.active = Some(id.to_string());
-    save(path, &known)?;
-    Ok(known)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,11 +136,10 @@ mod tests {
     }
 
     #[test]
-    fn only_listed_accounts_can_become_active_and_the_file_is_cleaned_up() {
+    fn only_listed_accounts_can_be_active_and_the_file_is_cleaned_up() {
         let dir = tempfile::tempdir().unwrap();
         let path = accounts_file(dir.path());
         upsert(&path, &id(1), "Steve").unwrap();
-        assert!(set_active(&path, &id(9)).is_err());
         fs::write(
             &path,
             format!(

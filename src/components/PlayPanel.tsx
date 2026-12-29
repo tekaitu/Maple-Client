@@ -107,20 +107,22 @@ export function PlayPanel({
       auto.current = false;
       setAutoPlay(false);
     };
-    if (javaPhase === "error" || javaPhase === "cancelled" || gamePhase === "error" || gamePhase === "cancelled") {
+    // Only a step this run started can end it: the last attempt's failure must not block a new try.
+    const failed = (phase: string) => phase === "error" || phase === "cancelled";
+    if ((tried.current.java && failed(javaPhase)) || (tried.current.game && failed(gamePhase))) {
       stop();
       return;
     }
     const now = latest.current;
     if (javaPath === null || javaPath === undefined) {
-      if (javaPhase === "idle" && !tried.current.java) {
+      if (!tried.current.java) {
         tried.current.java = true;
         now.installer.start(javaNeeded);
       } else stop();
       return;
     }
     if (!gameInstalled) {
-      if (gamePhase === "idle" && !tried.current.game) {
+      if (!tried.current.game) {
         tried.current.game = true;
         now.game.install();
       } else stop();
@@ -187,6 +189,7 @@ export function PlayPanel({
   const gameProgress = game.installer.phase === "running" ? game.installer.progress : null;
   const progress = game.installer.phase === "running" ? gameProgressView(game.installer.progress) : null;
   const cancelAll = () => {
+    auto.current = false;
     setAutoPlay(false);
     game.cancelInstall();
   };
@@ -364,40 +367,20 @@ export function PlayPanel({
               variant={action.danger ? "danger" : "primary"}
               size="lg"
               aria-label={action.label}
-              className={`lp-go lp-go-hero ${launching ? "is-launching" : ""} ${running ? "lp-go-running-compact" : ""}`.trim()}
+              className="mh-launch"
               disabled={action.disabled}
               loading={launching}
               loadingLabel={t("play.launching")}
               onClick={action.onClick}
+              icon={
+                action.danger ? <StopIcon /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
+              }
             >
-              <span className="lp-go-quick-content">
-                <span className="lp-go-tile" aria-hidden="true">
-                  {action.danger ? (
-                    <StopIcon />
-                  ) : action.kind === "signin" ? (
-                    <BrandIcon name="microsoft" size={18} />
-                  ) : (
-                    <PlayArrowIcon />
-                  )}
-                </span>
-                <span className="lp-go-copy">
-                  <span className="lp-go-kicker">
-                    {action.danger
-                      ? t("play.runningKicker")
-                      : action.kind === "signin"
-                        ? t("play.accountKicker")
-                        : needsSetup || autoPlay
-                          ? t("play.setupKicker")
-                          : t("play.launchKicker")}
-                  </span>
-                  <strong className="lp-go-title">
-                    {action.danger
-                      ? t("play.stopMinecraft")
-                      : action.kind === "signin"
-                        ? t("play.signInToPlay")
-                        : selection.instance?.name ?? `Maple ${selection.version}`}
-                  </strong>
-                </span>
+              <span className="mh-launch__copy">
+                <strong>{action.kind || action.danger || autoPlay || needsSetup ? action.label : t("home.launchGame")}</strong>
+                <small>
+                  {[selection.instance?.name, `${fabric ? "Fabric" : "Vanilla"} ${selection.version}`].filter(Boolean).join(" · ")}
+                </small>
               </span>
             </Button>
           ) : (
@@ -443,7 +426,7 @@ export function PlayPanel({
           <LaunchConfig data={data} onNavigate={onNavigate} />
         </details>
       )}
-      {!progress && (action.hint || running || launching) && (
+      {!progress && (action.hint || (running && variant === "full") || launching) && (
         <p className="muted small hero-note" role="status">
           {action.hint ?? (running ? "Minecraft is running." : "Minecraft is starting…")}
         </p>

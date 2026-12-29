@@ -344,10 +344,10 @@ describe("Desktop app functionality", () => {
 
     const searchInput = await screen.findByLabelText("Search mods");
     fireEvent.change(searchInput, { target: { value: "sod" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.submit(screen.getByRole("search"));
 
     await waitFor(() => expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "sod", "1.21.11", 0));
-    const headings = Array.from(document.querySelectorAll(".mod-results .mod-card h3")).map((h) => h.textContent);
+    const headings = Array.from(document.querySelectorAll(".ml-grid .ml-card h3")).map((h) => h.textContent);
     expect(headings).toEqual(["Sodium Extra", "Sodium", "Reese's Sodium Options"]);
   });
 
@@ -517,22 +517,21 @@ describe("Desktop app functionality", () => {
     render(<App />);
     await settled();
 
-    const region = screen.getByRole("region", { name: "Recent server" });
-    expect(await within(region).findByRole("heading", { name: "Maple SMP" })).toBeTruthy();
-    expect(within(region).getByText("play.maple-smp.net")).toBeTruthy();
-    expect(within(region).getByText("play.second-server.net")).toBeTruthy();
-    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
+    const region = screen.getByRole("region", { name: "Servers" });
+    for (const name of ["Maple SMP", "Second Server", "Third Server"]) {
+      expect(await within(region).findByText(name, { selector: "strong" })).toBeTruthy();
+    }
     expect(
-      await within(region).findByText((_, el) => el?.tagName === "P" && el.textContent === "Maple SMP — Autumn Season"),
+      await within(region).findByText((_, el) => el?.className === "mh-server__motd" && el.textContent === "Maple SMP — Autumn Season"),
     ).toBeTruthy();
     expect(region.textContent).not.toContain("discord.gg");
     expect(region.textContent).not.toContain("Join our Discord");
     const coloredSegs = region.querySelectorAll('.recent-server-motd-seg[data-colored="true"]');
     expect(coloredSegs.length).toBeGreaterThanOrEqual(2);
-    expect(within(region).getByText("84 / 250 online")).toBeTruthy();
+    expect(within(region).getByText("84 online")).toBeTruthy();
 
     const serverOrder = () =>
-      Array.from(region.querySelectorAll(".recent-server-item h3")).map((heading) => heading.textContent);
+      Array.from(region.querySelectorAll(".mh-server__copy strong")).map((heading) => heading.textContent);
     fireEvent.click(within(region).getByRole("button", { name: "Pin Second Server" }));
     expect(serverOrder()).toEqual(["Second Server", "Maple SMP", "Third Server"]);
     fireEvent.click(within(region).getByRole("button", { name: "Pin Third Server" }));
@@ -560,14 +559,15 @@ describe("Desktop app functionality", () => {
 
     fireEvent.click(within(region).getByRole("button", { name: "More actions for Second Server" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
-    expect(within(region).queryByText("play.second-server.net")).toBeNull();
-    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: "Join recent server play.second-server.net" })).toBeNull();
+    expect(within(region).getByRole("button", { name: "Join recent server play.third-oldest.net" })).toBeTruthy();
 
     fireEvent.click(within(region).getByRole("button", { name: "More actions for Maple SMP" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
-    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Join recent server play.third-oldest.net" })).toBeTruthy();
     fireEvent.click(within(region).getByRole("button", { name: "More actions for Third Server" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
-    expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: /Join recent server/ })).toBeNull();
+    expect(within(region).getByRole("button", { name: "Add server" })).toBeTruthy();
   });
 });

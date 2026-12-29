@@ -83,7 +83,7 @@ fn warning(message: impl Into<String>) -> UploadIssue {
 
 // ------------------------------------------------------- version ranges
 
-fn split_version(text: &str) -> Option<(Vec<u64>, String)> {
+pub(crate) fn split_version(text: &str) -> Option<(Vec<u64>, String)> {
     let text = text.trim().trim_start_matches(['v', 'V']);
     if text.is_empty() {
         return None;
@@ -222,7 +222,7 @@ struct Metadata {
 }
 
 /// `depends` values are either one range or a list of ranges.
-fn range_of(value: Option<&Value>) -> Option<String> {
+pub(crate) fn range_of(value: Option<&Value>) -> Option<String> {
     let value = value?;
     let joined = match value {
         Value::String(s) => s.trim().to_string(),

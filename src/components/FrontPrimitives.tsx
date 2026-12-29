@@ -41,7 +41,12 @@ export type FrontIconName =
   | "clock"
   | "server"
   | "mods"
-  | "more";
+  | "more"
+  | "chat"
+  | "bag"
+  | "external"
+  | "pencil"
+  | "search";
 
 const paths: Record<FrontIconName, ReactNode> = {
   home: (
@@ -101,6 +106,21 @@ const paths: Record<FrontIconName, ReactNode> = {
       <circle cx="5" cy="12" r="1.1" />
       <circle cx="12" cy="12" r="1.1" />
       <circle cx="19" cy="12" r="1.1" />
+    </>
+  ),
+  chat: (
+    <>
+      <path d="M20.5 11.5a8 8 0 0 1-8 7.5 9 9 0 0 1-3.4-.7L4 20l1.5-4.3a7.3 7.3 0 0 1-1.5-4.2A8 8 0 0 1 12.3 4a8 8 0 0 1 8.2 7.5Z" />
+      <path d="M9 10.2h7M9 13.6h4.5" />
+    </>
+  ),
+  bag: <path d="M5.5 8h13l1 12.5h-15ZM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5" />,
+  external: <path d="M9 5H5v14h14v-4M13.5 4H20v6.5M19.5 4.5 11 13" />,
+  pencil: <path d="m4 20 1-4.5L16.2 4.3a1.7 1.7 0 0 1 2.4 0l1.1 1.1a1.7 1.7 0 0 1 0 2.4L8.5 19ZM14 6.5l3.5 3.5" />,
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
     </>
   ),
   arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
