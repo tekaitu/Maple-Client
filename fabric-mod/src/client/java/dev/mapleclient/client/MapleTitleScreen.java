@@ -5,6 +5,7 @@ import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.client.dashboard.ServerStatus;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.render.McTextMetrics;
+import dev.mapleclient.client.render.SceneRenderer;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleNavigationBar;
 import dev.mapleclient.client.ui.MapleNotificationIndicator;
@@ -19,6 +20,7 @@ import dev.mapleclient.core.input.Keys;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.layout.TitleLayout;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.ui.TitleArt;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
@@ -157,7 +159,11 @@ public final class MapleTitleScreen extends TitleScreen {
     }
 
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
-        renderPanorama(g, delta);
+        var config = MapleConfig.get(minecraft.gameDirectory.toPath());
+        boolean scene = Appearance.titleBackground(config);
+        if (!scene || !SceneRenderer.covers()) renderPanorama(g, delta);
+        if (scene) SceneRenderer.draw(g, width, height, mx, my, Appearance.animations(config));
+        else SceneRenderer.release();
         if (layout == null) return;
         g.fillGradient(0, height - TitleArt.shadeHeight(layout), width, height, 0, TitleArt.SHADE);
         TitleArt.bar(McCanvas.of(g), layout, theme());

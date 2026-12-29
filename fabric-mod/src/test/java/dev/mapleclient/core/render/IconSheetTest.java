@@ -64,6 +64,11 @@ class IconSheetTest {
 
     @Test
     void everyModHasAnIconOfItsOwn() throws Exception {
+        assertTrue(modIcons().size() > 45, "found only " + modIcons().size() + " mods");
+    }
+
+    /** @return the files of the mods by the name of their icon */
+    private static Map<String, String> modIcons() throws IOException {
         Map<String, String> owners = new HashMap<>();
         try (var files = Files.walk(Path.of("src/core/java/dev/mapleclient/core"))) {
             for (Path file : files.filter(f -> f.toString().endsWith("Mod.java") || f.endsWith("InfoWidgets.java")).sorted().toList()) {
@@ -74,7 +79,50 @@ class IconSheetTest {
                 }
             }
         }
-        assertTrue(owners.size() > 45, "found only " + owners.size() + " mods");
+        return owners;
+    }
+
+    @Test
+    void everyModHasALargeIconInTwoInks() throws Exception {
+        String drawn = Files.readString(Path.of("tools/icons/mod-icons.svg"));
+        ModIcons icons = new ModIcons(Runnable::run);
+        int found = 0;
+        for (var field : Icons.class.getFields()) {
+            if (!drawn.contains("<g id=\"" + field.getName().toLowerCase(Locale.ROOT) + "\"")) continue;
+            int icon = field.getInt(null), size = 72, lines = 0, details = 0;
+            int[] line = icons.image(ModIcons.LINES + icon, size), detail = icons.image(ModIcons.DETAILS + icon, size);
+            for (int i = 0; i < line.length; i++) {
+                int a = line[i] >>> 24, b = detail[i] >>> 24, x = i % size, y = i / size;
+                assertTrue(a + b <= 257, field.getName() + ": the inks overlap at " + x + ", " + y);
+                boolean edge = x == 0 || y == 0 || x == size - 1 || y == size - 1;
+                assertFalse(edge && a + b > 64, field.getName() + " is cut off at " + x + ", " + y);
+                if (a > 200) lines++;
+                if (b > 60) details++;
+            }
+            assertTrue(lines > size * size / 40, field.getName() + " has hardly any lines: " + lines);
+            assertTrue(details > size * size / 100, field.getName() + " has hardly any details: " + details);
+            found++;
+        }
+        assertEquals(found, drawn.split("<g id=").length - 1, "every large icon needs a small one of the same name");
+        for (String mod : modIcons().keySet()) assertTrue(drawn.contains("<g id=\"" + mod.toLowerCase(Locale.ROOT) + "\""), "no large icon for Icons." + mod);
+    }
+
+    @Test
+    void aLargeIconIsReadAsideOnceForBothInks() {
+        List<Runnable> work = new ArrayList<>();
+        ModIcons icons = new ModIcons(work::add);
+        int lines = ModIcons.LINES + Icons.GAUGE, details = ModIcons.DETAILS + Icons.GAUGE;
+        assertEquals(null, icons.image(lines, 40));
+        assertEquals(null, icons.image(details, 40));
+        assertEquals(1, work.size());
+        work.remove(0).run();
+        assertEquals(1600, icons.image(details, 40).length);
+        assertEquals(1600, icons.image(lines, 40).length);
+        assertEquals(0, work.size());
+        assertEquals(null, icons.image(lines, 40), "a taken picture is not kept");
+        ModIcons direct = new ModIcons(Runnable::run);
+        assertEquals(0, direct.image(ModIcons.LINES + Icons.CLOSE, 40).length, "an icon without a large picture");
+        assertFalse(ModIcons.isLarge(Icons.CLOSE) || ModIcons.isLarge(ModIcons.LINES + Icons.COUNT) || ModIcons.isLarge(ModIcons.DETAILS - 1));
     }
 
     @Test

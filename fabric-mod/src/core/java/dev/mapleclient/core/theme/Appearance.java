@@ -38,6 +38,7 @@ public final class Appearance {
     private static final String[] OLD_ACCENTS = {"Maple", "Ocean", "Forest", "Violet", "Rose", "Gold"};
     public static final String[] TEXTS = {"White", "Warm", "Cool", "Soft"};
     public static final String[] FONTS = {"Maple", "Minecraft"};
+    private static final String MAPLE_BACKGROUND = "Maple", GAME_BACKGROUND = "Minecraft";
     public static final String BLUR_OFF = "Off", BLUR_HUD = "HUD editor", BLUR_ALL = "All menus";
     public static final String[] BLURS = {BLUR_OFF, BLUR_HUD, BLUR_ALL};
 
@@ -62,6 +63,7 @@ public final class Appearance {
         Setting.slider("dim", "Screen dim", "How much the game is darkened behind menus (in a world).", 30, 0, 60, 5, "%").group("Transparency"),
         Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. Liquid Glass blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background"),
         Setting.toggle("titlescreen", "Maple title screen", "The first screen of the game in Maple's look. Off shows Minecraft's own, with a Maple Client button in the corner.", true).group("Game menus"),
+        Setting.choice("titlebackground", "Title background", "What is behind Maple's title screen: Minecraft's own view, or a sunset at the lake with drifting leaves. With Animations off the lake is a still picture.", GAME_BACKGROUND, new String[] {GAME_BACKGROUND, MAPLE_BACKGROUND}).group("Game menus"),
         Setting.toggle("pausemenu", "Maple pause menu", "The buttons of the pause menu in Maple's look. They do the same as before.", true).group("Game menus")));
 
     /** The Appearance options, in display order. */
@@ -222,6 +224,8 @@ public final class Appearance {
 
     /** False when the player wants Minecraft's own title screen. */
     public static boolean titleScreen(MapleConfig config) { return config == null || !"false".equals(get(config, "titlescreen")); }
+    /** True when the player chose Maple's background for its title screen; Minecraft's own is the default. */
+    public static boolean titleBackground(MapleConfig config) { return config != null && MAPLE_BACKGROUND.equals(get(config, "titlebackground")); }
     /** False when the pause menu keeps Minecraft's own buttons. */
     public static boolean pauseMenu(MapleConfig config) { return config == null || !"false".equals(get(config, "pausemenu")); }
     public static boolean animations(MapleConfig config) { return config == null || !"false".equals(get(config, "animations")); }

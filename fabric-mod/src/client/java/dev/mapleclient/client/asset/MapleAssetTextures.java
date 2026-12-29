@@ -178,6 +178,7 @@ public final class MapleAssetTextures {
         TEXTURES.clear();
         SERVER_ICONS.clear();
         SharpImages.release(client);
+        dev.mapleclient.client.render.SceneRenderer.release();
         GlintColor.release();
     }
 

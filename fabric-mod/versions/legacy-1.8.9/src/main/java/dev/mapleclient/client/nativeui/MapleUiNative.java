@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Java 8 host shim for the same versioned Maple-UI JNI contract used by modern Minecraft. */
 public final class MapleUiNative {
-    private static final int API_VERSION = 10;
+    private static final int API_VERSION = 11;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean compatible;
@@ -195,6 +195,12 @@ public final class MapleUiNative {
         }
     }
 
+    /** The next frame of the title background, see {@link dev.mapleclient.core.ui.TitleScene}. Returns the number of quads, 0 without the library. */
+    public static int sceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads) {
+        return available() ? nativeSceneryFrame(width, height, seconds, pointerX, pointerY, quads) : 0;
+    }
+
+    private static native int nativeSceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads);
     private static native int nativeApiVersion();
     private static native long nativeCreateDashboard(int width, int height, float scale, boolean inWorld,
         String heroTitle, String heroDescription, String primaryAction, String runtimeLabel, String account,

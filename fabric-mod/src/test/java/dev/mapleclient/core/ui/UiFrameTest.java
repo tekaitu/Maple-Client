@@ -2,6 +2,7 @@ package dev.mapleclient.core.ui;
 
 import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.render.ModIcons;
 import dev.mapleclient.core.text.TextStyle;
 import org.junit.jupiter.api.Test;
 
@@ -89,10 +90,10 @@ class UiFrameTest {
 
     @Test void everyIconOfTheSheetCanBeDrawn() {
         UiFrame frame = new UiFrame();
-        frame.update(frame(2, icon(Icons.COUNT - 1, 12f), icon(Icons.COUNT, 12f)));
+        frame.update(frame(4, icon(Icons.COUNT - 1, 12f), icon(Icons.COUNT, 12f), icon(ModIcons.DETAILS, 12f), icon(ModIcons.LINES + Icons.COUNT, 12f)));
         RecordingHost host = new RecordingHost();
         frame.draw(host);
-        assertEquals(Arrays.asList("icon " + (Icons.COUNT - 1) + " @0,0 12 #ffffffff"), host.calls);
+        assertEquals(Arrays.asList("icon " + (Icons.COUNT - 1) + " @0,0 12 #ffffffff", "icon 2000 @0,0 12 #ffffffff"), host.calls);
     }
 
     @Test void clipsOnFractionalEdgesKeepEveryPixelInside() {

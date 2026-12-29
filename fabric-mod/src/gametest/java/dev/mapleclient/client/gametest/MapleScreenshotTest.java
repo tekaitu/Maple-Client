@@ -153,6 +153,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyTitleMenus(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_TITLE_BACKGROUND_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyTitleBackground(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_PAGES_CAPTURE"))) {
             context.waitTicks(24);
             verifyFriendsPage(context);
@@ -1221,6 +1226,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyServerDialogs(context);
             verifyFriendsPage(context);
             verifyTitleMenus(context);
+            verifyTitleBackground(context);
             verifyChatSlide(context);
             verifyLessClutter(context);
             verifyBorderless(context);
@@ -1246,6 +1252,30 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(6);
             context.takeScreenshot("mods-icons-" + page);
         }
+        // At this size the icons of all mods no longer fit the small texture, so it has to grow while the list scrolls.
+        context.getInput().resizeWindow(1920, 1080);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(4);
+            mc.resizeDisplay();
+        });
+        context.setScreen(() -> MapleMenus.mods(null));
+        context.waitTicks(8);
+        context.takeScreenshot("mods-1920x1080-gui4");
+        context.getInput().setCursorPos(1100, 700);
+        for (int page = 1; page <= 24; page++) {
+            context.getInput().scroll(-3);
+            context.waitTicks(4);
+            if (page % 8 == 0) context.takeScreenshot("mods-icons-gui4-" + page);
+        }
+        context.getInput().scroll(200);
+        context.waitTicks(6);
+        context.takeScreenshot("mods-icons-gui4-top");
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+        });
+        context.waitTicks(4);
         context.setScreen(() -> MapleMenus.mods(null));
         context.waitTicks(8);
         var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
@@ -3299,6 +3329,52 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(3);
     }
 
+    /** Maple's title background appears, moves, stands still without animations or Maple-UI's part of it, and can be switched off. */
+    private static void verifyTitleBackground(ClientGameTestContext context) {
+        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(10);
+        check("Minecraft's own title background is the default", context.computeOnClient(mc -> !dev.mapleclient.core.theme.Appearance.titleBackground(cfg) && !dev.mapleclient.client.render.SceneRenderer.covers()));
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "titlebackground"), "Maple"));
+        context.getInput().setCursorPos(640, 700);
+        for (int[] size : new int[][] {{640, 480, 2}, {1280, 720, 2}, {1920, 1080, 3}, {1920, 720, 2}}) {
+            context.getInput().resizeWindow(size[0], size[1]);
+            context.runOnClient(mc -> {
+                mc.options.guiScale().set(size[2]);
+                mc.resizeDisplay();
+            });
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(4);
+            context.waitFor(mc -> dev.mapleclient.client.render.SceneRenderer.covers(), 200);
+            context.takeScreenshot("title-background-" + size[0] + "x" + size[1] + "-gui" + size[2]);
+        }
+        context.waitTicks(60);
+        context.takeScreenshot("title-background-later");
+        for (String[] choice : new String[][] {{"animations", "false"}, {"titlebackground", "Minecraft"}}) {
+            context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, choice[0]), choice[1]));
+            context.waitTicks(4);
+            context.takeScreenshot("title-background-" + choice[0] + "-" + choice[1].toLowerCase(java.util.Locale.ROOT));
+        }
+        check("switching it off frees Maple's pictures", context.computeOnClient(mc -> !dev.mapleclient.client.render.SceneRenderer.covers()));
+        context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, all));
+        // The switch can be reached on the Appearance page.
+        context.setScreen(() -> MapleMenus.appearance(null));
+        context.waitTicks(6);
+        context.getInput().setCursorPos(1200, 500);
+        context.getInput().scroll(-40);
+        context.waitTicks(8);
+        context.takeScreenshot("title-background-setting");
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(2);
+        context.getInput().resizeWindow(1280, 720);
+        context.runOnClient(mc -> {
+            mc.options.guiScale().set(guiScale);
+            mc.resizeDisplay();
+        });
+    }
+
     /** Makes the last good download this text, or none. */
     private static void useDashboard(ClientGameTestContext context, String json) {
         context.runOnClient(mc -> {
@@ -3393,7 +3469,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         fakeSocial(true);
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("vanilla options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, net.minecraft.client.Minecraft.getInstance().options));
-        screens.put("title", MapleTitleScreen::new);
+        screens.put("title", () -> titleOver("Maple", true));
+        screens.put("title-still", () -> titleOver("Maple", false));
+        screens.put("title-minecraft", () -> titleOver("Minecraft", true));
         screens.put("dashboard", () -> new MapleDashboardScreen(null));
         screens.put("servers", () -> new JoinMultiplayerScreen(null));
         screens.put("wardrobe", () -> new WardrobeScreen(null));
@@ -3448,14 +3526,27 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                     recording.close();
                 }
                 double[] draw = cost(2, gui::draw, () -> gui.build(mc));
+                double[] whole = cost(2, () -> {
+                    gui.build(mc);
+                    gui.draw();
+                    org.lwjgl.opengl.GL11.glFinish();
+                }, () -> { });
                 double[] cold = opened.get(entry.getKey()), again = open;
-                System.out.printf("[maple-cost] %-16s first open %.1f + %.1f ms, again %.1f + %.1f ms | page %.3f ms, p95 %.3f, %.0f KB | Minecraft %.3f ms, p95 %.3f, %.0f KB | %s%n", entry.getKey(),
-                    cold[0], cold[1], again[0], again[1], build[0], build[1], build[2], draw[0], draw[1], draw[2], gui.counts(mc));
+                System.out.printf("[maple-cost] %-16s first open %.1f + %.1f ms, again %.1f + %.1f ms | page %.3f ms, p95 %.3f, %.0f KB | Minecraft %.3f ms, p95 %.3f, %.0f KB | finished %.2f ms | %s%n", entry.getKey(),
+                    cold[0], cold[1], again[0], again[1], build[0], build[1], build[2], draw[0], draw[1], draw[2], whole[0], gui.counts(mc));
             });
         }
         fakeSocial(false);
-        context.setScreen(MapleTitleScreen::new);
+        context.setScreen(() -> titleOver("Maple", true));
         context.waitTicks(3);
+    }
+
+    private static Screen titleOver(String background, boolean animated) {
+        var config = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
+        var all = dev.mapleclient.core.theme.Appearance.settings();
+        dev.mapleclient.core.settings.ModSettings.set(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "titlebackground"), background);
+        dev.mapleclient.core.settings.ModSettings.set(config, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(all, "animations"), String.valueOf(animated));
+        return new MapleTitleScreen();
     }
 
     private static final long[] COST_TIMES = new long[200_000];

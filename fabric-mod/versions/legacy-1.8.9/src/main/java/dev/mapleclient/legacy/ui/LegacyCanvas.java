@@ -6,6 +6,7 @@ import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.render.CornerMask;
 import dev.mapleclient.core.render.IconSheet;
 import dev.mapleclient.core.render.Icons;
+import dev.mapleclient.core.render.ModIcons;
 import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.server.Country;
 import dev.mapleclient.core.text.TextMetrics;
@@ -81,6 +82,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     private boolean interUnavailable;
     private boolean vanillaText;
     private IconSheet icons;
+    private final ModIcons modIcons = new ModIcons();
     private int scale = 1;
     private boolean pixelSpace;
     private boolean batching;
@@ -188,11 +190,11 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         vertex(buffer, x0, y0, x1, y1, u0, v0, u1, v1, right, top, start, end, horizontal);
     }
 
-    private static void vertex(BufferBuilder buffer, double x0, double y0, double x1, double y1, double u0, double v0,
+    private void vertex(BufferBuilder buffer, double x0, double y0, double x1, double y1, double u0, double v0,
                                double u1, double v1, double tx, double ty, int start, int end, boolean horizontal) {
         double blend = horizontal ? tx : ty;
         buffer.vertex(x0 + (x1 - x0) * tx, y0 + (y1 - y0) * ty, 0)
-            .texture((u0 + (u1 - u0) * tx) / LegacyAtlas.SIZE, (v0 + (v1 - v0) * ty) / LegacyAtlas.SIZE)
+            .texture((u0 + (u1 - u0) * tx) / atlas.size(), (v0 + (v1 - v0) * ty) / atlas.size())
             .color(channel(start, end, 16, blend), channel(start, end, 8, blend), channel(start, end, 0, blend),
                 channel(start, end, 24, blend))
             .next();
@@ -226,7 +228,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         LegacyAtlas.Region region = atlas.put(key, image);
         if (region != null) return region;
         flush();
-        atlas.clear();
+        atlas.makeRoom();
         return atlas.put(key, image);
     }
 
@@ -279,13 +281,19 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         return (w + scale - 1) / scale;
     }
 
-    /** The icon at its exact on-screen size, which keeps thin strokes even. */
+    /** The icon at its exact on-screen size, which keeps thin strokes even; null while a large one is being read. */
     private LegacyAtlas.Image iconImage(int index, int pixels) {
         if (icons == null) {
             BufferedImage sheet = read(ICON_SHEET, Icons.COLUMNS, Icons.ROWS);
             icons = new IconSheet(pixels(sheet), sheet.getWidth(), sheet.getHeight());
         }
-        return new LegacyAtlas.Image(pixels, pixels, 0, 0, icons.image(index, pixels));
+        int[] argb;
+        if (ModIcons.isLarge(index)) {
+            argb = modIcons.image(index, pixels);
+            if (argb == null) return null;
+            if (argb.length == 0) argb = icons.image(index < ModIcons.DETAILS ? ModIcons.icon(index) : -1, pixels);
+        } else argb = icons.image(index, pixels);
+        return new LegacyAtlas.Image(pixels, pixels, 0, 0, argb);
     }
 
     private static int[] pixels(BufferedImage image) {

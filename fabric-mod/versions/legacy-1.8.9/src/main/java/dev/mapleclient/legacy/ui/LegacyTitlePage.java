@@ -1,6 +1,7 @@
 package dev.mapleclient.legacy.ui;
 
 import dev.mapleclient.core.anim.Anim;
+import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.layout.MenuLayout.Rect;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.ui.Buttons;
@@ -16,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A page over Minecraft's moving title background, with places that can be pressed by mouse, or with Tab, the arrow keys and Enter.
+ * A page over the moving title background, Maple's or Minecraft's, with places that can be pressed by mouse, or with Tab, the arrow keys and Enter.
  * It draws with {@link LegacyCanvas} only, so it works without Maple's menu engine.
  */
 abstract class LegacyTitlePage extends TitleScreen {
@@ -48,7 +49,11 @@ abstract class LegacyTitlePage extends TitleScreen {
     }
 
     final void background(int mouseX, int mouseY, float partialTicks) {
-        ((TitleScreenAccessor) (TitleScreen) this).maple$panorama(mouseX, mouseY, partialTicks);
+        MapleConfig config = LegacyModContext.INSTANCE.config();
+        boolean scene = Appearance.titleBackground(config);
+        if (!scene || !LegacyScene.covers()) ((TitleScreenAccessor) (TitleScreen) this).maple$panorama(mouseX, mouseY, partialTicks);
+        if (scene) LegacyScene.draw(width, height, mouseX, mouseY, Appearance.animations(config));
+        else LegacyScene.release();
     }
 
     /** How each place looks now. Call once per frame. */

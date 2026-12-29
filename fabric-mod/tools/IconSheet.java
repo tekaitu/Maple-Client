@@ -19,11 +19,13 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Draws every Maple icon and leaf the game ships from the two vector files in {@code tools/icons}. Needs only a JDK:
+ * Draws every Maple icon and leaf the game ships from the vector files in {@code tools/icons}. Needs only a JDK:
  * {@code java tools/IconSheet.java} from {@code fabric-mod}.
  *
  * <p>Reads the small part of SVG those files use: circles, and paths made of absolute M, L, H, V, C, A and Z commands.
@@ -31,6 +33,8 @@ import java.util.regex.Pattern;
 public final class IconSheet {
     private static final int COLUMNS = 8, UNITS = 24, CELL = 128;
     private static final double STROKE = 2, SOFT = .24;
+    private static final int MOD_COLUMNS = 10, MOD_UNITS = 48, MOD_PIXELS = 256;
+    private static final double MOD_STROKE = 2.5, MOD_SOFT = .14, MOD_HAZE = .3, MARGIN = 6;
     private static final int LOGO = 512, RANK_LEAF = 32, BRAND_LEAF = 64;
     private static final Pattern NUMBER = Pattern.compile("-?(?:\\d+\\.?\\d*|\\.\\d+)");
     private static final Pattern COMMAND = Pattern.compile("([MLHVCAZ])([^MLHVCAZ]*)");
@@ -42,6 +46,7 @@ public final class IconSheet {
         Path root = Path.of(args.length > 0 ? args[0] : ".");
         Path textures = root.resolve("src/main/resources/assets/maple_core/textures");
         write(icons(root.resolve("tools/icons/icons.svg")), textures.resolve("gui/icons.png"));
+        modIcons(root.resolve("tools/icons"), textures.resolve("gui/mods"));
 
         Element logo = read(root.resolve("tools/icons/maple-leaf.svg"));
         Shape leaf = path(((Element) logo.getElementsByTagName("path").item(0)).getAttribute("d"));
@@ -93,6 +98,76 @@ public final class IconSheet {
             g.dispose();
         }
         return sheet;
+    }
+
+    /**
+     * One picture for each large icon, named by the number of the small icon with the same id. Red holds how much of a pixel the
+     * text colour covers, green how much the accent covers. Together they never cover more than the whole pixel, so the game can
+     * draw them on top of each other in any order.
+     */
+    private static void modIcons(Path source, Path target) throws Exception {
+        List<String> numbers = new ArrayList<>();
+        NodeList small = read(source.resolve("icons.svg")).getElementsByTagName("g");
+        for (int i = 0; i < small.getLength(); i++) numbers.add(((Element) small.item(i)).getAttribute("id"));
+        Files.createDirectories(target);
+        NodeList groups = read(source.resolve("mod-icons.svg")).getElementsByTagName("g");
+        for (int i = 0; i < groups.getLength(); i++) {
+            Element group = (Element) groups.item(i);
+            int number = numbers.indexOf(group.getAttribute("id"));
+            if (number < 0) throw new IOException("No small icon is called " + group.getAttribute("id"));
+            String place = "translate(" + i % MOD_COLUMNS * MOD_UNITS + " " + i / MOD_COLUMNS * MOD_UNITS + ")";
+            if (!group.getAttribute("transform").equals(place)) throw new IOException(group.getAttribute("id") + " belongs at " + place);
+            write(modIcon(group), target.resolve(number + ".png"));
+        }
+    }
+
+    private static BufferedImage modIcon(Element group) {
+        double[][] inks = new double[2][MOD_PIXELS * MOD_PIXELS];
+        NodeList shapes = group.getElementsByTagName("*");
+        for (int s = 0; s < shapes.getLength(); s++) {
+            Element shape = (Element) shapes.item(s);
+            Shape outline = shape.getTagName().equals("circle") ? circle(shape) : path(shape.getAttribute("d"));
+            String width = shape.getAttribute("stroke-width");
+            Shape line = new BasicStroke((float) (width.isEmpty() ? MOD_STROKE : Double.parseDouble(width)),
+                BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(outline);
+            switch (shape.getAttribute("class")) {
+                case "" -> cover(inks, line, 0, 1);
+                case "body" -> { cover(inks, outline, 0, MOD_SOFT); cover(inks, line, 0, 1); }
+                case "soft" -> cover(inks, outline, 0, MOD_SOFT);
+                case "solid" -> cover(inks, outline, 0, 1);
+                case "lit" -> { cover(inks, outline, 1, 1); cover(inks, line, 0, 1); }
+                case "tint" -> { cover(inks, outline, 1, MOD_HAZE); cover(inks, line, 0, 1); }
+                case "haze" -> cover(inks, outline, 1, MOD_HAZE);
+                case "tone" -> cover(inks, outline, 1, 1);
+                case "glow" -> cover(inks, line, 1, 1);
+                case "gap", "mark" -> cover(inks, line, -1, 1);
+                case "hole" -> cover(inks, outline, -1, 1);
+                case "cut" -> {
+                    cover(inks, outline, -1, 1);
+                    cover(inks, new BasicStroke((float) MARGIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND).createStrokedShape(outline), -1, 1);
+                }
+                default -> throw new IllegalArgumentException("Unknown class " + shape.getAttribute("class") + " in " + group.getAttribute("id"));
+            }
+        }
+        BufferedImage image = new BufferedImage(MOD_PIXELS, MOD_PIXELS, BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < inks[0].length; i++) {
+            image.setRGB(i % MOD_PIXELS, i / MOD_PIXELS, (int) Math.round(inks[0][i] * 255) << 16 | (int) Math.round(inks[1][i] * 255) << 8);
+        }
+        return image;
+    }
+
+    /** Lays a shape over everything drawn before, in one of the two inks or, with -1, as a hole. */
+    private static void cover(double[][] inks, Shape shape, int ink, double strength) {
+        BufferedImage mask = new BufferedImage(MOD_PIXELS, MOD_PIXELS, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = smooth(mask.createGraphics());
+        g.scale(MOD_PIXELS / (double) MOD_UNITS, MOD_PIXELS / (double) MOD_UNITS);
+        g.setColor(Color.WHITE);
+        g.fill(shape);
+        g.dispose();
+        for (int i = 0; i < inks[0].length; i++) {
+            double alpha = (mask.getRGB(i % MOD_PIXELS, i / MOD_PIXELS) >>> 24) / 255.0 * strength;
+            for (int k = 0; k < 2; k++) inks[k][i] = inks[k][i] * (1 - alpha) + (k == ink ? alpha : 0);
+        }
     }
 
     /** The leaf in a square image; {@code margin} is the space kept free around the view box, in pixels. */

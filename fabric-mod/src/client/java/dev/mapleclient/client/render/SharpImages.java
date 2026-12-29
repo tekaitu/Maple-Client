@@ -1,17 +1,17 @@
 package dev.mapleclient.client.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import dev.mapleclient.core.render.IconSheet;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ImageScaler;
+import dev.mapleclient.core.render.ModIcons;
 import dev.mapleclient.core.render.ShelfPacker;
 import dev.mapleclient.core.server.Country;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.slf4j.LoggerFactory;
 
@@ -27,16 +27,19 @@ public final class SharpImages {
     /** The logo in its own colors. */
     public static final Identifier LOGO = Identifier.fromNamespaceAndPath("maple_core", "textures/gui/maple-mark.png");
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("maple_core", "generated/images");
-    private static final int SIZE = 1024, MAX_PIXELS = 512;
+    /** The texture starts small and grows once: only the large icons of all mods at GUI scale 3 or more need the room. */
+    private static final int SMALL = 1024, LARGE = 2048, MAX_PIXELS = 512;
     /** Image numbers after the last icon. */
     private static final int COLORED_LEAF = Icons.COUNT, WHITE_LEAF = Icons.COUNT + 1, FLAGS = Icons.COUNT + 2;
 
     private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
-    private static final ShelfPacker PACKER = new ShelfPacker(SIZE);
-    private static DynamicTexture texture;
+    private static int size = SMALL;
+    private static ShelfPacker packer = new ShelfPacker(SMALL);
+    private static GpuImage texture;
     private static IconSheet icons;
     private static int[] leaf;
     private static int leafWidth;
+    private static final ModIcons MOD_ICONS = new ModIcons();
     private static boolean unreadable, clearing;
 
     private record Region(int x, int y) { }
@@ -44,7 +47,7 @@ public final class SharpImages {
     private SharpImages() { }
 
     public static void icon(GuiGraphics g, int icon, float x, float y, float size, int argb) {
-        if (icon >= 0 && icon < Icons.COUNT) draw(g, icon, x, y, size, argb);
+        if (icon >= 0 && icon < Icons.COUNT || ModIcons.isLarge(icon)) draw(g, icon, x, y, size, argb);
     }
 
     /** The logo in its own colors; {@code tint} is white unless it fades. */
@@ -79,7 +82,7 @@ public final class SharpImages {
         pose.m21 = Math.round(pose.m21 * guiScale) / (float) guiScale;
         float unit = Math.round(size * scale) > MAX_PIXELS ? size / pixels : 1 / scale;
         pose.scale(unit, unit);
-        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, region.x, region.y, w, h, w, h, SIZE, SIZE, argb);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, region.x, region.y, w, h, w, h, SharpImages.size, SharpImages.size, argb);
         pose.popMatrix();
     }
 
@@ -88,15 +91,18 @@ public final class SharpImages {
         Region known = REGIONS.get(key);
         if (known != null || unreadable || clearing) return known;
         if (!load()) return null;
-        if (!PACKER.place(w, h)) {
-            // What this frame already drew still needs the texture, so it is emptied before the next one.
+        int[] large = ModIcons.isLarge(image) ? MOD_ICONS.image(image, pixels) : null;
+        if (large == null && ModIcons.isLarge(image)) return null;
+        if (!packer.place(w, h)) {
+            // What this frame already drew still needs the texture, so it grows or is emptied before the next one.
             clearing = true;
             Minecraft client = Minecraft.getInstance();
-            client.schedule(client.wrapRunnable(SharpImages::forget));
+            client.schedule(client.wrapRunnable(SharpImages::makeRoom));
             return null;
         }
-        Region region = new Region(PACKER.x(), PACKER.y());
+        Region region = new Region(packer.x(), packer.y());
         upload(region, w, h, country != null ? ImageScaler.resize(country.flag, country.flagWidth, country.flagHeight, w, h)
+            : large != null ? large.length > 0 ? large : icons.image(image < ModIcons.DETAILS ? ModIcons.icon(image) : -1, pixels)
             : image < Icons.COUNT ? icons.image(image, pixels) : leaf(image == WHITE_LEAF, pixels));
         REGIONS.put(key, region);
         return region;
@@ -111,8 +117,7 @@ public final class SharpImages {
     private static void upload(Region region, int w, int h, int[] argb) {
         try (NativeImage image = new NativeImage(w, h, false)) {
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) image.setPixel(x, y, argb[y * w + x]);
-            RenderSystem.getDevice().createCommandEncoder()
-                .writeToTexture(texture.getTexture(), image, 0, 0, region.x, region.y, w, h, 0, 0);
+            texture.write(image, region.x, region.y);
         }
     }
 
@@ -123,8 +128,7 @@ public final class SharpImages {
             icons = new IconSheet(sheet.getPixels(), sheet.getWidth(), sheet.getHeight());
             leaf = mark.getPixels();
             leafWidth = mark.getWidth();
-            texture = new DynamicTexture(() -> "Maple icons", SIZE, SIZE, true);
-            Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
+            create();
             return true;
         } catch (Exception e) {
             unreadable = true;
@@ -137,9 +141,23 @@ public final class SharpImages {
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(id)) { return NativeImage.read(in); }
     }
 
+    private static void create() {
+        texture = new GpuImage("Maple icons", size, size, FilterMode.NEAREST);
+        packer = new ShelfPacker(size);
+        // Closes the texture it replaces.
+        Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
+    }
+
+    private static void makeRoom() {
+        forget();
+        if (texture == null || size == LARGE) return;
+        size = LARGE;
+        create();
+    }
+
     private static void forget() {
         REGIONS.clear();
-        PACKER.clear();
+        packer.clear();
         clearing = false;
     }
 
@@ -148,6 +166,7 @@ public final class SharpImages {
         forget();
         if (texture != null) client.getTextureManager().release(TEXTURE);
         texture = null;
+        size = SMALL;
         icons = null;
         leaf = null;
         unreadable = false;

@@ -176,6 +176,7 @@ Gameplay mod notes:
 | Pause menu in Maple's look, or Minecraft's own | Done, with the bar of Maple's pages (G without a world; never opened in a real world here) | Done, with "Maple Client" in the row that Minecraft leaves empty (R) |
 | Welcome page on the first start: Light or Dark, then the mods or the game | Done (U, G) | Done (U, R); one layout and one look for both versions |
 | Title screen in Maple's look, or Minecraft's own with a Maple button | Done (G) | Done (R); one layout and one look for both versions |
+| Maple's own moving title background, off by default | Done (G) | Done (R); also behind the welcome page |
 | Mods list: search, categories, favourites, on/off | Done on the shared Maple-UI tree (U, G); the old Java menu is the fallback | Done on the shared Maple-UI tree (U, R; favourites and categories U) |
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
@@ -201,6 +202,9 @@ Profiles can be shared as a code through the clipboard. An account switcher, hos
 
 - Maple draws its own 124 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
 - The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
+- The cards and settings pages of the mods show large icons drawn for that size, with lines in the text colour and details in the accent colour. The source is `fabric-mod/tools/icons/mod-icons.svg`.
+- Reading and scaling a large icon takes about 3 ms, so it happens beside the game and an icon appears a frame or two after its card. Measured on 1.21.11 with software rendering: the first two frames of the Mods screen take 25 to 28 ms together (32 ms with the small icons, so no slower), and each later frame 0.23 ms (0.20 before).
+- The texture that holds icons starts at 1024 by 1024 pixels and grows once to 2048 by 2048 when it is full, which only happens when somebody scrolls through all mods at GUI scale 3 or more. Above scale 4 it can fill again, and the icons then blink for a frame or two.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
 - The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
 - Seen in the real game: every mod's icon in the light theme on 1.21.11 and in the dark theme on 1.8.9; the title screen, dashboard and HUD editor on 1.21.11 at GUI scales 1 to 4.
@@ -256,6 +260,16 @@ Single runs: differences under about 0.03 ms are noise, the memory is steady. On
 
 - An element tells Minecraft every GUI unit it touches. Minecraft's own rounding can lose the last fraction of a unit, which used to hide the right edge of some outlines at GUI scale 3.
 
+### The title background
+
+A block world at sunset, drawn for Maple by `fabric-mod/tools/Scenery.java` and shipped as three pictures with transparency, 570 KB in all. In front of them move 50 small quads: leaves, lights and sparks.
+
+- Minecraft's own background is the default, decided by the owner. "Title background" on the Appearance page switches to Maple's. With "Animations" off, or without the Maple-UI library, the picture stands still. If a picture can't be read, Minecraft's background stays.
+- It is only on the title screen, and on 1.8.9 also behind the welcome page. Its textures, up to 25 MB, are loaded only when it is shown and freed when a world opens or it is switched off.
+- A shader could draw the scene live, but it would have to work on the OpenGL 2 of 1.8.9 and would cost most on weak graphics cards, where a menu should be cheapest. Prepared layers look the same everywhere and cost four large textures.
+- Only the parts of a layer that can be seen are drawn: the three cover the screen 1.5 times instead of 3.
+- Time for one frame on software OpenGL at 1280×720, where the processor does the work of the graphics card. On 1.8.9 the background alone takes 22 ms, Minecraft's own 59 ms, because that one draws its view many times to blur it. On 1.21.11 the whole title screen takes 10 to 12 ms, and 9 to 10 ms over Minecraft's own. Not measured on a graphics card.
+
 ## What comes from the website
 
 On 1.21.11 the title screen and the Dashboard read `GET https://mapleclient.net/api/v1/client/dashboard`: the store button, partner servers and announcements. Up to three announcements are listed in the title screen's notifications, signed in or not; one with a link opens it through Minecraft's own question. Without the website the last good answer is used (G, and once against the real website). 1.8.9 only reads stars and banners so far. Format: `docs/fabric-ui/DASHBOARD.md`.
@@ -280,7 +294,7 @@ Checked against the real website: 1.21.11 reads its answer, which held no partne
 
 ## Next
 
-1. Drawing cost first (see "What each frame costs"), then larger icons for the mods and the optional animated background.
+1. The dashboard document of the website on 1.8.9: store button and announcements.
 2. The mods of Lunar's list that are still missing above.
 3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 
