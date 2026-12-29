@@ -23,9 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *   <li>the last good copy fetched from the dashboard ({@code config/maple-client/dashboard-cache.json}),</li>
  *   <li>the bundled fallback shipped inside the mod.</li>
  * </ol>
- * A remote refresh only happens when a dashboard URL is configured ({@code dashboard.url} in settings or the
- * {@code maple.dashboard.url} system property). Without one the client never touches the network for this data, so the
- * website dashboard can be connected later by publishing one JSON file at an https URL.
+ * {@link MapleDashboard} decides from which address the first one is refreshed: Maple's website, unless another is set.
  */
 public final class DashboardRepository {
     private static final Logger LOG = LoggerFactory.getLogger("Maple Client");

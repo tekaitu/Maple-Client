@@ -50,6 +50,8 @@ loom.runs.configureEach { runConfig ->
             String value = System.getProperty(propertyName)
             if (value != null) runConfig.property(propertyName, value)
         }
+        // Pictures must not depend on what the website says today.
+        runConfig.property('maple.dashboard.url', System.getProperty('maple.dashboard.url', ''))
     }
 }
 

@@ -1,9 +1,12 @@
 package dev.mapleclient.client.ui;
 
+import dev.mapleclient.client.PlatformOpen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem;
+import dev.mapleclient.client.dashboard.DashboardConfig;
+import dev.mapleclient.client.dashboard.MapleDashboard;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.layout.SocialLayout;
@@ -20,14 +23,14 @@ import java.util.function.Consumer;
 
 /**
  * Anchored Notification Drawer displaying real incoming friend requests and unread DM alerts from
- * {@link MapleSocialClient}. Dismisses cleanly on click outside or Escape, and shows an honest empty state when caught up.
+ * {@link MapleSocialClient}, and below them the newest announcements from Maple's website. Dismisses cleanly on click outside or Escape, and shows an honest empty state when caught up.
  */
 public final class MapleNotificationTray {
     private record Hit(int x, int y, int w, int h, Runnable action) {
         boolean contains(double mx, double my) { return mx >= x && mx < x + w && my >= y && my < y + h; }
     }
 
-    private static final int TOP = 32, ROW = 36, MORE = 18, EMPTY = 62;
+    private static final int TOP = 32, ROW = 36, MORE = 18, EMPTY = 62, NEWS = 3;
 
     private boolean open;
     private int anchorX, anchorY, screenW, screenH;
@@ -61,7 +64,9 @@ public final class MapleNotificationTray {
         List<FriendRequestItem> incoming = MapleSocialClient.isSignedIn() ? MapleSocialClient.requests().incoming() : List.of();
         List<ConversationItem> unreadConvs = new ArrayList<>();
         if (MapleSocialClient.isSignedIn()) for (ConversationItem c : MapleSocialClient.conversations()) if (c.unreadCount() > 0) unreadConvs.add(c);
-        int count = incoming.size() + unreadConvs.size();
+        List<DashboardConfig.News> news = MapleDashboard.get().news();
+        news = news.subList(0, Math.min(NEWS, news.size()));
+        int count = incoming.size() + unreadConvs.size() + news.size();
         int shown = visibleRows(count, Math.min(220, screenH - anchorY - 6) - TOP - 6), left = shown;
         bounds = SocialLayout.clampedPopover(anchorX - Math.min(256, screenW - 24), anchorY, Math.min(256, screenW - 24),
             TOP + (count == 0 ? EMPTY : shown * ROW + (shown < count ? MORE : 0) + 6), screenW, screenH);
@@ -80,12 +85,12 @@ public final class MapleNotificationTray {
         MaplePanel.divider(g, bounds.x() + 8, y + 18, bounds.w() - 16, t);
         y += 24;
 
-        if (!MapleSocialClient.isSignedIn()) {
+        if (count == 0 && !MapleSocialClient.isSignedIn()) {
             MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.notifications.signInPrompt"), bounds.x() + bounds.w() / 2, y + 26, t.muted);
             return;
         }
 
-        if (incoming.isEmpty() && unreadConvs.isEmpty()) {
+        if (count == 0) {
             MapleUi.centered(g, font, MapleLanguage.tr("social.notifications.allCaughtUp"), bounds.x() + bounds.w() / 2, y + 24, t.text);
             MapleUi.centeredSmall(g, font, MapleLanguage.tr("social.notifications.nonePending"), bounds.x() + bounds.w() / 2, y + 39, t.muted);
             return;
@@ -129,6 +134,18 @@ public final class MapleNotificationTray {
                     Screen cur = mc.screen;
                     mc.setScreen(new SocialScreen(cur).withConversation(convId));
                 }
+            }));
+            y += 36;
+        }
+        for (DashboardConfig.News item : news) {
+            if (left-- <= 0) break;
+            boolean linked = !item.url().isEmpty(), hovered = linked && mx >= x && mx < x + w && my >= y && my < y + 32;
+            MaplePanel.card(g, x, y, w, 32, 6, hovered ? t.cardHover : t.cardFill, hovered ? accentInk : t.border, accentInk);
+            MapleUi.text(g, font, MapleUi.fitBody(font, item.title(), w - 16), x + 8, y + 5, t.text, false);
+            MapleUi.smallText(g, font, MapleUi.fitSmall(font, item.body(), w - 16), x + 8, y + 18, t.muted, false);
+            if (linked) hits.add(new Hit(x, y, w, 32, () -> {
+                close();
+                PlatformOpen.link(Minecraft.getInstance().screen, item.url());
             }));
             y += 36;
         }

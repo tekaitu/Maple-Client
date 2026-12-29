@@ -8,7 +8,6 @@ import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.MapleModsScreen;
 import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.WardrobeScreen;
-import dev.mapleclient.client.MapleJoinMultiplayerScreen;
 import dev.mapleclient.client.MapleTitleScreen;
 import dev.mapleclient.client.HudEditorScreen;
 import dev.mapleclient.client.asset.MapleAssetTextures;
@@ -17,6 +16,7 @@ import dev.mapleclient.client.nativeui.MapleUiNative;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 
 import java.util.LinkedHashMap;
@@ -139,6 +139,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyServerDialogs(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_WEBSITE_CAPTURE"))) {
+            readWebsite(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_COST_CAPTURE"))) {
             context.waitTicks(24);
             measureScreens(context);
@@ -196,7 +200,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         }
         Map<String, Supplier<Screen>> screens = new LinkedHashMap<>();
         screens.put("title", MapleTitleScreen::new);
-        screens.put("multiplayer", () -> new MapleJoinMultiplayerScreen(null));
+        screens.put("multiplayer", () -> new JoinMultiplayerScreen(null));
         screens.put("menu", () -> new MapleMenuScreen(null));
         screens.put("menu-profiles", () -> new MapleMenuScreen(null, true));
         screens.put("menu-fps", () -> new MapleMenuScreen(null).withModule("fps"));
@@ -274,18 +278,6 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.waitTicks(5);
         verifyTitleNavigation(context);
         verifyDashboardPath(context);
-        // Multiplayer states that need interaction: advertised partner row, plain partner row, and a personal row below.
-        context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
-        context.waitTicks(4);
-        context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(3);
-        context.takeScreenshot("multiplayer-selected-advertised-1280x720-gui2");
-        context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(3);
-        context.takeScreenshot("multiplayer-selected-partner-1280x720-gui2");
-        context.getInput().pressKey(Keys.DOWN);
-        context.waitTicks(3);
-        context.takeScreenshot("multiplayer-selected-personal-1280x720-gui2");
         // Non-default options, to prove the settings change what is drawn: armor as percentages, side by side, no background.
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath());
@@ -412,7 +404,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             check("Options key mapping hook is merged into Options", hasHook("net.minecraft.client.Options", "maple$appendKeyMappings"));
             check("Options implements MapleOptionsAccess", dev.mapleclient.client.runtime.MapleOptionsAccess.class.isAssignableFrom(net.minecraft.client.Options.class));
             check("Client brand hook is merged into ClientBrandRetriever", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
-            check("ServerSelectionList implements MapleServerListAccess", dev.mapleclient.client.runtime.MapleServerListAccess.class.isAssignableFrom(net.minecraft.client.gui.screens.multiplayer.ServerSelectionList.class));
+            check("the star, banner and flag are merged into the rows of the server list", hasHook("net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$OnlineServerEntry", "maple$name"));
             check("RuntimeEnvironment identifies Fabric and MC version", dev.mapleclient.core.runtime.RuntimeEnvironment.isFabric() && !"?".equals(dev.mapleclient.core.runtime.RuntimeEnvironment.minecraftVersion()));
             check("ClientBrandRetriever includes ,fabric suffix", net.minecraft.client.ClientBrandRetriever.getClientModName().endsWith(",fabric"));
             check("Maple tick hook has executed", dev.mapleclient.core.runtime.HookRegistry.hasRun(dev.mapleclient.core.runtime.HookId.TICK));
@@ -739,7 +731,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTicks(3);
             context.runOnClient(mc -> check("title opens " + label,
                 label.equals("Cosmetics") ? mc.screen instanceof WardrobeScreen
-                    : mc.screen instanceof MapleJoinMultiplayerScreen));
+                    : mc.screen instanceof JoinMultiplayerScreen));
             if (label.equals("Cosmetics")) {
                 for (String themeAction : new String[] {"Themes", "Close"}) {
                     int[] point = new int[2];
@@ -805,7 +797,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.getInput().pressKey(Keys.ENTER);
         context.waitTicks(3);
         context.runOnClient(mc -> check("keyboard activation opens multiplayer in either dashboard path",
-            mc.screen instanceof MapleJoinMultiplayerScreen));
+            mc.screen instanceof JoinMultiplayerScreen));
         context.setScreen(() -> new MapleDashboardScreen(null));
         context.waitTicks(3);
         context.runOnClient(mc -> check("reopening the production dashboard keeps the selected rendering path",
@@ -825,7 +817,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.getInput().releaseMouse(0);
         context.waitTicks(3);
         context.runOnClient(mc -> check("the Minecraft mouse click activates the dashboard primary action",
-            mc.screen instanceof MapleJoinMultiplayerScreen));
+            mc.screen instanceof JoinMultiplayerScreen));
         context.getInput().pressKey(Keys.ESCAPE);
         context.waitTicks(3);
         context.runOnClient(mc -> check("Escape returns from multiplayer to the same dashboard path",
@@ -2874,142 +2866,186 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         context.setScreen(() -> new net.minecraft.client.gui.screens.PauseScreen(false));
         context.waitTicks(2);
         clickTab(context, 1);
-        check("the Multiplayer tab of the pause menu opens the server list", context.computeOnClient(mc -> mc.screen instanceof dev.mapleclient.client.MapleJoinMultiplayerScreen));
+        check("the Multiplayer tab of the pause menu opens the server list", context.computeOnClient(mc -> mc.screen instanceof JoinMultiplayerScreen));
         context.takeScreenshot("servers-from-pause-menu");
         context.runOnClient(mc -> mc.screen.onClose());
         context.waitTicks(2);
         check("one step leads back to the pause menu", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen));
     }
 
-    /** The server list with partners, servers in every state and coloured descriptions, in both themes and in a small window. */
-    private static void verifyServerList(ClientGameTestContext context) {
-        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
-        var themes = dev.mapleclient.core.theme.Appearance.settings();
+    /** Asks the real website, so it is not part of the normal run. Needs -Dmaple.dashboard.url=https://mapleclient.net/api/v1/client/dashboard. */
+    private static void readWebsite(ClientGameTestContext context) {
         context.runOnClient(mc -> {
-            cfg.put("onboarding.complete", "true");
-            try {
-                var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
-                java.nio.file.Files.createDirectories(cache.getParent());
-                java.nio.file.Files.writeString(cache, FIXTURE);
-            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
-            var saved = new net.minecraft.client.multiplayer.ServerList(mc);
-            for (String name : new String[] {"Bright Network", "My Survival World", "Friends"})
-                saved.add(new net.minecraft.client.multiplayer.ServerData(name, name.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + ".example.com", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+            dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
+            dev.mapleclient.client.ui.ServerRowArt.row("play.example.com").partner();
+        });
+        context.setScreen(MapleTitleScreen::new);
+        for (int i = 0; i < 200 && (!dev.mapleclient.core.server.ServerRowsFixture.websiteAnswered()
+            || !dev.mapleclient.client.dashboard.MapleDashboard.get().store().enabled()); i++) context.waitTicks(1);
+        var dashboard = dev.mapleclient.client.dashboard.MapleDashboard.get();
+        System.out.println("[maple-website] " + dashboard);
+        check("the website sent the dashboard", dashboard.store().enabled());
+        check("the website sent the partner list", dev.mapleclient.core.server.ServerRowsFixture.websiteAnswered());
+        context.waitTicks(3);
+        context.takeScreenshot("website-title");
+        check("the notifications open", context.computeOnClient(mc -> ((MapleTitleScreen) mc.screen).openNotificationsForTest()));
+        context.waitTicks(3);
+        context.takeScreenshot("website-announcements");
+        context.setScreen(() -> new MapleDashboardScreen(null));
+        context.waitTicks(20);
+        context.takeScreenshot("website-dashboard");
+        context.setScreen(MapleTitleScreen::new);
+        context.waitTicks(3);
+    }
+
+    /** Minecraft's own server list, with a star, a banner and a flag where they belong, and exactly as Minecraft draws it where they don't. */
+    private static void verifyServerList(ClientGameTestContext context) {
+        String[] names = {"Bright Network", "Plain Partner", "Broken Banner", "Missing Banner", "Friends", "At Home", "Unknown Address"};
+        try { dev.mapleclient.core.server.ServerRowsFixture.install(); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        var asked = dev.mapleclient.core.server.ServerRowsFixture.ASKED;
+        context.runOnClient(mc -> {
+            dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
+            var saved = emptyServerList(mc);
+            for (String name : names) saved.add(new net.minecraft.client.multiplayer.ServerData(name, name.toLowerCase(java.util.Locale.ROOT).replaceFirst("^at ", "").split(" ")[0] + ".example.com", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
             saved.save();
         });
         int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
-        for (String theme : new String[] {"Light", "Dark"}) for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 4}}) {
-            context.runOnClient(mc -> dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme));
+        for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 3}, {1920, 1080, 4}}) {
             context.getInput().resizeWindow(size[0], size[1]);
             context.runOnClient(mc -> { mc.options.guiScale().set(size[2]); mc.resizeDisplay(); });
-            context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
+            context.setScreen(() -> new JoinMultiplayerScreen(null));
             context.waitTicks(2);
+            answerServers(context);
+            context.waitTicks(20);
+            check("the list is Minecraft's own", context.computeOnClient(mc -> mc.screen.getClass() == JoinMultiplayerScreen.class && serverRows(mc).size() == names.length));
             context.runOnClient(mc -> {
                 for (var entry : serverRows(mc)) {
-                    var data = entry.getServerData();
-                    data.setState(net.minecraft.client.multiplayer.ServerData.State.UNREACHABLE);
-                    data.status = net.minecraft.network.chat.CommonComponents.EMPTY;
-                    data.motd = net.minecraft.network.chat.Component.translatable("multiplayer.status.cannot_connect").withColor(0xFFFF0000);
-                    if (!data.name.equals("Bright Network")) continue;
-                    data.setState(net.minecraft.client.multiplayer.ServerData.State.SUCCESSFUL);
-                    data.ping = 42;
-                    data.version = net.minecraft.network.chat.Component.literal("Paper 1.21.11");
-                    data.status = net.minecraft.network.chat.Component.literal("128/500");
-                    data.motd = net.minecraft.network.chat.Component.literal("\u00a7eYellow \u00a7fwhite \u00a7bAqua \u00a7aGreen \u00a7dPink \u00a7lbold\n\u00a77Gray and \u00a76gold on the second line");
-                    ((net.minecraft.client.gui.components.AbstractSelectionList) serverList(mc)).setSelected(entry);
+                    var row = dev.mapleclient.client.ui.ServerRowArt.row(entry.getServerData().ip);
+                    String name = entry.getServerData().name, code = row.country() == null ? "" : row.country().code;
+                    check("the star of " + name, row.partner() == (name.endsWith("Network") || name.endsWith("Partner") || name.endsWith("Banner")));
+                    check("the banner of " + name, (row.banner(entry.getContentWidth() * size[2], entry.getContentHeight() * size[2]) != null) == (name.equals("Bright Network") || name.equals("At Home")));
+                    check("the country of " + name + " is " + code, code.equals(switch (name) {
+                        case "Bright Network" -> "US";
+                        case "Plain Partner" -> "DE";
+                        case "Broken Banner" -> "CA";
+                        case "Friends" -> "SA";
+                        default -> "";
+                    }));
                 }
             });
-            context.waitTicks(3);
-            context.takeScreenshot("servers-" + theme.toLowerCase(java.util.Locale.ROOT) + "-" + size[0] + "-gui" + size[2]);
+            context.takeScreenshot("servers-" + size[0] + "-gui" + size[2]);
         }
+        int before = asked.size();
+        clickGui(context, button(context, "Refresh"), 0);
+        context.waitTicks(20);
+        check("a refresh asks for nothing again, but asked for " + asked.subList(before, asked.size()), asked.size() == before);
+        check("each thing was asked for once, " + asked, asked.size() == new java.util.HashSet<>(asked).size());
+        context.runOnClient(mc -> mc.screen.children().stream().filter(net.minecraft.client.gui.components.AbstractSelectionList.class::isInstance)
+            .forEach(list -> ((net.minecraft.client.gui.components.AbstractSelectionList<?>) list).setScrollAmount(1000)));
+        context.waitTicks(2);
+        context.takeScreenshot("servers-end-of-the-list");
+        context.runOnClient(mc -> mc.screen.children().stream().filter(net.minecraft.client.gui.components.AbstractSelectionList.class::isInstance)
+            .forEach(list -> ((net.minecraft.client.gui.components.AbstractSelectionList<?>) list).setScrollAmount(0)));
+        for (int part : new int[] {3, 100}) {
+            int[] at = context.computeOnClient(mc -> {
+                var first = serverRows(mc).get(0);
+                int name = first.getContentX() + 35;
+                return new int[] {part == 3 ? name + 3 : name + 14 + mc.font.width(first.getServerData().name) + 6, first.getContentY() + 4};
+            });
+            moveGui(context, at);
+            context.waitTicks(2);
+            context.takeScreenshot("servers-hint-" + (part == 3 ? "flag" : "star"));
+        }
+        dev.mapleclient.core.server.ServerRowsFixture.uninstall();
         context.getInput().resizeWindow(1280, 720);
-        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes); });
+        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); emptyServerList(mc).save(); });
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
     }
 
-    /** Adds, changes and deletes a server and joins one by its address, with the mouse and the keyboard, in the game's own pages that Maple draws. */
+    private static net.minecraft.client.multiplayer.ServerList emptyServerList(net.minecraft.client.Minecraft mc) {
+        var list = new net.minecraft.client.multiplayer.ServerList(mc);
+        list.load();
+        while (list.size() > 0) list.remove(list.get(0));
+        return list;
+    }
+
+    /** One server answers, the others can't be reached. */
+    private static void answerServers(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            for (var entry : serverRows(mc)) {
+                var data = entry.getServerData();
+                boolean online = !data.name.startsWith("At") && !data.name.startsWith("Unknown");
+                data.setState(online ? net.minecraft.client.multiplayer.ServerData.State.SUCCESSFUL : net.minecraft.client.multiplayer.ServerData.State.UNREACHABLE);
+                data.ping = 42;
+                data.status = online ? net.minecraft.network.chat.Component.literal("128/500").withColor(0xFFAAAAAA) : net.minecraft.network.chat.CommonComponents.EMPTY;
+                data.motd = online ? net.minecraft.network.chat.Component.literal("\u00a7eYellow \u00a7fwhite \u00a7bAqua \u00a7aGreen \u00a7dPink \u00a7lbold\n\u00a77Gray and \u00a76gold on the second line")
+                    : net.minecraft.network.chat.Component.translatable("multiplayer.status.cannot_connect").withColor(0xFFFF0000);
+            }
+        });
+    }
+
+    /** Adds, changes and deletes a server and joins one by its address, in pages that are Minecraft's own. */
     private static void verifyServerDialogs(ClientGameTestContext context) {
-        var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
-        var themes = dev.mapleclient.core.theme.Appearance.settings();
-        int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
         try (var silent = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
             String address = "127.0.0.1:" + silent.getLocalPort();
-            for (String theme : new String[] {"Light", "Dark"}) for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}}) {
-                String name = "-" + theme.toLowerCase(java.util.Locale.ROOT) + "-" + size[0];
-                context.runOnClient(mc -> {
-                    dev.mapleclient.core.settings.ModSettings.set(cfg, dev.mapleclient.core.theme.Appearance.ID, dev.mapleclient.core.settings.ModSettings.find(themes, "theme"), theme);
-                    var none = new net.minecraft.client.multiplayer.ServerList(mc);
-                    none.load();
-                    while (none.size() > 0) none.remove(none.get(0));
-                    none.save();
-                });
-                context.getInput().resizeWindow(size[0], size[1]);
-                context.runOnClient(mc -> { mc.options.guiScale().set(size[2]); mc.resizeDisplay(); });
-                context.setScreen(() -> new MapleJoinMultiplayerScreen(null));
-                context.waitTicks(2);
-                clickGui(context, button(context, "Add Server"), 0);
-                check("adding a server needs an address", context.computeOnClient(mc -> dialog(mc) && !widget(mc, "Done").active));
-                int[] field = context.computeOnClient(mc -> {
-                    var box = mc.screen.children().stream().filter(c -> c instanceof dev.mapleclient.client.ui.MapleEditBox).map(c -> (dev.mapleclient.client.ui.MapleEditBox) c).toList().get(1);
-                    return new int[] {box.getRight() + 4, box.getY() - 4};
-                });
-                clickGui(context, field, 0);
-                context.getInput().typeChars(address);
-                context.waitTicks(2);
-                context.takeScreenshot("server-add" + name);
-                clickGui(context, button(context, "Done"), 0);
-                context.waitTicks(2);
-                check("the server is in the list, " + address, context.computeOnClient(mc -> mc.screen instanceof MapleJoinMultiplayerScreen && serverRows(mc).stream().anyMatch(r -> r.getServerData().ip.equals(address))));
-                Runnable select = () -> context.runOnClient(mc -> {
-                    for (var row : serverRows(mc)) if (row.getServerData().ip.equals(address)) ((net.minecraft.client.gui.components.AbstractSelectionList) serverList(mc)).setSelected(row);
-                });
-                select.run();
-                clickGui(context, button(context, "Edit"), 0);
-                check("the page that changes a server is a dialog", context.computeOnClient(mc -> dialog(mc) && widget(mc, "Done").active));
-                context.takeScreenshot("server-edit" + name);
-                clickGui(context, button(context, "Cancel"), 0);
-                select.run();
-                clickGui(context, button(context, "Delete"), 0);
-                check("the question is a dialog", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ConfirmScreen && dialog(mc)));
-                context.takeScreenshot("server-delete" + name);
-                clickGui(context, button(context, "Delete"), 0);
-                context.waitTicks(2);
-                check("the server is gone", context.computeOnClient(mc -> serverRows(mc).stream().noneMatch(r -> r.getServerData().ip.equals(address))));
-                clickGui(context, button(context, "Direct Connection"), 0);
-                context.runOnClient(mc -> mc.screen.children().stream().filter(c -> c instanceof dev.mapleclient.client.ui.MapleEditBox).forEach(c -> ((dev.mapleclient.client.ui.MapleEditBox) c).setValue("")));
-                context.getInput().typeChars(address);
-                context.waitTicks(2);
-                context.takeScreenshot("server-direct" + name);
-                clickGui(context, button(context, "Join Server"), 0);
-                context.waitTicks(20);
-                check("the game is connecting, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ConnectScreen && dialog(mc)));
-                context.takeScreenshot("server-connecting" + name);
-                clickGui(context, button(context, "Cancel"), 0);
-                context.waitTicks(2);
-                context.setScreen(() -> new net.minecraft.client.gui.screens.ConfirmScreen(yes -> { }, net.minecraft.network.chat.Component.translatable("multiplayer.texturePrompt.line1"),
-                    net.minecraft.network.chat.Component.translatable("multiplayer.texturePrompt.line2")));
-                context.waitTicks(2);
-                context.takeScreenshot("server-question" + name);
-                context.setScreen(() -> new net.minecraft.client.gui.screens.DisconnectedScreen(new MapleJoinMultiplayerScreen(null), net.minecraft.network.chat.Component.translatable("connect.failed"),
-                    net.minecraft.network.chat.Component.literal("\u00a7cYou are not on the list.\u00a7r\n\nAsk at \u00a7bexample.net\u00a7r to be added. This is a longer reason, so that it needs more than one line.")));
-                context.waitTicks(3);
-                context.takeScreenshot("server-refused" + name);
-                clickGui(context, button(context, "Back to Server List"), 0);
-                check("the way back leads to the list, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof MapleJoinMultiplayerScreen));
-            }
+            context.runOnClient(mc -> emptyServerList(mc).save());
+            context.setScreen(() -> new JoinMultiplayerScreen(null));
+            context.waitTicks(2);
+            clickGui(context, button(context, "Add Server"), 0);
+            check("adding a server needs an address", context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ManageServerScreen && !widget(mc, "Done").active));
+            clickGui(context, serverField(context, 1), 0);
+            context.getInput().typeChars(address);
+            context.waitTicks(2);
+            context.takeScreenshot("server-add");
+            clickGui(context, button(context, "Done"), 0);
+            context.waitTicks(2);
+            check("the server is in the list, " + address, context.computeOnClient(mc -> mc.screen instanceof JoinMultiplayerScreen && serverRows(mc).size() == 1 && serverRows(mc).get(0).getServerData().ip.equals(address)));
+            Runnable select = () -> context.runOnClient(mc -> { for (var row : serverRows(mc)) ((net.minecraft.client.gui.components.AbstractSelectionList) serverList(mc)).setSelected(row); });
+            select.run();
+            clickGui(context, button(context, "Edit"), 0);
+            clickGui(context, serverField(context, 0), 0);
+            context.getInput().typeChars(" two");
+            context.waitTicks(2);
+            context.takeScreenshot("server-edit");
+            clickGui(context, button(context, "Done"), 0);
+            context.waitTicks(2);
+            check("the new name is saved", context.computeOnClient(mc -> serverRows(mc).get(0).getServerData().name.endsWith(" two")));
+            select.run();
+            clickGui(context, button(context, "Delete"), 0);
+            check("deleting asks first", context.computeOnClient(mc -> mc.screen.getClass() == net.minecraft.client.gui.screens.ConfirmScreen.class));
+            context.takeScreenshot("server-delete");
+            clickGui(context, button(context, "Delete"), 0);
+            context.waitTicks(2);
+            check("the server is gone", context.computeOnClient(mc -> serverRows(mc).isEmpty()));
+            clickGui(context, button(context, "Direct Connection"), 0);
+            context.runOnClient(mc -> mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.EditBox).forEach(c -> ((net.minecraft.client.gui.components.EditBox) c).setValue("")));
+            context.getInput().typeChars(address);
+            context.waitTicks(2);
+            context.takeScreenshot("server-direct");
+            clickGui(context, button(context, "Join Server"), 0);
+            context.waitTicks(20);
+            check("the game is connecting, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof net.minecraft.client.gui.screens.ConnectScreen));
+            context.takeScreenshot("server-connecting");
+            clickGui(context, button(context, "Cancel"), 0);
+            context.waitTicks(2);
+            context.setScreen(() -> new net.minecraft.client.gui.screens.DisconnectedScreen(new JoinMultiplayerScreen(null), net.minecraft.network.chat.Component.translatable("connect.failed"),
+                net.minecraft.network.chat.Component.literal("\u00a7cYou are not on the list.")));
+            context.waitTicks(3);
+            context.takeScreenshot("server-refused");
+            clickGui(context, button(context, "Back to Server List"), 0);
+            check("the way back leads to the list, " + context.computeOnClient(mc -> mc.screen), context.computeOnClient(mc -> mc.screen instanceof JoinMultiplayerScreen));
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-        context.runOnClient(mc -> cfg.put("mod.appearance.titlescreen", "false"));
-        context.setScreen(() -> new net.minecraft.client.gui.screens.DirectJoinServerScreen(null, yes -> { }, new net.minecraft.client.multiplayer.ServerData("", "", net.minecraft.client.multiplayer.ServerData.Type.OTHER)));
-        check("a player who keeps Minecraft's title screen keeps these pages", !context.computeOnClient(MapleScreenshotTest::dialog));
-        context.getInput().resizeWindow(1280, 720);
-        context.runOnClient(mc -> { mc.options.guiScale().set(guiScale); mc.resizeDisplay(); dev.mapleclient.core.settings.ModSettings.reset(cfg, dev.mapleclient.core.theme.Appearance.ID, themes); });
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
     }
 
-    private static boolean dialog(net.minecraft.client.Minecraft mc) { return dev.mapleclient.client.ui.ServerDialog.of(mc.screen) != null; }
+    private static int[] serverField(ClientGameTestContext context, int number) {
+        return context.computeOnClient(mc -> {
+            var field = (net.minecraft.client.gui.components.EditBox) mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.EditBox).toList().get(number);
+            return new int[] {field.getRight() - 4, field.getY() + field.getHeight() / 2};
+        });
+    }
 
     /** Pictures of the friends page (signed out, then with made-up friends), the wardrobe and the welcome page. */
     private static void capturePages(ClientGameTestContext context) {
@@ -3217,6 +3253,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         var cfg = context.computeOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()));
         var themes = dev.mapleclient.core.theme.Appearance.settings();
         int guiScale = context.computeOnClient(mc -> mc.options.guiScale().get());
+        useDashboard(context, FIXTURE);
         for (int[] size : new int[][] {{1280, 720, 2}, {640, 480, 2}, {1280, 720, 4}}) for (String theme : new String[] {"Light", "Dark"}) {
             String name = size[0] + "-gui" + size[2] + "-" + theme.toLowerCase(java.util.Locale.ROOT);
             context.getInput().resizeWindow(size[0], size[1]);
@@ -3250,6 +3287,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(off);
             }
         }
+        useDashboard(context, null);
         fakeSocial(false);
         context.getInput().resizeWindow(1280, 720);
         context.runOnClient(mc -> {
@@ -3259,6 +3297,19 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
+    }
+
+    /** Makes the last good download this text, or none. */
+    private static void useDashboard(ClientGameTestContext context, String json) {
+        context.runOnClient(mc -> {
+            var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+            try {
+                java.nio.file.Files.createDirectories(cache.getParent());
+                if (json == null) java.nio.file.Files.deleteIfExists(cache);
+                else java.nio.file.Files.writeString(cache, json);
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+        });
     }
 
     private static boolean titleMenuOpen(Screen title, String field) {
@@ -3344,39 +3395,121 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         screens.put("vanilla options", () -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, net.minecraft.client.Minecraft.getInstance().options));
         screens.put("title", MapleTitleScreen::new);
         screens.put("dashboard", () -> new MapleDashboardScreen(null));
-        screens.put("servers", () -> new MapleJoinMultiplayerScreen(null));
+        screens.put("servers", () -> new JoinMultiplayerScreen(null));
         screens.put("wardrobe", () -> new WardrobeScreen(null));
         screens.put("friends", () -> new SocialScreen(null));
         screens.put("mods", () -> dev.mapleclient.client.MapleMenus.mods(null));
         screens.put("appearance", () -> dev.mapleclient.client.MapleMenus.appearance(null));
         screens.put("hud editor", () -> new HudEditorScreen(null, "fps"));
+        String profile = System.getenv("MAPLE_COST_PROFILE");
         for (int round = 0; round < 2; round++) for (var entry : screens.entrySet()) {
-            boolean print = round == 1;
-            context.setScreen(entry.getValue()::get);
+            boolean first = round == 0;
+            context.setScreen(() -> null);
+            context.waitTicks(2);
+            double[] opened = context.computeOnClient(mc -> {
+                long start = System.nanoTime();
+                mc.setScreen(entry.getValue().get());
+                long made = System.nanoTime();
+                var gui = GuiCost.of(mc);
+                gui.build(mc);
+                gui.draw();
+                return new double[] {(made - start) / 1e6, (System.nanoTime() - made) / 1e6};
+            });
             context.waitTicks(10);
             context.runOnClient(mc -> {
+                var gui = GuiCost.of(mc);
                 int frames = 1500;
-                long[] times = new long[frames];
-                var state = new net.minecraft.client.gui.render.state.GuiRenderState();
-                var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
-                long bytes = threads.getCurrentThreadAllocatedBytes();
-                for (int i = 0; i < frames; i++) {
-                    state.reset();
-                    long start = System.nanoTime();
-                    mc.screen.renderWithTooltipAndSubtitles(new net.minecraft.client.gui.GuiGraphics(mc, state, 2, 2), 2, 2, 0f);
-                    times[i] = System.nanoTime() - start;
+                long[] build = new long[frames], draw = new long[frames], raster = new long[200];
+                long bytes = 0, drawBytes = 0;
+                for (int i = 0; i < 300; i++) { gui.build(mc); gui.draw(); }
+                jdk.jfr.Recording recording = null;
+                if (!first && profile != null) {
+                    recording = new jdk.jfr.Recording();
+                    recording.enable("jdk.ObjectAllocationSample").with("throttle", "3000/s").withStackTrace();
+                    recording.enable("jdk.ExecutionSample").withPeriod(java.time.Duration.ofMillis(10)).withStackTrace();
+                    recording.start();
                 }
-                bytes = threads.getCurrentThreadAllocatedBytes() - bytes;
-                int[] elements = new int[2];
-                state.forEachElement(e -> elements[0]++, net.minecraft.client.gui.render.state.GuiRenderState.TraverseRange.ALL);
-                state.forEachText(e -> elements[1]++);
-                java.util.Arrays.sort(times);
-                if (print) System.out.printf("[maple-cost] %-16s %.3f ms, p95 %.3f ms, %d KB, %d elements, %d texts%n", entry.getKey(), times[frames / 2] / 1e6, times[frames * 95 / 100] / 1e6, bytes / frames / 1024, elements[0], elements[1]);
+                for (int i = 0; i < frames; i++) {
+                    long before = GuiCost.THREADS.getCurrentThreadAllocatedBytes(), start = System.nanoTime();
+                    gui.build(mc);
+                    build[i] = System.nanoTime() - start;
+                    long between = GuiCost.THREADS.getCurrentThreadAllocatedBytes();
+                    start = System.nanoTime();
+                    gui.draw();
+                    draw[i] = System.nanoTime() - start;
+                    bytes += between - before;
+                    drawBytes += GuiCost.THREADS.getCurrentThreadAllocatedBytes() - between;
+                }
+                if (recording != null) {
+                    recording.stop();
+                    try { recording.dump(java.nio.file.Path.of(profile, entry.getKey().replace(' ', '-') + ".jfr")); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+                    recording.close();
+                }
+                for (int i = 0; i < raster.length; i++) {
+                    org.lwjgl.opengl.GL11.glFinish();
+                    long start = System.nanoTime();
+                    gui.build(mc);
+                    gui.draw();
+                    org.lwjgl.opengl.GL11.glFinish();
+                    raster[i] = System.nanoTime() - start;
+                }
+                java.util.Arrays.sort(build);
+                java.util.Arrays.sort(draw);
+                java.util.Arrays.sort(raster);
+                System.out.printf("[maple-cost] %s %-16s open %.1f + %.1f ms | page %.3f ms, p95 %.3f, %d KB | Minecraft %.3f ms, p95 %.3f, %d KB | %s | finished %.2f ms%n", first ? "cold" : "warm", entry.getKey(),
+                    opened[0], opened[1], build[frames / 2] / 1e6, build[frames * 95 / 100] / 1e6, bytes / frames / 1024, draw[frames / 2] / 1e6, draw[frames * 95 / 100] / 1e6, drawBytes / frames / 1024,
+                    gui.counts(mc), raster[raster.length / 2] / 1e6);
             });
         }
         fakeSocial(false);
         context.setScreen(MapleTitleScreen::new);
         context.waitTicks(3);
+    }
+
+    /** Runs one frame of a page through the game's own GUI renderer, in two parts: what Maple does, and what the game then does with it. */
+    private record GuiCost(net.minecraft.client.gui.render.GuiRenderer renderer, net.minecraft.client.gui.render.state.GuiRenderState state, com.mojang.blaze3d.buffers.GpuBufferSlice fog) {
+        static final com.sun.management.ThreadMXBean THREADS = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+
+        static GuiCost of(net.minecraft.client.Minecraft mc) {
+            var fog = (net.minecraft.client.renderer.fog.FogRenderer) read(mc.gameRenderer, "fogRenderer");
+            return new GuiCost((net.minecraft.client.gui.render.GuiRenderer) read(mc.gameRenderer, "guiRenderer"), (net.minecraft.client.gui.render.state.GuiRenderState) read(mc.gameRenderer, "guiRenderState"),
+                fog.getBuffer(net.minecraft.client.renderer.fog.FogRenderer.FogMode.NONE));
+        }
+
+        void build(net.minecraft.client.Minecraft mc) {
+            state.reset();
+            mc.screen.renderWithTooltipAndSubtitles(new net.minecraft.client.gui.GuiGraphics(mc, state, 2, 2), 2, 2, 0f);
+        }
+
+        void draw() { renderer.render(fog); }
+
+        String counts(net.minecraft.client.Minecraft mc) {
+            build(mc);
+            int[] elements = new int[2];
+            state.forEachElement(e -> elements[0]++, net.minecraft.client.gui.render.state.GuiRenderState.TraverseRange.ALL);
+            state.forEachText(e -> elements[1]++);
+            try {
+                var prepare = renderer.getClass().getDeclaredMethod("prepare");
+                prepare.setAccessible(true);
+                prepare.invoke(renderer);
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            var draws = (java.util.List<?>) read(renderer, "draws");
+            int indices = 0;
+            for (Object draw : draws) indices += (int) read(draw, "indexCount");
+            String counts = elements[0] + " elements, " + elements[1] + " texts, " + draws.size() + " draws, " + indices / 6 + " quads";
+            draws.clear();
+            ((java.util.List<?>) read(renderer, "meshesToDraw")).clear();
+            state.reset();
+            return counts;
+        }
+
+        private static Object read(Object from, String field) {
+            try {
+                var f = from.getClass().getDeclaredField(field);
+                f.setAccessible(true);
+                return f.get(from);
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        }
     }
 
     private static void page(ClientGameTestContext context, java.util.function.Function<Screen, Screen> screen, String name) {
@@ -3797,6 +3930,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
          "partners":[
            {"id":"fixture-network","name":"Fixture Network","address":"127.0.0.1:25598","tagline":"CI fixture","order":1},
            {"id":"fixture-minigames","name":"Fixture Minigames","address":"127.0.0.1:25597","tagline":"CI fixture","order":2}],
-         "advertised":{"partnerId":"fixture-network","startButton":true,"label":"START"}}
+         "advertised":{"partnerId":"fixture-network","startButton":true,"label":"START"},
+         "news":[
+           {"id":"n1","title":"Beta applications are open","body":"Tell us what you play and which computer you use, and help to find the last bugs.","url":"https://mapleclient.net/news"},
+           {"id":"n2","title":"An announcement without a link and with a title that is much too long for one line","body":"Short."}]}
         """;
 }
