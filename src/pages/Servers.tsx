@@ -6,12 +6,15 @@ import { usePartnerServers } from "../hooks/usePartnerServers";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { usernameError } from "../core/game";
+import { requiredJava } from "../core/instances";
+import { javaForVersion } from "../core/java";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
 import { PageHeading } from "../components/LauncherDesign";
 import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
+import { WebPicture } from "../components/WebPicture";
 import { useTranslation } from "../i18n";
 
 function statusLine(state: ServerStatusState, address: string) {
@@ -73,20 +76,25 @@ function PartnerCard({
   return (
     <article className="sv-card sv-card-compact" aria-label={server.name}>
       <div className="sv-art">
-        {server.banner ? (
-          <img className="sv-art-img" src={server.banner} alt="" />
-        ) : (
-          <img className="sv-art-img sv-art-neutral" src={ART.wilderness.full} alt="" />
-        )}
+        <WebPicture
+          className="sv-art-img"
+          src={server.banner}
+          fallback={<img className="sv-art-img sv-art-neutral" src={ART.wilderness.full} alt="" />}
+        />
         <span className="sv-art-shade" aria-hidden="true" />
         <div className="sv-art-id">
-          {icon ? (
-            <img className="sv-icon" src={icon} alt="" width={56} height={56} />
-          ) : (
-            <span className="sv-icon sv-icon-fallback" aria-hidden="true">
-              <ServerIcon />
-            </span>
-          )}
+          <WebPicture
+            className="sv-icon"
+            src={icon}
+            size={128}
+            width={56}
+            height={56}
+            fallback={
+              <span className="sv-icon sv-icon-fallback" aria-hidden="true">
+                <ServerIcon />
+              </span>
+            }
+          />
           <div className="sv-art-text">
             <h2 className="sv-name">{server.name}</h2>
           </div>
@@ -158,7 +166,11 @@ export function ServersPage({
   const shown = all.filter((server) => matchesServer(server, query, null));
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
-  const java = data.java.status === "ready" ? data.java.data.selected : null;
+  // The same choice as the Play button: the instance's own Java first, then one that fits its version.
+  const javaPath =
+    data.selection.instance?.javaPath ??
+    (data.java.status === "ready" ? javaForVersion(data.java.data, requiredJava(version))?.path : null) ??
+    null;
 
   // A launch that settles clears the button; the game's own state stays the source of truth.
   const runPhase = data.game.run.phase;
@@ -188,7 +200,7 @@ export function ServersPage({
       setNotice({ tone: "warn", text: "Choose a Minecraft version first, then join the server." });
       return;
     }
-    if (!java) {
+    if (!javaPath) {
       setNotice({ tone: "warn", text: "Java is needed before Minecraft can start. Set it up in Settings." });
       return;
     }
@@ -206,7 +218,7 @@ export function ServersPage({
       return;
     }
     setJoining(server.id);
-    data.game.play(java.path, playAs.mode, playAs.name, server.address);
+    data.game.play(javaPath, playAs.mode, playAs.name, server.address);
   };
 
   const copyAddress = async (key: string, address: string) => {

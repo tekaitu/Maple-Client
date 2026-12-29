@@ -1,15 +1,10 @@
 import { notify } from "../core/notifications";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { InstalledMod, InstanceView, ModHit, ModVersion, MrpackInspection } from "../api/types";
+import type { InstalledMod, InstanceView, LibraryEntry, ModVersion, MrpackInspection } from "../api/types";
 import {
-  CheckIcon,
-  CloseIcon,
   CompassIcon,
-  DownloadIcon,
-  GridIcon,
-  ListIcon,
   ModsIcon,
   PackageIcon,
   PlusIcon,
@@ -20,41 +15,25 @@ import {
   UploadIcon,
   WarningIcon,
 } from "../components/Icons";
+import { LibraryBrowser } from "../components/library/LibraryBrowser";
+import { LibraryDialog } from "../components/library/LibraryDialog";
+import { ModDetailsDialog, type DetailsTarget, type InstalledCopy } from "../components/library/ModDetailsDialog";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { ModEcosystemTools } from "../components/ModEcosystemTools";
 import { ModUpload } from "../components/ModUpload";
 import { PackBrowser } from "../components/PackBrowser";
-import { Pagination } from "../components/Pagination";
 import { Select } from "../components/Select";
-import { ShaderBrowser } from "../components/ShaderBrowser";
+import { ShaderNote } from "../components/ShaderNote";
 import type { PageId } from "../components/Navigation";
 import { Badge, Banner, Card, Spinner } from "../components/ui";
-import {
-  MOD_CATEGORIES,
-  MOD_SORTS,
-  PAGE_SIZE,
-  evaluateModVersionCompatibility,
-  filterAndRankInstalledMods,
-  formatDownloads,
-  formatFileSize,
-  installedFor,
-  rankModHitsByQuery,
-  sameVersion,
-  sortModVersionsForTarget,
-  type ModCompatibilityTarget,
-} from "../core/mods";
+import { nameList } from "../core/library";
+import { filterAndRankInstalledMods, formatFileSize, type ModCompatibilityTarget } from "../core/mods";
 import { formatPlaytime, lastPlayedText, sortInstances, supportsFabric } from "../core/instances";
 import { formatBytes, groupProblems, mrpackFileProblem, readBase64 } from "../core/upload";
 import type { AppData } from "../hooks/useAppData";
+import { useModJobs } from "../hooks/useModJobs";
+import { useModLibrary } from "../hooks/useModLibrary";
 import { useTranslation } from "../i18n";
-
-interface VersionModalTarget {
-  cacheKey: string;
-  project: string;
-  title: string;
-  iconUrl?: string | null;
-  replace: string[];
-}
 
 /** How the installed shelf is ordered; the browse results keep their own sort. */
 const INSTALLED_SORTS = [
@@ -68,35 +47,20 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const { selection, game } = data;
   const version = selection.version;
   const profileId = selection.instance?.id;
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<ModHit[] | null>(null);
-  const [total, setTotal] = useState(0);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [installed, setInstalled] = useState<InstalledMod[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [done, setDone] = useState<string[]>([]);
   const [modFilter, setModFilter] = useState("");
   const [sortInstalled, setSortInstalled] = useState("name");
   const [filter, setFilter] = useState<"all" | "on" | "off">("all");
   const view = mode;
-  const [page, setPage] = useState(1);
-  const [sort, setSort] = useState("");
-  const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const [category, setCategory] = useState<string>("");
   /** Browse shows mods, texture packs or shaders; the rest of the page stays the same. */
   const [tab, setTab] = useState<"mods" | "packs" | "shaders">("mods");
   /** The name of something that was about to be installed, while the launcher asks for an instance. */
   const [needInstance, setNeedInstance] = useState<string | null>(null);
-  /** Versions of one project, loaded when its version picker modal opens. */
-  const [versions, setVersions] = useState<Record<string, ModVersion[]>>({});
-  const [versionModal, setVersionModal] = useState<VersionModalTarget | null>(null);
-  const [versionsBusy, setVersionsBusy] = useState<string | null>(null);
-  const [versionFilter, setVersionFilter] = useState<"all" | "compatible">("all");
-  /** Newer builds found by "Check for updates", keyed by installed file name. */
-  const [updates, setUpdates] = useState<Record<string, ModVersion>>({});
-  const [checking, setChecking] = useState(false);
+  /** A project opened from the installed list, and the tab its details start with. */
+  const [opened, setOpened] = useState<{ stack: DetailsTarget[]; tab: "about" | "versions" } | null>(null);
+  /** A mod that others need, waiting for a second yes before it is removed or switched off. */
+  const [asking, setAsking] = useState<{ mod: InstalledMod; title: string; act: "remove" | "off"; neededBy: string[] } | null>(null);
   const [mrpackOpen, setMrpackOpen] = useState(false);
   const [mrpackDropping, setMrpackDropping] = useState(false);
   const [mrpackFile, setMrpackFile] = useState<File | null>(null);
@@ -106,17 +70,12 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const [mrpackBusy, setMrpackBusy] = useState<"reading" | "installing" | null>(null);
   const [mrpackError, setMrpackError] = useState<string | null>(null);
   const mrpackInput = useRef<HTMLInputElement>(null);
-  const debounceTimerRef = useRef<number | null>(null);
-  const lastDispatchedBrowseKey = useRef<string>("");
   const mounted = useRef(true);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-      }
     };
   }, []);
 
@@ -180,124 +139,26 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const fabricReady = selection.loader === "fabric" && game.status?.installed === true;
   const locked = selection.instance !== null;
 
-  /** Installs always belong to an instance; without one the launcher asks for it. */
-  const requireInstance = (label: string): boolean => {
-    if (selection.instance) return true;
-    setNeedInstance(label);
-    return false;
-  };
+  const library = useModLibrary(version, profileId, fabricReady);
+  const { installed, entries, refresh: refreshInstalled, checking } = library;
+  const { reloadInstances } = data;
+  const jobs = useModJobs(version, profileId, library, reloadInstances);
+  const updates = useMemo(() => {
+    const found: Record<string, ModVersion> = {};
+    for (const [fileName, entry] of entries) if (entry.update) found[fileName] = entry.update;
+    return found;
+  }, [entries]);
 
-  const refreshInstalled = useCallback(async () => {
-    try {
-      const list = await (profileId ? api.listMods(version, profileId) : api.listMods(version));
-      if (mounted.current) setInstalled(list);
-    } catch {
-      if (mounted.current) setInstalled([]);
-    }
-  }, [version, profileId]);
-
-  const search = useCallback(
-    async (text: string, pageNo: number, cat: string = category, order: string = sort) => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      const trimmed = text.trim();
-      lastDispatchedBrowseKey.current = `modrinth|${version}|${cat}|${order}|${pageNo}|${trimmed}`;
-      setSearching(true);
-      setSearchError(null);
-      const offset = (pageNo - 1) * PAGE_SIZE;
-      const catArg = cat || undefined;
-      try {
-        const result = await (order
-          ? api.searchMods("modrinth", text, version, offset, catArg, order)
-          : catArg
-            ? api.searchMods("modrinth", text, version, offset, catArg)
-            : api.searchMods("modrinth", text, version, offset));
-        if (!mounted.current) return;
-        setHits(result.hits);
-        setTotal(result.total);
-        setPage(pageNo);
-      } catch (e) {
-        if (mounted.current) {
-          setSearchError(errorMessage(e));
-          setHits([]);
-        }
-      } finally {
-        if (mounted.current) setSearching(false);
-      }
-    },
-    [version, category, sort],
-  );
-
-  // Popular mods for the chosen version on Modrinth.
   useEffect(() => {
-    setDone([]);
     setNotice(null);
-    if (view === "browse" && tab === "mods") void search(query, 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, category, sort, view, tab]);
-
-  // Live prefix-first search as the player types into Browse Mods.
-  useEffect(() => {
-    if (view !== "browse" || tab !== "mods") return;
-    const browseKey = `modrinth|${version}|${category}|${sort}|1|${query.trim()}`;
-    if (browseKey === lastDispatchedBrowseKey.current) return;
-    if (debounceTimerRef.current !== null) {
-      window.clearTimeout(debounceTimerRef.current);
-    }
-    debounceTimerRef.current = window.setTimeout(() => {
-      debounceTimerRef.current = null;
-      void search(query, 1, category, sort);
-    }, 260);
-    return () => {
-      if (debounceTimerRef.current !== null) {
-        window.clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
-  }, [query, view, tab, version, category, sort, search]);
-
-  useEffect(() => {
-    setDone([]);
-  }, [profileId]);
-
-  useEffect(() => {
-    if (fabricReady) void refreshInstalled();
-    else setInstalled([]);
-  }, [fabricReady, refreshInstalled]);
-
-  const install = async (id: string, label: string) => {
-    if (!requireInstance(label)) return;
-    setBusy(id);
-    setNotice(null);
-    try {
-      const report = await (profileId
-        ? api.installMod("modrinth", id, version, profileId)
-        : api.installMod("modrinth", id, version));
-      const added = report.installed.length;
-      setNotice({
-        tone: "good",
-        text:
-          added > 0
-            ? `${label} installed (${added} file${added === 1 ? "" : "s"}, including anything it requires).`
-            : `${label} was already installed.`,
-      });
-      setDone((d) => [...d, `modrinth:${id}`]);
-      if (added > 0) notify({ title: `${label} installed`, body: `Minecraft ${version}`, tone: "good" });
-      await refreshInstalled();
-    } catch (e) {
-      setNotice({ tone: "bad", text: `${label} could not be installed: ${errorMessage(e)}` });
-    } finally {
-      if (mounted.current) setBusy(null);
-    }
-  };
+  }, [version, profileId, view, tab]);
 
   const remove = async (fileName: string) => {
     setBusy(fileName);
     try {
       await (profileId ? api.removeMod(version, fileName, profileId) : api.removeMod(version, fileName));
       await refreshInstalled();
+      reloadInstances();
     } catch (e) {
       setNotice({ tone: "bad", text: errorMessage(e) });
     } finally {
@@ -320,120 +181,73 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
-  /** Opens the mod version popup window, loading all published versions to verify compatibility. */
-  const openVersionsModal = async (
-    project: string,
-    title: string,
-    replace: string[] = [],
-    iconUrl?: string | null,
-    kind: "mod" | "shader" = "mod",
-  ) => {
-    const useAll = typeof api.allModVersions === "function";
-    const cacheKey = useAll ? project : `${project}:${version}`;
-    setVersionFilter("all");
-    setVersionModal({ cacheKey, project, title, iconUrl, replace });
-    if (versions[cacheKey]) return;
-    setVersionsBusy(cacheKey);
-    try {
-      const list = useAll ? await api.allModVersions(project) : await api.modVersions(project, version, kind);
-      if (mounted.current) setVersions((all) => ({ ...all, [cacheKey]: list }));
-    } catch (e) {
-      if (mounted.current) {
-        setVersions((all) => ({ ...all, [cacheKey]: [] }));
-        setNotice({ tone: "bad", text: errorMessage(e) });
-      }
-    } finally {
-      if (mounted.current) setVersionsBusy(null);
-    }
+  /** Removes or switches a mod off, after asking when other mods would stop working. */
+  const askFirst = (mod: InstalledMod, act: "remove" | "off") => {
+    const neededBy = mod.enabled === false ? [] : (entries.get(mod.fileName)?.neededBy ?? []);
+    if (neededBy.length > 0) setAsking({ mod, title: mod.name ?? mod.fileName, act, neededBy });
+    else void (act === "remove" ? remove(mod.fileName) : toggle(mod));
   };
 
-  useEffect(() => {
-    if (!versionModal) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setVersionModal(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [versionModal]);
-
-  /** Installs one chosen version, replacing the copy of the same mod that is already there. */
-  const useVersion = async (project: string, title: string, chosen: ModVersion, replace: string[]) => {
-    if (!requireInstance(title)) return;
-    setBusy(`version:${chosen.id}`);
-    setNotice(null);
-    try {
-      const report = await api.installModVersion(project, chosen.id, version, profileId ?? undefined, replace);
-      const replaced = report.removed?.length ?? 0;
-      setNotice({
-        tone: "good",
-        text: `${title} ${chosen.name} is installed${replaced > 0 ? ", replacing the older copy" : ""}.`,
-      });
-      setVersionModal(null);
-      setUpdates((all) => {
-        const next = { ...all };
-        replace.forEach((fileName) => delete next[fileName]);
-        return next;
-      });
-      await refreshInstalled();
-    } catch (e) {
-      setNotice({ tone: "bad", text: `${title} could not be changed: ${errorMessage(e)}` });
-    } finally {
-      if (mounted.current) setBusy(null);
-    }
-  };
-
-  /** Asks the site which installed mods have a newer build for this Minecraft version. */
   const checkUpdates = async () => {
-    if (installed.length === 0) return;
-    setChecking(true);
     setNotice(null);
-    const found: Record<string, ModVersion> = {};
-    try {
-      for (const mod of installed) {
-        if (!mod.id) continue;
-        try {
-          const list = await api.modVersions(mod.id, version, "mod");
-          const latest = list.find((v) => v.versionType === "release") ?? list[0];
-          if (latest && !sameVersion(latest.name, mod.version)) found[mod.fileName] = latest;
-        } catch {
-          /* a jar the site does not know is left exactly as it is */
-        }
-      }
-      if (!mounted.current) return;
-      setUpdates(found);
-      const count = Object.keys(found).length;
-      setNotice({
-        tone: "good",
-        text:
-          count > 0
-            ? `${count} mod${count === 1 ? "" : "s"} can be updated for Minecraft ${version}.`
-            : `Every mod is up to date for Minecraft ${version}.`,
-      });
-    } finally {
-      if (mounted.current) setChecking(false);
-    }
+    const count = await library.checkUpdates();
+    if (!mounted.current) return;
+    setNotice(
+      count === null
+        ? { tone: "bad", text: "Modrinth could not be asked for updates. Check your internet connection and try again." }
+        : {
+            tone: "good",
+            text:
+              count > 0
+                ? `${count} mod${count === 1 ? "" : "s"} can be updated for Minecraft ${version}.`
+                : `Every mod is up to date for Minecraft ${version}.`,
+          },
+    );
   };
+
+  /** Updates one mod, replacing the file that is there. Returns whether it worked. */
+  const update = (mod: InstalledMod, chosen?: ModVersion, quiet = false) => {
+    const entry = entries.get(mod.fileName);
+    const next = chosen ?? entry?.update;
+    if (!entry?.projectId || !next) return Promise.resolve(false);
+    return jobs.install(
+      { id: entry.projectId, title: mod.name ?? mod.fileName },
+      { versionId: next.id, replace: [mod.fileName], quiet },
+    );
+  };
+
+  /** Asks for the version that is there: it stays, and what it needs and does not have is installed. */
+  const repair = (mod: InstalledMod, entry: LibraryEntry) =>
+    jobs.install(
+      { id: entry.projectId!, title: mod.name ?? mod.fileName },
+      { versionId: entry.versionId!, replace: [mod.fileName], repair: true },
+    );
 
   const updateAll = async () => {
-    for (const [fileName, latest] of Object.entries(updates)) {
-      const mod = installed.find((m) => m.fileName === fileName);
-      if (!mod?.id) continue;
-      await useVersion(mod.id, mod.name ?? fileName, latest, [fileName]);
-    }
+    const waiting = installed.filter((m) => updates[m.fileName]);
+    setNotice(null);
+    let good = 0;
+    for (const mod of waiting) if (await update(mod, undefined, true)) good += 1;
+    if (!mounted.current) return;
+    const bad = waiting.length - good;
+    setNotice(
+      bad === 0
+        ? { tone: "good", text: `${good} mod${good === 1 ? " is" : "s are"} up to date again.` }
+        : { tone: "bad", text: `${bad} of ${waiting.length} mods could not be updated and stayed as they were. The reason is shown at each mod.` },
+    );
+  };
+
+  const copyOf = (projectId: string): { mod: InstalledMod; copy: InstalledCopy } | null => {
+    const mod = installed.find((m) => entries.get(m.fileName)?.projectId === projectId);
+    const entry = mod && entries.get(mod.fileName);
+    if (!mod || !entry) return null;
+    return { mod, copy: { ...entry, off: mod.enabled === false } };
   };
 
   const shownMods = useMemo(
     () => filterAndRankInstalledMods(installed, modFilter, filter, sortInstalled),
     [installed, modFilter, filter, sortInstalled],
   );
-  const rankedHits = useMemo(() => {
-    if (!hits) return null;
-    if (!query.trim() || (sort && sort !== "relevance")) return hits;
-    return rankModHitsByQuery(hits, query);
-  }, [hits, query, sort]);
   const { offCount, enabledCount } = useMemo(() => {
     const off = installed.filter((m) => m.enabled === false).length;
     return { offCount: off, enabledCount: installed.length - off };
@@ -458,18 +272,15 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
     }
   };
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    void search(query, 1);
-  };
-
-  const clearFilters = () => {
-    setCategory("");
-    setSort("");
-    setQuery("");
-    void search("", 1, "", "");
-  };
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const blocked =
+    selection.loader !== "fabric"
+      ? "Mods need Fabric. Switch this instance to Fabric first."
+      : selection.instance && !fabricReady
+        ? `Set up Minecraft ${version} with Fabric first.`
+        : null;
+  const opening = opened?.stack[opened.stack.length - 1] ?? null;
+  const openedCopy = opening ? copyOf(opening.id) : null;
+  const problemCount = installed.filter((m) => (entries.get(m.fileName)?.problems.length ?? 0) > 0).length;
 
   const versionLabel = `${version} · ${selection.loader === "fabric" ? "Fabric" : "Vanilla"}`;
   const updateCount = Object.keys(updates).length;
@@ -536,7 +347,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             align="end"
           />
           {view === "manage" && !locked && <span className="chip">{versionLabel}</span>}
-          {view === "browse" && tab !== "mods" && (
+          {view === "browse" && !locked && (
             <Select
               className={`for-picker ${locked ? "is-locked" : ""}`.trim()}
               label="for"
@@ -648,6 +459,263 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
 
       {view === "manage" && (
         <>
+          <Card
+            id="mod-manager"
+            title="Installed mods"
+            icon={<ModsIcon />}
+            description="Update them, switch them on or off, or change their version."
+            action={
+              <div className="row">
+                {library.online === false ? <Badge tone="warn">Modrinth not reachable</Badge> : library.online && <Badge tone="good">Modrinth connected</Badge>}
+                <button type="button" className="btn btn-small" onClick={() => onNavigate("browse")}>
+                  <CompassIcon /> Browse Modrinth
+                </button>
+              </div>
+            }
+          >
+
+            {installed.length === 0 ? (
+              <div className="empty empty-big">
+                <ModsIcon />
+                <p>
+                  <strong>{fabricReady ? "No mods installed yet" : "Nothing to show yet"}</strong>
+                </p>
+                <p className="muted small">
+                  {fabricReady
+                    ? "Browse Modrinth to install Fabric mods into your instance. Installed mods appear here, where you can check updates, switch versions, or toggle them."
+                    : "Install Minecraft with Fabric first. Then your mods show up here."}
+                </p>
+                {fabricReady && (
+                  <button type="button" className="btn btn-primary" onClick={() => onNavigate("browse")}>
+                    Browse for mods
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="mods-table">
+                  <div className="search-box mods-search">
+                    <SearchIcon />
+                    <input
+                      type="text"
+                      aria-label="Filter installed mods"
+                      placeholder={`Search ${installed.length} mod${installed.length === 1 ? "" : "s"}…`}
+                      value={modFilter}
+                      onChange={(e) => setModFilter(e.target.value)}
+                    />
+                  </div>
+                  <div className="mods-bar">
+                    <Select
+                      className="mods-sort"
+                      ariaLabel="Sort installed mods"
+                      value={sortInstalled}
+                      options={INSTALLED_SORTS}
+                      onChange={setSortInstalled}
+                      align="start"
+                    />
+                    <div className="seg mods-pills" role="radiogroup" aria-label="Show mods">
+                      {(
+                        [
+                          ["all", "All"],
+                          ["on", "On"],
+                          ["off", `Off${offCount ? ` (${offCount})` : ""}`],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="radio"
+                          aria-checked={filter === id}
+                          className={filter === id ? "seg-on" : ""}
+                          onClick={() => setFilter(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mods-bar-end">
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={busy !== null || offCount === 0}
+                        onClick={() => void batchToggle(true)}
+                      >
+                        Enable all
+                      </button>
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={busy !== null || enabledCount === 0}
+                        onClick={() => void batchToggle(false)}
+                      >
+                        Disable all
+                      </button>
+                      <button
+                        type="button"
+                        className="mods-bar-link"
+                        disabled={checking || busy !== null}
+                        onClick={() => void checkUpdates()}
+                      >
+                        <UpdateIcon />
+                        {checking ? "Checking…" : "Check for updates"}
+                      </button>
+                      {updateCount > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-small btn-primary"
+                          disabled={busy !== null}
+                          onClick={() => void updateAll()}
+                        >
+                          Update {updateCount}
+                        </button>
+                      )}
+                      <button type="button" className="mods-bar-link" onClick={() => void refreshInstalled()}>
+                        <RefreshIcon />
+                        Refresh
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mods-headrow" aria-hidden="true">
+                    <span>Project</span>
+                    <span>Version</span>
+                    <span>Actions</span>
+                  </div>
+                </div>
+                {problemCount > 0 && (
+                  <Banner tone="warn" title={problemCount === 1 ? "One mod needs attention" : `${problemCount} mods need attention`}>
+                    Minecraft may not start like this. What is wrong is written under each mod.
+                  </Banner>
+                )}
+                {library.online === false && (
+                  <p className="muted small" role="status">
+                    Modrinth cannot be reached, so updates are unknown. Your mods still work, and you can switch them on
+                    and off or remove them.
+                  </p>
+                )}
+                {shownMods.length === 0 && <p className="muted small">No installed mod matches.</p>}
+                <ul className="mods-rows" aria-label="Installed mods">
+                  {shownMods.map((m) => {
+                    const off = m.enabled === false;
+                    const label = m.fileName.replace(/\.disabled$/i, "");
+                    const title = m.name ?? label;
+                    const entry = entries.get(m.fileName);
+                    const project = entry?.projectId ?? null;
+                    const running = project !== null && jobs.working.has(project);
+                    const message = project ? jobs.messages.get(project) : undefined;
+                    const show = (startTab: "about" | "versions") =>
+                      project && setOpened({ stack: [{ id: project, title, iconUrl: m.icon ?? null, author: m.authors?.[0] }], tab: startTab });
+                    return (
+                      <li key={m.fileName} className={`mods-row ${off ? "is-off" : ""}`}>
+                        <div className="mods-row-main">
+                          <span className="mods-row-icon" aria-hidden="true">
+                            {m.icon ? <img src={m.icon} alt="" loading="lazy" /> : title.slice(0, 1).toUpperCase()}
+                          </span>
+                          <span className="mods-row-text">
+                            <strong title={title}>
+                              {project ? (
+                                <button type="button" className="ml-name" aria-haspopup="dialog" onClick={() => show("about")}>
+                                  {title}
+                                </button>
+                              ) : (
+                                title
+                              )}
+                            </strong>
+                            <small title={m.description ?? undefined}>
+                              {m.authors && m.authors.length > 0
+                                ? `by ${m.authors.join(", ")}`
+                                : m.description
+                                  ? m.description
+                                  : "Installed file"}
+                            </small>
+                            {entry?.problems.map((p) => (
+                              <small key={p} className="ml-row-note">
+                                <WarningIcon /> {p}
+                              </small>
+                            ))}
+                            {entry?.projectId && entry.versionId && library.online && entry.problems.some((p) => /which is (not installed|switched off)\.$/.test(p)) && (
+                              <button
+                                type="button"
+                                className="ml-fix"
+                                disabled={busy !== null || running}
+                                aria-label={`Install what ${title} needs`}
+                                onClick={() => void repair(m, entry)}
+                              >
+                                {running ? "Installing…" : "Install what it needs"}
+                              </button>
+                            )}
+                            {message && (
+                              <small className="ml-row-note" role={message.tone === "bad" ? "alert" : "status"}>
+                                <WarningIcon /> {message.text}
+                              </small>
+                            )}
+                          </span>
+                        </div>
+                        <div className="mods-row-version">
+                          <strong className="mono">{m.version ?? formatFileSize(m.size)}</strong>
+                          {label !== title && (
+                            <small className="mono" title={label}>
+                              {label}
+                            </small>
+                          )}
+                        </div>
+                        <div className="mods-row-actions">
+                          {entry?.update && (
+                            <button
+                              type="button"
+                              className="btn btn-small btn-primary"
+                              disabled={busy !== null || running}
+                              title={`Update to ${entry.update.name}`}
+                              aria-label={`Update ${title}`}
+                              onClick={() => void update(m)}
+                            >
+                              <UpdateIcon />
+                              {running ? "Updating…" : "Update"}
+                            </button>
+                          )}
+                          {project && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              disabled={busy !== null || running}
+                              aria-label={`Change version of ${title}`}
+                              aria-haspopup="dialog"
+                              title="Change version"
+                              onClick={() => show("versions")}
+                            >
+                              <RefreshIcon />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={!off}
+                            aria-label={`${off ? "Enable" : "Disable"} ${label}`}
+                            className="toggle"
+                            disabled={busy !== null}
+                            onClick={() => (off ? void toggle(m) : askFirst(m, "off"))}
+                          />
+                          <button
+                            type="button"
+                            className="icon-btn icon-btn-danger"
+                            disabled={busy !== null}
+                            aria-label={`Remove ${m.fileName}`}
+                            title="Remove"
+                            onClick={() => askFirst(m, "remove")}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="muted small">
+                  Switched-off mods stay installed but are not loaded the next time the game starts.
+                </p>
+              </>
+            )}
+          </Card>
+
           <Card
             id="modpacks"
             title="Modpacks"
@@ -843,222 +911,13 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             </div>
           </Card>
 
-          <Card
-            id="mod-manager"
-            title="Installed mods"
-            icon={<ModsIcon />}
-            description="Connected with Modrinth for one-click installs, version switching, and automatic updates."
-            action={
-              <div className="row">
-                <Badge tone="good">Modrinth connected</Badge>
-                <button type="button" className="btn btn-small" onClick={() => onNavigate("browse")}>
-                  <CompassIcon /> Browse Modrinth
-                </button>
-              </div>
-            }
-          >
-
-            {installed.length === 0 ? (
-              <div className="empty empty-big">
-                <ModsIcon />
-                <p>
-                  <strong>{fabricReady ? "No mods installed yet" : "Nothing to show yet"}</strong>
-                </p>
-                <p className="muted small">
-                  {fabricReady
-                    ? "Browse Modrinth to install Fabric mods into your instance. Installed mods appear here, where you can check updates, switch versions, or toggle them."
-                    : "Install Minecraft with Fabric first. Then your mods show up here."}
-                </p>
-                {fabricReady && (
-                  <button type="button" className="btn btn-primary" onClick={() => onNavigate("browse")}>
-                    Browse for mods
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="mods-table">
-                  <div className="search-box mods-search">
-                    <SearchIcon />
-                    <input
-                      type="text"
-                      aria-label="Filter installed mods"
-                      placeholder={`Search ${installed.length} mod${installed.length === 1 ? "" : "s"}…`}
-                      value={modFilter}
-                      onChange={(e) => setModFilter(e.target.value)}
-                    />
-                  </div>
-                  <div className="mods-bar">
-                    <Select
-                      className="mods-sort"
-                      ariaLabel="Sort installed mods"
-                      value={sortInstalled}
-                      options={INSTALLED_SORTS}
-                      onChange={setSortInstalled}
-                      align="start"
-                    />
-                    <div className="seg mods-pills" role="radiogroup" aria-label="Show mods">
-                      {(
-                        [
-                          ["all", "All"],
-                          ["on", "On"],
-                          ["off", `Off${offCount ? ` (${offCount})` : ""}`],
-                        ] as const
-                      ).map(([id, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          role="radio"
-                          aria-checked={filter === id}
-                          className={filter === id ? "seg-on" : ""}
-                          onClick={() => setFilter(id)}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="mods-bar-end">
-                      <button
-                        type="button"
-                        className="mods-bar-link"
-                        disabled={busy !== null || offCount === 0}
-                        onClick={() => void batchToggle(true)}
-                      >
-                        Enable all
-                      </button>
-                      <button
-                        type="button"
-                        className="mods-bar-link"
-                        disabled={busy !== null || enabledCount === 0}
-                        onClick={() => void batchToggle(false)}
-                      >
-                        Disable all
-                      </button>
-                      <button
-                        type="button"
-                        className="mods-bar-link"
-                        disabled={checking || busy !== null}
-                        onClick={() => void checkUpdates()}
-                      >
-                        <UpdateIcon />
-                        {checking ? "Checking…" : "Check for updates"}
-                      </button>
-                      {updateCount > 0 && (
-                        <button
-                          type="button"
-                          className="btn btn-small btn-primary"
-                          disabled={busy !== null}
-                          onClick={() => void updateAll()}
-                        >
-                          Update {updateCount}
-                        </button>
-                      )}
-                      <button type="button" className="mods-bar-link" onClick={() => void refreshInstalled()}>
-                        <RefreshIcon />
-                        Refresh
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mods-headrow" aria-hidden="true">
-                    <span>Project</span>
-                    <span>Version</span>
-                    <span>Actions</span>
-                  </div>
-                </div>
-                {shownMods.length === 0 && <p className="muted small">No installed mod matches.</p>}
-                <ul className="mods-rows" aria-label="Installed mods">
-                  {shownMods.map((m) => {
-                    const off = m.enabled === false;
-                    const label = m.fileName.replace(/\.disabled$/i, "");
-                    const title = m.name ?? label;
-                    return (
-                      <li key={m.fileName} className={`mods-row ${off ? "is-off" : ""}`}>
-                        <div className="mods-row-main">
-                          <span className="mods-row-icon" aria-hidden="true">
-                            {m.icon ? <img src={m.icon} alt="" loading="lazy" /> : title.slice(0, 1).toUpperCase()}
-                          </span>
-                          <span className="mods-row-text">
-                            <strong title={title}>{title}</strong>
-                            <small title={m.description ?? undefined}>
-                              {m.authors && m.authors.length > 0
-                                ? `by ${m.authors.join(", ")}`
-                                : m.description
-                                  ? m.description
-                                  : m.id
-                                    ? "Synced with Modrinth"
-                                    : "Installed file"}
-                            </small>
-                          </span>
-                        </div>
-                        <div className="mods-row-version">
-                          <strong className="mono">{m.version ?? formatFileSize(m.size)}</strong>
-                          {label !== title && (
-                            <small className="mono" title={label}>
-                              {label}
-                            </small>
-                          )}
-                        </div>
-                        <div className="mods-row-actions">
-                          {updates[m.fileName] && m.id ? (
-                            <button
-                              type="button"
-                              className="btn btn-small btn-primary"
-                              disabled={busy !== null}
-                              title={`Update to ${updates[m.fileName].name}`}
-                              onClick={() => void useVersion(String(m.id), title, updates[m.fileName]!, [m.fileName])}
-                            >
-                              <DownloadIcon />
-                              Update
-                            </button>
-                          ) : m.id ? (
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              disabled={busy !== null}
-                              aria-label={`Change version of ${title}`}
-                              aria-haspopup="dialog"
-                              title="Change version"
-                              onClick={() => void openVersionsModal(String(m.id), title, [m.fileName], m.icon, "mod")}
-                            >
-                              <RefreshIcon />
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={!off}
-                            aria-label={`${off ? "Enable" : "Disable"} ${label}`}
-                            className="toggle"
-                            disabled={busy !== null}
-                            onClick={() => void toggle(m)}
-                          />
-                          <button
-                            type="button"
-                            className="icon-btn icon-btn-danger"
-                            disabled={busy !== null}
-                            aria-label={`Remove ${m.fileName}`}
-                            title="Remove"
-                            onClick={() => remove(m.fileName)}
-                          >
-                            <TrashIcon />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="muted small">
-                  Switched-off mods stay installed but are not loaded the next time the game starts.
-                </p>
-              </>
-            )}
-          </Card>
-
           <ModUpload
             version={version}
             profileId={profileId}
             fabricReady={fabricReady}
-            onInstalled={refreshInstalled}
+            onInstalled={async () => {
+              await refreshInstalled();
+            }}
             key={`${version}-${profileId ?? "default"}`}
           />
         </>
@@ -1069,175 +928,89 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
       )}
 
       {view === "browse" && tab === "shaders" && (
-        <ShaderBrowser
+        <LibraryBrowser
+          key="shaders"
+          kind="shader"
           version={version}
           profileId={profileId}
-          onNeedInstance={(label) => setNeedInstance(label)}
-        />
+          compat={compatTarget}
+          library={library}
+          jobs={jobs}
+          blocked={blocked}
+          onNeedInstance={setNeedInstance}
+        >
+          <ShaderNote library={library} jobs={jobs} blocked={blocked} onNeedInstance={profileId ? undefined : setNeedInstance} />
+        </LibraryBrowser>
       )}
 
       {view === "browse" && tab === "mods" && (
-        <div className="browse mods-browser-layout">
-          <aside className="browse-filters" aria-label="Filters">
-            <div className="filter-block">
-              <h2 className="filter-title">Minecraft version</h2>
-              <div className={`version-pill ${locked ? "is-locked" : ""}`}>
-                <Select
-                  ariaLabel="Minecraft version"
-                  value={version}
-                  disabled={locked}
-                  title={
-                    locked
-                      ? `Locked to “${selection.instance?.name}”. Choose “No instance” to switch.`
-                      : "Choose the Minecraft version to browse"
-                  }
-                  options={selection.versions.map((v) => ({ value: v, label: v }))}
-                  onChange={(next) => selection.setVersion(next)}
-                />
-              </div>
-              <p className="muted small version-hint">
-                {locked
-                  ? `Locked to “${selection.instance?.name}”.`
-                  : "No instance chosen, so the version is yours to pick."}
-              </p>
-            </div>
-            <div className="filter-block filter-cats">
-              <div className="filter-title-row">
-                <h2 className="filter-title" id="cat-label">
-                  Categories
-                </h2>
-                <button type="button" className="link-inline" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </div>
-              <div className="radio-list" role="radiogroup" aria-labelledby="cat-label">
-                {[{ id: "", label: "All" }, ...MOD_CATEGORIES].map((c) => (
-                  <button key={c.id || "all"} type="button" role="radio" aria-checked={category === c.id} className={`radio-row ${category === c.id ? "radio-on" : ""}`} onClick={() => setCategory(c.id)}>
-                    <span className="radio-dot" aria-hidden="true" />
-                    {c.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          <div className="browse-main">
-            <div className="browse-bar">
-              <div className="seg seg-icons" role="radiogroup" aria-label="Result layout">
-                <button type="button" role="radio" aria-checked={layout === "grid"} aria-label="Grid results" className={layout === "grid" ? "seg-on" : ""} onClick={() => setLayout("grid")}>
-                  <GridIcon />
-                </button>
-                <button type="button" role="radio" aria-checked={layout === "list"} aria-label="List results" className={layout === "list" ? "seg-on" : ""} onClick={() => setLayout("list")}>
-                  <ListIcon />
-                </button>
-              </div>
-              <form className="search-box search-grow" onSubmit={onSubmit} role="search">
-                <SearchIcon />
-                <input type="text" aria-label="Search mods" placeholder="Start typing a mod name…" value={query} onChange={(e) => setQuery(e.target.value)} />
-                <button type="submit" className="btn btn-primary btn-small" disabled={searching}>
-                  Search
-                </button>
-              </form>
-              <Select
-                className="sort-pick"
-                ariaLabel="Sort by"
-                value={sort}
-                options={MOD_SORTS.map((o) => ({ value: o.id, label: o.label }))}
-                onChange={setSort}
-                align="end"
-              />
-            </div>
-
-            {searchError && <p className="error-text" role="alert">{searchError}</p>}
-            {searching && hits === null && <Spinner label="Searching" />}
-            {rankedHits && rankedHits.length === 0 && !searching && !searchError && <p className="muted">No Fabric mods found for Minecraft {version}.</p>}
-            {rankedHits && rankedHits.length > 0 && (
-              <ul className={`mod-results ${layout === "list" ? "mod-results-list" : ""} ${searching ? "is-loading" : ""}`}>
-                {rankedHits.map((h) => {
-                  const key = `${h.provider}:${h.id}`;
-                  const installedNow = installedFor(h, installed);
-                  const isDone = done.includes(key) || installedNow !== null;
-                  return (
-                    <li key={key} className="mod-card">
-                      <div className="mod-card-art" aria-hidden="true">
-                        {h.iconUrl ? (
-                          <img className="mod-icon" src={h.iconUrl} alt="" loading="lazy" width={72} height={72} referrerPolicy="no-referrer" />
-                        ) : (
-                          <span className="mod-icon mod-icon-empty">{h.title.slice(0, 1).toUpperCase()}</span>
-                        )}
-                      </div>
-                      <div className="mod-body">
-                        <h3>{h.title}</h3>
-                        <p className="mod-by">{h.author ? `by ${h.author}` : "\u00a0"}</p>
-                        <p className="mod-desc">{h.description}</p>
-                        {installedNow && (
-                          <p className="mod-installed" title={installedNow.fileName}>
-                            <CheckIcon />
-                            Installed{installedNow.version ? ` · ${installedNow.version}` : ""}
-                          </p>
-                        )}
-                      </div>
-                      <div className="mod-foot">
-                        <span className="mod-downloads">
-                          <DownloadIcon />
-                          <span className="mono">{formatDownloads(h.downloads)}</span>
-                          <span className="visually-hidden"> downloads</span>
-                        </span>
-                        <div className="mod-foot-actions">
-                          {h.provider === "modrinth" && (
-                            <button
-                              type="button"
-                              className="btn btn-small"
-                              aria-haspopup="dialog"
-                              aria-label={`Versions of ${h.title}`}
-                              onClick={() =>
-                                void openVersionsModal(
-                                  h.id,
-                                  h.title,
-                                  installedNow ? [installedNow.fileName] : [],
-                                  h.iconUrl,
-                                  "mod",
-                                )
-                              }
-                            >
-                              Versions
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-small"
-                            disabled={!fabricReady || busy !== null || isDone}
-                            aria-label={`Install ${h.title}`}
-                            onClick={() => install(h.id, h.title)}
-                          >
-                            {isDone ? "Installed" : busy === h.id ? "Installing…" : "Install"}
-                          </button>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <Pagination page={page} pages={pages} onPage={(n) => void search(query, n)} />
-          </div>
-        </div>
+        <LibraryBrowser
+          key="mods"
+          kind="mod"
+          version={version}
+          profileId={profileId}
+          compat={compatTarget}
+          library={library}
+          jobs={jobs}
+          blocked={blocked}
+          onNeedInstance={setNeedInstance}
+        />
       )}
 
-      {versionModal && (
-        <ModVersionsModal
-          target={versionModal}
-          compatTarget={compatTarget}
-          hasInstance={selection.instance !== null}
-          fabricReady={fabricReady}
-          rawVersions={versions[versionModal.cacheKey]}
-          loading={versionsBusy === versionModal.cacheKey}
-          busy={busy !== null}
-          filter={versionFilter}
-          onFilterChange={setVersionFilter}
-          onClose={() => setVersionModal(null)}
-          onPick={(chosen) => void useVersion(versionModal.project, versionModal.title, chosen, versionModal.replace)}
+      {opened && opening && (
+        <ModDetailsDialog
+          target={opening}
+          kind="mod"
+          compat={compatTarget}
+          installed={openedCopy?.copy ?? null}
+          blocked={blocked}
+          canPlan={fabricReady}
+          profileId={profileId}
+          working={jobs.working.has(opening.id)}
+          message={jobs.messages.get(opening.id) ?? null}
+          initialTab={opened.tab}
+          onInstall={(chosen) => {
+            if (openedCopy) void update(openedCopy.mod, chosen);
+            else void jobs.install(opening, chosen ? { versionId: chosen.id, replace: [] } : undefined);
+          }}
+          onRemove={() => {
+            if (openedCopy) void jobs.remove(opening, openedCopy.mod).then((done) => done && setOpened(null));
+          }}
+          onOpenProject={(p) =>
+            setOpened({ stack: [...opened.stack, { id: p.projectId, title: p.title, iconUrl: p.iconUrl }], tab: "about" })
+          }
+          onBack={opened.stack.length > 1 ? () => setOpened({ ...opened, stack: opened.stack.slice(0, -1) }) : undefined}
+          onClose={() => setOpened(null)}
         />
+      )}
+
+      {asking && (
+        <LibraryDialog
+          label={asking.act === "remove" ? `Remove ${asking.title}?` : `Switch off ${asking.title}?`}
+          className="ml-ask"
+          onClose={() => setAsking(null)}
+        >
+          <h2 className="modal-title">{asking.act === "remove" ? `Remove ${asking.title}?` : `Switch off ${asking.title}?`}</h2>
+          <p>
+            {nameList(asking.neededBy)} {asking.neededBy.length === 1 ? "needs" : "need"} it. Minecraft may not start
+            without it.
+          </p>
+          <div className="row">
+            <button type="button" className="btn" onClick={() => setAsking(null)}>
+              Keep it
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setAsking(null);
+                void (asking.act === "remove" ? remove(asking.mod.fileName) : toggle(asking.mod));
+              }}
+            >
+              {asking.act === "remove" ? "Remove anyway" : "Switch off anyway"}
+            </button>
+          </div>
+        </LibraryDialog>
       )}
 
       {needInstance &&
@@ -1290,211 +1063,4 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
       )}
     </div>
   );
-}
-
-/** Popup dialog revealing published mod versions and whether each works with the target instance. */
-function ModVersionsModal({
-  target,
-  compatTarget,
-  hasInstance,
-  fabricReady,
-  rawVersions,
-  loading,
-  busy,
-  filter,
-  onFilterChange,
-  onClose,
-  onPick,
-}: {
-  target: VersionModalTarget;
-  compatTarget: ModCompatibilityTarget;
-  hasInstance: boolean;
-  fabricReady: boolean;
-  rawVersions: ModVersion[] | undefined;
-  loading: boolean;
-  busy: boolean;
-  filter: "all" | "compatible";
-  onFilterChange: (next: "all" | "compatible") => void;
-  onClose: () => void;
-  onPick: (chosen: ModVersion) => void;
-}) {
-  const rows = useMemo(() => {
-    if (!rawVersions) return [];
-    const sorted = sortModVersionsForTarget(rawVersions, compatTarget);
-    return sorted.map((v) => ({
-      version: v,
-      compat: evaluateModVersionCompatibility(v, compatTarget),
-    }));
-  }, [rawVersions, compatTarget]);
-
-  const compatibleCount = useMemo(() => rows.filter((r) => r.compat.compatible).length, [rows]);
-  const visibleRows = filter === "compatible" ? rows.filter((r) => r.compat.compatible) : rows;
-  const loaderName = compatTarget.loader === "fabric" ? "Fabric" : "Vanilla";
-
-  const modal = (
-    <div className="modal-backdrop mod-versions-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="modal mod-versions-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="mod-versions-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mv-modal-head">
-          <div className="mv-modal-title-wrap">
-            {target.iconUrl ? (
-              <img className="mv-modal-icon" src={target.iconUrl} alt="" referrerPolicy="no-referrer" />
-            ) : (
-              <span className="mv-modal-icon mv-modal-icon-fallback" aria-hidden="true">
-                {target.title.slice(0, 1).toUpperCase()}
-              </span>
-            )}
-            <div className="mv-modal-heading">
-              <h2 className="modal-title" id="mod-versions-modal-title">
-                {target.title} versions
-              </h2>
-              <p className="muted small">
-                Checking compatibility against{" "}
-                <strong>{compatTarget.instanceName ?? `Minecraft ${compatTarget.minecraft}`}</strong> (
-                {compatTarget.minecraft} · {loaderName})
-              </p>
-            </div>
-          </div>
-          <button type="button" className="icon-btn mv-modal-close" aria-label="Close versions window" onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </div>
-
-        <div className="mv-popup-summary">
-          <div className="mv-popup-counts">
-            {rawVersions !== undefined ? (
-              <>
-                <Badge tone={compatibleCount > 0 ? "good" : "warn"}>
-                  {compatibleCount} compatible
-                </Badge>
-                <span className="muted small mono">{rows.length} total releases</span>
-              </>
-            ) : (
-              <span className="muted small">Loading releases…</span>
-            )}
-          </div>
-          <div className="seg" role="radiogroup" aria-label="Filter mod versions">
-            {(
-              [
-                ["all", "All versions"],
-                ["compatible", "Compatible only"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={filter === id}
-                className={filter === id ? "seg-on" : ""}
-                onClick={() => onFilterChange(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {!hasInstance && (
-          <div className="mv-popup-notice" role="status">
-            <WarningIcon />
-            <span>Select a Fabric instance in the header to install a mod version directly into it.</span>
-          </div>
-        )}
-        {hasInstance && compatTarget.loader !== "fabric" && (
-          <div className="mv-popup-notice mv-popup-notice-bad" role="status">
-            <WarningIcon />
-            <span>
-              <strong>{compatTarget.instanceName}</strong> runs Vanilla Minecraft, so mods cannot work with it unless
-              its loader is Fabric.
-            </span>
-          </div>
-        )}
-        {hasInstance && compatTarget.loader === "fabric" && !fabricReady && (
-          <div className="mv-popup-notice" role="status">
-            <WarningIcon />
-            <span>
-              Install Minecraft {compatTarget.minecraft} with Fabric on this instance first before adding mod files.
-            </span>
-          </div>
-        )}
-
-        <div className="mv-popup-body">
-          {loading || rawVersions === undefined ? (
-            <div className="mv-popup-loading">
-              <Spinner label="Looking up releases and compatibility" />
-            </div>
-          ) : visibleRows.length === 0 ? (
-            <p className="muted small mv-note">
-              {rows.length === 0
-                ? "No published versions were found for this mod."
-                : `No compatible release was found for ${compatTarget.instanceName ?? `Minecraft ${compatTarget.minecraft}`} (${compatTarget.minecraft} · ${loaderName}). Switch to "All versions" to inspect other releases.`}
-            </p>
-          ) : (
-            <ul className="mv-popup-list" aria-label={`Available versions of ${target.title}`}>
-              {visibleRows.slice(0, 60).map(({ version: v, compat }) => {
-                const canInstall = compat.compatible && hasInstance && fabricReady && !busy;
-                const disabledReason = !compat.compatible
-                  ? compat.reason
-                  : !hasInstance
-                    ? "Choose a Fabric instance first"
-                    : !fabricReady
-                      ? `Install Minecraft ${compatTarget.minecraft} with Fabric first`
-                      : undefined;
-                return (
-                  <li
-                    key={v.id}
-                    className={`mv-popup-row ${compat.compatible ? "is-compatible" : "is-incompatible"}`}
-                  >
-                    <div className="mv-popup-main">
-                      <div className="mv-popup-top">
-                        <strong className="mv-name mono">{v.name}</strong>
-                        <span className={`mv-kind mv-${v.versionType}`}>{v.versionType}</span>
-                        <span className={`mv-compat-pill ${compat.compatible ? "is-good" : "is-bad"}`}>
-                          {compat.compatible ? "Compatible" : "Incompatible"}
-                        </span>
-                      </div>
-                      <div className="mv-popup-meta">
-                        <span className="mono">{compat.loadersLabel}</span>
-                        <span>·</span>
-                        <span className="mono">MC {compat.versionsLabel}</span>
-                        <span>·</span>
-                        <span className="mono">{formatDownloads(v.downloads)} downloads</span>
-                      </div>
-                      <p className={`mv-compat-reason ${compat.compatible ? "is-good" : "is-bad"}`}>
-                        {compat.reason}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className={`btn btn-small ${canInstall ? "btn-primary" : ""}`.trim()}
-                      disabled={!canInstall}
-                      title={disabledReason}
-                      onClick={() => onPick(v)}
-                    >
-                      {target.replace.length > 0 ? "Use this" : "Install"}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        <div className="mv-modal-foot">
-          <span className="muted small">Showing releases evaluated for {compatTarget.minecraft} ({loaderName})</span>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-
-  const portalTarget = typeof document !== "undefined" ? (document.getElementById("root") ?? document.body) : null;
-  return portalTarget ? createPortal(modal, portalTarget) : modal;
 }

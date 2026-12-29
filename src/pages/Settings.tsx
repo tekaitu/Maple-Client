@@ -193,7 +193,12 @@ function SettingsForm({
 }) {
   const { t, lang, isRtl, setLanguage } = useTranslation();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
-  useEffect(() => setTab(initialTab), [initialTab]);
+  // Follows a link to another section while open. Not an effect: one also ran right after opening and undid a quick first click.
+  const [linkedTab, setLinkedTab] = useState<SettingsTab>(initialTab);
+  if (linkedTab !== initialTab) {
+    setLinkedTab(initialTab);
+    setTab(initialTab);
+  }
   const [navFilter, setNavFilter] = useState("");
   const [pathCopied, setPathCopied] = useState(false);
   const [playMode, setPlayMode] = useState<"microsoft" | "offline">(() =>
@@ -1058,7 +1063,7 @@ function SettingsForm({
                 : coreStatus?.status === "incompatible"
                   ? "Incompatible"
                   : coreStatus?.status === "notBundled"
-                    ? "Preview mode"
+                    ? "Missing"
                     : "Needs repair"}
           </Badge>
         }
@@ -1077,6 +1082,9 @@ function SettingsForm({
               <dd>{coreStatus.fabricApiPresent ? "Installed & active" : "Restored automatically before launch"}</dd>
             </div>
           </dl>
+        )}
+        {coreStatus && coreStatus.status !== "ready" && (
+          <Banner tone="warn" title="In-game features are not ready">{coreStatus.message}</Banner>
         )}
         {coreUpdate && <p className="muted small">{coreUpdate.message}</p>}
         <div className="row">

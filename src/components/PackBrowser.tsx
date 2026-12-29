@@ -1,6 +1,7 @@
+import { cachedPicture } from "../core/pictures";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
-import type { InstalledPack, PackDetails, PackHit, PackSearchResult } from "../api/types";
+import type { InstalledPack, LibraryFile, PackDetails, PackHit, PackSearchResult } from "../api/types";
 import { notify } from "../core/notifications";
 import { formatDownloads, formatFileSize } from "../core/mods";
 import {
@@ -15,10 +16,11 @@ import {
   packSiteName,
   resolutionText,
 } from "../core/packs";
+import { CardPlaceholders, LibraryCard, type CardState } from "./library/LibraryCard";
 import { DownloadIcon, ExternalIcon, RefreshArrowIcon, SearchIcon, TrashIcon } from "./Icons";
 import { Pagination } from "./Pagination";
 import { Select } from "./Select";
-import { Banner, Skeleton, Spinner } from "./ui";
+import { Banner, Skeleton } from "./ui";
 
 interface OpenPack {
   hit: PackHit;
@@ -54,7 +56,13 @@ export function PackBrowser({
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<OpenPack | null>(null);
   const [preview, setPreview] = useState(0);
-  const [installing, setInstalling] = useState(false);
+  /** The pack being installed, and what went wrong with others. */
+  const [installing, setInstalling] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  /** Installed files and the project each one came from, so cards can show what is already here. */
+  const [files, setFiles] = useState<LibraryFile[]>([]);
+  const turn = useRef(0);
+  const timer = useRef<number | null>(null);
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [installed, setInstalled] = useState<InstalledPack[] | null>(null);
   const [installedError, setInstalledError] = useState<string | null>(null);
@@ -66,6 +74,7 @@ export function PackBrowser({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (timer.current !== null) window.clearTimeout(timer.current);
     };
   }, []);
 
@@ -82,6 +91,8 @@ export function PackBrowser({
         sort: useSort,
         offset,
       });
+      // An answer to an older question must never replace a newer one.
+      const mine = ++turn.current;
       const cached = packCache.get(key) as PackSearchResult | null;
       if (cached) {
         setHits(cached.hits);
@@ -95,18 +106,18 @@ export function PackBrowser({
       setError(null);
       try {
         const result = await api.searchResourcePacks("modrinth", text, version, offset, useResolution || undefined, useSort || undefined);
-        if (!mounted.current) return;
         packCache.set(key, result);
+        if (!mounted.current || mine !== turn.current) return;
         setHits(result.hits);
         setTotal(result.total);
         setPage(pageNo);
       } catch (e) {
-        if (mounted.current) {
+        if (mounted.current && mine === turn.current) {
           setError(errorMessage(e));
           setHits([]);
         }
       } finally {
-        if (mounted.current) setSearching(false);
+        if (mounted.current && mine === turn.current) setSearching(false);
       }
     },
     [resolution, sort, version],
@@ -133,9 +144,16 @@ export function PackBrowser({
     }
   }, [version, profileId]);
 
+  const refreshFiles = useCallback(async () => {
+    if (!gameInstalled) return setFiles([]);
+    const list = await api.libraryFiles("resourcepack", version, profileId).catch(() => []);
+    if (mounted.current) setFiles(list ?? []);
+  }, [gameInstalled, version, profileId]);
+
   useEffect(() => {
     if (tab === "installed") void refreshInstalled();
-  }, [tab, refreshInstalled]);
+    else void refreshFiles();
+  }, [tab, refreshInstalled, refreshFiles]);
 
   useEffect(() => {
     setInstalled(null);
@@ -163,25 +181,38 @@ export function PackBrowser({
     }
   };
 
-  const installOpen = async () => {
-    if (!open) return;
-    setInstalling(true);
+  const install = async (hit: PackHit) => {
+    setInstalling(hit.id);
     setNotice(null);
+    setFailed(({ [hit.id]: _gone, ...rest }) => rest);
     try {
-      const pack = await api.installResourcePack(open.hit.provider, open.hit.id, version, profileId);
+      const pack = await api.installResourcePack(hit.provider, hit.id, version, profileId);
       if (!mounted.current) return;
       setNotice({
         tone: "good",
-        text: `${pack.fileName} is installed. Turn it on in Installed — Maple never switches a pack on by itself.`,
+        text: `${pack.fileName} is installed. Turn it on in Installed. Maple never switches a pack on by itself.`,
       });
       notify({ title: "Texture pack installed", body: pack.fileName, tone: "good" });
       setInstalled((current) => (current ? [...current, pack] : current));
+      await refreshFiles();
       if (tab === "installed") await refreshInstalled();
     } catch (e) {
-      if (mounted.current) setNotice({ tone: "bad", text: errorMessage(e) });
+      if (mounted.current) {
+        if (open) setNotice({ tone: "bad", text: errorMessage(e) });
+        else setFailed((all) => ({ ...all, [hit.id]: errorMessage(e) }));
+      }
     } finally {
-      if (mounted.current) setInstalling(false);
+      if (mounted.current) setInstalling(null);
     }
+  };
+
+  const stateOf = (hit: PackHit): CardState => {
+    if (installing === hit.id) return { kind: "working" };
+    const file = files.find((f) => f.projectId === hit.id);
+    if (file) return { kind: "installed", version: file.versionName };
+    if (!gameInstalled) return { kind: "blocked", reason: `Set up Minecraft ${version} first.` };
+    if (installing) return { kind: "blocked", reason: "Another pack is being installed." };
+    return { kind: "available" };
   };
 
   const toggle = async (pack: InstalledPack) => {
@@ -216,9 +247,19 @@ export function PackBrowser({
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const text = query;
+    submit(query);
+  };
+  const submit = (text: string) => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
     setSubmitted(text);
     void search(text, 1);
+  };
+  /** Searches after a short pause, like the mod library. */
+  const type = (text: string) => {
+    setQuery(text);
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => submit(text), 220);
   };
 
   const pages = Math.max(1, Math.ceil(total / PACK_PAGE_SIZE));
@@ -267,65 +308,41 @@ export function PackBrowser({
       )}
 
       {tab === "browse" && !open && (
-        <div className="browse packs-browser-layout">
-          <aside className="browse-filters" aria-label="Pack filters">
-            <div className="filter-block">
-              <h2 className="filter-title">Minecraft version</h2>
-              <p className="chip chip-wide mono">{version}</p>
-            </div>
-            <div className="filter-block">
-              <div className="filter-title-row">
-                <h2 className="filter-title" id="pack-res-label">
-                  Resolution
-                </h2>
-                {resolution && (
-                  <button type="button" className="link-inline" onClick={() => setResolution("")}>
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="radio-list" role="radiogroup" aria-labelledby="pack-res-label">
-                {PACK_RESOLUTIONS.map((r) => (
-                  <button
-                    key={r.id || "any"}
-                    type="button"
-                    role="radio"
-                    aria-checked={resolution === r.id}
-                    className={`radio-row ${resolution === r.id ? "radio-on" : ""}`}
-                    onClick={() => setResolution(r.id)}
-                  >
-                    <span className="radio-dot" aria-hidden="true" />
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </aside>
-
-          <div className="browse-main">
-            <div className="browse-bar">
-              <form className="search-box search-grow" onSubmit={onSubmit} role="search">
-                <SearchIcon />
-                <input
-                  type="text"
-                  aria-label="Search texture packs"
-                  placeholder="Search texture packs…"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <button type="submit" className="btn btn-primary btn-small" disabled={searching}>
-                  Search
-                </button>
-              </form>
-              <Select
-                className="sort-pick"
-                ariaLabel="Sort by"
-                value={sort}
-                options={PACK_SORTS.map((o) => ({ value: o.id, label: o.label }))}
-                onChange={setSort}
-                align="end"
+        <div className="ml">
+          <div className="ml-bar">
+            <form className="ml-search" onSubmit={onSubmit} role="search">
+              <SearchIcon />
+              <input
+                type="search"
+                aria-label="Search texture packs"
+                placeholder="Search texture packs…"
+                value={query}
+                onChange={(e) => type(e.target.value)}
               />
-            </div>
+              {searching && <span className="ml-spin" role="status" aria-label="Searching" />}
+            </form>
+            <Select
+              className="ml-sort"
+              ariaLabel="Sort by"
+              value={sort}
+              options={PACK_SORTS.map((o) => ({ value: o.id, label: o.label }))}
+              onChange={setSort}
+              align="end"
+            />
+          </div>
+          <div className="ml-chips" role="group" aria-label="Resolution">
+            {PACK_RESOLUTIONS.map((r) => (
+              <button
+                key={r.id || "any"}
+                type="button"
+                className="ml-chip"
+                aria-pressed={resolution === r.id}
+                onClick={() => setResolution(r.id)}
+              >
+                {r.id ? r.label : "Any resolution"}
+              </button>
+            ))}
+          </div>
 
             {error && (
               <div className="browse-error" role="alert">
@@ -335,7 +352,7 @@ export function PackBrowser({
                 </button>
               </div>
             )}
-            {searching && hits === null && <Skeleton lines={4} label="Looking for texture packs" />}
+            {hits === null && !error && <CardPlaceholders label="Looking for texture packs" />}
             {!gameInstalled && !searching && (
               <p className="muted small">
                 Browsing works now; install Minecraft {version} to be able to add a pack to it.
@@ -365,35 +382,21 @@ export function PackBrowser({
               </div>
             )}
             {hits && hits.length > 0 && (
-              <ul className={`pack-grid ${searching ? "is-loading" : ""}`} aria-label="Texture packs">
+              <ul className={`ml-grid ${searching ? "is-loading" : ""}`} aria-label="Texture packs">
                 {hits.map((hit) => (
-                  <li key={`${hit.provider}:${hit.id}`}>
-                    <button type="button" className="pack-card" onClick={() => void openPack(hit)}>
-                      <span className="pack-card-art">
-                        {hit.iconUrl ? (
-                          <img src={hit.iconUrl} alt="" loading="lazy" width={180} height={120} referrerPolicy="no-referrer" />
-                        ) : (
-                          <span className="pack-card-fallback">{hit.title.slice(0, 1).toUpperCase()}</span>
-                        )}
-                        {hit.resolution && <span className="pack-card-res mono">{hit.resolution}</span>}
-                      </span>
-                      <span className="pack-card-body">
-                        <span className="pack-card-title">{hit.title}</span>
-                        <span className="pack-card-by muted small">{hit.author ? `by ${hit.author}` : "\u00a0"}</span>
-                        <span className="pack-card-desc">{hit.description}</span>
-                        <span className="pack-card-foot muted small">
-                          <DownloadIcon />
-                          <span className="mono">{formatDownloads(hit.downloads)}</span>
-                          <span className="pack-card-site"> · {packSiteName(hit.provider)}</span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
+                  <LibraryCard
+                    key={`${hit.provider}:${hit.id}`}
+                    item={hit}
+                    state={stateOf(hit)}
+                    badge={hit.resolution}
+                    message={failed[hit.id] ? { tone: "bad", text: failed[hit.id] } : null}
+                    onOpen={(p) => void openPack(p)}
+                    onAct={(p) => void install(p)}
+                  />
                 ))}
               </ul>
             )}
             <Pagination page={page} pages={pages} onPage={(n) => void search(submitted, n)} />
-          </div>
         </div>
       )}
 
@@ -428,7 +431,7 @@ export function PackBrowser({
                 {large ? (
                   <img
                     className="pack-detail-image"
-                    src={large}
+                    src={cachedPicture(large)}
                     alt={`${open.details.title} preview`}
                     loading="lazy"
                     referrerPolicy="no-referrer"
@@ -450,7 +453,7 @@ export function PackBrowser({
                         aria-pressed={index === preview}
                         onClick={() => setPreview(index)}
                       >
-                        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                        <img src={cachedPicture(image, 256)} alt="" loading="lazy" referrerPolicy="no-referrer" />
                       </button>
                     ))}
                   </div>
@@ -496,10 +499,10 @@ export function PackBrowser({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!gameInstalled || installing || !open.details.fileName}
-                    onClick={() => void installOpen()}
+                    disabled={!gameInstalled || installing !== null || !open.details.fileName || stateOf(open.hit).kind === "installed"}
+                    onClick={() => void install(open.hit)}
                   >
-                    {installing ? "Installing…" : "Install pack"}
+                    {installing ? "Installing…" : stateOf(open.hit).kind === "installed" ? "Installed" : "Install pack"}
                   </button>
                   {!open.details.fileName && (
                     <span className="muted small">No build for Minecraft {version}.</span>
@@ -601,7 +604,6 @@ export function PackBrowser({
         </section>
       )}
 
-      {searching && hits !== null && <Spinner label="Looking for texture packs" />}
     </div>
   );
 }

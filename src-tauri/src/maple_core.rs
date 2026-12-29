@@ -22,6 +22,9 @@ pub const FILE_NAME: &str = CORE_FILE_NAME;
 /// Built-in mod IDs protected across third-party mod management and uploads.
 pub const CORE_MOD_IDS: &[&str] = &["maple_core", "cirrus_fabric"];
 
+/// Shown when this launcher was built without the mod, so there is nothing to install or repair.
+pub const NOT_BUNDLED_MESSAGE: &str = "This copy of the launcher was built without the Maple mod, so Minecraft would start without Maple. Install the official launcher again, or choose Vanilla to play without Maple.";
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum SyncOutcome {
     /// Neither a cached/external jar nor a bundled jar is available.
@@ -351,7 +354,7 @@ pub fn status(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> Cor
             minecraft_range: None,
             sha256: None,
             status: "notBundled",
-            message: "Maple Core binary is not bundled in this development build.".to_string(),
+            message: NOT_BUNDLED_MESSAGE.to_string(),
         };
     };
 
@@ -423,9 +426,18 @@ pub fn status(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> Cor
 
 /// Everything a Fabric launch needs for Maple Core. Blocking; call from a worker thread.
 pub fn prepare_with_cache(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> Result<(), String> {
-    let source = resolve_source_bytes(cache_dir, minecraft)?;
-    let Some(bytes) = source else {
-        return Ok(());
+    prepare_with_embedded(mods_dir, cache_dir, minecraft, EMBEDDED)
+}
+
+fn prepare_with_embedded(
+    mods_dir: &Path,
+    cache_dir: Option<&Path>,
+    minecraft: &str,
+    embedded: &[u8],
+) -> Result<(), String> {
+    let Some(bytes) = resolve_source_bytes_with_embedded(cache_dir, minecraft, embedded)? else {
+        // Starting anyway would open plain Fabric without a word about the missing Maple features.
+        return Err(NOT_BUNDLED_MESSAGE.to_string());
     };
     sync_verified(mods_dir, minecraft, &bytes)?;
     if !has_fabric_api(mods_dir) && !enable_disabled_fabric_api(mods_dir) {
@@ -516,6 +528,23 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(sync(dir.path(), &[]).unwrap(), SyncOutcome::NotBundled);
         assert!(!dir.path().join(CORE_FILE_NAME).exists());
+    }
+
+    #[test]
+    fn a_launcher_without_the_mod_refuses_instead_of_starting_plain_fabric() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = prepare_with_embedded(dir.path(), None, "1.21.11", &[]).unwrap_err();
+        assert!(err.contains("without the Maple mod"), "{err}");
+    }
+
+    #[test]
+    fn a_verified_downloaded_core_is_enough_without_a_bundled_one() {
+        let cache = tempfile::tempdir().unwrap();
+        let mods = tempfile::tempdir().unwrap();
+        fs::write(mods.path().join("fabric-api-0.141.6+1.21.11.jar"), b"x").unwrap();
+        write_manifest(cache.path(), "1.21.11", &fake_core_jar("maple_core", "0.2.0", "~1.21.11"), "0.2.0");
+        prepare_with_embedded(mods.path(), Some(cache.path()), "1.21.11", &[]).unwrap();
+        assert!(mods.path().join(CORE_FILE_NAME).is_file());
     }
 
     #[test]

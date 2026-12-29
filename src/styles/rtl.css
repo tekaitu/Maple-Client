@@ -22,13 +22,8 @@
 [dir="rtl"] .brand-link,
 [dir="rtl"] .nav-item,
 [dir="rtl"] .fr-friend-main,
-[dir="rtl"] .fr-conv-row,
-[dir="rtl"] .hdr-account-text {
+[dir="rtl"] .fr-conv-row {
   text-align: start;
-}
-
-[dir="rtl"] .hdr-account-text {
-  align-items: flex-end;
 }
 
 [dir="rtl"] .collapse-button {
@@ -61,22 +56,6 @@
 }
 
 /* Account drawer slides in from the inline-end (left side in RTL) */
-[dir="rtl"] .acct-drawer {
-  border-left: 0;
-  border-right: 1px solid var(--glass-border);
-  animation-name: drawer-in-rtl;
-}
-
-@keyframes drawer-in-rtl {
-  from {
-    opacity: 0;
-    transform: translateX(-26px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 
 /* Friends & DMs RTL alignment */
 [dir="rtl"] .fr-group-head small,
@@ -233,31 +212,6 @@
   color: var(--muted);
 }
 
-.support-contact-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@media (max-width: 720px) {
-  .support-contact-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.support-identity-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 13px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  font-size: 12.5px;
-}
-
 /* ----------------------------------------------------------------
    Overall Playtime Breakdown
    ---------------------------------------------------------------- */
@@ -286,6 +240,92 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--ink);
+}
+
+.playtime-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.playtime-note {
+  margin: 8px 0 0;
+}
+
+.playtime-heading {
+  margin: 16px 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.playtime-versions,
+.playtime-sessions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.playtime-versions li,
+.playtime-sessions li {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+}
+
+.playtime-versions li {
+  grid-template-columns: 64px 1fr auto;
+}
+
+.playtime-versions i {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.playtime-versions b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.playtime-sessions li {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.playtime-sessions li > .muted {
+  overflow-wrap: anywhere;
+}
+
+.playtime-share {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 16px 0 8px;
+  cursor: pointer;
+}
+
+.playtime-share input {
+  accent-color: var(--accent);
+}
+
+.playtime-share span {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+}
+
+.playtime-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.playtime-confirm p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 /* Language grid & RTL pill in Settings / Setup */

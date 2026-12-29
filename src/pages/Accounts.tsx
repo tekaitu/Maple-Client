@@ -4,7 +4,6 @@ import { PageHeading, StatusPill } from "../components/LauncherDesign";
 import { CharacterPreview } from "../components/CharacterPreview";
 import {
   CheckIcon,
-  ClockIcon,
   PlayArrowIcon,
   PlusIcon,
   RefreshArrowIcon,
@@ -14,6 +13,7 @@ import {
   WarningIcon,
 } from "../components/Icons";
 import { Button } from "../components/Button";
+import { PlaytimeCard } from "../components/PlaytimeCard";
 import { SkinHead } from "../components/SkinHead";
 import { api, errorMessage } from "../api/client";
 import { notify } from "../core/notifications";
@@ -21,7 +21,6 @@ import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
 import { useState, type FormEvent } from "react";
 import { usernameError } from "../core/game";
-import { formatPlaytime, summarizePlaytime } from "../core/instances";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { usePlayAs } from "../hooks/usePlayAs";
 import {
@@ -30,7 +29,7 @@ import {
   isMaplePlusActive,
   normalizeMapleBadges,
 } from "../core/maplePlatform";
-import { formatPlaytimeLocalized, useTranslation } from "../i18n";
+import { useTranslation } from "../i18n";
 
 /**
  * Name, character and identity of one signed-in Minecraft account. The UUID is
@@ -96,6 +95,7 @@ function ProfileCard({
 /** Every account saved on this PC, with a way to switch or forget each one. */
 function SavedAccounts({ data }: { data: AppData }) {
   const account = data.account;
+  const playAs = usePlayAs();
   const [confirm, setConfirm] = useState<string | null>(null);
   if (account.accounts.length === 0) return null;
   return (
@@ -127,7 +127,10 @@ function SavedAccounts({ data }: { data: AppData }) {
                   type="button"
                   className="btn btn-small"
                   aria-label={`Switch to ${entry.name}`}
-                  onClick={() => account.switchAccount(entry.id)}
+                  onClick={() => {
+                    account.switchAccount(entry.id);
+                    playAs.useMicrosoft();
+                  }}
                 >
                   Use
                 </button>
@@ -479,12 +482,10 @@ export function AccountsPage({
   data: AppData;
   onNavigate: (page: PageId, section?: string) => void;
 }) {
-  const { t, lang } = useTranslation();
+  const { t } = useTranslation();
   // Keep a stable reference so TypeScript can narrow the discriminated union.
   const accountState = data.account.state;
   const signedIn = accountState.phase === "signedIn";
-  const instances = data.instances.status === "ready" ? data.instances.data : [];
-  const playtime = summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null);
   const playAs = usePlayAs();
   const [offlineName, setOfflineName] = useState(playAs.name);
   const [offlineError, setOfflineError] = useState<string | null>(null);
@@ -532,44 +533,7 @@ export function AccountsPage({
         </div>
 
         <aside className="accounts-side" aria-label="Account information">
-          <Card title={t("accounts.playtimeCardTitle")} icon={<ClockIcon />} description={t("playtime.totalAcrossGames")}>
-            <div className="playtime-summary-grid">
-              <div className="playtime-stat-box">
-                <small>{t("playtime.totalLabel")}</small>
-                <strong className="mono">{formatPlaytimeLocalized(playtime.totalMs, lang)}</strong>
-              </div>
-              {data.selection.instance && (
-                <div className="playtime-stat-box">
-                  <small>{t("playtime.thisInstanceLabel")} ({data.selection.instance.name})</small>
-                  <strong className="mono">{formatPlaytime(data.selection.instance.playTimeMs ?? 0)}</strong>
-                </div>
-              )}
-              <div className="playtime-stat-box">
-                <small>{t("playtime.sessionsLabel", { count: playtime.totalSessions })}</small>
-                <strong className="mono">{playtime.totalSessions}</strong>
-              </div>
-              <div className="playtime-stat-box">
-                <small>Active instances</small>
-                <strong className="mono">{playtime.activeInstances}</strong>
-              </div>
-            </div>
-            {playtime.archivedMs > 0 && (
-              <p className="muted small" style={{ marginTop: 8 }}>
-                {t("playtime.archivedHint", { duration: formatPlaytime(playtime.archivedMs) })}
-              </p>
-            )}
-            {(data.playtime?.status === "ready" && (data.playtime.data.recoveredCrashMs ?? 0) > 0) && (
-              <p className="muted small" style={{ marginTop: 6 }}>
-                {t("playtime.crashRecoveredNotice")}
-              </p>
-            )}
-            <p className="muted small" style={{ marginTop: 8 }}>
-              {signedIn ? "Synced to your Microsoft account" : "Sign in with Microsoft to link your playtime across sessions."}
-            </p>
-            <p className="muted small" style={{ marginTop: 4 }}>
-              {t("playtime.syncStatusLocal")}
-            </p>
-          </Card>
+          <PlaytimeCard data={data} />
 
           <Card title={t("accounts.supportCardTitle")} icon={<ShieldIcon />} description={t("support.subtitle")}>
             <button type="button" className="btn" onClick={() => onNavigate("settings", "support")}>

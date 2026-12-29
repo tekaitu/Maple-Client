@@ -139,7 +139,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), 
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--raised); color: var(--text-soft); font-size: 0.78rem; font-weight: 600; cursor: default; }
 button.chip { cursor: pointer; }
 button.chip:hover { border-color: var(--border-strong); color: var(--text); }
-.chip-on, .chip-accent { color: var(--text); background: var(--accent-soft); border-color: rgb(var(--accent-rgb) / 0.5); }
+.chip-on { color: var(--text); background: var(--accent-soft); border-color: rgb(var(--accent-rgb) / 0.5); }
 .chip-wide { width: 100%; justify-content: flex-start; border-radius: var(--radius-sm); height: 36px; }
 .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; border: 1px solid var(--glass-border); background: var(--raised); color: var(--text-soft); white-space: nowrap; }
 .badge-good { color: var(--good); border-color: rgb(61 220 151 / 0.35); background: rgb(61 220 151 / 0.12); }
@@ -156,7 +156,6 @@ button.chip:hover { border-color: var(--border-strong); color: var(--text); }
 .maple-badges-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 8px; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-bright); flex: none; }
 .dot-live { background: var(--good); }
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0.45); } 70%, 100% { box-shadow: 0 0 0 7px rgb(61 220 151 / 0); } }
 
 /* ---------------------------------------------------------------- cards and banners */
 .card {
@@ -196,8 +195,6 @@ button.chip:hover { border-color: var(--border-strong); color: var(--text); }
 .modal { width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 24px; overflow: auto; border-radius: var(--radius-lg); border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--shadow-lg), inset 0 1px 0 var(--glass-hi); backdrop-filter: blur(28px) saturate(150%); animation: pop-center 0.26s var(--ease) both; }
 .modal-title { font-size: 1.25rem; font-weight: 750; }
 .popover { position: absolute; z-index: 40; top: 62px; right: 16px; width: min(380px, calc(100% - 28px)); max-height: calc(100% - 80px); overflow: auto; border-radius: var(--radius); border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--shadow-lg); backdrop-filter: blur(28px) saturate(150%); animation: pop 0.2s var(--ease) both; }
-.popover-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
-.popover-close:hover { color: var(--text); background: var(--raised); }
 .popover .card { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
 [data-tip] { position: relative; }
 [data-tip]::after { content: attr(data-tip); position: absolute; z-index: 80; top: calc(100% + 8px); left: 50%; transform: translate(-50%, -3px); padding: 4px 9px; border-radius: 7px; background: var(--tooltip); color: var(--tooltip-text); font-size: 0.72rem; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--fast), transform var(--fast) var(--ease); }

@@ -13,6 +13,7 @@ vi.mock("../src/api/client", () => ({
     listResourcePacks: vi.fn(),
     setResourcePackEnabled: vi.fn(),
     removeResourcePack: vi.fn(),
+    libraryFiles: vi.fn(),
     curseforgeAvailable: vi.fn(),
   },
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
@@ -36,6 +37,7 @@ beforeEach(() => {
   mocked.curseforgeAvailable.mockResolvedValue(true);
   mocked.searchResourcePacks.mockResolvedValue({ hits: [], total: 0 });
   mocked.listResourcePacks.mockResolvedValue([]);
+  mocked.libraryFiles.mockResolvedValue([]);
 });
 
 function inspection(over: Partial<ModInspection> = {}): ModInspection {
@@ -224,7 +226,7 @@ describe("texture pack browsing", () => {
     });
     render(<PackBrowser version="1.21.11" gameInstalled />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Clean/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clean" }));
     expect(await screen.findByText("A calm, clean pack.")).toBeTruthy();
     expect(screen.getByText(/1\.21\.11, 1\.21\.1/)).toBeTruthy();
     expect(screen.getByText(/From Modrinth/)).toBeTruthy();
@@ -238,7 +240,7 @@ describe("texture pack browsing", () => {
     mocked.searchResourcePacks.mockResolvedValue({ hits: [hit()], total: 1 });
     mocked.resourcePackDetails.mockResolvedValue(details({ fileName: null, fileSize: null, versions: [] }));
     render(<PackBrowser version="1.21.11" gameInstalled />);
-    fireEvent.click(await screen.findByRole("button", { name: /Clean/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Clean" }));
     expect(await screen.findByText("No build for Minecraft 1.21.11.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Install pack" }) as HTMLButtonElement).disabled).toBe(true);
   });

@@ -52,7 +52,7 @@ body {
   font-variant-numeric: tabular-nums;
   background: var(--bg);
 }
-h1, h2, h3, h4, .home-title, .page-head h1 {
+h1, h2, h3, h4, .page-head h1 {
   letter-spacing: -0.016em;
   font-weight: 700;
 }
@@ -79,8 +79,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .account-card,
 .install-card,
 .offline-card,
-.home-section,
-.quick-join,
 .welcome-card,
 .create-type,
 .theme-card,
@@ -88,7 +86,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .welcome,
 .create-instance,
 .popover,
-.acct-drawer,
 .side,
 .search-box,
 .mode-switch,
@@ -106,8 +103,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .pill,
 .badge,
 .avatar,
-.bell-dot,
-#root .hdr-subscribe {
+.bell-dot {
   border-radius: 999px;
   corner-shape: round;
 }
@@ -162,7 +158,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root #root .btn:focus-visible,
 :root #root .btn-pill:focus-visible,
 :root #root .icon-btn:focus-visible,
-:root #root .side-item:focus-visible,
 :root #root .seg > button:focus-visible {
   outline: 2px solid var(--depth-edge-accent);
   outline-offset: 2px;
@@ -276,7 +271,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 
 /* the nav's own height override: 36px / 12px corners */
-:root #root .side-item { border-radius: 12px; }
 
 /* ---------------------------------------------------------------- fields */
 :root :where(
@@ -438,8 +432,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
-:root #root .chip-on,
-:root #root .chip-accent {
+:root #root .chip-on {
   border-color: rgb(var(--accent-rgb) / 0.45);
   color: var(--accent-bright);
   background: rgb(var(--accent-rgb) / 0.14);
@@ -485,28 +478,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   color: var(--accent-bright);
   corner-shape: round;
 }
-.home-section,
-.quick-join {
-  padding: 20px;
-  border: 1px solid var(--depth-edge);
-  border-radius: var(--radius-card);
-  background: rgba(255, 255, 255, 0.03);
-  box-shadow: none;
-  backdrop-filter: blur(18px) saturate(1.05);
-}
-:root[data-theme="colorful"] .home-section,
-:root[data-theme="colorful"] .quick-join {
-  border-color: rgb(255 238 228 / 0.18);
-}
-.quick-recent {
-  border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: none;
-  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
-}
-.quick-recent:hover { border-color: transparent; background: rgba(255, 255, 255, 0.09); }
-.quick-recent.is-on { border-color: transparent; background: rgb(var(--accent-rgb) / 0.14); }
 .ic {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
@@ -582,8 +553,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 .account-list li:hover { background: rgba(255, 255, 255, 0.07); }
 .account-list li.on { background: rgb(var(--accent-rgb) / 0.14); }
-.cape-card { border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: none; }
-.cape-card.is-equipped { background: rgb(var(--accent-rgb) / 0.12); }
 .cape-option {
   border: 0;
   border-radius: 12px;
@@ -652,16 +621,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   box-shadow: var(--shadow-lg);
 }
 .popover .card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.acct-drawer {
-  border: 0;
-  border-left: 1px solid var(--depth-edge-strong);
-  border-radius: var(--radius-window) 0 0 var(--radius-window);
-  background: var(--glass-strong);
-  box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(30px) saturate(1.1);
-  -webkit-backdrop-filter: blur(30px) saturate(1.1);
-}
-.acct-body .card { background: rgba(255, 255, 255, 0.035); }
 .welcome-card {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card-sm);
@@ -697,42 +656,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   animation: ember-drop 600ms var(--ease) both;
 }
 :root[data-theme="light"] .side { background: linear-gradient(180deg, rgba(255, 252, 249, 0.94), rgba(249, 242, 236, 0.96)); }
-.side-brand { gap: 7px; padding: 6px 4px 12px; border-radius: 14px; }
-.side-brand:hover { background: rgba(255, 255, 255, 0.05); }
-.side-brand .logo-mark { width: 30px; height: 30px; object-fit: contain; }
-.side-brand-name {
-  font-size: 0.6rem;
-  letter-spacing: 0.26em;
-  text-indent: 0.26em;
-  color: var(--text-soft);
-  font-weight: 700;
-}
-.side-nav ul, .side-foot { gap: 4px; }
-.side-foot { border-top-color: var(--depth-edge); }
-.side-item {
-  padding: 10px 4px;
-  border-radius: 12px;
-  color: var(--muted);
-  transition: color 200ms var(--ease), background-color 200ms var(--ease);
-}
-.side-item:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
-.side-item.active { color: var(--text); background: rgb(var(--accent-rgb) / 0.1); }
-.side-item.active .side-icon { color: var(--accent-2); }
-.side-item .side-marker {
-  left: 3px;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--accent-2), var(--accent));
-}
-.side-item.active .side-marker { height: 24px; }
-.side-label { font-size: 0.66rem; font-weight: 550; letter-spacing: 0.01em; color: inherit; }
-.side-icon svg { width: 19px; height: 19px; }
-
-.hdr-lite {
-  height: 62px;
-  padding: 0 clamp(16px, 2vw, 28px);
-  background: linear-gradient(180deg, rgba(11, 9, 8, 0.46), rgba(11, 9, 8, 0));
-}
 .hdr-account {
   height: 40px;
   padding: 0 13px 0 6px;
@@ -747,21 +670,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   background: rgba(255, 255, 255, 0.09);
   border-color: var(--depth-edge-hover);
 }
-.hdr-account-text small { color: var(--faint); font-size: 0.64rem; letter-spacing: 0.08em; }
-.hdr-account-text strong { font-size: 0.85rem; font-weight: 600; }
 .hdr-win button { border-radius: 10px; }
-.hdr-tool {
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: none;
-}
-.hdr-tool:hover:not(:disabled),
-.hdr-tool.active {
-  background: rgba(255, 255, 255, 0.08);
-  border: 0;
-  box-shadow: none;
-}
 
 /* The play-mode switch reads as one small segmented control. */
 .mode-switch {
@@ -812,64 +721,8 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 
 /* ---------------------------------------------------------------- home hero */
 .home { gap: 18px; }
-.home .home-hero { padding: 14px 16px 18px; }
-.home .home-hero::before {
-  background:
-    radial-gradient(50% 52% at 50% 46%, rgba(255, 122, 69, 0.12) 0%, rgba(12, 9, 7, 0.5) 46%, transparent 78%);
-}
-.home-lockup { gap: 11px; }
-.home-lockup .logo-mark { width: 44px; height: 44px; object-fit: contain; filter: none; }
-.home-lockup-name { font-size: 0.8rem; letter-spacing: 0.32em; text-indent: 0.32em; }
-.home .home-title {
-  margin: 10px 0 0;
-  font-size: clamp(2.2rem, 4vw, 3.35rem);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
-  background-image: linear-gradient(180deg, #ffffff 6%, #ffd2bd 58%, #ffb547 108%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  text-shadow: none;
-  filter: drop-shadow(0 16px 40px rgba(255, 122, 69, 0.18));
-}
-.home-version { font-size: clamp(1.2rem, 2vw, 1.55rem); font-weight: 600; letter-spacing: -0.025em; }
-.home-version-name {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text-soft);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-}
-.home-sub { font-size: 0.84rem; color: var(--text-soft); }
-.home .home-identity { border-color: transparent; background: rgba(255, 255, 255, 0.05); border-radius: 999px; }
-.home .home-identity:hover { border-color: transparent; background: rgba(255, 255, 255, 0.08); }
-:root #root .home-id-actions .ui-btn {
-  height: 30px;
-  min-width: 0;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 12.5px;
-}
-.home-hero-links .link-inline { color: var(--muted); }
-.home-hero-links .link-inline:hover { color: var(--text); }
-.home-hero-play .play-panel.lp-quick .hero-note { color: var(--muted); }
 
 /* the one loud control on the page */
-:root #root .home-hero-play .ui-btn.lp-go {
-  height: 56px;
-  min-width: min(340px, 100%);
-  padding: 0 34px;
-  gap: 10px;
-  border-radius: var(--radius-control-lg);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-:root #root .home-hero-play .ui-btn.lp-go .ui-btn-icon-slot,
-:root #root .home-hero-play .ui-btn.lp-go .ui-btn-icon-slot svg { width: 18px; height: 18px; }
 
 /* ---------------------------------------------------------------- ambient light behind the window
    The picture carries the light on its own: the grain sits on top of it, but the
@@ -883,50 +736,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   opacity: 0.05;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-.app-bg-ember {
-  position: absolute;
-  inset: -20%;
-  z-index: 1;
-  pointer-events: none;
-  overflow: hidden;
-  mix-blend-mode: screen;
-  opacity: 0.85;
-}
-.app-bg-ember i {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  filter: blur(90px);
-  will-change: transform;
-}
-.app-bg-ember i:nth-child(1) {
-  width: 52%;
-  height: 54%;
-  left: 6%;
-  top: 4%;
-  background: radial-gradient(circle, var(--ember-a), transparent 68%);
-  animation: ember-drift-a 18s ease-in-out infinite alternate;
-}
-.app-bg-ember i:nth-child(2) {
-  width: 44%;
-  height: 46%;
-  right: 8%;
-  top: 18%;
-  background: radial-gradient(circle, var(--ember-b), transparent 68%);
-  animation: ember-drift-b 22s ease-in-out infinite alternate;
-}
-.app-bg-ember i:nth-child(3) {
-  width: 48%;
-  height: 44%;
-  left: 28%;
-  bottom: 2%;
-  background: radial-gradient(circle, var(--ember-c), transparent 70%);
-  animation: ember-drift-c 26s ease-in-out infinite alternate;
-}
-:root[data-bg-ember="off"] .app-bg-ember { display: none; }
-@media (max-width: 880px) {
-  .app-bg-ember { opacity: 0.6; }
 }
 
 /* ---------------------------------------------------------------- motion */
@@ -942,27 +751,16 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   from { opacity: 0; transform: translateY(12px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
-@keyframes ember-drift-a {
-  0% { transform: translate3d(-4%, -2%, 0) scale(1); }
-  100% { transform: translate3d(5%, 3%, 0) scale(1.12); }
-}
-@keyframes ember-drift-b {
-  0% { transform: translate3d(3%, 2%, 0) scale(1.05); }
-  100% { transform: translate3d(-5%, 5%, 0) scale(0.96); }
-}
-@keyframes ember-drift-c {
-  0% { transform: translate3d(0, 4%, 0) scale(0.98); }
-  100% { transform: translate3d(3%, -5%, 0) scale(1.1); }
-}
 
-.page-enter { animation: ember-rise 620ms var(--ease) both; }
+/* backwards, not both: a kept end state would hold every fixed dialog inside the page. */
+.page-enter { animation: ember-rise 620ms var(--ease) backwards; }
 .page-enter .page > *,
 .page-enter .home > *,
 .page-enter .home .home-top > *,
 .page-enter .sv-section,
 .page-enter .instance-grid > li,
 .page-enter .mods-layout > * {
-  animation: ember-rise 700ms var(--ease) both;
+  animation: ember-rise 700ms var(--ease) backwards;
 }
 .page-enter .page > *:nth-child(2),
 .page-enter .home > *:nth-child(2),
@@ -981,16 +779,8 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 .page-enter .home > *:nth-child(6) { animation-delay: 400ms; }
 
 /* the hero enters in order: mark, headline, version, paragraph, action, note */
-.enter-sequence { animation: ember-rise 700ms var(--ease) both; }
-.page-enter .home .home-lockup { animation-delay: 0ms; }
-.page-enter .home .home-title { animation-delay: 100ms; }
-.page-enter .home .home-version { animation-delay: 200ms; }
-.page-enter .home .home-sub { animation-delay: 280ms; }
-.page-enter .home .home-hero-play { animation-delay: 360ms; }
-.page-enter .home .home-hero-links { animation-delay: 460ms; }
-.page-enter .home .home-identity { animation-delay: 520ms; }
 
-.modal, .welcome, .create-instance, .acct-drawer { animation: ember-panel 350ms var(--ease) both; }
+.modal, .welcome, .create-instance { animation: ember-panel 350ms var(--ease) both; }
 .toast, .popover { animation: ember-panel 300ms var(--ease) both; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1059,19 +849,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] #root .seg { background: rgba(74, 40, 22, 0.04); }
 :root[data-theme="light"] #root .seg > button.seg-on { background: #fffaf6; color: #1d1410; }
 :root[data-theme="light"] .app-bg::after { opacity: 0.03; mix-blend-mode: multiply; }
-:root[data-theme="light"] .app-bg-ember { mix-blend-mode: multiply; opacity: 0.5; }
 :root[data-theme="light"] .side { animation: none; }
-:root[data-theme="light"] .home .home-title {
-  background-image: linear-gradient(180deg, #1d1410 6%, #7a4327 58%, #c25a1e 108%);
-  filter: none;
-}
-:root[data-theme="light"] .hdr-lite { background: linear-gradient(180deg, rgba(244, 237, 231, 0.75), rgba(244, 237, 231, 0)); }
-:root[data-theme="light"] .hdr .hdr-tool,
-:root[data-theme="light"] .hdr .hdr-win button,
-:root[data-theme="light"] .hdr .hdr-account {
-  color: var(--text);
-}
-:root[data-theme="light"] .hdr .hdr-win button:hover { background: rgba(74, 40, 22, 0.08); color: var(--text); }
 :root[data-theme="light"] .hdr-account {
   background: rgba(255, 255, 255, 0.72);
   border-color: var(--depth-edge);
@@ -1082,7 +860,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   background: rgba(255, 255, 255, 0.92);
   border-color: var(--depth-edge-hover);
 }
-:root[data-theme="light"] .hdr-account-mark,
 :root[data-theme="light"] .hdr-account > svg { color: var(--text-soft); }
 :root[data-theme="light"] .mode-switch {
   background: rgba(255, 255, 255, 0.72);
@@ -1094,11 +871,8 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(244, 237, 231, 0.72), rgba(244, 237, 231, 0)); }
 :root[data-theme="light"] #root .footbar .pill { color: var(--text-soft); }
 :root[data-theme="light"] #root .chip { background: rgba(74, 40, 22, 0.05); }
-:root[data-theme="light"] #root .chip-on,
-:root[data-theme="light"] #root .chip-accent { background: rgb(var(--accent-rgb) / 0.12); }
+:root[data-theme="light"] #root .chip-on { background: rgb(var(--accent-rgb) / 0.12); }
 :root[data-theme="light"] .card,
-:root[data-theme="light"] .home-section,
-:root[data-theme="light"] .quick-join,
 :root[data-theme="light"] .sv-card,
 :root[data-theme="light"] .account-card,
 :root[data-theme="light"] .offline-card,
@@ -1120,11 +894,7 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 :root[data-theme="light"] .discord-status,
 :root[data-theme="light"] .settings-account-row,
 :root[data-theme="light"] .account-list li,
-:root[data-theme="light"] .account-profile-avatar,
-:root[data-theme="light"] .account-profile-details > div,
-:root[data-theme="light"] .cape-card,
 :root[data-theme="light"] .cape-option,
-:root[data-theme="light"] .quick-recent,
 :root[data-theme="light"] .character-loading,
 :root[data-theme="light"] .character-empty {
   background: rgba(74, 40, 22, 0.045);
@@ -1137,30 +907,24 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
    clean border—never an extra inset shadow on top of a border. The bell stays
    clean and layer-free without an enclosing box. */
 :root #root .footbar .pill.pill-button,
-:root #root .create-image,
-:root #root .home .home-identity {
+:root #root .create-image {
   border: 1px solid var(--depth-edge);
   box-shadow: none;
 }
 
-:root #root .footbar .pill.pill-button:hover,
-:root #root .home .home-identity:hover {
+:root #root .footbar .pill.pill-button:hover {
   border-color: var(--depth-edge-hover);
   box-shadow: none;
 }
 
 :root #root .footbar .pill.pill-button:focus-visible,
-:root #root .sv-address:focus-visible,
-:root #root .home .home-identity:focus-visible {
+:root #root .sv-address:focus-visible {
   outline: 2px solid var(--depth-edge-accent);
   outline-offset: 2px;
   box-shadow: none;
 }
 
 :root #root .footbar .pill.pill-button { border-color: var(--depth-edge-strong); }
-:root[data-theme="light"] #root .hdr .hdr-tool { background: transparent; border: 0; }
-:root[data-theme="light"] #root .hdr .hdr-tool:hover:not(:disabled),
-:root[data-theme="light"] #root .hdr .hdr-tool.active { background: rgba(74, 40, 22, 0.08); }
 
 /* ---------------------------------------------------------------- widget fit
    The Versions rail is exactly as tall as its content, so on a short window its
@@ -1176,13 +940,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 }
 
 /* Recently played's empty state sits inside .home-section cleanly without a second border. */
-:root #root .recent-empty {
-  border: 0;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: none;
-}
-:root[data-theme="light"] #root .recent-empty { background: rgba(74, 40, 22, 0.045); }
 
 /* ---------------------------------------------------------------- first run
    The first-launch question is a window, not a page: two ways to play, one
@@ -1410,7 +1167,6 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
 
 /* ---------------------------------------------------------------- account widgets
    The account panel and the Accounts page are widgets, not Settings pages. */
-.acct-body .card,
 .accounts-main .account-card,
 .accounts-side .card {
   gap: 12px;
@@ -1420,50 +1176,36 @@ h1, h2, h3, h4, .home-title, .page-head h1 {
   background: rgba(255, 255, 255, 0.035);
   box-shadow: none;
 }
-html[data-theme="light"] .acct-body .card,
 :root[data-theme="light"] .accounts-main .account-card,
 :root[data-theme="light"] .accounts-side .card { background: rgba(74, 40, 22, 0.04); }
 
 /* One header per widget: icon, title and badge on the title line, and a
    description that wraps inside its own column instead of moving the badge. */
-.acct-body .card-head,
 .accounts-main .account-card .card-head {
   flex-wrap: nowrap;
   align-items: center;
   gap: 12px;
   margin-bottom: 0;
 }
-.acct-body .card-title,
 .accounts-main .account-card .card-title { flex: 1 1 auto; gap: 10px; min-width: 0; }
-.acct-body .card-title > div,
 .accounts-main .account-card .card-title > div { min-width: 0; }
-.acct-body .card-head h2,
 .accounts-main .account-card .card-head h2,
 .accounts-side .card-head h2 { font-size: 1rem; line-height: 1.3; }
-.acct-body .card-desc,
 .accounts-main .account-card .card-desc {
   margin: 2px 0 0;
   font-size: 0.78rem;
   line-height: 1.45;
 }
-.acct-body .card-icon,
 .accounts-main .account-card .card-icon {
   display: inline-flex;
   width: 20px;
   height: 20px;
 }
-.acct-body .card-icon svg,
-.acct-body .card-icon img,
 .accounts-main .account-card .card-icon svg,
 .accounts-main .account-card .card-icon img { width: 18px; height: 18px; }
 
 /* The same control rhythm in both widgets: a 38px field and actions that wrap
    instead of running past the frame. */
-.acct-body .offline-form { gap: 9px; }
-.acct-body .offline-form input { height: 38px; }
-.acct-body .card .row { flex-wrap: wrap; gap: 8px; }
-.acct-body .account-row { margin-bottom: 0; }
-.acct-body .banner { padding: 11px 12px; }
 .acct-head h2 { font-size: 1.15rem; }
 
 /* ---------------------------------------------------------------- profile head

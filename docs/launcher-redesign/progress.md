@@ -128,3 +128,34 @@ This work is isolated on `codex/maple-launcher-redesign`, based on `37b39dd`. Th
 
 - Current branch: `codex/maple-launcher-redesign`.
 - Existing changes in this isolated worktree and the separate parent/other repositories are preserved. No commit or push was made.
+
+## Mod library (2026-12-29)
+
+- Engine: `src-tauri/src/mod_library.rs`. Installed files are recognised by checksum, not by name. An install is planned first,
+  downloaded into a folder beside `mods`, checked against what the jars say about themselves, and then moved in as a whole. If a step
+  fails, everything is put back.
+- Screens: `src/components/library/`, `src/hooks/useModLibrary.ts`, `src/hooks/useModJobs.ts`, `src/core/library.ts`.
+  Picture addresses all go through `libraryPicture`, so a picture cache can take over in one place.
+- When a mod's newest version is a test version, its newest release is looked up once per test version and kept.
+- "Install what it needs" installs or switches on missing requirements. The mod itself is not downloaded again.
+
+### Measured in the real desktop window (Linux, stand-in site on the same machine, 4,800 mods, 40 installed)
+
+Two runs each, against `origin/main` (00bfa18).
+
+| | Before | Now |
+|---|---|---|
+| Update check, requests | 40, one after another | 10 the first time (8 mods had a newer test version), then 1 |
+| Update check, time | 2.0 to 2.1 s | about 0.01 s when repeated |
+| Result after the last typed letter | 238 to 246 ms | 153 to 154 ms |
+| Next page | 105 to 130 ms | 78 to 91 ms |
+| Mods per page | 20 | 24 |
+| Memory after 30 pages | 331 to 337 MB | 349 to 354 MB |
+| Memory after leaving the page | 306 to 327 MB | 345 to 357 MB |
+
+The site answers without network delay here, so real times are longer on both sides. Memory went up.
+
+### Not tested
+
+- The real Modrinth: it is blocked in the build environment.
+- The library on Windows.

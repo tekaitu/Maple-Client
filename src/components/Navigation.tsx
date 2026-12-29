@@ -1,9 +1,11 @@
-import type { RefObject } from "react";
+import { Fragment, type RefObject } from "react";
 import { api, errorMessage } from "../api/client";
 import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
+import { BrandIcon } from "./BrandIcon";
 import { SkinHead } from "./SkinHead";
+import { useMapleDashboard } from "../hooks/useMapleDashboard";
 import { setTheme } from "../core/theme";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { notify, type NotificationTarget } from "../core/notifications";
@@ -39,8 +41,8 @@ export const PAGE_TITLES: Record<PageId, string> = {
   modpacks: "Modpacks",
   skins: "Skins",
   servers: "Servers",
-  friends: "Friends",
-  news: "Changelog / News",
+  friends: "Chat",
+  news: "News",
   accounts: "Accounts",
   settings: "Settings",
   about: "About",
@@ -69,9 +71,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "versions", labelKey: "nav.versions", icon: "cube" },
   { id: "mods", labelKey: "nav.mods", icon: "mods" },
   { id: "servers", labelKey: "nav.servers", icon: "server" },
-  { id: "friends", labelKey: "nav.friends", icon: "users" },
-  { id: "news", labelKey: "nav.news", icon: "news" },
+  { id: "friends", labelKey: "nav.friends", icon: "chat" },
   { id: "skins", labelKey: "nav.skins", icon: "shirt" },
+  { id: "news", labelKey: "nav.news", icon: "news" },
 ];
 
 interface SidebarProps {
@@ -85,6 +87,12 @@ interface SidebarProps {
   maple?: MapleAccount;
   socialBadgeCount?: number;
   newsUnread?: boolean;
+  /** Null until the update check has answered, or when it is switched off. */
+  updateAvailable?: boolean | null;
+}
+
+function report(title: string) {
+  return (error: unknown) => notify({ title, body: errorMessage(error), tone: "bad", category: "system" });
 }
 
 /**
@@ -97,11 +105,14 @@ export function Sidebar({
   collapsed,
   onToggleCollapse,
   onNavigate,
+  appVersion,
+  updateAvailable = null,
   maple,
   socialBadgeCount = 0,
   newsUnread = false,
 }: SidebarProps) {
   const { t } = useTranslation();
+  const { storeUrl } = useMapleDashboard();
   const subscribed = useSubscribed();
   const snap = maple?.snapshot;
   const maplePlus =
@@ -127,10 +138,19 @@ export function Sidebar({
           aria-label={t("nav.homeBrandAria")}
         >
           <LogoBox />
-          <div className="brand-copy">
-            <strong>MAPLE</strong>
-            <span>CLIENT</span>
-          </div>
+          <span className="brand-copy">
+            <strong>MAPLE CLIENT</strong>
+            {appVersion && (
+              <small>
+                v{appVersion}
+                {updateAvailable !== null && (
+                  <em className={updateAvailable ? "is-update" : ""}>
+                    {t(updateAvailable ? "launcher.updateAvailable" : "launcher.upToDate")}
+                  </em>
+                )}
+              </small>
+            )}
+          </span>
         </button>
         <button
           type="button"
@@ -149,8 +169,8 @@ export function Sidebar({
           const active = isCurrent(item);
           const label = t(item.labelKey);
           return (
+            <Fragment key={item.id}>
             <button
-              key={item.id}
               type="button"
               className={`nav-item ${active ? "is-active" : ""}`}
               aria-label={label}
@@ -169,6 +189,20 @@ export function Sidebar({
                 <span className="nav-item-unread-pip" aria-label={t("nav.unreadNews")} title={t("nav.unreadNews")} />
               )}
             </button>
+            {item.id === "skins" && storeUrl && (
+              <button
+                type="button"
+                className="nav-item"
+                aria-label={t("launcher.shop")}
+                title={t("launcher.shopTitle")}
+                onClick={() => void api.openMaplePage(storeUrl).catch(report("Could not open the Maple store"))}
+              >
+                <FrontIcon name="bag" size={19} />
+                <span>{t("launcher.shop")}</span>
+                <FrontIcon name="external" size={13} />
+              </button>
+            )}
+            </Fragment>
           );
         })}
 
@@ -188,41 +222,32 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-bottom">
-        <div className="sidebar-ecosystem">
-          <button
-            type="button"
-            className={`sidebar-maple-btn ${maplePlus ? "is-plus" : ""}`.trim()}
-            aria-label="Maple+"
-            title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
-            onClick={() =>
-              void api.openWebsite().catch((error: unknown) =>
-                notify({ title: "Could not open the Maple website", body: errorMessage(error), tone: "bad", category: "system" }),
-              )
-            }
-          >
-            <img
-              src="/assets/ranks/maple_plus.png"
-              alt=""
-              className="maple-plus-leaf"
-              aria-hidden="true"
-              draggable={false}
-            />
-            <span>Maple+</span>
-          </button>
+        <button
+          type="button"
+          className={`sidebar-maple-btn ${maplePlus ? "is-plus" : ""}`.trim()}
+          aria-label="Maple+"
+          title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
+          onClick={() => void api.openWebsite().catch(report("Could not open the Maple website"))}
+        >
+          <img src="/assets/ranks/maple_plus.png" alt="" className="maple-plus-leaf" aria-hidden="true" draggable={false} />
+          <span>Maple+</span>
+        </button>
+        <div className="sidebar-links">
           {shards !== null && (
             <span className="sidebar-shards" title={t("nav.shardsTitle", { count: shards })}>
               <LeafIcon />
               <span className="mono">{shards}</span>
             </span>
           )}
-        </div>
-
-        <div className="client-version">
-          <span className="status-dot" aria-hidden="true" />
-          <div>
-            <strong>Maple Client</strong>
-            <small>{t("nav.readyStatus")}</small>
-          </div>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("launcher.discord")}
+            title={t("launcher.discord")}
+            onClick={() => void api.openCommunity().catch(report("Could not open Discord"))}
+          >
+            <BrandIcon name="discord" size={18} />
+          </button>
         </div>
       </div>
     </aside>
@@ -231,6 +256,11 @@ export function Sidebar({
 
 interface HeaderProps {
   page: PageId;
+  onOpenSearch: () => void;
+  onOpenDownloads: () => void;
+  onCustomize: () => void;
+  /** Downloads that are running right now. */
+  activeDownloads: number;
   onOpenAccount: () => void;
   onAccountToggle: () => void;
   onNotificationTarget?: (target: NotificationTarget) => void;
@@ -241,6 +271,10 @@ interface HeaderProps {
 
 export function Header({
   page,
+  onOpenSearch,
+  onOpenDownloads,
+  onCustomize,
+  activeDownloads,
   onOpenAccount,
   onAccountToggle,
   onNotificationTarget,
@@ -261,14 +295,22 @@ export function Header({
 
   return (
     <header className="topbar" data-tauri-drag-region>
-      <div className="mobile-brand" data-tauri-drag-region>
-        <LogoBox compact />
-        <strong>MAPLE</strong>
-      </div>
-      <div className="page-title" data-tauri-drag-region>
-        <span>MAPLE CLIENT</span>
-        <strong>{t(`nav.${page}` as const)}</strong>
-      </div>
+      {page === "home" && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("launcher.customize")}
+          title={t("launcher.customize")}
+          onClick={onCustomize}
+        >
+          <FrontIcon name="pencil" size={18} />
+        </button>
+      )}
+      <button type="button" className="ms-search" aria-label={t("launcher.searchAria")} aria-keyshortcuts="Control+K" onClick={onOpenSearch}>
+        <FrontIcon name="search" size={16} />
+        <span>{t("launcher.search")}</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
       <div className="top-actions">
         <div className="mode-switch mode-switch-compact" role="radiogroup" aria-label={t("header.playModeAria")}>
@@ -297,6 +339,8 @@ export function Header({
           </button>
         </div>
 
+        <NotificationBell onSelectTarget={onNotificationTarget} />
+
         <button
           type="button"
           className="icon-button"
@@ -307,7 +351,16 @@ export function Header({
           <FrontIcon name={dark ? "sun" : "moon"} size={18} />
         </button>
 
-        <NotificationBell onSelectTarget={onNotificationTarget} />
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={activeDownloads > 0 ? t("launcher.downloadsActive", { count: activeDownloads }) : t("launcher.downloads")}
+          title={t("launcher.downloads")}
+          onClick={onOpenDownloads}
+        >
+          <FrontIcon name="download" size={18} />
+          {activeDownloads > 0 && <span className="bell-dot" aria-hidden="true" />}
+        </button>
 
         <button
           ref={accountButtonRef}
@@ -321,7 +374,7 @@ export function Header({
           <SkinHead
             uuid={player?.id ?? null}
             name={player?.name ?? null}
-            size={37}
+            size={28}
             skinUrl={player?.offline ? getOrAssignOfflineSkin(player.name).texture : undefined}
             model={
               player?.offline

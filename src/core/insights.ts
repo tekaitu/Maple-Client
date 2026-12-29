@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { InstanceView } from "../api/types";
+import type { InstanceView, LocalPlaySession } from "../api/types";
 
 export interface GamingSessionRecord {
   id: string;
@@ -87,27 +87,26 @@ function emit(): void {
   listeners.forEach((l) => l());
 }
 
-export function recordGamingSession(input: {
-  instanceId: string | null;
-  instanceName: string;
-  minecraft: string;
-  loader: string;
-  startedAt: number;
-  endedAt: number;
-}): GamingSessionRecord | null {
-  const durationMs = Math.max(0, input.endedAt - input.startedAt);
-  if (durationMs < 5_000) return null; // ignore accidental immediate exits under 5s
-  const record: GamingSessionRecord = {
-    id: `sess-${input.startedAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    instanceId: input.instanceId,
-    instanceName: input.instanceName || input.minecraft,
-    minecraft: input.minecraft,
-    loader: input.loader || "vanilla",
-    startedAt: input.startedAt,
-    endedAt: input.endedAt,
-    durationMs,
-  };
-  sessions = [record, ...sessions].slice(0, MAX_SESSIONS);
+/**
+ * Takes over finished sessions from the launcher's own record (`play_activity`), the only place
+ * that measures time. Sessions already known are left alone, so this can run as often as needed.
+ */
+export function adoptPlaySessions(played: LocalPlaySession[]): void {
+  const known = new Set(sessions.map((s) => s.id));
+  const fresh = played
+    .filter((s) => s.ended && !known.has(s.sessionId))
+    .map((s) => ({
+      id: s.sessionId,
+      instanceId: null,
+      instanceName: s.minecraftVersion,
+      minecraft: s.minecraftVersion,
+      loader: s.loader || "vanilla",
+      startedAt: s.startedAtMs,
+      endedAt: s.startedAtMs + s.playedMs,
+      durationMs: s.playedMs,
+    }));
+  if (fresh.length === 0) return;
+  sessions = [...fresh, ...sessions].sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_SESSIONS);
   flags = { ...flags, firstLaunch: true };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
@@ -116,7 +115,6 @@ export function recordGamingSession(input: {
     /* ignore storage failures */
   }
   emit();
-  return record;
 }
 
 export function markMilestoneFlag(key: keyof MilestoneFlags): void {
@@ -187,6 +185,32 @@ export function buildGamingInsights(
     loaderBreakdown,
     recentSessions: recordedSessions.slice(0, 10),
   };
+}
+
+/** Days in a row with a recorded session, and which of the last seven days (oldest first) had one. */
+export function playStreak(
+  recordedSessions: GamingSessionRecord[],
+  now: number = Date.now(),
+): { days: number; week: boolean[] } {
+  const dayOf = (at: number) => new Date(at).toDateString();
+  const played = new Set<string>();
+  for (const s of recordedSessions) {
+    played.add(dayOf(s.startedAt));
+    played.add(dayOf(s.endedAt));
+  }
+  const back = (days: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    return d.toDateString();
+  };
+  // A streak is still alive until the end of the day after the last session.
+  let offset = played.has(back(0)) ? 0 : 1;
+  let days = 0;
+  while (played.has(back(offset))) {
+    days += 1;
+    offset += 1;
+  }
+  return { days, week: [6, 5, 4, 3, 2, 1, 0].map((n) => played.has(back(n))) };
 }
 
 export function evaluateMilestones(input: {

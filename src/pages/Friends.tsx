@@ -32,6 +32,7 @@ import type { PageId } from "../components/Navigation";
 import { SkinHead } from "../components/SkinHead";
 import { FriendsEcosystemPanel } from "../components/FriendsEcosystemPanel";
 import { Banner } from "../components/ui";
+import { WebPicture } from "../components/WebPicture";
 import { resolveMapleIdentityPresentation } from "../core/mapleIdentity";
 import {
   MAX_DM_BODY_CHARS,
@@ -84,18 +85,12 @@ function MaplePlayerName({
   return (
     <span className="fr-player-name">
       <span className="fr-maple-icon" title={pres.iconTitle} style={{ color: pres.iconColorHex }}>
-        {pres.iconAssetUrl ? (
-          <img src={pres.iconAssetUrl} alt="" width={18} height={18} />
-        ) : (
-          <LeafIcon />
-        )}
+        <WebPicture src={pres.iconAssetUrl} size={48} width={18} height={18} fallback={<LeafIcon />} />
       </span>
       {nameEl}
       {pres.equippedBadge && (
         <span className="fr-equipped-badge" style={{ color: pres.equippedBadge.colorHex }}>
-          {pres.equippedBadge.iconAssetUrl && (
-            <img src={pres.equippedBadge.iconAssetUrl} alt="" width={13} height={13} />
-          )}
+          <WebPicture src={pres.equippedBadge.iconAssetUrl} size={48} width={13} height={13} />
           <span>{pres.equippedBadge.label}</span>
         </span>
       )}

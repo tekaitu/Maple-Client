@@ -23,6 +23,8 @@ export interface Game {
   run: RunState;
   /** Metadata captured when the currently running instance started. */
   launched: LaunchedInstance | null;
+  /** The same metadata, kept after the game ended so a crash is matched to what really ran. */
+  lastLaunched: LaunchedInstance | null;
   /** Local monotonic display origin for the active session timer. */
   startedAt: number | null;
   /** Downloads this version. `loaderVersion` pins a Fabric loader. */
@@ -64,6 +66,10 @@ export function useGame(
   const launchedRef = useRef<LaunchedInstance | null>(null);
   const sessionServerRef = useRef<string | null>(null);
   launchedRef.current = launched;
+  const [lastLaunched, setLastLaunched] = useState<LaunchedInstance | null>(null);
+  useEffect(() => {
+    if (launched) setLastLaunched(launched);
+  }, [launched]);
 
   useEffect(() => {
     mounted.current = true;
@@ -120,9 +126,11 @@ export function useGame(
   useEffect(() => {
     if (!polling) return;
     void readLog();
-    const id = window.setInterval(() => void readLog(), 700);
+    // Close to live while the log is open or the game is starting; otherwise only often enough to stay current.
+    const watching = panel === "log" || run.phase === "starting";
+    const id = window.setInterval(() => void readLog(), watching ? 700 : 5000);
     return () => window.clearInterval(id);
-  }, [polling, readLog]);
+  }, [polling, readLog, panel, run.phase]);
 
   useEffect(() => {
     refresh();
@@ -333,5 +341,5 @@ export function useGame(
   const openCrash = useCallback(() => setPanel("crash"), []);
   const closePanel = useCallback(() => setPanel("none"), []);
 
-  return { status, installer, run, launched, startedAt, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
+  return { status, installer, run, launched, lastLaunched, startedAt, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
 }

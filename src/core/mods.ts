@@ -18,17 +18,20 @@ export function hitKeys(hit: Pick<ModHit, "title" | "pageUrl" | "id">): string[]
 }
 
 /**
- * The installed jar that is this search result, if any. A jar is recognised by
- * what it says about itself and by its file name, because the launcher does not
- * keep a list of which project each file came from.
+ * The installed jar that is this search result, judged by names alone. Only used for files the
+ * mod site does not know (see `core/library.ts`). A jar that names itself has to have exactly
+ * that name, so "Sodium Extra" is never taken for "Sodium".
  */
 export function installedFor(hit: Pick<ModHit, "title" | "pageUrl" | "id">, installed: InstalledMod[]): InstalledMod | null {
   const keys = hitKeys(hit);
   for (const mod of installed) {
-    const own = [mod.name, mod.id, mod.fileName.replace(/\.jar(\.disabled)?$/i, "")]
-      .filter((value): value is string => Boolean(value))
-      .map((value) => modKey(value));
-    if (keys.some((key) => own.some((name) => name === key || name.startsWith(key)))) return mod;
+    const own = [mod.name, mod.id].filter((value): value is string => Boolean(value)).map(modKey);
+    if (own.length > 0) {
+      if (keys.some((key) => own.includes(key))) return mod;
+      continue;
+    }
+    const file = modKey(mod.fileName.replace(/\.jar(\.disabled)?$/i, "").replace(/[-_+ ]v?\d.*$/, ""));
+    if (keys.includes(file)) return mod;
   }
   return null;
 }
@@ -74,7 +77,7 @@ export const MOD_CATEGORIES: ReadonlyArray<{ id: string; label: string }> = [
 ];
 
 /** How many results one page of the browser shows (the same number the search asks for). */
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 24;
 
 export const MOD_SORTS: ReadonlyArray<{ id: string; label: string }> = [
   { id: "", label: "Best match" },

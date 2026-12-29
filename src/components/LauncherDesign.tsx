@@ -69,3 +69,26 @@ export function StatusPill({
 }) {
   return <span className={`ld-status-pill ld-status-pill--${tone} ${className}`.trim()}>{children}</span>;
 }
+
+/** A small row of mutually exclusive filters. */
+export function FilterChips<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="mh-chips" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

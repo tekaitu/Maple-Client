@@ -323,12 +323,12 @@ describe("Home", () => {
     expect(await screen.findByRole("button", { name: "Sign in to play" })).toBeTruthy();
     // The version is secondary information now, not the headline.
     expect(screen.queryByRole("heading", { level: 1, name: /1\.21\.11\s+Fabric/ })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Recently played" })).toBeTruthy();
-    expect(screen.getByText("Nothing played yet")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Updates & highlights" })).toBeTruthy();
+    for (const name of ["Servers", "News", "Your activity"]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+    }
     expect(screen.getByRole("complementary", { name: "Friends" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add server" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Select instance or version/ })).toBeTruthy();
     const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
     expect(bgImg).toBeNull();
     expect(document.querySelector(".footbar")).toBeNull();
@@ -337,7 +337,7 @@ describe("Home", () => {
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
     render(<App />);
     const main = screen.getByRole("navigation", { name: "Main" });
-    for (const name of ["Play", "Versions", "Mods", "Servers", "Friends", "Changelog / News", "Skins"]) {
+    for (const name of ["Play", "Versions", "Mods", "Servers", "Chat", "News", "Skins"]) {
       expect(within(main).getByRole("button", { name })).toBeTruthy();
     }
     // Instances and modpacks are sections inside Versions and Mods now, not
@@ -346,14 +346,13 @@ describe("Home", () => {
       expect(main.contains(screen.queryByRole("button", { name }))).toBe(false);
     }
     expect(within(main).getByRole("button", { name: "Play" }).getAttribute("aria-current")).toBe("page");
-    expect(within(main).getByRole("button", { name: "Changelog / News" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
     await settled();
   });
 
-  it("marks a newly published release unread until Changelog / News is opened", async () => {
+  it("marks a newly published release unread until News is opened", async () => {
     window.localStorage.setItem("maple.news.lastSeenRelease.v1", "0.3.3");
     mocked.checkForUpdates.mockResolvedValue({
       current: "0.3.4",
@@ -368,11 +367,11 @@ describe("Home", () => {
     });
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const news = within(nav).getByRole("button", { name: "Changelog / News" });
+    const news = within(nav).getByRole("button", { name: "News" });
     await waitFor(() => expect(news.querySelector(".nav-item-unread-pip")).toBeTruthy(), { timeout: 8000 });
 
     fireEvent.click(news);
-    expect(await screen.findByRole("heading", { name: "Updates & highlights" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "News" })).toBeTruthy();
     await waitFor(() => expect(window.localStorage.getItem("maple.news.lastSeenRelease.v1")).toBe("0.3.4"));
     expect(news.querySelector(".nav-item-unread-pip")).toBeNull();
   });
@@ -1229,8 +1228,7 @@ describe("Play", () => {
   it("shows the chosen version and loader under the branded headline", async () => {
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Maple Client" })).toBeTruthy();
-    expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric · no instance selected/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open the Library" })).toBeTruthy();
+    expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric/)).toBeTruthy();
     await settled();
   });
 
@@ -1447,7 +1445,7 @@ describe("Play", () => {
       ),
     );
     expect(await screen.findByRole("timer", { name: /Minecraft running for \d{2}:\d{2}:\d{2}/ })).toBeTruthy();
-    expect(document.querySelector(".maple-home-hero .lp-go-running-compact")).toBeTruthy();
+    expect(document.querySelector(".mh-hero .lp-live-session")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Stop Minecraft" }));
     expect(mocked.stopGame).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(gameExitHandler).not.toBeNull());
@@ -1666,9 +1664,9 @@ describe("Library", () => {
     goTo("Library");
     fireEvent.click(await screen.findByRole("button", { name: "Create instance" }));
     const dialog = await screen.findByRole("dialog", { name: "Create instance" });
-    // Step one: the four ways to start, with only Custom setup available.
-    expect(within(dialog).getByText("Start from a mod or modpack")).toBeTruthy();
-    expect(within(dialog).getAllByText("Not in this build").length).toBe(2);
+    // Step one: only the ways to start that work.
+    expect(within(dialog).getByRole("button", { name: /Upload a modpack/ })).toBeTruthy();
+    expect(within(dialog).queryByText("Not in this build")).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: /Custom setup/ }));
     // Step two: the real configuration is written through the backend.
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Survival" } });
@@ -1854,7 +1852,7 @@ describe("Mods", () => {
     expect(screen.getByText("1.5M")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Search mods"), { target: { value: "sod" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.submit(screen.getByRole("search"));
     await waitFor(() => expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "sod", "1.21.11", 0));
 
     const install = await screen.findByRole("button", { name: "Install Sodium" });
@@ -1862,7 +1860,9 @@ describe("Mods", () => {
     mocked.listMods.mockResolvedValue([{ fileName: "sodium.jar", size: 2_097_152 }]);
     fireEvent.click(install);
     await waitFor(() => expect(mocked.installMod).toHaveBeenCalledWith("modrinth", "AANobbMI", "1.21.11", "a"));
-    expect(await screen.findByText(/Sodium installed \(2 files/)).toBeTruthy();
+    // The card itself says so, and the notification names what came with it.
+    expect(await screen.findByRole("button", { name: "Sodium is installed" })).toBeTruthy();
+    expect(await screen.findByText("Sodium is installed, with 1 other mod it needs.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back to my mods" }));
     const shelfRow = (await screen.findByRole("switch", { name: "Disable sodium.jar" })).closest("li") as HTMLElement;
     expect(within(shelfRow).getByText("sodium.jar")).toBeTruthy();
@@ -1896,6 +1896,27 @@ describe("Mods", () => {
     expect(off.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(off);
     await waitFor(() => expect(mocked.setModEnabled).toHaveBeenCalledWith("1.21.11", "sodium.jar.disabled", true));
+  });
+
+  it("says what an installed mod is missing and installs it", async () => {
+    withFabric();
+    mocked.listMods.mockResolvedValue([{ fileName: "iris.jar", name: "Iris", size: 1024, enabled: true }]);
+    const iris = { fileName: "iris.jar", projectId: "YL57xq9U", versionId: "v7", versionName: "1.7", update: null, neededBy: [] };
+    mocked.modLibraryState.mockResolvedValue({
+      online: true,
+      message: null,
+      checked: true,
+      mods: [{ ...iris, problems: ["Needs the mod “sodium”, which is not installed."] }],
+    });
+    mocked.installModVersion.mockResolvedValue({ installed: ["sodium.jar"], present: ["iris.jar"], removed: [] });
+    render(<App />);
+    goTo("Mods");
+    expect(await screen.findByText(/which is not installed/)).toBeTruthy();
+    mocked.modLibraryState.mockResolvedValue({ online: true, message: null, checked: true, mods: [{ ...iris, problems: [] }] });
+    fireEvent.click(screen.getByRole("button", { name: "Install what Iris needs" }));
+    await waitFor(() => expect(mocked.installModVersion.mock.calls[0]?.slice(0, 3)).toEqual(["YL57xq9U", "v7", "1.21.11"]));
+    expect(mocked.installModVersion.mock.calls[0]?.[4]).toEqual(["iris.jar"]);
+    await waitFor(() => expect(screen.queryByText(/which is not installed/)).toBeNull());
   });
 
   it("filters installed mods by name and by whether they are on", async () => {
@@ -1947,13 +1968,21 @@ describe("Mods", () => {
     goTo("Mods");
     await browse();
     await screen.findByRole("heading", { name: "Sodium" });
-    fireEvent.click(screen.getByRole("radio", { name: "Optimization" }));
+    fireEvent.click(screen.getByRole("button", { name: "Optimization" }));
     await waitFor(() =>
       expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "", "1.21.11", 0, "optimization"),
     );
+    // A second one narrows it further, and "every server" is a filter like the others.
+    fireEvent.click(screen.getByRole("button", { name: "Utility" }));
+    fireEvent.click(screen.getByRole("button", { name: "Works on every server" }));
+    await waitFor(() =>
+      expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "", "1.21.11", 0, "optimization,utility,any-server"),
+    );
+    // The unfiltered page is still known, so going back to it asks nobody.
+    const asked = mocked.searchMods.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    await waitFor(() => expect(mocked.searchMods).toHaveBeenLastCalledWith("modrinth", "", "1.21.11", 0));
-    expect(screen.getByRole("radio", { name: "All" }).getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Optimization" }).getAttribute("aria-pressed")).toBe("false"));
+    expect(mocked.searchMods.mock.calls.length).toBe(asked);
   });
 
   it("starts in the mod manager and lets you go back from browsing", async () => {
@@ -2020,19 +2049,19 @@ describe("Mods", () => {
     render(<App />);
     goTo("Mods");
     await browse();
-    fireEvent.click(await screen.findByRole("button", { name: "Versions of Sodium" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sodium" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Sodium versions" });
-    expect(within(dialog).getByText("1 compatible")).toBeTruthy();
-    expect(within(dialog).getByText("2 total releases")).toBeTruthy();
-    expect(within(dialog).getByText("Compatible with PvP (1.21.11 Fabric)")).toBeTruthy();
-    expect(within(dialog).getByText(/For Minecraft 1\.20\.4 — incompatible with 1\.21\.11/)).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: "Sodium" });
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Versions" }));
+    expect(await within(dialog).findByText("1 of 2 versions fit Minecraft 1.21.11 with Fabric.")).toBeTruthy();
+    // Versions that do not fit are out of the way, and never installable.
+    expect(within(dialog).queryByText("mc1.20.4-0.5.8")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show the others too" }));
+    expect((within(dialog).getByRole("button", { name: "Install mc1.20.4-0.5.8" }) as HTMLButtonElement).disabled).toBe(true);
 
-    const installBtns = within(dialog).getAllByRole("button", { name: "Install" }) as HTMLButtonElement[];
-    expect(installBtns[0].disabled).toBe(false);
-    expect(installBtns[1].disabled).toBe(true);
-
-    fireEvent.click(installBtns[0]);
+    const install = within(dialog).getByRole("button", { name: "Install mc1.21.11-0.6.5" }) as HTMLButtonElement;
+    await waitFor(() => expect(install.disabled).toBe(false));
+    fireEvent.click(install);
     await waitFor(() =>
       expect(mocked.installModVersion).toHaveBeenCalledWith("AANobbMI", "ver-ok", "1.21.11", "a", []),
     );
@@ -2311,7 +2340,7 @@ describe("About page", () => {
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
 
     await goToSettings("Info");
-    expect(await screen.findByText(/v0\.1\.0/)).toBeTruthy();
+    expect(await screen.findByText(/v0\.1\.0/, { selector: ".settings-panel *" })).toBeTruthy();
   });
 
   it("opens the license from About", async () => {

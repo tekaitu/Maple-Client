@@ -48,13 +48,6 @@
 }
 
 /* ------------------------------------------------------------ header actions */
-.page-head-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 /* ------------------------------------------------------------ create instance */
 .create-instance {
@@ -240,27 +233,6 @@
 /* ------------------------------------------------------------ the one animation
    The notification bell is the only icon that moves, and only while there is
    something unread. Navigation icons never animate, hover or not. */
-@keyframes maple-bell-ring {
-  0%, 100% { transform: rotate(0deg); }
-  18% { transform: rotate(-12deg); }
-  36% { transform: rotate(9deg); }
-  54% { transform: rotate(-6deg); }
-  72% { transform: rotate(3deg); }
-}
-#root .bell .hdr-tool:has(.bell-dot) svg {
-  transform-origin: 50% 18%;
-  animation: maple-bell-ring 1.6s var(--ease) 1;
-}
-#root .side-item,
-#root .side-item svg,
-#root .side-icon {
-  animation: none;
-  transform: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  #root .bell .hdr-tool:has(.bell-dot) svg { animation: none; }
-}
-:root[data-reduce-motion="true"] #root .bell .hdr-tool:has(.bell-dot) svg { animation: none; }
 
 /* ------------------------------------------------------------ danger
    Destructive actions are red in every theme, with a white glyph so the trash
@@ -286,7 +258,6 @@
   .create-image { width: 100%; height: 150px; }
   .create-foot { justify-content: stretch; }
   .create-foot .ui-btn { flex: 1 1 auto; }
-  .page-head-actions { justify-content: flex-start; }
 }
 
 /* ------------------------------------------------------------ servers
@@ -399,19 +370,8 @@
 .sv-foot { margin: 18px 0 0; max-width: 88ch; line-height: 1.6; }
 
 /* ------------------------------------------------------------ capes */
-.cape-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
 .cape-art { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--raised); }
 .cape-art img { width: 32px; height: auto; image-rendering: pixelated; }
-.cape-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cape-text strong { font-size: 0.85rem; }
 
 @media (max-width: 900px) {
   .sv-grid { grid-template-columns: 1fr; }
@@ -596,7 +556,6 @@
 .java-pick .sel-btn { min-width: 260px; max-width: 340px; }
 .pick .sel, .pick .sel-btn { width: 100%; }
 .create-instance .field .sel, .create-instance .field .sel-btn { width: 100%; }
-.instance-edit .field .sel, .instance-edit .field .sel-btn { width: 100%; }
 .version-pill .sel { width: 100%; }
 .version-pill .sel-btn {
   height: 40px;
@@ -619,95 +578,11 @@
 .hdr-left { display: flex; align-items: center; gap: 10px; justify-self: start; }
 /* The strip is laid out with flex, so the leaf is centred against the window
    itself rather than against whatever room the two clusters leave. */
-.hdr-center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.hdr-mark { display: inline-flex; align-items: center; opacity: 0.92; transition: opacity var(--fast) var(--ease); }
-.hdr-mark:hover { opacity: 1; }
-.hdr-mark .logo-mark { display: block; }
 .hdr-right { gap: 10px; }
-.hdr .mode-switch {
-  height: 36px;
-  padding: 3px;
-  border-radius: 999px;
-}
-.hdr .mode-switch > button { height: 28px; padding: 0 13px; border-radius: 999px; font-size: 0.8rem; }
 
 /* Only the Maple+ pill uses the dark charcoal + warm gold theme. */
-:root #root .hdr-subscribe {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 15px;
-  border: 1px solid #8f6d19;
-  border-radius: 999px;
-  background: #16171c;
-  box-shadow: none;
-  color: #edd68a;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease), transform 180ms var(--ease);
-}
-#root .hdr-plus { position: relative; display: inline-flex; align-items: center; flex: none; }
-#root .hdr-plus .logo-mark {
-  display: block;
-  width: 17px;
-  height: 17px;
-  filter: hue-rotate(28deg) brightness(1.58) saturate(1.4);
-  transition: filter 180ms var(--ease), transform 180ms var(--ease);
-}
-#root .hdr-subscribe svg { width: 17px; height: 17px; }
-:root #root .hdr-subscribe:hover {
-  background: #1f2027;
-  border-color: #c99d2c;
-  color: #f6e4a8;
-}
-:root #root .hdr-subscribe:hover .hdr-plus .logo-mark {
-  filter: hue-rotate(28deg) brightness(1.72) saturate(1.45);
-}
-:root #root .hdr-subscribe:active { transform: translateY(0); }
-:root #root .hdr-subscribe:focus-visible { outline: 2px solid #ffd000; outline-offset: 2px; }
-:root #root .hdr-subscribe.is-plus { border-color: #b78c23; background: #1a1b22; color: #f6e4a8; }
 
 /* Notification bell: normal launcher styling with zero borders or stacked layers. */
-:root #root .bell .hdr-tool {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: rgb(255 255 255 / 0.82);
-  box-shadow: none;
-  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease);
-}
-:root #root .bell .hdr-tool svg { width: 18px; height: 18px; color: currentColor; }
-:root #root .bell .hdr-tool:hover:not(:disabled),
-:root #root .bell .hdr-tool.active {
-  background: rgba(255, 255, 255, 0.09);
-  border: 0;
-  color: #ffffff;
-  box-shadow: none;
-}
-:root #root .bell .hdr-tool:active:not(:disabled) { transform: scale(0.96); }
-:root #root .bell .hdr-tool:focus-visible { outline: 2px solid var(--depth-edge-accent, var(--accent)); outline-offset: 2px; box-shadow: none; }
-:root[data-theme="light"] #root .bell .hdr-tool { color: var(--text-soft); background: transparent; }
-:root[data-theme="light"] #root .bell .hdr-tool:hover:not(:disabled),
-:root[data-theme="light"] #root .bell .hdr-tool.active {
-  background: rgba(74, 40, 22, 0.08);
-  color: var(--text);
-}
 
 .hdr-account {
   gap: 8px;
@@ -727,24 +602,11 @@
 .hdr-account:active { transform: translateY(0); }
 .hdr-account .skin-head,
 .hdr-account > :first-child { border-radius: 8px; overflow: hidden; }
-.hdr-account-mark { display: inline-flex; align-items: center; flex: none; opacity: 0.92; }
-.hdr-account-mark .logo-mark { display: block; }
 .hdr-account > svg { width: 15px; height: 15px; color: rgb(255 255 255 / 0.55); transition: transform var(--fast) var(--ease); }
 .hdr-account[aria-expanded="true"] > svg { transform: rotate(180deg); }
 /* The player's chip reads at a glance: a bigger head, leaf icon, and name. */
 #root .hdr-account { height: 40px; gap: 8px; padding: 0 13px 0 6px; }
-#root .hdr-account-text strong { font-size: 0.86rem; max-width: 196px; }
-#root .hdr-account-text small { font-size: 0.65rem; }
-#root .hdr-account-mark .logo-mark { width: 16px; height: 16px; }
-#root .hdr-mark .logo-mark { filter: none; }
 #root .logo-mark { filter: none; }
-
-@media (max-width: 1100px) {
-  .hdr-subscribe { padding: 0 12px; }
-}
-@media (max-width: 880px) {
-  .hdr-center { display: none; }
-}
 
 /* ------------------------------------------------------------ one result row
    Mods and shaders are the same shelf: icon, words, downloads and the action
@@ -874,7 +736,7 @@ select { background-image: none; }
 .mods-bar-link:hover:not(:disabled) { color: var(--text); }
 .mods-bar-link:disabled { opacity: 0.5; cursor: not-allowed; }
 .mods-headrow,
-.mods-row { display: grid; grid-template-columns: minmax(0, 1fr) 230px 186px; align-items: center; gap: 16px; }
+.mods-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 216px; align-items: center; gap: 16px; }
 .mods-headrow {
   padding: 0 0 8px;
   border-bottom: 1px solid var(--border);
@@ -924,7 +786,7 @@ select { background-image: none; }
    gives the version column up so the project name and actions stay readable. */
 @media (max-width: 1150px) {
   .mods-headrow,
-  .mods-row { grid-template-columns: minmax(0, 1fr) 150px 170px; gap: 12px; }
+  .mods-row { grid-template-columns: minmax(0, 1fr) 140px 216px; gap: 12px; }
 }
 @media (max-width: 980px) {
   .mods-headrow,

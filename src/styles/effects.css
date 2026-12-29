@@ -255,9 +255,7 @@
 .btn.btn-discord:hover:not(:disabled) { background: #aeaeae; border-color: rgb(255 255 255 / 0.26); }
 .btn.btn-discord:active:not(:disabled) { background: #8f8f8f; }
 /* Footer and brand marks never wobble or bob on hover. */
-.pill-community:hover svg,
-.hdr-brand:hover .logo-mark,
-.brand-mark .logo-mark { animation: none; transform: none; }
+.pill-community:hover svg { animation: none; transform: none; }
 .icon-btn {
   border-radius: 9px;
   border-color: transparent;
@@ -304,10 +302,7 @@
 /* Hovering a card or tab may change its colour; it never moves it. */
 .vc:hover,
 .vc:hover .vc-art,
-.vc-more:hover,
 .shortcut:hover,
-.news-card:hover,
-.instance-card:hover,
 .mod-card:hover,
 .mod-results .mod-card:hover,
 .mod-tile:hover,
@@ -315,17 +310,10 @@
 .profile-chip:hover .ico-package {
   transform: none;
 }
-.hdr-tab,
-.hdr-tool,
 .hdr-account {
   transition: background-color 110ms var(--ease), color 110ms var(--ease), border-color 110ms var(--ease);
 }
-.hdr-tab:active,
-.hdr-tool:active,
 .hdr-account:active { transform: none; }
-.hdr-tab.active::before {
-  display: none;
-}
 
 /* ------------------------------------------------------------ version picker */
 .version-selector {
@@ -333,93 +321,8 @@
   flex-direction: column;
   gap: 12px;
 }
-.version-selected {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--glass-border);
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.1)),
-    var(--glass);
-  box-shadow: inset 0 1px 0 var(--glass-hi);
-}
-.version-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  color: var(--accent-bright);
-  background: radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.18), transparent 60%), var(--accent-soft);
-  box-shadow: none;
-}
-.version-mark svg {
-  width: 21px;
-  height: 21px;
-}
-.version-selected-text {
-  flex: 1;
-  min-width: 0;
-}
-.version-kicker {
-  font-size: 0.66rem;
-  font-weight: 750;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.version-big {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-.version-loader-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--accent-rgb) / 0.35);
-  background: var(--accent-soft);
-  color: var(--accent-bright);
-  font-family: var(--font);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.version-status {
-  margin-top: 2px;
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-.version-status-good { color: var(--good); }
-.version-status-info { color: var(--accent-bright); }
-.version-status-warn { color: var(--warn); }
-.version-status-bad { color: var(--bad); }
-.version-status-detail {
-  color: var(--muted);
-  font-weight: 500;
-}
-.version-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: end;
-}
 .version-note {
   line-height: 1.45;
-}
-@media (max-width: 520px) {
-  .version-fields { grid-template-columns: 1fr; }
 }
 
 /* ------------------------------------------------------------ install panel */
@@ -763,10 +666,6 @@
 .account-profile-content h2 {
   font-size: 1.9rem;
 }
-.account-profile-details {
-  width: 100%;
-  margin-top: 8px;
-}
 .account-profile-actions {
   margin-top: 10px;
 }
@@ -838,34 +737,6 @@
 }
 
 /* ------------------------------------------------------------ navigation */
-.hdr-tabs ul {
-  padding: 3px;
-  border-radius: 9px;
-  border: 1px solid rgb(255 255 255 / 0.07);
-  background: rgb(13 13 13 / 0.55);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.hdr-tab {
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 6px;
-}
-.hdr-tab:hover { background: rgb(255 255 255 / 0.06); }
-.hdr-tab.active {
-  background: rgb(255 255 255 / 0.1);
-  box-shadow: none;
-}
-.hdr-tab.active::before {
-  left: 50%;
-  right: auto;
-  bottom: 1px;
-  width: 16px;
-  height: 2px;
-  transform: translateX(-50%);
-  background: linear-gradient(90deg, transparent, #ffffff, transparent);
-}
 .hdr-account {
   border: 1px solid transparent;
 }
@@ -875,17 +746,13 @@
   background: rgb(255 255 255 / 0.07);
   box-shadow: none;
 }
-@media (max-width: 1100px) {
-  .hdr-tab { padding: 0 11px; }
-  .hdr-tab.active::before { left: 50%; right: auto; }
-}
 
 /* ------------------------------------------------------------ pages */
 .content {
   scroll-behavior: smooth;
 }
 .page-enter {
-  animation: page-in 0.34s var(--ease) both;
+  animation: page-in 0.34s var(--ease) backwards;
 }
 .page {
   gap: 20px;
@@ -942,108 +809,14 @@
 
 
 /* ------------------------------------------------------------ version filters */
-.version-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-}
-.version-search {
-  height: 38px;
-  background: rgb(0 0 0 / 0.22);
-  border-color: var(--glass-border);
-  backdrop-filter: none;
-}
-.version-filters .seg { flex: none; }
-.version-kind-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 21px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  color: var(--text-soft);
-  font-family: var(--font);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.version-count { margin: -4px 0 0; }
 .version-java {
   margin: -4px 0 0;
   font-weight: 600;
 }
 .version-java-good { color: var(--good); }
 .version-java-warn { color: var(--warn); }
-@media (max-width: 560px) {
-  .version-filters { grid-template-columns: 1fr; }
-}
 
 /* ------------------------------------------------------------ dashboard identity */
-.home-identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto 2px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 0.07);
-  background: rgb(10 10 10 / 0.4);
-}
-.home-identity .skin-head {
-  border-radius: 7px;
-  flex: none;
-}
-.home-id-text {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.home-id-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 0.88rem;
-  line-height: 1.25;
-}
-.home-id-name small {
-  font-weight: 600;
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-.home-id-meta {
-  color: var(--muted);
-  font-size: 0.74rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home-id-meta .dot {
-  width: 6px;
-  height: 6px;
-  margin-right: 5px;
-}
-.home-id-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.home-last {
-  width: 100%;
-  max-width: 760px;
-  margin: 10px auto 0;
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.76rem;
-}
 
 /* ------------------------------------------------------------ account detail */
 .account-details {
@@ -1068,20 +841,6 @@
   font-size: 0.82rem;
   font-weight: 650;
   overflow-wrap: anywhere;
-}
-.account-uuid {
-  font-family: var(--font);
-  font-size: 0.74rem !important;
-  font-weight: 550 !important;
-  color: var(--text-soft);
-  letter-spacing: 0.01em;
-}
-.account-detail-actions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 8px;
 }
 .account-status-line {
   display: inline-flex;

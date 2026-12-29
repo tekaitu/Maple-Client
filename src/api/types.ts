@@ -351,7 +351,15 @@ export interface ModHit {
   downloads: number;
   iconUrl: string | null;
   pageUrl: string | null;
+  followers?: number;
+  /** When the project last changed (ISO 8601). */
+  updated?: string | null;
+  categories?: string[];
+  clientSide?: ModSide | null;
+  serverSide?: ModSide | null;
 }
+
+export type ModSide = "required" | "optional" | "unsupported";
 
 export interface ModSearchResult {
   hits: ModHit[];
@@ -363,6 +371,86 @@ export interface ModInstallReport {
   present: string[];
   /** Older files of the same mod that a version change replaced. */
   removed?: string[];
+  /** Installed mods that had to be switched on because something needs them. */
+  enabled?: string[];
+  warnings?: string[];
+}
+
+export interface ModDependencyInfo {
+  projectId: string;
+  title: string;
+  iconUrl: string | null;
+  kind: "required" | "optional" | "incompatible" | "embedded";
+}
+
+/** Everything the details view of a mod or shader shows, for one Minecraft version. */
+export interface ModDetails {
+  id: string;
+  title: string;
+  description: string;
+  /** The project's own page text, in Markdown. */
+  body: string;
+  author: string;
+  downloads: number;
+  followers: number;
+  iconUrl: string | null;
+  pageUrl: string | null;
+  updated: string | null;
+  published: string | null;
+  license: string | null;
+  categories: string[];
+  clientSide: ModSide | null;
+  serverSide: ModSide | null;
+  gallery: Array<{ url: string; title: string | null }>;
+  gameVersions: string[];
+  loaders: string[];
+  /** The version an install would take; null when there is none for this Minecraft version. */
+  latest: ModVersion | null;
+  fileName: string | null;
+  fileSize: number | null;
+  dependencies: ModDependencyInfo[];
+}
+
+/** What an install would do, worked out without changing anything. */
+export interface ModInstallPlan {
+  items: Array<{
+    projectId: string;
+    title: string;
+    versionName: string;
+    size: number | null;
+    required: boolean;
+    replaces: string[];
+  }>;
+  present: string[];
+  enable: string[];
+  conflicts: string[];
+}
+
+/** What the library knows about one installed mod file. */
+export interface LibraryEntry {
+  fileName: string;
+  projectId: string | null;
+  versionId: string | null;
+  versionName: string | null;
+  update: ModVersion | null;
+  neededBy: string[];
+  problems: string[];
+}
+
+export interface LibraryState {
+  /** False when Modrinth could not be asked, so projects and updates are unknown. */
+  online: boolean;
+  message: string | null;
+  checked: boolean;
+  mods: LibraryEntry[];
+}
+
+/** An installed shader or resource pack file and the project it came from, if known. */
+export interface LibraryFile {
+  fileName: string;
+  size: number;
+  projectId: string | null;
+  versionName: string | null;
 }
 
 /** One published version of a mod (or shader), as the version picker lists it. */
@@ -474,6 +562,52 @@ export interface PlaytimeStats {
   trackedSessions?: number;
   /** Verified Microsoft/Minecraft UUID this local playtime summary is scoped to when known. */
   scopedMinecraftUuid?: string | null;
+}
+
+/** One start of the game, as this PC recorded it. */
+export interface LocalPlaySession {
+  sessionId: string;
+  minecraftVersion: string;
+  loader: string;
+  startedAtMs: number;
+  playedMs: number;
+  ended: boolean;
+  serverAddress: string | null;
+}
+
+export interface LocalPlayActivity {
+  /** Whether sessions are sent to the player's Maple profile. */
+  share: boolean;
+  /** Finished sessions the website doesn't have yet. */
+  waiting: number;
+  /** Newest first. */
+  sessions: LocalPlaySession[];
+}
+
+/** Playtime on all PCs of the signed-in player, counted by the website. */
+export interface AccountPlaytime {
+  playtime: {
+    totalSeconds: number;
+    last7DaysSeconds: number;
+    sessionCount: number;
+    lastPlayedAtIso: string | null;
+    lastPlayedVersion: string | null;
+    lastServerAddress: string | null;
+    playingNow: boolean;
+    versions: { minecraftVersion: string; seconds: number }[];
+    recentSessions: {
+      sessionId: string;
+      minecraftVersion: string;
+      loader: string;
+      startedAtIso: string;
+      seconds: number;
+      playing: boolean;
+      serverAddress: string | null;
+    }[];
+  };
+  fetchedAtMs: number;
+  /** The website could not be reached, and this is its last answer. */
+  offline: boolean;
 }
 
 /** What a delete would remove, so the confirmation can say it honestly. */
@@ -740,6 +874,21 @@ export interface PartnerServer {
   icon: string | null;
   tags: string[];
   featured: boolean;
+}
+
+/** An announcement the Maple team published on the website. */
+export interface MapleAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  /** A page on Maple's website, when the announcement has one. */
+  url: string | null;
+  date: string | null;
+}
+
+export interface MapleDashboard {
+  storeUrl: string | null;
+  news: MapleAnnouncement[];
 }
 
 /** What the connection check on the Diagnostics page can reach. */

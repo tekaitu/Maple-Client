@@ -25,7 +25,7 @@ export function GameDialog({ data, onNavigate }: { data: AppData; onNavigate?: (
 
 function headerLine(data: AppData, extra: string): string {
   const version = data.app.status === "ready" ? data.app.data.version : "";
-  const sel = data.selection;
+  const sel = data.game.lastLaunched ?? data.selection;
   return `Maple Client ${version} · Minecraft ${sel.version} (${sel.loader === "fabric" ? "Fabric" : "Vanilla"}) · ${extra}`;
 }
 
@@ -155,9 +155,12 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
   const [fixing, setFixing] = useState(false);
   const [fixed, setFixed] = useState<string | null>(null);
 
-  const instance = data.selection.instance;
-  const version = data.selection.version;
-  const loader = data.selection.loader;
+  // The game that crashed, which may no longer be the one selected in the launcher.
+  const ran = game.lastLaunched;
+  const instances = data.instances.status === "ready" ? data.instances.data : [];
+  const instance = ran ? (instances.find((i) => i.id === ran.instanceId) ?? null) : data.selection.instance;
+  const version = ran?.version ?? data.selection.version;
+  const loader = ran?.loader ?? data.selection.loader;
 
   useEffect(() => {
     if (!crash) return;

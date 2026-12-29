@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ServerIdentity } from "../api/types";
 import { api } from "../api/client";
-import { usernameError } from "../core/game";
-import { requiredJava } from "../core/instances";
-import { javaForVersion } from "../core/java";
 import { formatAgo } from "../core/recent";
 import {
   MAX_RECENT_SERVERS,
-  MAX_PINNED_RECENT_SERVERS,
-  canJoinDirectly,
   cleanServerMotd,
   formatCount,
   parseMinecraftMotd,
@@ -23,13 +18,11 @@ import {
   type RecentServerEntry,
 } from "../core/servers";
 import type { AppData } from "../hooks/useAppData";
-import { usePlayAs } from "../hooks/usePlayAs";
+import { useServerJoin } from "../hooks/useServerJoin";
 import { useServerStatus } from "../hooks/useServerStatus";
-import { Button } from "./Button";
 import { PlayArrowIcon, RefreshArrowIcon, ServerIcon, StarIcon, TrashIcon } from "./Icons";
 import { FrontIcon } from "./FrontPrimitives";
 import { ContextMenu } from "./ContextMenu";
-import type { PageId } from "./Navigation";
 
 function RecentServerItem({
   entry,
@@ -38,7 +31,7 @@ function RecentServerItem({
   onRemove,
   pinned,
   onTogglePin,
-  compact = false,
+  nameTaken,
 }: {
   entry: RecentServerEntry;
   data: AppData;
@@ -46,13 +39,14 @@ function RecentServerItem({
   onRemove: () => void;
   pinned: boolean;
   onTogglePin: () => boolean;
-  compact?: boolean;
+  /** Another tile has the same server name, so this one shows its address. */
+  nameTaken: boolean;
 }) {
-  const playAs = usePlayAs();
+  const { join, joining: joiningAddress } = useServerJoin(data, onOpenAccount);
+  const joining = joiningAddress === entry.address;
   const { state, refresh } = useServerStatus(entry.address);
   const [identity, setIdentity] = useState<ServerIdentity | null>(null);
   const [failedImages, setFailedImages] = useState<string[]>([]);
-  const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionsMenu, setActionsMenu] = useState<{ x: number; y: number } | null>(null);
 
@@ -77,13 +71,6 @@ function RecentServerItem({
   }, [entry.address]);
 
   const status = state.phase === "ready" ? state.status : null;
-  const runPhase = data.game.run.phase;
-  useEffect(() => {
-    if (!joining) return;
-    if (runPhase === "running" || runPhase === "error" || runPhase === "ended") {
-      setJoining(false);
-    }
-  }, [joining, runPhase]);
 
   const imageCandidates = useMemo(() => {
     const raw = [identity?.iconUrl, status?.icon, identity?.faviconDataUrl, entry.icon];
@@ -101,8 +88,7 @@ function RecentServerItem({
 
   const activeImage = imageCandidates.find((src) => !failedImages.includes(src)) ?? null;
   const resolvedName = identity?.serverName?.trim() || entry.serverName?.trim() || null;
-  const displayName = resolvedName || entry.address;
-  const showAddressSub = Boolean(resolvedName && resolvedName.toLowerCase() !== entry.address.toLowerCase());
+  const displayName = (!nameTaken && resolvedName) || entry.address;
   const motdText =
     cleanServerMotd(status?.motdFormatted ?? status?.motd) ??
     cleanServerMotd(identity?.motdFormatted ?? identity?.motd) ??
@@ -154,11 +140,9 @@ function RecentServerItem({
         : "unknown";
 
   const statusText = isOnline
-    ? playersOnline !== null && playersMax !== null
-      ? `${formatCount(playersOnline)} / ${formatCount(playersMax)} online`
-      : playersOnline !== null
-        ? `${formatCount(playersOnline)} online`
-        : "Online"
+    ? playersOnline !== null
+      ? `${formatCount(playersOnline)} online`
+      : "Online"
     : state.phase === "loading"
       ? "Checking…"
       : status
@@ -167,137 +151,14 @@ function RecentServerItem({
 
   const stamp = entry.lastLeftAt ?? entry.lastJoinedAt;
   const metaParts = [
-    stamp > 0 ? `Played ${formatAgo(stamp)}` : "Recent session",
+    stamp > 0 ? `Played ${formatAgo(stamp)}` : null,
     entry.instanceName,
     entry.minecraft ? `MC ${entry.minecraft}` : null,
+    playersOnline !== null && playersMax !== null ? `${formatCount(playersOnline)} / ${formatCount(playersMax)} players` : null,
     status?.latencyMs !== null && status?.latencyMs !== undefined ? `${status.latencyMs} ms` : null,
   ].filter(Boolean);
 
-  const version = data.selection.instance?.minecraft ?? data.selection.version;
-  const javaNeeded = requiredJava(version ?? "1.21.11");
-  const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
-  const launchJavaPath = data.selection.instance?.javaPath ?? java?.path ?? null;
-
-  const handleJoin = () => {
-    setNotice(null);
-    if (runPhase === "running" || runPhase === "starting") {
-      setNotice("Minecraft is already running. Close it before joining a server.");
-      return;
-    }
-    if (!data.game.status) {
-      setNotice("Launching is only available in the Maple Client desktop app.");
-      return;
-    }
-    if (!data.game.status.installed) {
-      setNotice(`Minecraft ${version ?? ""} is not installed yet. Install it on Versions first.`.trim());
-      return;
-    }
-    if (!version) {
-      setNotice("Choose a Minecraft version first, then join the server.");
-      return;
-    }
-    if (!launchJavaPath) {
-      setNotice(`Java ${javaNeeded} is needed before Minecraft ${version} can start. Set it up in Settings.`);
-      return;
-    }
-    const nameProblem = playAs.mode === "offline" ? usernameError(playAs.name) : null;
-    if (nameProblem) {
-      setNotice(nameProblem);
-      onOpenAccount();
-      return;
-    }
-    if (!canJoinDirectly(version)) {
-      setNotice(`Direct server join works on Minecraft 1.20 and newer (${version} selected).`);
-      return;
-    }
-    setJoining(true);
-    data.game.play(launchJavaPath, playAs.mode, playAs.name, entry.address);
-  };
-
-  return (
-    <li className={`recent-server-item ${compact ? "recent-server-item--compact" : ""}`.trim()}>
-      <div className="recent-server-item-head">
-        <div className="recent-server-thumb" aria-hidden={!activeImage}>
-          {activeImage ? (
-            <img
-              src={activeImage}
-              alt={`${displayName} server icon`}
-              width={52}
-              height={52}
-              onError={() => setFailedImages((prev) => (prev.includes(activeImage) ? prev : [...prev, activeImage]))}
-            />
-          ) : (
-            <span className="recent-server-thumb-fallback" aria-hidden="true">
-              <ServerIcon />
-            </span>
-          )}
-        </div>
-
-        <div className="recent-server-id">
-          <div className="recent-server-title-row">
-            <h3>{displayName}</h3>
-            <span className={`sv-live sv-live-${dotClass} recent-server-status`} role="status" aria-live="polite">
-              <span className="sv-dot" aria-hidden="true" />
-              {statusText}
-            </span>
-          </div>
-          {showAddressSub && <span className="mono recent-server-addr">{entry.address}</span>}
-        </div>
-
-        <div className="recent-server-head-actions">
-          <button
-            type="button"
-            className={`square-button recent-server-pin ${pinned ? "is-pinned" : ""}`.trim()}
-            aria-label={`${pinned ? "Unpin" : "Pin"} ${displayName}`}
-            aria-pressed={pinned}
-            title={pinned ? "Unpin server" : "Pin server to the front"}
-            onClick={() => {
-              if (!onTogglePin()) setNotice("You can pin up to two servers. Unpin one first.");
-              else setNotice(null);
-            }}
-          >
-            <StarIcon filled={pinned} />
-          </button>
-          <button
-            type="button"
-            className="square-button"
-            aria-label={`Refresh ${entry.address} status`}
-            title="Refresh server status"
-            onClick={() => void refresh(true)}
-          >
-            <RefreshArrowIcon />
-          </button>
-          <button
-            type="button"
-            className="square-button square-button-danger"
-            aria-label={`Remove ${entry.address} from recent servers`}
-            title="Remove from recent servers"
-            onClick={onRemove}
-          >
-            <TrashIcon />
-          </button>
-          {compact && (
-            <button
-              type="button"
-              className="square-button recent-server-overflow"
-              aria-label={`More actions for ${displayName}`}
-              aria-haspopup="menu"
-              aria-expanded={actionsMenu !== null}
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                setActionsMenu({ x: rect.right, y: rect.bottom });
-              }}
-            >
-              <FrontIcon name="more" size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="recent-server-copy">
-        <p className="recent-server-motd" title={motdText ?? undefined}>
-          {motdSegments.length > 0
-            ? motdSegments.map((seg, idx) => (
+  const motdLine = motdSegments.map((seg, idx) => (
                 <span
                   key={idx}
                   className="recent-server-motd-seg"
@@ -322,31 +183,9 @@ function RecentServerItem({
                 >
                   {seg.text}
                 </span>
-              ))
-            : motdText ?? (state.phase === "loading" ? "Loading server MOTD…" : "No MOTD available")}
-        </p>
-        <div className="recent-server-foot">
-          <span className="recent-server-meta">{metaParts.join(" · ")}</span>
-          <Button
-            variant="primary"
-            size="sm"
-            loading={joining}
-            loadingLabel="Starting…"
-            icon={<PlayArrowIcon />}
-            aria-label={`Join recent server ${entry.address}`}
-            onClick={handleJoin}
-          >
-            Join
-          </Button>
-        </div>
-      </div>
-
-      {notice && (
-        <p className="recent-server-notice" role="status">
-          {notice}
-        </p>
-      )}
-      {actionsMenu && (
+              ));
+  const togglePin = () => setNotice(onTogglePin() ? null : "You can pin up to two servers. Unpin one first.");
+  const menu = actionsMenu && (
         <ContextMenu
           x={actionsMenu.x}
           y={actionsMenu.y}
@@ -357,77 +196,103 @@ function RecentServerItem({
             { label: "Remove from recent servers", icon: <TrashIcon />, tone: "danger", onSelect: onRemove },
           ]}
         />
-      )}
+      );
+  const handleJoin = () => setNotice(join(entry.address));
+
+  return (
+    <li className="mh-server">
+      <button
+        type="button"
+        className="mh-server__main"
+        aria-label={`Join recent server ${entry.address}`}
+        aria-busy={joining || undefined}
+        title={[entry.address, metaParts.join(" · ")].filter(Boolean).join("\n")}
+        onClick={handleJoin}
+      >
+        <span className="mh-server__icon">
+          {activeImage ? (
+            <img
+              src={activeImage}
+              alt={`${displayName} server icon`}
+              width={40}
+              height={40}
+              onError={() => setFailedImages((prev) => (prev.includes(activeImage) ? prev : [...prev, activeImage]))}
+            />
+          ) : (
+            <ServerIcon />
+          )}
+          <span className={`mh-server__dot is-${dotClass}`} aria-hidden="true" />
+          <span className="mh-server__play" aria-hidden="true">
+            {joining ? <span className="ui-btn-spinner" /> : <PlayArrowIcon />}
+          </span>
+        </span>
+        <span className="mh-server__copy">
+          <strong>{displayName}</strong>
+          <span className="mh-server__status">{statusText}</span>
+        </span>
+        {motdSegments.length > 0 && <span className="mh-server__motd">{motdLine}</span>}
+      </button>
+      <span className="mh-server__tools">
+        <button
+          type="button"
+          className={pinned ? "is-pinned" : ""}
+          aria-label={`${pinned ? "Unpin" : "Pin"} ${displayName}`}
+          aria-pressed={pinned}
+          title={pinned ? "Unpin server" : "Pin server to the front"}
+          onClick={togglePin}
+        >
+          <StarIcon filled={pinned} />
+        </button>
+        <button
+          type="button"
+          aria-label={`More actions for ${displayName}`}
+          aria-haspopup="menu"
+          aria-expanded={actionsMenu !== null}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setActionsMenu({ x: rect.right, y: rect.bottom });
+          }}
+        >
+          <FrontIcon name="more" size={15} />
+        </button>
+      </span>
+      {notice && <p className="mh-server__notice" role="status">{notice}</p>}
+      {menu}
     </li>
   );
 }
 
-export function RecentServerCard({
-  data,
-  onNavigate,
-  onOpenAccount,
-  compact = false,
-}: {
-  data: AppData;
-  onNavigate: (page: PageId, section?: string) => void;
-  onOpenAccount: () => void;
-  compact?: boolean;
-}) {
-  const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(() => readRecentServers());
+/** The servers a player joined or added, as tiles. Renders list items for the caller's list. */
+export function RecentServerTiles({ data, onOpenAccount }: { data: AppData; onOpenAccount: () => void }) {
+  const [servers, setServers] = useState<RecentServerEntry[]>(() => readRecentServers());
   const [pinnedAddresses, setPinnedAddresses] = useState<string[]>(() => readPinnedRecentServers());
 
-  useEffect(() => {
-    setRecentServers(readRecentServers());
-    setPinnedAddresses(readPinnedRecentServers());
-    return subscribeRecentServers(() => {
-      setRecentServers(readRecentServers());
-      setPinnedAddresses(readPinnedRecentServers());
-    });
-  }, []);
-
-  const visible = recentServers.slice(0, compact ? MAX_RECENT_SERVERS : 4);
-
-  if (visible.length === 0) {
-    return null;
-  }
+  useEffect(
+    () =>
+      subscribeRecentServers(() => {
+        setServers(readRecentServers());
+        setPinnedAddresses(readPinnedRecentServers());
+      }),
+    [],
+  );
 
   return (
-    <section className={`panel recent-server-panel ${compact ? "recent-server-panel--strip" : ""}`.trim()} aria-label="Recent server">
-      <div className="panel-top recent-server-panel-head">
-        <div>
-          <span className="section-kicker">{visible.length > 1 ? "RECENT SERVERS" : "RECENT SERVER"}</span>
-          {!compact && (
-            <span className="recent-server-count">
-              {visible.length} recent · {pinnedAddresses.length}/{MAX_PINNED_RECENT_SERVERS} pinned
-            </span>
-          )}
-        </div>
-        <button type="button" className="ghost-button" onClick={() => onNavigate("servers")}>
-          Partnered servers
-        </button>
-      </div>
-
-      <ul className="recent-server-list" aria-label="Latest servers">
-        {visible.map((entry) => (
+    <>
+      {servers.slice(0, MAX_RECENT_SERVERS).map((entry) => {
+        const pinned = pinnedAddresses.includes(normalizeServerAddress(entry.address) ?? "");
+        return (
           <RecentServerItem
             key={entry.address}
             entry={entry}
             data={data}
             onOpenAccount={onOpenAccount}
-            pinned={pinnedAddresses.includes(normalizeServerAddress(entry.address) ?? "")}
-            compact={compact}
-            onTogglePin={() => {
-              const key = normalizeServerAddress(entry.address) ?? "";
-              const nextPinned = !pinnedAddresses.includes(key);
-              if (!setRecentServerPinned(entry.address, nextPinned)) return false;
-              setPinnedAddresses(readPinnedRecentServers());
-              setRecentServers(readRecentServers());
-              return true;
-            }}
-            onRemove={() => setRecentServers(removeRecentServer(entry.address))}
+            pinned={pinned}
+            nameTaken={Boolean(entry.serverName) && servers.some((other) => other !== entry && other.serverName === entry.serverName)}
+            onTogglePin={() => setRecentServerPinned(entry.address, !pinned)}
+            onRemove={() => removeRecentServer(entry.address)}
           />
-        ))}
-      </ul>
-    </section>
+        );
+      })}
+    </>
   );
 }

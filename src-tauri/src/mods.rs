@@ -19,10 +19,11 @@ pub const CURSEFORGE_API: &str = "https://api.curseforge.com/v1";
 const CURSEFORGE_GAME_ID: &str = "432";
 const CURSEFORGE_MODS_CLASS: &str = "6";
 const CURSEFORGE_FABRIC: &str = "4";
-const PAGE_SIZE: u32 = 20;
+/// Fills whole rows of two, three or four cards; the page counts with the same number.
+const PAGE_SIZE: u32 = 24;
 const MAX_MOD_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_JSON_BYTES: u64 = 8 * 1024 * 1024;
-const MAX_INSTALLS: usize = 12;
+pub(crate) const MAX_INSTALLS: usize = 12;
 
 const ALLOWED_HOSTS: &[&str] = &[
     "api.modrinth.com",
@@ -32,7 +33,7 @@ const ALLOWED_HOSTS: &[&str] = &[
     "mediafilez.forgecdn.net",
 ];
 
-#[derive(Serialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Debug, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ModHit {
     pub provider: &'static str,
@@ -43,6 +44,15 @@ pub struct ModHit {
     pub downloads: u64,
     pub icon_url: Option<String>,
     pub page_url: Option<String>,
+    /// People following the project (0 when the site does not say).
+    pub followers: u64,
+    /// When the project last changed, as the site writes it (ISO 8601).
+    pub updated: Option<String>,
+    /// Known category ids only, so the page can name them.
+    pub categories: Vec<String>,
+    /// `required`, `optional` or `unsupported`: does the mod have to be on the player's / the server's side?
+    pub client_side: Option<String>,
+    pub server_side: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq, Default)]
@@ -71,7 +81,7 @@ pub struct InstalledMod {
 }
 
 /// The few fields of `fabric.mod.json` the Mods page shows.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct ModMeta {
     pub id: Option<String>,
     pub name: Option<String>,
@@ -156,6 +166,10 @@ pub struct InstallReport {
     pub present: Vec<String>,
     /// Older files of the same mod that were deleted because a version replaced them.
     pub removed: Vec<String>,
+    /// Installed mods that were switched off and had to be switched on, because something needs them.
+    pub enabled: Vec<String>,
+    /// Things the player should know although the install worked.
+    pub warnings: Vec<String>,
 }
 
 /// One published version of a Modrinth project, as the version picker lists it.
@@ -192,10 +206,28 @@ impl Provider {
 // ------------------------------------------------------------ web access
 
 pub fn is_allowed_url(url: &Url) -> bool {
+    // Tests answer in place of the mod sites from this computer; a real build never allows that.
+    #[cfg(test)]
+    if url.host_str() == Some("127.0.0.1") {
+        return true;
+    }
     url.scheme() == "https" && url.host_str().map(|h| ALLOWED_HOSTS.contains(&h)).unwrap_or(false)
 }
 
+/// One client for every request, so searches reuse an open connection instead of
+/// starting a new secure one (and a new worker thread) each time.
 pub(crate) fn client() -> Result<reqwest::blocking::Client, String> {
+    static SHARED: std::sync::Mutex<Option<reqwest::blocking::Client>> = std::sync::Mutex::new(None);
+    let mut shared = SHARED.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(c) = shared.as_ref() {
+        return Ok(c.clone());
+    }
+    let c = new_client()?;
+    *shared = Some(c.clone());
+    Ok(c)
+}
+
+fn new_client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
         .user_agent(concat!("MapleClient-Launcher/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(15))
@@ -232,7 +264,18 @@ pub(crate) fn get_json(c: &reqwest::blocking::Client, url: Url, cf_key: Option<&
             req = req.header("x-api-key", key);
         }
     }
-    let resp = req.send().map_err(|e| net_error(&e))?;
+    read_json(req.send().map_err(|e| net_error(&e))?, &url)
+}
+
+/// Sends a small question to a mod site and reads the answer.
+pub(crate) fn post_json(c: &reqwest::blocking::Client, url: Url, body: &Value) -> Result<Value, String> {
+    if !is_allowed_url(&url) {
+        return Err("Refused to contact an address that is not a known mod site.".to_string());
+    }
+    read_json(c.post(url.clone()).json(body).send().map_err(|e| net_error(&e))?, &url)
+}
+
+fn read_json(resp: reqwest::blocking::Response, url: &Url) -> Result<Value, String> {
     if resp.status().as_u16() == 403 && url.host_str() == Some("api.curseforge.com") {
         return Err("CurseForge refused the request. The API key in this build may be missing or invalid.".to_string());
     }
@@ -249,7 +292,7 @@ pub(crate) fn get_json(c: &reqwest::blocking::Client, url: Url, cf_key: Option<&
     serde_json::from_str(&body).map_err(|e| format!("The mod site's answer could not be read: {e}"))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -264,15 +307,15 @@ pub fn safe_jar_name(name: &str) -> Option<String> {
     ok.then(|| name.to_string())
 }
 
-#[derive(Debug)]
-struct FileSpec {
-    name: String,
-    url: String,
-    sha1: Option<String>,
-    sha512: Option<String>,
+#[derive(Debug, Clone)]
+pub(crate) struct FileSpec {
+    pub name: String,
+    pub url: String,
+    pub sha1: Option<String>,
+    pub sha512: Option<String>,
 }
 
-fn download_mod(c: &reqwest::blocking::Client, spec: &FileSpec, dest: &Path) -> Result<(), String> {
+pub(crate) fn download_mod(c: &reqwest::blocking::Client, spec: &FileSpec, dest: &Path) -> Result<(), String> {
     let url = Url::parse(&spec.url).map_err(|e| format!("Bad download address: {e}"))?;
     if !is_allowed_url(&url) {
         return Err("Refused to download from an address that is not a known mod site.".to_string());
@@ -360,6 +403,9 @@ pub const MODRINTH_CATEGORIES: &[&str] = &[
     "worldgen",
 ];
 
+/// Stands beside the categories in a search: only mods that work on every server.
+pub const ANY_SERVER: &str = "any-server";
+
 pub fn modrinth_facets(mc: &str, loader: &str) -> String {
     modrinth_facets_in(mc, loader, None)
 }
@@ -371,10 +417,37 @@ pub fn modrinth_facets_in(mc: &str, loader: &str, category: Option<&str>) -> Str
         serde_json::json!([format!("versions:{mc}")]),
         serde_json::json!([format!("categories:{loader}")]),
     ];
-    if let Some(c) = category.filter(|c| MODRINTH_CATEGORIES.contains(c)) {
+    // Several categories may be given, separated by commas; a mod has to be in all of them.
+    for c in category.unwrap_or("").split(',').filter(|c| MODRINTH_CATEGORIES.contains(c)).take(4) {
         groups.push(serde_json::json!([format!("categories:{c}")]));
     }
+    // Mods that also work when the server does not have them.
+    if category.unwrap_or("").split(',').any(|c| c == ANY_SERVER) {
+        groups.push(serde_json::json!(["server_side:optional", "server_side:unsupported"]));
+    }
     serde_json::Value::Array(groups).to_string()
+}
+
+/// Modrinth's word for whether a mod belongs on the player's or the server's side.
+pub(crate) fn side(v: &Value, key: &str) -> Option<String> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| matches!(*s, "required" | "optional" | "unsupported"))
+        .map(str::to_string)
+}
+
+pub(crate) fn known_categories(v: &Value) -> Vec<String> {
+    v.get("display_categories")
+        .or_else(|| v.get("categories"))
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_str)
+                .filter(|c| MODRINTH_CATEGORIES.contains(c))
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn parse_modrinth_hits(v: &Value) -> SearchResult {
@@ -399,6 +472,11 @@ pub fn parse_modrinth_hits(v: &Value) -> SearchResult {
                             .filter(|u| u.starts_with("https://cdn.modrinth.com/"))
                             .map(str::to_string),
                         page_url: (!slug.is_empty()).then(|| format!("https://modrinth.com/mod/{slug}")),
+                        followers: h.get("follows").and_then(Value::as_u64).unwrap_or(0),
+                        updated: h.get("date_modified").and_then(Value::as_str).map(str::to_string),
+                        categories: known_categories(h),
+                        client_side: side(h, "client_side"),
+                        server_side: side(h, "server_side"),
                     })
                 })
                 .collect()
@@ -408,7 +486,7 @@ pub fn parse_modrinth_hits(v: &Value) -> SearchResult {
 }
 
 /// The best file for a Modrinth version list (newest first): releases before betas.
-fn modrinth_spec(versions: &Value) -> Result<(FileSpec, Vec<String>), String> {
+pub(crate) fn modrinth_spec(versions: &Value) -> Result<(FileSpec, Vec<String>), String> {
     let list = versions.as_array().ok_or("The mod site's answer was not a version list.")?;
     let chosen = list
         .iter()
@@ -445,7 +523,7 @@ fn modrinth_spec(versions: &Value) -> Result<(FileSpec, Vec<String>), String> {
 }
 
 /// A Modrinth project id or slug: letters, digits, `-` and `_` only.
-fn clean_mod_project(project: &str) -> Result<&str, String> {
+pub(crate) fn clean_mod_project(project: &str) -> Result<&str, String> {
     let ok = !project.is_empty()
         && project.len() <= 64
         && project.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_');
@@ -469,7 +547,7 @@ fn modrinth_versions(c: &reqwest::blocking::Client, project: &str, mc: &str, loa
 }
 
 /// Versions of a project for one Minecraft version, whatever loads them (shaders have their own loaders).
-fn modrinth_versions_any(c: &reqwest::blocking::Client, project: &str, mc: &str) -> Result<Value, String> {
+pub(crate) fn modrinth_versions_any(c: &reqwest::blocking::Client, project: &str, mc: &str) -> Result<Value, String> {
     let project = clean_mod_project(project)?;
     let games = serde_json::json!([mc]).to_string();
     let url = Url::parse_with_params(
@@ -533,51 +611,6 @@ pub fn all_versions(project: &str) -> Result<Vec<ModVersion>, String> {
         .map_err(|e| format!("Bad address: {e}"))?;
     let value = get_json(&c, url, None)?;
     Ok(parse_mod_versions(&value))
-}
-
-/// Installs one chosen version of a Modrinth project, replacing the files in
-/// `replace` (the older copy of the same mod) once the new file is safely on disk.
-pub fn install_version(
-    project: &str,
-    version_id: &str,
-    mods_dir: &Path,
-    replace: &[String],
-) -> Result<InstallReport, String> {
-    let c = client()?;
-    let project = clean_mod_project(project)?;
-    let version_id = clean_mod_project(version_id).map_err(|_| "That mod version looks wrong.".to_string())?;
-    let url = Url::parse(&format!("{MODRINTH_API}/project/{project}/version/{version_id}"))
-        .map_err(|e| format!("Bad address: {e}"))?;
-    let chosen = get_json(&c, url, None)?;
-    let (spec, _dependencies) = modrinth_spec(&Value::Array(vec![chosen]))?;
-    fs::create_dir_all(mods_dir).map_err(|e| format!("Could not create the mods folder: {e}"))?;
-    let dest = mods_dir.join(&spec.name);
-    let switched_off = mods_dir.join(format!("{}{DISABLED_SUFFIX}", spec.name));
-    let mut report = InstallReport::default();
-    if dest.is_file() || switched_off.is_file() {
-        report.present.push(spec.name);
-        return Ok(report);
-    }
-    download_mod(&c, &spec, &dest)?;
-    report.installed.push(spec.name.clone());
-    // The old copy goes only now, so a failed download never leaves the mod missing.
-    for old in replace {
-        let Ok((base, _)) = listed_name(old) else { continue };
-        if base == spec.name || crate::maple_core::is_core_file_name(&base) {
-            continue;
-        }
-        for candidate in [mods_dir.join(&base), mods_dir.join(format!("{base}{DISABLED_SUFFIX}"))] {
-            let meta = read_meta(&candidate);
-            if meta.id.as_deref().map(crate::maple_core::is_core_mod_id).unwrap_or(false) {
-                continue;
-            }
-            if fs::remove_file(&candidate).is_ok() {
-                report.removed.push(base.clone());
-                break;
-            }
-        }
-    }
-    Ok(report)
 }
 
 /// Facets for a Modrinth shader search: shaders that list this Minecraft version.
@@ -653,6 +686,15 @@ pub fn install_shader(project: &str, mc: &str, shaderpacks_dir: &Path) -> Result
     Ok(name)
 }
 
+pub fn remove_shader(shaderpacks_dir: &Path, file_name: &str) -> Result<(), String> {
+    let name = safe_shader_name(file_name).ok_or("That is not a shader file name.")?;
+    let path = shaderpacks_dir.join(name);
+    if !path.is_file() {
+        return Err("That shader is not installed any more.".to_string());
+    }
+    fs::remove_file(&path).map_err(|e| format!("Could not remove the shader: {e}"))
+}
+
 // ----------------------------------------------------------- CurseForge
 
 pub fn parse_curseforge_hits(v: &Value) -> SearchResult {
@@ -689,6 +731,11 @@ pub fn parse_curseforge_hits(v: &Value) -> SearchResult {
                             .and_then(Value::as_str)
                             .filter(|u| u.starts_with("https://www.curseforge.com/"))
                             .map(str::to_string),
+                        followers: h.get("thumbsUpCount").and_then(Value::as_u64).unwrap_or(0),
+                        updated: h.get("dateModified").and_then(Value::as_str).map(str::to_string),
+                        categories: Vec::new(),
+                        client_side: None,
+                        server_side: None,
                     })
                 })
                 .collect()
@@ -919,6 +966,9 @@ pub fn search(
 }
 
 /// Install a mod and the mods it requires into `mods_dir`.
+///
+/// Modrinth installs are planned completely first (see `mod_library`). CurseForge
+/// has no way to look up installed files here, so it keeps the simple walk.
 pub fn install(
     provider: Provider,
     project: &str,
@@ -926,6 +976,10 @@ pub fn install(
     mods_dir: &Path,
     cf_key: Option<&str>,
 ) -> Result<InstallReport, String> {
+    if provider == Provider::Modrinth {
+        return crate::mod_library::install(&crate::mod_library::Site::modrinth()?, project, None, mc, mods_dir, &[]);
+    }
+    let key = cf_key.ok_or("CurseForge needs an API key, which this build does not include.")?;
     let c = client()?;
     fs::create_dir_all(mods_dir).map_err(|e| format!("Could not create the mods folder: {e}"))?;
     let mut report = InstallReport::default();
@@ -941,13 +995,7 @@ pub fn install(
         }
         seen.push(current.clone());
 
-        let (spec, deps) = match provider {
-            Provider::Modrinth => modrinth_spec(&modrinth_versions(&c, &current, mc, "fabric")?)?,
-            Provider::CurseForge => {
-                let key = cf_key.ok_or("CurseForge needs an API key, which this build does not include.")?;
-                curseforge_spec(&curseforge_files(&c, key, &current, mc)?)?
-            }
-        };
+        let (spec, deps) = curseforge_spec(&curseforge_files(&c, key, &current, mc)?)?;
         let dest = mods_dir.join(&spec.name);
         // A copy that was switched off still counts as installed; the player can turn it back on.
         let switched_off = mods_dir.join(format!("{}{DISABLED_SUFFIX}", spec.name));
@@ -975,7 +1023,7 @@ pub fn list_installed(mods_dir: &Path) -> Vec<InstalledMod> {
                     if !(meta.is_file() && (on || off)) {
                         return None;
                     }
-                    let info = read_meta(&e.path());
+                    let info = crate::mod_library::jar(&e.path())?.meta(&e.path());
                     if crate::maple_core::is_core_file_name(&name)
                         || info.id.as_deref().map(crate::maple_core::is_core_mod_id).unwrap_or(false)
                     {
@@ -1003,7 +1051,7 @@ pub fn list_installed(mods_dir: &Path) -> Vec<InstalledMod> {
 pub const DISABLED_SUFFIX: &str = ".disabled";
 
 /// Validates a listed mod file name (`x.jar` or `x.jar.disabled`) and returns it with whether it is enabled.
-fn listed_name(file_name: &str) -> Result<(String, bool), String> {
+pub(crate) fn listed_name(file_name: &str) -> Result<(String, bool), String> {
     let (base, enabled) = match file_name.strip_suffix(DISABLED_SUFFIX) {
         Some(base) => (base, false),
         None => (file_name, true),
@@ -1278,8 +1326,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("sodium-old.jar"), "xx").unwrap();
         // Nothing is downloaded before the ids pass their check, so this fails safely.
-        assert!(install_version("../etc", "AA", dir.path(), &[]).is_err());
-        assert!(install_version("sodium", "a b", dir.path(), &[]).is_err());
+        let site = crate::mod_library::Site::modrinth().unwrap();
+        assert!(crate::mod_library::install(&site, "../etc", Some("AA"), "1.21.11", dir.path(), &[]).is_err());
+        assert!(crate::mod_library::install(&site, "sodium", Some("a b"), "1.21.11", dir.path(), &[]).is_err());
     }
 
     #[test]
@@ -1335,6 +1384,7 @@ mod tests {
             downloads,
             icon_url: None,
             page_url: Some(format!("https://modrinth.com/mod/{slug}")),
+            ..Default::default()
         };
         let mut hits = vec![
             hit("extra", "Reese's Sodium Options", "reeses-sodium-options", 5_000_000),

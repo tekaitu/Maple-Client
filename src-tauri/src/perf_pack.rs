@@ -734,9 +734,42 @@ pub fn remove_managed(
     }
 }
 
+/// True for a Fabric instance that never received the pack. Once there is a record, the person's
+/// own changes to the mods folder are left alone.
+fn needs_first_install(instance_dir: &Path, minecraft: &str) -> bool {
+    supports_modern_perf_pack(minecraft, true) && !manifest_path(instance_dir).is_file()
+}
+
+/// Applies the saved "Yes" to an instance created after it was given. The mods are optional,
+/// so a failure never stops the launch and the next launch tries again.
+pub fn apply_saved_choice(
+    mods_dir: &Path,
+    instance_dir: &Path,
+    minecraft: &str,
+    loader_version: Option<&str>,
+    java_major: Option<u32>,
+) {
+    if !needs_first_install(instance_dir, minecraft) {
+        return;
+    }
+    let result = install_or_update(mods_dir, instance_dir, minecraft, true, loader_version, java_major);
+    if !result.ok {
+        let _ = fs::remove_file(manifest_path(instance_dir));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_saved_choice_reaches_new_fabric_instances_once() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(needs_first_install(dir.path(), "1.21.11"));
+        assert!(!needs_first_install(dir.path(), "1.14.4"));
+        save_manifest(dir.path(), &PerfPackManifest::default()).unwrap();
+        assert!(!needs_first_install(dir.path(), "1.21.11"));
+    }
 
     #[test]
     fn supports_modern_fabric_only() {

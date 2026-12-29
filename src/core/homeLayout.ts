@@ -55,12 +55,13 @@ export const HOME_WIDGET_META: Record<HomeWidgetId, { label: string; description
   },
 };
 
+/** Quick join and downloads start hidden: the launch console and the top bar already offer both. */
 export const DEFAULT_HOME_WIDGETS: HomeWidgetConfig[] = [
   { id: "recentInstances", visible: true, size: "normal" },
   { id: "playPresets", visible: true, size: "normal" },
   { id: "recentServer", visible: true, size: "normal" },
-  { id: "quickJoin", visible: true, size: "normal" },
-  { id: "downloads", visible: true, size: "normal" },
+  { id: "quickJoin", visible: false, size: "normal" },
+  { id: "downloads", visible: false, size: "normal" },
   { id: "insights", visible: true, size: "normal" },
 ];
 
