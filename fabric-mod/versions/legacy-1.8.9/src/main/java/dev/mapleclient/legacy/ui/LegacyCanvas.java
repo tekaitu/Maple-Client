@@ -5,7 +5,6 @@ import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.render.Canvas;
 import dev.mapleclient.core.render.CornerMask;
 import dev.mapleclient.core.render.IconSheet;
-import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ModIcons;
 import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.server.Country;
@@ -44,9 +43,7 @@ import java.util.Map;
  * colours and textures. Render thread only.
  */
 public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, MapleUiNative.HostTextMeasurer {
-    private static final String ICON_SHEET = "/assets/maple_core/" + IconSheet.PATH;
 
-    private static final String MARK = "/assets/maple_core/textures/gui/maple-mark.png";
     /** The handle Maple-UI uses for the Maple mark. */
     static final int MARK_HANDLE = 1;
     /** Minecraft's font sheet: 16 by 16 cells of 8 units, with ASCII characters at their own code. Also its atlas key. */
@@ -60,7 +57,6 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     /** Set when resource packs were reloaded, which can replace the Minecraft font. */
     private static boolean fontChanged;
     private HostWidgets hostWidgets;
-    private BufferedImage mark;
     /** Texels per font unit in {@link #FONT}; 0 until it is read, negative when Minecraft has to draw the text itself. */
     private double fontTexels;
 
@@ -81,7 +77,6 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
     private final Map<Double, LegacyFont> zoomed = new HashMap<Double, LegacyFont>();
     private boolean interUnavailable;
     private boolean vanillaText;
-    private IconSheet icons;
     private final ModIcons modIcons = new ModIcons();
     private int scale = 1;
     private boolean pixelSpace;
@@ -283,10 +278,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
 
     /** The icon at its exact on-screen size, which keeps thin strokes even; null while a large one is being read. */
     private LegacyAtlas.Image iconImage(int index, int pixels) {
-        if (icons == null) {
-            BufferedImage sheet = read(ICON_SHEET, Icons.COLUMNS, Icons.ROWS);
-            icons = new IconSheet(pixels(sheet), sheet.getWidth(), sheet.getHeight());
-        }
+        IconSheet icons = LegacyPictures.icons();
         int[] argb;
         if (ModIcons.isLarge(index)) {
             argb = modIcons.image(index, pixels);
@@ -294,21 +286,6 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             if (argb.length == 0) argb = icons.image(index < ModIcons.DETAILS ? ModIcons.icon(index) : -1, pixels);
         } else argb = icons.image(index, pixels);
         return new LegacyAtlas.Image(pixels, pixels, 0, 0, argb);
-    }
-
-    private static int[] pixels(BufferedImage image) {
-        return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
-    }
-
-    /** Read from the jar: without Fabric API, 1.8.9 does not expose mod assets through the resource manager. */
-    private static BufferedImage read(String asset, int emptyWidth, int emptyHeight) {
-        try (InputStream in = LegacyCanvas.class.getResourceAsStream(asset)) {
-            BufferedImage image = in == null ? null : ImageIO.read(in);
-            if (image != null) return image;
-        } catch (IOException unreadable) {
-            System.err.println("[Maple UI] Could not read " + asset + ": " + unreadable);
-        }
-        return new BufferedImage(emptyWidth, emptyHeight, BufferedImage.TYPE_INT_ARGB);
     }
 
     /** The potion icons of 1.8.9 are 18 pixel cells of the inventory texture; {@code sprite} is the cell number. */
@@ -514,9 +491,7 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
         String key = "mark/" + pixels;
         LegacyAtlas.Region region = atlas.get(key);
         if (region == null) {
-            if (mark == null) mark = read(MARK, 1, 1);
-            region = store(key, new LegacyAtlas.Image(pixels, pixels, 0, 0,
-                ImageScaler.resize(pixels(mark), mark.getWidth(), mark.getHeight(), pixels, pixels)));
+            region = store(key, new LegacyAtlas.Image(pixels, pixels, 0, 0, LegacyPictures.mark(pixels)));
         }
         image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), tintArgb | 0xFFFFFF);
     }

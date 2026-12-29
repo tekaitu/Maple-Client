@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Draws the outer layer of player skins with depth. The game keeps each piece of its player model as a display list, so a piece is raised
@@ -37,11 +38,18 @@ import java.util.Map;
 public final class LegacySkinLayers {
     private static final int KEPT = 64, PIECES = Part.values().length;
 
-    /** The first display list of the skins seen last, by texture, arm width and depth. 0 for a skin without a usable picture. */
-    private static final Map<List<?>, Integer> LISTS = new LinkedHashMap<List<?>, Integer>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<List<?>, Integer> eldest) {
+    private static final class Skin {
+        /** Null once the lists are made. */
+        CompletableFuture<SkinShape> building;
+        /** The first display list, or 0 while there is none and for a skin without a usable picture. */
+        int lists;
+    }
+
+    /** The skins seen last, by texture, arm width and depth. */
+    private static final Map<List<?>, Skin> SKINS = new LinkedHashMap<List<?>, Skin>(16, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<List<?>, Skin> eldest) {
             if (size() <= KEPT) return false;
-            delete(eldest.getValue());
+            delete(eldest.getValue().lists);
             return true;
         }
     };
@@ -99,11 +107,22 @@ public final class LegacySkinLayers {
         if (!(texture instanceof ResourceTexture) || texture instanceof PlayerSkinTexture && downloaded == null) return 0;
         listen();
         List<?> key = Arrays.asList(texture, slim, LegacyMods.skinDepth());
-        Integer known = LISTS.get(key);
-        if (known != null) return known;
-        int lists = compile(downloaded != null ? downloaded : read(skin), slim);
-        LISTS.put(key, lists);
-        return lists;
+        Skin known = SKINS.get(key);
+        if (known == null) {
+            known = new Skin();
+            known.building = SkinShape.later(() -> pixels(downloaded != null ? downloaded : read(skin)), slim, LegacyMods.skinDepth());
+            SKINS.put(key, known);
+        }
+        if (known.building != null && known.building.isDone()) {
+            known.lists = compile(known.building.join());
+            known.building = null;
+        }
+        return known.lists;
+    }
+
+    private static int[] pixels(BufferedImage image) {
+        return image == null || image.getWidth() != SkinShape.SIZE || image.getHeight() != SkinShape.SIZE ? null
+            : image.getRGB(0, 0, SkinShape.SIZE, SkinShape.SIZE, null, 0, SkinShape.SIZE);
     }
 
     private static BufferedImage read(Identifier skin) {
@@ -115,9 +134,8 @@ public final class LegacySkinLayers {
         }
     }
 
-    private static int compile(BufferedImage image, boolean slim) {
-        if (image == null || image.getWidth() != SkinShape.SIZE || image.getHeight() != SkinShape.SIZE) return 0;
-        SkinShape shape = new SkinShape(image.getRGB(0, 0, SkinShape.SIZE, SkinShape.SIZE, null, 0, SkinShape.SIZE), slim, LegacyMods.skinDepth());
+    private static int compile(SkinShape shape) {
+        if (shape == null) return 0;
         int lists = GlAllocationUtils.genLists(PIECES);
         for (Part part : Part.values()) {
             GL11.glNewList(lists + part.ordinal(), GL11.GL_COMPILE);
@@ -143,8 +161,8 @@ public final class LegacySkinLayers {
         if (listening) return;
         listening = true;
         ((ReloadableResourceManager) MinecraftClient.getInstance().getResourceManager()).registerListener(manager -> {
-            for (int lists : LISTS.values()) delete(lists);
-            LISTS.clear();
+            for (Skin skin : SKINS.values()) delete(skin.lists);
+            SKINS.clear();
         });
     }
 }

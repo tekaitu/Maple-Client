@@ -4,6 +4,7 @@ import dev.mapleclient.compat.PlatformCapability;
 import dev.mapleclient.compat.PlatformDescriptor;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
 import dev.mapleclient.legacy.hud.LegacyHud;
+import dev.mapleclient.legacy.ui.LegacyPictures;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -15,6 +16,7 @@ public final class MapleLegacyEntrypoint implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         RuntimeEnvironment.bind(new LegacyRuntimeEnvironment());
+        LegacyPictures.prepare();
         LegacyHud.register();
     }
 

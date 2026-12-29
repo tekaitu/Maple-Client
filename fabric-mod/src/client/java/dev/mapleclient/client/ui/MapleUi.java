@@ -162,7 +162,6 @@ public final class MapleUi {
 
     // ---- icons and brand ------------------------------------------------------------------------------------------
 
-    public static void emptyLibrary(GuiGraphics g, int x, int y, int width, int height) { MapleAssetTextures.drawEmptyLibrary(g, x, y, width, height); }
     public static void loadingFrame(GuiGraphics g, int x, int y, int size, long frame) { MapleAssetTextures.drawLoadingFrame(g, x, y, size, frame); }
 
     /** Width of the brand lockup (mark plus wordmark). */

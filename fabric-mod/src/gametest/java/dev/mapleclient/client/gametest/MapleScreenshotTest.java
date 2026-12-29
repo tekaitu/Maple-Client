@@ -2406,6 +2406,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         String renderer = "net.minecraft.client.renderer.entity.player.AvatarRenderer";
         check("the skin hooks are applied", hasHook(renderer, "maple$raiseSkin") && hasHook(renderer, "maple$raiseSleeve"));
         var players = new java.util.ArrayList<net.minecraft.client.renderer.entity.state.AvatarRenderState>();
+        // The shapes are built beside the game.
+        context.waitFor(mc -> java.util.stream.Stream.of("wide/steve", "slim/alex").allMatch(skin -> dev.mapleclient.client.render.SkinLayers.shape(
+            new net.minecraft.core.ClientAsset.ResourceTexture(net.minecraft.resources.Identifier.withDefaultNamespace("entity/player/" + skin)).texturePath(), skin.startsWith("slim")) != null), 200);
         context.runOnClient(mc -> {
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();
             var mod = dev.mapleclient.client.mod.PvpHooks.SKIN_LAYERS;
