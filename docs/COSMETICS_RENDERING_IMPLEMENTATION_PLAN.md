@@ -5,6 +5,8 @@
 **Contract Reference:** `docs/BACKEND_SPEC.md`  
 **Scope & Boundaries:** Implementation blueprint inside `Maple-Client` only. No `Maple-Website` source changes, no Partner Plugin work, no Maple Shards changes, and **no GIF support**.
 
+**Later change, December 2026:** Maple-UI (`maple-ui-cosmetics`) now reads models and pictures for the game, instead of the Java classes named below.
+
 ---
 
 ## 1. Executive Summary & Architectural Goals
@@ -71,11 +73,11 @@
 - **Rendering Rule:** Never squash the entire sprite sheet into `64 × 32`. Both renderers compute `(col, row)` for active sequence step `floor(elapsedSec * fps)` and crop only the `[frameWidth × frameHeight]` sub-rect inside the uploaded texture.
 
 ### 2.3 3D `.bbmodel` Cosmetics & Animations
-- **Geometry & Limits (`BbModelParser.java` & `src/core/bbmodel.ts`):**
+- **Geometry & Limits (`maple-ui-cosmetics` in Maple-UI & `src/core/bbmodel.ts`):**
   - `MAX_ELEMENTS = 512`, `MAX_GROUPS = 128`, max nesting depth `24`, `MAX_RESOLUTION = 4096`, `MAX_EMBEDDED_PNG_BYTES = 2 MiB`.
   - Support both per-face `faces.{north,south,east,west,up,down}` (`uv`, `rotation`: `0/90/180/270`, `texture: null` disabled faces) and `box_uv: true` (`uv_offset`, `mirror_uv`).
-  - **Coordinate & Rotation Alignment:** Blockbench space `(+X east/left, +Y up, +Z south/back)` maps to:
-    - Minecraft Y-down model space: `(+X, -Y, +Z)`, cube/group rotation `Quaternionf().rotationZYX(-rz, +ry, -rx)` in radians.
+  - **Coordinate & Rotation Alignment:** In Blockbench the player looks north, so `+X` (east) is the player's **right**, `+Y` up and `+Z` the back. It maps to:
+    - Minecraft's player model, where `+X` is the player's left and Y points down: `(-X, 24 - Y, +Z)`. That is a turn. Flipping only Y draws a mirror image, which the game did until December 2026.
     - Launcher CSS 3D space: `[x, 16 - y, -z]`, CSS transform order `rotateZ(rz) rotateY(ry) rotateX(rx)` with angles `[+rotBb[0], -rotBb[1], -rotBb[2]]` (`diag(1, -1, -1)` reflection parity).
 - **Textures on `.bbmodel`:** Verified external `textureUrl` PNG or embedded `data:image/png;base64,...` (`textures[0]`, expandable cleanly to per-face texture index if multiple textures exist in future packs). Optional `metadata.animation` applies uniform sprite-sheet UV scaling/offsetting to `.bbmodel` face UVs as well.
 - **`.bbmodel` Keyframe Animations (`animations` array):**

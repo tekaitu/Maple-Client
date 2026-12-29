@@ -1,7 +1,9 @@
 package dev.mapleclient.client.cosmetics;
 
 import com.sun.net.httpserver.HttpServer;
-import dev.mapleclient.core.cosmetics.BbModel;
+import com.mojang.blaze3d.platform.NativeImage;
+import dev.mapleclient.client.nativeui.MapleUiNative;
+import dev.mapleclient.core.cosmetics.CosmeticModel;
 import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import net.minecraft.resources.Identifier;
@@ -81,7 +83,7 @@ class MapleCosmeticManagerTest {
         });
         server.start();
 
-        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        TestHost texBackend = new TestHost();
         MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
 
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -102,7 +104,7 @@ class MapleCosmeticManagerTest {
         List<MapleCosmeticManager.RenderableCosmetic> loaded = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
         assertEquals(1, loaded.size());
         assertEquals("hat-crown", loaded.get(0).id());
-        assertEquals(BbModel.BoneAnchor.HEAD, loaded.get(0).model().rootGroups().get(0).anchor());
+        assertEquals(CosmeticModel.Bone.HEAD, loaded.get(0).model().parts().get(0).bone);
         assertTrue(texBackend.active.contains(loaded.get(0).textureId()));
         assertTrue(Files.isRegularFile(tempDir.resolve(crownSha + ".bbmodel")));
         assertTrue(Files.isRegularFile(tempDir.resolve(pngSha + ".png")));
@@ -196,7 +198,7 @@ class MapleCosmeticManagerTest {
         );
         server.start();
 
-        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        TestHost texBackend = new TestHost();
         MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
 
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -262,7 +264,7 @@ class MapleCosmeticManagerTest {
         );
         server.start();
 
-        RecordingTextureBackend texBackend = new RecordingTextureBackend();
+        TestHost texBackend = new TestHost();
         MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
 
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -324,6 +326,24 @@ class MapleCosmeticManagerTest {
         MapleCosmeticManager.onSessionStateChanged();
         awaitCondition(3000, () -> MapleCosmeticManager.readyCosmetic(staticCape) != null);
         assertEquals(hitsBefore, staticHits.get());
+    }
+
+    @Test
+    void downloadsNothingWithoutTheLibrary(@TempDir Path tempDir) throws Exception {
+        AtomicInteger hits = new AtomicInteger();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", ex -> hits.incrementAndGet());
+        server.start();
+        TestHost host = new TestHost();
+        host.ready = false;
+        MapleCosmeticManager.configureForTesting(tempDir, host, true);
+        MaplePlatformState.Cosmetic cape = new MaplePlatformState.Cosmetic("cape", "cape", "Cape",
+            "http://127.0.0.1:" + server.getAddress().getPort() + "/cape.png", "png", "v1", null, null, "a".repeat(64), null);
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(cape)));
+        MapleCosmeticManager.onSessionStateChanged();
+        awaitCondition(3000, () -> MapleCosmeticManager.isFailed(cape) && MapleCosmeticManager.inFlightCount() == 0);
+        assertEquals(0, hits.get());
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
     }
 
     private static byte[] makePng(int width, int height) {
@@ -422,28 +442,34 @@ class MapleCosmeticManagerTest {
         assertTrue(cond.check(), "Timed out waiting for async cosmetic condition");
     }
 
-    private static final class RecordingTextureBackend implements MapleCosmeticManager.TextureBackend {
+    /** Stands in for the game and for Maple-UI, whose own tests cover what it makes of the files. */
+    private static final class TestHost implements MapleCosmeticManager.Host {
         final Set<Identifier> active = ConcurrentHashMap.newKeySet();
         final Set<Identifier> released = ConcurrentHashMap.newKeySet();
+        final AtomicInteger names = new AtomicInteger();
 
-        @Override
-        public MapleCosmeticManager.UploadedTexture upload(String cosmeticId, String keyHash, byte[] pngBytes) {
-            Identifier id = Identifier.fromNamespaceAndPath("maple_core", "test/" + cosmeticId + "/" + keyHash);
-            active.add(id);
-            int w = 16, h = 16;
-            if (pngBytes != null && pngBytes.length >= 24) {
-                w = ((pngBytes[16] & 0xFF) << 24) | ((pngBytes[17] & 0xFF) << 16) | ((pngBytes[18] & 0xFF) << 8) | (pngBytes[19] & 0xFF);
-                h = ((pngBytes[20] & 0xFF) << 24) | ((pngBytes[21] & 0xFF) << 16) | ((pngBytes[22] & 0xFF) << 8) | (pngBytes[23] & 0xFF);
-            }
-            return new MapleCosmeticManager.UploadedTexture(id, w, h);
+        boolean ready = true;
+
+        @Override public boolean ready() { return ready; }
+
+        @Override public MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) {
+            if (model != null && new String(model, StandardCharsets.UTF_8).startsWith("{bad")) throw new IllegalArgumentException("not a Blockbench model");
+            int width = picture == null ? 16 : java.nio.ByteBuffer.wrap(picture).getInt(16), height = picture == null ? 16 : java.nio.ByteBuffer.wrap(picture).getInt(20);
+            int bone = (kind.equals("hats") ? CosmeticModel.Bone.HEAD : CosmeticModel.Bone.BODY).ordinal();
+            return new MapleUiNative.LoadedCosmetic(CosmeticModel.of(new int[] {width, height, 0, bone, 0, 0}, new float[3]), null);
         }
 
-        @Override
-        public void release(Identifier textureId) {
-            if (textureId != null) {
-                active.remove(textureId);
-                released.add(textureId);
-            }
+        @Override public synchronized void execute(Runnable task) { task.run(); }
+
+        @Override public Identifier upload(NativeImage picture) {
+            Identifier id = Identifier.fromNamespaceAndPath("maple_core", "test/" + names.incrementAndGet());
+            active.add(id);
+            return id;
+        }
+
+        @Override public void release(Identifier textureId) {
+            active.remove(textureId);
+            released.add(textureId);
         }
     }
 }

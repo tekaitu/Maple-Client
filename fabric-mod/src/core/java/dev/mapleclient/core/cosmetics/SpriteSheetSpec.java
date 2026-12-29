@@ -4,22 +4,16 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Pure Java 8 canonical specification and validator for Maple static PNG capes and animated PNG sprite sheets.
+ * The frames of an animated cape: which sizes are allowed and which frame shows when.
  *
- * <p>Validation limits and frame-stepping math mirror {@code src/core/capeFormat.ts} and
- * {@code src-tauri/src/maple_auth.rs} bit-for-bit. GIF, WebP, and APNG containers are rejected explicitly.
+ * <p>The limits and the frame math are the same as in {@code src/core/capeFormat.ts} and {@code src-tauri/src/maple_auth.rs}.
+ * Maple-UI reads the picture itself.
  */
 public final class SpriteSheetSpec {
     public static final int MAX_ASSET_BYTES = 8 * 1024 * 1024;
-    public static final int MAX_DIMENSION = 8192;
-    public static final long MAX_PIXELS = 8_388_608L;
     public static final int MAX_FRAMES = 128;
     public static final int MAX_SEQUENCE_LENGTH = 512;
     public static final int DEFAULT_FPS = 10;
-
-    private static final byte[] PNG_SIG = new byte[] {
-        (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
-    };
 
     public enum Layout {
         VERTICAL,
@@ -49,25 +43,6 @@ public final class SpriteSheetSpec {
             }
             return FORWARD;
         }
-    }
-
-    public static final class PngHeader {
-        private final int width;
-        private final int height;
-        private final int bitDepth;
-        private final int colorType;
-
-        public PngHeader(int width, int height, int bitDepth, int colorType) {
-            this.width = width;
-            this.height = height;
-            this.bitDepth = bitDepth;
-            this.colorType = colorType;
-        }
-
-        public int width() { return width; }
-        public int height() { return height; }
-        public int bitDepth() { return bitDepth; }
-        public int colorType() { return colorType; }
     }
 
     private final Layout layout;
@@ -272,71 +247,15 @@ public final class SpriteSheetSpec {
         return lower.endsWith(".gif");
     }
 
-    public static PngHeader validatePngHeader(byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            throw new IllegalArgumentException("PNG file is empty");
-        }
-        if (bytes.length > MAX_ASSET_BYTES) {
-            throw new IllegalArgumentException("PNG exceeds 8 MiB limit");
-        }
-        if (bytes.length >= 6
-            && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F'
-            && bytes[3] == '8' && (bytes[4] == '7' || bytes[4] == '9') && bytes[5] == 'a') {
-            throw new IllegalArgumentException("GIF files are not supported; use PNG or PNG sprite sheet");
-        }
-        if (bytes.length >= 12
-            && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
-            && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
-            throw new IllegalArgumentException("WebP files are not supported; use PNG or PNG sprite sheet");
-        }
-        if (bytes.length < 29) {
-            throw new IllegalArgumentException("Truncated PNG header");
-        }
-        for (int i = 0; i < PNG_SIG.length; i++) {
-            if (bytes[i] != PNG_SIG[i]) {
-                throw new IllegalArgumentException("Invalid PNG signature");
-            }
-        }
-        int ihdrLen = readU32Be(bytes, 8);
-        if (ihdrLen != 13
-            || bytes[12] != 'I' || bytes[13] != 'H' || bytes[14] != 'D' || bytes[15] != 'R') {
-            throw new IllegalArgumentException("Malformed PNG IHDR chunk");
-        }
-        int width = readU32Be(bytes, 16);
-        int height = readU32Be(bytes, 20);
-        int bitDepth = bytes[24] & 0xFF;
-        int colorType = bytes[25] & 0xFF;
-
-        if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
-            throw new IllegalArgumentException("PNG dimensions exceed 8192px limit: " + width + "x" + height);
-        }
-        if (((long) width) * ((long) height) > MAX_PIXELS) {
-            throw new IllegalArgumentException("PNG pixel count exceeds 8 MP limit");
-        }
-        if (!(bitDepth == 1 || bitDepth == 2 || bitDepth == 4 || bitDepth == 8 || bitDepth == 16)) {
-            throw new IllegalArgumentException("Unsupported PNG bit depth: " + bitDepth);
-        }
-        if (!(colorType == 0 || colorType == 2 || colorType == 3 || colorType == 4 || colorType == 6)) {
-            throw new IllegalArgumentException("Unsupported PNG color type: " + colorType);
-        }
-        if (containsApngActl(bytes)) {
-            throw new IllegalArgumentException("APNG files are not supported; use a PNG sprite sheet");
-        }
-        return new PngHeader(width, height, bitDepth, colorType);
-    }
-
-    public static PngHeader validateCapePng(byte[] bytes, SpriteSheetSpec spec) {
-        PngHeader header = validatePngHeader(bytes);
-        int width = header.width();
-        int height = header.height();
-
+    /** Throws when a cape picture of this size does not have the frames that {@code spec} describes. Without one it is a still cape. */
+    public static void requireCapeSize(int width, int height, SpriteSheetSpec spec) {
         if (spec == null) {
             if (!isAllowedCapeFrameSize(width, height)) {
                 throw new IllegalArgumentException(
                     "Static cape PNG must be 64x32, 128x64, or 256x128 (got " + width + "x" + height + ")"
                 );
             }
-            return header;
+            return;
         }
 
         int fw = spec.frameWidth > 0 ? spec.frameWidth : (spec.layout == Layout.VERTICAL ? width : 0);
@@ -369,7 +288,6 @@ public final class SpriteSheetSpec {
                 );
             }
         }
-        return header;
     }
 
     private static int[] buildSequence(int frameCount, PlaybackOrder order, int[] explicitFrames) {
@@ -402,37 +320,6 @@ public final class SpriteSheetSpec {
             seq[i] = i;
         }
         return seq;
-    }
-
-    private static boolean containsApngActl(byte[] bytes) {
-        int offset = 8;
-        while (offset + 8 <= bytes.length) {
-            long len = readU32Be(bytes, offset) & 0xFFFFFFFFL;
-            byte a = bytes[offset + 4];
-            byte b = bytes[offset + 5];
-            byte c = bytes[offset + 6];
-            byte d = bytes[offset + 7];
-            if (a == 'a' && b == 'c' && c == 'T' && d == 'L') {
-                return true;
-            }
-            if ((a == 'I' && b == 'D' && c == 'A' && d == 'T')
-                || (a == 'I' && b == 'E' && c == 'N' && d == 'D')) {
-                return false;
-            }
-            long next = offset + 12L + len;
-            if (next <= offset || next > bytes.length) {
-                return false;
-            }
-            offset = (int) next;
-        }
-        return false;
-    }
-
-    private static int readU32Be(byte[] bytes, int off) {
-        return ((bytes[off] & 0xFF) << 24)
-            | ((bytes[off + 1] & 0xFF) << 16)
-            | ((bytes[off + 2] & 0xFF) << 8)
-            | (bytes[off + 3] & 0xFF);
     }
 
     @Override

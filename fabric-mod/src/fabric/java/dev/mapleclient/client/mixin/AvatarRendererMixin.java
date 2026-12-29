@@ -59,7 +59,7 @@ public abstract class AvatarRendererMixin {
             UUID uuid = avatar.getUUID();
             if (state instanceof MapleAvatarRenderStateAccess access) {
                 access.maple$setPlayerUuid(uuid);
-                access.maple$setCosmetics(MapleCosmeticManager.cosmeticsForPlayer(uuid));
+                MapleCosmeticLayer.prepare(state, MapleCosmeticManager.cosmeticsForPlayer(uuid));
             }
             if (state != null && state.nameTag != null && avatar instanceof net.minecraft.world.entity.player.Player) {
                 state.nameTag = PvpHooks.hideName(dev.mapleclient.client.glyph.MapleGlyph.decorate(state.nameTag, uuid));

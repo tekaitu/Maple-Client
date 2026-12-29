@@ -114,8 +114,8 @@ public final class FriendsListMod extends HudMod {
         surface(canvas, x, y, w, h, 8, c, t);
         boolean shadow = shadowOn(c);
         int cy = y + PAD;
-        canvas.icon(Icons.MULTIPLAYER, x + PAD, cy + 1, 9, t.text);
-        canvas.text("Friends", TextStyle.HUD, x + PAD + 12, cy, t.text, shadow);
+        canvas.icon(Icons.MULTIPLAYER, x + PAD, cy + 1, 9, textColor(c));
+        canvas.text("Friends", TextStyle.HUD, x + PAD + 12, cy, textColor(c), shadow);
         String count = countOnline() + " online";
         int cw = m.text().width(count, TextStyle.HUD);
         int dotX = x + w - PAD - cw - 8;
