@@ -4,10 +4,12 @@ use std::path::{Path, PathBuf};
 
 /// The Maple Core Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
 /// Set MAPLE_CORE_JAR (or legacy CIRRUS_MOD_JAR) to point at a specific jar; otherwise fabric-mod/build/libs is searched.
-/// Without a jar the launcher still builds (development), and simply has no mod to install.
+/// A debug build works without a jar and has no mod to install. A release build without the mod would start
+/// Minecraft without Maple, so it stops here unless MAPLE_ALLOW_MISSING_CORE=1 says that is intended.
 fn main() {
     println!("cargo:rerun-if-env-changed=MAPLE_CORE_JAR");
     println!("cargo:rerun-if-env-changed=CIRRUS_MOD_JAR");
+    println!("cargo:rerun-if-env-changed=MAPLE_ALLOW_MISSING_CORE");
     println!("cargo:rerun-if-changed=../fabric-mod/build/libs");
     println!("cargo:rerun-if-changed=../assets/maple-client/v1");
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default());
@@ -18,13 +20,25 @@ fn main() {
         .or_else(|| std::env::var("CIRRUS_MOD_JAR").ok())
         .map(PathBuf::from)
         .or_else(|| find_in_libs(&manifest.join("../fabric-mod/build/libs")));
+    let release = std::env::var("PROFILE").is_ok_and(|p| p == "release");
+    let missing_allowed = std::env::var("MAPLE_ALLOW_MISSING_CORE").is_ok_and(|v| v == "1");
     match source {
-        Some(path) if path.is_file() => {
+        Some(path) => {
+            let jar = fs::read(&path).unwrap_or_else(|e| panic!("Could not read the Maple mod {}: {e}", path.display()));
+            assert!(
+                is_fabric_mod(&jar),
+                "{} is not the Maple Fabric mod (it lacks fabric.mod.json or the dev.mapleclient.core classes).",
+                path.display()
+            );
             println!("cargo:warning=Embedding Maple Core Fabric mod: {}", path.display());
-            fs::copy(&path, &out).expect("copy the Maple Core mod jar");
+            fs::write(&out, jar).expect("copy the Maple Core mod jar");
         }
-        _ => {
-            println!("cargo:warning=No Maple Core Fabric mod jar found; this build will rely on cached/downloaded Core or placeholder.");
+        None if release && !missing_allowed => panic!(
+            "The Maple Fabric mod is not built, so this launcher would start Minecraft without Maple. \
+             Run \"gradlew build\" in fabric-mod first, or set MAPLE_CORE_JAR to the mod's jar."
+        ),
+        None => {
+            println!("cargo:warning=No Maple Core Fabric mod jar found; this build has no Maple mod to install.");
             fs::write(&out, []).expect("write placeholder");
         }
     }
@@ -51,6 +65,15 @@ fn main() {
     tauri_build::build()
 }
 
+/// File names sit uncompressed in a jar's directory, so no zip reader is needed here.
+/// A mod file without Maple's Core classes stops Minecraft at start, so it does not count either.
+fn is_fabric_mod(jar: &[u8]) -> bool {
+    let has = |entry: &[u8]| jar.windows(entry.len()).any(|part| part == entry);
+    jar.starts_with(b"PK") && has(b"fabric.mod.json") && has(b"dev/mapleclient/core/")
+}
+
+/// The same folder also receives `maple-core-<version>-java8.jar`, the class library of the older
+/// Minecraft adapters. That one is not a mod, so only the mod's own file names count.
 fn find_in_libs(dir: &Path) -> Option<PathBuf> {
     let mut jars: Vec<PathBuf> = fs::read_dir(dir)
         .ok()?
@@ -58,9 +81,7 @@ fn find_in_libs(dir: &Path) -> Option<PathBuf> {
         .map(|e| e.path())
         .filter(|p| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            (name.starts_with("maple-core-")
-                || name.starts_with("maple-client-fabric-")
-                || name.starts_with("cirrus-fabric-"))
+            (name.starts_with("maple-client-fabric-") || name.starts_with("cirrus-fabric-"))
                 && name.ends_with(".jar")
                 && !name.contains("-sources")
                 && !name.contains("-dev")
