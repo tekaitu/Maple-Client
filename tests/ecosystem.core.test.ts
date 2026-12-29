@@ -23,7 +23,7 @@ import {
   setHomeWidgetSize,
   toggleHomeWidget,
 } from "../src/core/homeLayout";
-import { buildGamingInsights, evaluateMilestones, recordGamingSession } from "../src/core/insights";
+import { buildGamingInsights, adoptPlaySessions, evaluateMilestones } from "../src/core/insights";
 import {
   createInstanceSnapshot,
   diffSnapshotAgainstInstance,
@@ -146,14 +146,20 @@ describe("Maple Ecosystem Core", () => {
 
   it("computes real gaming insights and event-driven milestones", () => {
     const inst = makeInstance({ playTimeMs: 4_000_000 });
-    recordGamingSession({
-      instanceId: inst.id,
-      instanceName: inst.name,
-      minecraft: inst.minecraft,
+    const played = {
+      sessionId: "a1",
+      minecraftVersion: inst.minecraft,
       loader: inst.loader,
-      startedAt: 100_000,
-      endedAt: 160_000,
-    });
+      startedAtMs: 100_000,
+      playedMs: 60_000,
+      ended: true,
+      serverAddress: null,
+    };
+    adoptPlaySessions([played, { ...played, sessionId: "still-running", ended: false }]);
+    // Reading the launcher's record again must not count anything twice.
+    adoptPlaySessions([played]);
+    expect(buildGamingInsights([]).totalMs).toBe(60_000);
+    expect(buildGamingInsights([]).sessionCount).toBe(1);
     const insights = buildGamingInsights([inst]);
     expect(insights.totalMs).toBe(4_000_000);
     expect(insights.mostPlayedInstance?.name).toBe("Survival SMP");

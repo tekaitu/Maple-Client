@@ -469,6 +469,11 @@
 .studio-library-item.is-selected {
   background: var(--accent-soft);
 }
+.studio-cosmetic-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .studio-library-main {
   display: flex;
   align-items: center;

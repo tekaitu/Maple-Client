@@ -370,7 +370,7 @@ pub fn texture_from_profile(profile: &Value) -> Option<(String, String)> {
 /// What the character preview needs: the skin PNG, the arm model, and the
 /// account's own cape when it has one. Addresses are data URLs so the window
 /// never loads an image from the network (and the CSP stays tight).
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Appearance {
     pub id: String,
@@ -387,6 +387,12 @@ pub struct Appearance {
 pub fn download_texture(client: &Client, url: &str) -> Result<Vec<u8>, String> {
     let url = texture_url(url)
         .ok_or_else(|| "Only skins hosted on textures.minecraft.net can be added by address.".to_string())?;
+    // The address names the content, so a copy on disk is always the right one.
+    if let Some(picture) = crate::picture_cache::shared().and_then(|cache| cache.get(&url, None)) {
+        if picture.bytes.len() <= MAX_SKIN_BYTES && validate_png(&picture.bytes).is_ok() {
+            return Ok(picture.bytes);
+        }
+    }
     let resp = client.get(&url).send().map_err(|_| "Could not download the skin. Check your internet connection.".to_string())?;
     if !resp.status().is_success() {
         return Err(format!("The skin could not be downloaded (HTTP {}).", resp.status().as_u16()));
@@ -458,6 +464,42 @@ pub fn fetch_appearance(client: &Client, ep: &Endpoints, who: &str) -> Result<Ap
         skin_hash,
         legacy,
     })
+}
+
+/// Keeps the last appearance of a player on disk and gives it back while Mojang can't be reached,
+/// so that the launcher also shows the player's own skin offline.
+pub fn or_last_known(dir: Option<&Path>, who: &str, fetched: Result<Appearance, String>) -> Result<Appearance, String> {
+    let who = who.trim().replace('-', "").to_ascii_lowercase();
+    let Some(dir) = dir.filter(|_| !who.is_empty() && who.len() <= 32 && who.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
+    else {
+        return fetched;
+    };
+    let file = dir.join(format!("{who}.json"));
+    match fetched {
+        Ok(appearance) => {
+            if let Ok(text) = serde_json::to_vec(&appearance) {
+                let _ = fs::create_dir_all(dir).and_then(|()| forget_old_copies(dir)).and_then(|()| fs::write(&file, text));
+            }
+            Ok(appearance)
+        }
+        // Mojang answered that there is nothing to show.
+        Err(reason) if reason.starts_with("There is no") || reason.starts_with("That player") || reason.contains("no custom skin") => {
+            Err(reason)
+        }
+        Err(reason) => fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok()).ok_or(reason),
+    }
+}
+
+fn forget_old_copies(dir: &Path) -> std::io::Result<()> {
+    let mut files: Vec<_> = fs::read_dir(dir)?
+        .flatten()
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .collect();
+    files.sort();
+    for (_, path) in files.iter().rev().skip(63) {
+        fs::remove_file(path)?;
+    }
+    Ok(())
 }
 
 /// One cape the signed-in account owns, as Minecraft's own profile lists it.
@@ -710,6 +752,26 @@ mod tests {
         let ep = Endpoints { profile_by_name: String::new(), session_profile: String::new(), upload: "http://127.0.0.1:9/".into() };
         assert!(apply(&client, &ep, "token", "classic", &fake_png(64, 32)).unwrap_err().contains("64 x 32"));
         assert!(apply(&client, &ep, "token", "huge", &fake_png(64, 64)).unwrap_err().contains("Classic or Slim"));
+    }
+
+    #[test]
+    fn the_last_known_appearance_helps_out_while_mojang_is_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let me = Appearance {
+            id: "ab".into(),
+            name: "Alex".into(),
+            model: "slim".into(),
+            skin: "data:,".into(),
+            cape: None,
+            skin_hash: None,
+            legacy: false,
+        };
+        let away = || Err("Could not reach Mojang's servers. Check your internet connection.".to_string());
+        assert!(or_last_known(Some(dir.path()), "Alex", away()).is_err(), "nothing known yet");
+        or_last_known(Some(dir.path()), "Alex", Ok(me.clone())).unwrap();
+        assert_eq!(or_last_known(Some(dir.path()), "alex", away()), Ok(me));
+        assert!(or_last_known(Some(dir.path()), "alex", Err("That player does not exist.".into())).is_err());
+        assert!(or_last_known(Some(dir.path()), "../alex", away()).is_err());
     }
 
     #[test]

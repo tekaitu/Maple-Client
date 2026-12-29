@@ -17,7 +17,9 @@ import { SkinHead } from "../components/SkinHead";
 import { FrontIcon, PixelHead } from "../components/FrontPrimitives";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { Badge, Banner, Skeleton } from "../components/ui";
-import { formatCosmeticKind } from "../core/maplePlatform";
+import { WebPicture } from "../components/WebPicture";
+import { cosmeticThumbnail, formatCosmeticKind } from "../core/maplePlatform";
+import { cachedPicture } from "../core/pictures";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
@@ -180,7 +182,7 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
         id: `maple:${cos.id}`,
         alias: cos.name || cos.id,
         active: cos.equipped,
-        cape: cos.textureUrl,
+        cape: cachedPicture(cos.textureUrl),
         source: "maple",
         animation: extractCapeAnimationSpec(cos),
       });
@@ -937,6 +939,15 @@ export function SkinsPage({ data, onNavigate }: { data: AppData; onNavigate: (pa
                 <ul className="studio-library">
                   {data.maple.snapshot.cosmetics.map((cos) => (
                     <li key={cos.id} className={`studio-library-item ${cos.equipped ? "is-selected" : ""}`.trim()}>
+                      <span className="studio-library-art" aria-hidden="true">
+                        <WebPicture
+                          className="studio-cosmetic-thumb"
+                          src={cosmeticThumbnail(cos)}
+                          size={128}
+                          loading="lazy"
+                          fallback={<FrontIcon name="shirt" size={20} />}
+                        />
+                      </span>
                       <div className="studio-library-text">
                         <span className="studio-library-name">{cos.name}</span>
                         <span className="muted small">{formatCosmeticKind(cos.kind)}</span>

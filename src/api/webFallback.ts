@@ -47,6 +47,8 @@ import type {
   PerfPackResult,
   PerfPackStatus,
   PlayerAppearance,
+  AccountPlaytime,
+  LocalPlayActivity,
   PlaytimeStats,
   Profile,
   SaveOutcome,
@@ -111,6 +113,7 @@ const STORAGE_SKINS = "maple.web.skins";
 const STORAGE_PROFILES = "maple.web.profiles";
 const STORAGE_PERF_PACK = "maple.web.perfPack";
 const STORAGE_PLAYTIME_ARCHIVE = "maple.web.playtimeArchive";
+const STORAGE_PLAY_ACTIVITY = "maple.web.playActivity";
 
 const APP_VERSION = "0.4.0";
 const TARGET_MC = "1.21.11";
@@ -258,6 +261,8 @@ let runningGame: { running: boolean; log: string; timer: number | null; startedA
   startedAt: 0,
   instanceId: null,
 };
+
+const NO_PLAY_ACTIVITY: LocalPlayActivity = { share: true, waiting: 0, sessions: [] };
 
 interface PlaytimeArchive {
   totalMs: number;
@@ -770,6 +775,18 @@ export const webFallback = {
     };
   },
 
+  playActivity: async (): Promise<LocalPlayActivity> => readJson(STORAGE_PLAY_ACTIVITY, NO_PLAY_ACTIVITY),
+
+  setPlaytimeSharing: async (share: boolean): Promise<LocalPlayActivity> => {
+    const next = { ...readJson<LocalPlayActivity>(STORAGE_PLAY_ACTIVITY, NO_PLAY_ACTIVITY), share };
+    writeJson(STORAGE_PLAY_ACTIVITY, next);
+    return next;
+  },
+
+  accountPlaytime: async (): Promise<AccountPlaytime | null> => null,
+
+  deleteAccountPlaytime: async (): Promise<void> => undefined,
+
   repairInstance: async (id: string): Promise<GameInstallResult> => {
     const inst = loadInstances().find((i) => i.id === id);
     return { status: "installed", message: null, loader: inst?.loaderVersion ?? null };
@@ -927,6 +944,20 @@ export const webFallback = {
   stopGame: async (): Promise<boolean> => {
     const elapsedMs = runningGame.startedAt > 0 ? Math.max(1000, Date.now() - runningGame.startedAt) : 0;
     const playedId = runningGame.instanceId;
+    if (elapsedMs > 0) {
+      const played = loadInstances().find((i) => i.id === playedId);
+      const activity = readJson<LocalPlayActivity>(STORAGE_PLAY_ACTIVITY, NO_PLAY_ACTIVITY);
+      const session = {
+        sessionId: `web-${runningGame.startedAt}`,
+        minecraftVersion: played?.minecraft ?? "",
+        loader: played?.loader ?? "vanilla",
+        startedAtMs: runningGame.startedAt,
+        playedMs: elapsedMs,
+        ended: true,
+        serverAddress: null,
+      };
+      writeJson(STORAGE_PLAY_ACTIVITY, { ...activity, sessions: [session, ...activity.sessions].slice(0, 10) });
+    }
     runningGame.running = false;
     runningGame.startedAt = 0;
     runningGame.instanceId = null;

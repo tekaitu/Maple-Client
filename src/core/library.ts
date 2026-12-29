@@ -1,3 +1,4 @@
+import { cachedPicture } from "./pictures";
 import type { InstalledMod, LibraryEntry, ModHit, ModInstallReport, ModSide } from "../api/types";
 import { MOD_CATEGORIES, installedFor } from "./mods";
 import { BrowsingCache } from "./packs";
@@ -27,11 +28,11 @@ export function librarySearchKey(kind: string, version: string, filter: string |
 }
 
 /**
- * Picture addresses go through here, so a local picture cache can take over in one place.
- * `_size` is the width in pixels a small copy would need on a sharp screen.
+ * Picture addresses go through here, so that the launcher's picture cache keeps them.
+ * `size` is the width in pixels a small copy would need on a sharp screen.
  */
-export function libraryPicture(url: string, _size?: number): string {
-  return url;
+export function libraryPicture(url: string, size?: number): string {
+  return cachedPicture(url, size);
 }
 
 export interface InstalledMatch {

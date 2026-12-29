@@ -26,6 +26,8 @@ pub mod mrpack;
 pub mod optifine;
 pub mod packs;
 pub mod perf_pack;
+pub mod picture_cache;
+pub mod playtime_sync;
 pub mod runtime;
 pub mod server_recognition;
 pub mod servers;
@@ -1061,6 +1063,44 @@ fn get_playtime_stats(app: AppHandle, auth: State<'_, AuthState>) -> Result<inst
     Ok(instance::playtime_stats_for_uuid(&root, verified_uuid.as_deref()))
 }
 
+/// The last sessions on this PC. No network.
+#[tauri::command]
+fn play_activity(app: AppHandle) -> Result<playtime_sync::LocalActivity, String> {
+    Ok(playtime_sync::local_activity(&game_root(&app)?.0))
+}
+
+#[tauri::command]
+fn set_playtime_sharing(app: AppHandle, share: bool) -> Result<playtime_sync::LocalActivity, String> {
+    let (root, _) = game_root(&app)?;
+    playtime_sync::set_share(&root, share);
+    Ok(playtime_sync::local_activity(&root))
+}
+
+/// Playtime on all PCs of the signed-in player, from the website. `None` when nobody is signed in.
+#[tauri::command]
+async fn account_playtime(app: AppHandle) -> Result<Option<playtime_sync::AccountPlaytime>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _) = game_root(&app)?;
+        let auth = app.state::<maple_auth::MapleAuthState>();
+        playtime_sync::account_playtime(&root, &auth, &maple_auth::api_base(), &maple_store_for_app(&app))
+            .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not load your playtime: {e}"))?
+}
+
+#[tauri::command]
+async fn delete_account_playtime(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _) = game_root(&app)?;
+        let auth = app.state::<maple_auth::MapleAuthState>();
+        playtime_sync::delete_account_playtime(&root, &auth, &maple_auth::api_base(), &maple_store_for_app(&app))
+            .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not delete your playtime: {e}"))?
+}
+
 #[tauri::command]
 fn clone_instance(app: AppHandle, id: String, name: String, copy_data: bool) -> Result<instance::InstanceView, String> {
     let (root, _) = game_root(&app)?;
@@ -1207,7 +1247,7 @@ const APPEARANCE_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 #[derive(Default)]
 struct AppearanceCache(Mutex<std::collections::HashMap<String, (std::time::Instant, skins::Appearance)>>);
 
-async fn appearance_for(cache: &AppearanceCache, player: String, force: bool) -> Result<skins::Appearance, String> {
+async fn appearance_for(app: &AppHandle, cache: &AppearanceCache, player: String, force: bool) -> Result<skins::Appearance, String> {
     let key = player.trim().to_ascii_lowercase();
     if key.is_empty() {
         return Err("No player was given.".to_string());
@@ -1222,11 +1262,13 @@ async fn appearance_for(cache: &AppearanceCache, player: String, force: bool) ->
         }
     }
     let lookup = player.clone();
+    let copies = app.path().app_local_data_dir().ok().map(|dir| dir.join("appearances"));
     // Keep Mojang's reason (rate limit, rejected texture host, timeout) instead
     // of turning every failure into "could not be loaded".
     let appearance = tauri::async_runtime::spawn_blocking(move || {
         let client = skins::http_client()?;
-        skins::fetch_appearance(&client, &skins::Endpoints::production(), &lookup)
+        let fetched = skins::fetch_appearance(&client, &skins::Endpoints::production(), &lookup);
+        skins::or_last_known(copies.as_deref(), &lookup, fetched)
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -1262,19 +1304,20 @@ async fn account_capes(auth: State<'_, AuthState>) -> Result<Vec<skins::OwnedCap
 /// talks to Mojang's image host: the PNGs arrive as data addresses.
 #[tauri::command]
 async fn player_appearance(
+    app: AppHandle,
     state: State<'_, AppearanceCache>,
     player: String,
     force: Option<bool>,
 ) -> Result<skins::Appearance, String> {
-    appearance_for(&state, player, force.unwrap_or(false)).await
+    appearance_for(&app, &state, player, force.unwrap_or(false)).await
 }
 
 /// The current skin of a player (by id or name) as a PNG data address, for
 /// avatars. A missing skin is an error rather than an empty success, so the
 /// avatar falls back to the player's initial instead of an unusable address.
 #[tauri::command]
-async fn player_skin(state: State<'_, AppearanceCache>, player: String) -> Result<Option<String>, String> {
-    let appearance = appearance_for(&state, player, false).await?;
+async fn player_skin(app: AppHandle, state: State<'_, AppearanceCache>, player: String) -> Result<Option<String>, String> {
+    let appearance = appearance_for(&app, &state, player, false).await?;
     if appearance.skin.is_empty() {
         return Err("That player has no skin to show.".to_string());
     }
@@ -1752,7 +1795,6 @@ async fn launch_game(
         let _ = writeln!(head, "----------------------------------------");
     }
     let started_at = std::time::SystemTime::now();
-    let launch_clock = std::time::Instant::now();
     let token = player.access_token.clone();
     let instance_dir = spec.cwd.clone();
     state.stopped.store(false, Ordering::SeqCst);
@@ -1926,11 +1968,8 @@ async fn launch_game(
         .filter(|_| mode == "microsoft")
         .filter(|s| s.profile.owns_minecraft)
         .map(|s| s.profile.id.clone());
-    let playtime_session_id = format!(
-        "mc-{}-{}",
-        now_epoch_ms,
-        std::process::id()
-    );
+    let playtime_session_id = bridge::random_id().unwrap_or_else(|_| format!("{now_epoch_ms:032x}"));
+    instance::set_watched_session(Some(&playtime_session_id));
     instance::write_active_session_journal(
         &root,
         &instance::ActiveSessionJournal {
@@ -1950,11 +1989,19 @@ async fn launch_game(
     let mc_latest_log = spec.cwd.join("logs").join("latest.log");
     let stats_root = root.clone();
     let played_id = instance_cfg.as_ref().map(|c| c.id.clone());
+    let mut play_session = playtime_sync::RunningSession::start(
+        &root,
+        playtime_session_id.clone(),
+        verified_mc_uuid.clone(),
+        &version,
+        &loader,
+    );
     std::thread::spawn(move || {
         let mut mc_log_offset: u64 = std::fs::metadata(&mc_latest_log).map(|m| m.len()).unwrap_or(0);
         let mut ticks_since_heartbeat: u32 = 0;
         loop {
             std::thread::sleep(std::time::Duration::from_millis(700));
+            play_session.step(&stats_root);
             ticks_since_heartbeat = ticks_since_heartbeat.saturating_add(1);
             if ticks_since_heartbeat >= 28 {
                 ticks_since_heartbeat = 0;
@@ -1966,6 +2013,9 @@ async fn launch_game(
             }
             for line in read_appended_log_lines(&mc_latest_log, &mut mc_log_offset) {
                 if let Some(next_server) = discord::parse_log_server_transition(&line) {
+                    if let Some(server) = &next_server {
+                        play_session.joined(server);
+                    }
                     update_active_server(&handle, next_server);
                 }
             }
@@ -1976,7 +2026,7 @@ async fn launch_game(
                 }
                 update_active_server(&handle, None);
                 instance::clear_active_session_journal(&stats_root, Some(&playtime_session_id));
-                let elapsed_ms = u64::try_from(launch_clock.elapsed().as_millis()).unwrap_or(u64::MAX);
+                let elapsed_ms = play_session.end(&stats_root);
                 instance::record_playtime_session(
                     &stats_root,
                     Some(&playtime_session_id),
@@ -1984,6 +2034,7 @@ async fn launch_game(
                     verified_mc_uuid.as_deref(),
                     elapsed_ms,
                 );
+                instance::set_watched_session(None);
                 let was_stopped = exit.stopped;
                 let crash = (!was_stopped && code != Some(0)).then(|| {
                     crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
@@ -3999,6 +4050,11 @@ pub fn run() {
         .manage(AppLifecycleState::default())
         .manage(discord::DiscordState::default())
         .manage(DiscordRuntimeState::default())
+        .register_asynchronous_uri_scheme_protocol(picture_cache::SCHEME, |_, request, responder| {
+            tauri::async_runtime::spawn_blocking(move || {
+                responder.respond(picture_cache::answer(picture_cache::shared(), &request.uri().to_string()));
+            });
+        })
         .on_window_event(|window, event| {
             if window.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -4031,6 +4087,20 @@ pub fn run() {
                 let game_dir = data_dir.join("game");
                 let _ = migration::migrate_legacy_layout(&data_dir, &config_dir, &game_dir);
             }
+            if let Ok(dir) = handle.path().app_local_data_dir() {
+                picture_cache::set_shared(dir.join("pictures"));
+            }
+            if let Ok((root, _)) = game_root(&handle) {
+                playtime_sync::close_cut_off_sessions(&root);
+            }
+            let sender = handle.clone();
+            std::thread::Builder::new().name("playtime".into()).spawn(move || {
+                playtime_sync::run(|| {
+                    let Ok((root, _)) = game_root(&sender) else { return Ok(false) };
+                    let auth = sender.state::<maple_auth::MapleAuthState>();
+                    playtime_sync::send_due(&root, &auth, &maple_auth::api_base(), &maple_store_for_app(&sender))
+                })
+            })?;
 
             let show_item = tauri::menu::MenuItem::with_id(
                 app,
@@ -4227,6 +4297,10 @@ pub fn run() {
             instance_contents,
             save_instance,
             get_playtime_stats,
+            play_activity,
+            set_playtime_sharing,
+            account_playtime,
+            delete_account_playtime,
             clone_instance,
             delete_instance,
             repair_instance,

@@ -1,3 +1,4 @@
+import { cachedPicture } from "../core/pictures";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
 import type { InstalledPack, LibraryFile, PackDetails, PackHit, PackSearchResult } from "../api/types";
@@ -430,7 +431,7 @@ export function PackBrowser({
                 {large ? (
                   <img
                     className="pack-detail-image"
-                    src={large}
+                    src={cachedPicture(large)}
                     alt={`${open.details.title} preview`}
                     loading="lazy"
                     referrerPolicy="no-referrer"
@@ -452,7 +453,7 @@ export function PackBrowser({
                         aria-pressed={index === preview}
                         onClick={() => setPreview(index)}
                       >
-                        <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                        <img src={cachedPicture(image, 256)} alt="" loading="lazy" referrerPolicy="no-referrer" />
                       </button>
                     ))}
                   </div>

@@ -35,7 +35,7 @@ import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
 import { markReleaseSeen, readAutoUpdateCheck, readLastSeenRelease } from "./core/updates";
 import { recordDownloadJob } from "./core/downloads";
-import { recordGamingSession } from "./core/insights";
+import { adoptPlaySessions } from "./core/insights";
 import { I18nProvider, LANGUAGE_STORAGE_KEY, normalizeLanguage, translate, useTranslation, type AppLanguage } from "./i18n";
 
 const COMPACT_KEY = "maple.sidebarCompact";
@@ -330,40 +330,24 @@ function AppWorkspace({ data }: { data: AppData }) {
   const runPhase = data.game.run.phase;
 
   const prevRun = useRef(runPhase);
-  const sessionStartRef = useRef<{ at: number; instanceId: string | null; instanceName: string; minecraft: string; loader: string } | null>(null);
   const runState = data.game.run;
+  const adoptRecorded = () =>
+    void api.playActivity().then((activity) => adoptPlaySessions(activity.sessions)).catch(() => undefined);
+  // Also takes over a session that ended while this window was closed.
+  useEffect(adoptRecorded, []);
   useEffect(() => {
     if (prevRun.current === runPhase) return;
     const wasRunning = prevRun.current === "running";
     prevRun.current = runPhase;
     if (runPhase === "running") {
-      const startedAt = Date.now();
-      sessionStartRef.current = {
-        at: startedAt,
-        instanceId: data.selection.instance?.id ?? null,
-        instanceName: data.game.launched?.instanceName ?? data.selection.instance?.name ?? data.selection.version,
-        minecraft: data.game.launched?.version ?? data.selection.version,
-        loader: data.game.launched?.loader ?? data.selection.loader,
-      };
       writeRecent({
         version: data.selection.version,
         loader: data.selection.loader,
         profile: null,
-        at: startedAt,
+        at: Date.now(),
       });
     } else if (runPhase === "ended") {
-      if (wasRunning && sessionStartRef.current) {
-        const s = sessionStartRef.current;
-        sessionStartRef.current = null;
-        recordGamingSession({
-          instanceId: s.instanceId,
-          instanceName: s.instanceName,
-          minecraft: s.minecraft,
-          loader: s.loader,
-          startedAt: s.at,
-          endedAt: Date.now(),
-        });
-      }
+      if (wasRunning) adoptRecorded();
       if (runState.phase === "ended" && runState.crash) {
         notify({
           title: t("notifications.crashedTitle"),
@@ -375,7 +359,6 @@ function AppWorkspace({ data }: { data: AppData }) {
         });
       }
     } else if (runPhase === "error" && runState.phase === "error") {
-      sessionStartRef.current = null;
       notify({
         title: t("notifications.launchErrorTitle"),
         body: runState.message,

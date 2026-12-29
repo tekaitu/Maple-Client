@@ -1267,6 +1267,7 @@ impl MapleAuthState {
         if let Ok(mut guard) = self.session.lock() {
             *guard = Some(session);
         }
+        crate::playtime_sync::wake();
         if let Ok(mut backoff) = self.mod_token_backoff_until.lock() {
             *backoff = None;
         }

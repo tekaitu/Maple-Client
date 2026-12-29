@@ -150,6 +150,11 @@ impl BridgeState {
     }
 }
 
+/// 32 random hexadecimal characters, such as the id of one running game.
+pub fn random_id() -> Result<String, String> {
+    Ok(generate_bearer_token()?[..32].to_string())
+}
+
 fn generate_bearer_token() -> Result<String, String> {
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes)
@@ -1890,7 +1895,7 @@ pub fn start_with_all_callbacks(
     on_cosmetics: Option<CosmeticsBridgeCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
-    let presence = Arc::new(GamePresence::new(generate_bearer_token()?[..32].to_string()));
+    let presence = Arc::new(GamePresence::new(random_id()?));
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("Could not start local Maple IPC bridge: {e}"))?;
     let addr = listener

@@ -544,3 +544,11 @@ export function sanitizeCosmeticItem(
     textureUrl,
   };
 }
+
+/** The small picture the website's store shows for this cosmetic. A new version has a new address. */
+export function cosmeticThumbnail(item: MapleCosmeticItem): string | null {
+  const id = (item.cosmeticId ?? item.id).trim();
+  if (!/^[\w-]{1,80}$/.test(id)) return null;
+  const version = item.assetVersion?.trim();
+  return `https://mapleclient.net/api/v1/client/cosmetics/${id}/thumbnail${version ? `?v=${encodeURIComponent(version)}` : ""}`;
+}

@@ -63,6 +63,8 @@ import type {
   MapleDashboard,
   PartnerServer,
   ConnectionService,
+  AccountPlaytime,
+  LocalPlayActivity,
   PlaytimeStats,
   DirectoryValidation,
   InstallerInspection,
@@ -221,6 +223,13 @@ export const api = {
   listInstanceViews: () => call<InstanceView[]>("list_instance_views", undefined, webFallback.listInstanceViews),
   /** Overall playtime aggregated across all active and previously played instances. */
   getPlaytimeStats: () => call<PlaytimeStats>("get_playtime_stats", undefined, webFallback.getPlaytimeStats),
+  /** The last sessions on this PC. No network. */
+  playActivity: () => call<LocalPlayActivity>("play_activity", undefined, webFallback.playActivity),
+  setPlaytimeSharing: (share: boolean) =>
+    call<LocalPlayActivity>("set_playtime_sharing", { share }, () => webFallback.setPlaytimeSharing(share)),
+  /** Playtime on all PCs, from the website or its last answer. Null when nobody is signed in. */
+  accountPlaytime: () => call<AccountPlaytime | null>("account_playtime", undefined, webFallback.accountPlaytime),
+  deleteAccountPlaytime: () => call<void>("delete_account_playtime", undefined, webFallback.deleteAccountPlaytime),
   instanceContents: (id: string) =>
     call<InstanceContents>("instance_contents", { id }, () => webFallback.instanceContents(id)),
   /** Saves one instance's settings; the previous file is kept as a backup. */

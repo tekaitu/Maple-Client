@@ -564,6 +564,52 @@ export interface PlaytimeStats {
   scopedMinecraftUuid?: string | null;
 }
 
+/** One start of the game, as this PC recorded it. */
+export interface LocalPlaySession {
+  sessionId: string;
+  minecraftVersion: string;
+  loader: string;
+  startedAtMs: number;
+  playedMs: number;
+  ended: boolean;
+  serverAddress: string | null;
+}
+
+export interface LocalPlayActivity {
+  /** Whether sessions are sent to the player's Maple profile. */
+  share: boolean;
+  /** Finished sessions the website doesn't have yet. */
+  waiting: number;
+  /** Newest first. */
+  sessions: LocalPlaySession[];
+}
+
+/** Playtime on all PCs of the signed-in player, counted by the website. */
+export interface AccountPlaytime {
+  playtime: {
+    totalSeconds: number;
+    last7DaysSeconds: number;
+    sessionCount: number;
+    lastPlayedAtIso: string | null;
+    lastPlayedVersion: string | null;
+    lastServerAddress: string | null;
+    playingNow: boolean;
+    versions: { minecraftVersion: string; seconds: number }[];
+    recentSessions: {
+      sessionId: string;
+      minecraftVersion: string;
+      loader: string;
+      startedAtIso: string;
+      seconds: number;
+      playing: boolean;
+      serverAddress: string | null;
+    }[];
+  };
+  fetchedAtMs: number;
+  /** The website could not be reached, and this is its last answer. */
+  offline: boolean;
+}
+
 /** What a delete would remove, so the confirmation can say it honestly. */
 export interface InstanceContents {
   worlds: number;

@@ -242,6 +242,92 @@
   color: var(--ink);
 }
 
+.playtime-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.playtime-note {
+  margin: 8px 0 0;
+}
+
+.playtime-heading {
+  margin: 16px 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.playtime-versions,
+.playtime-sessions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.playtime-versions li,
+.playtime-sessions li {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+}
+
+.playtime-versions li {
+  grid-template-columns: 64px 1fr auto;
+}
+
+.playtime-versions i {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.playtime-versions b {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.playtime-sessions li {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+}
+
+.playtime-sessions li > .muted {
+  overflow-wrap: anywhere;
+}
+
+.playtime-share {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 16px 0 8px;
+  cursor: pointer;
+}
+
+.playtime-share input {
+  accent-color: var(--accent);
+}
+
+.playtime-share span {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+}
+
+.playtime-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.playtime-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* Language grid & RTL pill in Settings / Setup */
 .lang-badge-dir {
   font-size: 10.5px;

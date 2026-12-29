@@ -19,6 +19,16 @@ const STORE_FILE: &str = "unlimited-instances.json";
 const PLAYTIME_FILE: &str = "unlimited-playtime.json";
 const ACTIVE_SESSION_FILE: &str = "playtime-active-session.json";
 const MAX_RECORDED_SESSION_IDS: usize = 512;
+
+/// The session of the game that this launcher is watching. Its journal is not a crash.
+static WATCHED_SESSION: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Called with the session id when the game starts and with `None` when it has ended.
+pub fn set_watched_session(session_id: Option<&str>) {
+    if let Ok(mut watched) = WATCHED_SESSION.lock() {
+        *watched = session_id.map(str::to_string);
+    }
+}
 pub const MAX_INSTANCES: usize = 99;
 pub const MIN_MEMORY_MB: u32 = 512;
 pub const MAX_MEMORY_MB: u32 = 65536;
@@ -446,6 +456,11 @@ pub fn recover_crashed_session_playtime(root: &Path) -> u64 {
         return 0;
     };
     let parsed = serde_json::from_str::<ActiveSessionJournal>(&text).ok();
+    let watched = WATCHED_SESSION.lock().ok().and_then(|id| id.clone());
+    if parsed.as_ref().is_some_and(|journal| Some(&journal.session_id) == watched.as_ref()) {
+        // Counting it now would close it early, and the rest of the session would be lost.
+        return 0;
+    }
     let _ = fs::remove_file(&path);
     let Some(journal) = parsed else {
         return 0;
@@ -949,5 +964,24 @@ mod tests {
         assert_eq!(stats.total_ms, 60_000);
         assert_eq!(stats.recovered_crash_ms, 60_000);
         assert_eq!(stats.tracked_sessions, 1);
+    }
+
+    #[test]
+    fn looking_at_the_playtime_while_the_game_runs_does_not_end_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let journal = ActiveSessionJournal {
+            session_id: "sess-running-01".to_string(),
+            instance_id: None,
+            minecraft_uuid: None,
+            started_at_ms: 10_000,
+            last_heartbeat_ms: 70_000,
+        };
+        write_active_session_journal(root, &journal);
+        set_watched_session(Some("sess-running-01"));
+        assert_eq!(playtime_stats(root).total_ms, 0);
+        assert!(record_playtime_session(root, Some("sess-running-01"), None, None, 3_600_000));
+        set_watched_session(None);
+        assert_eq!(playtime_stats(root).total_ms, 3_600_000, "all of it, and only once");
     }
 }

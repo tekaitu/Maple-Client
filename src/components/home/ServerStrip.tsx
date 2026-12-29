@@ -13,6 +13,7 @@ import { FrontIcon } from "../FrontPrimitives";
 import { SectionHeading } from "../LauncherDesign";
 import type { PageId } from "../Navigation";
 import { RecentServerTiles } from "../RecentServerCard";
+import { WebPicture } from "../WebPicture";
 
 /** A partner published on Maple's website, marked with its star. */
 function PartnerTile({ server, data, onOpenAccount }: { server: PartnerServer; data: AppData; onOpenAccount: () => void }) {
@@ -20,7 +21,7 @@ function PartnerTile({ server, data, onOpenAccount }: { server: PartnerServer; d
   const { join, joining } = useServerJoin(data, onOpenAccount);
   const [notice, setNotice] = useState<string | null>(null);
   const status = state.phase === "ready" ? state.status : null;
-  const icon = server.icon ?? status?.icon ?? ART.wilderness.card;
+  const icon = server.icon ?? status?.icon;
   return (
     <li className="mh-server is-partner">
       <button
@@ -31,7 +32,13 @@ function PartnerTile({ server, data, onOpenAccount }: { server: PartnerServer; d
         onClick={() => setNotice(join(server.address))}
       >
         <span className="mh-server__icon">
-          <img src={icon} alt="" width={40} height={40} />
+          <WebPicture
+            src={icon}
+            size={128}
+            width={40}
+            height={40}
+            fallback={<img src={ART.wilderness.card} alt="" width={40} height={40} />}
+          />
           <span
             className={`mh-server__dot is-${status ? (status.online ? "online" : "offline") : state.phase === "loading" ? "busy" : "unknown"}`}
             aria-hidden="true"

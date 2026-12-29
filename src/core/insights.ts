@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { InstanceView } from "../api/types";
+import type { InstanceView, LocalPlaySession } from "../api/types";
 
 export interface GamingSessionRecord {
   id: string;
@@ -87,27 +87,26 @@ function emit(): void {
   listeners.forEach((l) => l());
 }
 
-export function recordGamingSession(input: {
-  instanceId: string | null;
-  instanceName: string;
-  minecraft: string;
-  loader: string;
-  startedAt: number;
-  endedAt: number;
-}): GamingSessionRecord | null {
-  const durationMs = Math.max(0, input.endedAt - input.startedAt);
-  if (durationMs < 5_000) return null; // ignore accidental immediate exits under 5s
-  const record: GamingSessionRecord = {
-    id: `sess-${input.startedAt.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    instanceId: input.instanceId,
-    instanceName: input.instanceName || input.minecraft,
-    minecraft: input.minecraft,
-    loader: input.loader || "vanilla",
-    startedAt: input.startedAt,
-    endedAt: input.endedAt,
-    durationMs,
-  };
-  sessions = [record, ...sessions].slice(0, MAX_SESSIONS);
+/**
+ * Takes over finished sessions from the launcher's own record (`play_activity`), the only place
+ * that measures time. Sessions already known are left alone, so this can run as often as needed.
+ */
+export function adoptPlaySessions(played: LocalPlaySession[]): void {
+  const known = new Set(sessions.map((s) => s.id));
+  const fresh = played
+    .filter((s) => s.ended && !known.has(s.sessionId))
+    .map((s) => ({
+      id: s.sessionId,
+      instanceId: null,
+      instanceName: s.minecraftVersion,
+      minecraft: s.minecraftVersion,
+      loader: s.loader || "vanilla",
+      startedAt: s.startedAtMs,
+      endedAt: s.startedAtMs + s.playedMs,
+      durationMs: s.playedMs,
+    }));
+  if (fresh.length === 0) return;
+  sessions = [...fresh, ...sessions].sort((a, b) => b.startedAt - a.startedAt).slice(0, MAX_SESSIONS);
   flags = { ...flags, firstLaunch: true };
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
@@ -116,7 +115,6 @@ export function recordGamingSession(input: {
     /* ignore storage failures */
   }
   emit();
-  return record;
 }
 
 export function markMilestoneFlag(key: keyof MilestoneFlags): void {
