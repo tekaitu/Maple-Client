@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PartnerServer } from "../core/servers";
-import { canJoinDirectly, formatCount, matchesServer, visibleServers } from "../core/servers";
-import type { ServerStatus } from "../api/types";
+import { useEffect, useState } from "react";
+import { canJoinDirectly, formatCount, matchesServer } from "../core/servers";
+import type { PartnerServer, ServerStatus } from "../api/types";
 import type { AppData } from "../hooks/useAppData";
+import { usePartnerServers } from "../hooks/usePartnerServers";
 import { useServerStatus, type ServerStatusState } from "../hooks/useServerStatus";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { usernameError } from "../core/game";
@@ -66,6 +66,8 @@ function PartnerCard({
   const { t } = useTranslation();
   const { state, refresh } = useServerStatus(server.address);
   const line = statusLine(state, server.address);
+  // Without a logo on the website, the icon that the server itself sends is used.
+  const icon = server.icon ?? (state.phase === "ready" ? state.status.icon : null);
 
   return (
     <article className="sv-card sv-card-compact" aria-label={server.name}>
@@ -77,8 +79,8 @@ function PartnerCard({
         )}
         <span className="sv-art-shade" aria-hidden="true" />
         <div className="sv-art-id">
-          {server.icon ? (
-            <img className="sv-icon" src={server.icon} alt="" width={56} height={56} />
+          {icon ? (
+            <img className="sv-icon" src={icon} alt="" width={56} height={56} />
           ) : (
             <span className="sv-icon sv-icon-fallback" aria-hidden="true">
               <ServerIcon />
@@ -87,7 +89,7 @@ function PartnerCard({
           <div className="sv-art-text">
             <h2 className="sv-name">{server.name}</h2>
           </div>
-          {server.featured && <span className="sv-featured">Partnered</span>}
+          {server.featured && <span className="sv-featured">Featured</span>}
         </div>
       </div>
 
@@ -150,7 +152,8 @@ export function ServersPage({
   const [joining, setJoining] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const all = useMemo(() => visibleServers(), []);
+  const partners = usePartnerServers();
+  const all = partners.servers;
   const shown = all.filter((server) => matchesServer(server, query, null));
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
@@ -257,13 +260,27 @@ export function ServersPage({
           )}
         </header>
 
-        {all.length === 0 ? (
+        {all.length === 0 && partners.phase === "loading" ? (
+          <div className="sv-empty" role="status">
+            <ServerIcon />
+            <h3>Loading partnered servers…</h3>
+          </div>
+        ) : all.length === 0 && partners.phase === "unavailable" ? (
+          <div className="sv-empty">
+            <ServerIcon />
+            <h3>Partnered servers could not be loaded</h3>
+            <p className="muted small">{partners.message}</p>
+            <Button variant="secondary" size="sm" onClick={() => void partners.retry()}>
+              Try again
+            </Button>
+          </div>
+        ) : all.length === 0 ? (
           <div className="sv-empty">
             <ServerIcon />
             <h3>{t("servers.emptyTitle")}</h3>
             <p className="muted small">
-              Partnered servers will appear here once the Maple backend feed is connected. Your latest played servers are
-              available directly from the main menu.
+              Servers appear here when Maple announces a partner. Your latest played servers are available directly from
+              the main menu.
             </p>
           </div>
         ) : shown.length > 0 ? (
@@ -292,7 +309,7 @@ export function ServersPage({
       </section>
 
       <p className="muted small sv-foot">
-        Partners are published by the Maple backend, not hardcoded locally. Who is online is read from each server&apos;s
+        Partners are published on Maple&apos;s website. Who is online is read from each server&apos;s
         own status answer, and Join needs the server&apos;s version installed —{" "}
         <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
           manage versions

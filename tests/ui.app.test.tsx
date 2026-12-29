@@ -8,7 +8,7 @@ import { api } from "../src/api/client";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { resetAppearanceCache } from "../src/hooks/useAppearance";
 import { resetServerStatusCache } from "../src/hooks/useServerStatus";
-import * as serversCore from "../src/core/servers";
+import { resetPartnerServers } from "../src/hooks/usePartnerServers";
 import type { AuthStatus, DeviceCodeInfo, GameExit, GameProgress, GameStatus, InstanceView, InstallProgress, InstallResult } from "../src/api/types";
 import { appInfo, java17Raw, java21Raw, settingsState, systemInfo } from "./helpers/fixtures";
 
@@ -201,6 +201,8 @@ beforeEach(() => {
   mocked.openGithub.mockResolvedValue(undefined);
   mocked.listSkins.mockResolvedValue([]);
   resetServerStatusCache();
+  resetPartnerServers();
+  mocked.maplePartnerServers.mockResolvedValue([]);
   mocked.serverStatus.mockResolvedValue({
     address: "vanguards.ggwp.cc",
     online: false,
@@ -430,7 +432,7 @@ describe("Home", () => {
     await settled();
   });
 
-  it("shows an empty partnered servers state until backend feed is linked", async () => {
+  it("says so when the website lists no partnered servers", async () => {
     render(<App />);
     goTo("Servers");
     expect(await screen.findByRole("heading", { level: 1, name: "Servers" })).toBeTruthy();
@@ -439,8 +441,20 @@ describe("Home", () => {
     await settled();
   });
 
+  it("offers another try when the partnered servers can't be loaded", async () => {
+    mocked.maplePartnerServers.mockRejectedValueOnce(new Error("Could not load partner servers: offline"));
+    render(<App />);
+    goTo("Servers");
+    expect(await screen.findByText("Partnered servers could not be loaded")).toBeTruthy();
+    expect(screen.queryByText("No partnered servers yet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("No partnered servers yet")).toBeTruthy();
+    expect(mocked.maplePartnerServers).toHaveBeenCalledTimes(2);
+    await settled();
+  });
+
   it("shows the real player count only when the server answered with one", async () => {
-    vi.spyOn(serversCore, "visibleServers").mockReturnValue([
+    mocked.maplePartnerServers.mockResolvedValue([
       {
         id: "partner-test",
         name: "Maple Arena",
@@ -448,15 +462,8 @@ describe("Home", () => {
         description: "Test partner server",
         banner: null,
         icon: null,
-        version: "1.21.11",
-        software: "Paper",
-        region: "NA",
-        language: "EN",
         tags: ["Survival"],
         featured: true,
-        visible: true,
-        displayOrder: 0,
-        source: "https://mapleclient.net",
       },
     ]);
     mocked.serverStatus.mockResolvedValue({
@@ -472,14 +479,14 @@ describe("Home", () => {
     });
     render(<App />);
     goTo("Servers");
-    const card = screen.getByRole("article", { name: "Maple Arena" });
+    const card = await screen.findByRole("article", { name: "Maple Arena" });
     expect(await within(card).findByText(/412 \/ 1,000 players/)).toBeTruthy();
     expect(within(card).getByText("Online")).toBeTruthy();
     await settled();
   });
 
   it("says the status is unavailable instead of inventing one outside the desktop app", async () => {
-    vi.spyOn(serversCore, "visibleServers").mockReturnValue([
+    mocked.maplePartnerServers.mockResolvedValue([
       {
         id: "partner-test",
         name: "Maple Arena",
@@ -487,21 +494,14 @@ describe("Home", () => {
         description: "Test partner server",
         banner: null,
         icon: null,
-        version: "1.21.11",
-        software: "Paper",
-        region: "NA",
-        language: "EN",
         tags: ["Survival"],
         featured: true,
-        visible: true,
-        displayOrder: 0,
-        source: "https://mapleclient.net",
       },
     ]);
     mocked.serverStatus.mockRejectedValue(new Error("Only in the desktop app."));
     render(<App />);
     goTo("Servers");
-    const card = screen.getByRole("article", { name: "Maple Arena" });
+    const card = await screen.findByRole("article", { name: "Maple Arena" });
     expect(await within(card).findByText("Status unavailable")).toBeTruthy();
     expect(within(card).queryByText(/\d+ players/)).toBeNull();
     await settled();

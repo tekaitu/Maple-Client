@@ -2120,12 +2120,30 @@ pub(crate) fn send_get_with_retry<T: for<'de> Deserialize<'de>>(
     access_token: &str,
     error_prefix: &str,
 ) -> Result<T, MapleApiError> {
+    get_json_with_retry(url, Some(access_token), error_prefix)
+}
+
+/// For what the website shows to everyone.
+pub(crate) fn send_get_without_account<T: for<'de> Deserialize<'de>>(
+    url: &Url,
+    error_prefix: &str,
+) -> Result<T, MapleApiError> {
+    get_json_with_retry(url, None, error_prefix)
+}
+
+fn get_json_with_retry<T: for<'de> Deserialize<'de>>(
+    url: &Url,
+    access_token: Option<&str>,
+    error_prefix: &str,
+) -> Result<T, MapleApiError> {
     let client = shared_http_client()?;
     let max_attempts = 1 + GET_RETRY_DELAYS_MS.len();
     for attempt in 0..max_attempts {
-        let res = client
-            .get(url.clone())
-            .bearer_auth(access_token)
+        let mut request = client.get(url.clone());
+        if let Some(token) = access_token {
+            request = request.bearer_auth(token);
+        }
+        let res = request
             .send()
             .map_err(|e| classify_reqwest_error(error_prefix, &e));
         match res {

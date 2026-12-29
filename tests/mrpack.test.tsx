@@ -3,7 +3,6 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseMrpackArchive } from "../src/core/mrpackWeb";
 import { webFallback } from "../src/api/webFallback";
-import { PARTNER_SERVERS, visibleServers } from "../src/core/servers";
 import { ChristmasFrost, SEASONAL_CHRISTMAS_FROST } from "../src/components/ChristmasFrost";
 import { Sidebar } from "../src/components/Navigation";
 
@@ -141,12 +140,7 @@ describe("mrpack archive inspection & installation", () => {
   });
 });
 
-describe("partnered servers, Maple+ icon, and Christmas frost", () => {
-  it("keeps PARTNER_SERVERS empty until linked to backend feed", () => {
-    expect(PARTNER_SERVERS).toEqual([]);
-    expect(visibleServers()).toEqual([]);
-  });
-
+describe("Maple+ icon, and Christmas frost", () => {
   it("renders the uploaded Maple+ icon inside Sidebar", () => {
     const { container } = render(
       <Sidebar page="home" collapsed={false} onToggleCollapse={() => {}} onNavigate={() => {}} />,

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { InstanceView } from "../api/types";
-import { visibleServers } from "../core/servers";
 import { PRESET_CATEGORY_LABEL, markPresetUsed, resolvePresetForInstance, usePlayPresets } from "../core/playPresets";
 import { useInstanceSnapshots } from "../core/snapshots";
 import { useInstanceMetaMap } from "../core/instanceMeta";
@@ -23,6 +22,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "./Icons";
+import { usePartnerServers } from "../hooks/usePartnerServers";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
 
@@ -56,6 +56,7 @@ export function CommandPalette({
   const playPresets = usePlayPresets();
   const snapshots = useInstanceSnapshots();
   const metaMap = useInstanceMetaMap();
+  const { servers: partnerServers } = usePartnerServers(open);
 
   useEffect(() => {
     if (!open) return;
@@ -206,7 +207,7 @@ export function CommandPalette({
       };
     });
 
-    const serverItems: PaletteItem[] = visibleServers().map((sv) => ({
+    const serverItems: PaletteItem[] = partnerServers.map((sv) => ({
       id: `sv-${sv.address}`,
       group: t("ecosystem.palette.groupServers"),
       title: sv.name,
@@ -310,7 +311,7 @@ export function CommandPalette({
       ...snapshotItems,
       ...settingsItems,
     ];
-  }, [data, instances, metaMap, onNavigate, playPresets, snapshots, t]);
+  }, [data, instances, metaMap, onNavigate, partnerServers, playPresets, snapshots, t]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

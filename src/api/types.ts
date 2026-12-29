@@ -729,6 +729,22 @@ export interface MapleErrorEnvelope {
   retryAfterSeconds?: number;
 }
 
+/** A partner server as the Maple team published it on the website. Live numbers come from `server_status`, never from here. */
+export interface PartnerServer {
+  id: string;
+  name: string;
+  /** What players type, with a port when it isn't the usual one. */
+  address: string;
+  description: string;
+  banner: string | null;
+  icon: string | null;
+  tags: string[];
+  featured: boolean;
+}
+
+/** What the connection check on the Diagnostics page can reach. */
+export type ConnectionService = "mojang" | "modrinth" | "maple";
+
 export interface MapleShardTransaction {
   id: string;
   amount: number;
