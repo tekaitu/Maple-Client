@@ -3,7 +3,6 @@ package dev.mapleclient.client.render;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.core.visual.SkinLayersMod;
 import dev.mapleclient.core.visual.SkinShape;
@@ -22,7 +21,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
-import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -135,16 +133,7 @@ public final class SkinLayers extends RenderLayer<AvatarRenderState, PlayerModel
         if (corners.length == 0) return;
         pose.pushPose();
         limb.translateAndRotate(pose);
-        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(skin), (at, out) -> draw(at, out, corners, light, overlay));
+        collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(skin), (at, out) -> Corners.draw(at, out, corners, light, overlay));
         pose.popPose();
-    }
-
-    private static void draw(PoseStack.Pose pose, VertexConsumer out, float[] c, int light, int overlay) {
-        Vector3f place = new Vector3f(), direction = new Vector3f();
-        for (int i = 0; i < c.length; i += SkinShape.STRIDE) {
-            if (i % (4 * SkinShape.STRIDE) == 0) pose.transformNormal(c[i + 5], c[i + 6], c[i + 7], direction);
-            pose.pose().transformPosition(c[i], c[i + 1], c[i + 2], place);
-            out.addVertex(place.x, place.y, place.z, -1, c[i + 3], c[i + 4], overlay, light, direction.x, direction.y, direction.z);
-        }
     }
 }

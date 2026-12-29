@@ -27,6 +27,9 @@ public abstract class AvatarRenderStateMixin implements MapleAvatarRenderStateAc
     @Unique
     private List<MapleCosmeticManager.RenderableCosmetic> maple$cosmetics = Collections.emptyList();
 
+    @Unique
+    private boolean maple$capeShown;
+
     @Override
     public UUID maple$getPlayerUuid() {
         return maple$playerUuid;
@@ -45,6 +48,16 @@ public abstract class AvatarRenderStateMixin implements MapleAvatarRenderStateAc
     @Override
     public void maple$setCosmetics(List<MapleCosmeticManager.RenderableCosmetic> cosmetics) {
         this.maple$cosmetics = cosmetics == null ? Collections.emptyList() : cosmetics;
+    }
+
+    @Override
+    public boolean maple$capeShown() {
+        return maple$capeShown;
+    }
+
+    @Override
+    public void maple$setCapeShown(boolean shown) {
+        this.maple$capeShown = shown;
     }
 
     @Override

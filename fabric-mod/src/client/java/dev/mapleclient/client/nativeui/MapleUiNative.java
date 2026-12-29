@@ -1,9 +1,11 @@
 package dev.mapleclient.client.nativeui;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.ui.Look;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.cosmetics.CosmeticModel;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
@@ -25,17 +27,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.lwjgl.system.MemoryUtil;
+
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 11;
-    private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
-    private static volatile boolean loaded;
-    private static volatile boolean apiVerified;
-    private static volatile boolean apiCompatible;
+    private static final int NATIVE_API_VERSION = 12;
+    /** Null until someone asks. */
+    private static volatile Boolean usable;
     private static volatile boolean loadWarningLogged;
 
     record TextureSpec(Identifier id, int width, int height) { }
@@ -64,29 +66,28 @@ public final class MapleUiNative {
 
     private MapleUiNative() { }
 
+    /** Whether the library can be used. The first caller loads it; others wait for that, on whichever thread they are. */
     public static boolean available() {
         if (Boolean.getBoolean("maple.ui.native.disable")) return false;
-        if (LOAD_ATTEMPTED.compareAndSet(false, true)) loadLibrary();
-        if (!loaded) return false;
-        if (!apiVerified) {
-            synchronized (MapleUiNative.class) {
-                if (!apiVerified) {
-                    try {
-                        int loadedApiVersion = nativeApiVersion();
-                        apiCompatible = loadedApiVersion == NATIVE_API_VERSION;
-                        if (!apiCompatible) {
-                            logLoadFailure("Maple UI native API version " + loadedApiVersion + " is incompatible with "
-                                + NATIVE_API_VERSION + "; using the Java fallback", null);
-                        }
-                    } catch (LinkageError | RuntimeException error) {
-                        logLoadFailure("Maple UI native library has no compatible JNI contract; using Java fallback", error);
-                    } finally {
-                        apiVerified = true;
-                    }
-                }
-            }
+        Boolean known = usable;
+        return known != null ? known : load();
+    }
+
+    private static synchronized boolean load() {
+        if (usable == null) usable = loadLibrary() && compatible();
+        return usable;
+    }
+
+    private static boolean compatible() {
+        try {
+            int loadedApiVersion = nativeApiVersion();
+            if (loadedApiVersion == NATIVE_API_VERSION) return true;
+            logLoadFailure("Maple UI native API version " + loadedApiVersion + " is incompatible with "
+                + NATIVE_API_VERSION + "; using the Java fallback", null);
+        } catch (LinkageError | RuntimeException error) {
+            logLoadFailure("Maple UI native library has no compatible JNI contract; using Java fallback", error);
         }
-        return apiCompatible;
+        return false;
     }
 
     public static Session create(int width, int height, float scale) {
@@ -158,14 +159,12 @@ public final class MapleUiNative {
             : component;
     }
 
-    private static synchronized void loadLibrary() {
-        if (loaded) return;
+    private static boolean loadLibrary() {
         String explicit = System.getProperty("maple.ui.native.path");
         if (explicit != null && !explicit.isBlank()) {
             try {
                 System.load(Path.of(explicit).toAbsolutePath().toString());
-                loaded = true;
-                return;
+                return true;
             } catch (LinkageError | SecurityException error) {
                 logLoadFailure("Could not load Maple UI native library from maple.ui.native.path", error);
             }
@@ -175,9 +174,10 @@ public final class MapleUiNative {
                 DataDir.configDir(RuntimeEnvironment.gameDirectory()).resolve("native"));
             if (library == null) System.loadLibrary("maple_ui_ffi");
             else System.load(library.toAbsolutePath().toString());
-            loaded = true;
+            return true;
         } catch (IOException | LinkageError | SecurityException error) {
             logLoadFailure("Maple UI native library is missing or could not be loaded; using the Java screens", error);
+            return false;
         }
     }
 
@@ -203,11 +203,44 @@ public final class MapleUiNative {
         if (problem != null) throw new IOException(problem);
     }
 
+    /** The shape of a cosmetic and its picture, which the receiver has to close. */
+    public record LoadedCosmetic(CosmeticModel model, NativeImage picture) { }
+
+    /**
+     * Reads the files of a cosmetic. Takes up to some tens of milliseconds: call it away from the game's thread.
+     *
+     * @param model   a Blockbench file, or null for a cape in Minecraft's own shape
+     * @param picture a PNG file, or null for the one inside the model
+     * @throws IllegalArgumentException when something is wrong with the files
+     * @throws IOException              when the library is not there
+     */
+    public static LoadedCosmetic loadCosmetic(byte[] model, byte[] picture, String kind) throws IOException {
+        if (!available()) throw new IOException("the Maple-UI library is not loaded");
+        long id = nativeLoadCosmetic(model, picture, kind == null ? "" : kind);
+        if (id == 0) throw new IOException("the cosmetic could not be handed over");
+        try {
+            CosmeticModel shape = CosmeticModel.of(nativeCosmeticLayout(id), nativeCosmeticCorners(id));
+            NativeImage image = new NativeImage(shape.width(), shape.height(), false);
+            if (!nativeCosmeticPixels(id, MemoryUtil.memByteBuffer(image.getPointer(), shape.width() * shape.height() * 4))) {
+                image.close();
+                throw new IOException("the picture could not be handed over");
+            }
+            return new LoadedCosmetic(shape, image);
+        } finally {
+            nativeFreeCosmetic(id);
+        }
+    }
+
     /** The next frame of the title background, see {@link dev.mapleclient.core.ui.TitleScene}. Returns the number of quads, 0 without the library. */
     public static int sceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads) {
         return available() ? nativeSceneryFrame(width, height, seconds, pointerX, pointerY, quads) : 0;
     }
 
+    private static native long nativeLoadCosmetic(byte[] model, byte[] picture, String kind);
+    private static native int[] nativeCosmeticLayout(long cosmetic);
+    private static native float[] nativeCosmeticCorners(long cosmetic);
+    private static native boolean nativeCosmeticPixels(long cosmetic, ByteBuffer out);
+    private static native void nativeFreeCosmetic(long cosmetic);
     private static native int nativeSceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads);
     private static native String nativeCopyPicture(String path);
     private static native int nativeApiVersion();
@@ -364,7 +397,7 @@ public final class MapleUiNative {
             long previous = handle;
             handle = 0;
             textures.clear();
-            if (previous != 0 && loaded) nativeDestroy(previous);
+            if (previous != 0) nativeDestroy(previous);
             blurRenderer.close();
         }
     }

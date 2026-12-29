@@ -158,6 +158,11 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             verifyTitleBackground(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_COSMETICS_CAPTURE"))) {
+            context.waitTicks(24);
+            CosmeticsCapture.run(context);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_PAGES_CAPTURE"))) {
             context.waitTicks(24);
             verifyFriendsPage(context);
@@ -1773,7 +1778,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                         var cfgMethod = dev.mapleclient.client.cosmetics.MapleCosmeticManager.class.getDeclaredMethod(
                             "configureForTesting",
                             java.nio.file.Path.class,
-                            Class.forName("dev.mapleclient.client.cosmetics.MapleCosmeticManager$TextureBackend"),
+                            Class.forName("dev.mapleclient.client.cosmetics.MapleCosmeticManager$Host"),
                             boolean.class
                         );
                         cfgMethod.setAccessible(true);

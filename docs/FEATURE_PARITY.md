@@ -182,7 +182,7 @@ Gameplay mod notes:
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
 | Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data). The server list and the pages behind it are Minecraft's own; see "The server list" below (U, G) | Title done, see above. The server list and the pages behind it are Minecraft's own; see "The server list" below (U, R) |
-| Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
+| Friends and wardrobe | Partial: need the Maple services. Cosmetics on the player are read by Maple-UI and drawn the right way round: the same cape picture gives the same pixels as Minecraft's own cape (U, G; see "Cosmetics on the player" below). Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
 
@@ -291,6 +291,15 @@ Nothing here waits on the render thread: questions, files and pictures are handl
 The table and the flags add about 0.6 MB to the mod. A lookup reads the table from the jar and keeps nothing in memory. `fabric-mod/tools/README.md` says how to update it.
 
 Checked against the real website: 1.21.11 reads its answer, which held no partner and no banner yet. Not checked: a banner from the real website, 1.8.9 against the real website (a local test server with its own certificate took its place), Java 8 versions that are too old for the website's certificate, and a real proxy network.
+
+## Cosmetics on the player
+
+1.21.11 only. Maple-UI reads the files beside the game (Blockbench files of version 4 and 5, PNG capes, animated capes) and Java draws the result.
+
+- A Maple cape takes the place of Minecraft's own, moves like it, moves back for a chestplate, and is hidden by an elytra, by the cape option and for spectators.
+- What a model names after a part of the body follows that part, on the side where Blockbench shows it. A model may use several pictures.
+- A damaged or unsupported file is refused with its reason in the log, and the player looks as in Minecraft.
+- Not supported: keyframe animations, meshes (only cubes), and cosmetics on 1.8.9.
 
 ## Next
 

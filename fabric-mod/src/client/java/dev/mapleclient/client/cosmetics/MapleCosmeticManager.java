@@ -1,18 +1,18 @@
 package dev.mapleclient.client.cosmetics;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.textures.FilterMode;
 import dev.mapleclient.client.bridge.MapleBridgeClient;
-import dev.mapleclient.core.cosmetics.BbModel;
-import dev.mapleclient.core.cosmetics.BbModelParser;
+import dev.mapleclient.client.nativeui.MapleUiNative;
+import dev.mapleclient.client.render.GpuImage;
+import dev.mapleclient.core.cosmetics.CosmeticModel;
 import dev.mapleclient.core.cosmetics.SpriteSheetSpec;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.log.CoreLog;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -21,20 +21,19 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Asynchronous `.bbmodel` & texture pipeline for Maple Client in-game cosmetics.
@@ -46,8 +45,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li>Zero game/render-thread blocking: {@link #cosmeticsForPlayer(UUID)} only performs lock-free cache reads
  *       and schedules background fetches on daemon workers.</li>
  *   <li>Asset integrity: validates approved HTTPS hosts, enforces size caps, verifies SHA-256 before using
- *       network or disk-cached `.bbmodel`/PNG bytes, and validates PNG headers before GPU upload.</li>
- *   <li>Clean lifecycle: automatically prunes & releases GPU {@link DynamicTexture} instances on equip/unequip,
+ *       network or disk-cached `.bbmodel`/PNG bytes. Maple-UI reads both and refuses what is damaged or too large.</li>
+ *   <li>Clean lifecycle: automatically prunes & releases GPU textures on equip/unequip,
  *       asset version changes, or sign-out/revocation.</li>
  * </ul>
  */
@@ -56,7 +55,7 @@ public final class MapleCosmeticManager {
         String id,
         String kind,
         String name,
-        BbModel model,
+        CosmeticModel model,
         Identifier textureId,
         int textureWidth,
         int textureHeight,
@@ -66,7 +65,7 @@ public final class MapleCosmeticManager {
             String id,
             String kind,
             String name,
-            BbModel model,
+            CosmeticModel model,
             Identifier textureId,
             int textureWidth,
             int textureHeight
@@ -101,12 +100,18 @@ public final class MapleCosmeticManager {
         }
     }
 
-    interface TextureBackend {
-        UploadedTexture upload(String cosmeticId, String keyHash, byte[] pngBytes) throws IOException;
+    /** What the pipeline needs from the game and from Maple-UI. Tests bring their own. */
+    interface Host {
+        /** Whether cosmetics can be read at all. */
+        boolean ready();
+        /** Reads the files of a cosmetic, away from the game's thread; see {@link MapleUiNative#loadCosmetic}. */
+        MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) throws IOException;
+        /** Runs the task on the game's thread, without waiting for it. */
+        void execute(Runnable task);
+        /** Gives the picture to the graphics card and closes it. Only on the game's thread. */
+        Identifier upload(NativeImage picture);
         void release(Identifier textureId);
     }
-
-    record UploadedTexture(Identifier textureId, int width, int height) { }
 
     private record FailedEntry(long retryAfterMs, String reason) { }
 
@@ -114,7 +119,6 @@ public final class MapleCosmeticManager {
     private static final long TRANSIENT_BACKOFF_MS = 30_000L;
     private static final long PERMANENT_BACKOFF_MS = 300_000L;
     private static final AtomicInteger THREAD_SEQ = new AtomicInteger(0);
-    private static final AtomicLong UPLOAD_SEQ = new AtomicLong(0);
 
     private static final ConcurrentHashMap<AssetKey, RenderableCosmetic> RESOLVED = new ConcurrentHashMap<>();
     private static final Set<AssetKey> IN_FLIGHT = ConcurrentHashMap.newKeySet();
@@ -123,7 +127,7 @@ public final class MapleCosmeticManager {
     private static volatile boolean initialized = false;
     private static volatile boolean allowLoopbackForTesting = false;
     private static volatile Path cacheDir;
-    private static volatile TextureBackend textureBackend = new MinecraftTextureBackend();
+    private static volatile Host host = new Game();
     private static volatile ExecutorService workerPool;
 
     static {
@@ -141,10 +145,10 @@ public final class MapleCosmeticManager {
         reconcileActiveAssets();
     }
 
-    static synchronized void configureForTesting(Path tempCacheDir, TextureBackend customBackend, boolean allowLoopback) {
+    static synchronized void configureForTesting(Path tempCacheDir, Host customHost, boolean allowLoopback) {
         clear();
         cacheDir = tempCacheDir;
-        textureBackend = customBackend != null ? customBackend : new MinecraftTextureBackend();
+        host = customHost != null ? customHost : new Game();
         allowLoopbackForTesting = allowLoopback;
         ensurePool();
         initialized = true;
@@ -153,7 +157,7 @@ public final class MapleCosmeticManager {
     static synchronized void resetForTesting() {
         clear();
         allowLoopbackForTesting = false;
-        textureBackend = new MinecraftTextureBackend();
+        host = new Game();
         cacheDir = null;
         if (workerPool != null) {
             workerPool.shutdownNow();
@@ -270,9 +274,9 @@ public final class MapleCosmeticManager {
             }
             it.remove();
         }
-        TextureBackend backend = textureBackend;
+        Host current = host;
         for (Identifier id : toRelease) {
-            backend.release(id);
+            current.release(id);
         }
     }
 
@@ -337,7 +341,7 @@ public final class MapleCosmeticManager {
                 Identifier texId = entry.getValue().textureId();
                 it.remove();
                 if (texId != null) {
-                    textureBackend.release(texId);
+                    host.release(texId);
                 }
             }
         }
@@ -411,59 +415,55 @@ public final class MapleCosmeticManager {
         }
         ExecutorService pool = ensurePool();
         pool.execute(() -> {
+            boolean handedOver = false;
             try {
-                loadAssetBlocking(cosmetic, key);
+                handedOver = loadAssetBlocking(cosmetic, key);
             } finally {
-                IN_FLIGHT.remove(key);
+                if (!handedOver) IN_FLIGHT.remove(key);
             }
         });
     }
 
-    private static void loadAssetBlocking(MaplePlatformState.Cosmetic cosmetic, AssetKey key) {
+    /** Reads everything here, so that the game's thread only has to take the finished picture. Returns whether that is still to come. */
+    private static boolean loadAssetBlocking(MaplePlatformState.Cosmetic cosmetic, AssetKey key) {
         MaplePlatformState.Snapshot snap = MaplePlatformState.current();
         if (!snap.signedIn()) {
-            return;
+            return false;
+        }
+
+        if (!host.ready()) {
+            recordFailure(key, "the Maple-UI library is not loaded", true);
+            return false;
         }
 
         boolean standaloneCape = isEligibleCapeCosmetic(cosmetic, snap.approvedCdnHosts());
-        BbModel parsedModel;
-        if (standaloneCape) {
-            parsedModel = BbModel.createStandaloneCape(cosmetic.name());
-        } else {
+        byte[] modelBytes = null;
+        if (!standaloneCape) {
             // 1. Load & SHA-256 verify .bbmodel JSON bytes (from verified disk cache or verified HTTPS).
-            byte[] modelBytes = readVerifiedDiskCache(key.modelSha256(), ".bbmodel");
+            modelBytes = readVerifiedDiskCache(key.modelSha256(), ".bbmodel");
             if (modelBytes == null) {
                 MapleBridgeClient.AssetDownloadResult modelRes = allowLoopbackForTesting
                     ? fetchTestingAsset(key.modelUrl(), key.modelSha256(), true)
                     : MapleBridgeClient.fetchVerifiedAsset(key.modelUrl(), key.modelSha256(), true);
                 if (modelRes.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || modelRes.asset() == null) {
                     recordFailure(key, modelRes.error(), false);
-                    return;
+                    return false;
                 }
                 modelBytes = modelRes.asset().bytes();
                 writeVerifiedDiskCache(modelRes.asset().sha256Hex(), ".bbmodel", modelBytes);
             }
-
-            try {
-                parsedModel = BbModelParser.parse(modelBytes, cosmetic.kind());
-            } catch (RuntimeException e) {
-                CoreLog.warn("Rejected invalid cosmetic .bbmodel for " + cosmetic.id(), e);
-                deleteCorruptDiskCache(key.modelSha256(), ".bbmodel");
-                recordFailure(key, "invalid bbmodel: " + e.getMessage(), true);
-                return;
-            }
         }
 
-        // 2. Load & verify texture bytes (preferring verified external textureUrl; falling back to embedded PNG).
+        // 2. Load & verify texture bytes (without one, the picture inside the model is used).
         byte[] pngBytes = null;
         if (key.textureUrl() != null && !key.textureUrl().isBlank()) {
             if (!isApprovedOrTestUrl(key.textureUrl(), snap.approvedCdnHosts())) {
                 recordFailure(key, "unapproved texture URL", true);
-                return;
+                return false;
             }
             if (SpriteSheetSpec.isGifUrl(key.textureUrl())) {
                 recordFailure(key, "GIF textures are not supported", true);
-                return;
+                return false;
             }
             pngBytes = readVerifiedDiskCache(key.textureSha256(), ".png");
             if (pngBytes == null) {
@@ -472,62 +472,66 @@ public final class MapleCosmeticManager {
                     : MapleBridgeClient.fetchVerifiedAsset(key.textureUrl(), key.textureSha256(), false);
                 if (texRes.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || texRes.asset() == null) {
                     recordFailure(key, texRes.error(), false);
-                    return;
+                    return false;
                 }
                 pngBytes = texRes.asset().bytes();
                 writeVerifiedDiskCache(texRes.asset().sha256Hex(), ".png", pngBytes);
             }
-        } else if (!standaloneCape && parsedModel.embeddedPng() != null) {
-            pngBytes = parsedModel.embeddedPng();
         }
 
-        // Validate strict PNG signature, IHDR metadata, container safety (no GIF/WebP/APNG),
-        // and exact static or sprite-sheet frame geometry before uploading to GPU.
+        // 3. Maple-UI turns the files into corners and pixels.
+        MapleUiNative.LoadedCosmetic loaded;
         try {
-            if (standaloneCape) {
-                SpriteSheetSpec.validateCapePng(pngBytes, key.animation());
-            } else {
-                SpriteSheetSpec.validatePngHeader(pngBytes);
-            }
+            loaded = host.read(modelBytes, pngBytes, cosmetic.kind());
+            if (standaloneCape) requireCapeSize(loaded, key.animation());
         } catch (IllegalArgumentException e) {
-            CoreLog.warn("Rejected invalid cosmetic PNG for " + cosmetic.id() + ": " + e.getMessage(), e);
-            deleteCorruptDiskCache(key.textureSha256(), ".png");
+            CoreLog.warn("Rejected the files of cosmetic " + cosmetic.id() + ": " + e.getMessage(), null);
             recordFailure(key, e.getMessage(), true);
-            return;
+            return false;
+        } catch (IOException e) {
+            CoreLog.warn("Could not read cosmetic " + cosmetic.id(), e);
+            recordFailure(key, e.getMessage(), false);
+            return false;
         }
 
-        // 3. Re-verify player is still signed in before committing GPU upload.
-        if (!MaplePlatformState.current().signedIn()) {
+        host.execute(() -> {
+            try {
+                show(cosmetic, key, loaded);
+            } catch (RuntimeException e) {
+                CoreLog.warn("Failed to upload cosmetic texture for " + cosmetic.id(), e);
+                recordFailure(key, "texture upload error", false);
+            } finally {
+                IN_FLIGHT.remove(key);
+            }
+        });
+        return true;
+    }
+
+    private static void requireCapeSize(MapleUiNative.LoadedCosmetic loaded, SpriteSheetSpec animation) {
+        try {
+            SpriteSheetSpec.requireCapeSize(loaded.model().width(), loaded.model().height(), animation);
+        } catch (IllegalArgumentException e) {
+            close(loaded);
+            throw e;
+        }
+    }
+
+    private static void close(MapleUiNative.LoadedCosmetic loaded) {
+        if (loaded.picture() != null) loaded.picture().close();
+    }
+
+    /** On the game's thread. The player may have signed out or taken it off in the meantime. */
+    private static void show(MaplePlatformState.Cosmetic cosmetic, AssetKey key, MapleUiNative.LoadedCosmetic loaded) {
+        if (!collectActiveKeys(MaplePlatformState.current()).contains(key)) {
+            close(loaded);
             return;
         }
-        try {
-            String safeId = sanitizeId(key.id());
-            String hashSuffix = Integer.toHexString(Objects.hashCode(key)) + "_" + UPLOAD_SEQ.incrementAndGet();
-            UploadedTexture uploaded = textureBackend.upload(safeId, hashSuffix, pngBytes);
-            MaplePlatformState.Snapshot latestSnap = MaplePlatformState.current();
-            if (!latestSnap.signedIn() || !collectActiveKeys(latestSnap).contains(key)) {
-                textureBackend.release(uploaded.textureId());
-                return;
-            }
-            FAILED.remove(key);
-            RenderableCosmetic resolved = new RenderableCosmetic(
-                cosmetic.id(),
-                cosmetic.kind(),
-                cosmetic.name(),
-                parsedModel,
-                uploaded.textureId(),
-                uploaded.width(),
-                uploaded.height(),
-                key.animation()
-            );
-            RenderableCosmetic prev = RESOLVED.put(key, resolved);
-            if (prev != null && prev.textureId() != null && !prev.textureId().equals(uploaded.textureId())) {
-                textureBackend.release(prev.textureId());
-            }
-        } catch (Exception e) {
-            CoreLog.warn("Failed to upload cosmetic texture for " + cosmetic.id(), e);
-            recordFailure(key, "texture upload error", false);
-        }
+        CosmeticModel model = loaded.model();
+        Identifier texture = host.upload(loaded.picture());
+        FAILED.remove(key);
+        RenderableCosmetic prev = RESOLVED.put(key, new RenderableCosmetic(cosmetic.id(), cosmetic.kind(), cosmetic.name(), model,
+            texture, model.width(), model.height(), key.animation()));
+        if (prev != null) host.release(prev.textureId());
     }
 
     private static MapleBridgeClient.AssetDownloadResult fetchTestingAsset(
@@ -601,16 +605,6 @@ public final class MapleCosmeticManager {
         }
     }
 
-    private static void deleteCorruptDiskCache(String expectedSha, String ext) {
-        Path dir = cacheDir;
-        if (dir == null || expectedSha == null || !MaplePlatformState.isValidSha256Hex(expectedSha)) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(dir.resolve(expectedSha + ext));
-        } catch (IOException ignored) { }
-    }
-
     private static String sha256Hex(byte[] bytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
         StringBuilder sb = new StringBuilder(digest.length * 2);
@@ -619,20 +613,6 @@ public final class MapleCosmeticManager {
             sb.append(Character.forDigit(b & 0xF, 16));
         }
         return sb.toString();
-    }
-
-    private static String sanitizeId(String raw) {
-        if (raw == null || raw.isBlank()) return "cosmetic";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < raw.length(); i++) {
-            char c = Character.toLowerCase(raw.charAt(i));
-            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
-                sb.append(c);
-            } else {
-                sb.append('_');
-            }
-        }
-        return sb.length() == 0 ? "cosmetic" : sb.toString();
     }
 
     public static boolean isCosmeticReady(MaplePlatformState.Cosmetic cosmetic) {
@@ -683,71 +663,41 @@ public final class MapleCosmeticManager {
         return initialized;
     }
 
-    private static final class MinecraftTextureBackend implements TextureBackend {
-        @Override
-        public UploadedTexture upload(String cosmeticId, String keyHash, byte[] pngBytes) throws IOException {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null) {
-                throw new IOException("Minecraft client not ready");
-            }
-            Identifier texId = Identifier.fromNamespaceAndPath("maple_core", "cosmetics/" + cosmeticId + "/" + keyHash);
-            final int[] dims = new int[2];
-            final Throwable[] err = new Throwable[1];
-            if (mc.isSameThread()) {
-                registerOnRenderThread(mc, texId, pngBytes, dims, err);
-            } else {
-                java.util.concurrent.CompletableFuture<Void> done = new java.util.concurrent.CompletableFuture<>();
-                mc.execute(() -> {
-                    try {
-                        registerOnRenderThread(mc, texId, pngBytes, dims, err);
-                    } finally {
-                        done.complete(null);
-                    }
-                });
-                try {
-                    done.get(5, java.util.concurrent.TimeUnit.SECONDS);
-                } catch (Exception e) {
-                    throw new IOException("Timed out uploading cosmetic texture", e);
-                }
-            }
-            if (err[0] != null) {
-                throw new IOException("Invalid PNG cosmetic texture", err[0]);
-            }
-            return new UploadedTexture(texId, dims[0], dims[1]);
+    private static final class Game implements Host {
+        /** Names are used again, because the game keeps something for every texture name it has ever drawn with. */
+        private static final BitSet NAMES = new BitSet();
+
+        @Override public boolean ready() { return MapleUiNative.available(); }
+
+        @Override public MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) throws IOException {
+            return MapleUiNative.loadCosmetic(model, picture, kind);
         }
 
-        private static void registerOnRenderThread(
-            Minecraft mc,
-            Identifier texId,
-            byte[] pngBytes,
-            int[] dims,
-            Throwable[] err
-        ) {
-            try {
-                NativeImage image = NativeImage.read(new ByteArrayInputStream(pngBytes));
-                try {
-                    dims[0] = image.getWidth();
-                    dims[1] = image.getHeight();
-                    mc.getTextureManager().register(texId, new DynamicTexture(() -> "Maple Cosmetic " + texId.getPath(), image));
-                } catch (Throwable t) {
-                    image.close();
-                    throw t;
-                }
-            } catch (Throwable t) {
-                err[0] = t;
+        @Override public void execute(Runnable task) { Minecraft.getInstance().execute(task); }
+
+        @Override public Identifier upload(NativeImage picture) {
+            try (picture) {
+                GpuImage texture = new GpuImage("Maple cosmetic", picture.getWidth(), picture.getHeight(), FilterMode.NEAREST);
+                texture.write(picture, 0, 0);
+                int name = NAMES.nextClearBit(0);
+                Identifier id = Identifier.fromNamespaceAndPath("maple_core", PATH + name);
+                Minecraft.getInstance().getTextureManager().register(id, texture);
+                NAMES.set(name);
+                return id;
             }
         }
 
-        @Override
-        public void release(Identifier textureId) {
-            if (textureId == null) return;
+        @Override public void release(Identifier textureId) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc == null) return;
-            if (mc.isSameThread()) {
-                mc.getTextureManager().release(textureId);
-            } else {
-                mc.execute(() -> mc.getTextureManager().release(textureId));
+            if (mc == null || textureId == null) return;
+            if (!mc.isSameThread()) {
+                mc.execute(() -> release(textureId));
+                return;
             }
+            mc.getTextureManager().release(textureId);
+            NAMES.clear(Integer.parseInt(textureId.getPath().substring(PATH.length())));
         }
+
+        private static final String PATH = "cosmetics/";
     }
 }

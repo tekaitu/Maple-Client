@@ -86,15 +86,15 @@ public final class ArmorStatusMod extends HudMod {
         canvas.item(item.stack(), x + 6, ry + 2);
         int tx = x + 28;
         if (!item.wears()) {
-            if (text(c)) canvas.text("—", TextStyle.HUD, tx, ry + 6, t.muted, sh);
+            if (text(c)) canvas.text("—", TextStyle.HUD, tx, ry + 6, Colors.scaleAlpha(textColor(c), 0.7f), sh);
             return;
         }
         String left = Integer.toString(item.durability()), percent = Math.round(item.condition() * 100) + "%";
-        int color = on(c, "colorize") ? wear(item.condition(), t) : t.text;
+        int color = on(c, "colorize") ? wear(item.condition()) : textColor(c);
         String display = opt(c, "display");
         if (display.equals("Both")) {
             canvas.text(left, TextStyle.HUD, tx, ry + 3, color, sh);
-            canvas.text(percent, TextStyle.HUD, tx, ry + 12, t.muted, sh);
+            canvas.text(percent, TextStyle.HUD, tx, ry + 12, Colors.scaleAlpha(textColor(c), 0.7f), sh);
         } else if (!display.equals("None")) {
             canvas.text(display.equals("Number") ? left : percent, TextStyle.HUD, tx, ry + 5, color, sh);
         }
@@ -108,11 +108,11 @@ public final class ArmorStatusMod extends HudMod {
         canvas.item(item.stack(), mid - 8, cy);
         if (!item.wears()) return;
         String left = Integer.toString(item.durability()), percent = Math.round(item.condition() * 100) + "%";
-        int color = on(c, "colorize") ? wear(item.condition(), t) : t.text, ty = cy + 18;
+        int color = on(c, "colorize") ? wear(item.condition()) : textColor(c), ty = cy + 18;
         String display = opt(c, "display");
         if (display.equals("Both")) {
             centred(canvas, m, left, mid, ty, color, sh);
-            centred(canvas, m, percent, mid, ty + 10, t.muted, sh);
+            centred(canvas, m, percent, mid, ty + 10, Colors.scaleAlpha(textColor(c), 0.7f), sh);
             ty += 21;
         } else if (!display.equals("None")) {
             centred(canvas, m, display.equals("Number") ? left : percent, mid, ty, color, sh);
@@ -130,5 +130,5 @@ public final class ArmorStatusMod extends HudMod {
         Shapes.fillRound(canvas, x, y, Math.max(2, Math.round(w * fraction)), 4, 2, color);
     }
 
-    private static int wear(float fraction, MapleTheme t) { return fraction > 0.5f ? t.good : fraction > 0.2f ? 0xFFF5B942 : 0xFFF0605D; }
+    private static int wear(float fraction) { return fraction > 0.5f ? 0xFF5BE37D : fraction > 0.2f ? 0xFFF5B942 : 0xFFF0605D; }
 }

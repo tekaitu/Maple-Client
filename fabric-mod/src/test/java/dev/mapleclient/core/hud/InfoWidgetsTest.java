@@ -119,4 +119,24 @@ class InfoWidgetsTest {
         option("armor_status", "display", "Percentage");
         assertEquals("25%", drawn("armor_status"));
     }
+
+    /** The panels are dark in every theme, so the text on them must not take the text colour of a light menu. */
+    @Test void textIsBrightInTheLightThemeToo() {
+        ctx.armor.add(new dev.mapleclient.core.module.ItemInfo("helmet", 100, 90));
+        ctx.armor.add(new dev.mapleclient.core.module.ItemInfo("pumpkin", 0, 0));
+        for (String colorize : new String[] {"true", "false"}) for (String theme : new String[] {"Light", "Dark"}) {
+            option("armor_status", "colorize", colorize);
+            dev.mapleclient.core.theme.Appearance.setTheme(ctx.config, theme);
+            for (HudElement shown : new HudElement[] {new FriendsListMod(), widget("armor_status")}) {
+                String id = shown.id();
+                TestContext.Rec rec = new TestContext.Rec();
+                shown.render(rec, 0, 0, 0, ctx);
+                assertFalse(rec.textColors.isEmpty(), id);
+                for (int color : rec.textColors) {
+                    int brightest = Math.max(color >> 16 & 255, Math.max(color >> 8 & 255, color & 255));
+                    assertTrue(brightest >= 150, id + " draws dark text in " + theme + ": " + Integer.toHexString(color));
+                }
+            }
+        }
+    }
 }

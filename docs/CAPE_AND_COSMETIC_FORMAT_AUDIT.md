@@ -2,6 +2,8 @@
 
 **Audit Scope:** Read-only code inspection and verification of cosmetics and cape rendering across `fabric-mod/`, `src/`, and `src-tauri/`. No application source code was modified during this audit.
 
+**Later change, December 2026:** The parts about the Fabric mod describe the code at the time of the audit. `BbModelParser` and `BbModel` no longer exist; Maple-UI reads the files (`maple-ui-cosmetics`), and `docs/FEATURE_PARITY.md` says what the game supports now.
+
 **Environment & Execution Scope:**
 - **Launcher TypeScript / Vitest & Browser Preview (`node v22.23.5`, `playwright-cli` Headless Chromium):** Executed (`npm test`: 32 files / 351 tests passed; live `parseBbModel` & `SkinFigure` rendering verified in Chromium on `http://localhost:3000` using four custom non-third-party test assets).
 - **Minecraft Fabric Mod & Rust Tauri (`java`, `gradle`, `rustc`, `cargo`):** Missing from this container (`command not found`). In-game Java rendering, Gradle unit tests, and Rust library tests are **`NOT VERIFIED` at runtime here** and are evaluated strictly from source code and existing test definitions in `MapleCosmeticManagerTest.java`, `BbModelParserTest.java`, and `MapleScreenshotTest.java`.
