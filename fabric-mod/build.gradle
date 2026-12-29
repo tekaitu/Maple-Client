@@ -104,12 +104,19 @@ sourceSets.gametest.runtimeClasspath += sourceSets.core.output
 sourceSets.gametest.compileClasspath += sourceSets.compatApi.output
 sourceSets.gametest.runtimeClasspath += sourceSets.compatApi.output
 
-// Include the standalone Java 8 Core output in the same production mod artifact.
+// Runs from Gradle see Core as part of the mod.
 loom.mods {
     "maple_core" {
         sourceSet sourceSets.core
         sourceSet sourceSets.compatApi
     }
+}
+
+// loom.mods only covers runs from Gradle. The mod file players get has to pack Core itself,
+// or Minecraft stops at start with a missing dev.mapleclient.core class.
+tasks.named('jar', Jar) {
+    from sourceSets.core.output
+    from sourceSets.compatApi.output
 }
 
 dependencies {
@@ -316,6 +323,14 @@ tasks.register('verifyRemapJarIsolation') {
                 if (!entries.contains(clsPath)) {
                     throw new GradleException("Missing mixin class in production jar: ${clsPath}")
                 }
+            }
+
+            // Every Maple class another Maple class names must be in the same file.
+            def coreClasses = fileTree(sourceSets.core.java.classesDirectory).matching { include '**/*.class' }
+                .files.collect { sourceSets.core.java.classesDirectory.get().asFile.toPath().relativize(it.toPath()).toString().replace('\\', '/') }
+            def missingCore = coreClasses.findAll { !entries.contains(it) }
+            if (coreClasses.isEmpty() || !missingCore.isEmpty()) {
+                throw new GradleException("Production jar lacks ${missingCore.size()} Core classes, for example ${missingCore.take(3)}")
             }
 
             def badApi = []
