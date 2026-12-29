@@ -2,7 +2,6 @@ package dev.mapleclient.client.ui;
 
 import dev.mapleclient.client.HudEditorScreen;
 import dev.mapleclient.client.MapleDashboardScreen;
-import dev.mapleclient.client.MapleJoinMultiplayerScreen;
 import dev.mapleclient.client.MapleMenus;
 import dev.mapleclient.client.PlatformOpen;
 import dev.mapleclient.client.SocialScreen;
@@ -27,6 +26,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.PlayerSkin;
 
@@ -241,7 +241,7 @@ public final class MapleChrome {
             case WARDROBE -> mc.setScreen(new WardrobeScreen(back));
             case SOCIAL -> mc.setScreen(new SocialScreen(back));
             case HOME -> mc.setScreen(new MapleDashboardScreen(back));
-            case MULTIPLAYER -> mc.setScreen(new MapleJoinMultiplayerScreen(back));
+            case MULTIPLAYER -> mc.setScreen(new JoinMultiplayerScreen(back));
         }
     }
 

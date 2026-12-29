@@ -10,7 +10,7 @@ import java.util.Map;
  * Lightweight RFC-8259 JSON parser for Maple Core (Java 8 compatible, zero third-party dependencies).
  * Enforces strict size and recursion depth caps before allocating objects.
  */
-final class MiniJson {
+public final class MiniJson {
     static final int MAX_JSON_BYTES = 4 * 1024 * 1024;
     static final int MAX_DEPTH = 48;
 
@@ -34,7 +34,8 @@ final class MiniJson {
         return parse(new String(utf8Bytes, StandardCharsets.UTF_8));
     }
 
-    static Object parse(String text) {
+    /** Objects become maps, arrays lists, numbers doubles. Throws IllegalArgumentException when the text is not JSON. */
+    public static Object parse(String text) {
         if (text == null || text.isEmpty()) {
             throw new IllegalArgumentException("Empty JSON payload");
         }

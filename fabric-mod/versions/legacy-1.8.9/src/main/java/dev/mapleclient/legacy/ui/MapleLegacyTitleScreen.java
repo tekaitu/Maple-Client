@@ -59,8 +59,7 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
     private String versions = "";
 
     /** What to show instead of a screen that the game is about to open. The first time that is the welcome page. After that, Minecraft's title screen becomes Maple's, or the reverse when the player switched Maple's off. */
-    public static Screen replace(Screen asked) {
-        Screen next = MapleLegacyServersScreen.replace(asked);
+    public static Screen replace(Screen next) {
         boolean maple = next instanceof MapleLegacyTitleScreen;
         if (!maple && (next == null || next.getClass() != TitleScreen.class) || MinecraftClient.getInstance().isDemo()) return next;
         MapleConfig config = LegacyModContext.INSTANCE.config();

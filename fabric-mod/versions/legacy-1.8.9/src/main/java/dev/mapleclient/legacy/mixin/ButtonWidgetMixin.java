@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Draws the buttons of the pause menu, the server list and the dialogs in Maple's look; every other screen keeps Minecraft's. */
+/** Draws the pause menu's buttons in Maple's look; every other screen keeps Minecraft's. */
 @Mixin(ButtonWidget.class)
 public abstract class ButtonWidgetMixin {
     @Shadow protected int height;
@@ -23,7 +23,7 @@ public abstract class ButtonWidgetMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void maple$look(MinecraftClient client, int mouseX, int mouseY, CallbackInfo ci) {
         ButtonWidget button = (ButtonWidget) (Object) this;
-        if (!visible || !LegacyPauseMenu.restyled(button)) return;
+        if (!visible || button.getClass() != ButtonWidget.class || !LegacyPauseMenu.restyled()) return;
         if (maple$clock == null) maple$clock = new Anim.Clock();
         hovered = mouseX >= button.x && mouseY >= button.y && mouseX < button.x + button.getWidth() && mouseY < button.y + height;
         maple$hover = LegacyPauseMenu.draw(button, height, hovered, maple$hover, maple$clock.tick());

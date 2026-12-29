@@ -1,0 +1,8 @@
+IP Geolocation by DB-IP (https://db-ip.com)
+
+assets/maple_core/geo/countries.bin is made from the IP to Country Lite database by DB-IP, release of December 2026,
+Copyright 2014-2026 Eris Networks S.A.S / DB-IP. It is licensed under the Creative Commons Attribution 4.0 International License:
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: only the IPv4 ranges are kept, neighbouring ranges of the same country are joined, and the result is packed by
+fabric-mod/tools/CountryTable.java.

@@ -16,3 +16,9 @@ It writes `textures/gui/icons.png` (128 pixels per icon), `textures/gui/maple-ma
 How the icons are drawn: a 2 unit line with round ends, a 24% fill for the main body, solid shapes for the detail that matters, and one square corner on rounded boxes. An icon uses circles and paths with absolute `M L H V C A Z` commands only.
 
 New icons go at the end of the file and of `Icons`, because Maple-UI refers to some of the first 64 by number. `IconSheetTest` checks that both lists match, that no icon is empty or cut off at its edge, and that every mod has an icon of its own.
+
+# Countries and flags of the server list
+
+`assets/maple_core/geo/countries.bin` says which country an IPv4 address belongs to. To update it, download "IP to Country Lite" (CSV) from <https://db-ip.com/db/download/ip-to-country-lite>, unpack it, and run `java tools/CountryTable.java <file.csv>` from `fabric-mod`. Its licence asks for credit, which `licenses/DB-IP-Lite.txt` in the mod gives; change the month there too.
+
+`assets/maple_core/textures/flags` holds one PNG of 80 by 60 pixels per country, drawn from the 4x3 flags of flag-icons (MIT) and saved with 64 colours. `CountryTest` checks that every country of the table has a flag.

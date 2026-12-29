@@ -27,13 +27,4 @@ class ColorsTest {
         assertEquals(0xFF808080, Colors.mix(0xFF000000, 0xFFFFFFFF, 0.5f));
         assertEquals(0xFFFFFFFF, Colors.mix(0xFF000000, 0xFFFFFFFF, 7f), "t is clamped");
     }
-
-    @Test void coloursBecomeReadableOnLightAndDarkPanels() {
-        int cream = 0xFFFFF4EB, dark = 0xFF101013;
-        for (int color : new int[] {0xFFFFFFFF, 0xFFFFFF55, 0xFF55FFFF, 0xFF55FF55, 0xFFFF55FF, 0xFFFFAA00, 0xFF0000AA, 0xFF000000, 0xFF808080})
-            for (int panel : new int[] {cream, dark})
-                assertTrue(Colors.contrast(Colors.readable(color, panel), panel) >= 4.5, Integer.toHexString(color));
-        assertEquals(0xFF0000AA, Colors.readable(0xFF0000AA, cream), "what can be read stays as it is");
-        assertEquals(0x80, Colors.alpha(Colors.readable(0x80FFFFFF, cream)));
-    }
 }

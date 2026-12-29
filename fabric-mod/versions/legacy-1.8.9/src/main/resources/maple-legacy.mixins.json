@@ -4,7 +4,7 @@
   "package": "dev.mapleclient.legacy.mixin",
   "compatibilityLevel": "JAVA_8",
   "client": [
-    "AbstractArrowEntityAccessor","AddServerScreenMixin","ConfirmScreenMixin","ConnectScreenMixin","DirectConnectScreenMixin","DisconnectedScreenMixin","TextFieldAccessor",
+    "AbstractArrowEntityAccessor",
     "AbstractClientPlayerEntityMixin",
     "ClientPlayNetworkHandlerMixin",
     "InventoryScreenMixin",
@@ -31,7 +31,7 @@
     "LivingEntityRendererMixin",
     "MinecraftClientMixin",
     "MouseInputMixin",
-    "MultiplayerScreenMixin","MultiplayerScreenAccessor","ServerRowMixin","TextRendererAccessor",
+    "MultiplayerScreenMixin","ServerRowMixin",
     "ModelPartAccessor",
     "ParticleManagerMixin",
     "PlayerEntityRendererMixin",

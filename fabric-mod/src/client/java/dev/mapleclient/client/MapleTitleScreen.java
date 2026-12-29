@@ -27,6 +27,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.PlayerSkinWidget;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.input.KeyEvent;
@@ -83,7 +84,7 @@ public final class MapleTitleScreen extends TitleScreen {
         add(SceneTitleButton.list(b[0].x(), b[0].y(), b[0].w(), b[0].h(), "Singleplayer", Icons.SINGLEPLAYER,
             x -> minecraft.setScreen(new SelectWorldScreen(this))).centered(true));
         add(SceneTitleButton.list(b[1].x(), b[1].y(), b[1].w(), b[1].h(), "Multiplayer", Icons.MULTIPLAYER,
-            x -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this))).centered(true));
+            x -> minecraft.setScreen(new JoinMultiplayerScreen(this))).centered(true));
         add(SceneTitleButton.list(b[2].x(), b[2].y(), b[2].w(), b[2].h(), "Cosmetics", Icons.COSMETICS,
             x -> minecraft.setScreen(new WardrobeScreen(this))).centered(oneColumn));
         add(SceneTitleButton.list(b[3].x(), b[3].y(), b[3].w(), b[3].h(), "Screenshots", Icons.SCREENSHOTS,
@@ -229,6 +230,8 @@ public final class MapleTitleScreen extends TitleScreen {
 
     @Override public void tick() {
         ServerStatus.tick();
+        // The website has answered: its store button and partners belong on the page.
+        if (dashboard != MapleDashboard.get() && !profileMenu.isOpen() && !notificationTray.isOpen()) rebuildWidgets();
     }
 
     @Override public void added() { }
