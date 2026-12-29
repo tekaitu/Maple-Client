@@ -56,6 +56,8 @@ import type {
   MapleAccountSnapshot,
   MapleClientSessionInfo,
   MapleShardTransaction,
+  PartnerServer,
+  ConnectionService,
   PlaytimeStats,
   DirectoryValidation,
   InstallerInspection,
@@ -546,6 +548,12 @@ export const api = {
     call<MapleAccountSnapshot>("maple_verify_minecraft", undefined, webFallback.mapleVerifyMinecraft),
   mapleStartDiscordLink: () =>
     call<string>("maple_start_discord_link", undefined, webFallback.mapleStartDiscordLink),
+  /** The partner servers on Maple's website, in the team's order. */
+  maplePartnerServers: () =>
+    call<PartnerServer[]>("maple_partner_servers", undefined, webFallback.maplePartnerServers),
+  /** Milliseconds until the service answered. Rejects when it can't be reached. */
+  checkConnection: (service: ConnectionService) =>
+    call<number>("check_connection", { service }, webFallback.checkConnection),
   mapleTransactions: () =>
     call<MapleShardTransaction[]>("maple_transactions", undefined, webFallback.mapleTransactions),
   mapleSessions: () =>

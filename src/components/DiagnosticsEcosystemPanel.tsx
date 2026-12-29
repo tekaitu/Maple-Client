@@ -1,3 +1,4 @@
+import type { ConnectionService } from "../api/types";
 import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { analyzeCrashText } from "../core/diagnosticsTools";
@@ -14,10 +15,10 @@ type NetworkCheckResult = {
   detail: string;
 };
 
-const PROBE_ENDPOINTS: { label: string; endpoint: string }[] = [
-  { label: "Mojang Version Manifest", endpoint: "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json" },
-  { label: "Modrinth API", endpoint: "https://api.modrinth.com/v2/tag/loader" },
-  { label: "Maple Website", endpoint: "https://mapleclient.com" },
+const PROBE_ENDPOINTS: { label: string; endpoint: string; service: ConnectionService }[] = [
+  { label: "Mojang Version Manifest", endpoint: "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json", service: "mojang" },
+  { label: "Modrinth API", endpoint: "https://api.modrinth.com/v2/tag/loader", service: "modrinth" },
+  { label: "Maple Website", endpoint: "https://mapleclient.net", service: "maple" },
 ];
 
 export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
@@ -110,10 +111,8 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
     );
     const updated: NetworkCheckResult[] = [];
     for (const probe of PROBE_ENDPOINTS) {
-      const started = performance.now();
       try {
-        await fetch(probe.endpoint, { method: "HEAD", mode: "no-cors", cache: "no-store" });
-        const ms = Math.round(performance.now() - started);
+        const ms = await api.checkConnection(probe.service);
         updated.push({
           ...probe,
           status: "ok",
@@ -125,7 +124,7 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
           ...probe,
           status: "error",
           latencyMs: null,
-          detail: e instanceof Error ? e.message : "Blocked or offline",
+          detail: errorMessage(e),
         });
       }
       setNetResults([...updated]);

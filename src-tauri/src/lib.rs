@@ -1,3 +1,4 @@
+mod connection_check;
 pub mod accounts;
 pub mod base64;
 pub mod auth;
@@ -12,6 +13,7 @@ pub mod instance;
 pub mod java;
 pub mod maple_assets;
 pub mod maple_auth;
+pub mod maple_partners;
 pub mod maple_social;
 pub mod migration;
 pub mod mod_upload;
@@ -3365,6 +3367,23 @@ async fn maple_start_discord_link(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn check_connection(service: String) -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(move || connection_check::check(&service))
+        .await
+        .map_err(|e| format!("The check stopped unexpectedly: {e}"))?
+}
+
+/// The partner servers on Maple's website. Needs no Maple account.
+#[tauri::command]
+async fn maple_partner_servers() -> Result<Vec<maple_partners::PartnerServer>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        maple_partners::fetch_partner_servers(&maple_auth::api_base()).map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Could not load partner servers: {e}"))?
+}
+
+#[tauri::command]
 async fn maple_transactions(
     app: AppHandle,
 ) -> Result<Vec<maple_auth::MapleShardTransaction>, String> {
@@ -4037,6 +4056,8 @@ pub fn run() {
             maple_sync_account,
             maple_verify_minecraft,
             maple_start_discord_link,
+            check_connection,
+            maple_partner_servers,
             maple_transactions,
             maple_sessions,
             maple_revoke_session,

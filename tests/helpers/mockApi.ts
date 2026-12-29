@@ -55,6 +55,8 @@ export function createApiMock(): MockApi {
     cancelGameInstall: vi.fn(),
     launchGame: vi.fn(),
     serverStatus: vi.fn(),
+    maplePartnerServers: vi.fn(async () => []),
+    checkConnection: vi.fn(),
     resolveServerIdentity: vi.fn(),
     listProfiles: vi.fn(),
     createProfile: vi.fn(),

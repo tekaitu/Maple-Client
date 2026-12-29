@@ -25,6 +25,7 @@ import type {
   MapleAccountSnapshot,
   MapleClientSessionInfo,
   MapleShardTransaction,
+  PartnerServer,
   ModHit,
   ModInspection,
   ModInstallReport,
@@ -1816,6 +1817,10 @@ export const webFallback = {
   mapleVerifyMinecraft: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleStartDiscordLink: async (): Promise<string> => {
     throw new Error("Sign in with Microsoft in Maple Client first before linking Discord.");
+  },
+  maplePartnerServers: async (): Promise<PartnerServer[]> => [],
+  checkConnection: async (): Promise<number> => {
+    throw new Error("Connections are only checked in the desktop app.");
   },
   mapleTransactions: async (): Promise<MapleShardTransaction[]> => [],
   mapleSessions: async (): Promise<MapleClientSessionInfo[]> => [],
