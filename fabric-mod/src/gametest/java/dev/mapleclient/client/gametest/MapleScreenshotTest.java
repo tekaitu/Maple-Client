@@ -854,6 +854,41 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.runOnClient(mc -> check("Escape returns from " + actionNames[actionIndex] + " to the dashboard",
                 mc.screen instanceof MapleDashboardScreen dashboard && dashboard.usesNativeUi() == nativeAvailable));
         }
+        verifyFeaturedServer(context, nativeAvailable ? "rust" : "java-fallback");
+    }
+
+    /** A click on a featured server reaches that server, here one that only listens. */
+    private static void verifyFeaturedServer(ClientGameTestContext context, String path) {
+        String before = context.computeOnClient(mc -> {
+            var cache = mc.gameDirectory.toPath().resolve("config/maple-client/dashboard-cache.json");
+            try { return java.nio.file.Files.exists(cache) ? java.nio.file.Files.readString(cache) : null; } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        });
+        try (var server = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+            server.setSoTimeout(20_000);
+            var reached = java.util.concurrent.CompletableFuture.supplyAsync(() -> { try (var player = server.accept()) { return true; } catch (java.io.IOException e) { return false; } });
+            useDashboard(context, FIXTURE.replace("127.0.0.1:25597", "127.0.0.1:" + server.getLocalPort()));
+            context.setScreen(() -> new MapleDashboardScreen(null));
+            context.waitTicks(4);
+            clickGui(context, context.computeOnClient(mc -> {
+                var card = ((MapleDashboardScreen) mc.screen).layoutSnapshot().featuredCards().get(1);
+                int[] first = ((MapleDashboardScreen) mc.screen).quickActionBounds(0);
+                var action = ((MapleDashboardScreen) mc.screen).layoutSnapshot().cards().get(0);
+                return new int[] {first[0] - action.x() + card.x() + card.width() / 2, first[1] - action.y() + card.y() + card.height() / 2};
+            }), 0);
+            for (int i = 0; i < 400 && !reached.isDone(); i++) context.waitTicks(1);
+            check("a featured server is joined by its card", reached.getNow(false));
+            context.waitFor(mc -> mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen, 400);
+            context.takeScreenshot("maple-dashboard-" + path + "-featured-server-refused");
+            context.runOnClient(mc -> mc.screen.children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.Button).map(c -> (net.minecraft.client.gui.components.Button) c)
+                .reduce((a, b) -> b).orElseThrow().onPress(new net.minecraft.client.input.KeyEvent(Keys.ENTER, 0, 0)));
+            context.waitTicks(3);
+            check("after a refusal the button leads to the server list", context.computeOnClient(mc -> mc.screen instanceof JoinMultiplayerScreen));
+            context.runOnClient(mc -> mc.screen.onClose());
+            check("and from there back to the Dashboard", context.computeOnClient(mc -> mc.screen instanceof MapleDashboardScreen));
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        useDashboard(context, before);
+        context.setScreen(() -> new MapleDashboardScreen(null));
+        context.waitTicks(3);
     }
 
     private static void moveGui(ClientGameTestContext context, int[] gui) {
