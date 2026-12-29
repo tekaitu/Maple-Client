@@ -228,6 +228,7 @@ jobs:
           try {
             $classes = @($archive.Entries | Where-Object { $_.FullName.EndsWith(".class") })
             if ($classes.Count -eq 0) { throw "Production jar contains no classes" }
+            $core = 0
             foreach ($entry in $classes) {
               if ($entry.FullName -match "(^|/)gametest/|MapleScreenshotTest") { throw "GameTest class shipped in production jar: $($entry.FullName)" }
               $stream = $entry.Open()
@@ -235,13 +236,18 @@ jobs:
                 $header = New-Object byte[] 8
                 if ($stream.Read($header, 0, 8) -ne 8) { throw "Incomplete class header: $($entry.FullName)" }
                 $major = ($header[6] -shl 8) -bor $header[7]
-                if ($major -ne 65) { throw "Expected Java 21 class version 65; found $major in $($entry.FullName)" }
+                # Core and the compat API are shared with the Minecraft 1.8.9 mod, so they are Java 8 on purpose.
+                $shared = $entry.FullName -match "^dev/mapleclient/(core|compat)/"
+                $expected = if ($shared) { 52 } else { 65 }
+                if ($major -ne $expected) { throw "Expected class version $expected; found $major in $($entry.FullName)" }
+                if ($entry.FullName.StartsWith("dev/mapleclient/core/")) { $core++ }
               } finally { $stream.Dispose() }
             }
             foreach ($library in "windows-x86_64/maple_ui_ffi.dll", "linux-x86_64/libmaple_ui_ffi.so", "macos-x86_64/libmaple_ui_ffi.dylib", "macos-aarch64/libmaple_ui_ffi.dylib") {
               if (-not $archive.GetEntry("natives/$library")) { throw "Production jar lacks natives/$library" }
             }
-            "Verified $($classes.Count) Java 21 classes and no GameTest classes in the production jar."
+            if ($core -eq 0) { throw "Production jar lacks Maple's Core classes" }
+            "Verified $($classes.Count) classes ($core from Core), their Java versions, and no GameTest classes in the production jar."
           } finally { $archive.Dispose() }
       - uses: actions/upload-artifact@v7
         with:
