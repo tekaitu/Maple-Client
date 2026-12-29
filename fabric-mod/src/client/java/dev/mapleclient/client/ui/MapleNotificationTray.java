@@ -5,13 +5,16 @@ import dev.mapleclient.client.SocialScreen;
 import dev.mapleclient.client.bridge.MapleSocialClient;
 import dev.mapleclient.client.bridge.MapleSocialClient.ConversationItem;
 import dev.mapleclient.client.bridge.MapleSocialClient.FriendRequestItem;
-import dev.mapleclient.client.dashboard.DashboardConfig;
-import dev.mapleclient.client.dashboard.MapleDashboard;
+import dev.mapleclient.core.dashboard.DashboardConfig;
+import dev.mapleclient.core.dashboard.MapleDashboard;
+import dev.mapleclient.client.render.McCanvas;
+import dev.mapleclient.client.render.McTextMetrics;
 import dev.mapleclient.core.i18n.MapleLanguage;
 import dev.mapleclient.core.layout.MenuLayout;
 import dev.mapleclient.core.layout.SocialLayout;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleTheme;
+import dev.mapleclient.core.ui.NewsCard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -140,9 +143,7 @@ public final class MapleNotificationTray {
         for (DashboardConfig.News item : news) {
             if (left-- <= 0) break;
             boolean linked = !item.url().isEmpty(), hovered = linked && mx >= x && mx < x + w && my >= y && my < y + 32;
-            MaplePanel.card(g, x, y, w, 32, 6, hovered ? t.cardHover : t.cardFill, hovered ? accentInk : t.border, accentInk);
-            MapleUi.text(g, font, MapleUi.fitBody(font, item.title(), w - 16), x + 8, y + 5, t.text, false);
-            MapleUi.smallText(g, font, MapleUi.fitSmall(font, item.body(), w - 16), x + 8, y + 18, t.muted, false);
+            NewsCard.draw(McCanvas.of(g), McTextMetrics.INSTANCE, item, x, y, w, 1, hovered ? 1f : 0f, false, t);
             if (linked) hits.add(new Hit(x, y, w, 32, () -> {
                 close();
                 PlatformOpen.link(Minecraft.getInstance().screen, item.url());

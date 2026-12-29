@@ -185,6 +185,8 @@ public final class MapleLanguage {
         m.put("social.privacy.friendRequests", "Friend Requests");
         m.put("social.privacy.presence", "Online status");
         m.put("social.privacy.dm", "Direct Messages");
+        m.put("announcements.title", "Announcements");
+        m.put("announcements.none", "No announcements right now");
         m.put("social.notifications.title", "Notifications");
         m.put("social.notifications.newBadge", "%d new");
         m.put("social.notifications.signInPrompt", "Sign in via Maple Launcher for alerts");
@@ -269,6 +271,8 @@ public final class MapleLanguage {
         m.put("social.privacy.friendRequests", "Solicitudes de amistad");
         m.put("social.privacy.presence", "Visibilidad de estado");
         m.put("social.privacy.dm", "Mensajes directos");
+        m.put("announcements.title", "Anuncios");
+        m.put("announcements.none", "No hay anuncios por ahora");
         m.put("social.notifications.title", "Notificaciones");
         m.put("social.notifications.newBadge", "%d nuevas");
         m.put("social.notifications.signInPrompt", "Inicia sesi\u00f3n en Maple Launcher para ver alertas");
@@ -353,6 +357,8 @@ public final class MapleLanguage {
         m.put("social.privacy.friendRequests", "\u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0635\u062f\u0627\u0642\u0629");
         m.put("social.privacy.presence", "\u0638\u0647\u0648\u0631 \u0627\u0644\u062d\u0627\u0644\u0629");
         m.put("social.privacy.dm", "\u0627\u0644\u0631\u0633\u0627\u0626\u0644 \u0627\u0644\u062e\u0627\u0635\u0629");
+        m.put("announcements.title", "\u0627\u0644\u0625\u0639\u0644\u0627\u0646\u0627\u062a");
+        m.put("announcements.none", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0625\u0639\u0644\u0627\u0646\u0627\u062a \u0627\u0644\u0622\u0646");
         m.put("social.notifications.title", "\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a");
         m.put("social.notifications.newBadge", "%d \u062c\u062f\u064a\u062f");
         m.put("social.notifications.signInPrompt", "\u0633\u062c\u0651\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0639\u0628\u0631 Maple Launcher \u0644\u0644\u062a\u0646\u0628\u064a\u0647\u0627\u062a");
@@ -437,6 +443,8 @@ public final class MapleLanguage {
         m.put("social.privacy.friendRequests", "Pedidos de amizade");
         m.put("social.privacy.presence", "Visibilidade de presen\u00e7a");
         m.put("social.privacy.dm", "Mensagens diretas");
+        m.put("announcements.title", "An\u00fancios");
+        m.put("announcements.none", "Nenhum an\u00fancio no momento");
         m.put("social.notifications.title", "Notifica\u00e7\u00f5es");
         m.put("social.notifications.newBadge", "%d novas");
         m.put("social.notifications.signInPrompt", "Entre pelo Maple Launcher para ver alertas");
@@ -521,6 +529,8 @@ public final class MapleLanguage {
         m.put("social.privacy.friendRequests", "Demandes d'ami");
         m.put("social.privacy.presence", "Visibilit\u00e9 du statut");
         m.put("social.privacy.dm", "Messages priv\u00e9s");
+        m.put("announcements.title", "Annonces");
+        m.put("announcements.none", "Aucune annonce pour le moment");
         m.put("social.notifications.title", "Notifications");
         m.put("social.notifications.newBadge", "%d nouv.");
         m.put("social.notifications.signInPrompt", "Connectez-vous via Maple Launcher pour les alertes");

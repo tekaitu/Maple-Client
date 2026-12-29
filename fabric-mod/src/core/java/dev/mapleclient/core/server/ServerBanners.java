@@ -1,6 +1,7 @@
 package dev.mapleclient.core.server;
 
 import dev.mapleclient.core.render.ImageScaler;
+import dev.mapleclient.core.runtime.Download;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;

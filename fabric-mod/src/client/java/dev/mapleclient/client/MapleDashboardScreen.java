@@ -1,8 +1,8 @@
 package dev.mapleclient.client;
 
 import dev.mapleclient.client.bridge.MapleSocialClient;
-import dev.mapleclient.client.dashboard.DashboardConfig;
-import dev.mapleclient.client.dashboard.MapleDashboard;
+import dev.mapleclient.core.dashboard.DashboardConfig;
+import dev.mapleclient.core.dashboard.MapleDashboard;
 import dev.mapleclient.client.ui.*;
 import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.identity.MaplePlatformState;
@@ -50,7 +50,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         java.util.ArrayList<String> partnerRows = new java.util.ArrayList<>();
         for (var partner : featured) {
             partnerRows.add(partner.name());
-            partnerRows.add(partner.tagline() == null || partner.tagline().isBlank() ? partner.address() : partner.tagline());
+            partnerRows.add(partner.description());
         }
         rustUi = MapleUiNative.createDashboard(w, h, (float) minecraft.getWindow().getGuiScale(), world,
             MapleDashboardDesign.heroTitle(world), heroDescription, MapleDashboardDesign.primaryAction(world), runtimeLabel,
@@ -86,7 +86,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             if (!rect.visible()) continue;
             DashboardConfig.Partner server = featured.get(i);
             addRenderableWidget(new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
-                Icons.SERVER, server.name(), server.tagline() == null || server.tagline().isBlank() ? server.address() : server.tagline(),
+                Icons.SERVER, server.name(), server.description(),
                 false, b -> minecraft.setScreen(new JoinMultiplayerScreen(this))));
         }
     }

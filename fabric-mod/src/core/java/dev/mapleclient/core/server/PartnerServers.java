@@ -1,6 +1,7 @@
 package dev.mapleclient.core.server;
 
 import dev.mapleclient.core.cosmetics.MiniJson;
+import dev.mapleclient.core.runtime.Download;
 
 import java.io.IOException;
 import java.net.URI;

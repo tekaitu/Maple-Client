@@ -1,8 +1,7 @@
 package dev.mapleclient.client;
 
-import dev.mapleclient.client.dashboard.DashboardConfig;
-import dev.mapleclient.client.dashboard.MapleDashboard;
-import dev.mapleclient.client.dashboard.ServerStatus;
+import dev.mapleclient.core.dashboard.DashboardConfig;
+import dev.mapleclient.core.dashboard.MapleDashboard;
 import dev.mapleclient.client.render.McCanvas;
 import dev.mapleclient.client.render.McTextMetrics;
 import dev.mapleclient.client.render.SceneRenderer;
@@ -94,7 +93,7 @@ public final class MapleTitleScreen extends TitleScreen {
 
         // Without a store the place is for a page that exists.
         SceneTitleButton last = store.enabled()
-            ? SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), store.label() == null || store.label().isBlank() || store.label().equals("STORE") ? "Store" : store.label(),
+            ? SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), store.label(),
                 Icons.STORE, x -> PlatformOpen.link(this, store.url()))
             : SceneTitleButton.list(b[4].x(), b[4].y(), b[4].w(), b[4].h(), "HUD Editor", Icons.HUD, x -> minecraft.setScreen(new HudEditorScreen(this)));
         if (store.enabled() && !dashboard.storePromos().isEmpty()) last.mapleTooltip(dashboard.storePromos().get(0).text());
@@ -235,7 +234,6 @@ public final class MapleTitleScreen extends TitleScreen {
     }
 
     @Override public void tick() {
-        ServerStatus.tick();
         // The website has answered: its store button and partners belong on the page.
         if (dashboard != MapleDashboard.get() && !profileMenu.isOpen() && !notificationTray.isOpen()) rebuildWidgets();
     }

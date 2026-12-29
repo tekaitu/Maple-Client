@@ -21,11 +21,9 @@ public final class TitleArt {
 
     /** The panel behind the small buttons at the upper right. */
     public static void bar(Canvas c, TitleLayout l, MapleTheme t) {
-        Rect start = l.leftPanel == null ? l.profile : l.bell;
-        int x = start.x() - 3, y = start.y() - 3;
-        int w = l.icons[l.settings == null ? 4 : 2].right() - x + 3, h = l.bell.h() + 6;
-        Shapes.fillRound(c, x, y, w, h, 9, t.light ? t.cardSurface : 0xB51D1B18);
-        Shapes.strokeRound(c, x, y, w, h, 9, 0.5f, t.light ? t.border : 0x99776551);
+        Rect r = l.bar;
+        Shapes.fillRound(c, r.x(), r.y(), r.w(), r.h(), 9, t.light ? t.cardSurface : 0xB51D1B18);
+        Shapes.strokeRound(c, r.x(), r.y(), r.w(), r.h(), 9, 0.5f, t.light ? t.border : 0x99776551);
     }
 
     public static int shadeHeight(TitleLayout l) { return Math.max(40, l.height / 5); }
