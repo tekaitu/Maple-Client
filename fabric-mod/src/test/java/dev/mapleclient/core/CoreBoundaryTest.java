@@ -219,7 +219,7 @@ class CoreBoundaryTest {
         Path servicesRoot = moduleRoot().resolve("src/services/java");
         assertTrue(Files.isDirectory(servicesRoot), "src/services/java not found at " + servicesRoot);
         List<Path> files = javaFiles(servicesRoot);
-        assertTrue(files.size() >= 4, "expected shared Services sources, found " + files.size());
+        assertTrue(files.size() >= 2, "expected shared Services sources, found " + files.size());
         checkNoTokens(servicesRoot, FORBIDDEN_SERVICES, "Services must depend only on Core and Gson");
 
         // Ensure Services imports stay strictly within java.*, com.google.gson.*, core, and its own packages.
@@ -234,8 +234,7 @@ class CoreBoundaryTest {
                 boolean allowed = target.startsWith("java.")
                     || target.startsWith("com.google.gson.")
                     || target.startsWith("dev.mapleclient.core.")
-                    || target.startsWith("dev.mapleclient.client.bridge.")
-                    || target.startsWith("dev.mapleclient.client.dashboard.");
+                    || target.startsWith("dev.mapleclient.client.bridge.");
                 if (!allowed) {
                     importViolations.add(rel + ": import " + target);
                 }

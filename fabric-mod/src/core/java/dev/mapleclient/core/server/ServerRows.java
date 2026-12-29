@@ -2,6 +2,7 @@ package dev.mapleclient.core.server;
 
 import dev.mapleclient.core.config.DataDir;
 import dev.mapleclient.core.runtime.Background;
+import dev.mapleclient.core.runtime.Download;
 
 import java.nio.file.Path;
 import java.util.HashMap;

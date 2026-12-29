@@ -272,7 +272,7 @@ A block world at sunset, drawn for Maple by `fabric-mod/tools/Scenery.java` and 
 
 ## What comes from the website
 
-On 1.21.11 the title screen and the Dashboard read `GET https://mapleclient.net/api/v1/client/dashboard`: the store button, partner servers and announcements. Up to three announcements are listed in the title screen's notifications, signed in or not; one with a link opens it through Minecraft's own question. Without the website the last good answer is used (G, and once against the real website). 1.8.9 only reads stars and banners so far. Format: `docs/fabric-ui/DASHBOARD.md`.
+On both versions the title screen and the Dashboard read `GET https://mapleclient.net/api/v1/client/dashboard`, with the same Core code (`core/dashboard`): the store button, partner servers and announcements. The bell of the title screen lists up to three announcements; one with a link opens it through Minecraft's own question. On 1.21.11 they show signed in or not, below friend requests and messages. On 1.8.9 the bell has announcements only. With a store, its button takes the place of "HUD Editor" on the title screen; without the website there is no store button, and the last good answer is kept for the next start. (1.21.11: G, and the real website; 1.8.9: R, with the real website and with test data for featured servers.) See `docs/fabric-ui/DASHBOARD.md`.
 
 ## The server list
 
@@ -294,7 +294,7 @@ Checked against the real website: 1.21.11 reads its answer, which held no partne
 
 ## Next
 
-1. The dashboard document of the website on 1.8.9: store button and announcements.
+1. A featured server on the Dashboard opens the server list, not that server, on both versions.
 2. The mods of Lunar's list that are still missing above.
 3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

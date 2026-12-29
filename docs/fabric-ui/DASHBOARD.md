@@ -1,19 +1,17 @@
-# Maple dashboard configuration (client side)
+# What the website tells the menus
 
-The main menu's partner strip, the bottom-right promotion banner and the STORE button are
-driven by one JSON document (`MapleDashboard` / `DashboardRepository`).
+The store button, the announcements under the bell of the title screen, and the featured servers of the Dashboard come from one JSON
+document, on every version (`core/dashboard`: `MapleDashboard`, `DashboardRepository`, `DashboardParser`).
 
 ## Where the data comes from
 
-1. **Last good download**: `config/maple-client/dashboard-cache.json` (written atomically after a validated fetch; legacy `config/cirrus-client/` is migrated on startup).
-2. **Bundled fallback**: `assets/maple_core/dashboard/default-dashboard.json` inside the mod. Its partners are clearly labelled
-   samples (`*.example` addresses that never resolve) and the store is disabled until the dashboard provides a URL.
-
-The game asks Maple's website once per session, in the background, when the title screen opens:
+The game asks Maple's website once per start, in the background, when the title screen opens:
 `https://mapleclient.net/api/v1/client/dashboard`. The website fills it with published partners, current announcements (as news) and
-the store button. A failed refresh keeps the last good download. `dashboard.url` in the Maple config file or
-`-Dmaple.dashboard.url=https://...` names another address (`https` only); an empty property switches the refresh off, which the game
-tests do. Minecraft 1.8.9 does not read this document yet.
+the store button. The last good answer is kept in `config/maple-client/dashboard-cache.json` and shown until the next one arrives. After
+a failed download it stays; without any answer there is no store button, no announcement and no featured server.
+
+`dashboard.url` in the Maple config file or `-Dmaple.dashboard.url=https://...` names another address (`https` only); an empty property
+switches the download off, which the game tests do.
 
 ## Schema (version 1)
 
@@ -24,13 +22,12 @@ tests do. Minecraft 1.8.9 does not read this document yet.
   "store":   { "label": "STORE", "url": "https://...", "enabled": true },
   "partners": [
     { "id": "my-server", "name": "My Server", "address": "play.example.com[:port]", "tagline": "...",
-      "color": "#1B8FFF", "iconUrl": "https://...png (reserved)", "featured": true, "order": 1 }
+      "color": "#1B8FFF", "iconUrl": "https://...png (reserved)", "order": 1 }
   ],
-  "banners": [
-    { "id": "launch", "title": "...", "subtitle": "...", "cta": "Learn more", "url": "https://...",
-      "colorA": "#0B1E4A", "colorB": "#1B8FFF", "imageUrl": "https://... (reserved)", "order": 1 }
+  "news": [
+    { "id": "beta", "title": "...", "body": "...", "url": "https://... (optional)", "order": 1 }
   ],
-  "storePromos": [ { "id": "sale", "text": "20% off capes", "url": "https://...", "order": 1 } ]
+  "storePromos": [ { "id": "sale", "text": "20% off capes", "order": 1 } ]
 }
 ```
 
@@ -40,7 +37,7 @@ Stars and banners in Minecraft's server list do not come from this document but 
 
 * Document at most 128 KiB; wrong `schema`, non-JSON or non-object roots are rejected and the previous data is kept.
 * Each entry is validated on its own, so one bad entry is dropped without losing the rest. Duplicate ids are dropped.
-* Caps: 12 partners, 6 banners, 4 store promotions.
+* At most 12 partners, 8 announcements and 4 store promotions. The first store promotion is shown while the pointer is on the store button.
 * Every URL must be `https` with a host and no embedded credentials; otherwise it becomes empty (an unusable store URL disables the button).
 * Server addresses must be `host` or `host:port` (port 1-65535).
 * Text is length-limited and stripped of control characters and Minecraft `§` formatting.
@@ -48,6 +45,7 @@ Stars and banners in Minecraft's server list do not come from this document but 
 
 ## What is not built yet
 
-* `iconUrl` / `imageUrl` are parsed and validated but not downloaded; tiles show coloured monograms and banners are drawn from colours and text.
-* No website dashboard or publishing endpoint exists; there is no authentication, analytics or tracking in the client.
-* Partner status uses Minecraft's normal server-list ping against each partner address when the title screen opens.
+* `iconUrl` and `color` of a partner are read and checked, but not shown.
+* Unknown fields are ignored, so the website can add some without breaking older clients. Banners, giveaways, social links and update
+  notices were once read by 1.21.11 but never shown anywhere, and are no longer read.
+* The client sends nothing about the player: no sign-in, no analytics.

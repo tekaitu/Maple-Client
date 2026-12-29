@@ -1,6 +1,8 @@
 package dev.mapleclient.legacy.ui;
 
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.dashboard.DashboardConfig;
+import dev.mapleclient.core.dashboard.MapleDashboard;
 import dev.mapleclient.core.layout.MenuLayout.Rect;
 import dev.mapleclient.core.layout.TitleLayout;
 import dev.mapleclient.core.render.Icons;
@@ -11,6 +13,7 @@ import dev.mapleclient.core.text.TextStyle;
 import dev.mapleclient.core.theme.Appearance;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.core.ui.Buttons;
+import dev.mapleclient.core.ui.NewsTray;
 import dev.mapleclient.core.ui.TitleArt;
 import dev.mapleclient.core.ui.WelcomePage;
 import dev.mapleclient.legacy.hud.LegacyModContext;
@@ -25,11 +28,10 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
-import net.minecraft.util.Util;
-import org.apache.logging.log4j.LogManager;
 
 import java.io.File;
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Maple's title screen on 1.8.9, over Minecraft's own moving background. {@link TitleLayout} and {@link TitleArt} say where everything
@@ -43,6 +45,8 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
         final String label;
         final int icon;
         boolean primary, centered;
+        /** Shown while the pointer is on it, or null. */
+        String tip;
 
         Entry(Kind kind, Rect place, String label, int icon, Runnable action) {
             super(place, action);
@@ -57,6 +61,8 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
 
     private TitleLayout layout;
     private String versions = "";
+    private DashboardConfig dashboard;
+    private NewsTray news;
 
     /** What to show instead of a screen that the game is about to open. The first time that is the welcome page. After that, Minecraft's title screen becomes Maple's, or the reverse when the player switched Maple's off. */
     public static Screen replace(Screen next) {
@@ -72,7 +78,7 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
         if (player == null) player = new LegacyPlayerPreview();
         final LegacyCanvas canvas = LegacyCanvas.shared();
         String name = LegacyMods.hideName(client.getSession().getUsername());
-        layout = new TitleLayout(width, height, canvas.width(name, TextStyle.BODY));
+        layout = new TitleLayout(width, height, canvas.width(name, TextStyle.BODY), true);
         String version = RuntimeEnvironment.modVersion("maple_core");
         versions = TitleArt.versionLine("?".equals(version) ? RuntimeEnvironment.coreVersion() : version, RuntimeEnvironment.minecraftVersion());
 
@@ -85,17 +91,27 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
         }
         large(layout.buttons[2], "Skin Settings", Icons.SKIN, column, () -> client.setScreen(new SkinOptionsScreen(this)));
         large(layout.buttons[3], "Screenshots", Icons.SCREENSHOTS, column, this::screenshots);
-        large(layout.buttons[4], "HUD Editor", Icons.HUD, column, () -> client.setScreen(new MapleLegacyHudEditorScreen(this)));
+        MapleDashboard.refreshOnce();
+        dashboard = MapleDashboard.get();
+        DashboardConfig.Store store = dashboard.store();
+        // Without a store the place is for a page that exists, as on newer versions.
+        if (store.enabled()) {
+            Entry button = large(layout.buttons[4], store.label(), Icons.STORE, column, () -> LegacyLinks.open(this, store.url()));
+            if (!dashboard.storePromos().isEmpty()) button.tip = dashboard.storePromos().get(0).text();
+        } else large(layout.buttons[4], "HUD Editor", Icons.HUD, column, () -> client.setScreen(new MapleLegacyHudEditorScreen(this)));
 
-        spots.add(new Entry(Kind.PROFILE, layout.profile, name, -1, this::home));
+        Entry profile = new Entry(Kind.PROFILE, layout.profile, name, -1, this::home);
+        profile.tip = "Maple Home";
+        spots.add(profile);
         Rect[] tiles = layout.icons;
-        tile(layout.bell, "Waypoints", Icons.PIN, () -> mods("waypoint_list"));
+        tile(layout.bell, "Announcements", Icons.BELL, this::announcements);
         if (column) tile(tiles[0], "Mods", Icons.GRID, () -> mods(""));
         int next = column ? 1 : 0;
-        tile(tiles[next], "Profiles", Icons.LIST, () -> mods("profiles"));
-        tile(tiles[next + 1], "Appearance", Icons.DROPLET, () -> mods("appearance"));
-        tile(tiles[next + 2], "Maple Home", Icons.HOME, this::home);
-        if (column) tile(tiles[4], "Settings", Icons.SETTINGS, this::settings);
+        tile(tiles[next], "Waypoints", Icons.PIN, () -> mods("waypoint_list"));
+        tile(tiles[next + 1], "Profiles", Icons.LIST, () -> mods("profiles"));
+        tile(tiles[next + 2], "Appearance", Icons.DROPLET, () -> mods("appearance"));
+        tile(tiles[next + 3], "Maple Home", Icons.HOME, this::home);
+        if (column) tile(tiles[5], "Settings", Icons.SETTINGS, this::settings);
         spots.add(new Entry(Kind.QUIT, layout.quit, "Quit", Icons.CLOSE, client::scheduleStop));
     }
 
@@ -106,7 +122,31 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
         return entry;
     }
 
-    private void tile(Rect place, String label, int icon, Runnable action) { spots.add(new Entry(Kind.TILE, place, label, icon, action)); }
+    private void tile(Rect place, String label, int icon, Runnable action) {
+        Entry entry = new Entry(Kind.TILE, place, label, icon, action);
+        entry.tip = label;
+        spots.add(entry);
+    }
+
+    private void announcements() {
+        news = new NewsTray(layout.bell.right(), layout.bell.bottom() + 6, width, height, dashboard.news(), LegacyCanvas.shared());
+        List<Spot> cards = new ArrayList<Spot>();
+        for (int i = 0; i < news.news.size(); i++) {
+            String page = news.news.get(i).url();
+            cards.add(new Spot(news.cards.get(i), page.isEmpty() ? null : () -> LegacyLinks.open(this, page)));
+        }
+        open(cards);
+    }
+
+    /** The website has answered: its store button belongs on the page. */
+    @Override public void tick() {
+        if (over == null && dashboard != MapleDashboard.get()) layAgain();
+    }
+
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (over != null && !news.panel.contains(mouseX, mouseY)) open(null);
+        else super.mouseClicked(mouseX, mouseY, button);
+    }
 
     private void settings() { client.setScreen(new SettingsScreen(this, client.options)); }
     private void mods(String page) { client.setScreen(new MapleLegacyModsScreen(this, page)); }
@@ -116,14 +156,7 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
     private void screenshots() {
         File folder = new File(client.runDirectory, "screenshots");
         folder.mkdirs();
-        if (Util.getOperatingSystem() == Util.OperatingSystem.LINUX) {
-            try {
-                new ProcessBuilder("xdg-open", folder.getAbsolutePath()).start();
-                return;
-            } catch (IOException missing) {
-                LogManager.getLogger("Maple").info("There is no xdg-open to show {} with", folder);
-            }
-        }
+        if (LegacyLinks.linux(folder.getAbsolutePath())) return;
         Text link = new LiteralText("");
         link.getStyle().setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, folder.getAbsolutePath()));
         handleTextClick(link);
@@ -151,12 +184,12 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
         player.face(face.x(), face.y(), face.w());
         if (layout.preview != null) player.draw(layout.preview, mouseX, mouseY);
 
-        Entry named = (Entry) current(mouseX, mouseY);
-        if (named != null && (named.kind == Kind.TILE || named.kind == Kind.PROFILE)) {
-            canvas.begin(0, 0, null);
-            tooltip(canvas, named, theme);
-            canvas.end();
-        }
+        Entry named = over == null ? (Entry) current(mouseX, mouseY) : null;
+        if (over == null && (named == null || named.tip == null)) return;
+        canvas.begin(0, 0, null);
+        if (over != null) news.draw(canvas, canvas, statesOver(mouseX, mouseY), theme);
+        else tooltip(canvas, named, theme);
+        canvas.end();
     }
 
     private void draw(LegacyCanvas canvas, Entry entry, Buttons.State state, MapleTheme theme) {
@@ -190,7 +223,7 @@ public final class MapleLegacyTitleScreen extends LegacyTitlePage {
     }
 
     private void tooltip(LegacyCanvas canvas, Entry entry, MapleTheme theme) {
-        String text = entry.kind == Kind.PROFILE ? "Maple Home" : entry.label;
+        String text = TextFit.fit(canvas, entry.tip, width - 20, TextStyle.SMALL);
         int w = canvas.width(text, TextStyle.SMALL) + 12, h = 16;
         int x = Math.max(4, Math.min(width - w - 4, entry.place.centerX() - w / 2));
         int y = entry.place.bottom() + 6;

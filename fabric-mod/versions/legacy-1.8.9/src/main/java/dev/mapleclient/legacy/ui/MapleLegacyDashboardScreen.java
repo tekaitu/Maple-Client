@@ -3,6 +3,8 @@ package dev.mapleclient.legacy.ui;
 import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.compat.PlatformDescriptor;
 import dev.mapleclient.core.config.MapleConfig;
+import dev.mapleclient.core.dashboard.DashboardConfig;
+import dev.mapleclient.core.dashboard.MapleDashboard;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.core.runtime.RuntimeEnvironment;
@@ -16,7 +18,7 @@ import dev.mapleclient.legacy.mod.LegacyMods;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -59,7 +61,13 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         contentHeight = Math.max(0, height - margin - originY);
         laidOutScreenWidth = width;
         laidOutScreenHeight = height;
-        layout = MapleDashboardDesign.layout(contentWidth, contentHeight, 0);
+        List<String> partners = new ArrayList<String>();
+        if (!inWorld) for (DashboardConfig.Partner partner : MapleDashboard.get().partners()) {
+            if (partners.size() == 4) break; // two servers with a name and a description each
+            partners.add(partner.name());
+            partners.add(partner.description());
+        }
+        layout = MapleDashboardDesign.layout(contentWidth, contentHeight, partners.size() / 2);
 
         MapleConfig config = LegacyModContext.INSTANCE.config();
         MapleTheme theme = Appearance.theme(config);
@@ -79,7 +87,7 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
             guiScale(), inWorld,
             MapleDashboardDesign.heroTitle(inWorld), MapleDashboardDesign.heroDescription(inWorld),
             MapleDashboardDesign.primaryAction(inWorld), platform.dashboardLabel(), accountName,
-            enabledModules, moduleTotal, -1, Collections.<String>emptyList(), actions,
+            enabledModules, moduleTotal, -1, partners, actions,
             layout, theme,
             LegacyCanvas.shared());
     }

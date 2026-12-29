@@ -1,4 +1,4 @@
-package dev.mapleclient.core.server;
+package dev.mapleclient.core.runtime;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -7,7 +7,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /** One small file from an https address. Follows no redirects, and gives up on files that are larger than expected. */
-interface Download {
+public interface Download {
     byte[] get(String url, int maxBytes) throws IOException;
 
     Download HTTPS = new Download() {

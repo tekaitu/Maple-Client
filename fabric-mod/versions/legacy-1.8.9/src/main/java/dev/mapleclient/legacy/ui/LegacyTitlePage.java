@@ -23,6 +23,7 @@ import java.util.List;
 abstract class LegacyTitlePage extends TitleScreen {
     static class Spot {
         final Rect place;
+        /** Null for a place that only shows something. */
         final Runnable action;
         private float hover, press;
 
@@ -33,9 +34,12 @@ abstract class LegacyTitlePage extends TitleScreen {
     }
 
     final List<Spot> spots = new ArrayList<Spot>();
+    /** What is open over the page and takes all input instead of {@link #spots}, or null. */
+    List<Spot> over;
     private final Anim.Clock clock = new Anim.Clock();
     /** The place that Enter presses, or -1 until the player uses the keyboard. */
     private int focused = -1;
+    private float time;
 
     /** Fills {@link #spots} for the current size of the screen. */
     abstract void lay();
@@ -43,9 +47,20 @@ abstract class LegacyTitlePage extends TitleScreen {
     @Override public final void init() {
         super.init(); // Minecraft prepares its background here.
         buttons.clear();
+        layAgain();
+    }
+
+    /** For a page whose content has changed. */
+    final void layAgain() {
         spots.clear();
-        focused = -1;
+        open(null);
         lay();
+    }
+
+    /** Opens a small menu with these places over the page, or closes it. */
+    final void open(List<Spot> places) {
+        over = places;
+        focused = -1;
     }
 
     final void background(int mouseX, int mouseY, float partialTicks) {
@@ -56,11 +71,18 @@ abstract class LegacyTitlePage extends TitleScreen {
         else LegacyScene.release();
     }
 
-    /** How each place looks now. Call once per frame. */
+    /** How each of {@link #spots} looks now. Call once per frame, before {@link #statesOver}. */
     final Buttons.State[] states(int mouseX, int mouseY) {
-        float time = clock.tick();
+        time = clock.tick();
+        return states(spots, mouseX, mouseY);
+    }
+
+    final Buttons.State[] statesOver(int mouseX, int mouseY) { return states(over, mouseX, mouseY); }
+
+    private Buttons.State[] states(List<Spot> spots, int mouseX, int mouseY) {
         boolean animated = Appearance.animations(LegacyModContext.INSTANCE.config());
         Spot pointed = at(mouseX, mouseY);
+        int focused = spots == active() ? this.focused : -1;
         Buttons.State[] states = new Buttons.State[spots.size()];
         for (int i = 0; i < states.length; i++) {
             Spot spot = spots.get(i);
@@ -75,11 +97,13 @@ abstract class LegacyTitlePage extends TitleScreen {
     /** The place under the pointer, else the one the keyboard is on, else null. */
     final Spot current(int mouseX, int mouseY) {
         Spot pointed = at(mouseX, mouseY);
-        return pointed != null ? pointed : focused >= 0 ? spots.get(focused) : null;
+        return pointed != null ? pointed : focused >= 0 ? active().get(focused) : null;
     }
 
+    private List<Spot> active() { return over != null ? over : spots; }
+
     private Spot at(int x, int y) {
-        for (Spot spot : spots) if (spot.place.contains(x, y)) return spot;
+        for (Spot spot : active()) if (spot.action != null && spot.place.contains(x, y)) return spot;
         return null;
     }
 
@@ -97,7 +121,16 @@ abstract class LegacyTitlePage extends TitleScreen {
     @Override protected void keyPressed(char typed, int keyCode) {
         int step = keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_TAB && hasShiftDown() ? -1
             : keyCode == Keyboard.KEY_DOWN || keyCode == Keyboard.KEY_TAB ? 1 : 0;
-        if (step != 0) focused = focused < 0 ? step > 0 ? 0 : spots.size() - 1 : (focused + step + spots.size()) % spots.size();
+        List<Spot> spots = active();
+        if (over != null && keyCode == Keyboard.KEY_ESCAPE) open(null);
+        else if (step != 0) {
+            for (int i = 0, next = focused < 0 && step < 0 ? 0 : focused; i < spots.size(); i++) {
+                next = (next + step + spots.size()) % spots.size();
+                if (spots.get(next).action == null) continue;
+                focused = next;
+                break;
+            }
+        }
         else if (focused >= 0 && (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER || keyCode == Keyboard.KEY_SPACE)) press(spots.get(focused));
     }
 }

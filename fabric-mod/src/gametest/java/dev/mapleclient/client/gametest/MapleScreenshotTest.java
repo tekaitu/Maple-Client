@@ -92,7 +92,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                     java.nio.file.Files.createDirectories(cache.getParent());
                     java.nio.file.Files.writeString(cache, FIXTURE);
                 } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-                dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+                dev.mapleclient.core.dashboard.MapleDashboard.reloadForTest();
                 dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true");
             });
             for (int[] combo : DASHBOARD_PARITY_SCALES) {
@@ -245,7 +245,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 java.nio.file.Files.createDirectories(cache.getParent());
                 java.nio.file.Files.writeString(cache, FIXTURE);
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+            dev.mapleclient.core.dashboard.MapleDashboard.reloadForTest();
         });
         context.runOnClient(mc -> dev.mapleclient.core.config.MapleConfig.get(mc.gameDirectory.toPath()).put("onboarding.complete", "true"));
         context.runOnClient(mc -> {      // a couple of saved servers so the Multiplayer screenshots show real rows
@@ -2911,9 +2911,9 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
         });
         context.setScreen(MapleTitleScreen::new);
         for (int i = 0; i < 200 && (!dev.mapleclient.core.server.ServerRowsFixture.websiteAnswered()
-            || !dev.mapleclient.client.dashboard.MapleDashboard.get().store().enabled()); i++) context.waitTicks(1);
-        var dashboard = dev.mapleclient.client.dashboard.MapleDashboard.get();
-        System.out.println("[maple-website] " + dashboard);
+            || !dev.mapleclient.core.dashboard.MapleDashboard.get().store().enabled()); i++) context.waitTicks(1);
+        var dashboard = dev.mapleclient.core.dashboard.MapleDashboard.get();
+        System.out.println("[maple-website] store " + dashboard.store().url() + ", partners " + dashboard.partners().size() + ", announcements " + dashboard.news().size());
         check("the website sent the dashboard", dashboard.store().enabled());
         check("the website sent the partner list", dev.mapleclient.core.server.ServerRowsFixture.websiteAnswered());
         context.waitTicks(3);
@@ -3384,7 +3384,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 if (json == null) java.nio.file.Files.deleteIfExists(cache);
                 else java.nio.file.Files.writeString(cache, json);
             } catch (java.io.IOException e) { throw new IllegalStateException(e); }
-            dev.mapleclient.client.dashboard.MapleDashboard.reloadForTest();
+            dev.mapleclient.core.dashboard.MapleDashboard.reloadForTest();
         });
     }
 
