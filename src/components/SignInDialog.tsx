@@ -1,4 +1,7 @@
 import { isMicrosoftLink, minutesLeft } from "../core/auth";
+import { copyText } from "../core/clipboard";
+import { notify } from "../core/notifications";
+import { errorMessage } from "../api/client";
 import type { Account } from "../hooks/useAuth";
 import { useTranslation } from "../i18n";
 import { CodeQr } from "./AccountPanel";
@@ -38,7 +41,12 @@ export function SignInDialog({ account }: { account: Account }) {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => void Promise.resolve(navigator.clipboard?.writeText(state.code.userCode)).catch(() => {})}
+                onClick={() =>
+                  void copyText(state.code.userCode).then(
+                    () => notify({ title: "Sign-in code copied", tone: "good", category: "system" }),
+                    (error: unknown) => notify({ title: "Could not copy sign-in code", body: errorMessage(error), tone: "bad", category: "system" }),
+                  )
+                }
               >
                 {t("common.copy")}
               </button>

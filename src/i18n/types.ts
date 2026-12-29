@@ -33,6 +33,7 @@ export interface TranslationCatalog {
     skins: string;
     servers: string;
     friends: string;
+    news: string;
     accounts: string;
     settings: string;
     about: string;
@@ -41,6 +42,8 @@ export interface TranslationCatalog {
     expandMenu: string;
     collapseMenu: string;
     socialAlertsAria: string;
+    pendingRequestsAria: string;
+    unreadNews: string;
     maplePlusActiveTitle: string;
     maplePlusExploreTitle: string;
     shardsTitle: string;
@@ -268,6 +271,8 @@ export interface TranslationCatalog {
       languageLabel: string;
       languageHint: string;
       languageApplied: string;
+      languageSaveFailedTitle: string;
+      languageSaveFailed: string;
       rtlActiveNote: string;
       communityTitle: string;
       communityDescription: string;

@@ -1,12 +1,12 @@
 import type { RefObject } from "react";
-import { api } from "../api/client";
+import { api, errorMessage } from "../api/client";
 import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
 import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
 import { SkinHead } from "./SkinHead";
 import { setTheme } from "../core/theme";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
-import type { NotificationTarget } from "../core/notifications";
+import { notify, type NotificationTarget } from "../core/notifications";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { useSubscribed } from "../hooks/useSubscription";
@@ -24,6 +24,7 @@ export type PageId =
   | "skins"
   | "servers"
   | "friends"
+  | "news"
   | "accounts"
   | "settings"
   | "about"
@@ -39,6 +40,7 @@ export const PAGE_TITLES: Record<PageId, string> = {
   skins: "Skins",
   servers: "Servers",
   friends: "Friends",
+  news: "Changelog / News",
   accounts: "Accounts",
   settings: "Settings",
   about: "About",
@@ -53,6 +55,7 @@ interface NavItem {
     | "nav.mods"
     | "nav.servers"
     | "nav.friends"
+    | "nav.news"
     | "nav.skins";
   icon: FrontIconName;
   section?: string;
@@ -67,6 +70,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "mods", labelKey: "nav.mods", icon: "mods" },
   { id: "servers", labelKey: "nav.servers", icon: "server" },
   { id: "friends", labelKey: "nav.friends", icon: "users" },
+  { id: "news", labelKey: "nav.news", icon: "news" },
   { id: "skins", labelKey: "nav.skins", icon: "shirt" },
 ];
 
@@ -80,6 +84,7 @@ interface SidebarProps {
   appVersion?: string | null;
   maple?: MapleAccount;
   socialBadgeCount?: number;
+  newsUnread?: boolean;
 }
 
 /**
@@ -94,6 +99,7 @@ export function Sidebar({
   onNavigate,
   maple,
   socialBadgeCount = 0,
+  newsUnread = false,
 }: SidebarProps) {
   const { t } = useTranslation();
   const subscribed = useSubscribed();
@@ -155,10 +161,12 @@ export function Sidebar({
               <FrontIcon name={item.icon} size={19} />
               <span>{label}</span>
               {item.id === "friends" && socialBadgeCount > 0 && (
-                <span className="nav-item-badge mono" aria-label={t("nav.socialAlertsAria", { count: socialBadgeCount })}>
-                  <span className="nav-item-dot" aria-hidden="true" />
+                <span className="nav-item-badge mono" aria-label={t("nav.pendingRequestsAria", { count: socialBadgeCount })}>
                   {socialBadgeCount > 99 ? "99+" : socialBadgeCount}
                 </span>
+              )}
+              {item.id === "news" && newsUnread && (
+                <span className="nav-item-unread-pip" aria-label={t("nav.unreadNews")} title={t("nav.unreadNews")} />
               )}
             </button>
           );
@@ -186,7 +194,11 @@ export function Sidebar({
             className={`sidebar-maple-btn ${maplePlus ? "is-plus" : ""}`.trim()}
             aria-label="Maple+"
             title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
-            onClick={() => void api.openWebsite().catch(() => {})}
+            onClick={() =>
+              void api.openWebsite().catch((error: unknown) =>
+                notify({ title: "Could not open the Maple website", body: errorMessage(error), tone: "bad", category: "system" }),
+              )
+            }
           >
             <img
               src="/assets/ranks/maple_plus.png"

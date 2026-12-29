@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api } from "../api/client";
+import { api, errorMessage } from "../api/client";
+import { notify } from "../core/notifications";
 import type { AppData } from "../hooks/useAppData";
 import { BrandIcon } from "./BrandIcon";
 import { ContextMenu } from "./ContextMenu";
@@ -22,6 +23,19 @@ export function FooterBar({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const javaProblem =
     data.java.status === "error" || (data.java.status === "ready" && !data.java.data.selected && data.installer.state.phase !== "running");
+  const openCommunity = () => {
+    void api.openCommunity().catch((error: unknown) => {
+      notify({ title: "Could not open the Maple community", body: errorMessage(error), tone: "bad", category: "system" });
+    });
+  };
+  const copyInvite = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(COMMUNITY_INVITE);
+    } catch (error) {
+      notify({ title: "Could not copy the community invite", body: errorMessage(error), tone: "bad", category: "system" });
+    }
+  };
   return (
     <footer className="footbar">
       <div className="foot-left">
@@ -44,7 +58,7 @@ export function FooterBar({
           type="button"
           className="pill pill-button pill-community"
           title={t("footer.discordTitle")}
-          onClick={() => void api.openCommunity().catch(() => {})}
+          onClick={openCommunity}
           onContextMenu={(event) => {
             event.preventDefault();
             setMenu({ x: event.clientX, y: event.clientY });
@@ -62,11 +76,11 @@ export function FooterBar({
           title={t("footer.discordMenuTitle")}
           onClose={() => setMenu(null)}
           items={[
-            { label: t("footer.joinDiscord"), detail: COMMUNITY_INVITE, onSelect: () => void api.openCommunity().catch(() => {}) },
+            { label: t("footer.joinDiscord"), detail: COMMUNITY_INVITE, onSelect: openCommunity },
             {
               label: t("footer.copyInvite"),
               detail: COMMUNITY_INVITE,
-              onSelect: () => void Promise.resolve(navigator.clipboard?.writeText(COMMUNITY_INVITE)).catch(() => {}),
+              onSelect: () => void copyInvite(),
             },
           ]}
         />

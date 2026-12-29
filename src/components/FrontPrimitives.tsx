@@ -23,6 +23,7 @@ export type FrontIconName =
   | "cube"
   | "shirt"
   | "users"
+  | "news"
   | "settings"
   | "bell"
   | "chevron"
@@ -126,6 +127,12 @@ const paths: Record<FrontIconName, ReactNode> = {
       <path d="M12 7v5l3 2" />
     </>
   ),
+  news: (
+    <>
+      <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z" />
+      <path d="M14 3.5V8h4M9 12h6M9 15.5h6" />
+    </>
+  ),
 };
 
 export function FrontIcon({ name, size = 20 }: { name: FrontIconName; size?: number }) {
@@ -184,6 +191,13 @@ export interface CustomSelectOption {
   group?: string;
 }
 
+export interface CustomSelectAction {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  busy?: boolean;
+}
+
 interface CustomMenuBox {
   left: number;
   top: number;
@@ -199,6 +213,7 @@ export function CustomSelect({
   ariaLabel,
   searchable,
   searchPlaceholder = "Filter instances…",
+  footerActions = [],
 }: {
   label: string;
   value: string;
@@ -207,6 +222,7 @@ export function CustomSelect({
   ariaLabel?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  footerActions?: CustomSelectAction[];
 }) {
   const layerId = useMemo(() => nextFloatingLayerId("custom-select"), []);
   const [open, setOpen] = useState(false);
@@ -242,7 +258,10 @@ export function CustomSelect({
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     const width = Math.max(rect.width || 0, 248);
-    const estHeight = Math.min(Math.max(options.length, 1) * 38 + (showSearch ? 52 : 14), 308);
+    const estHeight = Math.min(
+      Math.max(options.length, 1) * 38 + (showSearch ? 52 : 14) + footerActions.length * 42,
+      376,
+    );
     const pos = computeFloatingPosition({
       anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width },
       menuWidth: width,
@@ -252,7 +271,7 @@ export function CustomSelect({
       align: "start",
       gap: 7,
       margin: 8,
-      maxMenuHeight: 308,
+      maxMenuHeight: 376,
     });
     return {
       left: pos.left,
@@ -260,7 +279,7 @@ export function CustomSelect({
       maxHeight: pos.maxHeight,
       width: Math.min(width, window.innerWidth - 16),
     };
-  }, [options.length, showSearch]);
+  }, [options.length, showSearch, footerActions.length]);
 
   const close = useCallback(() => {
     setOpen(false);
@@ -341,7 +360,7 @@ export function CustomSelect({
   }, [filteredOptions.length]);
 
   useLayoutEffect(() => {
-    const list = menu.current;
+    const list = menu.current?.querySelector<HTMLElement>(".select-menu-options");
     if (!open || !list) return;
     const row = list.querySelectorAll<HTMLElement>('button[role="option"]')[active];
     if (!row) return;
@@ -357,6 +376,10 @@ export function CustomSelect({
         event.preventDefault();
         openMenu();
       }
+      return;
+    }
+    if (event.target instanceof HTMLElement && event.target.closest(".select-menu-actions")) {
+      if (event.key === "Tab") close();
       return;
     }
     if (event.key === "Escape") {
@@ -411,7 +434,7 @@ export function CustomSelect({
             <div
               ref={menu}
               className="select-menu"
-              role="listbox"
+              role="group"
               aria-label={ariaLabel ?? label}
               tabIndex={-1}
               style={{
@@ -437,35 +460,58 @@ export function CustomSelect({
                   />
                 </div>
               )}
-              {filteredOptions.length === 0 ? (
-                <div className="select-menu-empty">No matching instances or versions</div>
-              ) : (
-                filteredOptions.map((option, index) => {
-                  const isSelected = option.value === value;
-                  const showGroup = option.group && option.group !== lastGroup;
-                  if (option.group) lastGroup = option.group;
-                  return (
-                    <div key={option.value} className="select-option-wrap">
-                      {showGroup && (
-                        <div className="select-menu-group" aria-hidden="true">
-                          {option.group}
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        className={`${isSelected ? "is-selected" : ""} ${index === active ? "is-active" : ""}`.trim()}
-                        onMouseEnter={() => setActive(index)}
-                        onClick={() => pick(option.value)}
-                      >
-                        <span className="select-option-label">{option.label}</span>
-                        {option.note && <small className="select-option-note">{option.note}</small>}
-                        {isSelected && <FrontIcon name="check" size={15} />}
-                      </button>
-                    </div>
-                  );
-                })
+              <div className="select-menu-options" role="listbox" aria-label={ariaLabel ?? label}>
+                {filteredOptions.length === 0 ? (
+                  <div className="select-menu-empty">No matching instances or versions</div>
+                ) : (
+                  filteredOptions.map((option, index) => {
+                    const isSelected = option.value === value;
+                    const showGroup = option.group && option.group !== lastGroup;
+                    if (option.group) lastGroup = option.group;
+                    return (
+                      <div key={option.value} className="select-option-wrap">
+                        {showGroup && (
+                          <div className="select-menu-group" aria-hidden="true">
+                            {option.group}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`${isSelected ? "is-selected" : ""} ${index === active ? "is-active" : ""}`.trim()}
+                          onMouseEnter={() => setActive(index)}
+                          onClick={() => pick(option.value)}
+                        >
+                          <span className="select-option-label">{option.label}</span>
+                          {option.note && <small className="select-option-note">{option.note}</small>}
+                          {isSelected && <FrontIcon name="check" size={15} />}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              {footerActions.length > 0 && (
+                <div className="select-menu-actions">
+                  {footerActions.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      className="select-menu-action"
+                      disabled={action.disabled || action.busy}
+                      aria-busy={action.busy || undefined}
+                      onClick={() => {
+                        close();
+                        trigger.current?.focus();
+                        action.onClick();
+                      }}
+                    >
+                      <FrontIcon name={action.busy ? "clock" : "check"} size={15} />
+                      <span>{action.busy ? `${action.label}…` : action.label}</span>
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
           </>,

@@ -219,10 +219,6 @@ pub fn parse_release_for(json: &str, policy: &UrlPolicy, major_wanted: u32) -> R
     Err(last_problem)
 }
 
-fn release_from_item(item: &serde_json::Value, policy: &UrlPolicy) -> Result<Release, String> {
-    release_from_item_for(item, policy, REQUIRED_MAJOR)
-}
-
 fn release_from_item_for(
     item: &serde_json::Value,
     policy: &UrlPolicy,
@@ -588,10 +584,6 @@ pub fn verify_runtime_for(java_exe: &Path, wanted: u32) -> Result<String, String
         return Err(format!("The new Java reports version {major}, not {wanted}."));
     }
     Ok(java::parse_java_version_string(&output).unwrap_or_else(|| major.to_string()))
-}
-
-fn managed_root(runtime_dir: &Path) -> PathBuf {
-    runtime_dir.join(MANAGED_DIR)
 }
 
 fn managed_root_for(runtime_dir: &Path, major: u32) -> PathBuf {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api } from "../api/client";
+import { api, errorMessage } from "../api/client";
 import {
   SUPPORT_CATEGORIES,
   buildSupportReferenceCode,
@@ -102,7 +102,9 @@ export function SupportPanel({
   };
 
   const openPortal = () => {
-    void api.openWebsite().catch(() => {});
+    void api.openWebsite().catch((error: unknown) => {
+      notify({ title: "Could not open Maple support", body: errorMessage(error), tone: "bad", category: "system" });
+    });
   };
 
   const copySummary = () => {
@@ -113,12 +115,16 @@ export function SupportPanel({
       minecraftUuid: accountCompleted ? snapshot?.minecraftUuid : null,
       appVersion,
     });
-    void Promise.resolve(navigator.clipboard?.writeText(text))
-      .then(() => {
+    void (async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+        await navigator.clipboard.writeText(text);
         setCopiedSummary(true);
         window.setTimeout(() => setCopiedSummary(false), 2000);
-      })
-      .catch(() => {});
+      } catch (error) {
+        notify({ title: "Could not copy the support summary", body: errorMessage(error), tone: "bad", category: "system" });
+      }
+    })();
   };
 
   return (

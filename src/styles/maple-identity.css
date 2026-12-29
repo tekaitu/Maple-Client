@@ -7,8 +7,9 @@
 :root {
   --font: "Plus Jakarta Sans Variable", "Inter", "Noto Sans Arabic", system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans Variable", "Inter", "Noto Sans Arabic", system-ui, sans-serif;
-  --launch-surface: var(--maple-web-light-surface-elevated);
-  --launch-ink: var(--maple-web-light-text-primary);
+  /* The hero follows the active semantic theme instead of freezing Website Light. */
+  --launch-surface: var(--surface-solid);
+  --launch-ink: var(--ink);
 }
 
 button,
@@ -29,8 +30,8 @@ textarea:focus-visible,
 }
 
 .sidebar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sidebar) 88%, var(--maple-forest)), var(--sidebar) 42%);
-  border-right-color: color-mix(in srgb, var(--line) 82%, transparent);
+  background: var(--sidebar);
+  border-right-color: var(--line);
 }
 
 .brand-row {
@@ -76,8 +77,8 @@ textarea:focus-visible,
 
 .nav-item.is-active {
   color: var(--ink);
-  border-color: color-mix(in srgb, var(--green) 24%, var(--border));
-  background: color-mix(in srgb, var(--maple-forest-raised) 84%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  background: var(--accent-soft);
 }
 
 .nav-item.is-active::before {
@@ -90,7 +91,7 @@ textarea:focus-visible,
 }
 
 .nav-item.is-active svg {
-  color: var(--accent-bright);
+  color: var(--accent);
 }
 
 .client-version {
@@ -120,7 +121,7 @@ textarea:focus-visible,
 .page-loading__spinner {
   width: 22px;
   height: 22px;
-  border: 2px solid color-mix(in srgb, var(--green) 24%, transparent);
+  border: 2px solid color-mix(in srgb, var(--accent) 24%, transparent);
   border-top-color: var(--accent);
   border-radius: 50%;
   animation: maple-page-loading 800ms linear infinite;
@@ -138,13 +139,13 @@ textarea:focus-visible,
 }
 
 .launch-console {
-  min-height: 344px;
-  grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
-  padding: clamp(28px, 3.4vw, 48px);
-  border: 1px solid color-mix(in srgb, var(--green) 15%, var(--border));
-  border-radius: 16px;
+  min-height: 318px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(190px, 0.6fr);
+  padding: clamp(24px, 2.8vw, 36px);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
+  border-radius: var(--radius-window);
   background: var(--launch-surface);
-  box-shadow: inset 3px 0 var(--maple-leaf);
+  box-shadow: var(--shadow-lg), inset 3px 0 var(--maple-leaf);
 }
 
 .launch-console::before {
@@ -180,7 +181,7 @@ textarea:focus-visible,
 
 .console-copy {
   max-width: 610px;
-  padding-bottom: 30px;
+  padding-bottom: 20px;
 }
 
 .console-copy .eyebrow {
@@ -195,10 +196,12 @@ textarea:focus-visible,
 }
 
 .console-copy h1 {
-  margin-top: 15px;
-  font-size: clamp(34px, 3.6vw, 48px);
+  margin-top: 11px;
+  font-size: clamp(32px, 3.2vw, 42px);
   font-weight: 700;
   letter-spacing: -0.055em;
+  line-height: 1.08;
+  color: var(--launch-ink);
   text-shadow: none;
 }
 
@@ -214,15 +217,15 @@ textarea:focus-visible,
 }
 
 .launch-controls {
-  margin-top: 20px;
-  gap: 10px;
+  margin-top: 16px;
+  gap: 12px;
 }
 
 :root #root .launch-controls .play-panel .lp-go.lp-go-hero,
 :root[data-theme="light"] #root .launch-controls .play-panel .lp-go.lp-go-hero {
-  min-width: 218px;
-  height: 54px;
-  border-radius: 9px;
+  min-width: 196px;
+  height: 48px;
+  border-radius: var(--radius-control);
   background: var(--maple-leaf);
   box-shadow: inset 0 1px rgba(255, 255, 255, 0.18);
   transition: background-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
@@ -239,19 +242,19 @@ textarea:focus-visible,
 }
 
 .launch-console .select-trigger {
-  min-width: 205px;
-  height: 54px;
-  border-radius: 9px;
-  border-color: rgba(235, 242, 235, 0.18);
-  color: var(--launch-ink);
-  background: rgba(17, 24, 19, 0.9);
+  min-width: 180px;
+  height: 46px;
+  border-radius: var(--radius-control);
+  border-color: var(--border);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
   backdrop-filter: none;
 }
 
 .launch-console .select-trigger:hover,
 .launch-console .custom-select.is-open .select-trigger {
-  border-color: rgba(235, 242, 235, 0.34);
-  background: rgba(17, 24, 19, 0.98);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+  background: var(--raised);
 }
 
 .console-links {
@@ -260,7 +263,7 @@ textarea:focus-visible,
 }
 
 .console-links .link-inline {
-  color: rgba(243, 241, 233, 0.72);
+  color: color-mix(in srgb, var(--launch-ink) 72%, transparent);
   font-weight: 600;
   text-decoration: none;
   text-decoration-color: transparent;
@@ -268,29 +271,29 @@ textarea:focus-visible,
 }
 
 .console-links .link-inline:hover {
-  color: #fff;
+  color: var(--accent);
   text-decoration: underline;
   text-decoration-color: var(--accent-bright);
 }
 
 .console-meta {
-  left: clamp(28px, 3.4vw, 48px);
-  right: clamp(28px, 3.4vw, 48px);
+  left: clamp(24px, 2.8vw, 36px);
+  right: clamp(24px, 2.8vw, 36px);
   gap: 20px;
   padding-top: 10px;
-  border-top: 1px solid rgba(243, 241, 233, 0.13);
-  color: rgba(243, 241, 233, 0.72);
+  border-top: 1px solid color-mix(in srgb, var(--launch-ink) 16%, transparent);
+  color: color-mix(in srgb, var(--launch-ink) 72%, transparent);
   font-size: 10px;
   font-weight: 600;
 }
 
 .console-meta i {
-  background: #8fb895;
+  background: var(--good);
   box-shadow: none;
 }
 
 .eco-home-grid {
-  gap: 12px;
+  column-gap: 12px;
   margin-top: 14px;
 }
 
@@ -298,8 +301,8 @@ textarea:focus-visible,
 .eco-panel {
   border-color: var(--line);
   border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--surface) 96%, var(--maple-forest));
-  box-shadow: none;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 
 .panel {
@@ -326,8 +329,8 @@ textarea:focus-visible,
 }
 
 .instance-row.is-current {
-  border-color: color-mix(in srgb, var(--green) 28%, var(--line));
-  background: color-mix(in srgb, var(--maple-forest-raised) 78%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: var(--accent-soft);
 }
 
 .ghost-button,

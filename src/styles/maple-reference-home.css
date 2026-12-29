@@ -1,0 +1,1008 @@
+/* Home adapts the Maple Website palette to the launch-console composition from the design reference. */
+.maple-launch-home {
+  --home-border: var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 258px;
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.maple-launch-home-main {
+  display: grid;
+  align-content: start;
+  gap: 15px;
+  min-width: 0;
+}
+
+.maple-home-hero {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  padding: clamp(23px, 2.5vw, 34px) clamp(18px, 3vw, 40px) 20px;
+  overflow: hidden;
+  border: 1px solid var(--home-border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--maple-web-launcher-surface-shadow-light);
+  text-align: center;
+}
+
+:root[data-theme="classic"] .maple-home-hero,
+:root[data-theme="colorful"] .maple-home-hero {
+  box-shadow: var(--maple-web-launcher-surface-shadow-dark);
+}
+
+.maple-home-hero::before {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 4%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.maple-home-hero::after {
+  position: absolute;
+  right: -22px;
+  bottom: -80px;
+  width: clamp(150px, 21vw, 235px);
+  aspect-ratio: 1;
+  background: url("../assets/brand/maple-mark.png") center / contain no-repeat;
+  opacity: .035;
+  content: "";
+  pointer-events: none;
+}
+
+.maple-home-hero .console-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  color: var(--ink);
+}
+
+.maple-home-hero .eyebrow {
+  align-self: center;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: .13em;
+}
+
+.maple-home-hero .eyebrow span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 13%, transparent);
+}
+
+.maple-home-brand-mark {
+  margin-top: 13px;
+  color: var(--accent);
+}
+
+.maple-home-brand-mark .logo-wrap {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.maple-home-brand-mark .logo-wrap img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+}
+
+.maple-home-hero .console-copy h1 {
+  margin: 7px 0 0;
+  color: var(--ink);
+  font-size: clamp(29px, 3vw, 37px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+}
+
+.maple-home-hero .console-version-line {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.maple-home-hero .console-desc {
+  max-width: 58ch;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.maple-home-hero .launch-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 340px);
+  margin-top: 19px;
+}
+
+.maple-home-hero .launch-controls .play-panel {
+  align-items: center;
+  width: 100%;
+}
+
+.maple-home-hero .launch-controls .play-panel .play-dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+}
+
+.maple-home-hero .launch-controls .play-panel .hero-actions {
+  justify-content: center;
+  width: 100%;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go.lp-go-hero {
+  width: min(100%, 306px);
+  min-width: 0;
+  height: 58px;
+  padding-inline: 15px;
+  border-radius: 12px;
+  background: var(--accent);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 22%, transparent), inset 0 1px rgb(255 255 255 / .22);
+  text-align: center;
+  justify-content: center;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go.lp-go-hero:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 90%, #000);
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--accent) 25%, transparent), inset 0 1px rgb(255 255 255 / .2);
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-quick-content {
+  justify-content: center;
+  gap: 11px;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-tile {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+  background: rgb(255 255 255 / .15);
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-copy {
+  align-items: flex-start;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-kicker {
+  opacity: .82;
+  font-size: 9px;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-title {
+  max-width: 206px;
+  margin-top: 1px;
+  font-size: 14px;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-running-compact {
+  width: 154px;
+  height: 42px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-running-compact .lp-go-tile {
+  width: 25px;
+  height: 25px;
+}
+
+.maple-home-hero .launch-controls .play-panel .lp-go-running-compact .lp-go-title {
+  max-width: 108px;
+  font-size: 11px;
+}
+
+.lp-live-session {
+  min-height: 35px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.lp-live-session-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 13%, transparent);
+}
+
+.lp-live-session time {
+  color: var(--ink);
+  font: 700 11px "JetBrains Mono Variable", "JetBrains Mono", monospace;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.maple-home-hero .custom-select {
+  width: 100%;
+  text-align: left;
+}
+
+.maple-home-hero .custom-select .select-label {
+  display: none;
+}
+
+.maple-home-hero .custom-select .select-trigger {
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.maple-home-hero .console-links {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px 9px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.maple-home-hero .console-links .link-inline {
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.maple-home-hero .console-links .link-inline:hover {
+  color: var(--accent);
+}
+
+.maple-repair-feedback {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.maple-home-meta {
+  position: relative;
+  z-index: 1;
+  inset: auto;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 17px;
+  color: var(--muted);
+}
+
+.maple-home-meta > span {
+  min-height: 29px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 9.5px;
+}
+
+.maple-home-meta > span:first-child {
+  color: var(--ink);
+}
+
+.maple-home-meta > span:first-child i {
+  background: var(--good);
+}
+
+.maple-home-servers,
+.maple-home-news,
+.maple-home-friends {
+  min-width: 0;
+}
+
+.maple-empty-server-strip,
+.maple-home-friends,
+.maple-release-preview,
+.recent-server-panel--strip {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(15 23 42 / .045);
+}
+
+.maple-empty-server-strip {
+  min-height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+}
+
+.maple-empty-server-strip strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.recent-server-panel--strip {
+  padding: 11px 12px;
+  overflow: hidden;
+}
+
+.recent-server-panel--strip .recent-server-panel-head {
+  margin: 0 2px 9px;
+}
+
+.recent-server-panel--strip .recent-server-panel-head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.recent-server-panel--strip .recent-server-panel-head .section-kicker {
+  color: var(--ink);
+}
+
+.recent-server-panel--strip .recent-server-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 1px 3px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.recent-server-item--compact {
+  position: relative;
+  flex: 1 0 116px;
+  min-width: 112px;
+  max-width: 156px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+
+.recent-server-item--compact .recent-server-item-head {
+  min-width: 0;
+  gap: 7px;
+}
+
+.recent-server-item--compact .recent-server-thumb,
+.recent-server-item--compact .recent-server-thumb img {
+  width: 31px;
+  height: 31px;
+}
+
+.recent-server-item--compact .recent-server-id {
+  min-width: 0;
+  padding-right: 18px;
+}
+
+.recent-server-item--compact .recent-server-title-row {
+  min-width: 0;
+  display: block;
+}
+
+.recent-server-item--compact .recent-server-title-row h3 {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-server-item--compact .recent-server-status,
+.recent-server-item--compact .recent-server-addr,
+.recent-server-item--compact .recent-server-motd,
+.recent-server-item--compact .recent-server-meta,
+.recent-server-item--compact .recent-server-head-actions .square-button:not(.recent-server-pin):not(.recent-server-overflow) {
+  display: none;
+}
+
+.recent-server-item--compact .recent-server-head-actions {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  gap: 1px;
+}
+
+.recent-server-item--compact .recent-server-pin,
+.recent-server-item--compact .recent-server-overflow {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 3px;
+  color: var(--muted);
+}
+
+.recent-server-item--compact .recent-server-pin {
+  display: grid;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  opacity: .58;
+  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.recent-server-item--compact .recent-server-overflow {
+  display: grid;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  opacity: .72;
+}
+
+.recent-server-item--compact .recent-server-overflow:hover,
+.recent-server-item--compact .recent-server-overflow:focus-visible,
+.recent-server-item--compact .recent-server-overflow[aria-expanded="true"] {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.recent-server-item--compact:hover .recent-server-pin,
+.recent-server-item--compact:focus-within .recent-server-pin,
+.recent-server-item--compact .recent-server-pin.is-pinned {
+  opacity: 1;
+}
+
+.recent-server-pin.is-pinned,
+.recent-server-pin.is-pinned svg {
+  color: var(--accent) !important;
+}
+
+.recent-server-item--compact .recent-server-copy {
+  margin-top: 6px;
+}
+
+.recent-server-item--compact .recent-server-foot {
+  display: flex;
+  justify-content: stretch;
+}
+
+.recent-server-item--compact .recent-server-foot .btn {
+  width: 100%;
+  min-height: 25px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 9px;
+}
+
+.maple-home-section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 1px 2px 8px;
+}
+
+.maple-home-section-heading h2 {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font: 700 17px/1.2 var(--font-display);
+  letter-spacing: -.035em;
+}
+
+.maple-home-section-heading .link-inline {
+  color: var(--accent);
+  font-size: 10.5px;
+}
+
+.maple-release-preview {
+  width: 100%;
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.maple-release-preview:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  box-shadow: 0 8px 22px rgb(15 23 42 / .075);
+  transform: translateY(-1px);
+}
+
+.maple-release-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--accent);
+}
+
+.maple-release-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.maple-release-copy strong {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maple-release-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.maple-release-state {
+  flex: none;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.maple-release-state.is-new {
+  color: var(--accent);
+}
+
+.maple-home-friends {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 114px);
+  padding: 13px 12px 10px;
+  overflow: hidden;
+}
+
+.maple-home-friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 11px;
+  border-bottom: 1px solid var(--border);
+}
+
+.maple-home-friends-head h2 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font: 700 12px/1.3 var(--font-display);
+}
+
+.maple-home-friends-head h2 span {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.maple-home-friends-head .link-inline {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.maple-pending-pill {
+  align-self: flex-start;
+  min-height: 25px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 9px 0 3px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.maple-pending-pill > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.maple-friends-list {
+  flex: 1;
+  min-height: 60px;
+  margin: 8px -4px;
+  padding: 0 3px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: color-mix(in srgb, var(--muted) 34%, transparent) transparent;
+}
+
+.maple-friends-list li + li {
+  margin-top: 3px;
+}
+
+.maple-friend-row {
+  width: 100%;
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.maple-friend-row:hover,
+.maple-friend-row:focus-visible {
+  border-color: var(--border);
+  background: var(--surface-soft);
+}
+
+.maple-friend-avatar,
+.maple-friend-avatar .skin-head {
+  width: 32px !important;
+  height: 32px !important;
+  flex: none;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.maple-friend-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.maple-friend-copy strong,
+.maple-friend-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.maple-friend-copy strong {
+  font-size: 10.5px;
+}
+
+.maple-friend-copy small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.maple-friend-presence {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.maple-friend-presence.is-online {
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 12%, transparent);
+}
+
+.maple-friends-empty {
+  min-height: 144px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  text-align: center;
+}
+
+.maple-friends-empty > svg {
+  color: var(--accent);
+}
+
+.maple-friends-empty strong {
+  color: var(--ink);
+  font-size: 10.5px;
+}
+
+.maple-friends-empty span,
+.maple-friends-loading {
+  color: var(--muted);
+  font-size: 9.5px;
+  line-height: 1.5;
+}
+
+.maple-friends-loading {
+  min-height: 130px;
+  display: grid;
+  place-items: center;
+}
+
+.maple-friends-footer {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.maple-friends-footer > svg:last-child {
+  margin-left: auto;
+}
+
+.nav-item-unread-pip {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--sidebar);
+  border-radius: 50%;
+  background: #e53935;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #e53935 16%, transparent);
+}
+
+.news-page {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  width: min(100%, 1020px);
+  margin: 0 auto;
+}
+
+.news-release {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 15px;
+  padding: clamp(18px, 2.2vw, 28px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--maple-web-launcher-surface-shadow-light);
+}
+
+:root[data-theme="classic"] .news-release,
+:root[data-theme="colorful"] .news-release {
+  box-shadow: var(--maple-web-launcher-surface-shadow-dark);
+}
+
+.news-release-mark,
+.news-empty-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--accent);
+}
+
+.news-release-copy {
+  min-width: 0;
+}
+
+.news-release-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.news-release-badge {
+  padding: 4px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.news-release-badge.is-new {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+
+.news-release-copy h2 {
+  margin: 10px 0 5px;
+  color: var(--ink);
+  font: 700 22px/1.2 var(--font-display);
+  letter-spacing: -.035em;
+}
+
+.news-release-summary,
+.news-install-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.news-release-notes {
+  max-height: 420px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: 12px/1.7 var(--font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.news-release-notes--empty {
+  color: var(--muted);
+}
+
+.news-release-actions {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 15px;
+}
+
+.news-download-link {
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.news-feedback {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+.news-feedback--error {
+  border: 1px solid color-mix(in srgb, var(--bad) 28%, var(--border));
+  background: color-mix(in srgb, var(--bad) 7%, var(--surface));
+  color: var(--bad);
+}
+
+.news-empty {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.news-empty h2,
+.news-empty p {
+  margin: 0;
+}
+
+.news-empty h2 {
+  color: var(--ink);
+  font: 650 17px/1.3 var(--font-display);
+}
+
+.news-empty p {
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1150px) {
+  .maple-launch-home {
+    grid-template-columns: minmax(0, 1fr) 232px;
+    gap: 11px;
+  }
+  .maple-home-hero {
+    padding-inline: 22px;
+  }
+}
+
+@media (max-width: 980px) {
+  .maple-launch-home {
+    grid-template-columns: 1fr;
+  }
+  .maple-home-friends {
+    position: static;
+    max-height: none;
+  }
+  .maple-friends-list {
+    max-height: 240px;
+  }
+}
+
+@media (max-width: 680px) {
+  .maple-home-hero {
+    padding: 19px 14px 15px;
+  }
+  .maple-home-hero .console-copy h1 {
+    font-size: 28px;
+  }
+  .maple-home-hero .console-desc {
+    max-width: 38ch;
+    font-size: 11px;
+  }
+  .maple-home-hero .launch-controls {
+    width: 100%;
+  }
+  .maple-home-hero .console-links {
+    max-width: 360px;
+  }
+  .maple-home-meta > span {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+  .recent-server-item--compact {
+    flex-basis: 120px;
+  }
+  .news-release {
+    grid-template-columns: 1fr;
+  }
+  .news-release-copy h2 {
+    font-size: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maple-release-preview,
+  .recent-server-pin {
+    transition: none;
+  }
+}

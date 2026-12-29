@@ -3,6 +3,7 @@ import { api, errorMessage } from "../api/client";
 import type { GameStatus } from "../api/types";
 import { defaultInstanceName } from "../core/discord";
 import { appendLog, type GameInstallerState, type LoaderId, type PlayMode, type RunState } from "../core/game";
+import { notify } from "../core/notifications";
 import { markRecentServerClosed, recordRecentServer } from "../core/servers";
 import { createSingleFlight } from "../core/singleFlight";
 
@@ -22,6 +23,8 @@ export interface Game {
   run: RunState;
   /** Metadata captured when the currently running instance started. */
   launched: LaunchedInstance | null;
+  /** Local monotonic display origin for the active session timer. */
+  startedAt: number | null;
   /** Downloads this version. `loaderVersion` pins a Fabric loader. */
   install: (loaderVersion?: string | null) => void;
   cancelInstall: () => void;
@@ -48,6 +51,7 @@ export function useGame(
   const [installer, setInstaller] = useState<GameInstallerState>({ phase: "idle" });
   const [run, setRun] = useState<RunState>({ phase: "idle" });
   const [launched, setLaunched] = useState<LaunchedInstance | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   // One action, one instance: a second click while a download, launch or stop is
   // still in flight is dropped at this layer, and the gate opens when it settles.
   const installGate = useRef(createSingleFlight()).current;
@@ -75,6 +79,7 @@ export function useGame(
         if (!mounted.current) return;
         setStatus(s);
         if (s.running) {
+          setStartedAt((at) => at ?? Date.now());
           setRun((r) => (r.phase === "idle" ? { phase: "running" } : r));
           setLaunched((prev) =>
             prev ?? {
@@ -138,6 +143,7 @@ export function useGame(
         // One last read so the log ends with the game's final lines.
         void readLog().finally(() => {
           if (!mounted.current) return;
+          setStartedAt(null);
           setLaunched(null);
           setRun({ phase: "ended", code: e.code, logPath: e.logPath, stopped: e.stopped === true, crash: e.crash ?? null });
           if (e.crash) setPanel("crash");
@@ -213,11 +219,33 @@ export function useGame(
 
   const cancelInstall = useCallback(() => {
     setInstaller((prev) => (prev.phase === "running" ? { ...prev, cancelling: true } : prev));
-    api.cancelGameInstall().catch(() => {});
+    void api.cancelGameInstall().then(
+      (cancelled) => {
+        if (!mounted.current || cancelled) return;
+        setInstaller((prev) => (prev.phase === "running" ? { ...prev, cancelling: false } : prev));
+        notify({
+          title: "Download cancellation was not confirmed",
+          body: "The install may already have finished. Maple is checking its result.",
+          tone: "warn",
+          category: "downloads",
+        });
+      },
+      () => {
+        if (!mounted.current) return;
+        setInstaller((prev) => (prev.phase === "running" ? { ...prev, cancelling: false } : prev));
+        notify({
+          title: "Could not cancel the Minecraft download",
+          body: "Maple could not reach the installer. The download may finish normally.",
+          tone: "bad",
+          category: "downloads",
+        });
+      },
+    );
   }, []);
 
   const play = useCallback((javaPath: string, mode: PlayMode, username: string, server?: string) => {
     if (playGate.busy) return;
+    setStartedAt(null);
     setRun({ phase: "starting" });
     setLog("");
     logOffset.current = 0;
@@ -252,27 +280,52 @@ export function useGame(
         if (!mounted.current || !r) return;
         if (r.started) {
           setLaunched(launchMeta);
+          setStartedAt(Date.now());
           setRun({ phase: "running" });
         } else {
           sessionServerRef.current = null;
           setLaunched(null);
+          setStartedAt(null);
           setRun({ phase: "error", message: r.message ?? "Minecraft could not be started." });
         }
       })
       .catch((e) => {
         if (mounted.current) {
           setLaunched(null);
+          setStartedAt(null);
           setRun({ phase: "error", message: errorMessage(e) });
         }
       });
   }, [version, loader, instanceId, instanceName, playGate]);
 
   const stop = useCallback(() => {
-    void stopGate.run(() => api.stopGame()).catch(() => {});
+    void stopGate
+      .run(() => api.stopGame())
+      .then((stopped) => {
+        if (mounted.current && !stopped) {
+          notify({
+            title: "Minecraft may still be running",
+            body: "Maple could not confirm that the game process stopped.",
+            tone: "warn",
+            category: "system",
+          });
+        }
+      })
+      .catch(() => {
+        if (mounted.current) {
+          notify({
+            title: "Could not stop Minecraft",
+            body: "Maple could not send the stop request. Minecraft may still be open.",
+            tone: "bad",
+            category: "system",
+          });
+        }
+      });
   }, [stopGate]);
 
   const dismissRun = useCallback(() => {
     setLaunched(null);
+    setStartedAt(null);
     setRun({ phase: "idle" });
     setPanel((p) => (p === "crash" ? "none" : p));
   }, []);
@@ -280,5 +333,5 @@ export function useGame(
   const openCrash = useCallback(() => setPanel("crash"), []);
   const closePanel = useCallback(() => setPanel("none"), []);
 
-  return { status, installer, run, launched, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
+  return { status, installer, run, launched, startedAt, install, cancelInstall, play, stop, dismissRun, refresh, log, panel, openLog, openCrash, closePanel };
 }

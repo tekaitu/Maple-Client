@@ -58,16 +58,37 @@ export const HOME_WIDGET_META: Record<HomeWidgetId, { label: string; description
 export const DEFAULT_HOME_WIDGETS: HomeWidgetConfig[] = [
   { id: "recentInstances", visible: true, size: "normal" },
   { id: "playPresets", visible: true, size: "normal" },
-  { id: "quickJoin", visible: true, size: "normal" },
   { id: "recentServer", visible: true, size: "normal" },
+  { id: "quickJoin", visible: true, size: "normal" },
   { id: "downloads", visible: true, size: "normal" },
   { id: "insights", visible: true, size: "normal" },
 ];
 
 const STORAGE_KEY = "maple.homeLayout.v1";
 const ALL_IDS = new Set<HomeWidgetId>(DEFAULT_HOME_WIDGETS.map((w) => w.id));
+const PREVIOUS_DEFAULT_ORDER: HomeWidgetId[] = [
+  "recentInstances",
+  "playPresets",
+  "quickJoin",
+  "recentServer",
+  "downloads",
+  "insights",
+];
 
-function normalizeWidgets(raw: unknown): HomeWidgetConfig[] {
+function normalizeWidgets(raw: unknown, migrateDefaultOrder = false): HomeWidgetConfig[] {
+  if (
+    migrateDefaultOrder &&
+    Array.isArray(raw) &&
+    raw.length === PREVIOUS_DEFAULT_ORDER.length &&
+    raw.every((item, index) => {
+      if (!item || typeof item !== "object") return false;
+      const widget = item as Record<string, unknown>;
+      return widget.id === PREVIOUS_DEFAULT_ORDER[index] && widget.visible === true && widget.size === "normal";
+    })
+  ) {
+    return DEFAULT_HOME_WIDGETS.map((widget) => ({ ...widget }));
+  }
+
   const seen = new Set<HomeWidgetId>();
   const out: HomeWidgetConfig[] = [];
   if (Array.isArray(raw)) {
@@ -106,7 +127,7 @@ function loadState(): HomeLayoutState {
             savedAt: typeof l.savedAt === "number" ? l.savedAt : Date.now(),
           }))
       : [];
-    return { widgets: normalizeWidgets(parsed.widgets), savedLayouts };
+    return { widgets: normalizeWidgets(parsed.widgets, true), savedLayouts };
   } catch {
     return { widgets: DEFAULT_HOME_WIDGETS.map((w) => ({ ...w })), savedLayouts: [] };
   }

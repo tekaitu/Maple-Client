@@ -10,9 +10,10 @@ import { GameDialog } from "./components/GameDialog";
 import { Header, Sidebar, type PageId } from "./components/Navigation";
 import { resetSetupState, shouldAutoOpenSetup } from "./core/setup";
 import { LICENSE_VERSION } from "./content/license";
-import { api } from "./api/client";
+import { api, errorMessage } from "./api/client";
 import { useAppData, type AppData } from "./hooks/useAppData";
 import { useTheme } from "./hooks/useTheme";
+import type { UpdateCheck } from "./api/types";
 import { HomePage } from "./pages/Home";
 import { ServersPage } from "./pages/Servers";
 import { UpdateNotice } from "./components/UpdateNotice";
@@ -30,9 +31,10 @@ import {
 } from "./core/serverRecognition";
 import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
+import { markReleaseSeen, readAutoUpdateCheck, readLastSeenRelease } from "./core/updates";
 import { recordDownloadJob } from "./core/downloads";
 import { recordGamingSession } from "./core/insights";
-import { I18nProvider, LANGUAGE_STORAGE_KEY, normalizeLanguage, useTranslation, type AppLanguage } from "./i18n";
+import { I18nProvider, LANGUAGE_STORAGE_KEY, normalizeLanguage, translate, useTranslation, type AppLanguage } from "./i18n";
 
 const COMPACT_KEY = "maple.sidebarCompact";
 
@@ -44,6 +46,7 @@ const ModsPage = lazy(() => import("./pages/Mods").then((module) => ({ default: 
 const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
 const SkinsPage = lazy(() => import("./pages/Skins").then((module) => ({ default: module.SkinsPage })));
 const VersionsPage = lazy(() => import("./pages/Versions").then((module) => ({ default: module.VersionsPage })));
+const NewsPage = lazy(() => import("./pages/News").then((module) => ({ default: module.NewsPage })));
 
 function PageLoading() {
   return (
@@ -89,13 +92,31 @@ export default function App() {
       const cur = data.settings.data.settings;
       if (normalizeLanguage(cur.language) === next) return;
       void api
-        .saveSettings({ ...cur, language: next })
+        .updateSettings({ language: next })
         .then((outcome) => {
           if (outcome.ok && outcome.state) {
             data.applySettings(outcome.state);
+            return;
           }
+          notify({
+            title: translate(next, "settings.general.languageSaveFailedTitle"),
+            body: outcome.errors[0]?.message ?? translate(next, "settings.general.languageSaveFailed"),
+            tone: "bad",
+            importance: "important",
+            dedupeKey: "settings:language-save",
+            target: { page: "settings", section: "general" },
+          });
         })
-        .catch(() => {});
+        .catch((error: unknown) => {
+          notify({
+            title: translate(next, "settings.general.languageSaveFailedTitle"),
+            body: errorMessage(error),
+            tone: "bad",
+            importance: "important",
+            dedupeKey: "settings:language-save",
+            target: { page: "settings", section: "general" },
+          });
+        });
     },
     [data],
   );
@@ -118,6 +139,37 @@ function AppWorkspace({ data }: { data: AppData }) {
   const [socialTarget, setSocialTarget] = useState<Extract<NotificationTarget, { page: "friends" }> | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCompact);
+  const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
+  const [updateCheckError, setUpdateCheckError] = useState<string | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [seenRelease, setSeenRelease] = useState(readLastSeenRelease);
+
+  const checkUpdates = useCallback(async () => {
+    setUpdateChecking(true);
+    setUpdateCheckError(null);
+    try {
+      const result = await api.checkForUpdates();
+      setUpdateCheck(result);
+      return result;
+    } catch (error) {
+      setUpdateCheckError(errorMessage(error));
+      return null;
+    } finally {
+      setUpdateChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!readAutoUpdateCheck()) return;
+    const timer = window.setTimeout(() => void checkUpdates(), 4000);
+    return () => window.clearTimeout(timer);
+  }, [checkUpdates]);
+
+  useEffect(() => {
+    if (page !== "news" || !updateCheck?.latest) return;
+    markReleaseSeen(updateCheck.latest);
+    setSeenRelease(updateCheck.latest);
+  }, [page, updateCheck]);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -489,7 +541,7 @@ function AppWorkspace({ data }: { data: AppData }) {
 
   const social = useSocial({
     mapleSnapshot: data.maple.snapshot,
-    activeOnFriendsPage: page === "friends",
+    activeOnFriendsPage: page === "friends" || page === "home",
     gameRunning: runPhase === "running",
     serverAddress: effectiveServerAddress,
   });
@@ -508,7 +560,8 @@ function AppWorkspace({ data }: { data: AppData }) {
           onNavigate={navigate}
           appVersion={appVersion}
           maple={data.maple}
-          socialBadgeCount={social.attentionCount}
+          socialBadgeCount={social.pendingIncomingCount}
+          newsUnread={Boolean(updateCheck?.latest && updateCheck.latest !== seenRelease)}
         />
 
         <section className="workspace">
@@ -531,6 +584,14 @@ function AppWorkspace({ data }: { data: AppData }) {
                       onNavigate={navigate}
                       onOpenAccount={openAccount}
                       friendCount={social.friends.length}
+                      friends={social.friends}
+                      friendsLoading={social.loading}
+                      friendsEligible={social.eligible}
+                      pendingRequestCount={social.pendingIncomingCount}
+                      onOpenFriends={() => navigate("friends")}
+                      updateCheck={updateCheck}
+                      updateCheckEnabled={readAutoUpdateCheck()}
+                      onOpenNews={() => navigate("news")}
                     />
                   )}
                   {(page === "versions" || page === "library") && (
@@ -540,6 +601,14 @@ function AppWorkspace({ data }: { data: AppData }) {
                   {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
                   {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
                   {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
+                  {page === "news" && (
+                    <NewsPage
+                      check={updateCheck}
+                      checking={updateChecking}
+                      error={updateCheckError}
+                      onCheck={() => void checkUpdates()}
+                    />
+                  )}
                   {page === "friends" && (
                     <FriendsPage
                       social={social}
@@ -556,7 +625,7 @@ function AppWorkspace({ data }: { data: AppData }) {
                 </Suspense>
               </div>
             </div>
-            <UpdateNotice />
+            <UpdateNotice sharedCheck={updateCheck} />
           </div>
         </section>
       </div>
@@ -590,7 +659,15 @@ function AppWorkspace({ data }: { data: AppData }) {
       )}
 
       {!accepted && (
-        <LicenseDialog mode="gate" onAccept={accept} onDecline={() => void api.quitApp().catch(() => {})} />
+        <LicenseDialog
+          mode="gate"
+          onAccept={accept}
+          onDecline={() =>
+            void api.quitApp().catch((error: unknown) =>
+              notify({ title: "Could not close Maple Client", body: errorMessage(error), tone: "bad", category: "system" }),
+            )
+          }
+        />
       )}
       {accepted && setupOpen && (
         <SetupWizard

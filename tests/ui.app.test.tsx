@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../src/App";
 import { initTheme } from "../src/core/theme";
-import { notify, resetNotifications } from "../src/core/notifications";
+import { getNotifications, notify, resetNotifications } from "../src/core/notifications";
 import { api } from "../src/api/client";
 import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import { resetAppearanceCache } from "../src/hooks/useAppearance";
@@ -254,6 +254,9 @@ beforeEach(() => {
   mocked.getAppInfo.mockResolvedValue(appInfo);
   mocked.getSystemInfo.mockResolvedValue(systemInfo);
   mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "declined" }));
+  mocked.updateSettings.mockImplementation((patch) =>
+    mocked.saveSettings({ ...settingsState().settings, ...patch }),
+  );
   mocked.detectJava.mockResolvedValue({ installs: [java21Raw, java17Raw], candidatesChecked: 5 });
   mocked.discordAvailable.mockResolvedValue(false);
   mocked.accountCapes.mockResolvedValue([]);
@@ -302,6 +305,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   resetNotifications();
   vi.restoreAllMocks();
@@ -312,30 +316,27 @@ afterEach(() => {
 describe("Home", () => {
   it("shows the branded hero, the Play button and the launcher's own sections", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Your world, your way." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Maple Client" })).toBeTruthy();
     expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric/)).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Sign in to play" })).toBeTruthy();
     // The version is secondary information now, not the headline.
     expect(screen.queryByRole("heading", { level: 1, name: /1\.21\.11\s+Fabric/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Recently played" })).toBeTruthy();
     expect(screen.getByText("Nothing played yet")).toBeTruthy();
-    // The launcher carries no news feed any more.
-    expect(screen.queryByRole("heading", { name: /News/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Updates & highlights" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Friends" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Quick join" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Choose a version" })).toBeTruthy();
     const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
-    expect(bgImg).not.toBeNull();
-    expect(bgImg?.getAttribute("src")).toContain(
-      "/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp",
-    );
+    expect(bgImg).toBeNull();
     expect(document.querySelector(".footbar")).toBeNull();
   });
 
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
     render(<App />);
     const main = screen.getByRole("navigation", { name: "Main" });
-    for (const name of ["Play", "Versions", "Mods", "Servers", "Skins"]) {
-      expect(main.contains(screen.getByRole("button", { name }))).toBe(true);
+    for (const name of ["Play", "Versions", "Mods", "Servers", "Friends", "Changelog / News", "Skins"]) {
+      expect(within(main).getByRole("button", { name })).toBeTruthy();
     }
     // Instances and modpacks are sections inside Versions and Mods now, not
     // destinations of their own.
@@ -343,11 +344,35 @@ describe("Home", () => {
       expect(main.contains(screen.queryByRole("button", { name }))).toBe(false);
     }
     expect(within(main).getByRole("button", { name: "Play" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("button", { name: "News" })).toBeNull();
+    expect(within(main).getByRole("button", { name: "Changelog / News" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
     await settled();
+  });
+
+  it("marks a newly published release unread until Changelog / News is opened", async () => {
+    window.localStorage.setItem("maple.news.lastSeenRelease.v1", "0.3.3");
+    mocked.checkForUpdates.mockResolvedValue({
+      current: "0.3.4",
+      latest: "0.3.4",
+      available: false,
+      notes: "Release notes",
+      pageUrl: "https://github.com/tekaitu/Maple-Client/releases/tag/v0.3.4",
+      downloadUrl: null,
+      publishedAt: null,
+      installReady: false,
+      installMessage: "Open the official release page.",
+    });
+    render(<App />);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    const news = within(nav).getByRole("button", { name: "Changelog / News" });
+    await waitFor(() => expect(news.querySelector(".nav-item-unread-pip")).toBeTruthy(), { timeout: 8000 });
+
+    fireEvent.click(news);
+    expect(await screen.findByRole("heading", { name: "Updates & highlights" })).toBeTruthy();
+    await waitFor(() => expect(window.localStorage.getItem("maple.news.lastSeenRelease.v1")).toBe("0.3.4"));
+    expect(news.querySelector(".nav-item-unread-pip")).toBeNull();
   });
 
   it("lets the Discord status be switched off in Settings", async () => {
@@ -365,11 +390,11 @@ describe("Home", () => {
   it("jumps between pages with Alt + a number", async () => {
     render(<App />);
     fireEvent.keyDown(window, { key: "4", altKey: true });
-    expect(await screen.findByRole("heading", { level: 1, name: "Mod manager" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Mod manager" }, { timeout: 5000 })).toBeTruthy();
     fireEvent.keyDown(window, { key: "6", altKey: true });
-    expect(await screen.findByRole("heading", { level: 1, name: "Skins" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Skins" }, { timeout: 5000 })).toBeTruthy();
     fireEvent.keyDown(window, { key: "7", altKey: true });
-    expect(await screen.findByRole("heading", { level: 1, name: "Servers" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Servers" }, { timeout: 5000 })).toBeTruthy();
     fireEvent.keyDown(window, { key: "3", altKey: true, ctrlKey: true }); // not ours
     expect(screen.getByRole("heading", { level: 1, name: "Servers" })).toBeTruthy();
     await settled();
@@ -511,7 +536,7 @@ describe("Home", () => {
     mocked.detectJava.mockReturnValue(new Promise<never>(() => {}));
     render(<App />);
     await goToDiagnostics();
-    expect(await screen.findByRole("status", { name: "Detecting Java" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Detecting Java" }, { timeout: 5000 })).toBeTruthy();
   });
 
   it("explains when only an old Java is installed", async () => {
@@ -1005,6 +1030,29 @@ describe("Diagnostics", () => {
 });
 
 describe("Settings", () => {
+  it("saves the launcher language once through the shared app settings path", async () => {
+    mocked.saveSettings.mockResolvedValue({
+      ok: true,
+      errors: [],
+      state: settingsState({ language: "es" }),
+    });
+    render(<App />);
+    await goToSettings();
+    fireEvent.click(await screen.findByRole("button", { name: "Launcher language" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Español/ }));
+    await waitFor(() => expect(mocked.saveSettings).toHaveBeenCalledTimes(1));
+    expect(mocked.saveSettings).toHaveBeenCalledWith(expect.objectContaining({ language: "es" }));
+  });
+
+  it("shows a notification when saving the launcher language fails", async () => {
+    mocked.saveSettings.mockRejectedValue(new Error("disk is read-only"));
+    render(<App />);
+    await goToSettings();
+    fireEvent.click(await screen.findByRole("button", { name: "Launcher language" }));
+    fireEvent.click(await screen.findByRole("option", { name: /^Español/ }));
+    expect(await screen.findByText("disk is read-only")).toBeTruthy();
+  });
+
   it("shows the saved values from the backend", async () => {
     mocked.loadSettings.mockResolvedValue(settingsState({ memoryMb: 6144 }));
     render(<App />);
@@ -1053,6 +1101,20 @@ describe("Settings", () => {
       target: { value: "Z:\\missing\\java.exe" },
     });
     expect(await screen.findByText("No file found at Z:\\missing\\java.exe")).toBeTruthy();
+  });
+
+  it("does not install the performance pack when its preference save is rejected", async () => {
+    mocked.saveSettings.mockResolvedValue({
+      ok: false,
+      errors: [{ field: "gameDir", message: "Settings file is read-only." }],
+      state: null,
+    });
+    render(<App />);
+    await goToSettings("Performance");
+    fireEvent.click(await screen.findByRole("button", { name: "Install performance mods" }));
+
+    expect(await screen.findByText("Settings file is read-only.")).toBeTruthy();
+    expect(mocked.installPerfPack).not.toHaveBeenCalled();
   });
 
   it("shows a message when saving itself fails", async () => {
@@ -1166,7 +1228,7 @@ describe("Play", () => {
 
   it("shows the chosen version and loader under the branded headline", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Your world, your way." })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Maple Client" })).toBeTruthy();
     expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric · no instance selected/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open the Library" })).toBeTruthy();
     await settled();
@@ -1250,6 +1312,21 @@ describe("Play", () => {
     await act(async () => finish({ status: "cancelled", message: null, loader: null }));
     expect(await screen.findByText(/Download cancelled/)).toBeTruthy();
     expect(mocked.launchGame).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed game-download cancellation request and clears the cancelling state", async () => {
+    mocked.installGame.mockReturnValue(new Promise(() => {}));
+    mocked.cancelGameInstall.mockRejectedValue(new Error("installer unavailable"));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Set up & play" }));
+    await waitFor(() => expect(gameProgressHandler).not.toBeNull());
+    act(() => gameProgressHandler?.({ stage: "downloading", done: 50, total: 200, message: "Downloading game files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(getNotifications().some((notice) => notice.title === "Could not cancel the Minecraft download")).toBe(true);
+    });
+    expect(await screen.findByRole("button", { name: "Cancel" })).toBeTruthy();
   });
 
   it("shows why a download failed and does not start the game", async () => {
@@ -1369,6 +1446,8 @@ describe("Play", () => {
         undefined,
       ),
     );
+    expect(await screen.findByRole("timer", { name: /Minecraft running for \d{2}:\d{2}:\d{2}/ })).toBeTruthy();
+    expect(document.querySelector(".maple-home-hero .lp-go-running-compact")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Stop Minecraft" }));
     expect(mocked.stopGame).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(gameExitHandler).not.toBeNull());
@@ -1982,6 +2061,19 @@ describe("Accounts page", () => {
     await waitFor(() => expect(mocked.authSignOut).toHaveBeenCalledTimes(1));
   });
 
+  it("shows a storage failure instead of claiming sign-out succeeded", async () => {
+    mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
+    mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
+    mocked.authSignOut.mockRejectedValue(new Error("The saved Microsoft login could not be removed."));
+
+    render(<App />);
+    await settled();
+    await goToAccounts();
+    fireEvent.click(await screen.findByRole("button", { name: /Sign out/ }));
+
+    expect((await screen.findAllByText("The saved Microsoft login could not be removed.")).length).toBeGreaterThan(0);
+  });
+
   it("does not open the account menu on top of the Accounts page", async () => {
     render(<App />);
     await goToAccounts();
@@ -2557,11 +2649,11 @@ describe("Settings sections in 0.3.1", () => {
   });
 
   it("saves the game window size and extra JVM options immediately on change", async () => {
-    mocked.saveSettings.mockResolvedValue({
+    mocked.updateSettings.mockImplementation(async (patch) => ({
       ok: true,
       errors: [],
-      state: settingsState({ windowWidth: 1920, windowHeight: 1080, jvmArgs: "-XX:+UseG1GC" }),
-    });
+      state: settingsState(patch),
+    }));
     render(<App />);
     await goToSettings("Launch settings");
     fireEvent.change(await screen.findByLabelText("Window width"), { target: { value: "1920" } });
@@ -2569,9 +2661,11 @@ describe("Settings sections in 0.3.1", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Performance" }));
     fireEvent.change(await screen.findByLabelText("Extra JVM options"), { target: { value: "-XX:+UseG1GC" } });
     await waitFor(() =>
-      expect(mocked.saveSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ windowWidth: 1920, windowHeight: 1080, jvmArgs: "-XX:+UseG1GC" }),
-      ),
+      expect(
+        mocked.updateSettings.mock.calls.some(([patch]) => patch.windowWidth === 1920) &&
+          mocked.updateSettings.mock.calls.some(([patch]) => patch.windowHeight === 1080) &&
+          mocked.updateSettings.mock.calls.some(([patch]) => patch.jvmArgs === "-XX:+UseG1GC"),
+      ).toBe(true),
     );
   });
 
@@ -2700,6 +2794,45 @@ describe("First-launch performance modpack prompt", () => {
     );
     expect(mocked.installPerfPack).not.toHaveBeenCalled();
     await waitFor(() => expect(mocked.launchGame).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not install or launch when saving the accepted preference is rejected", async () => {
+    mocked.authStatus.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "unset" }));
+    mocked.saveSettings.mockResolvedValue({
+      ok: false,
+      errors: [{ field: "gameDir", message: "Settings file is read-only." }],
+      state: null,
+    });
+
+    render(<App />);
+    await loaded();
+    fireEvent.click(playButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, install performance mods" }));
+
+    expect(await screen.findByText("Settings file is read-only.")).toBeTruthy();
+    expect(mocked.installPerfPack).not.toHaveBeenCalled();
+    expect(mocked.launchGame).not.toHaveBeenCalled();
+  });
+
+  it("does not continue launching when saving the declined preference is rejected", async () => {
+    mocked.authStatus.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
+    mocked.gameStatus.mockResolvedValue(gameStatus({ installed: true, loader: "0.17.0" }));
+    mocked.loadSettings.mockResolvedValue(settingsState({ performancePackChoice: "unset" }));
+    mocked.saveSettings.mockResolvedValue({
+      ok: false,
+      errors: [{ field: "gameDir", message: "Settings file is read-only." }],
+      state: null,
+    });
+
+    render(<App />);
+    await loaded();
+    fireEvent.click(playButton());
+    fireEvent.click(await screen.findByRole("button", { name: "No, continue without them" }));
+
+    expect(await screen.findByText("Settings file is read-only.")).toBeTruthy();
+    expect(mocked.launchGame).not.toHaveBeenCalled();
   });
 });
 

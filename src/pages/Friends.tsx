@@ -46,8 +46,9 @@ import {
   validateReportReason,
   type PresenceBucket,
 } from "../core/social";
-import { api } from "../api/client";
-import type { NotificationTarget } from "../core/notifications";
+import { api, errorMessage } from "../api/client";
+import { copyText } from "../core/clipboard";
+import { notify, type NotificationTarget } from "../core/notifications";
 import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import type { SocialController } from "../hooks/useSocial";
@@ -570,7 +571,11 @@ export function FriendsPage({
       {
         label: "Copy username",
         icon: <CopyIcon />,
-        onSelect: () => void Promise.resolve(navigator.clipboard?.writeText(player.username)).catch(() => {}),
+        onSelect: () =>
+          void copyText(player.username).then(
+            () => notify({ title: "Username copied", body: player.username, tone: "good", category: "friends" }),
+            (error: unknown) => notify({ title: "Could not copy username", body: errorMessage(error), tone: "bad", category: "friends" }),
+          ),
       },
       ...(friend
         ? [
@@ -775,7 +780,11 @@ export function FriendsPage({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => void api.openWebsite().catch(() => {})}
+              onClick={() =>
+                void api.openWebsite().catch((error: unknown) =>
+                  notify({ title: "Could not open the Maple website", body: errorMessage(error), tone: "bad", category: "system" }),
+                )
+              }
             >
               {t("friends.limit.upgradeCta")}
             </Button>
@@ -806,7 +815,11 @@ export function FriendsPage({
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => void api.openWebsite().catch(() => {})}
+            onClick={() =>
+              void api.openWebsite().catch((error: unknown) =>
+                notify({ title: "Could not open the Maple website", body: errorMessage(error), tone: "bad", category: "system" }),
+              )
+            }
           >
             {t("friends.limit.upgradeCta")}
           </Button>

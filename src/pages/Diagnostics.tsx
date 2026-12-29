@@ -5,8 +5,11 @@ import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
 import { formatMemory, joinParts } from "../core/format";
+import { copyText } from "../core/clipboard";
 import { requiredJava } from "../core/instances";
+import { notify } from "../core/notifications";
 import { buildReport } from "../core/report";
+import { errorMessage } from "../api/client";
 import { insideTauri } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
 import type { ResourceState } from "../hooks/useResource";
@@ -238,12 +241,14 @@ function SettingsCard({ data }: { data: AppData }) {
             type="button"
             className="btn btn-small"
             onClick={() => {
-              void Promise.resolve(navigator.clipboard?.writeText(s.data.filePath))
+              void copyText(s.data.filePath)
                 .then(() => {
                   setCopied(true);
                   window.setTimeout(() => setCopied(false), 1800);
                 })
-                .catch(() => {});
+                .catch((error: unknown) => {
+                  notify({ title: "Could not copy the settings path", body: errorMessage(error), tone: "bad", category: "system" });
+                });
             }}
           >
             <CopyIcon />

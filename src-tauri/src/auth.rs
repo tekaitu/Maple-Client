@@ -736,7 +736,9 @@ pub fn restore(ep: &Endpoints, client_id: &str, store: &dyn SecretStore) -> Resu
     let ms = match refresh_tokens(&client, ep, client_id, &saved) {
         Ok(ms) => ms,
         Err(AuthError::Rejected(m)) => {
-            let _ = store.clear();
+            store
+                .clear()
+                .map_err(|error| AuthError::Failed(format!("The rejected saved sign-in could not be cleared: {error}")))?;
             return Err(AuthError::Rejected(m));
         }
         Err(e) => return Err(e),
@@ -761,6 +763,22 @@ mod tests {
     use std::sync::Arc;
 
     const ID: &str = "12345678-90ab-cdef-1234-567890abcdef";
+
+    struct FailingClearStore(MemoryStore);
+
+    impl SecretStore for FailingClearStore {
+        fn save(&self, secret: &str) -> Result<(), String> {
+            self.0.save(secret)
+        }
+
+        fn load(&self) -> Result<Option<String>, String> {
+            self.0.load()
+        }
+
+        fn clear(&self) -> Result<(), String> {
+            Err("credential store unavailable".into())
+        }
+    }
 
     /// Tiny HTTP server: `handler(method, path, body) -> (status, json)`.
     fn serve(
@@ -1123,6 +1141,19 @@ mod tests {
         assert!(matches!(err, AuthError::Rejected(_)));
         assert!(err.to_string().contains("sign in again"));
         assert_eq!(store.load().unwrap(), None);
+    }
+
+    #[test]
+    fn failed_cleanup_of_a_revoked_login_is_reported_and_preserves_the_credential() {
+        let (base, _) = happy_chain(|path, _| (path == "/token").then(|| (400, json!({"error":"invalid_grant"}).to_string())));
+        let store = FailingClearStore(MemoryStore::default());
+        store.save("OLD").unwrap();
+
+        let error = restore(&endpoints(&base), ID, &store).unwrap_err();
+
+        assert!(matches!(error, AuthError::Failed(_)));
+        assert!(error.to_string().contains("could not be cleared"));
+        assert_eq!(store.load().unwrap().as_deref(), Some("OLD"));
     }
 
     #[test]

@@ -413,7 +413,7 @@ describe("Desktop app functionality", () => {
     expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
   });
 
-  it("shows up to 2 recent servers on Home with colored MOTD, strips Discord links, joins, and removes entries", async () => {
+  it("shows recent servers on Home, pins two ahead of newer visits, joins, and removes entries", async () => {
     const now = Date.now();
     window.localStorage.setItem(
       "maple.recentServers.v1",
@@ -499,7 +499,7 @@ describe("Desktop app functionality", () => {
         port: null,
         resolvedAddress: null,
         recognized: false,
-        serverName: "Second Server",
+        serverName: address === "play.third-oldest.net" ? "Third Server" : "Second Server",
         canonicalHost: address,
         iconUrl: null,
         faviconDataUrl: null,
@@ -518,11 +518,10 @@ describe("Desktop app functionality", () => {
     await settled();
 
     const region = screen.getByRole("region", { name: "Recent server" });
-    expect(within(region).getByText("2 of 2 saved")).toBeTruthy();
     expect(await within(region).findByRole("heading", { name: "Maple SMP" })).toBeTruthy();
     expect(within(region).getByText("play.maple-smp.net")).toBeTruthy();
     expect(within(region).getByText("play.second-server.net")).toBeTruthy();
-    expect(within(region).queryByText("play.third-oldest.net")).toBeNull();
+    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
     expect(
       await within(region).findByText((_, el) => el?.tagName === "P" && el.textContent === "Maple SMP — Autumn Season"),
     ).toBeTruthy();
@@ -531,6 +530,16 @@ describe("Desktop app functionality", () => {
     const coloredSegs = region.querySelectorAll('.recent-server-motd-seg[data-colored="true"]');
     expect(coloredSegs.length).toBeGreaterThanOrEqual(2);
     expect(within(region).getByText("84 / 250 online")).toBeTruthy();
+
+    const serverOrder = () =>
+      Array.from(region.querySelectorAll(".recent-server-item h3")).map((heading) => heading.textContent);
+    fireEvent.click(within(region).getByRole("button", { name: "Pin Second Server" }));
+    expect(serverOrder()).toEqual(["Second Server", "Maple SMP", "Third Server"]);
+    fireEvent.click(within(region).getByRole("button", { name: "Pin Third Server" }));
+    expect(serverOrder()).toEqual(["Second Server", "Third Server", "Maple SMP"]);
+    fireEvent.click(within(region).getByRole("button", { name: "Pin Maple SMP" }));
+    expect(within(region).getByText("You can pin up to two servers. Unpin one first.")).toBeTruthy();
+    expect(within(region).getByRole("button", { name: "Pin Maple SMP" }).getAttribute("aria-pressed")).toBe("false");
 
     const img = within(region).getByRole("img", { name: "Maple SMP server icon" }) as HTMLImageElement;
     expect(img.getAttribute("src")).toBe("https://servermappings.lunarclientcdn.com/assets/maple/logo.png");
@@ -549,11 +558,16 @@ describe("Desktop app functionality", () => {
       ),
     );
 
-    fireEvent.click(within(region).getByRole("button", { name: "Remove play.second-server.net from recent servers" }));
+    fireEvent.click(within(region).getByRole("button", { name: "More actions for Second Server" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
     expect(within(region).queryByText("play.second-server.net")).toBeNull();
-    expect(within(region).getByText("1 of 2 saved")).toBeTruthy();
+    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
 
-    fireEvent.click(within(region).getByRole("button", { name: "Remove play.maple-smp.net from recent servers" }));
+    fireEvent.click(within(region).getByRole("button", { name: "More actions for Maple SMP" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
+    expect(within(region).getByText("play.third-oldest.net")).toBeTruthy();
+    fireEvent.click(within(region).getByRole("button", { name: "More actions for Third Server" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from recent servers" }));
     expect(screen.queryByRole("region", { name: "Recent server" })).toBeNull();
   });
 });

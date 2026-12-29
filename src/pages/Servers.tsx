@@ -8,6 +8,7 @@ import { usePlayAs } from "../hooks/usePlayAs";
 import { usernameError } from "../core/game";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
+import { PageHeading } from "../components/LauncherDesign";
 import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
 import type { PageId } from "../components/Navigation";
 import { Banner } from "../components/ui";
@@ -217,13 +218,12 @@ export function ServersPage({
 
   return (
     <div className="page servers-page">
-      <header className="page-head page-head-row sv-head">
-        <div>
-          <p className="eyebrow">{t("servers.eyebrowCommunity")}</p>
-          <h1>{t("servers.title")}</h1>
-          <p>{t("servers.subtitle")}</p>
-        </div>
-        {all.length > 0 && (
+      <PageHeading
+        className="page-head page-head-row sv-head"
+        eyebrow={t("servers.eyebrowCommunity")}
+        title={t("servers.title")}
+        description={t("servers.subtitle")}
+        actions={all.length > 0 ? (
           <div className="sv-tools">
             <div className="search-box sv-search">
               <SearchIcon />
@@ -236,8 +236,8 @@ export function ServersPage({
               />
             </div>
           </div>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       {notice && (
         <Banner tone={notice.tone} title="Before Minecraft starts">

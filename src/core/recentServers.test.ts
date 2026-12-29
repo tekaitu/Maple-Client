@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_RECENT_SERVERS,
+  MAX_PINNED_RECENT_SERVERS,
+  PINNED_RECENT_SERVERS_STORAGE_KEY,
   RECENT_SERVERS_STORAGE_KEY,
   cleanServerMotd,
   clearRecentServers,
@@ -10,8 +12,10 @@ import {
   parseMinecraftMotd,
   preserveColoredServerMotd,
   readRecentServers,
+  readPinnedRecentServers,
   recordRecentServer,
   removeRecentServer,
+  setRecentServerPinned,
   stripDiscordPromos,
   updateRecentServerMetadata,
 } from "./servers";
@@ -114,16 +118,16 @@ test("stripDiscordPromos and parseMinecraftMotd remove invites while keeping Min
   ]);
 });
 
-test("keeps at most 2 latest servers when recording and reading storage", () => {
-  assert.equal(MAX_RECENT_SERVERS, 2);
+test("keeps a bounded recent history when recording and reading storage", () => {
+  assert.equal(MAX_RECENT_SERVERS, 8);
   const store = memoryStorage();
-  recordRecentServer({ address: "oldest.example.net", at: 100 }, store);
-  recordRecentServer({ address: "middle.example.net", at: 200 }, store);
-  recordRecentServer({ address: "newest.example.net", at: 300 }, store);
+  for (let index = 0; index < 10; index += 1) {
+    recordRecentServer({ address: `server-${index}.example.net`, at: index + 100 }, store);
+  }
 
   assert.deepEqual(
     readRecentServers(store).map((s) => s.address),
-    ["newest.example.net", "middle.example.net"],
+    Array.from({ length: 8 }, (_, index) => `server-${9 - index}.example.net`),
   );
 
   store.setItem(
@@ -136,7 +140,30 @@ test("keeps at most 2 latest servers when recording and reading storage", () => 
   );
   assert.deepEqual(
     readRecentServers(store).map((s) => s.address),
-    ["first.example.net", "second.example.net"],
+    ["first.example.net", "second.example.net", "old.example.net"],
   );
+});
+
+test("pins at most two recent servers ahead of newer history and clears pins on removal", () => {
+  assert.equal(MAX_PINNED_RECENT_SERVERS, 2);
+  const store = memoryStorage();
+  recordRecentServer({ address: "pinned-a.example.net", at: 100 }, store);
+  recordRecentServer({ address: "pinned-b.example.net", at: 200 }, store);
+  recordRecentServer({ address: "newer.example.net", at: 300 }, store);
+
+  assert.equal(setRecentServerPinned("pinned-a.example.net", true, store), true);
+  assert.equal(setRecentServerPinned("pinned-b.example.net", true, store), true);
+  assert.equal(setRecentServerPinned("newer.example.net", true, store), false);
+  assert.deepEqual(readPinnedRecentServers(store), ["pinned-a.example.net", "pinned-b.example.net"]);
+
+  recordRecentServer({ address: "newer-2.example.net", at: 400 }, store);
+  assert.deepEqual(readRecentServers(store).slice(0, 2).map((server) => server.address), [
+    "pinned-a.example.net",
+    "pinned-b.example.net",
+  ]);
+
+  removeRecentServer("pinned-a.example.net", store);
+  assert.deepEqual(readPinnedRecentServers(store), ["pinned-b.example.net"]);
+  assert.equal(store.getItem(PINNED_RECENT_SERVERS_STORAGE_KEY), '["pinned-b.example.net"]');
 });
 
