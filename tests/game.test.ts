@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LOG_CHARS, appendLog, exitText, gameProgressView, reportText, usernameError } from "../src/core/game";
+import { MAX_LOG_CHARS, appendLog, exitText, formatSessionDuration, gameProgressView, reportText, usernameError } from "../src/core/game";
 
 describe("usernameError", () => {
   it("accepts what Minecraft accepts", () => {
@@ -32,6 +32,14 @@ describe("exitText", () => {
     expect(exitText(0)).toMatch(/normally/);
     expect(exitText(null)).toMatch(/stopped/);
     expect(exitText(1)).toMatch(/code 1/);
+  });
+});
+
+describe("formatSessionDuration", () => {
+  it("keeps a running session timer monotonic and zero padded", () => {
+    expect(formatSessionDuration(1_000, 65_000)).toBe("00:01:04");
+    expect(formatSessionDuration(1_000, 3_723_000)).toBe("01:02:02");
+    expect(formatSessionDuration(2_000, 1_000)).toBe("00:00:00");
   });
 });
 

@@ -337,7 +337,8 @@ describe("Friends & Chat page", () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const friendsNavBtn = within(nav).getByRole("button", { name: "Friends" });
-    await waitFor(() => expect(within(friendsNavBtn).getByText("2")).toBeTruthy());
+    await waitFor(() => expect(within(friendsNavBtn).getByText("1")).toBeTruthy());
+    expect(within(friendsNavBtn).getByLabelText("1 pending friend requests")).toBeTruthy();
 
     goToFriends();
     expect(await screen.findByRole("heading", { level: 1, name: "Friends" })).toBeTruthy();

@@ -25,7 +25,7 @@ export function LaunchConfig({ data, onNavigate }: { data: AppData; onNavigate: 
     setSaving(true);
     setError(null);
     try {
-      const outcome = await api.saveSettings({ ...settings.settings, memoryMb: mb });
+      const outcome = await api.updateSettings({ memoryMb: mb });
       if (outcome.ok && outcome.state) data.applySettings(outcome.state);
       else setError(outcome.errors[0]?.message ?? "The memory setting was not saved.");
     } catch (e) {

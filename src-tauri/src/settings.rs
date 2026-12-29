@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::{Mutex, OnceLock};
 
 pub const SETTINGS_VERSION: u32 = 2;
 pub const MIN_MEMORY_MB: u32 = 1024;
@@ -320,6 +321,14 @@ pub fn load(path: &Path, defaults: &Settings) -> Loaded {
 /// Write to a temporary file, then rename over the real one so a crash can't
 /// leave a half-written settings file behind.
 pub fn save(path: &Path, settings: &Settings) -> Result<(), String> {
+    // Several Tauri commands can persist settings at the same time. They share
+    // one temporary path, so serialize the complete write/rename operation.
+    static SAVE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+    let _guard = SAVE_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .map_err(|_| "The settings save lock is unavailable.".to_string())?;
+
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Could not create the settings folder: {e}"))?;
@@ -343,6 +352,29 @@ mod tests {
 
     fn game_dir_ok() -> String {
         if cfg!(windows) { "C:\\MapleClient\\game".into() } else { "/tmp/maple-client-game".into() }
+    }
+
+    #[test]
+    fn concurrent_saves_leave_a_readable_settings_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut threads = Vec::new();
+        for index in 0..12 {
+            let path = path.clone();
+            threads.push(std::thread::spawn(move || {
+                let mut value = defaults_for_tests();
+                value.memory_mb = 1024 + index * 256;
+                save(&path, &value)
+            }));
+        }
+
+        for thread in threads {
+            thread.join().unwrap().unwrap();
+        }
+
+        let loaded = load(&path, &defaults_for_tests());
+        assert_eq!(loaded.status, LoadStatus::Loaded);
+        assert!((1024..=1024 + 11 * 256).contains(&loaded.settings.memory_mb));
     }
 
     #[test]

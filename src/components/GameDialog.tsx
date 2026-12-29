@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { Diagnosis, DiagnosedFix } from "../api/types";
 import { reportText } from "../core/game";
+import { notify } from "../core/notifications";
 import { createSingleFlight } from "../core/singleFlight";
 import type { AppData } from "../hooks/useAppData";
 import type { PageId } from "./Navigation";
@@ -35,10 +36,19 @@ function useCopy() {
     const id = window.setTimeout(() => setCopied(false), 1800);
     return () => window.clearTimeout(id);
   }, [copied]);
-  const copy = (text: string) => {
-    void Promise.resolve(navigator.clipboard?.writeText(text))
-      .then(() => setCopied(true))
-      .catch(() => {});
+  const copy = async (text: string) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch (error) {
+      notify({
+        title: "Could not copy game details",
+        body: errorMessage(error),
+        tone: "bad",
+        category: "system",
+      });
+    }
   };
   return { copied, copy };
 }
@@ -47,7 +57,9 @@ function useCopy() {
 // the folder is dropped, and the gate opens again as soon as it answers.
 const folderGate = createSingleFlight();
 function openFolder(kind: "logs" | "crash-reports" | "game") {
-  void folderGate.run(() => api.openGameFolder(kind)).catch(() => {});
+  void folderGate.run(() => api.openGameFolder(kind)).catch((error: unknown) => {
+    notify({ title: "Could not open the game folder", body: errorMessage(error), tone: "bad", category: "system" });
+  });
 }
 
 /** Monospace text that follows the end of the log until the person scrolls up. */

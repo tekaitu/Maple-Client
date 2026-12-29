@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
-import type { PerfPackChoice, PerfPackResult, Settings } from "../api/types";
+import type { PerfPackChoice, PerfPackResult } from "../api/types";
 import { requiredJava } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { Button } from "./Button";
@@ -40,13 +40,17 @@ export function PerfPackPromptDialog({
   const resolvedJava = javaMajor ?? requiredJava(version);
 
   const persistChoice = async (choice: PerfPackChoice) => {
-    if (data.settings.status !== "ready") return;
-    const current: Settings = data.settings.data.settings;
+    if (data.settings.status !== "ready") {
+      throw new Error("Settings are still loading. Please try again in a moment.");
+    }
+    const current = data.settings.data.settings;
     if (current.performancePackChoice === choice) return;
-    const outcome = await api.saveSettings({ ...current, performancePackChoice: choice });
+    const outcome = await api.updateSettings({ performancePackChoice: choice });
     if (outcome.ok && outcome.state) {
       data.applySettings(outcome.state);
+      return;
     }
+    throw new Error(outcome.errors[0]?.message ?? "The performance mod preference was not saved.");
   };
 
   const handleDecline = async () => {
@@ -63,13 +67,22 @@ export function PerfPackPromptDialog({
   };
 
   const handleAccept = async () => {
-    setStage("installing");
+    setSaving(true);
     setError(null);
+    try {
+      await persistChoice("accepted");
+    } catch (e) {
+      setError(errorMessage(e));
+      setSaving(false);
+      return;
+    }
+
+    setSaving(false);
+    setStage("installing");
     setStatusLine(
       `Detecting Minecraft ${version} (${loader === "fabric" ? "Fabric" : "Vanilla"}) and Java ${resolvedJava}…`,
     );
     try {
-      await persistChoice("accepted");
       setStatusLine(`Selecting compatible performance mods (Sodium, Lithium, FerriteCore) for ${version}…`);
       const res = await api.installPerfPack(version, loader, profileId, resolvedJava);
       setResult(res);

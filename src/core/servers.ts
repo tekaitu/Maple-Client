@@ -46,8 +46,10 @@ export interface MotdSegment {
 }
 
 export const RECENT_SERVERS_STORAGE_KEY = "maple.recentServers.v1";
+export const PINNED_RECENT_SERVERS_STORAGE_KEY = "maple.pinnedRecentServers.v1";
 const RECENT_SERVERS_EVENT = "maple:recent-servers";
-export const MAX_RECENT_SERVERS = 2;
+export const MAX_RECENT_SERVERS = 8;
+export const MAX_PINNED_RECENT_SERVERS = 2;
 const MAX_CACHED_ICON_CHARS = 180_000;
 
 const MC_COLORS: Record<string, string> = {
@@ -362,11 +364,79 @@ export function readRecentServers(
         icon: typeof item.icon === "string" ? sanitizeCachedServerIcon(item.icon) : null,
       });
     }
+    const recency = (a: RecentServerEntry, b: RecentServerEntry) =>
+      (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt);
+    const pinned = readPinnedRecentServers(storage);
+    const pinnedOrder = new Map(pinned.map((address, index) => [address, index]));
     return list
-      .sort((a, b) => (b.lastLeftAt ?? b.lastJoinedAt) - (a.lastLeftAt ?? a.lastJoinedAt))
+      .sort((a, b) => {
+        const aKey = normalizeServerAddress(a.address) ?? "";
+        const bKey = normalizeServerAddress(b.address) ?? "";
+        const aPin = pinnedOrder.get(aKey);
+        const bPin = pinnedOrder.get(bKey);
+        if (aPin !== undefined || bPin !== undefined) {
+          if (aPin === undefined) return 1;
+          if (bPin === undefined) return -1;
+          return aPin - bPin;
+        }
+        return recency(a, b);
+      })
       .slice(0, MAX_RECENT_SERVERS);
   } catch {
     return [];
+  }
+}
+
+/** Pinned recent server addresses in the order shown at the front of the strip. */
+export function readPinnedRecentServers(
+  storage: Pick<Storage, "getItem"> | null = defaultStorage(),
+): string[] {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(PINNED_RECENT_SERVERS_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const pinned: string[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "string") continue;
+      const key = normalizeServerAddress(item);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      pinned.push(key);
+      if (pinned.length === MAX_PINNED_RECENT_SERVERS) break;
+    }
+    return pinned;
+  } catch {
+    return [];
+  }
+}
+
+/** Pins or unpins a server. Returns false when the two-pin limit is already full. */
+export function setRecentServerPinned(
+  address: string,
+  pinned: boolean,
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+): boolean {
+  const key = normalizeServerAddress(address);
+  if (!key || !storage) return false;
+  const current = readPinnedRecentServers(storage);
+  const existingIndex = current.indexOf(key);
+  let next = current;
+  if (pinned && existingIndex < 0) {
+    if (current.length >= MAX_PINNED_RECENT_SERVERS) return false;
+    next = [...current, key];
+  } else if (!pinned && existingIndex >= 0) {
+    next = current.filter((item) => item !== key);
+  } else {
+    return true;
+  }
+  try {
+    storage.setItem(PINNED_RECENT_SERVERS_STORAGE_KEY, JSON.stringify(next));
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(RECENT_SERVERS_EVENT));
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -512,13 +582,24 @@ export function removeRecentServer(
   const key = normalizeServerAddress(address);
   if (!key) return readRecentServers(storage);
   const next = readRecentServers(storage).filter((e) => normalizeServerAddress(e.address) !== key);
+  const pins = readPinnedRecentServers(storage).filter((item) => item !== key);
+  try {
+    storage?.setItem(PINNED_RECENT_SERVERS_STORAGE_KEY, JSON.stringify(pins));
+  } catch {
+    /* recent history remains removable when the pin preference cannot be written */
+  }
   writeRecentServers(next, storage);
   return next;
 }
 
 export function clearRecentServers(
-  storage: Pick<Storage, "setItem"> | null = defaultStorage(),
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
 ): RecentServerEntry[] {
+  try {
+    storage?.setItem(PINNED_RECENT_SERVERS_STORAGE_KEY, "[]");
+  } catch {
+    /* recent history still clears when the pin preference cannot be written */
+  }
   writeRecentServers([], storage);
   return [];
 }
@@ -526,7 +607,7 @@ export function clearRecentServers(
 export function subscribeRecentServers(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (e: StorageEvent) => {
-    if (e.key === RECENT_SERVERS_STORAGE_KEY) listener();
+    if (e.key === RECENT_SERVERS_STORAGE_KEY || e.key === PINNED_RECENT_SERVERS_STORAGE_KEY) listener();
   };
   window.addEventListener(RECENT_SERVERS_EVENT, listener);
   window.addEventListener("storage", onStorage);

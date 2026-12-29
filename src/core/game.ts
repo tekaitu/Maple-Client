@@ -48,6 +48,15 @@ export function exitText(code: number | null, stopped = false): string {
   return `Minecraft closed unexpectedly (code ${code}).`;
 }
 
+/** Formats the time since a Minecraft process started, with tabular-safe digits. */
+export function formatSessionDuration(startedAt: number, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return [hours, minutes, remainder].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
 /** The text shown on the log screen is capped so a long session cannot slow the app down. */
 export const MAX_LOG_CHARS = 400_000;
 
