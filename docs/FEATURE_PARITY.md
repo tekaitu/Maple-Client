@@ -73,7 +73,7 @@ Known HUD limits:
 | Zoom, toggle sprint and sneak, crosshair, hitboxes, low fire | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
 | Hit colour, armour included | Yes | Yes | Done; the intensity slider worked backwards and is fixed (U; in a world C) | Done (U, R) |
 | Your own nametag in third person | Yes | Yes | Done (from earlier work, not rechecked here) | Done (U, R) |
-| Maple leaf beside Maple players' names | Own badge | Own badge | Done (from earlier work, not rechecked here) | Missing: this version doesn't know yet who uses Maple |
+| Maple leaf beside players who use Maple right now, on any server, with a privacy switch | Own badge | Own badge | @@ | Done (U, R with two games on two local servers and test identities; never with official accounts) |
 | Raw mouse input | Yes | Yes | Done (from earlier work, not rechecked here) | Windows only (U; R with a simulated mouse, not yet tried on Windows) |
 | Fullbright, time and weather | Yes | Mostly | Done (U; attached in the real client, not seen in a world) | Done (U, R) |
 | Free look (Perspective) | Yes | Yes | Done (U; attached in the real client, not seen in a world) | Done (U, R) |

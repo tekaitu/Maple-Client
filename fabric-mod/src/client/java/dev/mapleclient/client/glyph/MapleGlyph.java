@@ -44,7 +44,7 @@ public final class MapleGlyph {
      */
     public static Component prefix(MapleRank rank) {
         MapleRank resolved = rank == null ? MapleRank.REGULAR : rank;
-        Style leaf = Style.EMPTY.withFont(FONT).withColor(0xFFFFFF);
+        Style leaf = Style.EMPTY.withFont(FONT).withColor(0xFFFFFF).withShadowColor(0);
         return Component.empty()
                 .append(Component.literal(String.valueOf(resolved.glyphChar())).withStyle(leaf))
                 .append(Component.literal(" ").withStyle(leaf));
@@ -52,7 +52,7 @@ public final class MapleGlyph {
 
     /** The small, transparent Maple brand glyph used to identify the local Maple client. */
     public static Component brandPrefix() {
-        Style mark = Style.EMPTY.withFont(BRAND_FONT).withColor(Brand.MAIN);
+        Style mark = Style.EMPTY.withFont(BRAND_FONT).withColor(Brand.MAIN).withShadowColor(0);
         return Component.empty()
                 .append(Component.literal(BRAND_CHARACTER).withStyle(mark))
                 .append(Component.literal(" ").withStyle(mark));

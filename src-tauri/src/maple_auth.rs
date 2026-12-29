@@ -1414,6 +1414,9 @@ pub struct ModVerifiedPlayerInfo {
 #[serde(rename_all = "camelCase")]
 pub struct VerifiedPlayersLookupResult {
     pub verified_uuids: Vec<String>,
+    /// Those who are in game with Maple now; `None` when the website did not say. Only they may get the Maple leaf.
+    #[serde(default)]
+    pub active_uuids: Option<Vec<String>>,
     #[serde(default)]
     pub players: HashMap<String, ModVerifiedPlayerInfo>,
 }
@@ -2379,6 +2382,8 @@ struct WireVerifiedPlayerInfo {
 struct VerifiedPlayersResponse {
     #[serde(default)]
     verified_uuids: Vec<String>,
+    #[serde(default)]
+    active_uuids: Option<Vec<String>>,
     #[serde(default)]
     players: HashMap<String, WireVerifiedPlayerInfo>,
 }
@@ -3660,6 +3665,7 @@ pub fn lookup_verified_players_err(
 
     Ok(VerifiedPlayersLookupResult {
         verified_uuids: parsed.verified_uuids,
+        active_uuids: parsed.active_uuids,
         players,
     })
 }

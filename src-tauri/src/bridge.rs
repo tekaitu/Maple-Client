@@ -13,6 +13,7 @@
 
 use crate::discord;
 use crate::maple_auth::{self, ModIdentityPayload, ModVerifiedPlayerInfo};
+use crate::maple_presence::{GamePresence, PresenceUpdate};
 use crate::maple_social;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -231,6 +232,11 @@ fn write_not_modified(stream: &mut TcpStream, etag: Option<&str>) {
 #[serde(rename_all = "camelCase")]
 struct VerifiedLookupBody {
     uuids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct PresenceBody {
+    visible: bool,
 }
 
 #[derive(Deserialize)]
@@ -656,6 +662,7 @@ fn handle_client(
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
     on_cosmetics: Option<&CosmeticsBridgeCallback>,
+    presence: &GamePresence,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
@@ -962,6 +969,11 @@ fn handle_client(
             let still_signed_in = snap_payload.as_ref().map(|p| p.signed_in).unwrap_or(false);
             let mut verified: Vec<String> = Vec::new();
             let mut players: HashMap<String, ModVerifiedPlayerInfo> = HashMap::new();
+            // Null when the website could not be asked, so that the mod doesn't take an outage for an answer.
+            let active = remote_result
+                .as_mut()
+                .filter(|_| still_signed_in)
+                .and_then(|remote| remote.active_uuids.take());
 
             if still_signed_in {
                 let local_known: HashSet<String> = snap_payload
@@ -1024,10 +1036,42 @@ fn handle_client(
 
             let out = serde_json::json!({
                 "verifiedUuids": verified,
+                "activeUuids": active,
                 "players": players,
             })
             .to_string();
             write_response(&mut stream, "200 OK", &out);
+        }
+        ("POST", "/v1/presence") => {
+            let visible = match serde_json::from_slice::<PresenceBody>(&body) {
+                Ok(req) => req.visible,
+                Err(_) => {
+                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    return;
+                }
+            };
+            let update = presence.update(visible, |call| {
+                let worked = std::cell::Cell::new(false);
+                relay_social_json(
+                    &mut stream,
+                    payload,
+                    mod_token,
+                    mod_token_expires_at,
+                    mod_bootstrap_cache,
+                    on_mod_token_refresh,
+                    |tok| {
+                        let answer = presence.call(call, backend_base, tok);
+                        worked.set(answer.is_ok());
+                        answer
+                    },
+                );
+                worked.get()
+            });
+            match update {
+                PresenceUpdate::Called => {} // answered above
+                PresenceUpdate::NothingDue => write_response(&mut stream, "200 OK", r#"{"ok":true}"#),
+                PresenceUpdate::Busy => write_response(&mut stream, "503 Service Unavailable", r#"{"error":"busy"}"#),
+            }
         }
         ("POST", "/v1/server") => {
             let req: ServerUpdateBody = match serde_json::from_slice(&body) {
@@ -1846,6 +1890,7 @@ pub fn start_with_all_callbacks(
     on_cosmetics: Option<CosmeticsBridgeCallback>,
 ) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
+    let presence = Arc::new(GamePresence::new(generate_bearer_token()?[..32].to_string()));
     let listener = TcpListener::bind("127.0.0.1:0")
         .map_err(|e| format!("Could not start local Maple IPC bridge: {e}"))?;
     let addr = listener
@@ -1894,6 +1939,7 @@ pub fn start_with_all_callbacks(
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
                     let cosmetics_cb_c = on_cosmetics.clone();
+                    let presence_c = presence.clone();
                     std::thread::spawn(move || {
                         let _guard = ActiveWorkerGuard(guard_counter);
                         handle_client(
@@ -1908,6 +1954,7 @@ pub fn start_with_all_callbacks(
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
                             cosmetics_cb_c.as_ref(),
+                            &presence_c,
                         );
                     });
                 }
@@ -1921,6 +1968,9 @@ pub fn start_with_all_callbacks(
         while active_workers.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
+        // On its own thread: whoever stops the bridge waits for this one, but not for the website.
+        let last_token = token_slot_ref.read().ok().and_then(|slot| slot.clone());
+        std::thread::spawn(move || presence.close(&backend_base, last_token.as_deref()));
     });
 
     Ok(BridgeHandle {
@@ -2223,6 +2273,96 @@ mod tests {
         assert_eq!(r2.status().as_u16(), 200);
         assert_eq!(calls.load(Ordering::SeqCst), 1);
 
+        handle.stop();
+    }
+
+    /// Answers `answers.len()` requests in order and passes on "path token body" of each.
+    fn presence_website(answers: Vec<(&'static str, &'static str)>) -> (String, std::sync::mpsc::Receiver<String>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let (tell, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for (status, answer) in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(&stream);
+                let (mut request, mut auth, mut len) = (String::new(), String::new(), 0usize);
+                reader.read_line(&mut request).unwrap();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).is_err() || line.trim().is_empty() {
+                        break;
+                    }
+                    let (name, value) = line.split_once(':').unwrap_or(("", ""));
+                    match name.to_ascii_lowercase().as_str() {
+                        "authorization" => auth = value.trim().replace("Bearer ", ""),
+                        "content-length" => len = value.trim().parse().unwrap(),
+                        _ => {}
+                    }
+                }
+                let mut body = vec![0u8; len];
+                reader.read_exact(&mut body).unwrap();
+                let path = request.split(' ').nth(1).unwrap();
+                tell.send(format!("{path} {auth} {}", String::from_utf8(body).unwrap())).unwrap();
+                write_response(&mut stream, status, answer);
+            }
+        });
+        (base, told)
+    }
+
+    #[test]
+    fn bridge_reports_presence_until_the_player_hides_it_or_the_game_closes() {
+        let ok = ("200 OK", r#"{"ok":true}"#);
+        let (base, told) = presence_website(vec![ok, ok, ok, ok]);
+        let handle = start(sample_payload(), base, Some("mpl_md_presence".into())).unwrap();
+        let client = reqwest::blocking::Client::new();
+        let say = |body: &'static str| {
+            client.post(format!("{}/v1/presence", handle.url)).bearer_auth(&handle.token).body(body).send().unwrap().status().as_u16()
+        };
+        let next = || told.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        assert_eq!(say("{}"), 400);
+        assert_eq!(say(r#"{"visible":false}"#), 200);
+        assert!(told.try_recv().is_err(), "a hidden player is never reported");
+
+        assert_eq!(say(r#"{"visible":true}"#), 200);
+        let report = next();
+        let session = report.strip_prefix(r#"/client/mod/presence mpl_md_presence {"sessionId":""#).unwrap().strip_suffix(r#""}"#).unwrap().to_string();
+        assert!(session.len() == 32 && session.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        assert_ne!(session, handle.token[..32], "the bridge's secret stays here");
+        assert_eq!(say(r#"{"visible":true}"#), 200);
+        assert!(told.try_recv().is_err(), "one report is enough for 40 seconds");
+
+        let end = format!(r#"/client/mod/presence/end mpl_md_presence {{"sessionId":"{session}"}}"#);
+        assert_eq!(say(r#"{"visible":false}"#), 200);
+        assert_eq!(next(), end);
+        assert_eq!(say(r#"{"visible":true}"#), 200);
+        assert_eq!(next(), report);
+        handle.stop();
+        assert_eq!(next(), end, "closing the game ends it at once");
+    }
+
+    #[test]
+    fn bridge_tells_an_outage_from_nobody_in_game() {
+        let (base, _told) = presence_website(vec![
+            ("200 OK", r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555","bbbbbbbb000011112222333344445555"],"activeUuids":["bbbbbbbb000011112222333344445555"],"players":{}}"#),
+            ("200 OK", r#"{"verifiedUuids":[],"players":{}}"#),
+            ("503 Service Unavailable", "{}"),
+        ]);
+        let handle = start(sample_payload(), base, Some("mpl_md_lookup".into())).unwrap();
+        let client = reqwest::blocking::Client::new();
+        let look = || -> serde_json::Value {
+            client
+                .post(format!("{}/v1/verified-players", handle.url))
+                .bearer_auth(&handle.token)
+                .body(r#"{"uuids":["aaaaaaaa000011112222333344445555","bbbbbbbb000011112222333344445555"]}"#)
+                .send()
+                .unwrap()
+                .json()
+                .unwrap()
+        };
+        assert_eq!(look()["activeUuids"], serde_json::json!(["bbbbbbbb000011112222333344445555"]));
+        assert!(look()["activeUuids"].is_null(), "a website that does not know about presence yet");
+        assert!(look()["activeUuids"].is_null(), "an outage");
         handle.stop();
     }
 

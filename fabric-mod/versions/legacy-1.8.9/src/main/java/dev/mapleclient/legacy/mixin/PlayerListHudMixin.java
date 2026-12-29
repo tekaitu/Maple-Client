@@ -1,6 +1,7 @@
 package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.mod.LegacyMods;
+import dev.mapleclient.legacy.ui.LegacyLeaf;
 import net.minecraft.client.gui.hud.PlayerListHud;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.text.Text;
@@ -21,9 +22,11 @@ public abstract class PlayerListHudMixin {
     @Shadow private Text header;
     @Shadow private Text footer;
 
-    /** Nick Hider: the player's own row. */
+    /** Nick Hider: the player's own row. Then the leaf of a player who is using Maple. */
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
-    private void maple$hideName(PlayerListEntry entry, CallbackInfoReturnable<String> cir) { cir.setReturnValue(LegacyMods.hideName(cir.getReturnValue())); }
+    private void maple$hideName(PlayerListEntry entry, CallbackInfoReturnable<String> cir) { 
+        cir.setReturnValue(LegacyLeaf.decorate(LegacyMods.hideName(cir.getReturnValue()), entry.getProfile().getId()));
+    }
 
     /** The room at the end of each row for the ping. */
     @ModifyConstant(method = "render", constant = @Constant(intValue = 13))

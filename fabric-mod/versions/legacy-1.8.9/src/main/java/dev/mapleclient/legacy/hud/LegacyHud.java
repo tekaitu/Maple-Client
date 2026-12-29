@@ -9,6 +9,8 @@ import dev.mapleclient.core.hud.HudElementRegistry;
 import dev.mapleclient.core.hud.HudLayout;
 import dev.mapleclient.core.hud.HudPlaces;
 import dev.mapleclient.core.hud.ItemTrackerMod;
+import dev.mapleclient.core.identity.LauncherRecognition;
+import dev.mapleclient.core.identity.PlayerRecognition;
 import dev.mapleclient.core.module.MapleMod;
 import dev.mapleclient.core.module.ModRegistry;
 import dev.mapleclient.legacy.mod.LegacyMods;
@@ -61,6 +63,9 @@ public final class LegacyHud {
         CoreWidgets.register(false);
         LegacyMods.register();
         ModRegistry.initialize(LegacyModContext.INSTANCE.config());
+        LauncherRecognition.start(new PlayerRecognition.Visibility() {
+            @Override public boolean visible() { return LegacyMods.recognizable(); }
+        });
         for (MapleMod mod : ModRegistry.all())
             TOGGLES.put(mod, new KeyBinding("key.maple.toggle." + mod.id(), Keyboard.KEY_NONE, "key.category.maple_core.modules"));
     }

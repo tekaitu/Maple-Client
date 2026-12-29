@@ -89,6 +89,7 @@ public final class MapleClientBootstrap {
             System.getenv("MAPLE_ACCENT")
         );
         ModRegistry.initialize(mapleConfig);
+        MapleBridgeClient.setRecognizable(() -> PvpHooks.NAMETAG.recognizable(mapleConfig));
 
         AssetManager manager = AssetManager.get(gameDir);
         manager.initialize();

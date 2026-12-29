@@ -1,8 +1,10 @@
 package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.mod.LegacyMods;
+import dev.mapleclient.legacy.ui.LegacyLeaf;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -26,9 +28,12 @@ public abstract class LivingEntityRendererMixin {
     @ModifyArg(method = "method_10252(Lnet/minecraft/entity/LivingEntity;FZ)Z", at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 3, remap = false))
     private float maple$strength(float vanilla) { return LegacyMods.hitColor(3, vanilla); }
 
-    /** Nick Hider: the player's name above their head. */
+    /** Nick Hider: the player's name above their head. Then the leaf of a player who is using Maple. */
     @Redirect(method = "method_10256(Lnet/minecraft/entity/LivingEntity;DDD)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/text/Text;asFormattedString()Ljava/lang/String;"))
-    private String maple$hideName(Text name) { return LegacyMods.hideName(name.asFormattedString()); }
+    private String maple$hideName(Text name, LivingEntity entity) {
+        String shown = LegacyMods.hideName(name.asFormattedString());
+        return entity instanceof PlayerEntity ? LegacyLeaf.decorate(shown, entity.getUuid()) : shown;
+    }
 
     @Inject(method = "hasLabel(Lnet/minecraft/entity/LivingEntity;)Z", at = @At("RETURN"), cancellable = true)
     private void maple$ownName(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
