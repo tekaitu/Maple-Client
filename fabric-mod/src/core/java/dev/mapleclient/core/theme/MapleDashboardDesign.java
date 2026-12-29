@@ -57,7 +57,7 @@ public final class MapleDashboardDesign {
 
     public static String heroTitle(boolean inWorld) { return inWorld ? "HUD editor" : "Multiplayer"; }
     public static String heroDescription(boolean inWorld) {
-        return inWorld ? "Arrange your on-screen widgets." : "Your saved and featured servers.";
+        return inWorld ? "Arrange your on-screen widgets." : "Your saved servers and direct connection.";
     }
     public static String primaryAction(boolean inWorld) { return inWorld ? "Edit HUD" : "Browse servers"; }
 

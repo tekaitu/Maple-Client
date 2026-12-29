@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class HudPlacesTest {
     private static final int WIDTH = 427, HEIGHT = 240;
 
-    private static final class Box implements HudElement {
+    private static class Box implements HudElement {
         final String id;
         int w = 40, h = 16;
         Box(String id) { this.id = id; }
@@ -54,6 +54,20 @@ class HudPlacesTest {
         assertEquals("10,20 72,20 119,20", now());
         b.w = a.w = 30;
         assertEquals("10,20 52,20 94,20", now());
+    }
+
+    @Test
+    void hiddenWidgetsAreNotMeasuredForTheGame() {
+        put(c, 94, 20); put(b, 52, 20); put(a, 10, 20);
+        link();
+        a.w = 60;
+        Box hidden = new Box("hidden") {
+            @Override public int width() { throw new AssertionError("measured"); }
+            @Override public boolean enabled(MapleConfig config) { return false; }
+        };
+        places.updateVisible(Arrays.asList(a, b, c, hidden), config, WIDTH, HEIGHT);
+        assertEquals("10 72 114", places.x(0) + " " + places.x(1) + " " + places.x(2), "the same places as in the editor");
+        assertEquals("true true true false", places.visible(0) + " " + places.visible(1) + " " + places.visible(2) + " " + places.visible(3));
     }
 
     @Test

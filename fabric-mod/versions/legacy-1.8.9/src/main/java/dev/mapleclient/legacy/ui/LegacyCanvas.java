@@ -7,6 +7,7 @@ import dev.mapleclient.core.render.CornerMask;
 import dev.mapleclient.core.render.IconSheet;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ImageScaler;
+import dev.mapleclient.core.server.Country;
 import dev.mapleclient.core.text.TextMetrics;
 import dev.mapleclient.core.text.TextStyle;
 import dev.mapleclient.core.theme.Appearance;
@@ -266,6 +267,16 @@ public final class LegacyCanvas implements Canvas, UiFrameHost, TextMetrics, Map
             region = store(key, image);
         }
         image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), argb);
+    }
+
+    /** @return its width in GUI units, rounded up */
+    int flag(Country country, int x, int y, int height) {
+        int h = Math.max(1, (int) Math.round(height * zoom * scale)), w = Math.max(1, h * country.flagWidth / country.flagHeight);
+        String key = "flag/" + country.code + "/" + h;
+        LegacyAtlas.Region region = atlas.get(key);
+        if (region == null) region = store(key, new LegacyAtlas.Image(w, h, 0, 0, ImageScaler.resize(country.flag, country.flagWidth, country.flagHeight, w, h)));
+        image(region, Math.round(absoluteX(x) * scale), Math.round(absoluteY(y) * scale), 0xFFFFFFFF);
+        return (w + scale - 1) / scale;
     }
 
     /** The icon at its exact on-screen size, which keeps thin strokes even. */

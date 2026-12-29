@@ -16,7 +16,7 @@ public final class HudPlaces {
     private int revision = -1;
     private int[] group = {}, restWidth = {}, restHeight = {}, x = {}, y = {}, width = {}, height = {};
     private int[] restX = {}, restY = {};
-    private boolean[] shown = {};
+    private boolean[] shown = {}, visible = {};
     /** The widget that is being resized by hand and must not give way itself, or -1. */
     private int held = -1;
 
@@ -30,12 +30,22 @@ public final class HudPlaces {
     public int y(int index) { return y[index]; }
 
     /** Works out this frame's places; {@code all} are the widgets the other methods number. */
-    public HudPlaces update(List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight) {
+    public HudPlaces update(List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight) { return update(all, c, screenWidth, screenHeight, true); }
+
+    /** Like {@link #update}, but only for widgets that are drawn: the others are not even measured, and have no place. */
+    public HudPlaces updateVisible(List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight) { return update(all, c, screenWidth, screenHeight, false); }
+
+    /** Whether the widget is drawn, as of the last update. */
+    public boolean visible(int index) { return visible[index]; }
+
+    private HudPlaces update(List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight, boolean hidden) {
         int count = all.size();
         if (config != c || revision != c.revision() || group.length != count) read(all, c);
         int groups = 0;
         for (int i = 0; i < count; i++) {
             HudElement e = all.get(i);
+            visible[i] = e.visible(c);
+            if (!visible[i] && !hidden) continue;
             x[i] = e.x(c, screenWidth);
             y[i] = e.y(c, screenHeight);
             groups = Math.max(groups, group[i]);
@@ -44,7 +54,8 @@ public final class HudPlaces {
         for (int i = 0; i < count; i++) {
             if (group[i] == 0) continue;
             HudElement e = all.get(i);
-            shown[i] = restWidth[i] > 0 && e.visible(c);
+            shown[i] = restWidth[i] > 0 && visible[i];
+            if (!visible[i] && !hidden) continue;
             width[i] = e.width();
             height[i] = e.height();
             restX[i] = HudElement.x(e, c, screenWidth, restWidth[i]);
@@ -97,6 +108,7 @@ public final class HudPlaces {
             x = new int[count]; y = new int[count]; width = new int[count]; height = new int[count];
             restX = new int[count]; restY = new int[count];
             shown = new boolean[count];
+            visible = new boolean[count];
         }
         for (int i = 0; i < count; i++) {
             HudElement e = all.get(i);

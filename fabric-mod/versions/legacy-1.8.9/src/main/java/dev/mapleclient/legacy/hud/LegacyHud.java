@@ -179,7 +179,7 @@ public final class LegacyHud {
                 height = window.getHeight();
                 canvas = LegacyCanvas.shared();
                 canvas.begin(0, 0, null);
-                PLACES.update(all, config, width, height);
+                PLACES.updateVisible(all, config, width, height);
             }
             element.render(canvas, PLACES.x(i), PLACES.y(i), 0f, LegacyModContext.INSTANCE);
         }

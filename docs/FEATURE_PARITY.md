@@ -180,7 +180,7 @@ Gameplay mod notes:
 | Mod settings with preview, colour picker, reset; appearance | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Profiles, key binds (every Maple key) | Done on the shared Maple-UI tree (U, G) | Done on the shared Maple-UI tree (U, R) |
 | Waypoints | Done on the shared Maple-UI tree (U; without a world G) | Done on the shared Maple-UI tree (U, R) |
-| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data); the server list follows the theme and shows players, ping and version (U, G). The pages that add or change a server, join by address, confirm, connect and show a refusal are Maple dialogs around Minecraft's own logic (U, G) | Title done, see above. The server list has the look and the details panel of 1.21.11, from the same Core code, without partner servers. Joining, adding, deleting, sorting, scrolling and network games were tried with test servers, also from inside a world (U, R). The pages that add or change a server, join by address, confirm, connect and show a refusal use the same Core dialog (U, R) |
+| Title and multiplayer | Done, Java only; the profile and notification menus work at every size, signed in or out (G, with made-up data). The server list and the pages behind it are Minecraft's own; see "The server list" below (U, G) | Title done, see above. The server list and the pages behind it are Minecraft's own; see "The server list" below (U, R) |
 | Friends and wardrobe | Partial: need the Maple services; cosmetics are on hold. Every section of the friends page works in small windows, "Block" asks for a second click, and the report form shows every reason and a text box with several lines (G, with made-up friends; no report was sent to the service) | Missing |
 | Dark theme | Done | Dashboard, HUD editor and Mods checked (R) |
 | Other themes | Every theme and text colour has at least 4.5:1 text contrast on its panel (U) | The same rule (U); Colorful and Midnight looked at (R) |
@@ -199,7 +199,7 @@ Profiles can be shared as a code through the clipboard. An account switcher, hos
 
 ### Icons and logo
 
-- Maple draws its own 123 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
+- Maple draws its own 124 icons in one style, and every mod has one of its own. The source is `fabric-mod/tools/icons/icons.svg`; `fabric-mod/tools/README.md` says how to change it.
 - The logo in game comes from the owner's `maple-leaf-editable.svg`. The game's copy has smooth curves between the same tips, and the vein sits inside the leaf. It keeps its own orange in every theme.
 - Both versions average each image to its exact size on screen, so icons and logo have smooth edges at every GUI scale. On 1.21.11 they were jagged before, because the game scales GUI textures without smoothing.
 - The small leaf before a player's name in the tab list and name tag is a game font, so the game itself scales that one.
@@ -240,11 +240,47 @@ Minecraft 1.21.11, software OpenGL, 1280×720, GUI scale 2, made-up friends and 
 
 - Minecraft compares the area of each new element with those already on the page, so the time grew with the square of their number. A rounded panel was seven elements or more; now it is one. 102 pictures of the pages from before and after differ only in moving parts, such as the frame counter, and by at most 8 of 255 steps of a colour elsewhere.
 - The HUD editor spends nearly all of its time in the blur, which software OpenGL runs on the processor. The blur now reads the screen directly instead of a copy, and makes a picture of half the width and height. It was not measured on a graphics card.
+Later, styled texts and their widths were kept while they are in use, hidden HUD widgets stopped being measured, and reading a setting stopped touching the file system. Same machine and method, warm, December 2026. The HUD is new in this table.
+
+| 1.21.11 page | Before | After |
+| --- | --- | --- |
+| HUD, default widgets | 0.095 ms, 101 KB | 0.043 ms, 39 KB |
+| Title screen | 0.20 ms, 70 KB | 0.18 ms, 37 KB |
+| Dashboard | 0.17 ms, 99 KB | 0.13 ms, 46 KB |
+| Wardrobe | 0.26 ms, 121 KB | 0.16 ms, 64 KB |
+| Friends | 0.45 ms, 269 KB | 0.30 ms, 134 KB |
+| Mods | 0.32 ms, 131 KB | 0.23 ms, 70 KB |
+| Appearance | 0.46 ms, 272 KB | 0.31 ms, 152 KB |
+
+Single runs: differences under about 0.03 ms are noise, the memory is steady. On 1.8.9 the HUD with 11 more widgets went from 0.39 to 0.34 ms and from 28.8 to 25.4 KB, still in one draw call. What Minecraft and the driver do afterwards is far larger on this machine and did not change.
+
 - An element tells Minecraft every GUI unit it touches. Minecraft's own rounding can lose the last fraction of a unit, which used to hide the right edge of some outlines at GUI scale 3.
+
+## What comes from the website
+
+On 1.21.11 the title screen and the Dashboard read `GET https://mapleclient.net/api/v1/client/dashboard`: the store button, partner servers and announcements. Up to three announcements are listed in the title screen's notifications, signed in or not; one with a link opens it through Minecraft's own question. Without the website the last good answer is used (G, and once against the real website). 1.8.9 only reads stars and banners so far. Format: `docs/fabric-ui/DASHBOARD.md`.
+
+## The server list
+
+The list, "Add server", "Edit", "Delete", "Direct connection", connecting and refusals are Minecraft's own pages on every version, decided by the owner after Maple's versions of them had been tried (pull requests 81, 87 and 88). Kept from that work: on 1.8.9 the first check of the list no longer reports working servers as unreachable, and a server can be joined from inside a world. Partner servers are no longer put into the list by Maple; they stay on the title screen and the Dashboard.
+
+Maple adds three things to a row. One Core package (`core/server`) decides them, and each version only draws (`ServerRowArt`, `LegacyServerRow`).
+
+| Addition | Where it comes from | When it is missing |
+| --- | --- | --- |
+| Star after the name | Maple's website, `GET /api/v1/client/servers/partners`, once an hour while the list is used. The address is fixed in the code and the answer is not kept in a file, because a player could edit both. | Before the website answers, and without a connection |
+| Banner behind the text | Chosen and uploaded by the Maple team, mostly for partners. The same answer: `bannerUrl` of a partner, or of an entry in `banners` for a server that is no partner: PNG or JPEG over https, at most 2 MB, 64 x 16 to 4096 x 2048. The middle is cut to the shape of the row and darkened to half its brightness for the text. Best size: 1220 x 128. | No, broken or refused picture: the row looks like any other |
+| Flag before the name | The address is resolved like the game does, SRV record first, and looked up in a table inside the mod (IP to Country Lite by DB-IP, December 2026, CC BY 4.0). No other service hears about a player's servers. The hint says that the address can be a proxy. | Private, unknown, unresolved and IPv6 addresses |
+
+Nothing here waits on the render thread: questions, files and pictures are handled by at most three low-priority threads that end when they are done. Countries are kept for a week and banner files for a day, in `config/maple-client/cache`. Banner textures are made once per size. A refresh asks for nothing again (G, R).
+
+The table and the flags add about 0.6 MB to the mod. A lookup reads the table from the jar and keeps nothing in memory. `fabric-mod/tools/README.md` says how to update it.
+
+Checked against the real website: 1.21.11 reads its answer, which held no partner and no banner yet. Not checked: a banner from the real website, 1.8.9 against the real website (a local test server with its own certificate took its place), Java 8 versions that are too old for the website's certificate, and a real proxy network.
 
 ## Next
 
-1. The world list and the pages behind it (create, edit) in Maple's look, on both versions.
+1. Drawing cost first (see "What each frame costs"), then larger icons for the mods and the optional animated background.
 2. The mods of Lunar's list that are still missing above.
 3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

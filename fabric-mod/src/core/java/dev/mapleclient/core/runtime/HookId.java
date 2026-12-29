@@ -25,7 +25,7 @@ public enum HookId {
     NAMETAG_TEXT("player nametag", false, "nametag"),
     AVATAR_LAYER("player cosmetics layer", false, "cosmetics"),
     TAB_OVERLAY("tab list badge", false),
-    SERVER_LIST_ACCESS("multiplayer partner list", false);
+    SERVER_LIST_ACCESS("star, banner and flag in the server list", false);
 
     private final String label;
     private final boolean expectInWorld;

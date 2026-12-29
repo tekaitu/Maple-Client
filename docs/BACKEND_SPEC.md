@@ -71,6 +71,8 @@ Users may own any number of Badges, and **at most ONE Badge may be equipped at a
 | --- | --- | --- |
 | `GET /api/v1/client/servers/partners` | Optional `Bearer mpl_la_*` | Returns `{ servers: [...] }` (or array). Each item: `{ id, name, address, description?, motd?, bannerUrl?, logoUrl?, tags?, partnerTag?, featured?, rewardBadgeId?, websiteUrl?, discordUrl? }`. |
 
+The answer also holds `banners: [{ address, bannerUrl }]`: servers that are no partners but were given a banner in the panel. In the game, `servers` get the star, and both lists can bring a banner.
+
 Validation enforced by Maple Client (`maple_auth.rs` + `servers.ts`):
 - `address` must pass `valid_address` (valid hostname/port, zero scheme/whitespace).
 - `bannerUrl`, `logoUrl`, `websiteUrl`, `discordUrl` must be valid `https://` URLs with zero userinfo (otherwise stripped).

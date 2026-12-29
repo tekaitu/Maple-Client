@@ -1,10 +1,8 @@
 package dev.mapleclient.legacy.mixin;
 
 import dev.mapleclient.legacy.mod.LegacyMods;
-import dev.mapleclient.legacy.ui.LegacyDialog;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
-import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,15 +36,6 @@ public abstract class ScreenMixin {
     private void maple$shade(Args args) { for (int i = 4; i < 6; i++) args.set(i, LegacyMods.menuShade(args.<Integer>get(i))); }
 
     @Shadow public int height;
-
-    /** Escape cancels a dialog. On most of these pages the game does nothing, or goes to the title screen. */
-    @Inject(method = "handleKeyboard()V", at = @At("HEAD"), cancellable = true)
-    private void maple$escape(CallbackInfo ci) {
-        if (LegacyDialog.of((Screen) (Object) this) == null || !Keyboard.getEventKeyState() || Keyboard.getEventKey() != Keyboard.KEY_ESCAPE) return;
-        LegacyDialog.Page page = (LegacyDialog.Page) this;
-        if (page.maple$cancel() != null) page.maple$press(page.maple$cancel());
-        ci.cancel();
-    }
 
     @Inject(method = "handleInput()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;handleMouse()V"))
     private void maple$scroll(CallbackInfo ci) { LegacyMods.scrollTooltip(Mouse.getEventDWheel()); }

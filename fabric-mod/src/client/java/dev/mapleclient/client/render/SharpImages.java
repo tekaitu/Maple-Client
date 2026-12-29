@@ -6,6 +6,7 @@ import dev.mapleclient.core.render.IconSheet;
 import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.render.ImageScaler;
 import dev.mapleclient.core.render.ShelfPacker;
+import dev.mapleclient.core.server.Country;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 
 /**
- * Maple's icons and leaf on Minecraft 1.21.11. Minecraft samples GUI textures without smoothing, so an image drawn smaller than its
+ * Maple's icons and leaf, and the flags of the server list, on Minecraft 1.21.11. Minecraft samples GUI textures without smoothing, so an image drawn smaller than its
  * file looks jagged. Each one is therefore rasterized once per on-screen size and drawn pixel for pixel from one shared texture.
  *
  * <p>Render thread only.
@@ -28,7 +29,7 @@ public final class SharpImages {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("maple_core", "generated/images");
     private static final int SIZE = 1024, MAX_PIXELS = 512;
     /** Image numbers after the last icon. */
-    private static final int COLORED_LEAF = Icons.COUNT, WHITE_LEAF = Icons.COUNT + 1;
+    private static final int COLORED_LEAF = Icons.COUNT, WHITE_LEAF = Icons.COUNT + 1, FLAGS = Icons.COUNT + 2;
 
     private static final Long2ObjectOpenHashMap<Region> REGIONS = new Long2ObjectOpenHashMap<>();
     private static final ShelfPacker PACKER = new ShelfPacker(SIZE);
@@ -52,13 +53,24 @@ public final class SharpImages {
     /** The shape of the logo in one color. */
     public static void leaf(GuiGraphics g, float x, float y, float size, int argb) { draw(g, WHITE_LEAF, x, y, size, argb); }
 
-    private static void draw(GuiGraphics g, int image, float x, float y, float size, int argb) {
+    /** @return its width, which follows from the height */
+    public static float flag(GuiGraphics g, Country country, float x, float y, float height) {
+        float width = height * country.flagWidth / country.flagHeight;
+        draw(g, FLAGS + (country.code.charAt(0) - 'A') * 26 + country.code.charAt(1) - 'A', country, x, y, width, height, -1);
+        return width;
+    }
+
+    private static void draw(GuiGraphics g, int image, float x, float y, float size, int argb) { draw(g, image, null, x, y, size, size, argb); }
+
+    private static void draw(GuiGraphics g, int image, Country country, float x, float y, float width, float height, int argb) {
+        float size = Math.max(width, height);
         if (size <= 0) return;
         var pose = g.pose();
         int guiScale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
         float scale = guiScale * (float) Math.hypot(pose.m00(), pose.m01());
         int pixels = Math.min(MAX_PIXELS, Math.max(1, Math.round(size * scale)));
-        Region region = region(image, pixels);
+        int w = width < size ? Math.max(1, Math.round(width / size * pixels)) : pixels, h = height < size ? Math.max(1, Math.round(height / size * pixels)) : pixels;
+        Region region = region(image, country, pixels, w, h);
         if (region == null) return;
         pose.pushMatrix();
         pose.translate(x, y);
@@ -67,16 +79,16 @@ public final class SharpImages {
         pose.m21 = Math.round(pose.m21 * guiScale) / (float) guiScale;
         float unit = Math.round(size * scale) > MAX_PIXELS ? size / pixels : 1 / scale;
         pose.scale(unit, unit);
-        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, region.x, region.y, pixels, pixels, pixels, pixels, SIZE, SIZE, argb);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, region.x, region.y, w, h, w, h, SIZE, SIZE, argb);
         pose.popMatrix();
     }
 
-    private static Region region(int image, int pixels) {
+    private static Region region(int image, Country country, int pixels, int w, int h) {
         long key = (long) image << 32 | pixels;
         Region known = REGIONS.get(key);
         if (known != null || unreadable || clearing) return known;
         if (!load()) return null;
-        if (!PACKER.place(pixels, pixels)) {
+        if (!PACKER.place(w, h)) {
             // What this frame already drew still needs the texture, so it is emptied before the next one.
             clearing = true;
             Minecraft client = Minecraft.getInstance();
@@ -84,7 +96,8 @@ public final class SharpImages {
             return null;
         }
         Region region = new Region(PACKER.x(), PACKER.y());
-        upload(region, pixels, image < Icons.COUNT ? icons.image(image, pixels) : leaf(image == WHITE_LEAF, pixels));
+        upload(region, w, h, country != null ? ImageScaler.resize(country.flag, country.flagWidth, country.flagHeight, w, h)
+            : image < Icons.COUNT ? icons.image(image, pixels) : leaf(image == WHITE_LEAF, pixels));
         REGIONS.put(key, region);
         return region;
     }
@@ -95,11 +108,11 @@ public final class SharpImages {
         return argb;
     }
 
-    private static void upload(Region region, int pixels, int[] argb) {
-        try (NativeImage image = new NativeImage(pixels, pixels, false)) {
-            for (int y = 0; y < pixels; y++) for (int x = 0; x < pixels; x++) image.setPixel(x, y, argb[y * pixels + x]);
+    private static void upload(Region region, int w, int h, int[] argb) {
+        try (NativeImage image = new NativeImage(w, h, false)) {
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) image.setPixel(x, y, argb[y * w + x]);
             RenderSystem.getDevice().createCommandEncoder()
-                .writeToTexture(texture.getTexture(), image, 0, 0, region.x, region.y, pixels, pixels, 0, 0);
+                .writeToTexture(texture.getTexture(), image, 0, 0, region.x, region.y, w, h, 0, 0);
         }
     }
 

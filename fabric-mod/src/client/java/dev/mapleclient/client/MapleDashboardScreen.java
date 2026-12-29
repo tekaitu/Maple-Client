@@ -12,6 +12,7 @@ import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.network.chat.Component;
 
 /** Home combines a primary destination, quick actions and live session information. */
@@ -61,7 +62,7 @@ public final class MapleDashboardScreen extends MapleScreen {
         addRenderableWidget(MapleButton.primary(x + heroAction.x(), y + heroAction.y(), heroAction.width(), heroAction.height(),
             Component.literal(world ? "Edit HUD" : "Browse servers"), b -> {
                 if (world) minecraft.setScreen(new HudEditorScreen(this));
-                else minecraft.setScreen(new MapleJoinMultiplayerScreen(this));
+                else minecraft.setScreen(new JoinMultiplayerScreen(this));
             }));
         java.util.List<MapleDashboardDesign.Action> quickActions =
             MapleDashboardDesign.quickActions(dev.mapleclient.core.runtime.RuntimeEnvironment.platformDescriptor());
@@ -86,7 +87,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             DashboardConfig.Partner server = featured.get(i);
             addRenderableWidget(new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
                 Icons.SERVER, server.name(), server.tagline() == null || server.tagline().isBlank() ? server.address() : server.tagline(),
-                false, b -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this))));
+                false, b -> minecraft.setScreen(new JoinMultiplayerScreen(this))));
         }
     }
 
@@ -152,12 +153,12 @@ public final class MapleDashboardScreen extends MapleScreen {
         for (int action; (action = source.pollAction()) >= 0;) {
             switch (action) {
                 case 1 -> minecraft.setScreen(minecraft.level == null
-                    ? new MapleJoinMultiplayerScreen(this) : new HudEditorScreen(this));
+                    ? new JoinMultiplayerScreen(this) : new HudEditorScreen(this));
                 case 2 -> minecraft.setScreen(MapleMenus.mods(this));
                 case 3 -> minecraft.setScreen(new WardrobeScreen(this));
                 case 4 -> minecraft.setScreen(new SocialScreen(this));
                 case 5 -> minecraft.setScreen(new HudEditorScreen(this));
-                case 6, 7 -> minecraft.setScreen(new MapleJoinMultiplayerScreen(this));
+                case 6, 7 -> minecraft.setScreen(new JoinMultiplayerScreen(this));
                 default -> { }
             }
             // A navigation action closes the native session from removed().

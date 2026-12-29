@@ -1,6 +1,6 @@
 # Maple dashboard configuration (client side)
 
-The main menu's partner strip, the bottom-right promotion banner, the STORE button and the featured servers in Multiplayer are
+The main menu's partner strip, the bottom-right promotion banner and the STORE button are
 driven by one JSON document (`MapleDashboard` / `DashboardRepository`).
 
 ## Where the data comes from
@@ -9,8 +9,11 @@ driven by one JSON document (`MapleDashboard` / `DashboardRepository`).
 2. **Bundled fallback**: `assets/maple_core/dashboard/default-dashboard.json` inside the mod. Its partners are clearly labelled
    samples (`*.example` addresses that never resolve) and the store is disabled until the dashboard provides a URL.
 
-A refresh over the network only happens when a dashboard URL is set, either `dashboard.url` in the Maple config file or
-`-Dmaple.dashboard.url=https://...` (legacy `-Dcirrus.dashboard.url` fallback is also supported). With no URL the client never contacts anything for this data. The URL must be `https`.
+The game asks Maple's website once per session, in the background, when the title screen opens:
+`https://mapleclient.net/api/v1/client/dashboard`. The website fills it with published partners, current announcements (as news) and
+the store button. A failed refresh keeps the last good download. `dashboard.url` in the Maple config file or
+`-Dmaple.dashboard.url=https://...` names another address (`https` only); an empty property switches the refresh off, which the game
+tests do. Minecraft 1.8.9 does not read this document yet.
 
 ## Schema (version 1)
 
@@ -30,6 +33,8 @@ A refresh over the network only happens when a dashboard URL is set, either `das
   "storePromos": [ { "id": "sale", "text": "20% off capes", "url": "https://...", "order": 1 } ]
 }
 ```
+
+Stars and banners in Minecraft's server list do not come from this document but from Maple's website; see "The server list" in `docs/FEATURE_PARITY.md`.
 
 ## Safety rules enforced by `DashboardParser`
 
