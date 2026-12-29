@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 10;
+    private static final int NATIVE_API_VERSION = 11;
     private static final AtomicBoolean LOAD_ATTEMPTED = new AtomicBoolean();
     private static volatile boolean loaded;
     private static volatile boolean apiVerified;
@@ -203,6 +203,12 @@ public final class MapleUiNative {
         if (problem != null) throw new IOException(problem);
     }
 
+    /** The next frame of the title background, see {@link dev.mapleclient.core.ui.TitleScene}. Returns the number of quads, 0 without the library. */
+    public static int sceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads) {
+        return available() ? nativeSceneryFrame(width, height, seconds, pointerX, pointerY, quads) : 0;
+    }
+
+    private static native int nativeSceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads);
     private static native String nativeCopyPicture(String path);
     private static native int nativeApiVersion();
     private static native long nativeCreate(int width, int height, float scale, HostTextMeasurer textMeasurer);

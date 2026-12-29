@@ -3,6 +3,7 @@ package dev.mapleclient.legacy.mixin;
 import dev.mapleclient.legacy.hud.LegacyHud;
 import dev.mapleclient.legacy.mod.LegacyBorderless;
 import dev.mapleclient.legacy.mod.LegacyMods;
+import dev.mapleclient.legacy.ui.LegacyScene;
 import dev.mapleclient.legacy.ui.MapleLegacyTitleScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
@@ -24,6 +25,7 @@ public abstract class MinecraftClientMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void maple$tick(CallbackInfo ci) {
         LegacyHud.tick((MinecraftClient) (Object) this);
+        if (((MinecraftClient) (Object) this).world != null) LegacyScene.release();
         if (fullscreen && LegacyBorderless.active() != LegacyMods.borderless()) {
             // The mod was switched while the game was in fullscreen.
             toggleFullscreen();

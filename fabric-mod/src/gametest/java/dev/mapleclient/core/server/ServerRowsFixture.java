@@ -48,7 +48,7 @@ public final class ServerRowsFixture {
             String machine = MACHINES.get(address.host);
             if (machine == null) throw new UnknownHostException(address.host);
             return InetAddress.getByName(machine);
-        }, ServerWork.THREADS, System::currentTimeMillis);
+        }, dev.mapleclient.core.runtime.Background.THREADS, System::currentTimeMillis);
     }
 
     /** Whether the real website has sent its list, which can be empty. */

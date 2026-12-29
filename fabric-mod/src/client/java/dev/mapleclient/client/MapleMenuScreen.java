@@ -764,8 +764,9 @@ public final class MapleMenuScreen extends MapleScreen {
         Gfx.strokeRound(g, x, y, cw, ch, 7, 0.6f, selected == m ? accent : t.border);
         int iconSize = Math.min(28, ch - 10), ix = x + 6, iy = y + (ch - iconSize) / 2;
         Gfx.fillRound(g, ix, iy, iconSize, iconSize, 6, on && available ? t.accentMuted : t.subtleSurface);
-        Glyphs.draw(g, m.icon(), ix + (iconSize - 15) / 2, iy + (iconSize - 15) / 2, 15,
-            available && on ? accent : t.muted);
+        int pictured = iconSize - 6;
+        Glyphs.mod(g, m.icon(), ix + (iconSize - pictured) / 2, iy + (iconSize - pictured) / 2, pictured,
+            available && on ? t.text : t.muted, available ? accent : t.muted);
         var toggle = cardFooterRect(x, y, cw, ch);
         var gear = gearRect(x, y, cw, ch);
         var star = starRect(x, y, cw);

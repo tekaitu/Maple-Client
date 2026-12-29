@@ -50,6 +50,7 @@ public final class MapleHooks {
         try {
             HookRegistry.recordRan(HookId.TICK);
             MapleKeyRegistry.tickAll(client);
+            if (client.level != null) dev.mapleclient.client.render.SceneRenderer.release();
         } catch (Throwable t) {
             if (HookRegistry.recordFailure(HookId.TICK, t)) {
                 LOG.warn("Maple tick hook tripped and was disabled for safety", t);

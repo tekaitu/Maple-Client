@@ -24,7 +24,7 @@ Animation time comes from `UiClock` in real seconds. Before this, modern screens
 
 JNI links by method name only, so a parameter mismatch still loads. This happened: the HUD editor's Rust export had no palette parameter, read the colour array as the text measurer, and every label measured zero wide. Three things now guard the boundary:
 
-- the native API version (currently **7**: it adds the profiles and key binds pages), checked at load;
+- the native API version (currently **11**: it adds the title background), checked at load;
 - `jni_signatures.txt`, generated from the Rust exports and checked against each adapter's Java declarations (`JniContractTest`);
 - `all_commands.hex`, one frame with every draw command, written by Rust and decoded by `UiFrameTest`.
 
@@ -89,6 +89,15 @@ Taken on 2026-12-28 while this work is still on a branch, so it can change befor
 | Speed | Measured: 6–7 µs | Unknown; unlikely to matter at this size |
 
 Measured speed does not justify native code by itself. A wins because the engine exists, is tested, and is already built for three platforms.
+
+### What moves to Rust, and what does not
+
+Checked again in December 2026, after the drawing cost was reduced:
+
+- The engine takes 0.006 to 0.007 ms of a menu frame. A page as a whole takes 0.06 to 0.3 ms, nearly all of it for turning commands into Minecraft's own text and shapes, which only Java can do. Moving more of the existing drawing would add calls across the boundary and save nothing measurable.
+- A page is worth moving when that ends a second version or brings it to 1.8.9, not for speed. Friends and the wardrobe are the ones left; both wait for services that 1.8.9 does not have yet.
+- **Moved: the title background** (`maple-ui-scenery`). Leaves, flickering lights, sparks on the water and the depth between the layers are computed there. It is new, so there is nothing to keep twice: without the library the same three pictures are shown at rest. One call per frame fills an array that is reused, with at most 64 quads, so nothing is allocated on the way. Both Minecraft versions only draw the quads.
+- **Not moved: reading and scaling the icons and pictures.** It runs beside the game already, and the Java screens need it too.
 
 ### Shipping the library
 

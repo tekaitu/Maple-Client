@@ -1,6 +1,7 @@
 package dev.mapleclient.core.server;
 
 import dev.mapleclient.core.config.DataDir;
+import dev.mapleclient.core.runtime.Background;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -51,7 +52,7 @@ public final class ServerRows {
     }
 
     public static ServerRows get(Path gameFolder) {
-        if (shared == null) shared = new ServerRows(DataDir.configDir(gameFolder).resolve("cache"), Download.HTTPS, new GameResolver(), ServerWork.THREADS, new ServerCountries.Clock() {
+        if (shared == null) shared = new ServerRows(DataDir.configDir(gameFolder).resolve("cache"), Download.HTTPS, new GameResolver(), Background.THREADS, new ServerCountries.Clock() {
             @Override public long millis() { return System.currentTimeMillis(); }
         });
         return shared;
