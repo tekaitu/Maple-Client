@@ -37,6 +37,9 @@ public interface ModContext {
     /** Whether the key currently bound to a game action is held (respects the player's own key bindings). */
     boolean isActionDown(GameAction action);
 
+    /** The name of the key bound to a game action as the player's keyboard has it ("W", "Left Shift"), LMB and the like for the mouse, or empty. */
+    default String actionKey(GameAction action) { return ""; }
+
     /** The player's position; zero when there is no world. Used by coordinate displays. */
     default double playerX() { return 0; }
     default double playerY() { return 0; }

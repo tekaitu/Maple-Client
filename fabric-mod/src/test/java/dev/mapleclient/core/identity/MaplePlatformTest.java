@@ -269,7 +269,7 @@ class MaplePlatformTest {
         MapleRank plus = MapleRank.fromWire("maple_plus", true, true);
         assertEquals(MapleRank.MAPLE_PLUS, plus);
         assertFalse(plus.isStaff());
-        assertEquals(0xFF956D00, plus.argb());
+        assertEquals(0xFF966E00, plus.argb());
         assertEquals(MapleRank.REGULAR, MapleRank.fromWire("maple_plus", false, true));
         assertEquals(MapleRank.REGULAR, MapleRank.fromWire("admin", true, false));
     }

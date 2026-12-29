@@ -1,5 +1,6 @@
 package dev.mapleclient.core.theme;
 
+import dev.mapleclient.core.compose.HudStage;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.render.Colors;
 import dev.mapleclient.core.settings.ColorValue;
@@ -64,7 +65,10 @@ public final class Appearance {
         Setting.choice("blur", "Blur game background", "Blur the game behind the HUD editor, or behind every menu. Liquid Glass blurs behind menus unless this is Off. Needs Menu Background Blurriness above 0 in Video Settings.", BLUR_HUD, BLURS).group("Background"),
         Setting.toggle("titlescreen", "Maple title screen", "The first screen of the game in Maple's look. Off shows Minecraft's own, with a Maple Client button in the corner.", true).group("Game menus"),
         Setting.choice("titlebackground", "Title background", "What is behind Maple's title screen: Minecraft's own view, or a sunset at the lake with drifting leaves. With Animations off the lake is a still picture.", GAME_BACKGROUND, new String[] {GAME_BACKGROUND, MAPLE_BACKGROUND}).group("Game menus"),
-        Setting.toggle("pausemenu", "Maple pause menu", "The buttons of the pause menu in Maple's look. They do the same as before.", true).group("Game menus")));
+        Setting.toggle("pausemenu", "Maple pause menu", "The buttons of the pause menu in Maple's look. They do the same as before.", true).group("Game menus"),
+        Setting.choice("besidegame", "Widgets beside the game's own", "What a widget does while the scoreboard, boss bars, action bar, effects or hotbar need its place. Your layout is not changed.", HudStage.MOVE, HudStage.MOVE, HudStage.HIDE, HudStage.STAY).group("Game and server elements"),
+        Setting.toggle("listbelow", "Player list below boss bars", "Moves the list of players down while boss bars are shown, so that both can be read.", true).group("Game and server elements"),
+        Setting.toggle("hidecovered", "Hide widgets behind lists", "Widgets behind the open player list or chat hide until it closes, so that both stay readable.", true).group("Game and server elements")));
 
     /** The Appearance options, in display order. */
     public static List<Setting> settings() { return SETTINGS; }
@@ -228,6 +232,12 @@ public final class Appearance {
     public static boolean titleBackground(MapleConfig config) { return config != null && MAPLE_BACKGROUND.equals(get(config, "titlebackground")); }
     /** False when the pause menu keeps Minecraft's own buttons. */
     public static boolean pauseMenu(MapleConfig config) { return config == null || !"false".equals(get(config, "pausemenu")); }
+    /** What a widget does when the game or the server needs its place: one of the {@link HudStage} choices. */
+    public static String besideGame(MapleConfig config) { return config == null ? HudStage.MOVE : get(config, "besidegame"); }
+    /** Whether widgets hide behind the player list and the open chat. */
+    public static boolean hideCovered(MapleConfig config) { return config == null || !"false".equals(get(config, "hidecovered")); }
+    /** Whether the player list opens below the boss bars. */
+    public static boolean listBelowBossBars(MapleConfig config) { return config == null || !"false".equals(get(config, "listbelow")); }
     public static boolean animations(MapleConfig config) { return config == null || !"false".equals(get(config, "animations")); }
     /** True when menus and widgets use the Minecraft font instead of Maple's UI font. */
     public static boolean minecraftFont(MapleConfig config) { return config != null && get(config, "font").equals("Minecraft"); }

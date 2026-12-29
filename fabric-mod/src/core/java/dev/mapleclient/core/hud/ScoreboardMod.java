@@ -65,6 +65,7 @@ public final class ScoreboardMod extends HudMod {
     }
     private static ScoreboardInfo.Line line(ModContext m, String text) { return new ScoreboardInfo.Line(text, m.text().width(text, TextStyle.HUD)); }
 
+    @Override public boolean hasContent(ModContext m) { return shown(m) != null; }
     @Override protected int baseWidth(ModContext m) {
         ScoreboardInfo board = shown(m);
         if (board == null) return 1;

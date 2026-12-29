@@ -57,6 +57,7 @@ public final class PotionEffectsMod extends HudMod {
         return compact ? e.name() + " " + time : e.name() + " " + EffectTime.level(e.amplifier()) + "  " + time;
     }
 
+    @Override public boolean hasContent(ModContext m) { return !shown(m).isEmpty(); }
     @Override protected int baseWidth(ModContext m) {
         boolean compact = "Compact".equals(opt(m.config(), "style"));
         int w = 70;

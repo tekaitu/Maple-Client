@@ -22,9 +22,36 @@ old game ending after a new one started, doesn't hide the player.
 |---|---|
 | Who gets a leaf | Core `identity/PlayerRecognition`, shared by all versions: batches, cache, pauses after failures, own presence |
 | Connection to the launcher | 1.21.11: `MapleBridgeClient`. 1.8.9: Core `identity/LauncherRecognition` |
-| Leaf on 1.21.11 | `client/glyph/MapleGlyph`, fonts `maple_glyph` and `maple_brand`, `PlayerTabOverlayMixin`, `EntityRendererMixin`, `AvatarRendererMixin` |
-| Leaf on 1.8.9 | `ui/LegacyLeaf`, drawn by `TextRendererMixin` like a letter; `PlayerListHudMixin`, `LivingEntityRendererMixin` |
+| Which mark, in which picture size | Core `identity/NameMarks` |
+| Mark on 1.21.11 | `client/glyph/MapleGlyph` and `Nametags`, fonts `marks_<height>`, `PlayerTabOverlayMixin`, `EntityRendererMixin`, `AvatarRendererMixin`, `TextDisplayRendererMixin` |
+| Mark on 1.8.9 | `ui/LegacyLeaf` and `mod/LegacyNametags`, drawn by `TextRendererMixin` like a letter; `PlayerListHudMixin`, `LivingEntityRendererMixin` |
 | Privacy | Nametag mod, "Let Maple players recognize me" (on by default) |
+
+## The marks
+
+Everybody has the same leaf. Only its colour tells the role, as in the owner's files:
+
+| Role on the website | Colour |
+|---|---|
+| Player | #DF4E0F |
+| Owner, Manager, Admin | #B80000 |
+| Development | #627BEC |
+| Head | #E4DF75 |
+| Moderation, Helper | #74E7D0 |
+| Production | #5FF173 |
+| Creator | #905BBE |
+| Partner | #7B00B7 |
+| Booster | #FF75DD |
+| Maple+ | #966E00 |
+
+Owner and Helper have no colour of their own, and the website has no Helper role yet.
+
+The shape is `fabric-mod/tools/icons/maple-leaf.svg`, the logo. `java tools/IconSheet.java` draws it at nine heights in the colours of
+`MapleRank`, a little brighter at the top and darker at the bottom like the logo, and writes the fonts
+too. Minecraft doesn't smooth text, so the game picks the height that is closest to the size on the screen: the GUI scale for the player
+list, the distance and field of view for a nametag. 1.8.9 uses one picture with smaller copies.
+
+Marks on names that a server draws itself: [GAME_AND_SERVER_HUD.md](GAME_AND_SERVER_HUD.md).
 
 ## Rules the code enforces
 
@@ -33,5 +60,5 @@ old game ending after a new one started, doesn't hide the player.
   leaving old ones. After failures the game waits 10 seconds, then longer, up to 5 minutes.
 * UUIDs of version 2 and 3 (many server NPCs, offline players) are never asked for and never marked.
 * A failed question is not an answer: the launcher sends `activeUuids: null`, and the game keeps what it knew until that runs out.
-* You always see the leaf at your own name. It says nothing about whether others see it.
+* You always see the leaf at your own name, in the colour of your role, also on servers without online mode, where your UUID is another one. It says nothing about whether others see it.
 * A server's resource pack can draw any picture, also a leaf. Maple can't prevent that, but the 1.8.9 leaf can't be made with plain text.

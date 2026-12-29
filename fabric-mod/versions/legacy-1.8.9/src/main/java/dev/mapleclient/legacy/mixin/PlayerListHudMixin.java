@@ -1,5 +1,12 @@
 package dev.mapleclient.legacy.mixin;
 
+import dev.mapleclient.core.compose.GameArea;
+import dev.mapleclient.core.compose.GameHud;
+import dev.mapleclient.core.theme.Appearance;
+import dev.mapleclient.legacy.hud.LegacyModContext;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.Window;
+import net.minecraft.client.gui.DrawableHelper;
 import dev.mapleclient.legacy.mod.LegacyMods;
 import dev.mapleclient.legacy.ui.LegacyLeaf;
 import net.minecraft.client.gui.hud.PlayerListHud;
@@ -32,6 +39,12 @@ public abstract class PlayerListHudMixin {
     @ModifyConstant(method = "render", constant = @Constant(intValue = 13))
     private int maple$pingRoom(int vanilla) { return LegacyMods.tabPingRoom(vanilla); }
 
+    /** Below the boss bars, which would otherwise show through the list. */
+    @ModifyConstant(method = "render", constant = @Constant(intValue = 10))
+    private int maple$belowBossBars(int vanilla) {
+        return Appearance.listBelowBossBars(LegacyModContext.INSTANCE.config()) ? GameHud.LIVE.listTop(vanilla, new Window(MinecraftClient.getInstance()).getHeight()) : vanilla;
+    }
+
     @Inject(method = "renderLatencyIcon", at = @At("HEAD"), cancellable = true)
     private void maple$ping(int width, int x, int y, PlayerListEntry entry, CallbackInfo ci) {
         if (LegacyMods.drawTabPing(x + width, y, entry.getLatency())) ci.cancel();
@@ -42,4 +55,11 @@ public abstract class PlayerListHudMixin {
 
     @Redirect(method = "render", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/gui/hud/PlayerListHud;footer:Lnet/minecraft/text/Text;"))
     private Text maple$footer(PlayerListHud self) { return LegacyMods.tabFooterHidden() ? null : footer; }
+
+    /** The list is made of several boxes; widgets behind any of them hide while it is open. */
+    @Redirect(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/PlayerListHud;fill(IIIII)V"))
+    private void maple$listArea(int left, int top, int right, int bottom, int color) {
+        GameHud.LIVE.drawn(GameArea.PLAYER_LIST, left, top, right, bottom);
+        DrawableHelper.fill(left, top, right, bottom, color);
+    }
 }

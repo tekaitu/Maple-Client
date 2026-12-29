@@ -28,6 +28,11 @@ public final class HudPlaces {
 
     public int x(int index) { return x[index]; }
     public int y(int index) { return y[index]; }
+    /** The widget's size as of the last update; only for a visible one. */
+    public int width(int index) { return width[index]; }
+    public int height(int index) { return height[index]; }
+    /** The group of linked widgets it belongs to, or 0. */
+    public int group(int index) { return group[index]; }
 
     /** Works out this frame's places; {@code all} are the widgets the other methods number. */
     public HudPlaces update(List<HudElement> all, MapleConfig c, int screenWidth, int screenHeight) { return update(all, c, screenWidth, screenHeight, true); }
@@ -46,8 +51,10 @@ public final class HudPlaces {
             HudElement e = all.get(i);
             visible[i] = e.visible(c);
             if (!visible[i] && !hidden) continue;
-            x[i] = e.x(c, screenWidth);
-            y[i] = e.y(c, screenHeight);
+            width[i] = e.width();
+            height[i] = e.height();
+            x[i] = HudElement.x(e, c, screenWidth, width[i]);
+            y[i] = HudElement.y(e, c, screenHeight, height[i]);
             groups = Math.max(groups, group[i]);
         }
         if (groups == 0) return this;
@@ -56,8 +63,6 @@ public final class HudPlaces {
             HudElement e = all.get(i);
             shown[i] = restWidth[i] > 0 && visible[i];
             if (!visible[i] && !hidden) continue;
-            width[i] = e.width();
-            height[i] = e.height();
             restX[i] = HudElement.x(e, c, screenWidth, restWidth[i]);
             restY[i] = HudElement.y(e, c, screenHeight, restHeight[i]);
         }

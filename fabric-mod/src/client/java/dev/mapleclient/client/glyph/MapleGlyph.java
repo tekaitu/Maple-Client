@@ -4,7 +4,8 @@ import dev.mapleclient.core.identity.MapleBadge;
 import dev.mapleclient.core.identity.MapleIdentity;
 import dev.mapleclient.core.identity.MaplePlatformState;
 import dev.mapleclient.core.identity.MapleRank;
-import dev.mapleclient.core.theme.Brand;
+import dev.mapleclient.core.identity.NameMarks;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
@@ -17,46 +18,37 @@ import java.util.UUID;
  * Renders the permanent pre-name Maple rank leaf ({@code [Maple Role Icon] PlayerName}) and at most
  * one post-name equipped badge ({@code [0 or 1 Equipped Badge]}) in nametags and the tab list.
  *
- * <p>The Maple leaf sits in the bitmap font ({@code font/maple_glyph.json}) before the player's name
+ * <p>The mark sits in a bitmap font ({@code font/marks_<height>.json}, see {@link NameMarks}) before the player's name
  * and cannot be unequipped. Equipped badges are rendered strictly after the player name in default text style.
  */
 public final class MapleGlyph {
     private MapleGlyph() { }
 
-    private static final FontDescription FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("maple_core", "maple_glyph"));
-    private static final FontDescription BRAND_FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("maple_core", "maple_brand"));
+    /** The marks before names, put together once for every picture size and mark. */
+    private static final Component[][] PREFIXES = new Component[NameMarks.sizes()][NameMarks.COUNT];
+    private static final MapleRank[] RANKS = MapleRank.values();
     /** Default regular leaf private-use character. */
     public static final String CHARACTER = "\uE000";
-    /** Maple's original brand mark; permanent identity for the local Maple client. */
-    public static final String BRAND_CHARACTER = "\uE00A";
+
+    /** The mark {@code rank} has, for text drawn at GUI size. */
+    public static Component prefix(MapleRank rank) { return prefix(rank == null ? MapleRank.REGULAR : rank, guiPixels()); }
 
     /**
-     * Returns the default Maple leaf prefix component.
-     */
-    public static Component prefix() {
-        return prefix(MapleRank.REGULAR);
-    }
-
-    /**
-     * Returns the role-colored Maple leaf prefix followed by a thin 1px bitmap-font space.
-     * Siblings under an unstyled {@code Component.empty()} parent ensure the glyph font never
+     * A mark followed by a gap of one unit. Siblings under an unstyled {@code Component.empty()} parent ensure the font of the marks never
      * leaks onto the player's name or post-name badge.
      */
-    public static Component prefix(MapleRank rank) {
-        MapleRank resolved = rank == null ? MapleRank.REGULAR : rank;
-        Style leaf = Style.EMPTY.withFont(FONT).withColor(0xFFFFFF).withShadowColor(0);
-        return Component.empty()
-                .append(Component.literal(String.valueOf(resolved.glyphChar())).withStyle(leaf))
-                .append(Component.literal(" ").withStyle(leaf));
+    private static Component prefix(MapleRank rank, float pixels) {
+        int size = NameMarks.size(pixels), mark = rank.ordinal();
+        Component known = PREFIXES[size][mark];
+        if (known != null) return known;
+        Style style = Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("maple_core", "marks_" + NameMarks.height(size))))
+            .withColor(0xFFFFFF).withShadowColor(0);
+        String character = String.valueOf(rank.glyphChar());
+        return PREFIXES[size][mark] = Component.empty().append(Component.literal(character).withStyle(style)).append(Component.literal(" ").withStyle(style));
     }
 
-    /** The small, transparent Maple brand glyph used to identify the local Maple client. */
-    public static Component brandPrefix() {
-        Style mark = Style.EMPTY.withFont(BRAND_FONT).withColor(Brand.MAIN).withShadowColor(0);
-        return Component.empty()
-                .append(Component.literal(BRAND_CHARACTER).withStyle(mark))
-                .append(Component.literal(" ").withStyle(mark));
-    }
+    /** The height of a mark in text that is drawn at the size of the GUI, such as the player list. */
+    public static float guiPixels() { return NameMarks.UNITS * Math.max(1, Minecraft.getInstance().getWindow().getGuiScale()); }
 
     /**
      * Formats the single optional post-name badge (` [Badge]`), returning {@code null} when
@@ -74,50 +66,42 @@ public final class MapleGlyph {
         return Component.literal(" [" + label.trim() + "]").withStyle(badgeStyle);
     }
 
-    private static boolean hasMapleGlyphPrefix(Component name) {
+    private static boolean hasMark(Component name) {
         String raw = name.getString();
-        if (raw == null || raw.isEmpty()) return false;
+        if (raw.isEmpty()) return false;
         char first = raw.charAt(0);
-        for (MapleRank rank : MapleRank.values()) {
-            if (rank.glyphChar() == first) {
-                return true;
-            }
-        }
+        for (MapleRank rank : RANKS) if (rank.glyphChar() == first) return true;
         return false;
     }
 
-    private static boolean hasBrandPrefix(Component name) {
-        return name != null && name.getString() != null && name.getString().startsWith(BRAND_CHARACTER);
+    /** On a server without online mode your id is another one there than in your account. */
+    private static boolean isLocalPlayer(UUID playerId) {
+        Minecraft mc = Minecraft.getInstance();
+        return playerId.equals(mc.getGameProfile().id()) || mc.player != null && playerId.equals(mc.player.getUUID());
     }
 
-    private static boolean isLocalPlayer(UUID playerId) {
-        try {
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            return mc != null && mc.getGameProfile() != null && playerId.equals(mc.getGameProfile().id());
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
+    /** Whether this player's name carries a mark: yourself, and players who are using Maple now. */
+    public static boolean isMarked(UUID playerId) { return isLocalPlayer(playerId) || playerId.version() != 3 && MapleIdentity.isVerified(playerId); }
+
+    /** {@link #decorate(Component, UUID, float)} for text at GUI size. */
+    public static Component decorate(Component name, UUID playerId) { return decorate(name, playerId, guiPixels()); }
 
     /**
-     * Local players get the permanent Maple brand mark independent of account rank; other verified accounts keep their role glyph.
+     * Puts the mark of a Maple player before the name: the leaf in the colour of the rank. Your own leaf is
+     * always there, whatever your account.
      * Idempotent across renderer hooks and preserves the server's complete component tree, prefixes, suffixes, and formatting.
+     *
+     * @param pixels how high the mark will be on the screen
      */
-    public static Component decorate(Component name, UUID playerId) {
-        if (name == null || playerId == null) return name;
-        boolean local = isLocalPlayer(playerId);
-        if (!local && (playerId.version() == 3 || !MapleIdentity.isVerified(playerId))) return name;
-        if (local ? hasBrandPrefix(name) : hasMapleGlyphPrefix(name)) return name;
-        MapleRank rank = local ? MaplePlatformState.rankForLocal() : MaplePlatformState.rankFor(playerId);
-        MapleBadge equippedBadge = MaplePlatformState.equippedBadgeFor(playerId);
+    public static Component decorate(Component name, UUID playerId, float pixels) {
+        if (name == null || playerId == null || !isMarked(playerId) || hasMark(name)) return name;
+        MutableComponent decorated = Component.empty().append(mark(playerId, pixels)).append(name);
+        Component suffix = badgeSuffix(MaplePlatformState.equippedBadgeFor(playerId));
+        return suffix == null ? decorated : decorated.append(suffix);
+    }
 
-        MutableComponent decorated = Component.empty()
-                .append(local ? brandPrefix() : prefix(rank))
-                .append(name);
-        Component suffix = badgeSuffix(equippedBadge);
-        if (suffix != null) {
-            decorated.append(suffix);
-        }
-        return decorated;
+    /** The mark of a player for whom {@link #isMarked} holds. */
+    public static Component mark(UUID playerId, float pixels) {
+        return prefix(isLocalPlayer(playerId) ? MaplePlatformState.rankForLocal() : MaplePlatformState.rankFor(playerId), pixels);
     }
 }

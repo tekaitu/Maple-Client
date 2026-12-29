@@ -23,30 +23,34 @@ public final class SidebarHook {
     private static final Comparator<PlayerScoreEntry> ORDER = Comparator.comparing(PlayerScoreEntry::value).reversed()
         .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
 
-    private static Objective taken, built;
+    /** What was taken so far in this frame, and in the frame before. Widgets are drawn before the game gets to its sidebar. */
+    private static Objective taken, shown, built;
     private static ScoreboardInfo info;
     private static long builtAt;
 
     private SidebarHook() { }
 
-    public static void beginFrame() { taken = null; }
+    public static void beginFrame() {
+        shown = taken;
+        taken = null;
+    }
 
     /** The game is about to draw this sidebar. Returns true when the widget draws it instead; behind F3 the game keeps it. */
     public static boolean take(Objective objective) {
-        if (Minecraft.getInstance().getDebugOverlay().showDebugScreen()) return false;
+        if (Minecraft.getInstance().debugEntries.isOverlayVisible()) return false;
         var config = ClientModContext.INSTANCE.config();
         if (!HudElementRegistry.find("scoreboard").filter(widget -> widget.visible(config)).isPresent()) return false;
         taken = objective;
         return true;
     }
 
-    /** The sidebar of this frame; its text is put together once per game tick, not per frame. */
+    /** The sidebar to show; its text is put together once per game tick, not per frame. */
     static ScoreboardInfo current() {
-        if (taken == null) { built = null; info = null; return null; }
+        if (shown == null) { built = null; info = null; return null; }
         long now = System.nanoTime();
-        if (taken != built || now - builtAt >= KEEP_NANOS) {
-            info = build(taken);
-            built = taken;
+        if (shown != built || now - builtAt >= KEEP_NANOS) {
+            info = build(shown);
+            built = shown;
             builtAt = now;
         }
         return info;

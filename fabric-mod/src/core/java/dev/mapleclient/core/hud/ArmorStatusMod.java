@@ -48,6 +48,11 @@ public final class ArmorStatusMod extends HudMod {
         return list;
     }
 
+    /** Four empty slots say nothing; with at least one piece on, the others show what is missing. */
+    @Override public boolean hasContent(ModContext m) {
+        for (ItemInfo piece : m.armor()) if (piece != null) return true;
+        return m.editing() || !m.inWorld();
+    }
     @Override protected int baseWidth(ModContext m) {
         MapleConfig c = m.config();
         int n = Math.max(1, pieces(m).size());

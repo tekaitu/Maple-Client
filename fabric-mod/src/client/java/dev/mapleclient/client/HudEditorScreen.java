@@ -19,6 +19,8 @@ import dev.mapleclient.client.ui.MapleEditBox;
 import dev.mapleclient.client.ui.MapleUi;
 import dev.mapleclient.client.ui.SettingsPanel;
 import dev.mapleclient.client.nativeui.MapleUiNative;
+import dev.mapleclient.core.compose.GameGuides;
+import dev.mapleclient.core.compose.GameHud;
 import dev.mapleclient.core.hud.HudDrag;
 import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.hud.HudElement;
@@ -307,6 +309,7 @@ public final class HudEditorScreen extends MapleScreen {
         if (minecraft.level == null) { MapleAssetTextures.drawBackdrop(g, width, height); MapleUi.backdrop(g, width, height, theme()); return; }
         if (Appearance.blurHudEditor(config())) renderBlurredBackground(g);
         McCanvas.of(g).fill(0, 0, width, height, 0x22000000);
+        GameGuides.draw(McCanvas.of(g), ClientModContext.INSTANCE, GameHud.LIVE, width, height);
     }
 
     @Override protected void drawSurfaces(GuiGraphics g, int mx, int my, float delta, MapleTheme t) {

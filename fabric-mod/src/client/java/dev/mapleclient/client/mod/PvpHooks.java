@@ -369,6 +369,7 @@ public final class PvpHooks {
 
     /** The projection the world is drawn with, kept while markers need it. */
     public static org.joml.Matrix4f worldProjection(org.joml.Matrix4f projection, net.minecraft.client.Camera camera) {
+        dev.mapleclient.client.glyph.Nametags.projection(projection.m11());
         if (on(WAYPOINTS) || on(TNT) || on(DAMAGE)) ClientModContext.INSTANCE.look(projection, camera);
         return projection;
     }

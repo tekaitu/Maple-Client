@@ -52,6 +52,7 @@ public final class CombatHooks {
             level = client.level;
             TRACKER.reset();
         }
+        dev.mapleclient.client.glyph.Nametags.tick(client);
         if (client.player == null) return;
         PvpHooks.DAMAGE.tick(ClientModContext.INSTANCE, System.currentTimeMillis());
         TRACKER.tick(TRACKER.target() instanceof LivingEntity target && target.hurtTime > 0, client.player.hurtTime > 0, System.currentTimeMillis());

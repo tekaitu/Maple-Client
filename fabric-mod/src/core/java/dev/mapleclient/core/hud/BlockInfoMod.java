@@ -68,6 +68,7 @@ public final class BlockInfoMod extends HudMod {
         return block == null ? 1 : widthOf(m, block, lines(block, m.config()));
     }
 
+    @Override public boolean hasContent(ModContext m) { return shown(m) != null; }
     @Override protected int baseHeight(ModContext m) {
         BlockInfo block = shown(m);
         return block == null ? 1 : heightOf(m, block, lines(block, m.config()));

@@ -1,10 +1,15 @@
 package dev.mapleclient.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import dev.mapleclient.client.mod.BossBarHook;
+import dev.mapleclient.client.mod.GameHudHook;
 import dev.mapleclient.client.mod.PvpHooks;
 import dev.mapleclient.client.mod.SidebarHook;
 import dev.mapleclient.client.runtime.MapleHooks;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import dev.mapleclient.core.compose.GameArea;
+import dev.mapleclient.core.compose.GameHud;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
@@ -48,6 +53,7 @@ public abstract class GuiMixin {
 
     @Inject(method = "render", at = @At("HEAD"), require = 0)
     private void maple$beforeHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        GameHudHook.beginFrame(graphics.guiWidth(), graphics.guiHeight());
         SidebarHook.beginFrame();
         BossBarHook.beginFrame();
     }
@@ -78,8 +84,34 @@ public abstract class GuiMixin {
         args.set(1, args.<Float>get(1) * scale);
     }
 
-    @Inject(method = "render", at = @At("TAIL"), require = 0)
+    /** Above the hotbar and the boss bars, below everything a server writes on the screen: scoreboard, action bar, titles, chat, player list. */
+    @Inject(method = "render", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/Gui;renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"), require = 0)
     private void maple$renderHud(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         MapleHooks.onHudRender(graphics);
+    }
+
+    // ---- where the game draws its own elements, so that widgets can make room (core/compose) ----------------------------------------
+
+    @WrapOperation(method = "displayScoreboardSidebar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V"), require = 0)
+    private void maple$sidebarArea(GuiGraphics graphics, int left, int top, int right, int bottom, int color, Operation<Void> original) {
+        GameHud.LIVE.drawn(GameArea.SIDEBAR, left, top, right, bottom);
+        original.call(graphics, left, top, right, bottom, color);
+    }
+
+    @WrapOperation(method = "renderEffects", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"), require = 0)
+    private void maple$effectsArea(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+        GameHud.LIVE.drawn(GameArea.EFFECTS, x, y, x + w, y + h);
+        original.call(graphics, pipeline, sprite, x, y, w, h);
+    }
+
+    @WrapOperation(method = "renderOverlayMessage", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphics;drawStringWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)V"), require = 0)
+    private void maple$actionBarArea(GuiGraphics graphics, Font font, Component text, int x, int y, int width, int color, Operation<Void> original) {
+        // The game draws it around a point 68 above the lower edge.
+        int top = graphics.guiHeight() - 68 + y;
+        GameHudHook.centred(GameArea.ACTION_BAR, graphics.guiWidth(), width, top, top + font.lineHeight);
+        original.call(graphics, font, text, x, y, width, color);
     }
 }

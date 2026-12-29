@@ -163,6 +163,13 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             CosmeticsCapture.run(context);
             return;
         }
+        if ("1".equals(System.getenv("MAPLE_NAMES_CAPTURE"))) {
+            context.waitTicks(24);
+            verifyMapleGlyph(context);
+            context.setScreen(MapleTitleScreen::new);
+            context.waitTicks(3);
+            return;
+        }
         if ("1".equals(System.getenv("MAPLE_PAGES_CAPTURE"))) {
             context.waitTicks(24);
             verifyFriendsPage(context);
@@ -1536,6 +1543,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             dev.mapleclient.core.identity.MapleIdentity.setProvider(null);
             check("the tab list hook is applied to PlayerTabOverlay", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay"));
             check("the name tag hook is applied to EntityRenderer", hasHook("net.minecraft.client.renderer.entity.EntityRenderer"));
+            check("the hook for names a server draws itself is applied", hasHook("net.minecraft.client.renderer.entity.DisplayRenderer$TextDisplayRenderer", "maple$mark"));
+            check("the player list opens below the boss bars", hasHook("net.minecraft.client.gui.components.PlayerTabOverlay", "maple$belowBossBars"));
+            for (var rank : dev.mapleclient.core.identity.MapleRank.values())
+                check("every rank has a mark as wide as the leaf: " + rank.id(), mc.font.width(dev.mapleclient.client.glyph.MapleGlyph.prefix(rank)) == mc.font.width(dev.mapleclient.client.glyph.MapleGlyph.prefix(null)));
             check("the client brand hook is applied", hasHook("net.minecraft.client.ClientBrandRetriever", "maple$clientBrandName"));
             String brand = net.minecraft.client.ClientBrandRetriever.getClientModName();
             check("the Minecraft brand includes Maple's metadata version", brand.startsWith("MapleClient:v"));
@@ -1550,10 +1561,10 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(0xFFFFAA00))
                 .copy().append(net.minecraft.network.chat.Component.literal("Maple_Local"));
             var localDecorated = dev.mapleclient.client.glyph.MapleGlyph.decorate(serverName, localId);
-            String localMark = dev.mapleclient.client.glyph.MapleGlyph.BRAND_CHARACTER;
-            check("the local Maple player always gets the permanent brand mark", localDecorated.getString().startsWith(localMark + " "));
+            String localMark = String.valueOf(dev.mapleclient.core.identity.MaplePlatformState.rankForLocal().glyphChar());
+            check("the local Maple player always gets the leaf", localDecorated.getString().startsWith(localMark + " "));
             check("the local mark preserves the server rank prefix", localDecorated.getString().contains("[VIP] Maple_Local"));
-            check("the brand mark is idempotent across renderer hooks",
+            check("the leaf is idempotent across renderer hooks",
                 dev.mapleclient.client.glyph.MapleGlyph.decorate(localDecorated, localId).getString().equals(localDecorated.getString()));
             // The leaf is part of the client: no setting turns it off, and the Nametag module starts on with your own name shown.
             var cfg = dev.mapleclient.client.mod.ClientModContext.INSTANCE.config();

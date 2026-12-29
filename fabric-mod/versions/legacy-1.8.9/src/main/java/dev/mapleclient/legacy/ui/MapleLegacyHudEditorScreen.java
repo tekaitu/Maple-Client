@@ -1,6 +1,8 @@
 package dev.mapleclient.legacy.ui;
 
 import dev.mapleclient.client.nativeui.MapleUiNative;
+import dev.mapleclient.core.compose.GameGuides;
+import dev.mapleclient.core.compose.GameHud;
 import dev.mapleclient.core.config.MapleConfig;
 import dev.mapleclient.core.hud.HudEditorModel;
 import dev.mapleclient.core.hud.HudElement;
@@ -70,6 +72,11 @@ public final class MapleLegacyHudEditorScreen extends MapleLegacyScreen {
         if (ui == null) {
             drawUnavailable("The HUD editor is unavailable");
             return;
+        }
+        if (client.world != null) {
+            LegacyCanvas.shared().begin(0, 0, null);
+            GameGuides.draw(LegacyCanvas.shared(), LegacyModContext.INSTANCE, GameHud.LIVE, width, height);
+            LegacyCanvas.shared().end();
         }
         model.resizeWidgets(width, height);
         if (ui.hudPopup() == 2) model.syncSettings();

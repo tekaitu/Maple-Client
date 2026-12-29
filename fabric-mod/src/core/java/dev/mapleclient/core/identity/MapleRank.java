@@ -6,34 +6,32 @@ import java.util.Locale;
  * Authoritative pre-name Maple identity rank.
  *
  * The Maple leaf is always rendered BEFORE the player's name and cannot be unequipped
- * or overridden by client claims. +Maple is strictly a Tebex subscription benefit and
+ * or overridden by client claims. Every rank has the same leaf, only its colour differs. +Maple is strictly a Tebex subscription benefit and
  * never grants staff or administrative permissions.
  */
 public enum MapleRank {
-    REGULAR("regular", "Regular", 0xFFDF4D0E, '\uE000', "maple_glyph.png", false),
-    ADMIN("admin", "Administration", 0xFFB70000, '\uE001', "maple_glyph_admin.png", true),
-    DEVELOPMENT("development", "Development", 0xFF617AEB, '\uE002', "maple_glyph_dev.png", true),
-    HEAD("head", "Head", 0xFFE3DF74, '\uE003', "maple_glyph_head.png", true),
-    MODERATION("moderation", "Moderation", 0xFF73E6CF, '\uE004', "maple_glyph_mod.png", true),
-    PRODUCTION("production", "Production", 0xFF5EF072, '\uE005', "maple_glyph_prod.png", true),
-    CREATOR("creator", "Creator", 0xFF8F5BBD, '\uE006', "maple_glyph_creator.png", false),
-    PARTNER("partner", "Partner", 0xFF7A00B6, '\uE007', "maple_glyph_partner.png", false),
-    BOOSTER("booster", "Booster", 0xFFFF74DC, '\uE008', "maple_glyph_booster.png", false),
-    MAPLE_PLUS("maple_plus", "+Maple", 0xFF956D00, '\uE009', "maple_glyph_plus.png", false);
+    REGULAR("regular", "Regular", 0xFFDF4E0F, '\uE000', false),
+    ADMIN("admin", "Administration", 0xFFB80000, '\uE001', true),
+    DEVELOPMENT("development", "Development", 0xFF627BEC, '\uE002', true),
+    HEAD("head", "Head", 0xFFE4DF75, '\uE003', true),
+    MODERATION("moderation", "Moderation", 0xFF74E7D0, '\uE004', true),
+    PRODUCTION("production", "Production", 0xFF5FF173, '\uE005', true),
+    CREATOR("creator", "Creator", 0xFF905BBE, '\uE006', false),
+    PARTNER("partner", "Partner", 0xFF7B00B7, '\uE007', false),
+    BOOSTER("booster", "Booster", 0xFFFF75DD, '\uE008', false),
+    MAPLE_PLUS("maple_plus", "+Maple", 0xFF966E00, '\uE009', false);
 
     private final String id;
     private final String label;
     private final int argb;
     private final char glyphChar;
-    private final String glyphTexture;
     private final boolean staff;
 
-    MapleRank(String id, String label, int argb, char glyphChar, String glyphTexture, boolean staff) {
+    MapleRank(String id, String label, int argb, char glyphChar, boolean staff) {
         this.id = id;
         this.label = label;
         this.argb = argb;
         this.glyphChar = glyphChar;
-        this.glyphTexture = glyphTexture;
         this.staff = staff;
     }
 
@@ -51,14 +49,6 @@ public enum MapleRank {
 
     public char glyphChar() {
         return glyphChar;
-    }
-
-    public String glyphTexture() {
-        return glyphTexture;
-    }
-
-    public String texturePath() {
-        return "textures/font/" + glyphTexture;
     }
 
     public boolean isStaff() {
@@ -90,7 +80,8 @@ public enum MapleRank {
                 if ("head".equals(normalized)) {
                     return HEAD;
                 }
-                if ("moderation".equals(normalized) || "moderator".equals(normalized) || "mod".equals(normalized)) {
+                if ("moderation".equals(normalized) || "moderator".equals(normalized) || "mod".equals(normalized)
+                        || "helper".equals(normalized)) {
                     return MODERATION;
                 }
                 if ("production".equals(normalized) || "maple_team".equals(normalized)
