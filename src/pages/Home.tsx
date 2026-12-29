@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import type { InstanceView } from "../api/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, errorMessage } from "../api/client";
+import type { InstanceView, SocialFriend, UpdateCheck } from "../api/types";
 import { PlayPanel } from "../components/PlayPanel";
 import { RecentServerCard } from "../components/RecentServerCard";
 import { Button } from "../components/Button";
-import { CustomSelect, FrontIcon, type CustomSelectOption } from "../components/FrontPrimitives";
+import { CustomSelect, FrontIcon, LogoBox, type CustomSelectOption } from "../components/FrontPrimitives";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { HomeLayoutEditor } from "../components/HomeLayoutEditor";
 import { DownloadCenter } from "../components/DownloadCenter";
+import { SectionHeading } from "../components/LauncherDesign";
 import { gameInstallView } from "../core/installProgress";
 import { formatPlaytime, recentlyPlayed, requiredJava, sortInstances, summarizePlaytime } from "../core/instances";
 import { formatAgo, readRecent } from "../core/recent";
@@ -28,8 +30,7 @@ import { useSharedSessions } from "../core/socialActivity";
 import type { PageId } from "../components/Navigation";
 import type { AppData } from "../hooks/useAppData";
 import { formatPlaytimeLocalized, useTranslation } from "../i18n";
-
-const DEFAULT_HERO_BG = "/assets/aistudio/halloween-autumn-vibrant-visuals-shader-mcpe-screenshots-1_bbcd5c5e.webp";
+import { SkinHead } from "../components/SkinHead";
 
 /**
  * The Maple Client Adaptive Home launch console, customizable widgets,
@@ -41,11 +42,27 @@ export function HomePage({
   onNavigate,
   onOpenAccount,
   friendCount = 0,
+  friends = [],
+  friendsLoading = false,
+  friendsEligible = false,
+  pendingRequestCount = 0,
+  onOpenFriends,
+  updateCheck,
+  updateCheckEnabled,
+  onOpenNews,
 }: {
   data: AppData;
   onNavigate: (page: PageId, section?: string) => void;
   onOpenAccount: () => void;
   friendCount?: number;
+  friends?: SocialFriend[];
+  friendsLoading?: boolean;
+  friendsEligible?: boolean;
+  pendingRequestCount?: number;
+  onOpenFriends: () => void;
+  updateCheck: UpdateCheck | null;
+  updateCheckEnabled: boolean;
+  onOpenNews: () => void;
 }) {
   const { t, lang } = useTranslation();
   const { selection, game } = data;
@@ -71,6 +88,10 @@ export function HomePage({
   const [presetRam, setPresetRam] = useState("");
   const [presetHint, setPresetHint] = useState<string | null>(null);
   const [confirmDeletePresetId, setConfirmDeletePresetId] = useState<string | null>(null);
+  const [repairingInstance, setRepairingInstance] = useState(false);
+  const [repairFeedback, setRepairFeedback] = useState<string | null>(null);
+  const gameRepairRequested = useRef(false);
+  const javaRepairRequested = useRef(false);
 
   const playtime = useMemo(
     () => summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null),
@@ -79,14 +100,80 @@ export function HomePage({
   const recent = useMemo(() => recentlyPlayed(instances, readRecent()), [instances]);
   const instance = selection.instance;
   const loader = instance ? instance.loader : selection.loader;
+  const javaNeeded = requiredJava(selection.version);
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const installing = game.installer.phase === "running" || data.installer.state.phase === "running";
 
   const activeMeta = instance ? metaMap[instance.id] : undefined;
-  const heroBgSrc = activeMeta?.artworkUrl || DEFAULT_HERO_BG;
-  const heroStyle: CSSProperties | undefined = activeMeta?.accentHex
-    ? ({ "--maple": activeMeta.accentHex } as CSSProperties)
-    : undefined;
+
+  useEffect(() => {
+    if (!gameRepairRequested.current) return;
+    if (game.installer.phase === "running") {
+      setRepairFeedback("Verifying Minecraft and Fabric files…");
+    } else if (game.installer.phase === "idle") {
+      setRepairFeedback("Game files are verified and ready.");
+      gameRepairRequested.current = false;
+      data.game.refresh();
+      data.reloadInstances();
+    } else if (game.installer.phase === "error") {
+      setRepairFeedback(game.installer.message);
+      gameRepairRequested.current = false;
+    } else if (game.installer.phase === "cancelled") {
+      setRepairFeedback("Game file verification was cancelled.");
+      gameRepairRequested.current = false;
+    }
+  }, [game.installer, data.game.refresh, data.reloadInstances]);
+
+  useEffect(() => {
+    if (!javaRepairRequested.current) return;
+    const state = data.installer.state;
+    if (state.phase === "running") {
+      setRepairFeedback(`Checking Java ${javaNeeded}…`);
+    } else if (state.phase === "done") {
+      setRepairFeedback(state.result.message || `Java ${javaNeeded} is ready.`);
+      javaRepairRequested.current = false;
+      data.reloadJava();
+    } else if (state.phase === "error") {
+      setRepairFeedback(state.message);
+      javaRepairRequested.current = false;
+    } else if (state.phase === "cancelled") {
+      setRepairFeedback("Java runtime check was cancelled.");
+      javaRepairRequested.current = false;
+    }
+  }, [data.installer.state, data.reloadJava, javaNeeded]);
+
+  const verifySelectedGame = async () => {
+    if (repairingInstance || game.installer.phase === "running" || running) return;
+    setRepairFeedback(null);
+    if (!instance) {
+      gameRepairRequested.current = true;
+      setRepairFeedback("Verifying Minecraft and Fabric files…");
+      game.install();
+      return;
+    }
+    setRepairingInstance(true);
+    try {
+      const result = await api.repairInstance(instance.id);
+      if (result.status === "installed") {
+        data.game.refresh();
+        data.reloadInstances();
+        setRepairFeedback(`${instance.name} is verified and ready.`);
+      } else {
+        setRepairFeedback(result.message || "Maple could not verify this instance.");
+      }
+    } catch (error) {
+      setRepairFeedback(errorMessage(error));
+    } finally {
+      setRepairingInstance(false);
+    }
+  };
+
+  const repairJavaRuntime = () => {
+    if (data.installer.state.phase === "running" || running) return;
+    javaRepairRequested.current = true;
+    setRepairFeedback(`Checking Java ${javaNeeded}…`);
+    data.installer.start(javaNeeded);
+  };
 
   const insights = useMemo(
     () => buildGamingInsights(instances, recordedSessions),
@@ -215,7 +302,6 @@ export function HomePage({
   const javaInstallerProgress =
     data.installer.state.phase === "running" ? data.installer.state.progress : null;
 
-  const javaNeeded = requiredJava(selection.version);
   const javaMissing = data.java.status === "ready" && !data.java.data.selected;
 
   const lastPlayedAt =
@@ -270,21 +356,22 @@ export function HomePage({
       case "recentInstances":
         return (
           <section key={id} className={`panel instances-panel ${wideClass}`.trim()} aria-label={t("home.recentTitle")}>
-            <div className="panel-top">
-              <div>
-                <span className="section-kicker">{t("home.recentKicker")}</span>
-                <h2 id="recent-title">{t("home.recentTitle")}</h2>
-              </div>
-              <button
-                type="button"
-                className="square-button"
-                aria-label="Create instance"
-                title="Browse versions & create instance"
-                onClick={() => onNavigate("versions")}
-              >
-                <FrontIcon name="plus" size={18} />
-              </button>
-            </div>
+            <SectionHeading
+              eyebrow={t("home.recentKicker")}
+              title={t("home.recentTitle")}
+              titleId="recent-title"
+              action={
+                <button
+                  type="button"
+                  className="square-button"
+                  aria-label="Create instance"
+                  title="Browse versions & create instance"
+                  onClick={() => onNavigate("versions")}
+                >
+                  <FrontIcon name="plus" size={18} />
+                </button>
+              }
+            />
 
             {recent.length === 0 ? (
               <div className="instances-empty">
@@ -335,22 +422,23 @@ export function HomePage({
       case "playPresets":
         return (
           <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label={t("ecosystem.home.playPresetsTitle")}>
-            <div className="panel-top">
-              <div>
-                <span className="section-kicker">{t("ecosystem.home.playPresetsKicker")}</span>
-                <h3>{t("ecosystem.home.playPresetsTitle")}</h3>
-              </div>
-              <button
-                type="button"
-                className="ghost-button"
-                onClick={() => {
-                  setPresetDraftOpen((v) => !v);
-                  setConfirmDeletePresetId(null);
-                }}
-              >
-                {presetDraftOpen ? t("ecosystem.common.cancel") : t("ecosystem.home.newPreset")}
-              </button>
-            </div>
+            <SectionHeading
+              eyebrow={t("ecosystem.home.playPresetsKicker")}
+              title={t("ecosystem.home.playPresetsTitle")}
+              level={3}
+              action={
+                <button
+                  type="button"
+                  className="ghost-button"
+                  onClick={() => {
+                    setPresetDraftOpen((v) => !v);
+                    setConfirmDeletePresetId(null);
+                  }}
+                >
+                  {presetDraftOpen ? t("ecosystem.common.cancel") : t("ecosystem.home.newPreset")}
+                </button>
+              }
+            />
             {presetDraftOpen && (
               <form
                 className="eco-preset-form"
@@ -466,32 +554,29 @@ export function HomePage({
       case "quickJoin":
         return (
           <section key={id} className={`panel quick-join-panel ${wideClass}`.trim()} aria-label={t("ecosystem.home.quickJoinKicker")}>
-            <div className="panel-top">
-              <div>
-                <span className="section-kicker">{t("ecosystem.home.quickJoinKicker")}</span>
-                <h3 id="quick-title">{instance ? instance.name : t("ecosystem.home.quickJoinEmptyTitle")}</h3>
-                <p className="muted small">
-                  {instance
-                    ? `Minecraft ${instance.minecraft} · ${instance.loader === "fabric" ? "Fabric" : "Vanilla"} · ${
-                        instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
-                      }`
-                    : t("ecosystem.home.quickJoinEmptyDesc")}
-                </p>
-              </div>
-              <button type="button" className="ghost-button" onClick={() => onNavigate(instance ? "library" : "versions")}>
-                {instance ? t("ecosystem.home.manageInstances") : t("ecosystem.home.browseVersions")}
-              </button>
-            </div>
+            <SectionHeading
+              eyebrow={t("ecosystem.home.quickJoinKicker")}
+              title={instance ? instance.name : t("ecosystem.home.quickJoinEmptyTitle")}
+              titleId="quick-title"
+              level={3}
+              description={
+                instance
+                  ? `Minecraft ${instance.minecraft} · ${instance.loader === "fabric" ? "Fabric" : "Vanilla"} · ${
+                      instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
+                    }`
+                  : t("ecosystem.home.quickJoinEmptyDesc")
+              }
+              action={
+                <button type="button" className="ghost-button" onClick={() => onNavigate(instance ? "library" : "versions")}>
+                  {instance ? t("ecosystem.home.manageInstances") : t("ecosystem.home.browseVersions")}
+                </button>
+              }
+            />
           </section>
         );
 
       case "recentServer":
-        if (!hasRecentServers) return null;
-        return (
-          <div key={id} className={wideClass}>
-            <RecentServerCard data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} />
-          </div>
-        );
+        return null;
 
       case "downloads":
         return (
@@ -535,15 +620,16 @@ export function HomePage({
       case "insights":
         return (
           <section key={id} className={`panel eco-home-card ${wideClass}`.trim()} aria-label={t("ecosystem.home.insightsKicker")}>
-            <div className="panel-top">
-              <div>
-                <span className="section-kicker">{t("ecosystem.home.insightsKicker")}</span>
-                <h3>{formatPlaytimeLocalized(Math.max(playtime.totalMs, insights.totalMs), lang)}</h3>
-              </div>
-              <span className="eco-milestone-count mono">
-                {earnedMilestones}/{milestones.length}
-              </span>
-            </div>
+            <SectionHeading
+              eyebrow={t("ecosystem.home.insightsKicker")}
+              title={formatPlaytimeLocalized(Math.max(playtime.totalMs, insights.totalMs), lang)}
+              level={3}
+              action={
+                <span className="eco-milestone-count mono">
+                  {earnedMilestones}/{milestones.length}
+                </span>
+              }
+            />
             <div className="eco-insight-stats">
               <div>
                 <span className="muted small">{t("ecosystem.home.sessionsLogged")}</span>
@@ -571,19 +657,12 @@ export function HomePage({
     }
   };
 
+  const repairBusy = repairingInstance || game.installer.phase === "running" || data.installer.state.phase === "running";
+
   return (
-    <div className="home home-redesign" style={heroStyle}>
-      {/* Maple Launch Console */}
-      <section className="launch-console" aria-labelledby="hero-title">
-        <div className="console-backdrop" aria-hidden="true">
-          <img
-            className="console-bg-img"
-            src={heroBgSrc}
-            alt=""
-            referrerPolicy="no-referrer"
-            draggable={false}
-          />
-        </div>
+    <div className="home home-redesign maple-launch-home">
+      <div className="maple-launch-home-main">
+      <section className="launch-console maple-home-hero" aria-labelledby="hero-title">
         <div className="console-copy">
           <div className="eyebrow">
             <span />
@@ -595,7 +674,8 @@ export function HomePage({
                   ? t("home.eyebrowReady")
                   : t("home.eyebrowSetup")}
           </div>
-          <h1 id="hero-title">{t("home.heroTitle")}</h1>
+          <div className="maple-home-brand-mark" aria-hidden="true"><LogoBox compact /></div>
+          <h1 id="hero-title">Maple Client</h1>
           <p className="console-version-line" aria-label="Selected version">
             <span className="mono">{versionSummary}</span>
             {instance && <span>· {instance.name}</span>}
@@ -613,10 +693,26 @@ export function HomePage({
               value={selectedDropdownValue}
               options={instanceOptions}
               onChange={handleInstanceDropdown}
+              footerActions={[
+                {
+                  label: "Verify game & Fabric files",
+                  onClick: () => void verifySelectedGame(),
+                  disabled: running || repairBusy,
+                  busy: repairingInstance || game.installer.phase === "running",
+                },
+                {
+                  label: `Check / repair Java ${javaNeeded} runtime`,
+                  onClick: repairJavaRuntime,
+                  disabled: running || data.installer.state.phase === "running",
+                  busy: data.installer.state.phase === "running",
+                },
+              ]}
             />
           </div>
 
-          <div className="console-links">
+          {repairFeedback && <p className="maple-repair-feedback" role="status">{repairFeedback}</p>}
+
+          <div className="console-links maple-home-links">
             <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
               {instance ? t("home.anotherVersion") : t("home.chooseVersion")}
             </button>
@@ -641,7 +737,7 @@ export function HomePage({
           </div>
         </div>
 
-        <div className="console-meta">
+        <div className="console-meta maple-home-meta">
           <span>
             <i />
             {running ? t("home.gameActive") : game.status?.installed ? t("home.clientReady") : t("home.readyToInstall")}
@@ -661,14 +757,163 @@ export function HomePage({
         </div>
       </section>
 
+      <section className="maple-home-servers" aria-label="Quick play servers">
+        {hasRecentServers ? (
+          <RecentServerCard data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} compact />
+        ) : (
+          <div className="maple-empty-server-strip">
+            <div>
+              <span className="section-kicker">QUICK PLAY</span>
+              <strong>Connect to a server</strong>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => onNavigate("servers")}>Add a server</Button>
+          </div>
+        )}
+      </section>
+
+      <section className="maple-home-news" aria-label={t("home.newsTitle")}>
+        <div className="maple-home-section-heading">
+          <div>
+            <span className="section-kicker">MAPLE CLIENT</span>
+            <h2>{t("home.newsTitle")}</h2>
+          </div>
+          <button type="button" className="link-inline" onClick={onOpenNews}>Changelog / News <span aria-hidden="true">→</span></button>
+        </div>
+        <ReleasePreview check={updateCheck} enabled={updateCheckEnabled} onOpen={onOpenNews} />
+      </section>
+
       <section className="eco-home-grid" aria-label="Activity and instances">
         {homeLayout.widgets
           .filter((w) => w.visible)
           .map((w) => renderWidget(w.id, w.size === "wide"))}
       </section>
+      </div>
+
+      <HomeFriendsRail
+        friends={friends}
+        loading={friendsLoading}
+        eligible={friendsEligible}
+        pendingCount={pendingRequestCount}
+        onOpenFriends={onOpenFriends}
+      />
 
       <HomeLayoutEditor open={layoutEditorOpen} onClose={() => setLayoutEditorOpen(false)} />
       <DownloadCenter open={downloadsOpen} onClose={() => setDownloadsOpen(false)} data={data} />
     </div>
+  );
+}
+
+function ReleasePreview({
+  check,
+  enabled,
+  onOpen,
+}: {
+  check: UpdateCheck | null;
+  enabled: boolean;
+  onOpen: () => void;
+}) {
+  if (!check) {
+    return (
+      <button type="button" className="maple-release-preview maple-release-preview--empty" onClick={onOpen}>
+        <span className="maple-release-icon" aria-hidden="true"><FrontIcon name="news" size={19} /></span>
+        <span className="maple-release-copy">
+          <strong>{enabled ? "Checking the official release feed" : "Release updates are not checked automatically"}</strong>
+          <small>{enabled ? "The latest Maple Client release notes will appear here." : "Open Changelog / News to check for a release."}</small>
+        </span>
+        <FrontIcon name="chevron" size={16} />
+      </button>
+    );
+  }
+
+  const notePreview = check.notes.trim().split(/\r?\n/).filter(Boolean).slice(0, 3).join(" · ");
+  return (
+    <button type="button" className={`maple-release-preview ${check.available ? "is-update" : ""}`.trim()} onClick={onOpen}>
+      <span className="maple-release-icon" aria-hidden="true"><FrontIcon name="news" size={19} /></span>
+      <span className="maple-release-copy">
+        <strong>{check.available ? `Maple Client ${check.latest} is available` : `Maple Client ${check.current} is up to date`}</strong>
+        <small>{notePreview || check.installMessage || "Open the official Maple release details."}</small>
+      </span>
+      <span className={`maple-release-state ${check.available ? "is-new" : ""}`}>{check.available ? "NEW" : "LATEST"}</span>
+    </button>
+  );
+}
+
+function HomeFriendsRail({
+  friends,
+  loading,
+  eligible,
+  pendingCount,
+  onOpenFriends,
+}: {
+  friends: SocialFriend[];
+  loading: boolean;
+  eligible: boolean;
+  pendingCount: number;
+  onOpenFriends: () => void;
+}) {
+  const online = friends.filter((friend) => !friend.presence.hidden && friend.presence.status.toLowerCase() !== "offline");
+  const offline = friends.filter((friend) => friend.presence.hidden || friend.presence.status.toLowerCase() === "offline");
+  const ordered = [...online, ...offline].slice(0, 6);
+
+  return (
+    <aside className="maple-home-friends" aria-label="Friends">
+      <div className="maple-home-friends-head">
+        <div>
+          <span className="section-kicker">SOCIAL</span>
+          <h2>Friends <span>({online.length} online)</span></h2>
+        </div>
+        <button type="button" className="link-inline" onClick={onOpenFriends}>View all</button>
+      </div>
+
+      {pendingCount > 0 && (
+        <button type="button" className="maple-pending-pill" onClick={onOpenFriends} aria-label={`${pendingCount} pending friend requests`}>
+          <span aria-hidden="true" />
+          {pendingCount} {pendingCount === 1 ? "request" : "requests"}
+        </button>
+      )}
+
+      {!eligible ? (
+        <button type="button" className="maple-friends-empty" onClick={onOpenFriends}>
+          <FrontIcon name="users" size={22} />
+          <strong>Sign in to open Friends</strong>
+          <span>Your Minecraft account powers Maple Friends.</span>
+        </button>
+      ) : loading ? (
+        <div className="maple-friends-loading" role="status">Loading your Friends list…</div>
+      ) : ordered.length === 0 ? (
+        <button type="button" className="maple-friends-empty" onClick={onOpenFriends}>
+          <FrontIcon name="users" size={22} />
+          <strong>No friends yet</strong>
+          <span>Open Friends to find players and accept requests.</span>
+        </button>
+      ) : (
+        <ul className="maple-friends-list">
+          {ordered.map((friend) => {
+            const isOnline = !friend.presence.hidden && friend.presence.status.toLowerCase() !== "offline";
+            const activity = isOnline
+              ? friend.presence.serverAddress?.trim() || (friend.presence.clientSurface === "in_game" ? "Playing Minecraft" : "Online")
+              : "Offline";
+            return (
+              <li key={friend.friendshipId}>
+                <button type="button" className="maple-friend-row" onClick={onOpenFriends}>
+                  <span className="maple-friend-avatar"><SkinHead uuid={friend.player.minecraftUuid} name={friend.player.username} skinUrl={friend.player.skinUrl ?? undefined} size={34} /></span>
+                  <span className="maple-friend-copy">
+                    <strong>{friend.player.username}</strong>
+                    <small>{activity}</small>
+                  </span>
+                  <span className={`maple-friend-presence ${isOnline ? "is-online" : ""}`} aria-label={isOnline ? "Online" : "Offline"} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <button type="button" className="maple-friends-footer" onClick={onOpenFriends}>
+        <FrontIcon name="users" size={15} />
+        Open Friends & Chat
+        <FrontIcon name="chevron" size={14} />
+      </button>
+    </aside>
   );
 }

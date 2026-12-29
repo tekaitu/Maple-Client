@@ -117,6 +117,58 @@ async function call<T>(command: string, args?: Record<string, unknown>, fallback
   }
 }
 
+// Settings are whole-document writes. Keep writes from the single launcher
+// webview in invocation order so a slower earlier save cannot land after a
+// newer setting change and overwrite it on disk.
+let settingsSaveQueue: Promise<void> = Promise.resolve();
+let persistedSettings: Settings | null = null;
+
+function enqueueSettingsWrite<T>(write: () => Promise<T>): Promise<T> {
+  const pending = settingsSaveQueue.then(write);
+  settingsSaveQueue = pending.then(
+    () => undefined,
+    () => undefined,
+  );
+  return pending;
+}
+
+async function writeSettings(settings: Settings): Promise<SaveOutcome> {
+  const outcome = await call<SaveOutcome>("save_settings", { settings }, () => webFallback.saveSettings(settings));
+  if (outcome.ok && outcome.state) persistedSettings = outcome.state.settings;
+  return outcome;
+}
+
+function loadSettings(): Promise<SettingsState> {
+  return enqueueSettingsWrite(async () => {
+    const state = await call<SettingsState>("load_settings", undefined, webFallback.loadSettings);
+    persistedSettings = state.settings;
+    return state;
+  });
+}
+
+function saveSettings(settings: Settings): Promise<SaveOutcome> {
+  return enqueueSettingsWrite(() => writeSettings(settings));
+}
+
+/** Apply independent setting changes to the latest saved document in queue order. */
+function updateSettings(patch: Partial<Settings>): Promise<SaveOutcome> {
+  return enqueueSettingsWrite(async () => {
+    if (!persistedSettings) {
+      const loaded = await call<SettingsState>("load_settings", undefined, webFallback.loadSettings);
+      persistedSettings = loaded.settings;
+    }
+    return writeSettings({ ...persistedSettings, ...patch });
+  });
+}
+
+function resetSettings(): Promise<SettingsState> {
+  return enqueueSettingsWrite(async () => {
+    const state = await call<SettingsState>("reset_settings", undefined, webFallback.resetSettings);
+    persistedSettings = state.settings;
+    return state;
+  });
+}
+
 export const AUTH_CODE_EVENT = "auth-device-code";
 export const GAME_PROGRESS_EVENT = "game-install-progress";
 export const GAME_EXITED_EVENT = "game-exited";
@@ -493,10 +545,10 @@ export const api = {
     call<string>("discord_set_presence", { presence }, webFallback.discordSetPresence),
   discordClearPresence: () => call<void>("discord_clear_presence", undefined, webFallback.discordClearPresence),
   discordAvailable: () => call<boolean>("discord_available", undefined, webFallback.discordAvailable),
-  loadSettings: () => call<SettingsState>("load_settings", undefined, webFallback.loadSettings),
-  saveSettings: (settings: Settings) =>
-    call<SaveOutcome>("save_settings", { settings }, () => webFallback.saveSettings(settings)),
-  resetSettings: () => call<SettingsState>("reset_settings", undefined, webFallback.resetSettings),
+  loadSettings,
+  saveSettings,
+  updateSettings,
+  resetSettings,
 
   mapleCoreStatus: (version: string, profile?: string) =>
     call<CoreStatus>("maple_core_status", { version, profile: profile ?? null }, () =>

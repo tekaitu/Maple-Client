@@ -11,8 +11,11 @@ import dev.mapleclient.core.render.Icons;
 import dev.mapleclient.core.theme.MapleDashboardDesign;
 import dev.mapleclient.core.theme.MapleTheme;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
 
 /** Home combines a primary destination, quick actions and live session information. */
@@ -86,8 +89,7 @@ public final class MapleDashboardScreen extends MapleScreen {
             if (!rect.visible()) continue;
             DashboardConfig.Partner server = featured.get(i);
             addRenderableWidget(new MapleActionCard(x + rect.x(), y + rect.y(), rect.width(), rect.height(),
-                Icons.SERVER, server.name(), server.description(),
-                false, b -> minecraft.setScreen(new JoinMultiplayerScreen(this))));
+                Icons.SERVER, server.name(), server.description(), false, b -> join(server)));
         }
     }
 
@@ -143,6 +145,12 @@ public final class MapleDashboardScreen extends MapleScreen {
         else MapleUi.dashboardBackdrop(g, width, height, theme());
     }
 
+    /** Minecraft's own way to a server, with its own page while connecting and, after a refusal, a button to the server list. Resource packs are asked about, as for a new server. */
+    private void join(DashboardConfig.Partner server) {
+        ConnectScreen.startConnecting(new JoinMultiplayerScreen(this), minecraft, ServerAddress.parseString(server.address()),
+            new ServerData(server.name(), server.address(), ServerData.Type.OTHER), false, null);
+    }
+
     private boolean inRustViewport(double mouseX, double mouseY) {
         return mouseX >= contentX && mouseX < contentX + w && mouseY >= contentY && mouseY < contentBottom;
     }
@@ -158,7 +166,7 @@ public final class MapleDashboardScreen extends MapleScreen {
                 case 3 -> minecraft.setScreen(new WardrobeScreen(this));
                 case 4 -> minecraft.setScreen(new SocialScreen(this));
                 case 5 -> minecraft.setScreen(new HudEditorScreen(this));
-                case 6, 7 -> minecraft.setScreen(new JoinMultiplayerScreen(this));
+                case 6, 7 -> { if (action - 6 < featured.size()) join(featured.get(action - 6)); }
                 default -> { }
             }
             // A navigation action closes the native session from removed().

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
-import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SettingsState, UpdateCheck } from "../api/types";
+import { copyText } from "../core/clipboard";
+import { notify } from "../core/notifications";
+import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SaveOutcome, SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
 import {
   CheckIcon,
@@ -228,6 +230,7 @@ function SettingsForm({
   savedRef.current = saved;
   const lastAppliedRef = useRef<Settings>(saved);
   const saveSeqRef = useRef(0);
+  const inFlightSaveRef = useRef<{ seq: number; promise: Promise<SaveOutcome | null> } | null>(null);
   const savedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -311,12 +314,18 @@ function SettingsForm({
     }, 2200);
   }
 
-  async function persistSettings(cleaned: Settings, seq: number) {
+  async function persistSettings(cleaned: Settings, seq: number): Promise<SaveOutcome | null> {
     setSaving(true);
     setSaveStatus("saving");
     try {
-      const outcome = await api.saveSettings(cleaned);
-      if (seq !== saveSeqRef.current) return;
+      const patch: Partial<Settings> = {};
+      for (const key of Object.keys(cleaned) as Array<keyof Settings>) {
+        if (!Object.is(cleaned[key], lastAppliedRef.current[key])) {
+          Object.assign(patch, { [key]: cleaned[key] });
+        }
+      }
+      const outcome = await api.updateSettings(patch);
+      if (seq !== saveSeqRef.current) return null;
       if (outcome.ok && outcome.state) {
         lastAppliedRef.current = outcome.state.settings;
         savedRef.current = outcome.state.settings;
@@ -324,19 +333,36 @@ function SettingsForm({
         setErrors({});
         setNotice(null);
         flashSaved();
+        return outcome;
       } else {
         const next: SettingsErrors = {};
         for (const e of outcome.errors) next[e.field] = e.message;
         setErrors(next);
         setSaveStatus("invalid");
+        return outcome;
       }
     } catch (e) {
-      if (seq !== saveSeqRef.current) return;
+      if (seq !== saveSeqRef.current) return null;
       setSaveStatus("invalid");
       setNotice({ tone: "bad", text: `Could not save settings: ${errorMessage(e)}` });
+      return null;
     } finally {
       if (seq === saveSeqRef.current) setSaving(false);
     }
+  }
+
+  function persistTracked(cleaned: Settings, seq: number): Promise<SaveOutcome | null> {
+    const request = { seq, promise: persistSettings(cleaned, seq) };
+    inFlightSaveRef.current = request;
+    void request.promise.then(
+      () => {
+        if (inFlightSaveRef.current === request) inFlightSaveRef.current = null;
+      },
+      () => {
+        if (inFlightSaveRef.current === request) inFlightSaveRef.current = null;
+      },
+    );
+    return request.promise;
   }
 
   function edit(patch: Partial<Settings>) {
@@ -363,7 +389,7 @@ function SettingsForm({
       return;
     }
 
-    void persistSettings(cleaned, seq);
+    void persistTracked(cleaned, seq);
   }
 
   async function reset() {
@@ -402,11 +428,21 @@ function SettingsForm({
   }
 
   async function savePerfChoice(choice: PerfPackChoice) {
-    const next = normalizeDraft({ ...draft, performancePackChoice: choice });
+    const pending = inFlightSaveRef.current;
+    if (pending && pending.seq === saveSeqRef.current) {
+      const pendingOutcome = await pending.promise;
+      if (pendingOutcome?.ok && pendingOutcome.state?.settings.performancePackChoice === choice) return;
+      if (!pendingOutcome?.ok && savedRef.current.performancePackChoice === choice) return;
+    }
+    if (savedRef.current.performancePackChoice === choice) return;
+
+    const next = normalizeDraft({ ...draftRef.current, performancePackChoice: choice });
+    const seq = ++saveSeqRef.current;
+    draftRef.current = next;
     setDraft(next);
-    const outcome = await api.saveSettings(next);
-    if (outcome.ok && outcome.state) {
-      data.applySettings(outcome.state);
+    const outcome = await persistTracked(next, seq);
+    if (!outcome?.ok || !outcome.state) {
+      throw new Error(outcome?.errors[0]?.message ?? "The performance mod preference was not saved.");
     }
   }
 
@@ -595,7 +631,6 @@ function SettingsForm({
             onChange={(next) => {
               const normalized = normalizeLanguage(next) as AppLanguage;
               setLanguage(normalized);
-              edit({ language: normalized });
             }}
           />
         </Field>
@@ -664,12 +699,14 @@ function SettingsForm({
             className="btn btn-small"
             aria-label={t("settings.general.copyPath")}
             onClick={() => {
-              void Promise.resolve(navigator.clipboard?.writeText(state.filePath))
+              void copyText(state.filePath)
                 .then(() => {
                   setPathCopied(true);
                   window.setTimeout(() => setPathCopied(false), 1800);
                 })
-                .catch(() => {});
+                .catch((error: unknown) => {
+                  notify({ title: "Could not copy the settings path", body: errorMessage(error), tone: "bad", category: "system" });
+                });
             }}
           >
             <CopyIcon />

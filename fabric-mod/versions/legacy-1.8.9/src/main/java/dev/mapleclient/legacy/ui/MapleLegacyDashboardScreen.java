@@ -15,10 +15,13 @@ import dev.mapleclient.core.theme.MapleDesignTokens;
 import dev.mapleclient.core.theme.MapleTheme;
 import dev.mapleclient.legacy.hud.LegacyModContext;
 import dev.mapleclient.legacy.mod.LegacyMods;
+import net.minecraft.client.gui.screen.ConnectScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
+import net.minecraft.client.network.ServerInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -30,6 +33,7 @@ import java.util.List;
  */
 public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
     private MapleDashboardDesign.Layout layout;
+    private List<DashboardConfig.Partner> featured = Collections.emptyList();
     private int contentWidth;
     private int contentHeight;
     private int laidOutScreenWidth;
@@ -62,12 +66,13 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         laidOutScreenWidth = width;
         laidOutScreenHeight = height;
         List<String> partners = new ArrayList<String>();
-        if (!inWorld) for (DashboardConfig.Partner partner : MapleDashboard.get().partners()) {
-            if (partners.size() == 4) break; // two servers with a name and a description each
+        List<DashboardConfig.Partner> listed = MapleDashboard.get().partners();
+        featured = inWorld ? Collections.<DashboardConfig.Partner>emptyList() : listed.subList(0, Math.min(2, listed.size()));
+        for (DashboardConfig.Partner partner : featured) {
             partners.add(partner.name());
             partners.add(partner.description());
         }
-        layout = MapleDashboardDesign.layout(contentWidth, contentHeight, partners.size() / 2);
+        layout = MapleDashboardDesign.layout(contentWidth, contentHeight, featured.size());
 
         MapleConfig config = LegacyModContext.INSTANCE.config();
         MapleTheme theme = Appearance.theme(config);
@@ -128,6 +133,11 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
         else super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /** Minecraft's own way to a server, with its own page while connecting and, after a refusal, a button to the server list. */
+    private void join(DashboardConfig.Partner server) {
+        client.setScreen(new ConnectScreen(new MultiplayerScreen(this), client, new ServerInfo(server.name(), server.address(), false)));
+    }
+
     @Override
     void drain() {
         MapleUiNative.Session source = ui;
@@ -136,7 +146,8 @@ public final class MapleLegacyDashboardScreen extends MapleLegacyScreen {
             else if (action == 2) client.setScreen(new MapleLegacyModsScreen(this));
             else if (action == MapleDashboardDesign.WAYPOINTS) client.setScreen(new MapleLegacyModsScreen(this, "waypoint_list"));
             else if (action == MapleDashboardDesign.PROFILES) client.setScreen(new MapleLegacyModsScreen(this, "profiles"));
-            else if (action == 1 || action == 6 || action == 7) client.setScreen(new MultiplayerScreen(this));
+            else if (action == 1) client.setScreen(new MultiplayerScreen(this));
+            else if ((action == 6 || action == 7) && action - 6 < featured.size()) join(featured.get(action - 6));
         }
     }
 }

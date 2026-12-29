@@ -12,25 +12,27 @@ import { useTranslation } from "../i18n";
  * Installing is only offered when the build can verify a signed release; this
  * build says so and opens the official release page instead.
  */
-export function UpdateNotice() {
+export function UpdateNotice({ sharedCheck }: { sharedCheck?: UpdateCheck | null } = {}) {
   const { t } = useTranslation();
-  const [check, setCheck] = useState<UpdateCheck | null>(null);
+  const [localCheck, setLocalCheck] = useState<UpdateCheck | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  const check = sharedCheck === undefined ? localCheck : sharedCheck;
 
   useEffect(() => {
+    if (sharedCheck !== undefined) return;
     // Settings > Updates can switch the start-up check off; a manual check still works.
     if (!readAutoUpdateCheck()) return;
     // A short delay so start-up is never held up by a network request.
     const timer = window.setTimeout(() => {
       void api
         .checkForUpdates()
-        .then((result) => setCheck(result))
+        .then((result) => setLocalCheck(result))
         .catch((e) => setError(errorMessage(e)));
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [sharedCheck]);
 
   if (dismissed || error || !check?.available) return null;
 

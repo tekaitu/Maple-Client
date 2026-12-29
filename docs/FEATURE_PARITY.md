@@ -294,7 +294,6 @@ Checked against the real website: 1.21.11 reads its answer, which held no partne
 
 ## Next
 
-1. A featured server on the Dashboard opens the server list, not that server, on both versions.
-2. The mods of Lunar's list that are still missing above.
-3. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
+1. The mods of Lunar's list that are still missing above.
+2. Friends and wardrobe on 1.8.9. Both need the Maple services, and cosmetics are on hold.
 

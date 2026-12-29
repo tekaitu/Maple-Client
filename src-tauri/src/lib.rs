@@ -8,6 +8,7 @@ pub mod maple_core;
 pub mod crashlog;
 pub mod discord;
 pub mod game;
+mod game_process;
 pub mod installer;
 pub mod instance;
 pub mod java;
@@ -27,6 +28,7 @@ pub mod runtime;
 pub mod server_recognition;
 pub mod servers;
 pub mod settings;
+mod settings_service;
 pub mod skins;
 pub mod system;
 pub mod updater;
@@ -34,7 +36,8 @@ pub mod updater;
 use serde::Serialize;
 use auth::SecretStore;
 use maple_auth::MapleSecretStore;
-use settings::{FieldError, LoadStatus, Settings};
+use settings::Settings;
+use settings_service::{SaveOutcome, SettingsState, build_state, default_settings, settings_file};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -111,58 +114,6 @@ pub fn app_info() -> AppInfo {
         target_minecraft: TARGET_MINECRAFT,
         launcher_ready: true,
     }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SettingsState {
-    settings: Settings,
-    status: LoadStatus,
-    message: Option<String>,
-    file_path: String,
-    total_ram_mb: u64,
-    min_memory_mb: u32,
-    max_memory_mb: u32,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct SaveOutcome {
-    ok: bool,
-    errors: Vec<FieldError>,
-    state: Option<SettingsState>,
-}
-
-fn settings_file(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path()
-        .app_config_dir()
-        .map(|dir| dir.join("settings.json"))
-        .map_err(|e| format!("Could not find the settings folder: {e}"))
-}
-
-fn default_settings(app: &AppHandle, total_ram_mb: u64) -> Result<Settings, String> {
-    let game_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| format!("Could not find the app data folder: {e}"))?
-        .join("game");
-    Ok(settings::defaults(total_ram_mb, &game_dir))
-}
-
-fn build_state(
-    app: &AppHandle,
-    loaded: settings::Loaded,
-    total_ram_mb: u64,
-) -> Result<SettingsState, String> {
-    Ok(SettingsState {
-        settings: loaded.settings,
-        status: loaded.status,
-        message: loaded.message,
-        file_path: settings_file(app)?.display().to_string(),
-        total_ram_mb,
-        min_memory_mb: settings::MIN_MEMORY_MB,
-        max_memory_mb: settings::max_memory_mb(total_ram_mb),
-    })
 }
 
 #[tauri::command]
@@ -443,21 +394,7 @@ async fn auth_restore(app: AppHandle, state: State<'_, AuthState>) -> Result<Aut
             None,
             Some("This account's saved sign-in is missing. Sign in again to keep using it.".to_string()),
         ),
-        Err(e) => {
-            // A revoked or expired login is deleted so it cannot fail again on every
-            // start; a network problem leaves it in place for the next attempt.
-            if matches!(e, auth::AuthError::Rejected(_)) {
-                match target.as_deref() {
-                    Some(id) => {
-                        let _ = auth::KeyringStore::for_account(id).clear();
-                    }
-                    None => {
-                        let _ = auth::KeyringStore::default().clear();
-                    }
-                }
-            }
-            status(&app, "signedOut", true, None, Some(e.to_string()))
-        }
+        Err(e) => status(&app, "signedOut", true, None, Some(e.to_string())),
     })
 }
 
@@ -699,27 +636,29 @@ async fn auth_switch(app: AppHandle, state: State<'_, AuthState>, id: String) ->
 /// Signs out one account (`id`), or the active account when no id is given.
 /// Only that account's token and list entry are removed; other accounts stay.
 #[tauri::command]
-fn auth_sign_out(app: AppHandle, state: State<'_, AuthState>, id: Option<String>) -> AuthStatus {
+fn auth_sign_out(app: AppHandle, state: State<'_, AuthState>, id: Option<String>) -> Result<AuthStatus, String> {
     let configured = client_id_from_settings(&app).is_some();
-    let path = accounts_path(&app).ok();
-    let known = path.as_ref().map(|p| accounts::load(p)).unwrap_or_default();
+    let path = accounts_path(&app)?;
+    let known = accounts::load(&path);
     let target = id.or_else(|| known.active.clone());
     let session_id = state.session.lock().ok().and_then(|s| s.as_ref().map(|s| s.profile.id.clone()));
-    if let Some(target) = target.as_deref() {
-        let _ = auth::KeyringStore::for_account(target).clear();
-        if let Some(path) = &path {
-            let _ = accounts::remove(path, target);
-        }
-    } else {
-        let _ = auth::KeyringStore::default().clear();
-    }
-    // Signing out the account that is actually in use (or the only one left)
-    // ends the live session; removing another account must not.
     let ends_session = match (&target, &session_id) {
         (Some(target), Some(session)) => target == session,
         (_, None) => false,
         (None, _) => true,
     };
+    let clear_result = match target.as_deref() {
+        Some(target) => auth::KeyringStore::for_account(target).clear(),
+        None => auth::KeyringStore::default().clear(),
+    };
+    let account_result = match (&target, &clear_result) {
+        (Some(target), Ok(())) => accounts::remove(&path, target).map(|_| ()),
+        _ => Ok(()),
+    };
+
+    // Even if Credential Manager is unavailable, end the in-memory session so
+    // the current process is signed out. Return an error so the UI does not
+    // claim the persistent login was removed.
     if ends_session {
         if let Ok(mut slot) = state.session.lock() {
             *slot = None;
@@ -729,7 +668,15 @@ fn auth_sign_out(app: AppHandle, state: State<'_, AuthState>, id: Option<String>
             push_bridge_update(&app);
         }
     }
-    status(&app, if configured { "signedOut" } else { "notConfigured" }, configured, None, None)
+
+    if clear_result.is_err() {
+        return Err("Signed out for this session, but the saved Microsoft login could not be removed.".to_string());
+    }
+    if let Err(error) = account_result {
+        return Err(format!("The Microsoft login was cleared, but the account record could not be updated: {error}"));
+    }
+
+    Ok(status(&app, if configured { "signedOut" } else { "notConfigured" }, configured, None, None))
 }
 
 /// Open the Microsoft sign-in page in the default browser. Only Microsoft
@@ -816,25 +763,15 @@ fn open_update_page(url: String) -> Result<(), String> {
 
 #[tauri::command]
 async fn load_settings(app: AppHandle) -> Result<SettingsState, String> {
-    let total = system::total_ram_mb();
-    let defaults = default_settings(&app, total)?;
-    let loaded = settings::load(&settings_file(&app)?, &defaults);
-    build_state(&app, loaded, total)
+    settings_service::load(&app)
 }
 
 #[tauri::command]
 async fn save_settings(app: AppHandle, settings: Settings) -> Result<SaveOutcome, String> {
-    let total = system::total_ram_mb();
-    let cleaned = settings::normalize(settings);
-    let errors = settings::validate(&cleaned, total);
-    if !errors.is_empty() {
-        return Ok(SaveOutcome {
-            ok: false,
-            errors,
-            state: None,
-        });
-    }
-    settings::save(&settings_file(&app)?, &cleaned)?;
+    let outcome = settings_service::save(&app, settings)?;
+    let Some(cleaned) = outcome.state.as_ref().filter(|_| outcome.ok).map(|state| &state.settings) else {
+        return Ok(outcome);
+    };
     if let Some(bs) = app.try_state::<bridge::BridgeState>() {
         if let Ok(slot) = bs.0.lock() {
             if let Some(handle) = slot.as_ref() {
@@ -850,29 +787,12 @@ async fn save_settings(app: AppHandle, settings: Settings) -> Result<SaveOutcome
             }
         }
     }
-    let loaded = settings::Loaded {
-        settings: cleaned,
-        status: LoadStatus::Loaded,
-        message: None,
-    };
-    Ok(SaveOutcome {
-        ok: true,
-        errors: Vec::new(),
-        state: Some(build_state(&app, loaded, total)?),
-    })
+    Ok(outcome)
 }
 
 #[tauri::command]
 async fn reset_settings(app: AppHandle) -> Result<SettingsState, String> {
-    let total = system::total_ram_mb();
-    let defaults = default_settings(&app, total)?;
-    settings::save(&settings_file(&app)?, &defaults)?;
-    let loaded = settings::Loaded {
-        settings: defaults,
-        status: LoadStatus::Loaded,
-        message: None,
-    };
-    build_state(&app, loaded, total)
+    settings_service::reset(&app)
 }
 
 #[tauri::command]
@@ -1961,12 +1881,12 @@ async fn launch_game(
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000); // no console window
     }
-    let child = match command.spawn() {
+    let child = match game_process::spawn_game(&mut command) {
         Ok(c) => c,
-        Err(e) => {
+        Err(message) => {
             bridge_state.stop_active();
             update_active_server(&app, None);
-            return refuse(&format!("Minecraft could not be started: {e}"));
+            return refuse(&message);
         }
     };
     if let Ok(mut slot) = state.child.lock() {
@@ -2027,21 +1947,8 @@ async fn launch_game(
                     update_active_server(&handle, next_server);
                 }
             }
-            let finished = match slot.lock() {
-                Ok(mut guard) => match guard.as_mut() {
-                    Some(child) => match child.try_wait() {
-                        Ok(Some(status)) => Some(status.code()),
-                        Ok(None) => None,
-                        Err(_) => Some(None),
-                    },
-                    None => Some(None), // stopped from the app
-                },
-                Err(_) => Some(None),
-            };
-            if let Some(code) = finished {
-                if let Ok(mut guard) = slot.lock() {
-                    *guard = None;
-                }
+            if let Some(exit) = game_process::poll_child(&slot, &stopped) {
+                let code = exit.code;
                 if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
                     bs.stop_active();
                 }
@@ -2055,7 +1962,7 @@ async fn launch_game(
                     verified_mc_uuid.as_deref(),
                     elapsed_ms,
                 );
-                let was_stopped = stopped.load(Ordering::SeqCst);
+                let was_stopped = exit.stopped;
                 let crash = (!was_stopped && code != Some(0)).then(|| {
                     crashlog::collect(&instance_dir, std::path::Path::new(&log_text), started_at, &[token.as_str()])
                 });

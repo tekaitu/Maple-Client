@@ -8,6 +8,7 @@ import { InstanceCard } from "../components/InstanceCard";
 import { InstanceEditor } from "../components/InstanceEditor";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { InstanceLibraryTools } from "../components/InstanceLibraryTools";
+import { PageHeading } from "../components/LauncherDesign";
 import { Select } from "../components/Select";
 import { Badge, Banner, Skeleton } from "../components/ui";
 import {
@@ -394,11 +395,12 @@ export function VersionsPage({
 
   return (
     <div className="page versions-page vx-page">
-      <header className="page-head">
-        <p className="eyebrow">Versions &amp; instances</p>
-        <h1>{t("versions.title")}</h1>
-        <p>{t("versions.subtitle")}</p>
-      </header>
+      <PageHeading
+        className="page-head"
+        eyebrow="Versions & instances"
+        title={t("versions.title")}
+        description={t("versions.subtitle")}
+      />
 
       {actionError && (
         <Banner tone="warn" title="That needs something first">

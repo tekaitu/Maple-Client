@@ -7,13 +7,17 @@ import { javaForVersion } from "../core/java";
 import { formatAgo } from "../core/recent";
 import {
   MAX_RECENT_SERVERS,
+  MAX_PINNED_RECENT_SERVERS,
   canJoinDirectly,
   cleanServerMotd,
   formatCount,
   parseMinecraftMotd,
   preserveColoredServerMotd,
+  normalizeServerAddress,
   readRecentServers,
+  readPinnedRecentServers,
   removeRecentServer,
+  setRecentServerPinned,
   subscribeRecentServers,
   updateRecentServerMetadata,
   type RecentServerEntry,
@@ -22,7 +26,9 @@ import type { AppData } from "../hooks/useAppData";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { useServerStatus } from "../hooks/useServerStatus";
 import { Button } from "./Button";
-import { PlayArrowIcon, RefreshArrowIcon, ServerIcon, TrashIcon } from "./Icons";
+import { PlayArrowIcon, RefreshArrowIcon, ServerIcon, StarIcon, TrashIcon } from "./Icons";
+import { FrontIcon } from "./FrontPrimitives";
+import { ContextMenu } from "./ContextMenu";
 import type { PageId } from "./Navigation";
 
 function RecentServerItem({
@@ -30,11 +36,17 @@ function RecentServerItem({
   data,
   onOpenAccount,
   onRemove,
+  pinned,
+  onTogglePin,
+  compact = false,
 }: {
   entry: RecentServerEntry;
   data: AppData;
   onOpenAccount: () => void;
   onRemove: () => void;
+  pinned: boolean;
+  onTogglePin: () => boolean;
+  compact?: boolean;
 }) {
   const playAs = usePlayAs();
   const { state, refresh } = useServerStatus(entry.address);
@@ -42,6 +54,7 @@ function RecentServerItem({
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionsMenu, setActionsMenu] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     setFailedImages([]);
@@ -202,7 +215,7 @@ function RecentServerItem({
   };
 
   return (
-    <li className="recent-server-item">
+    <li className={`recent-server-item ${compact ? "recent-server-item--compact" : ""}`.trim()}>
       <div className="recent-server-item-head">
         <div className="recent-server-thumb" aria-hidden={!activeImage}>
           {activeImage ? (
@@ -234,6 +247,19 @@ function RecentServerItem({
         <div className="recent-server-head-actions">
           <button
             type="button"
+            className={`square-button recent-server-pin ${pinned ? "is-pinned" : ""}`.trim()}
+            aria-label={`${pinned ? "Unpin" : "Pin"} ${displayName}`}
+            aria-pressed={pinned}
+            title={pinned ? "Unpin server" : "Pin server to the front"}
+            onClick={() => {
+              if (!onTogglePin()) setNotice("You can pin up to two servers. Unpin one first.");
+              else setNotice(null);
+            }}
+          >
+            <StarIcon filled={pinned} />
+          </button>
+          <button
+            type="button"
             className="square-button"
             aria-label={`Refresh ${entry.address} status`}
             title="Refresh server status"
@@ -250,6 +276,21 @@ function RecentServerItem({
           >
             <TrashIcon />
           </button>
+          {compact && (
+            <button
+              type="button"
+              className="square-button recent-server-overflow"
+              aria-label={`More actions for ${displayName}`}
+              aria-haspopup="menu"
+              aria-expanded={actionsMenu !== null}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setActionsMenu({ x: rect.right, y: rect.bottom });
+              }}
+            >
+              <FrontIcon name="more" size={16} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -305,6 +346,18 @@ function RecentServerItem({
           {notice}
         </p>
       )}
+      {actionsMenu && (
+        <ContextMenu
+          x={actionsMenu.x}
+          y={actionsMenu.y}
+          title={displayName}
+          onClose={() => setActionsMenu(null)}
+          items={[
+            { label: "Refresh server status", icon: <RefreshArrowIcon />, onSelect: () => void refresh(true) },
+            { label: "Remove from recent servers", icon: <TrashIcon />, tone: "danger", onSelect: onRemove },
+          ]}
+        />
+      )}
     </li>
   );
 }
@@ -313,32 +366,41 @@ export function RecentServerCard({
   data,
   onNavigate,
   onOpenAccount,
+  compact = false,
 }: {
   data: AppData;
   onNavigate: (page: PageId, section?: string) => void;
   onOpenAccount: () => void;
+  compact?: boolean;
 }) {
   const [recentServers, setRecentServers] = useState<RecentServerEntry[]>(() => readRecentServers());
+  const [pinnedAddresses, setPinnedAddresses] = useState<string[]>(() => readPinnedRecentServers());
 
   useEffect(() => {
     setRecentServers(readRecentServers());
-    return subscribeRecentServers(() => setRecentServers(readRecentServers()));
+    setPinnedAddresses(readPinnedRecentServers());
+    return subscribeRecentServers(() => {
+      setRecentServers(readRecentServers());
+      setPinnedAddresses(readPinnedRecentServers());
+    });
   }, []);
 
-  const visible = recentServers.slice(0, MAX_RECENT_SERVERS);
+  const visible = recentServers.slice(0, compact ? MAX_RECENT_SERVERS : 4);
 
   if (visible.length === 0) {
     return null;
   }
 
   return (
-    <section className="panel recent-server-panel" aria-label="Recent server">
+    <section className={`panel recent-server-panel ${compact ? "recent-server-panel--strip" : ""}`.trim()} aria-label="Recent server">
       <div className="panel-top recent-server-panel-head">
         <div>
           <span className="section-kicker">{visible.length > 1 ? "RECENT SERVERS" : "RECENT SERVER"}</span>
-          <span className="recent-server-count">
-            {visible.length} of {MAX_RECENT_SERVERS} saved
-          </span>
+          {!compact && (
+            <span className="recent-server-count">
+              {visible.length} recent · {pinnedAddresses.length}/{MAX_PINNED_RECENT_SERVERS} pinned
+            </span>
+          )}
         </div>
         <button type="button" className="ghost-button" onClick={() => onNavigate("servers")}>
           Partnered servers
@@ -352,6 +414,16 @@ export function RecentServerCard({
             entry={entry}
             data={data}
             onOpenAccount={onOpenAccount}
+            pinned={pinnedAddresses.includes(normalizeServerAddress(entry.address) ?? "")}
+            compact={compact}
+            onTogglePin={() => {
+              const key = normalizeServerAddress(entry.address) ?? "";
+              const nextPinned = !pinnedAddresses.includes(key);
+              if (!setRecentServerPinned(entry.address, nextPinned)) return false;
+              setPinnedAddresses(readPinnedRecentServers());
+              setRecentServers(readRecentServers());
+              return true;
+            }}
             onRemove={() => setRecentServers(removeRecentServer(entry.address))}
           />
         ))}

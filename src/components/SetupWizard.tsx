@@ -8,7 +8,7 @@ import { gameProgressView, usernameError, type LoaderId } from "../core/game";
 import { progressView } from "../core/installer";
 import { requiredJava, supportsFabric } from "../core/instances";
 import { fitsJavaForVersion, javaForVersion } from "../core/java";
-import { clampMemory, MEMORY_STEP_MB, normalizeDraft, validateDraft } from "../core/settings";
+import { clampMemory, MEMORY_STEP_MB, validateDraft } from "../core/settings";
 import {
   formatBytes,
   loadSetupState,
@@ -114,8 +114,7 @@ export function SetupWizard({
     setJavaSaving(true);
     setJavaSaveError(null);
     try {
-      const next = normalizeDraft({ ...settingsReady.settings, javaPath });
-      const res = await api.saveSettings(next);
+      const res = await api.updateSettings({ javaPath });
       if (res?.ok && res.state) {
         data.applySettings(res.state);
       } else if (res && !res.ok) {
@@ -215,8 +214,7 @@ export function SetupWizard({
     setDirError(null);
     try {
       const normalized = dirValidation?.normalizedPath || gameDir.trim();
-      const draft = normalizeDraft({ ...settingsReady.settings, gameDir: normalized });
-      const res = await api.saveSettings(draft);
+      const res = await api.updateSettings({ gameDir: normalized });
       if (res && !res.ok) {
         setDirError(res.errors?.[0]?.message ?? "Could not save game directory.");
         return;
@@ -270,8 +268,7 @@ export function SetupWizard({
     setMemSaving(true);
     setMemError(null);
     try {
-      const draft = normalizeDraft({ ...settingsReady.settings, memoryMb: Math.round(memoryMb) });
-      const res = await api.saveSettings(draft);
+      const res = await api.updateSettings({ memoryMb: Math.round(memoryMb) });
       if (res && !res.ok) {
         setMemError(res.errors?.[0]?.message ?? "Could not save memory setting.");
         return;
@@ -309,14 +306,27 @@ export function SetupWizard({
 
   const refreshPrepStatus = useCallback(async () => {
     setCheckingPrep(true);
+    setPrepError(null);
     try {
-      const [gs, cs] = await Promise.all([
-        api.gameStatus(targetVersion, targetLoader).catch(() => null),
-        targetLoader === "fabric" ? api.mapleCoreStatus(targetVersion).catch(() => null) : Promise.resolve(null),
+      const [gameResult, coreResult] = await Promise.allSettled([
+        api.gameStatus(targetVersion, targetLoader),
+        targetLoader === "fabric" ? api.mapleCoreStatus(targetVersion) : Promise.resolve(null),
       ]);
       if (!mountedRef.current) return;
-      if (gs) setGameStatus(gs);
-      setCoreStatus(cs);
+      const failures: string[] = [];
+      if (gameResult.status === "fulfilled") {
+        setGameStatus(gameResult.value);
+      } else {
+        setGameStatus(null);
+        failures.push(`Could not verify Minecraft files: ${errorMessage(gameResult.reason)}`);
+      }
+      if (targetLoader === "fabric" && coreResult.status === "rejected") {
+        setCoreStatus(null);
+        failures.push(`Could not verify Maple Core: ${errorMessage(coreResult.reason)}`);
+      } else {
+        setCoreStatus(coreResult.status === "fulfilled" ? coreResult.value : null);
+      }
+      if (failures.length > 0) setPrepError(failures.join(" "));
     } finally {
       if (mountedRef.current) setCheckingPrep(false);
     }
@@ -332,7 +342,7 @@ export function SetupWizard({
     Boolean(gameDir.trim()) && (dirValidation ? dirValidation.valid : true) && !memoryInputError;
   const javaReadyForPrep = Boolean(compatibleJava);
   const coreReadyForPrep =
-    targetLoader !== "fabric" || !coreStatus || coreStatus.status === "ready";
+    targetLoader !== "fabric" || coreStatus?.status === "ready";
   const filesReadyForPrep = Boolean(gameStatus?.installed) && coreReadyForPrep && !prepError;
 
   const runPreparation = async () => {
@@ -361,12 +371,13 @@ export function SetupWizard({
 
       if (targetLoader === "fabric") {
         setPrepProgress({ stage: "metadata", message: "Preparing in-game Maple Client features...", done: 1, total: 1 });
-        const cs = await api.mapleCoreStatus(targetVersion).catch(() => null);
-        if (cs && cs.status !== "ready") {
-          const repaired = await api.repairMapleCore(targetVersion).catch(() => null);
-          if (mountedRef.current && repaired) setCoreStatus(repaired);
-          if (repaired && repaired.status === "incompatible") {
-            setPrepError(repaired.message);
+        const currentCore = await api.mapleCoreStatus(targetVersion);
+        if (mountedRef.current) setCoreStatus(currentCore);
+        if (currentCore.status !== "ready") {
+          const repaired = await api.repairMapleCore(targetVersion);
+          if (mountedRef.current) setCoreStatus(repaired);
+          if (repaired.status !== "ready") {
+            setPrepError(repaired.message || "Maple Core could not be verified after repair.");
             return;
           }
         }
@@ -390,9 +401,16 @@ export function SetupWizard({
     if (!preparing || prepCancelling) return;
     setPrepCancelling(true);
     try {
-      await api.cancelGameInstall();
-    } catch {
-      // Ignored if worker already finished.
+      const cancelled = await api.cancelGameInstall();
+      if (mountedRef.current && !cancelled) {
+        setPrepError("Maple could not confirm cancellation. The download may already have finished.");
+        setPrepCancelling(false);
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setPrepError(`Could not cancel the download: ${errorMessage(e)}`);
+        setPrepCancelling(false);
+      }
     }
   };
 

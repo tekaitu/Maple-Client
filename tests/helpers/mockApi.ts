@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { api as RealApi } from "../../src/api/client";
+import type { SaveOutcome, Settings, SettingsState } from "../../src/api/types";
 
 type MockApi = {
   [K in keyof typeof RealApi]: ReturnType<typeof vi.fn>;
@@ -17,7 +18,7 @@ export function mockErrorMessage(e: unknown): string {
  * incomplete test mocks before tests fail at runtime.
  */
 export function createApiMock(): MockApi {
-  return {
+  const mock: MockApi = {
     getAppInfo: vi.fn(),
     getSystemInfo: vi.fn(),
     detectJava: vi.fn(),
@@ -111,6 +112,7 @@ export function createApiMock(): MockApi {
     discordAvailable: vi.fn(),
     loadSettings: vi.fn(),
     saveSettings: vi.fn(),
+    updateSettings: vi.fn(),
     resetSettings: vi.fn(),
     mapleCoreStatus: vi.fn(),
     repairMapleCore: vi.fn(),
@@ -164,4 +166,11 @@ export function createApiMock(): MockApi {
     installerLaunch: vi.fn(),
     onInstallerProgress: vi.fn(),
   };
+  mock.updateSettings = vi.fn(async (patch: Partial<Settings>) => {
+    const load = mock.loadSettings as unknown as () => Promise<SettingsState>;
+    const save = mock.saveSettings as unknown as (settings: Settings) => Promise<SaveOutcome>;
+    const current = await load();
+    return save({ ...current.settings, ...patch });
+  });
+  return mock;
 }

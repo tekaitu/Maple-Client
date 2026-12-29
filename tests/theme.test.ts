@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "../src/api/client";
-import { DEFAULT_THEME, THEMES, WELCOME_THEMES, getLauncherThemeAccent, getTheme, hasThemeChoice, initTheme, setTheme } from "../src/core/theme";
+import { DEFAULT_THEME, THEMES, WELCOME_THEMES, getLauncherThemeAccent, getLauncherWindowBackground, getTheme, hasThemeChoice, initTheme, setTheme } from "../src/core/theme";
 import { getNativeFrame, insideTauri, setNativeFrame } from "../src/core/windowFrame";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -61,6 +61,12 @@ describe("appearance", () => {
     expect(getLauncherThemeAccent("light")).toBe("#E25303");
     setTheme("light");
     expect(getLauncherThemeAccent()).toBe("#E25303");
+  });
+
+  it("uses the active theme's semantic background for the native window", () => {
+    expect(getLauncherWindowBackground("light")).toBe("#FFF3EC");
+    expect(getLauncherWindowBackground("classic")).toBe("#0D0D0F");
+    expect(getLauncherWindowBackground("colorful")).toBe("#0F1613");
   });
 
   it("forwards active launcher theme and accent in launch_game IPC args", async () => {

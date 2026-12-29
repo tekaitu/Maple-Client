@@ -1,5 +1,6 @@
 import type { PageId } from "../components/Navigation";
 import { AccountPanel } from "../components/AccountPanel";
+import { PageHeading, StatusPill } from "../components/LauncherDesign";
 import { CharacterPreview } from "../components/CharacterPreview";
 import {
   CheckIcon,
@@ -14,7 +15,8 @@ import {
 } from "../components/Icons";
 import { Button } from "../components/Button";
 import { SkinHead } from "../components/SkinHead";
-import { api } from "../api/client";
+import { api, errorMessage } from "../api/client";
+import { notify } from "../core/notifications";
 import { Badge, Banner, Card } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
 import { useState, type FormEvent } from "react";
@@ -247,7 +249,16 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                 Sign in on mapleclient.net
               </Button>
             )}
-            <Button type="button" variant="secondary" size="md" onClick={() => void api.openWebsite().catch(() => {})}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() =>
+                void api.openWebsite().catch((error: unknown) =>
+                  notify({ title: "Could not open the Maple website", body: errorMessage(error), tone: "bad", category: "system" }),
+                )
+              }
+            >
               Open mapleclient.net
             </Button>
           </div>
@@ -481,24 +492,25 @@ export function AccountsPage({
 
   return (
     <div className="page accounts-page">
-      <header className="page-head accounts-page-head">
-        <div>
-          <p className="eyebrow">{t("accounts.eyebrowIdentity")}</p>
-          <h1>{t("accounts.title")}</h1>
-          <p>{t("accounts.subtitle")}</p>
-        </div>
-        <div className="page-actions">
-          <div className={`account-connection-pill ${signedIn ? "is-connected" : "is-disconnected"}`}>
-            <span className="account-connection-indicator" />
-            {signedIn ? t("accounts.microsoftConnected") : t("accounts.noMicrosoftAccount")}
-          </div>
-          {!signedIn && (
-            <Button variant="primary" size="md" onClick={() => data.account.signIn()} icon={<PlusIcon />}>
-              {t("accounts.addAccount")}
-            </Button>
-          )}
-        </div>
-      </header>
+      <PageHeading
+        className="page-head accounts-page-head"
+        eyebrow={t("accounts.eyebrowIdentity")}
+        title={t("accounts.title")}
+        description={t("accounts.subtitle")}
+        actions={
+          <>
+            <StatusPill tone={signedIn ? "good" : "neutral"} className="account-connection-pill">
+              <span className="account-connection-indicator" />
+              {signedIn ? t("accounts.microsoftConnected") : t("accounts.noMicrosoftAccount")}
+            </StatusPill>
+            {!signedIn && (
+              <Button variant="primary" size="md" onClick={() => data.account.signIn()} icon={<PlusIcon />}>
+                {t("accounts.addAccount")}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="accounts-grid">
         <div className="accounts-main">

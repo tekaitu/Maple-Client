@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ContextMenu, type ContextMenuItem } from "../src/components/ContextMenu";
+import { CustomSelect } from "../src/components/FrontPrimitives";
 import { InstanceCard } from "../src/components/InstanceCard";
 import { Select } from "../src/components/Select";
 import {
@@ -187,6 +188,31 @@ describe("Maple player identity presentation rules", () => {
 });
 
 describe("Custom ContextMenu & Select components", () => {
+  it("keeps repair actions in the version dropdown and invokes them without selecting an option", () => {
+    const onRepairGame = vi.fn();
+    const onRepairJava = vi.fn();
+    const onChange = vi.fn();
+    render(
+      <CustomSelect
+        label="Version"
+        value="1.21.11"
+        options={[{ value: "1.21.11", label: "Minecraft 1.21.11 · Fabric" }]}
+        onChange={onChange}
+        footerActions={[
+          { label: "Verify game & Fabric files", onClick: onRepairGame },
+          { label: "Check / repair Java 21 runtime", onClick: onRepairJava },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Version" }));
+    expect(screen.getByRole("listbox", { name: "Version" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Verify game & Fabric files" }));
+    expect(onRepairGame).toHaveBeenCalledOnce();
+    expect(onRepairJava).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("listbox", { name: "Version" })).toBeNull();
+  });
+
   it("supports keyboard navigation and invokes action items cleanly", () => {
     const onPlay = vi.fn();
     const onDelete = vi.fn();

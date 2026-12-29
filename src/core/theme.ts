@@ -1,3 +1,5 @@
+import { insideTauri } from "./windowFrame";
+
 /**
  * The Website's light/dark palettes are the launcher defaults. Colorful remains
  * an optional Forest palette for players who prefer the older botanical look.
@@ -91,6 +93,7 @@ function apply(theme: ThemeId) {
   root.dataset.theme = theme;
   delete root.dataset.accent;
   root.style.colorScheme = theme === "light" ? "light" : "dark";
+  applyWindowBackground(theme);
   listeners.forEach((listener) => listener());
 }
 
@@ -103,6 +106,21 @@ export function setTheme(id: ThemeId) {
 /** Returns the hex accent colour associated with the active (or specified) launcher theme. */
 export function getLauncherThemeAccent(theme: ThemeId = getTheme()): string {
   return THEMES.find((t) => t.id === theme)?.accent ?? BRAND_ORANGE;
+}
+
+/** Native WebView surface colour used before the frontend has painted. */
+export function getLauncherWindowBackground(theme: ThemeId = getTheme()): string {
+  return THEMES.find((t) => t.id === theme)?.swatch[0] ?? THEMES[0].swatch[0];
+}
+
+function applyWindowBackground(theme: ThemeId) {
+  if (!insideTauri()) return;
+  const color = getLauncherWindowBackground(theme);
+  void import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().setBackgroundColor(color))
+    .catch((error: unknown) => {
+      console.warn("Could not update the Maple window background for the active theme.", error);
+    });
 }
 
 /** Call once before the first render so the window never flashes the wrong colours. */

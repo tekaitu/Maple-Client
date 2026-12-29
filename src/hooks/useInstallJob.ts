@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { GameProgress } from "../api/types";
 import type { LoaderId } from "../core/game";
+import { notify } from "../core/notifications";
 import { createSingleFlight } from "../core/singleFlight";
 
 export interface InstallJob {
@@ -76,7 +77,28 @@ export function useInstallJob(onDone?: () => void): InstallJob {
 
   const cancel = useCallback(() => {
     setCancelling(true);
-    api.cancelGameInstall().catch(() => {});
+    void api.cancelGameInstall().then(
+      (cancelled) => {
+        if (!mounted.current || cancelled) return;
+        setCancelling(false);
+        notify({
+          title: "Download cancellation was not confirmed",
+          body: "The install may already have finished. Maple is checking its result.",
+          tone: "warn",
+          category: "downloads",
+        });
+      },
+      (error: unknown) => {
+        if (!mounted.current) return;
+        setCancelling(false);
+        notify({
+          title: "Could not cancel the Minecraft download",
+          body: errorMessage(error),
+          tone: "bad",
+          category: "downloads",
+        });
+      },
+    );
   }, []);
 
   const reset = useCallback(() => {

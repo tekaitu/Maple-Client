@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { exitText, gameProgressView, usernameError } from "../core/game";
+import { exitText, formatSessionDuration, gameProgressView, usernameError } from "../core/game";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { javaForVersion } from "../core/java";
 import { requiredJava, supportsFabric, supportsOptifine } from "../core/instances";
@@ -42,6 +42,7 @@ export function PlayPanel({
   const [perfPrompt, setPerfPrompt] = useState<"closed" | "setupAndPlay" | "play">("closed");
   // When the current download started, so the panel can show a real elapsed time and average speed.
   const [installStartedAt, setInstallStartedAt] = useState(0);
+  const [sessionNow, setSessionNow] = useState(() => Date.now());
   // Each setup step is tried once per click, so a step that "succeeds" without changing anything cannot repeat forever.
   const tried = useRef({ java: false, game: false });
 
@@ -68,6 +69,13 @@ export function PlayPanel({
   const gamePhase = game.installer.phase;
   const installing = gamePhase === "running" || javaPhase === "running";
   const needsSetup = !javaLoading && game.status !== null && (!launchJavaPath || !game.status.installed);
+
+  useEffect(() => {
+    if (!running || game.startedAt === null) return;
+    setSessionNow(Date.now());
+    const timer = window.setInterval(() => setSessionNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running, game.startedAt]);
 
   useEffect(() => {
     if (gamePhase === "running") setInstallStartedAt((at) => (at === 0 ? Date.now() : at));
@@ -356,7 +364,7 @@ export function PlayPanel({
               variant={action.danger ? "danger" : "primary"}
               size="lg"
               aria-label={action.label}
-              className={`lp-go lp-go-hero ${launching ? "is-launching" : ""}`.trim()}
+              className={`lp-go lp-go-hero ${launching ? "is-launching" : ""} ${running ? "lp-go-running-compact" : ""}`.trim()}
               disabled={action.disabled}
               loading={launching}
               loadingLabel={t("play.launching")}
@@ -420,6 +428,13 @@ export function PlayPanel({
             )
           )}
         </div>
+      )}
+      {variant === "quick" && running && game.startedAt !== null && (
+        <span className="lp-live-session" role="timer" aria-label={`Minecraft running for ${formatSessionDuration(game.startedAt, sessionNow)}`}>
+          <span className="lp-live-session-dot" aria-hidden="true" />
+          <span>RUNNING</span>
+          <time>{formatSessionDuration(game.startedAt, sessionNow)}</time>
+        </span>
       )}
       </div>
       {variant === "full" && (

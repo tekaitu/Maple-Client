@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SetupWizard } from "../src/components/SetupWizard";
 import { analyzeJava, toJavaView } from "../src/core/java";
 import { defaultSetupState, loadSetupState, saveSetupState, shouldAutoOpenSetup } from "../src/core/setup";
@@ -82,6 +82,9 @@ describe("SetupWizard and persistent setup state", () => {
       errors: [],
       state: { ...settingsState(), settings: { ...settingsState().settings, ...next } },
     }));
+    mocked.updateSettings.mockImplementation((patch) =>
+      mocked.saveSettings({ ...settingsState().settings, ...patch }),
+    );
     mocked.gameStatus.mockResolvedValue({
       installed: false,
       minecraft: "1.21.11",
@@ -139,6 +142,34 @@ describe("SetupWizard and persistent setup state", () => {
     const installBtn = screen.getByRole("button", { name: "Install Java 21" });
     fireEvent.click(installBtn);
     expect(startJava).toHaveBeenCalledWith(21);
+  });
+
+  it("keeps setup blocked when game files cannot be verified", async () => {
+    mocked.gameStatus.mockRejectedValue(new Error("the game folder could not be read"));
+    render(<SetupWizard data={makeAppData()} initialStep={6} onComplete={vi.fn()} />);
+
+    expect(await screen.findByText(/Could not verify Minecraft files: the game folder could not be read/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows cancellation failures and re-enables the cancellation control", async () => {
+    let resolveInstall!: (value: Awaited<ReturnType<typeof api.installGame>>) => void;
+    mocked.installGame.mockImplementation(
+      () => new Promise((resolve) => {
+        resolveInstall = resolve;
+      }),
+    );
+    mocked.cancelGameInstall.mockRejectedValue(new Error("installer unavailable"));
+    render(<SetupWizard data={makeAppData()} initialStep={6} onComplete={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare Game Files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(/Could not cancel the download: installer unavailable/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false);
+
+    await act(async () => {
+      resolveInstall({ status: "cancelled", loader: "fabric", message: "Cancelled." });
+    });
   });
 
   it("walks all 7 steps, blocks preparation failure, and completes cleanly on verified success", async () => {
