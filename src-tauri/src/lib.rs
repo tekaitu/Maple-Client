@@ -1027,7 +1027,8 @@ fn prepare_instance_core(app: &AppHandle, root: &Path, cfg: &instance::InstanceC
 
 /// Save the instance's own settings. The previous file is kept next to the store
 /// so a change made by a suggested fix can be undone by hand.
-#[tauri::command]
+// Off the window thread: this copies or downloads files, which froze the window.
+#[tauri::command(async)]
 fn save_instance(app: AppHandle, config: instance::InstanceConfig) -> Result<instance::InstanceView, String> {
     let (root, _) = game_root(&app)?;
     let existing = instance::find(&root, &config.id);
@@ -1101,7 +1102,8 @@ async fn delete_account_playtime(app: AppHandle) -> Result<(), String> {
     .map_err(|e| format!("Could not delete your playtime: {e}"))?
 }
 
-#[tauri::command]
+// Off the window thread: this copies or downloads files, which froze the window.
+#[tauri::command(async)]
 fn clone_instance(app: AppHandle, id: String, name: String, copy_data: bool) -> Result<instance::InstanceView, String> {
     let (root, _) = game_root(&app)?;
     let cloned = instance::clone_instance(&root, &id, &name, copy_data)?;
@@ -1110,7 +1112,8 @@ fn clone_instance(app: AppHandle, id: String, name: String, copy_data: bool) -> 
     Ok(instance::view(&root, &cloned, info.as_ref()))
 }
 
-#[tauri::command]
+// Off the window thread: this copies or downloads files, which froze the window.
+#[tauri::command(async)]
 fn delete_instance(app: AppHandle, id: String, delete_files: bool) -> Result<(), String> {
     let (root, _) = game_root(&app)?;
     instance::delete_instance(&root, &id, delete_files)
@@ -1960,8 +1963,9 @@ async fn launch_game(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    if let Some(cfg) = &instance_cfg {
-        instance::touch(&root, &cfg.id, now_epoch_ms);
+    let played_id = instance::credited_id(&root, instance_cfg.as_ref().map(|c| c.id.as_str()), &info.profile_id);
+    if let Some(id) = &played_id {
+        instance::touch(&root, id, now_epoch_ms);
     }
     let verified_mc_uuid = session
         .as_ref()
@@ -1974,7 +1978,7 @@ async fn launch_game(
         &root,
         &instance::ActiveSessionJournal {
             session_id: playtime_session_id.clone(),
-            instance_id: instance_cfg.as_ref().map(|c| c.id.clone()),
+            instance_id: played_id.clone(),
             minecraft_uuid: verified_mc_uuid.clone(),
             started_at_ms: now_epoch_ms,
             last_heartbeat_ms: now_epoch_ms,
@@ -1988,7 +1992,6 @@ async fn launch_game(
     let log_text = log_path.display().to_string();
     let mc_latest_log = spec.cwd.join("logs").join("latest.log");
     let stats_root = root.clone();
-    let played_id = instance_cfg.as_ref().map(|c| c.id.clone());
     let mut play_session = playtime_sync::RunningSession::start(
         &root,
         playtime_session_id.clone(),

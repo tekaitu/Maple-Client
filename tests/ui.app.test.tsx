@@ -1669,9 +1669,19 @@ describe("Library", () => {
     expect(within(dialog).queryByText("Not in this build")).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: /Custom setup/ }));
     // Step two: the real configuration is written through the backend.
-    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Survival" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Game version" }));
-    fireEvent.click(await screen.findByRole("option", { name: "1.20.6" }));
+    // The suggested name follows the version, so an instance is never named after another one.
+    const nameField = within(dialog).getByLabelText("Name") as HTMLInputElement;
+    const pick = async (version: string) => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Game version" }));
+      fireEvent.click(await screen.findByRole("option", { name: version }));
+    };
+    await pick("1.20.6");
+    expect(nameField.value).toBe("Maple 1.20.6");
+    // A name the person wrote stays.
+    fireEvent.change(nameField, { target: { value: "Survival" } });
+    await pick("1.21.11");
+    expect(nameField.value).toBe("Survival");
+    await pick("1.20.6");
     // Creating waits until Fabric has named the loader build it will install.
     await within(dialog).findByText(/Fabric Loader 0\.17\.0 \+ Maple Client features will be ready/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create instance" }));

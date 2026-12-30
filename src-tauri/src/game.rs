@@ -30,6 +30,8 @@ const ALLOWED_HOSTS: &[&str] = &[
     "piston-meta.mojang.com",
     "piston-data.mojang.com",
     "launchermeta.mojang.com",
+    // The game file of 1.8.9 and other older releases is listed there.
+    "launcher.mojang.com",
     "libraries.minecraft.net",
     "resources.download.minecraft.net",
     "meta.fabricmc.net",
@@ -1295,6 +1297,24 @@ pub fn quick_play_supported(version: &str) -> bool {
     matches!((major, minor), (Some(1), Some(m)) if m >= 20)
 }
 
+/// The logging rules old versions start with. Mojang ships such a file for them too,
+/// but its console output is XML, and it lets the sign-in token into the log.
+const SAFE_LOGGING: &str = include_str!("game_logging.xml");
+
+/// True when a version brings a Log4j that runs commands hidden in a chat message
+/// (Log4Shell). Closed in 2.17. A number that cannot be read counts as unsafe.
+fn needs_safe_logging(version: &Value) -> bool {
+    let libraries = version.get("libraries").and_then(Value::as_array);
+    libraries.into_iter().flatten().any(|lib| {
+        let name = lib.get("name").and_then(Value::as_str).unwrap_or_default();
+        let Some(number) = name.strip_prefix("org.apache.logging.log4j:log4j-core:") else {
+            return false;
+        };
+        let parts: Result<Vec<u32>, _> = number.split('.').map(str::parse::<u32>).collect();
+        parts.map_or(true, |parts| parts < vec![2, 17])
+    })
+}
+
 /// Build the exact command that starts the game. Nothing is run here.
 pub fn build_launch(
     root: &Path,
@@ -1419,6 +1439,13 @@ pub fn build_launch(
     // The person's own options come after the memory limit so they never drop
     // the -Xmx line Minecraft needs.
     args.extend(options.jvm_args.iter().cloned());
+    // After the person's options, so none of them can switch the protection off.
+    if needs_safe_logging(&vanilla) {
+        let rules = root.join("logging").join("maple-log4j.xml");
+        write_atomic(&rules, SAFE_LOGGING).map_err(|_| "Could not write the safe logging rules, so the game was not started.".to_string())?;
+        args.push(format!("-Dlog4j.configurationFile={}", rules.display()));
+        args.push("-Dlog4j2.formatMsgNoLookups=true".to_string());
+    }
     args.extend(jvm.iter().map(|a| substitute(a, &vars)));
     args.push(main_class);
     args.extend(game.iter().map(|a| substitute(a, &vars)));
@@ -1478,6 +1505,7 @@ mod tests {
     fn only_official_https_hosts_are_allowed() {
         let ok = |u: &str| is_allowed_url(&Url::parse(u).unwrap());
         assert!(ok("https://piston-meta.mojang.com/x"));
+        assert!(ok("https://launcher.mojang.com/v1/objects/3870888a6c3d349d3771a3e9d16c9bf5e076b908/client.jar"));
         assert!(ok("https://libraries.minecraft.net/a/b.jar"));
         assert!(ok("https://maven.fabricmc.net/a.jar"));
         assert!(!ok("http://piston-meta.mojang.com/x"));
@@ -1670,6 +1698,38 @@ mod tests {
             assert!(!valid_profile_id(bad), "{bad:?}");
         }
         assert!(valid_profile_id("p-my-pvp-2"));
+    }
+
+    #[test]
+    fn versions_with_an_unsafe_log4j_start_with_safe_logging() {
+        let with = |v: &str| json!({"libraries":[{"name": format!("org.apache.logging.log4j:log4j-core:{v}")}]});
+        for unsafe_version in ["2.0-beta9", "2.8.1", "2.14.1", "2.16.0", "strange"] {
+            assert!(needs_safe_logging(&with(unsafe_version)), "{unsafe_version}");
+        }
+        for safe in ["2.17.0", "2.17.1", "2.19.0", "2.25.2", "3.0.0"] {
+            assert!(!needs_safe_logging(&with(safe)), "{safe}");
+        }
+        assert!(!needs_safe_logging(&json!({"libraries": []})));
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let info = InstallInfo { minecraft: "1.8.9".into(), loader: None, profile_id: "1.8.9".into(), java_major: Some(8) };
+        let mut v = with("2.0-beta9");
+        v["mainClass"] = json!("net.minecraft.client.main.Main");
+        v["assetIndex"] = json!({"id":"1.8"});
+        v["minecraftArguments"] = json!("--username ${auth_player_name}");
+        write_atomic(&vanilla_json_path(root, "1.8.9"), &v.to_string()).unwrap();
+        for lib in merge_libraries(&v, &json!({})) {
+            write_atomic(&root.join("libraries").join(&lib.rel_path), "x").unwrap();
+        }
+        let options = LaunchOptions { jvm_args: vec!["-Dlog4j.configurationFile=mine.xml".into()], ..Default::default() };
+        let player = Player::offline("Steve").unwrap();
+        let spec = build_launch(root, &info, Path::new("java"), &options, &player, "0", None, None, None).unwrap();
+        let rules = root.join("logging").join("maple-log4j.xml");
+        let last = spec.args.iter().rfind(|a| a.starts_with("-Dlog4j.configurationFile=")).unwrap();
+        assert_eq!(last, &format!("-Dlog4j.configurationFile={}", rules.display()));
+        let text = fs::read_to_string(rules).unwrap();
+        assert!(text.contains("nolookups") && text.contains("Session ID is"));
     }
 
     #[test]
