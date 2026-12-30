@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HomeLayoutEditor } from "../src/components/HomeLayoutEditor";
 import { DownloadCenter } from "../src/components/DownloadCenter";
-import { FriendsEcosystemPanel } from "../src/components/FriendsEcosystemPanel";
+import { FriendsOverview } from "../src/components/friends/FriendsOverview";
 import { NotificationBell } from "../src/components/NotificationBell";
 import { InstanceLibraryTools } from "../src/components/InstanceLibraryTools";
 import { recordDownloadJob, clearDownloadHistory } from "../src/core/downloads";
@@ -87,37 +86,6 @@ afterEach(() => {
 });
 
 describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", () => {
-  it("HomeLayoutEditor closes on Escape, saves on Enter, and requires two-step confirm for reset/delete", () => {
-    const onClose = vi.fn();
-    render(
-      <I18nProvider initialLanguage="en">
-        <HomeLayoutEditor open onClose={onClose} />
-      </I18nProvider>,
-    );
-
-    const nameInput = screen.getByPlaceholderText(/Layout name/i);
-    fireEvent.change(nameInput, { target: { value: "PvP Minimal" } });
-    fireEvent.submit(nameInput.closest("form")!);
-    expect(screen.getByText(/Saved layout “PvP Minimal”/i)).toBeTruthy();
-    expect(screen.getByText("PvP Minimal")).toBeTruthy();
-
-    // Two-step delete
-    fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
-    expect(screen.getByRole("button", { name: /Confirm delete/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Confirm delete/i }));
-    expect(screen.queryByText("PvP Minimal")).toBeNull();
-
-    // Two-step reset
-    fireEvent.click(screen.getByRole("button", { name: /Restore default/i }));
-    expect(screen.getByRole("button", { name: /Confirm reset/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Confirm reset/i }));
-    expect(screen.getByText(/Default Home layout restored/i)).toBeTruthy();
-
-    // Escape closes
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
   it("DownloadCenter closes on Escape and confirms before clearing history", () => {
     recordDownloadJob({
       kind: "game",
@@ -133,7 +101,7 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
 
     render(
       <I18nProvider initialLanguage="en">
-        <DownloadCenter open onClose={onClose} data={data} />
+        <DownloadCenter open onClose={onClose} data={data} anchorRef={{ current: null }} />
       </I18nProvider>,
     );
 
@@ -155,7 +123,7 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
 
     const { rerender } = render(
       <I18nProvider initialLanguage="en">
-        <InstanceLibraryTools data={minimalAppData([instA, instB], instA)} onEditInstance={vi.fn()} />
+        <InstanceLibraryTools data={minimalAppData([instA, instB], instA)} />
       </I18nProvider>,
     );
 
@@ -165,7 +133,7 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
 
     rerender(
       <I18nProvider initialLanguage="en">
-        <InstanceLibraryTools data={minimalAppData([instA, instB], instB)} onEditInstance={vi.fn()} />
+        <InstanceLibraryTools data={minimalAppData([instA, instB], instB)} />
       </I18nProvider>,
     );
 
@@ -175,33 +143,34 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
     });
   });
 
-  it("NotificationBell offers clear-category-filter button when category hides all items", () => {
-    notify({ title: "New Update", category: "updates", tone: "info" });
+  it("NotificationBell separates new from earlier, stacks repeats, and removes single entries", () => {
+    for (const body of ["Bedwars", "Survival", "Skyblock"]) notify({ title: "Sodium installed", body, category: "downloads", tone: "good" });
     notify({ title: "Alex is online", category: "friends", tone: "info" });
-
     render(
       <I18nProvider initialLanguage="en">
         <NotificationBell />
       </I18nProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Notifications/i }));
-    expect(screen.getByText("New Update")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /^Friends$/i }));
-    expect(screen.queryByText("New Update")).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: /Important/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Show all categories/i }));
-    fireEvent.click(screen.getByRole("tab", { name: /All/ }));
-    expect(screen.getByText("New Update")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Notifications, 4 new" }));
+    expect(screen.getAllByText("Sodium installed")).toHaveLength(1);
+    expect(screen.getByText("3 similar")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Sodium installed/ }));
+    expect(screen.getByRole("region", { name: "Earlier" }).textContent).toContain("Sodium installed");
+    expect(screen.getByRole("region", { name: "New" }).textContent).toContain("Alex is online");
+    fireEvent.click(screen.getByRole("button", { name: "Remove: Sodium installed" }));
+    expect(screen.queryByText("Sodium installed")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+    expect(screen.queryByRole("region", { name: "New" })).toBeNull();
+    expect(screen.getByText("Alex is online")).toBeTruthy();
   });
 
   it("renders Arabic RTL text in ecosystem components cleanly", () => {
     render(
       <I18nProvider initialLanguage="ar">
-        <FriendsEcosystemPanel friends={[]} blocked={[]} />
+        <FriendsOverview friends={[]} blocked={[]} joining={null} onJoin={null} onMessage={() => {}} onProfile={() => {}} onFind={() => {}} />
       </I18nProvider>,
     );
-    expect(screen.getByText("سجل النشاط والجلسات المشتركة")).toBeTruthy();
+    expect(screen.getByText("ابحث عن اسم ماينكرافت وأرسل طلبًا. سترى هنا متى يلعب أصدقاؤك ويمكنك الانضمام إليهم.")).toBeTruthy();
   });
 });

@@ -1,14 +1,19 @@
-import { Fragment, type RefObject } from "react";
+import { Fragment, type ReactNode, type RefObject } from "react";
 import { api, errorMessage } from "../api/client";
 import { Icon, type IconName } from "./Icon";
 import { LogoBox } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
 import { BrandIcon } from "./BrandIcon";
+import { useRailTip } from "./RailTip";
+import { ShardIcon } from "./ShardIcon";
 import { SkinHead } from "./SkinHead";
+import { isMaplePlusActive } from "../core/maplePlatform";
+import { shardsUrl } from "../core/shards";
 import { useMapleDashboard } from "../hooks/useMapleDashboard";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { notify, type NotificationTarget } from "../core/notifications";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
+import { useNarrowWindow } from "../hooks/useNarrowWindow";
 import { useSubscribed } from "../hooks/useSubscription";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import { useTranslation } from "../i18n";
@@ -115,14 +120,11 @@ export function Sidebar({
   socialBadgeCount = 0,
   newsUnread = false,
 }: SidebarProps) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const { storeUrl } = useMapleDashboard();
-  const subscribed = useSubscribed();
+  const narrow = useNarrowWindow();
+  const slim = collapsed || narrow;
   const snap = maple?.snapshot;
-  const maplePlus =
-    subscribed ||
-    (Boolean(snap?.signedIn && snap.entitlement?.maplePlus) &&
-      (!snap?.entitlement?.expiresAt || Date.parse(snap.entitlement.expiresAt) > Date.now()));
   const shards = snap?.signedIn ? snap.shardsBalance : null;
 
   const isCurrent = (item: NavItem) => {
@@ -132,127 +134,127 @@ export function Sidebar({
     return page === item.id;
   };
 
+  const { handlers, tip } = useRailTip(slim);
+  const count = shards === null ? "" : shards.toLocaleString(lang);
+
   return (
-    <aside className="sidebar">
-      <div className="brand-row">
-        <button
-          type="button"
-          className="brand-link"
-          onClick={() => onNavigate("home")}
-          aria-label={t("nav.homeBrandAria")}
-        >
-          <LogoBox />
-          <span className="brand-copy">
-            <strong>Maple Client</strong>
-            {appVersion && (
-              <small>
-                v{appVersion}
-                {updateAvailable !== null && (
-                  <em className={updateAvailable ? "is-update" : ""}>
-                    {t(updateAvailable ? "launcher.updateAvailable" : "launcher.upToDate")}
-                  </em>
-                )}
-              </small>
-            )}
-          </span>
-        </button>
-        <button
-          type="button"
-          className="collapse-button"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
-          aria-pressed={collapsed}
-        >
-          <Icon name={collapsed ? "chevron" : "menu"} />
-        </button>
-      </div>
+    <aside className="rail" {...handlers}>
+      <button type="button" className="rail-brand" onClick={() => onNavigate("home")} aria-label={t("nav.homeBrandAria")}>
+        <LogoBox />
+        <span className="rail-text">
+          <strong>Maple Client</strong>
+          {appVersion && (
+            <small>
+              v{appVersion}
+              {updateAvailable !== null && (
+                <em className={updateAvailable ? "is-update" : ""}>
+                  {t(updateAvailable ? "launcher.updateAvailable" : "launcher.upToDate")}
+                </em>
+              )}
+            </small>
+          )}
+        </span>
+      </button>
 
       <nav aria-label={t("nav.mainAria")}>
         {NAV_ITEMS.map((item) => {
-          const active = isCurrent(item);
           const label = t(item.labelKey);
           return (
             <Fragment key={item.id}>
-            <button
-              type="button"
-              className={`nav-item ${active ? "is-active" : ""} ${item.group ? "starts-group" : ""}`}
-              aria-label={label}
-              aria-current={active ? "page" : undefined}
-              title={collapsed ? label : undefined}
-              onClick={() => onNavigate(item.id)}
-            >
-              <Icon name={item.icon} size={24} />
-              <span>{label}</span>
-              {item.id === "friends" && socialBadgeCount > 0 && (
-                <span className="nav-item-badge mono" aria-label={t("nav.pendingRequestsAria", { count: socialBadgeCount })}>
-                  {socialBadgeCount > 99 ? "99+" : socialBadgeCount}
-                </span>
+              <RailRow icon={<Icon name={item.icon} size={24} />} label={label} active={isCurrent(item)} group={item.group} onClick={() => onNavigate(item.id)}>
+                {item.id === "friends" && socialBadgeCount > 0 && (
+                  <span className="rail-badge" aria-label={t("nav.pendingRequestsAria", { count: socialBadgeCount })}>
+                    {socialBadgeCount > 99 ? "99+" : socialBadgeCount}
+                  </span>
+                )}
+                {item.id === "news" && newsUnread && <span className="rail-pip" aria-label={t("nav.unreadNews")} />}
+              </RailRow>
+              {item.id === "closet" && storeUrl && (
+                <RailRow
+                  icon={<Icon name="duo:nav_shop" size={24} />}
+                  label={t("launcher.shop")}
+                  title={t("launcher.shopTitle")}
+                  onClick={() => void api.openMaplePage(storeUrl).catch(report("Could not open the Maple store"))}
+                >
+                  <Icon name="external" size={16} className="rail-out" />
+                </RailRow>
               )}
-              {item.id === "news" && newsUnread && (
-                <span className="nav-item-unread-pip" aria-label={t("nav.unreadNews")} title={t("nav.unreadNews")} />
-              )}
-            </button>
-            {item.id === "closet" && storeUrl && (
-              <button
-                type="button"
-                className="nav-item"
-                aria-label={t("launcher.shop")}
-                title={t("launcher.shopTitle")}
-                onClick={() => void api.openMaplePage(storeUrl).catch(report("Could not open the Maple store"))}
-              >
-                <Icon name="duo:nav_shop" size={24} />
-                <span>{t("launcher.shop")}</span>
-                <Icon name="external" size={16} />
-              </button>
-            )}
             </Fragment>
           );
         })}
-
-        <button
-          type="button"
-          className={`nav-item ${settingsOpen ? "is-active" : ""}`}
-          aria-label={t("nav.settings")}
-          aria-expanded={settingsOpen}
-          aria-haspopup="dialog"
-          title={collapsed ? t("nav.settings") : undefined}
+        <RailRow
+          icon={<Icon name="duo:nav_settings" size={24} />}
+          label={t("nav.settings")}
+          active={settingsOpen}
+          group
+          dialog
           onClick={() => onNavigate("settings")}
-        >
-          <Icon name="duo:nav_settings" size={24} />
-          <span>{t("nav.settings")}</span>
-        </button>
+        />
       </nav>
 
-      <div className="sidebar-bottom">
-        <button
-          type="button"
-          className={`sidebar-maple-btn ${maplePlus ? "is-plus" : ""}`.trim()}
-          aria-label="Maple+"
-          title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
-          onClick={() => void api.openWebsite().catch(report("Could not open the Maple website"))}
-        >
-          <img src="/assets/ranks/maple_plus.png" alt="" className="maple-plus-leaf" aria-hidden="true" draggable={false} />
-          <span>Maple+</span>
-        </button>
-        <div className="sidebar-links">
-          {shards !== null && (
-            <span className="sidebar-shards" title={t("nav.shardsTitle", { count: shards })}>
-              <Icon name="leaf" />
-              <span className="mono">{shards}</span>
-            </span>
-          )}
+      <div className="rail-foot">
+        {shards !== null && (
+          <RailRow
+            icon={<ShardIcon size={22} />}
+            label={t("profile.shards", { count })}
+            title={t("nav.shardsOpen")}
+            onClick={() => void api.openMaplePage(shardsUrl(storeUrl)).catch(report("Could not open the Maple store"))}
+          />
+        )}
+        <RailRow
+          icon={<BrandIcon name="discord" size={18} />}
+          label="Discord"
+          title={t("launcher.discord")}
+          onClick={() => void api.openCommunity().catch(report("Could not open Discord"))}
+        />
+        {!narrow && (
           <button
             type="button"
-            className="icon-button"
-            aria-label={t("launcher.discord")}
-            title={t("launcher.discord")}
-            onClick={() => void api.openCommunity().catch(report("Could not open Discord"))}
+            className="rail-row rail-toggle"
+            aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
+            aria-pressed={collapsed}
+            data-rail-tip={t("nav.expandMenu")}
+            onClick={onToggleCollapse}
           >
-            <BrandIcon name="discord" size={18} />
+            <span className="rail-icon is-small">
+              <Icon name="chevron" size={16} />
+            </span>
+            <span className="rail-text">{t("nav.collapseMenu")}</span>
           </button>
-        </div>
+        )}
       </div>
+      {tip}
     </aside>
+  );
+}
+
+function RailRow({ icon, label, title, active, group = false, dialog = false, onClick, children }: {
+  icon: ReactNode;
+  label: string;
+  /** What the row does, where its name alone does not say it. */
+  title?: string;
+  active?: boolean;
+  group?: boolean;
+  /** Opens a window instead of a page. */
+  dialog?: boolean;
+  onClick: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`rail-row ${active ? "is-active" : ""} ${group ? "starts-group" : ""}`.trim()}
+      aria-label={label}
+      aria-current={active && !dialog ? "page" : undefined}
+      aria-expanded={dialog ? Boolean(active) : undefined}
+      aria-haspopup={dialog ? "dialog" : undefined}
+      data-rail-tip={title ?? label}
+      onClick={onClick}
+    >
+      <span className="rail-icon">{icon}</span>
+      <span className="rail-text">{label}</span>
+      {children}
+    </button>
   );
 }
 
@@ -260,7 +262,10 @@ interface HeaderProps {
   page: PageId;
   onOpenSearch: () => void;
   onOpenDownloads: () => void;
-  onCustomize: () => void;
+  downloadsOpen?: boolean;
+  downloadsButtonRef?: RefObject<HTMLButtonElement>;
+  editingHome: boolean;
+  onEditHome: () => void;
   /** Downloads that are running right now. */
   activeDownloads: number;
   onAccountToggle: () => void;
@@ -268,21 +273,28 @@ interface HeaderProps {
   accountOpen: boolean;
   accountButtonRef?: RefObject<HTMLButtonElement>;
   player: { name: string; id: string | null; offline?: boolean } | null;
+  maple?: MapleAccount;
 }
 
 export function Header({
   page,
   onOpenSearch,
   onOpenDownloads,
-  onCustomize,
+  downloadsOpen = false,
+  downloadsButtonRef,
+  editingHome,
+  onEditHome,
   activeDownloads,
   onAccountToggle,
   onNotificationTarget,
   accountOpen,
   accountButtonRef,
   player,
+  maple,
 }: HeaderProps) {
   const { t } = useTranslation();
+  const subscribed = useSubscribed();
+  const maplePlus = subscribed || isMaplePlusActive(maple?.snapshot);
   const customFrame = useCustomFrame();
 
   return (
@@ -290,10 +302,11 @@ export function Header({
       {page === "home" && (
         <button
           type="button"
-          className="icon-button"
-          aria-label={t("launcher.customize")}
-          title={t("launcher.customize")}
-          onClick={onCustomize}
+          className={`icon-button ${editingHome ? "active" : ""}`.trim()}
+          aria-label={t("launcher.editHome")}
+          aria-pressed={editingHome}
+          title={t("launcher.editHome")}
+          onClick={onEditHome}
         >
           <Icon name="edit" />
         </button>
@@ -308,14 +321,28 @@ export function Header({
         <NotificationBell onSelectTarget={onNotificationTarget} />
 
         <button
+          ref={downloadsButtonRef}
           type="button"
-          className="icon-button"
+          className={`icon-button ${downloadsOpen ? "active" : ""}`.trim()}
+          aria-expanded={downloadsOpen}
+          aria-haspopup="dialog"
           aria-label={activeDownloads > 0 ? t("launcher.downloadsActive", { count: activeDownloads }) : t("launcher.downloads")}
           title={t("launcher.downloads")}
           onClick={onOpenDownloads}
         >
           <Icon name="download" />
           {activeDownloads > 0 && <span className="bell-dot" aria-hidden="true" />}
+        </button>
+
+        <button
+          type="button"
+          className={`plus-button ${maplePlus ? "is-plus" : ""}`.trim()}
+          aria-label="Maple+"
+          title={maplePlus ? t("nav.maplePlusActiveTitle") : t("nav.maplePlusExploreTitle")}
+          onClick={() => void api.openWebsite().catch(report("Could not open the Maple website"))}
+        >
+          <img src="/assets/ranks/maple_plus.png" alt="" className="maple-plus-leaf" aria-hidden="true" draggable={false} />
+          <span dir="ltr">Maple+</span>
         </button>
 
         <button

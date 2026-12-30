@@ -1,3 +1,4 @@
+import type { SavedServerEvidence } from "../core/servers";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getLauncherThemeAccent, getTheme, type ThemeId } from "../core/theme";
@@ -346,6 +347,14 @@ export const api = {
   /** The game's own Server List Ping, run by the launcher. */
   serverStatus: (address: string) =>
     call<ServerStatus>("server_status", { address }, () => webFallback.serverStatus(address)),
+  /** The player's own picture behind the Play area, as a data address. */
+  readPlayBackground: () => call<string | null>("read_play_background", undefined, webFallback.readPlayBackground),
+  /** Saves that picture (a JPEG data address), or removes it. */
+  savePlayBackground: (picture: string | null) =>
+    call<void>("save_play_background", { picture }, () => webFallback.savePlayBackground(picture)),
+  /** What the game's logs and server lists say about the addresses older versions saved. */
+  savedServerEvidence: () =>
+    call<SavedServerEvidence>("saved_server_evidence", undefined, async () => ({ transfers: [], listed: [] })),
   /** Resolves dynamic server identity, directory recognition, and safe Discord branding metadata. */
   resolveServerIdentity: (address: string) =>
     call<ServerIdentity | null>("resolve_server_identity", { address }, () =>

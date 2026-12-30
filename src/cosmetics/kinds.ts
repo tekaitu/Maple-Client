@@ -8,6 +8,9 @@ import { boundsOf, IDENTITY, movePiece, moved, multiply, scaled, STRIDE, type Bo
 export const KINDS = ["cloaks", "wings", "hats", "back_items", "nametags", "pets", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 
+type Parts = ReadonlyArray<{ corners: Float32Array }>;
+type Measure = (size: readonly [number, number, number], parts: Parts, bounds: Bounds) => number;
+
 export interface KindRules {
   label: TranslationKey;
   /** `cape` draws the texture as Minecraft's cape. `model` draws the .bbmodel. */
@@ -16,8 +19,11 @@ export interface KindRules {
   view: number;
   /** Whether a model already sits where this kind belongs. Then it stays exactly as it was made. */
   inPlace: (middle: readonly [number, number, number], bounds: Bounds) => boolean;
-  /** Its widest side has to be between these; anything else is brought to `fit`. */
-  size: { measure: (size: readonly [number, number, number]) => number; min: number; max: number; fit: number };
+  /**
+   * What `measure` finds has to be between `min` and `max` pixels. What is a little outside is brought
+   * to the nearer of the two; `fit` is for a model that was plainly drawn in another unit.
+   */
+  size: { measure: Measure; min: number; max: number; fit: number };
   /** Where a model that was made around the origin goes. `inside` is the lowest surface over its middle. */
   seat: (bounds: Bounds, inside: number) => [number, number, number];
 }
@@ -36,6 +42,8 @@ const anywhere = { measure: widest, min: 0, max: Infinity, fit: 1 };
 /** What touches the back stands off a little, so that it doesn't cut into the jacket. */
 const BACK = 2.3;
 const ON_THE_HEAD = 32.1;
+/** A brim may not get wider than this, however small the crown was drawn. */
+const WIDEST_HAT = 18;
 
 export const KIND_RULES: Record<Kind, KindRules> = {
   cloaks: {
@@ -59,7 +67,8 @@ export const KIND_RULES: Record<Kind, KindRules> = {
     drawn: "model",
     view: 28,
     inPlace: ([x, y, z], b) => Math.abs(x) < 5 && Math.abs(z) < 8 && y > 24 && b.min[1] > 16 && b.min[1] < 38,
-    size: { measure: ([w, , d]) => Math.max(w, d), min: 7, max: 14, fit: 10.5 },
+    // The head is 8 wide and its second layer 9. What has to go around it is the crown, not the brim.
+    size: { measure: crown, min: 9.2, max: 12, fit: 9.2 },
     // The head goes into a hat until it touches the inside. A brim can hang lower than that, but not much.
     seat: (b, inside) => [-middle(b, 0), ON_THE_HEAD - Math.min(inside, b.min[1] + 4), -middle(b, 2)],
   },
@@ -114,25 +123,75 @@ export function kindOf(name: string): Kind {
 
 /**
  * How a model gets to its place on the player. One that was drawn on the player keeps its size and
- * place to the pixel. One that was drawn around the origin is seated where its kind belongs.
+ * place to the pixel. A hat that says how Minecraft should put it on a head (`worn`) is worn like
+ * that. Any other one that was drawn around the origin is seated where its kind belongs.
  */
-export function placement(kind: Kind, parts: ReadonlyArray<{ corners: Float32Array }>): Matrix {
+export function placement(kind: Kind, parts: Parts, worn: Matrix | null = null): Matrix {
   const rules = KIND_RULES[kind];
   const bounds = boundsOf(parts);
   if (!bounds) return IDENTITY;
   const centres = [centre(bounds, 0), centre(bounds, 1), centre(bounds, 2)] as const;
   if (rules.inPlace(centres, bounds)) return IDENTITY;
+  if (kind === "hats" && worn && fitsAHead(parts, worn)) return worn;
   const size = [0, 1, 2].map((axis) => bounds.max[axis] - bounds.min[axis]) as [number, number, number];
-  const measured = Math.max(rules.size.measure(size), 0.5);
-  const by = measured < rules.size.min || measured > rules.size.max ? rules.size.fit / measured : 1;
+  const { measure, min, max, fit } = rules.size;
+  const measured = Math.max(measure(size, parts, bounds), 0.5);
+  let by = 1;
+  if (measured < min / 2 || measured > max * 2) by = fit / measured;
+  else if (measured < min) by = min / measured;
+  else if (measured > max) by = max / measured;
+  if (kind === "hats") by = Math.min(by, Math.max(1, WIDEST_HAT / Math.max(size[0], size[2])));
   const matrix = scaled([by, by, by]);
   const now = parts.map((part) => movePiece({ texture: null, corners: part.corners }, matrix));
   const around = boundsOf(now)!;
   return multiply(moved(rules.seat(around, lowestOver(middle(around, 0), middle(around, 2), now) ?? around.min[1])), matrix);
 }
 
+/** Whether what a file says about being worn really puts it on a head. Many files hold leftovers there. */
+function fitsAHead(parts: Parts, worn: Matrix): boolean {
+  const now = parts.map((part) => movePiece({ texture: null, corners: part.corners }, worn));
+  const b = boundsOf(now)!;
+  const widths = [b.max[0] - b.min[0], b.max[2] - b.min[2]];
+  return Math.abs(centre(b, 0)) < 6 && Math.abs(centre(b, 2)) < 8 && b.min[1] > 18 && b.min[1] < 36 && Math.min(...widths) >= 6 && Math.max(...widths) <= 32;
+}
+
+/**
+ * How wide a hat is where the head goes in. It is cut at several heights: the brim is the few cuts
+ * that are much wider than the others.
+ */
+function crown(size: readonly [number, number, number], parts: Parts, bounds: Bounds): number {
+  const cuts: number[] = [];
+  for (let i = 1; i <= 12; i += 1) {
+    const width = widthAt(bounds.min[1] + (size[1] * i) / 20, parts);
+    if (width > 0) cuts.push(width);
+  }
+  if (cuts.length === 0) return Math.max(size[0], size[2]);
+  cuts.sort((a, b) => a - b);
+  const usual = cuts[Math.floor(cuts.length / 2)];
+  return Math.max(...cuts.filter((width) => width <= usual * 1.35));
+}
+
+/** How wide the model is at a height, between its width and its depth. */
+function widthAt(y: number, parts: Parts): number {
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { corners: c } of parts) {
+    for (let i = 0; i < c.length; i += 3 * STRIDE) {
+      for (let edge = 0; edge < 3; edge += 1) {
+        const a = i + edge * STRIDE;
+        const b = i + ((edge + 1) % 3) * STRIDE;
+        if (c[a + 1] < y === c[b + 1] < y) continue;
+        const share = (y - c[a + 1]) / (c[b + 1] - c[a + 1]);
+        const x = c[a] + share * (c[b] - c[a]);
+        const z = c[a + 2] + share * (c[b + 2] - c[a + 2]);
+        [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+      }
+    }
+  }
+  return x1 > x0 ? Math.sqrt((x1 - x0) * Math.max(z1 - z0, 0)) : 0;
+}
+
 /** The height of the lowest surface right above or below a point, or null where there is none. */
-function lowestOver(x: number, z: number, parts: ReadonlyArray<{ corners: Float32Array }>): number | null {
+function lowestOver(x: number, z: number, parts: Parts): number | null {
   let lowest: number | null = null;
   for (const { corners: c } of parts) {
     for (let i = 0; i < c.length; i += 3 * STRIDE) {

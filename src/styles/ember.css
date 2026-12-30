@@ -57,9 +57,6 @@ h1, h2, h3, h4 {
   font-weight: 700;
 }
 ::selection { background: rgb(var(--accent-rgb) / 0.34); color: var(--text); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
-* { scrollbar-color: var(--border-strong) transparent; }
 
 /* ---------------------------------------------------------------- surface edges
    Every raised surface keeps a single crisp hairline border (`--depth-edge`)
@@ -567,8 +564,7 @@ h1, h2, h3, h4 {
 .modal-backdrop { background: var(--scrim); backdrop-filter: blur(10px); }
 .modal,
 .welcome,
-.create-instance,
-.bell-panel {
+.create-instance {
   border: 1px solid var(--depth-edge-strong);
   border-radius: var(--radius-window);
   background: var(--glass-strong);
@@ -793,14 +789,6 @@ h1, h2, h3, h4 {
    The Versions rail is exactly as tall as its content, so on a short window its
    Install button was pushed under the fold with no way to reach it. The panel
    scrolls itself and keeps its sticky position at the top of the column. */
-@media (min-width: 1181px) {
-  .vx-rail {
-    max-height: calc(100vh - 24px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-}
 
 /* Recently played's empty state sits inside .home-section cleanly without a second border. */
 
@@ -808,43 +796,10 @@ h1, h2, h3, h4 {
    Right-clicking the Discord pill is answered by the launcher: the same
    hairline surface, corner and type as every other panel. */
 .ctx-scrim { position: fixed; inset: 0; z-index: 120; background: transparent; }
-.ctx-menu {
-  position: fixed;
-  z-index: 121;
-  padding: 6px;
-  border: 1px solid var(--depth-edge-strong);
-  border-radius: 12px;
-  background: var(--raised-solid);
-  box-shadow: var(--shadow-lg);
-  animation: ctx-in 110ms var(--ease);
-}
 @keyframes ctx-in {
   from { opacity: 0; transform: translateY(4px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
-.ctx-menu-title {
-  margin: 2px 8px 6px;
-  font-size: 0.68rem;
-  color: var(--faint);
-}
-.ctx-item {
-  display: grid;
-  gap: 1px;
-  width: 100%;
-  padding: 8px 10px;
-  text-align: left;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-size: 0.84rem;
-  cursor: pointer;
-}
-.ctx-item small { color: var(--faint); font-size: 0.7rem; }
-.ctx-item:hover { background: rgba(255, 255, 255, 0.07); }
-.ctx-item:focus-visible { outline: 2px solid var(--depth-edge-accent); outline-offset: -2px; }
-:root[data-theme="light"] .ctx-item:hover { background: rgba(74, 40, 22, 0.08); }
 
 /* ---------------------------------------------------------------- Discord colour
    The one button that is allowed a second brand: on hover it becomes Discord's

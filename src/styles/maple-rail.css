@@ -1,0 +1,147 @@
+/*
+ * The side menu. Every row keeps its icon in the same column, open or minimized, so that
+ * nothing jumps when the menu changes width: only the words beside the icons come and go.
+ */
+:root { --rail-wide: 200px; --rail-slim: 68px; }
+.launcher {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--rail-wide) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  transition: grid-template-columns 200ms cubic-bezier(.2, .8, .2, 1);
+}
+.launcher.is-slim { grid-template-columns: var(--rail-slim) minmax(0, 1fr); }
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+  border-inline-end: var(--mh-line);
+  background: var(--shell);
+  user-select: none;
+}
+:root #root .rail-brand { display: flex; flex: none; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 7px; border: 0; border-radius: 12px; background: none; color: var(--ink); text-align: start; white-space: nowrap; }
+.rail-brand .logo-wrap { flex: none; width: 34px; height: 34px; padding: 0; border: 0; background: none; box-shadow: none; }
+.rail-brand .logo-wrap img { width: 34px; height: 34px; object-fit: contain; }
+.rail-brand .rail-text { display: grid; gap: 3px; }
+.rail-brand strong { font: 800 14px/1 var(--font-display); letter-spacing: -.01em; }
+.rail-brand small { color: var(--muted); font-size: 11px; line-height: 1; }
+.rail-brand em { margin-inline-start: 5px; color: var(--good); font-style: normal; font-weight: 650; }
+.rail-brand em.is-update { color: var(--accent-soft-text); }
+
+.rail nav { flex: 1; min-height: 0; margin: 12px 0 0; overflow: hidden auto; scrollbar-width: none; }
+.rail nav::-webkit-scrollbar { display: none; }
+.rail-foot { flex: none; margin-top: 8px; padding-top: 8px; border-top: var(--mh-line); }
+
+:root:root #root .rail-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+  margin: 0 0 2px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font: 600 13px/1.2 var(--font);
+  text-align: start;
+  white-space: nowrap;
+  transform: none;
+  transition: background-color var(--k-ease), color var(--k-ease);
+}
+:root:root #root .rail-row.starts-group { margin-top: 14px; }
+:root:root #root .rail-row:hover:not(.is-active) { background: var(--k-hover); color: var(--ink); }
+:root:root #root .rail-row:active { background: var(--k-hover); }
+:root:root #root .rail-row:focus-visible, :root:root #root .rail-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:root:root #root .rail-row.is-active { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+/* One column for every kind of mark: menu icons, the Shard, Discord. */
+.rail-icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; }
+:root:root #root .rail-icon > .icon { --cell: 24px; --sheet: var(--icons-24); }
+:root:root #root .rail-icon > .icon-duo { --icon-accent: color-mix(in srgb, var(--accent-bright) 72%, var(--muted)); }
+:root:root #root .rail-row:is(:hover, .is-active) .icon-duo { --icon-accent: var(--accent-bright); }
+:root:root #root .rail-icon.is-small > .icon { --cell: 16px; --sheet: var(--icons-16); }
+.rail-toggle .rail-icon { transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.rail-toggle:not([aria-pressed="true"]) .rail-icon { transform: scaleX(-1); }
+[dir="rtl"] .rail-toggle .rail-icon { transform: scaleX(-1); }
+[dir="rtl"] .rail-toggle:not([aria-pressed="true"]) .rail-icon { transform: none; }
+
+.rail-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; transition: opacity 140ms ease; }
+.is-slim .rail-text { opacity: 0; }
+:root:root #root .rail-row > .rail-out { --cell: 16px; --sheet: var(--icons-16); flex: none; color: var(--faint); }
+.is-slim .rail-out { visibility: hidden; }
+
+.rail-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.rail-pip { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-bright); }
+/* Minimized, both sit on the icon's corner, with a ring that lifts them off it. */
+.is-slim .rail-badge { position: absolute; top: 2px; inset-inline-start: 26px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9.5px; box-shadow: 0 0 0 2px var(--shell); }
+.is-slim .rail-pip { position: absolute; top: 7px; inset-inline-start: 31px; box-shadow: 0 0 0 2px var(--shell); }
+
+.rail-tip {
+  position: fixed;
+  z-index: 140;
+  max-width: 220px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font: 600 12.5px/1.3 var(--font);
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: rail-tip-in 110ms ease-out backwards;
+}
+@keyframes rail-tip-in { from { opacity: 0; } }
+
+@media (max-height: 660px) {
+  :root:root #root .rail-row { height: 33px; margin-bottom: 1px; }
+  :root:root #root .rail-row.starts-group { margin-top: 8px; }
+  .rail nav { margin-top: 6px; }
+  .rail-foot { margin-top: 4px; padding-top: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launcher, .rail-text, .rail-toggle .rail-icon { transition: none; }
+  .rail-tip { animation: none; }
+}
+
+/* ---- Maple+ stands beside the account it belongs to, as on the website ---- */
+:root:root #root .topbar .plus-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  margin-inline-start: 6px;
+  padding: 0 14px 0 11px;
+  border: 1px solid rgb(200 138 4 / .5);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fffbf0, #fff0c6 50%, #ffdf91);
+  box-shadow: none;
+  color: #5e3a00;
+  font: 700 12.5px/1 var(--font);
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  transition: border-color var(--k-ease), filter var(--k-ease);
+}
+:root:root #root .topbar .plus-button:hover { border-color: rgb(184 123 0 / .9); filter: brightness(1.03); }
+:root:root #root .topbar .plus-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plus-button img { width: 17px; height: 17px; object-fit: contain; }
+/* On the dark window the full gold would shine brighter than Play. */
+:root:root:is([data-theme="classic"], [data-theme="colorful"]) #root .topbar .plus-button { border-color: rgb(246 200 96 / .34); background: rgb(246 200 96 / .1); color: #f8d88a; }
+:root:root:is([data-theme="classic"], [data-theme="colorful"]) #root .topbar .plus-button:hover { border-color: rgb(246 200 96 / .6); background: rgb(246 200 96 / .16); }
+@media (max-width: 1000px) {
+  :root:root #root .topbar .plus-button { justify-content: center; width: 38px; padding: 0; }
+  .plus-button span { display: none; }
+}
+
+/* ---- Maple Shards ---- */
+.shard-icon { display: block; flex: none; object-fit: contain; }
+.shard-count { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }

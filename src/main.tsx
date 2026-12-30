@@ -34,6 +34,9 @@ import "./styles/maple-identity.css";
 import "./styles/launcher-system.css";
 import "./styles/maple-launcher.css";
 import "./styles/maple-kit.css";
+import "./styles/maple-rail.css";
+import "./styles/maple-home.css";
+import "./styles/maple-glass.css";
 
 initTheme();
 initWindowFrame();

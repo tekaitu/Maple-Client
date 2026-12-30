@@ -14,15 +14,6 @@ import {
   toggleInstanceFavorite,
   updateInstanceMeta,
 } from "../src/core/instanceMeta";
-import {
-  applyNamedHomeLayout,
-  getHomeLayout,
-  moveHomeWidget,
-  resetHomeLayout,
-  saveNamedHomeLayout,
-  setHomeWidgetSize,
-  toggleHomeWidget,
-} from "../src/core/homeLayout";
 import { buildGamingInsights, adoptPlaySessions, evaluateMilestones } from "../src/core/insights";
 import {
   createInstanceSnapshot,
@@ -81,7 +72,6 @@ function makeInstance(overrides: Partial<InstanceView> = {}): InstanceView {
 describe("Maple Ecosystem Core", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    resetHomeLayout();
     resetSocialActivity();
     resetNotifications();
     setSeasonalPreference("auto");
@@ -127,21 +117,6 @@ describe("Maple Ecosystem Core", () => {
     expect(meta.tags).toEqual(["smp", "fabric"]);
     expect(meta.accentHex).toBe("#4CAF6E");
     expect(collectAllTags({ "inst-1": meta })).toEqual(["fabric", "smp"]);
-  });
-
-  it("supports Home layout reorder, visibility, resize, named layouts, and reset", () => {
-    const initial = getHomeLayout().widgets[0].id;
-    moveHomeWidget(initial, "down");
-    expect(getHomeLayout().widgets[1].id).toBe(initial);
-    toggleHomeWidget("insights");
-    setHomeWidgetSize("quickJoin", "wide");
-    const saved = saveNamedHomeLayout("Compact");
-    expect(saved).not.toBeNull();
-    resetHomeLayout();
-    expect(getHomeLayout().widgets.find((w) => w.id === "insights")?.visible).toBe(true);
-    applyNamedHomeLayout(saved!.id);
-    expect(getHomeLayout().widgets.find((w) => w.id === "insights")?.visible).toBe(false);
-    expect(getHomeLayout().widgets.find((w) => w.id === "quickJoin")?.size).toBe("wide");
   });
 
   it("computes real gaming insights and event-driven milestones", () => {

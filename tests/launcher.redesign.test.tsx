@@ -165,12 +165,12 @@ describe("Play screen", () => {
 
   it("changes the background and remembers it", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Change background" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Minecraft 1.19" }));
-    await waitFor(() => expect(document.querySelector(".mh-hero__art")?.getAttribute("src")).toContain("1-19"));
+    fireEvent.click(screen.getByRole("button", { name: "Background" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Minecraft 1.19" }));
+    await waitFor(() => expect(document.querySelector(".play-backdrop img")?.getAttribute("src")).toContain("1-19"));
     cleanup();
     render(<App />);
-    expect(document.querySelector(".mh-hero__art")?.getAttribute("src")).toContain("1-19");
+    expect(document.querySelector(".play-backdrop img")?.getAttribute("src")).toContain("1-19");
   });
 });
 

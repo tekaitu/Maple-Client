@@ -16,6 +16,7 @@
 //!   `details` = `Playing Multiplayer`, `state` = `Server: <actual address>`.
 
 use crate::server_recognition::{ServerIdentity, normalize_server_target};
+use crate::server_session::is_shareable;
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -57,50 +58,6 @@ const ALLOWED_SERVER_ICON_HOSTS: &[&str] = &[
 /// Normalizes a server address (hosts, IPv4, IPv6, `minecraft://`, Java `host/ip:port`, and default `:25565`).
 pub fn normalize_server_address(raw: &str) -> Option<(String, String)> {
     normalize_server_target(raw).map(|t| (t.host, t.display_ip))
-}
-
-/// Parses a single Minecraft client log line to detect server connection / disconnection transitions.
-/// Returns `Some(Some(ip))` when connecting to a multiplayer server, `Some(None)` when returning
-/// to the menu/singleplayer/closing, or `None` when the line does not change server state.
-pub fn parse_log_server_transition(line: &str) -> Option<Option<String>> {
-    if let Some(idx) = line.find("Connecting to ") {
-        let rest = &line[idx + "Connecting to ".len()..];
-        let mut parts = rest.splitn(2, ',');
-        let raw_host = parts.next().map(str::trim).unwrap_or("");
-        let raw_port = parts.next().map(str::trim).and_then(|p| {
-            let digits: String = p.chars().take_while(|c| c.is_ascii_digit()).collect();
-            digits.parse::<u16>().ok()
-        });
-        let candidate = match raw_port {
-            Some(port) if port != 25565 => {
-                // Only append `, port` if raw_host doesn't already carry an explicit port.
-                if let Some(t) = normalize_server_target(raw_host) {
-                    if t.port.is_some() {
-                        raw_host.to_string()
-                    } else {
-                        format!("{raw_host}:{port}")
-                    }
-                } else {
-                    format!("{raw_host}:{port}")
-                }
-            }
-            _ => raw_host.to_string(),
-        };
-        if let Some(target) = normalize_server_target(&candidate) {
-            return Some(Some(target.display_ip));
-        }
-    }
-    if line.contains("Saving chunks for level")
-        || line.contains("Stopping!")
-        || line.contains("Stopping worker threads")
-        || line.contains("Disconnected from server")
-        || line.contains("Starting integrated minecraft server")
-        || line.contains("Stopping singleplayer server")
-        || line.contains("Lost connection:")
-    {
-        return Some(None);
-    }
-    None
 }
 
 /// Discord application IDs are numeric "snowflakes" of 17 to 20 digits.
@@ -321,6 +278,21 @@ pub fn normalize_presence_with_server(
     } else {
         None
     };
+    // Home servers, bare IP addresses and internal hosts are never named on Discord.
+    let private_server = server_target.as_ref().is_some_and(|t| !is_shareable(&t.display_ip));
+    if private_server {
+        return Presence {
+            details: "Playing Multiplayer".to_string(),
+            state: Some("On a private server".to_string()),
+            started_at: raw.started_at,
+            large_image: Some(GENERIC_MULTIPLAYER_IMAGE_KEY.to_string()),
+            large_text: Some("Minecraft Multiplayer".to_string()),
+            small_image: Some(LARGE_IMAGE_KEY.to_string()),
+            small_text: Some(MAPLE_APP_TITLE.to_string()),
+            server_address: None,
+            in_game: true,
+        };
+    }
 
     if let Some(target) = server_target {
         if let Some(identity) = server.filter(|s| s.recognized) {
@@ -947,10 +919,10 @@ mod tests {
 
     #[test]
     fn unknown_server_shows_playing_multiplayer_with_generic_image_and_maple_small_logo() {
-        let unknown_id = sample_identity("198.51.100.77:25566", false, None, None);
+        let unknown_id = sample_identity("unlisted.example.org:25566", false, None, None);
         let p = normalize_presence_with_server(
             &Presence {
-                server_address: Some("198.51.100.77:25566".into()),
+                server_address: Some("unlisted.example.org:25566".into()),
                 ..sample_base()
             },
             Some("069a79f444e94726a5befca90e38aaf5"),
@@ -959,48 +931,12 @@ mod tests {
             Some(&unknown_id),
         );
         assert_eq!(p.details, "Playing Multiplayer");
-        assert_eq!(p.state.as_deref(), Some("Server: 198.51.100.77:25566"));
+        assert_eq!(p.state.as_deref(), Some("Server: unlisted.example.org:25566"));
         assert_eq!(p.large_image.as_deref(), Some(GENERIC_MULTIPLAYER_IMAGE_KEY));
         assert_eq!(p.large_text.as_deref(), Some("Minecraft Multiplayer"));
         assert_eq!(p.small_image.as_deref(), Some(LARGE_IMAGE_KEY));
         assert_eq!(p.small_text.as_deref(), Some("Maple Client"));
-        assert_eq!(p.server_address.as_deref(), Some("198.51.100.77:25566"));
-    }
-
-    #[test]
-    fn log_line_parser_detects_server_connect_and_disconnect() {
-        assert_eq!(
-            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to mc.hypixel.net., 25565"),
-            Some(Some("mc.hypixel.net".to_string()))
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to 2b2t.org, 25566"),
-            Some(Some("2b2t.org:25566".to_string()))
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to play.wynncraft.com/104.18.10.2, 25565"),
-            Some(Some("play.wynncraft.com".to_string()))
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to /198.51.100.4:25566"),
-            Some(Some("198.51.100.4:25566".to_string()))
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:00:01] [Render thread/INFO]: Connecting to [2001:db8::1]:25566"),
-            Some(Some("[2001:db8::1]:25566".to_string()))
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:10:00] [Render thread/INFO]: Starting integrated minecraft server"),
-            Some(None)
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:10:00] [Render thread/INFO]: Stopping!"),
-            Some(None)
-        );
-        assert_eq!(
-            parse_log_server_transition("[12:10:00] [Render thread/INFO]: Chat message hello"),
-            None
-        );
+        assert_eq!(p.server_address.as_deref(), Some("unlisted.example.org:25566"));
     }
 
     #[test]

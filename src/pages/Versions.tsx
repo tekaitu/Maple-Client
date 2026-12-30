@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { api, errorMessage } from "../api/client";
 import type { InstanceView, OptifineEdition, VersionEntry } from "../api/types";
+import { Button } from "../components/Button";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { CreateInstanceDialog } from "../components/CreateInstance";
 import { InstallDialog } from "../components/InstallDialog";
@@ -24,6 +25,8 @@ import {
   supportsOptifine,
   type FamilyGroup,
 } from "../core/instances";
+import { gameInstallView } from "../core/installProgress";
+import { toggleInstanceFavorite, useInstanceMetaMap } from "../core/instanceMeta";
 import { useLocalPlaytime } from "../core/insights";
 import { javaForVersion } from "../core/java";
 import { usernameError } from "../core/game";
@@ -33,7 +36,9 @@ import { usePlayAs } from "../hooks/usePlayAs";
 import { formatPlaytimeLocalized, useTranslation } from "../i18n";
 
 /** How many release chips a family card shows before the `+n` control opens the rest. */
-const CHIPS_SHOWN = 8;
+const CHIPS_SHOWN = 6;
+/** From this many on, the list of instances gets its own search. */
+const MANY_INSTANCES = 6;
 
 /** Short version label for a family card: `1.21` for the modern families, `other` never shows. */
 function familyLabel(key: string): string {
@@ -42,13 +47,9 @@ function familyLabel(key: string): string {
 }
 
 /**
- * Versions & Instances: one section, two lists.
- *
- * The grid is what can still be installed, one card per Minecraft family with
- * its own artwork, the family number in the middle and that family's releases as
- * chips. Choosing a chip fills the panel on the right: the release, its loader,
- * the instances built from it, and Play. Instances are the second list, below the
- * grid, so an installed game is never mixed into the list of things to install.
+ * Versions: what is on this PC first, then everything that can still be installed, one card per
+ * Minecraft family. The panel on the right is about the release that is chosen: what it needs, its
+ * loader, the instances made from it, and Play or Install.
  */
 export function VersionsPage({
   data,
@@ -65,6 +66,8 @@ export function VersionsPage({
   const [catalog, setCatalog] = useState<VersionEntry[] | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [instanceText, setInstanceText] = useState("");
+  const instanceMeta = useInstanceMetaMap();
   const [familyFilter, setFamilyFilter] = useState<"all" | "installed" | "modern" | "classic">("all");
   const [snapshotsOpen, setSnapshotsOpen] = useState(false);
   /** Families whose chips have been opened past the first row. */
@@ -211,9 +214,12 @@ export function VersionsPage({
   const installed = game.status?.installed === true && game.status.minecraft === version;
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const downloading = game.installer.phase === "running";
+  // Speed and time left are in the download list; here only how far it is.
+  const install = game.installer.phase === "running" ? gameInstallView(game.installer.progress, 0, 0) : null;
   const launchVersion = selection.instance?.minecraft ?? version;
   const javaNeeded = requiredJava(launchVersion, selection.instance?.loader ?? loader);
   const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
+  const versionJava = requiredJava(version, loader);
   const launchJavaPath = selection.instance?.javaPath ?? java?.path ?? null;
   const nameProblem = playAs.mode === "offline" ? usernameError(playAs.name) : null;
   const released = current?.versions.find((v) => v.id === version)?.released ?? null;
@@ -365,7 +371,7 @@ export function VersionsPage({
         label: "Open folder",
         icon: <Icon name="folder" />,
         dividerBefore: true,
-        onSelect: () => void api.openInstanceFolder(instance.id).catch((e) => setActionError(errorMessage(e))),
+        onSelect: () => openFolder(instance.id),
       },
       {
         label: "Instance settings",
@@ -380,6 +386,77 @@ export function VersionsPage({
       items,
     });
   };
+
+  const openFolder = (id: string) => void api.openInstanceFolder(id).catch((e) => setActionError(errorMessage(e)));
+  const instanceQuery = instances.length >= MANY_INSTANCES ? instanceText.trim().toLowerCase() : "";
+  const listed = sortInstances(instances, "recent")
+    .filter((instance) => {
+      const meta = instanceMeta[instance.id];
+      return `${instance.name} ${instance.minecraft} ${instance.loader} ${meta?.tags.join(" ") ?? ""} ${meta?.description ?? ""}`.toLowerCase().includes(instanceQuery);
+    })
+    // Favourites stay on top; within each part the last played one is first.
+    .sort((a, b) => Number(Boolean(instanceMeta[b.id]?.favorite)) - Number(Boolean(instanceMeta[a.id]?.favorite)));
+
+  const instanceList = (
+    <section className="vx-instances" aria-labelledby="vx-instances-title">
+      <header className="vx-head">
+        <div>
+          <h2 id="vx-instances-title">{t("versions.yourInstancesTitle")}</h2>
+          <p>
+            {loaded
+              ? instances.length === 0
+                ? t("versions.noInstances")
+                : `${instances.length === 1 ? t("versions.oneInstance") : t("versions.manyInstances", { count: instances.length })}, ${t("versions.playedInAll", { duration: formatPlaytimeLocalized(playedHere.totalMs, lang) })}`
+              : instancesLoading
+                ? t("versions.loadingInstances")
+                : data.instances.status === "error"
+                  ? t("versions.instancesFailed")
+                  : t("versions.instancesDesktopOnly")}
+          </p>
+        </div>
+        <div className="vx-head-actions">
+          {instances.length >= MANY_INSTANCES && (
+            <label className="search-box vx-inst-search">
+              <Icon name="search" />
+              <input type="search" aria-label={t("versions.findInstance")} placeholder={t("versions.findInstance")} value={instanceText} onChange={(e) => setInstanceText(e.target.value)} />
+            </label>
+          )}
+          <Button size="sm" icon={<Icon name="grid" />} onClick={() => onNavigate("mods")}>
+            Modpacks
+          </Button>
+          <Button size="sm" variant="primary" icon={<Icon name="add" />} onClick={() => setCreating(true)}>
+            Create instance
+          </Button>
+        </div>
+      </header>
+      {instancesLoading && <Skeleton label={t("versions.loadingInstances")} lines={3} />}
+      {instances.length > 0 && (
+        <div className="inst-list">
+          {listed.map((instance) => (
+            <InstanceCard
+              key={instance.id}
+              instance={instance}
+              meta={instanceMeta[instance.id]}
+              onFavorite={() => toggleInstanceFavorite(instance.id)}
+              selected={selection.instance?.id === instance.id}
+              onSelect={() => selection.selectInstance(instance)}
+              onLaunch={() => launch(instance)}
+              onMods={() => {
+                selection.selectInstance(instance);
+                onNavigate("mods");
+              }}
+              onSettings={() => setEditing(instance.id)}
+              onFolder={() => openFolder(instance.id)}
+              onContextMenu={(e) => openInstanceMenu(e, instance)}
+              launchDisabled={running || downloading}
+              launchTitle={running ? "Minecraft is already running." : downloading ? "A download is running." : "Start this instance"}
+            />
+          ))}
+          {listed.length === 0 && <p className="muted">{t("versions.noInstanceMatch", { query: instanceText.trim() })}</p>}
+        </div>
+      )}
+    </section>
+  );
 
   const editingInstance = editing ? (instances.find((i) => i.id === editing) ?? null) : null;
 
@@ -399,6 +476,13 @@ export function VersionsPage({
 
       <div className="vx">
         <div className="vx-main">
+          {(instances.length > 0 || instancesLoading) && instanceList}
+          <div className="vx-head">
+            <div>
+              <h2>{t("versions.catalogTitle")}</h2>
+              <p>{t("versions.catalogSubtitle")}</p>
+            </div>
+          </div>
           <div className="vx-bar">
             <div className="search-box vx-search">
               <Icon name="search" />
@@ -461,7 +545,7 @@ export function VersionsPage({
                   </p>
                   <div className="vx-snap-row">
                     {snapshotIds.map((id) => (
-                      <span key={id} className="vx-chip mono is-off" title="Snapshots cannot be installed by this build.">
+                      <span key={id} className="vx-chip is-off" title="Snapshots cannot be installed by this build.">
                         {id}
                       </span>
                     ))}
@@ -553,10 +637,10 @@ export function VersionsPage({
                         }}
                       />
                       <span className="vx-card-shade" aria-hidden="true" />
-                      <span className="vx-card-title mono">{familyLabel(family.key)}</span>
+                      <span className="vx-card-title">{familyLabel(family.key)}</span>
                       {installedInFamily > 0 && (
-                        <span className="vx-card-installed mono">
-                          <Icon name="layers" /> {installedInFamily}
+                        <span className="vx-card-installed" title={t("versions.installedHere", { count: installedInFamily })}>
+                          <Icon name="check" /> {installedInFamily}
                         </span>
                       )}
                     </button>
@@ -565,7 +649,7 @@ export function VersionsPage({
                         <button
                           key={v.id}
                           type="button"
-                          className={`vx-chip mono ${v.id === version ? "is-on" : ""}`.trim()}
+                          className={`vx-chip ${v.id === version ? "is-on" : ""} ${installedVersionIds.has(v.id) ? "is-here" : ""}`.trim()}
                           aria-pressed={v.id === version}
                           title={installedVersionIds.has(v.id) ? `${v.id}, installed` : v.id}
                           onClick={() => selection.setVersion(v.id)}
@@ -600,68 +684,7 @@ export function VersionsPage({
             </div>
           )}
 
-          <section className="vx-instances" aria-labelledby="vx-instances-title">
-            <header className="vx-instances-head">
-              <div>
-                <h2 id="vx-instances-title">{t("versions.yourInstancesTitle")}</h2>
-                <p className="muted small">
-                  {loaded
-                    ? instances.length === 0
-                      ? "Nothing is installed yet. Every version above becomes an instance once its files download."
-                      : `${instances.length} ${instances.length === 1 ? "instance" : "instances"} on this PC, each with its own mods, worlds and settings.`
-                    : instancesLoading
-                      ? "Loading installed instances…"
-                      : data.instances.status === "error"
-                        ? "Could not load your instances right now."
-                        : "The instance list is available in the desktop app."}
-                </p>
-              </div>
-              <div className="vx-instances-actions">
-                <Badge tone="neutral">
-                  {t("versions.overallPlaytimeBadge", {
-                    duration: formatPlaytimeLocalized(playedHere.totalMs, lang),
-                  })}
-                </Badge>
-                <button type="button" className="btn btn-small" onClick={() => onNavigate("mods")}>
-                  <Icon name="grid" /> Modpacks
-                </button>
-                <button type="button" className="btn btn-small btn-primary" onClick={() => setCreating(true)}>
-                  <Icon name="add" /> Create instance
-                </button>
-              </div>
-            </header>
-
-            {loaded && instances.length === 0 && (
-              <p className="muted small vx-instances-empty">
-                Choose a release above, then press its install button. Installing makes the instance for you.
-              </p>
-            )}
-
-            {instances.length > 0 && (
-              <div className="inst-list">
-                {sortInstances(instances, "recent").map((instance) => (
-                  <InstanceCard
-                    key={instance.id}
-                    instance={instance}
-                    selected={selection.instance?.id === instance.id}
-                    onSelect={() => selection.selectInstance(instance)}
-                    onLaunch={() => launch(instance)}
-                    onMods={() => {
-                      selection.selectInstance(instance);
-                      onNavigate("mods");
-                    }}
-                    onSettings={() => setEditing(instance.id)}
-                    onFolder={() => void api.openInstanceFolder(instance.id).catch((e) => setActionError(errorMessage(e)))}
-                    onContextMenu={(e) => openInstanceMenu(e, instance)}
-                    launchDisabled={running || downloading}
-                    launchTitle={
-                      running ? "Minecraft is already running." : downloading ? "A download is running." : "Start this instance"
-                    }
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+          {instances.length === 0 && !instancesLoading && instanceList}
         </div>
 
         <aside className="vx-rail" aria-label={`Minecraft ${version}`}>
@@ -680,16 +703,16 @@ export function VersionsPage({
             />
             <span className="vx-rail-shade" aria-hidden="true" />
             <div className="vx-rail-title">
-              <strong className="mono">{version}</strong>
-              <span className="vx-rail-badges">
-                <span className="vx-badge">{loader === "fabric" ? "Fabric" : "Vanilla"}</span>
-                {installed && <span className="vx-badge vx-badge-good">Installed</span>}
-                {released && <span className="vx-badge vx-badge-quiet mono">{new Date(released).toLocaleDateString()}</span>}
-              </span>
+              <strong>{version}</strong>
+              {installed && (
+                <span className="vx-badge vx-badge-good">
+                  <Icon name="check" /> {t("versions.installed")}
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="vx-rail-loaders" role="radiogroup" aria-label="Loader">
+          <div className="seg vx-rail-loaders" role="radiogroup" aria-label="Loader">
             {(
               [
                 ["vanilla", "Vanilla"],
@@ -703,7 +726,7 @@ export function VersionsPage({
                   type="button"
                   role="radio"
                   aria-checked={loader === id}
-                  className={`vx-loader ${loader === id ? "is-on" : ""}`}
+                  className={loader === id ? "seg-on" : ""}
                   disabled={disabled}
                   title={disabled ? NO_MAPLE_BUILD : undefined}
                   onClick={() => !disabled && selection.setLoader(id)}
@@ -713,6 +736,23 @@ export function VersionsPage({
               );
             })}
           </div>
+
+          <dl className="vx-facts">
+            {released && (
+              <div>
+                <dt>{t("versions.released")}</dt>
+                <dd>{new Date(released).toLocaleDateString(lang, { dateStyle: "medium" })}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Java</dt>
+              <dd>{data.java.status === "ready" && !javaForVersion(data.java.data, versionJava) ? t("versions.javaMissing", { version: versionJava }) : versionJava}</dd>
+            </div>
+            <div>
+              <dt>{t("versions.mapleInGame")}</dt>
+              <dd>{loader === "fabric" ? t("versions.mapleYes") : fabricAllowed ? t("versions.mapleNeedsFabric") : t("versions.mapleNo")}</dd>
+            </div>
+          </dl>
 
           {optifineTarget && supportsOptifine(version) && (
             <div className="vx-optifine-block">
@@ -805,9 +845,6 @@ export function VersionsPage({
           <div className="vx-rail-section">
             <header>
               <h2>Instances</h2>
-              <button type="button" className="link-inline" onClick={() => setCreating(true)}>
-                + New
-              </button>
             </header>
             {installedHere.length === 0 ? (
               <p className="muted small">No instance uses Minecraft {version} yet.</p>
@@ -844,37 +881,51 @@ export function VersionsPage({
             )}
           </div>
 
-          <p className="vx-rail-note muted small">
-            Every instance is its own copy of the game, with its own mods, worlds and settings.
-          </p>
+          {install && (
+            <div className="vx-progress" role="status">
+              <div>
+                <strong>{install.stageLabel}</strong>
+                <span>{install.percent !== null ? `${install.percent}%` : ""}</span>
+              </div>
+              <progress max={100} value={install.percent ?? undefined} aria-label={install.stageLabel} />
+              <p>{install.message}</p>
+              <Button size="sm" onClick={() => void game.cancelInstall()} disabled={!install.canCancel}>
+                {t("common.cancel")}
+              </Button>
+            </div>
+          )}
 
           <div className="vx-rail-actions">
-            <button type="button" className="btn btn-primary" onClick={start} disabled={running || downloading}>
-              <Icon name="play" />
+            <Button
+              variant="primary"
+              size="lg"
+              icon={<Icon name={chosen ? "play" : "download"} />}
+              onClick={start}
+              disabled={running || downloading}
+              title={running ? "Minecraft is already running." : downloading ? "A download is running." : undefined}
+            >
               {!chosen ? `Install ${version}` : installed ? "Play" : "Set up & play"}
-            </button>
-            <button type="button" className="btn" onClick={() => onNavigate("mods")}>
-              <Icon name="grid" /> Mods &amp; more
-            </button>
+            </Button>
             {chosen && (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => void api.openInstanceFolder(chosen.id).catch((e) => setActionError(errorMessage(e)))}
-                >
-                  <Icon name="folder" /> Open folder
-                </button>
-                <button type="button" className="btn" onClick={() => setEditing(chosen.id)}>
-                  <Icon name="settings" /> Instance settings
-                </button>
-              </>
+              <div className="vx-rail-more">
+                {chosen.loader === "fabric" && (
+                  <Button size="sm" icon={<Icon name="grid" />} onClick={() => onNavigate("mods")}>
+                    Mods
+                  </Button>
+                )}
+                <Button size="sm" iconOnly aria-label="Open folder" title="Open folder" onClick={() => openFolder(chosen.id)}>
+                  <Icon name="folder" />
+                </Button>
+                <Button size="sm" iconOnly aria-label="Instance settings" title="Instance settings" onClick={() => setEditing(chosen.id)}>
+                  <Icon name="settings" />
+                </Button>
+              </div>
             )}
           </div>
         </aside>
       </div>
 
-      <InstanceLibraryTools data={data} onEditInstance={(id) => setEditing(id)} />
+      {instances.length > 0 && <InstanceLibraryTools data={data} />}
 
       {installing && (
         <InstallDialog version={installing} data={data} onClose={() => setInstalling(null)} onNavigate={onNavigate} />
@@ -900,10 +951,6 @@ export function VersionsPage({
           onChanged={() => data.reloadInstances()}
         />
       )}
-
-      <p className="muted small vx-foot">
-        Releases are checked against Mojang&apos;s hashes as they download.
-      </p>
 
       {instanceMenu && (
         <ContextMenu

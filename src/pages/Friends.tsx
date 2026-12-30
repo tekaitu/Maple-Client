@@ -18,10 +18,9 @@ import { Select } from "../components/Select";
 import { Icon } from "../components/Icon";
 import type { PageId } from "../components/Navigation";
 import { SkinHead } from "../components/SkinHead";
-import { FriendsEcosystemPanel } from "../components/FriendsEcosystemPanel";
+import { FriendFace, FriendsEmpty, MaplePlayerName, PlayerPortrait, PresenceDot, serverOf, whereText } from "../components/friends/FriendParts";
+import { FriendsOverview } from "../components/friends/FriendsOverview";
 import { Banner, PageHeader } from "../components/ui";
-import { WebPicture } from "../components/WebPicture";
-import { resolveMapleIdentityPresentation } from "../core/mapleIdentity";
 import {
   MAX_DM_BODY_CHARS,
   MAX_REPORT_REASON_CHARS,
@@ -33,17 +32,18 @@ import {
   groupFriends,
   validateDmBody,
   validateReportReason,
-  type PresenceBucket,
 } from "../core/social";
 import { api, errorMessage } from "../api/client";
 import { copyText } from "../core/clipboard";
 import { notify, type NotificationTarget } from "../core/notifications";
+import type { AppData } from "../hooks/useAppData";
 import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
+import { useServerJoin } from "../hooks/useServerJoin";
 import type { SocialController } from "../hooks/useSocial";
 import { useTranslation } from "../i18n";
 
-type FriendsTab = "chat" | "recent" | "search" | "requests" | "blocked" | "privacy";
+type FriendsTab = "chat" | "recent" | "search" | "requests" | "privacy";
 
 interface ReportDraft {
   targetUuid: string;
@@ -53,103 +53,29 @@ interface ReportDraft {
   messageExcerpt: string | null;
 }
 
-function MaplePlayerName({
-  player,
-  heading = "strong",
-}: {
-  player: SocialPlayerCard;
-  heading?: "strong" | "h2" | "h3";
-}) {
-  const pres = resolveMapleIdentityPresentation(player);
-  const nameEl =
-    heading === "h2" ? (
-      <h2 className="fr-player-username">{player.username}</h2>
-    ) : heading === "h3" ? (
-      <h3 className="fr-player-username">{player.username}</h3>
-    ) : (
-      <strong className="fr-player-username">{player.username}</strong>
-    );
-
-  return (
-    <span className="fr-player-name">
-      <span className="fr-maple-icon" title={pres.iconTitle} style={{ color: pres.iconColorHex }}>
-        <WebPicture src={pres.iconAssetUrl} size={48} width={18} height={18} fallback={<Icon name="leaf" />} />
-      </span>
-      {nameEl}
-      {pres.equippedBadge && (
-        <span className="fr-equipped-badge" style={{ color: pres.equippedBadge.colorHex }}>
-          <WebPicture src={pres.equippedBadge.iconAssetUrl} size={48} width={13} height={13} />
-          <span>{pres.equippedBadge.label}</span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-function compactPresenceDetail(detail?: string | null): string | null {
-  if (!detail) return null;
-  const trimmed = detail.trim();
-  if (!trimmed) return null;
-  if (/^Playing on\s+/i.test(trimmed)) return trimmed;
-  const afterDot = trimmed.match(/^(?:Away|Idle|DND|Online)\s*·\s*(.+)$/i);
-  if (afterDot) return afterDot[1].trim();
-  return null;
-}
-
-const BUCKET_LABEL: Record<PresenceBucket, string> = {
-  online: "Online",
-  away: "Away",
-  idle: "Idle",
-  dnd: "Do Not Disturb",
-  offline: "Offline",
-};
-
-function PresenceDot({ bucket, label }: { bucket: PresenceBucket; label?: string }) {
-  const tip = label ?? BUCKET_LABEL[bucket];
-  return <span className={`fr-presence-dot is-${bucket}`} role="img" aria-label={tip} title={tip} />;
-}
-
-function FriendsEmpty({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  body: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="fr-empty">
-      <div className="fr-empty-icon" aria-hidden="true">
-        {icon}
-      </div>
-      <h3>{title}</h3>
-      <p className="muted">{body}</p>
-      {action && <div className="fr-empty-action">{action}</div>}
-    </div>
-  );
-}
-
 export function FriendsPage({
+  data,
   social,
   maple,
   account,
   pendingTarget,
   onConsumeTarget,
   onNavigate,
+  onOpenAccount,
 }: {
+  data: AppData;
   social: SocialController;
   maple: MapleAccount;
   account?: Account;
   pendingTarget?: Extract<NotificationTarget, { page: "friends" }> | null;
   onConsumeTarget?: () => void;
   onNavigate: (page: PageId) => void;
+  onOpenAccount: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const { join, joining } = useServerJoin(data, onOpenAccount);
   const [tab, setTab] = useState<FriendsTab>("chat");
-  const [rosterFilter, setRosterFilter] = useState<"all" | "online" | "offline">("all");
+  const [showOffline, setShowOffline] = useState(true);
   const [friendFilter, setFriendFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SocialPlayerCard[]>([]);
@@ -166,8 +92,7 @@ export function FriendsPage({
   const [inspectedPlayer, setInspectedPlayer] = useState<{
     player: SocialPlayerCard;
     sinceIso?: string;
-    presenceDetail?: string;
-    bucket?: PresenceBucket;
+    presence?: SocialPresence | null;
   } | null>(null);
 
   const [reportDraft, setReportDraft] = useState<ReportDraft | null>(null);
@@ -270,6 +195,8 @@ export function FriendsPage({
     () => groupFriends(social.friends, friendFilter),
     [social.friends, friendFilter],
   );
+  const here = [...grouped.online, ...grouped.away, ...grouped.idle, ...grouped.dnd];
+  const filtering = friendFilter.trim().length > 0;
   const onlineCount = useMemo(
     () =>
       social.friends.filter((f) => {
@@ -284,7 +211,7 @@ export function FriendsPage({
     [social.conversations, social.activeConversationId],
   );
 
-  const activePresence = activeConversation ? formatPresenceDisplay(activeConversation.peerPresence) : null;
+  const activeServer = activeConversation ? serverOf(activeConversation.peerPresence) : null;
 
   const snap = maple.snapshot;
   const msSignedIn = account ? account.state.phase === "signedIn" : Boolean(snap?.signedIn);
@@ -454,6 +381,12 @@ export function FriendsPage({
     }
   };
 
+  const joinFriend = (server: string) => {
+    const problem = join(server);
+    if (problem) notify({ title: t("friends.join"), body: problem, tone: "warn", category: "friends" });
+  };
+  const gameBusy = data.game.run.phase === "running" || data.game.run.phase === "starting";
+
   const handleSendDm = async (e?: FormEvent) => {
     if (e) e.preventDefault();
     if (!activeConversation || sendingDm) return;
@@ -516,9 +449,7 @@ export function FriendsPage({
     event: MouseEvent<HTMLElement>,
     opts: {
       player: SocialPlayerCard;
-      sinceIso?: string;
-      presenceDetail?: string;
-      bucket?: PresenceBucket;
+      presence?: SocialPresence | null;
       friend?: SocialFriend;
       conversationId?: string | null;
     },
@@ -527,26 +458,29 @@ export function FriendsPage({
     const { player } = opts;
     const friend =
       opts.friend ?? social.friends.find((f) => f.player.minecraftUuid === player.minecraftUuid);
+    const server = serverOf(opts.presence);
     const items: ContextMenuItem[] = [
+      ...(server
+        ? [{ label: t("friends.join"), detail: server, icon: <Icon name="play" />, disabled: gameBusy, onSelect: () => joinFriend(server) }]
+        : []),
       {
-        label: "Open chat",
+        label: t("friends.message"),
         icon: <Icon name="chat" />,
         onSelect: () => void handleOpenChat(player.minecraftUuid),
       },
       {
-        label: "View profile",
+        label: t("friends.viewProfile"),
         icon: <Icon name="singleplayer" />,
         onSelect: () => {
           setInspectedPlayer({
             player,
-            sinceIso: opts.sinceIso ?? friend?.sinceIso,
-            presenceDetail: opts.presenceDetail,
-            bucket: opts.bucket,
+            sinceIso: friend?.sinceIso,
+            presence: opts.presence,
           });
         },
       },
       {
-        label: "Copy username",
+        label: t("friends.copyName"),
         icon: <Icon name="copy" />,
         onSelect: () =>
           void copyText(player.username).then(
@@ -557,7 +491,7 @@ export function FriendsPage({
       ...(friend
         ? [
             {
-              label: "Remove friend",
+              label: t("friends.removeFriend"),
               icon: <Icon name="close" />,
               tone: "danger" as const,
               dividerBefore: true,
@@ -566,14 +500,14 @@ export function FriendsPage({
           ]
         : []),
       {
-        label: "Block player",
+        label: t("friends.block"),
         icon: <Icon name="shield" />,
         tone: "danger",
         dividerBefore: !friend,
         onSelect: () => void social.blockPlayer(player.minecraftUuid),
       },
       {
-        label: "Report player",
+        label: t("friends.report"),
         icon: <Icon name="warning" />,
         tone: "danger",
         onSelect: () =>
@@ -586,106 +520,72 @@ export function FriendsPage({
           }),
       },
     ];
+    // Opened with the keyboard or its button there is no pointer to go by.
+    const box = event.currentTarget.getBoundingClientRect();
+    const byPointer = event.type === "contextmenu" && event.clientX > 0;
     setRowMenu({
-      x: event.clientX,
-      y: event.clientY,
+      x: byPointer ? event.clientX : box.left,
+      y: byPointer ? event.clientY : box.bottom + 4,
       title: player.username,
       items,
     });
   };
 
-  const renderFriendGroup = (
-    title: string,
-    list: SocialFriend[],
-    bucket: PresenceBucket,
-  ) => {
-    if (list.length === 0) return null;
+  const renderFriend = (friend: SocialFriend) => {
+    const conversation = social.conversations.find((c) => c.peerUuid === friend.player.minecraftUuid);
+    const selected = Boolean(conversation && conversation.id === social.activeConversationId);
+    const server = serverOf(friend.presence);
+    const name = friend.player.username;
+    const openMenu = (event: MouseEvent<HTMLElement>) =>
+      openPlayerContextMenu(event, {
+        player: friend.player,
+        presence: friend.presence,
+        friend,
+        conversationId: conversation?.id ?? null,
+      });
     return (
-      <section className="fr-group" aria-label={title}>
-        <header className="fr-group-head">
-          <PresenceDot bucket={bucket} />
-          <span>{title}</span>
-          <small className="mono">{list.length}</small>
-        </header>
-        <div className="fr-friend-list">
-          {list.map((friend) => {
-            const p = formatPresenceDisplay(friend.presence);
-            const convForFriend = social.conversations.find(
-              (c) => c.peerUuid === friend.player.minecraftUuid,
-            );
-            const isSelected = Boolean(
-              convForFriend && convForFriend.id === social.activeConversationId,
-            );
-            return (
-              <div
-                key={friend.friendshipId}
-                className={`fr-friend-row ${isSelected ? "is-selected" : ""}`.trim()}
-                onContextMenu={(event) =>
-                  openPlayerContextMenu(event, {
-                    player: friend.player,
-                    sinceIso: friend.sinceIso,
-                    presenceDetail: p.detail,
-                    bucket: p.bucket,
-                    friend,
-                    conversationId: convForFriend?.id ?? null,
-                  })
-                }
-              >
-                <button
-                  type="button"
-                  className="fr-friend-main"
-                  onClick={() => void handleOpenChat(friend.player.minecraftUuid)}
-                  aria-label={`Open chat with ${friend.player.username}`}
-                >
-                  <div className="fr-avatar-wrap">
-                    <SkinHead
-                      uuid={friend.player.minecraftUuid}
-                      name={friend.player.username}
-                      skinUrl={friend.player.skinUrl ?? undefined}
-                      size={40}
-                    />
-                    <span
-                      className={`fr-avatar-status is-${p.bucket}`}
-                      role="img"
-                      aria-label={p.detail}
-                      title={p.detail}
-                    />
-                  </div>
-                  <div className="fr-friend-copy">
-                    <div className="fr-friend-top">
-                      <MaplePlayerName player={friend.player} />
-                      {convForFriend && convForFriend.unreadCount > 0 && (
-                        <span className="fr-unread-count mono">{convForFriend.unreadCount}</span>
-                      )}
-                    </div>
-                    {compactPresenceDetail(p.detail) && (
-                      <span className="fr-presence-text">{compactPresenceDetail(p.detail)}</span>
-                    )}
-                  </div>
-                </button>
-                <div className="fr-friend-actions">
-                  <button
-                    type="button"
-                    className="fr-row-action"
-                    aria-label={`Inspect ${friend.player.username}`}
-                    title="View profile"
-                    onClick={() => {
-                      setInspectedPlayer({
-                        player: friend.player,
-                        sinceIso: friend.sinceIso,
-                        presenceDetail: p.detail,
-                        bucket: p.bucket,
-                      });
-                    }}
-                  >
-                    <Icon name="singleplayer" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <div key={friend.friendshipId} className={`fr-friend-row ${selected ? "is-selected" : ""}`.trim()} onContextMenu={openMenu}>
+        <button
+          type="button"
+          className="fr-friend-main"
+          onClick={() => void handleOpenChat(friend.player.minecraftUuid)}
+          aria-label={`Open chat with ${name}`}
+          aria-current={selected || undefined}
+        >
+          <FriendFace player={friend.player} presence={friend.presence} size={40} />
+          <span className="fr-friend-copy">
+            <MaplePlayerName player={friend.player} />
+            <span className={`fr-presence-text ${server ? "is-playing" : ""}`.trim()}>{whereText(friend.presence, t)}</span>
+          </span>
+          {conversation && conversation.unreadCount > 0 && <span className="fr-unread-count">{conversation.unreadCount}</span>}
+        </button>
+        <span className="fr-friend-actions">
+          {server && (
+            <button
+              type="button"
+              className="fr-row-action"
+              disabled={gameBusy || joining !== null}
+              aria-label={`${t("friends.join")} ${name}`}
+              title={`${t("friends.join")}: ${server}`}
+              onClick={() => joinFriend(server)}
+            >
+              <Icon name="play" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="fr-row-action"
+            aria-label={`Inspect ${name}`}
+            title={t("friends.viewProfile")}
+            onClick={() => setInspectedPlayer({ player: friend.player, sinceIso: friend.sinceIso, presence: friend.presence })}
+          >
+            <Icon name="singleplayer" />
+          </button>
+          <button type="button" className="fr-row-action" aria-haspopup="menu" aria-label={t("friends.moreActions", { name })} title={t("friends.moreActions", { name })} onClick={openMenu}>
+            <Icon name="more" />
+          </button>
+        </span>
+      </div>
     );
   };
 
@@ -703,10 +603,10 @@ export function FriendsPage({
         actions={
         <div className="fr-head-actions">
           <div className="fr-status-control">
-            <PresenceDot bucket={social.selfStatus} />
+            <span className={`fr-presence-dot is-${social.selfStatus}`} aria-hidden="true" />
             <Select
               id="fr-self-status"
-              ariaLabel="Your online status"
+              ariaLabel={t("friends.yourStatus")}
               value={social.selfStatus}
               options={[
                 { value: "online", label: "Online" },
@@ -718,16 +618,14 @@ export function FriendsPage({
               onChange={(next) => void social.setSelfStatus(next as SocialPresenceStatus)}
             />
           </div>
-          <Button
-            variant="secondary"
-            size="md"
-            icon={<Icon name="refresh" />}
-            loading={social.loading}
-            loadingLabel={t("common.loading")}
-            onClick={() => void social.refreshAll()}
-          >
-            Refresh
+          <Button iconOnly aria-label={t("friends.refresh")} title={t("friends.refresh")} loading={social.loading} onClick={() => void social.refreshAll()}>
+            <Icon name="refresh" />
           </Button>
+          {tab !== "search" && (
+            <Button variant="primary" icon={<Icon name="add_friend" />} onClick={() => setTab("search")}>
+              {t("launcher.addFriend")}
+            </Button>
+          )}
         </div>
         }
       >
@@ -809,7 +707,7 @@ export function FriendsPage({
         >
           <Icon name="multiplayer" />
           <span>{t("friends.tabs.friends")}</span>
-          {onlineCount > 0 && <span className="fr-tab-count fr-tab-count-muted mono">{onlineCount}</span>}
+          {onlineCount > 0 && <span className="fr-tab-count fr-tab-count-muted">{onlineCount}</span>}
         </button>
         <button
           type="button"
@@ -820,7 +718,7 @@ export function FriendsPage({
           <Icon name="chat" />
           <span>{t("friends.tabs.recent")}</span>
           {social.unreadCount > 0 && (
-            <span className="fr-tab-count mono" aria-label={`${social.unreadCount} unread messages`}>
+            <span className="fr-tab-count" aria-label={`${social.unreadCount} unread messages`}>
               {social.unreadCount}
             </span>
           )}
@@ -840,21 +738,11 @@ export function FriendsPage({
           aria-selected={tab === "requests"}
           onClick={() => setTab("requests")}
         >
-          <Icon name="multiplayer" />
+          <Icon name="add_friend" />
           <span>{t("friends.tabs.requests")}</span>
           {social.pendingIncomingCount > 0 && (
-            <span className="fr-tab-count mono">{social.pendingIncomingCount}</span>
+            <span className="fr-tab-count">{social.pendingIncomingCount}</span>
           )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "blocked"}
-          onClick={() => setTab("blocked")}
-        >
-          <Icon name="shield" />
-          <span>{t("friends.tabs.blocked")}</span>
-          {social.blocks.length > 0 && <span className="fr-tab-count mono">{social.blocks.length}</span>}
         </button>
         <button
           type="button"
@@ -862,6 +750,7 @@ export function FriendsPage({
           aria-selected={tab === "privacy"}
           onClick={() => setTab("privacy")}
         >
+          <Icon name="shield" />
           <span>{t("friends.tabs.privacy")}</span>
         </button>
       </div>
@@ -884,7 +773,6 @@ export function FriendsPage({
               ) : (
                 <div className="fr-conv-list">
                   {social.conversations.map((conv) => {
-                    const p = formatPresenceDisplay(conv.peerPresence);
                     const active = conv.id === social.activeConversationId;
                     return (
                       <button
@@ -895,21 +783,12 @@ export function FriendsPage({
                         onContextMenu={(event) =>
                           openPlayerContextMenu(event, {
                             player: conv.peer,
-                            presenceDetail: p.detail,
-                            bucket: p.bucket,
+                            presence: conv.peerPresence,
                             conversationId: conv.id,
                           })
                         }
                       >
-                        <div className="fr-avatar-wrap">
-                          <SkinHead
-                            uuid={conv.peer.minecraftUuid}
-                            name={conv.peer.username}
-                            skinUrl={conv.peer.skinUrl ?? undefined}
-                            size={32}
-                          />
-                          <span className={`fr-avatar-status is-${p.bucket}`} aria-hidden="true" />
-                        </div>
+                        <FriendFace player={conv.peer} presence={conv.peerPresence} size={40} />
                         <div className="fr-conv-copy">
                           <div className="fr-conv-top">
                             <MaplePlayerName player={conv.peer} />
@@ -917,10 +796,10 @@ export function FriendsPage({
                           </div>
                           <div className="fr-conv-bottom">
                             <span className="fr-conv-preview">
-                              {conv.lastMessagePreview || p.detail}
+                              {conv.lastMessagePreview || whereText(conv.peerPresence, t)}
                             </span>
                             {conv.unreadCount > 0 && (
-                              <span className="fr-unread-count mono">{conv.unreadCount}</span>
+                              <span className="fr-unread-count">{conv.unreadCount}</span>
                             )}
                           </div>
                         </div>
@@ -937,133 +816,79 @@ export function FriendsPage({
                 <input
                   type="search"
                   aria-label="Filter friends"
-                  placeholder={t("friends.searchRosterPlaceholder")}
+                  placeholder={t("friends.filterPlaceholder")}
                   value={friendFilter}
                   onChange={(e) => setFriendFilter(e.target.value)}
                 />
               </div>
 
-              <div className="fr-roster-filter" role="group" aria-label="Filter friends by status">
-                {(
-                  [
-                    { id: "all", label: t("friends.filterAll") },
-                    { id: "online", label: t("friends.filterOnline") },
-                    { id: "offline", label: t("friends.filterOffline") },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`fr-filter-btn ${rosterFilter === item.id ? "is-active" : ""}`.trim()}
-                    onClick={() => setRosterFilter(item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              {social.friends.length === 0 ? (
-                <div className="fr-roster-empty">
-                  <p className="muted">{t("friends.noFriendsTitle")}</p>
-                  <Button variant="secondary" size="sm" onClick={() => setTab("search")}>
-                    {t("friends.findPlayersCta")}
-                  </Button>
+              {social.friends.length === 0 && social.loading && (
+                <div className="fr-roster-loading" role="status" aria-label={t("common.loading")}>
+                  {[0, 1, 2, 3].map((row) => (
+                    <span key={row} />
+                  ))}
                 </div>
-              ) : (
-                <>
-                  {rosterFilter !== "offline" && renderFriendGroup(t("friends.onlinePlayers"), grouped.online, "online")}
-                  {rosterFilter !== "offline" && renderFriendGroup("Away", grouped.away, "away")}
-                  {rosterFilter !== "offline" && renderFriendGroup("Idle", grouped.idle, "idle")}
-                  {rosterFilter !== "offline" && renderFriendGroup("Do Not Disturb", grouped.dnd, "dnd")}
-                  {rosterFilter !== "online" && renderFriendGroup(t("friends.offlineFriends"), grouped.offline, "offline")}
-                  {((rosterFilter === "online" &&
-                    grouped.online.length === 0 &&
-                    grouped.away.length === 0 &&
-                    grouped.idle.length === 0 &&
-                    grouped.dnd.length === 0) ||
-                    (rosterFilter === "offline" && grouped.offline.length === 0) ||
-                    (rosterFilter === "all" &&
-                      grouped.online.length === 0 &&
-                      grouped.away.length === 0 &&
-                      grouped.idle.length === 0 &&
-                      grouped.dnd.length === 0 &&
-                      grouped.offline.length === 0)) && (
-                    <p className="muted fr-filter-empty">
-                      {friendFilter.trim()
-                        ? `No friends match “${friendFilter}”.`
-                        : "No friends in this status view."}
-                    </p>
-                  )}
-                </>
               )}
+              {here.length > 0 && (
+                <section className="fr-group" aria-label={t("friends.onlinePlayers")}>
+                  <h3 className="fr-group-head">
+                    {t("friends.onlinePlayers")} <small>{here.length}</small>
+                  </h3>
+                  {here.map(renderFriend)}
+                </section>
+              )}
+              {grouped.offline.length > 0 && (
+                <section className="fr-group" aria-label={t("friends.offlineFriends")}>
+                  <h3 className="fr-group-head">
+                    <button type="button" aria-expanded={showOffline || filtering} disabled={filtering} onClick={() => setShowOffline((shown) => !shown)}>
+                      {t("friends.offlineFriends")} <small>{grouped.offline.length}</small>
+                      <Icon name="chevron_down" />
+                    </button>
+                  </h3>
+                  {(showOffline || filtering) && grouped.offline.map(renderFriend)}
+                </section>
+              )}
+              {filtering && here.length + grouped.offline.length === 0 && (
+                <p className="muted fr-filter-empty">{t("friends.noMatch", { query: friendFilter.trim() })}</p>
+              )}
+              {social.friends.length === 0 && !social.loading && <p className="muted fr-filter-empty">{t("friends.noFriendsTitle")}</p>}
             </aside>
           )}
 
           <section className="fr-chat-pane" aria-label="Direct messages">
             {!activeConversation ? (
-              <div className="fr-chat-empty">
-                <FriendsEmpty
-                  icon={<Icon name="chat" />}
-                  title="Select a friend to chat"
-                  body="Pick a friend on the left or open any recent conversation to view message history and send 1-to-1 private messages."
-                  action={
-                    social.friends.length === 0 ? (
-                      <Button variant="primary" size="md" onClick={() => setTab("search")}>
-                        Search players
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              </div>
+              <FriendsOverview
+                friends={social.friends}
+                blocked={social.blocks}
+                joining={joining}
+                onJoin={gameBusy ? null : joinFriend}
+                onMessage={(friend) => void handleOpenChat(friend.player.minecraftUuid)}
+                onProfile={(friend) => setInspectedPlayer({ player: friend.player, sinceIso: friend.sinceIso, presence: friend.presence })}
+                onFind={() => setTab("search")}
+              />
             ) : (
               <>
                 <header className="fr-thread-head">
                   <div className="fr-thread-peer">
-                    <div className="fr-avatar-wrap">
-                      <SkinHead
-                        uuid={activeConversation.peer.minecraftUuid}
-                        name={activeConversation.peer.username}
-                        skinUrl={activeConversation.peer.skinUrl ?? undefined}
-                        size={44}
-                      />
-                      <span
-                        className={`fr-avatar-status is-${activePresence?.bucket ?? "offline"}`}
-                        role="img"
-                        aria-label={activePresence?.detail ?? "Offline"}
-                        title={activePresence?.detail ?? "Offline"}
-                      />
-                    </div>
-                    <div>
-                      <div className="fr-thread-name-row">
-                        <MaplePlayerName player={activeConversation.peer} heading="h2" />
-                        {compactPresenceDetail(activePresence?.detail) && (
-                          <span className="fr-thread-status">
-                            <PresenceDot
-                              bucket={activePresence?.bucket ?? "offline"}
-                              label={activePresence?.detail ?? "Offline"}
-                            />
-                            {compactPresenceDetail(activePresence?.detail)}
-                          </span>
-                        )}
-                      </div>
+                    <FriendFace player={activeConversation.peer} presence={activeConversation.peerPresence} size={44} />
+                    <div className="fr-friend-copy">
+                      <MaplePlayerName player={activeConversation.peer} heading="h2" />
+                      <span className="fr-presence-text">{whereText(activeConversation.peerPresence, t)}</span>
                     </div>
                   </div>
                   <div className="fr-thread-actions">
+                    {activeServer && !gameBusy && (
+                      <Button variant="primary" size="sm" loading={joining === activeServer} onClick={() => joinFriend(activeServer)}>
+                        {t("friends.join")}
+                      </Button>
+                    )}
                     <Button
-                      variant="secondary"
                       size="sm"
-                      onClick={() => {
-                        setInspectedPlayer({
-                          player: activeConversation.peer,
-                          presenceDetail: activePresence?.detail,
-                          bucket: activePresence?.bucket,
-                        });
-                      }}
+                      onClick={() => setInspectedPlayer({ player: activeConversation.peer, presence: activeConversation.peerPresence })}
                     >
-                      Profile
+                      {t("friends.viewProfile")}
                     </Button>
                     <Button
-                      variant="secondary"
                       size="sm"
                       onClick={() =>
                         openReportModal({
@@ -1076,6 +901,9 @@ export function FriendsPage({
                       }
                     >
                       Report
+                    </Button>
+                    <Button size="sm" iconOnly aria-label={t("friends.backToOverview")} title={t("friends.backToOverview")} onClick={() => void social.selectConversation(null)}>
+                      <Icon name="close" />
                     </Button>
                   </div>
                 </header>
@@ -1293,9 +1121,7 @@ export function FriendsPage({
                         <MaplePlayerName player={player} heading="h3" />
                         <span className="fr-row-status">
                           <PresenceDot bucket={presDisplay.bucket} label={presDisplay.detail} />
-                          {compactPresenceDetail(presDisplay.detail) && (
-                            <span>{compactPresenceDetail(presDisplay.detail)}</span>
-                          )}
+                          <span>{whereText(presence, t)}</span>
                         </span>
                       </div>
                     </div>
@@ -1308,8 +1134,7 @@ export function FriendsPage({
                           setInspectedPlayer({
                             player,
                             sinceIso: friendRecord?.sinceIso,
-                            presenceDetail: presDisplay.detail,
-                            bucket: presDisplay.bucket,
+                            presence,
                           })
                         }
                       >
@@ -1476,58 +1301,6 @@ export function FriendsPage({
         </div>
       )}
 
-      {tab === "blocked" && (
-        <div className="fr-panel">
-          <header className="fr-section-title">
-            <h2>{t("friends.blockedTitle")}</h2>
-            <span className="mono muted">{social.blocks.length}</span>
-          </header>
-          {social.blocks.length === 0 ? (
-            <FriendsEmpty
-              icon={<Icon name="shield" />}
-              title={t("friends.blockedTitle")}
-              body={t("friends.blockedEmpty")}
-            />
-          ) : (
-            <div className="fr-player-cards">
-              {social.blocks.map((entry) => (
-                <article key={entry.blockedUuid} className="fr-player-card">
-                  <div className="fr-player-card-id">
-                    <SkinHead
-                      uuid={entry.blockedUuid}
-                      name={entry.player?.username ?? "Blocked player"}
-                      skinUrl={entry.player?.skinUrl ?? undefined}
-                      size={38}
-                    />
-                    <div>
-                      {entry.player ? (
-                        <MaplePlayerName player={entry.player} heading="h3" />
-                      ) : (
-                        <h3>Blocked player</h3>
-                      )}
-                      <small className="muted">
-                        Blocked {formatRelativeTime(entry.createdAtIso)}
-                        {entry.reason ? `, ${entry.reason}` : ""}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="fr-player-card-actions">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      loading={social.busyAction === `unblock:${entry.blockedUuid}`}
-                      onClick={() => void social.unblockPlayer(entry.blockedUuid)}
-                    >
-                      {t("friends.unblockPlayer")}
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {tab === "privacy" && (
         <div className="fr-panel fr-privacy-panel">
           <header className="fr-section-title">
@@ -1624,6 +1397,54 @@ export function FriendsPage({
         </div>
       )}
 
+      {tab === "privacy" && (
+        <div className="fr-panel">
+          <header className="fr-section-title">
+            <h2>{t("friends.blockedTitle")}</h2>
+            <span className="mono muted">{social.blocks.length}</span>
+          </header>
+          {social.blocks.length === 0 ? (
+            <p className="muted">{t("friends.blockedEmpty")}</p>
+          ) : (
+            <div className="fr-player-cards">
+              {social.blocks.map((entry) => (
+                <article key={entry.blockedUuid} className="fr-player-card">
+                  <div className="fr-player-card-id">
+                    <SkinHead
+                      uuid={entry.blockedUuid}
+                      name={entry.player?.username ?? "Blocked player"}
+                      skinUrl={entry.player?.skinUrl ?? undefined}
+                      size={38}
+                    />
+                    <div>
+                      {entry.player ? (
+                        <MaplePlayerName player={entry.player} heading="h3" />
+                      ) : (
+                        <h3>Blocked player</h3>
+                      )}
+                      <small className="muted">
+                        Blocked {formatRelativeTime(entry.createdAtIso)}
+                        {entry.reason ? `, ${entry.reason}` : ""}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="fr-player-card-actions">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={social.busyAction === `unblock:${entry.blockedUuid}`}
+                      onClick={() => void social.unblockPlayer(entry.blockedUuid)}
+                    >
+                      {t("friends.unblockPlayer")}
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {inspectedPlayer && (
         <div
           className="modal-backdrop"
@@ -1645,24 +1466,19 @@ export function FriendsPage({
               </button>
             </header>
             <div className="fr-profile-body">
-              <SkinHead
-                uuid={inspectedPlayer.player.minecraftUuid}
-                name={inspectedPlayer.player.username}
-                skinUrl={inspectedPlayer.player.skinUrl ?? undefined}
-                size={64}
-              />
+              <div className="fr-profile-look">
+                <PlayerPortrait player={inspectedPlayer.player} frame="player" />
+              </div>
               <div className="fr-profile-details">
-                {inspectedPlayer.presenceDetail && (
-                  <p className="fr-thread-status">
-                    <PresenceDot
-                      bucket={inspectedPlayer.bucket ?? "offline"}
-                      label={inspectedPlayer.presenceDetail}
-                    />
-                    {compactPresenceDetail(inspectedPlayer.presenceDetail)}
-                  </p>
-                )}
+                {inspectedPlayer.player.primaryRole.name && <strong>{inspectedPlayer.player.primaryRole.name}</strong>}
+                <p className="fr-thread-status">
+                  <PresenceDot bucket={formatPresenceDisplay(inspectedPlayer.presence).bucket} />
+                  {whereText(inspectedPlayer.presence, t)}
+                </p>
                 {inspectedPlayer.sinceIso && (
-                  <p className="muted small">Friends since {formatRelativeTime(inspectedPlayer.sinceIso)}</p>
+                  <p className="muted">
+                    {t("friends.friendsSince", { time: new Date(inspectedPlayer.sinceIso).toLocaleDateString(lang, { dateStyle: "long" }) })}
+                  </p>
                 )}
               </div>
             </div>
@@ -1864,7 +1680,6 @@ export function FriendsPage({
         />
       )}
 
-      <FriendsEcosystemPanel friends={social.friends} blocked={social.blocks} />
     </div>
   );
 }

@@ -1,18 +1,17 @@
 import { Icon } from "../Icon";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import type { InstanceView } from "../../api/types";
 import { formatPlaytime, instanceOfVersion, requiredJava, sortInstances } from "../../core/instances";
 import { formatAgo } from "../../core/recent";
-import { HERO_ART_CHOICES, heroArtSrc, setHeroArt, useHeroArt } from "../../core/heroArt";
 import { useInstanceMetaMap } from "../../core/instanceMeta";
 import { readRecentServers, subscribeRecentServers } from "../../core/servers";
 import type { AppData } from "../../hooks/useAppData";
 import { useTranslation } from "../../i18n";
-import { ContextMenu } from "../ContextMenu";
-import { CustomSelect, LogoBox, type CustomSelectOption } from "../FrontPrimitives";
+import { CustomSelect, type CustomSelectOption } from "../FrontPrimitives";
 import type { PageId } from "../Navigation";
 import { PlayPanel } from "../PlayPanel";
+import { BackgroundPicker, PlayBackdrop } from "./PlayBackdrop";
 
 /** Verifies the chosen game or its Java, and says in one line how that went. */
 function useRepair(data: AppData, javaNeeded: number) {
@@ -127,14 +126,13 @@ export function LaunchHero({
   const repair = useRepair(data, javaNeeded);
   const choices = useLaunchChoices(data, instances);
   const meta = useInstanceMetaMap()[instance?.id ?? ""];
-  const art = useHeroArt();
-  const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const stopPicking = useCallback(() => setPicking(false), []);
   const [lastServer, setLastServer] = useState(() => readRecentServers()[0] ?? null);
   useEffect(() => subscribeRecentServers(() => setLastServer(readRecentServers()[0] ?? null)), []);
 
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const installing = game.installer.phase === "running" || data.installer.state.phase === "running";
-  const artSrc = heroArtSrc(art, selection.version);
   const settings = data.settings.status === "ready" ? data.settings.data.settings : null;
   const memoryMb = instance?.memoryMb ?? settings?.memoryMb ?? null;
 
@@ -165,38 +163,24 @@ export function LaunchHero({
         : t("home.stateSetup");
 
   return (
-    <section className={`mh-hero ${artSrc ? "has-art" : ""}`.trim()} aria-labelledby="hero-title">
-      {artSrc && <img className="mh-hero__art" src={artSrc} alt="" decoding="async" draggable={false} />}
-      <div className="mh-hero__bar">
-        <span className="mh-pill">
-          <Icon name="clock" size={16} />
-          {t("launcher.instancePlaytime")}: <strong>{formatPlaytime(counted?.playTimeMs ?? 0)}</strong>
-        </span>
-        <button
-          type="button"
-          className="mh-pill mh-pill--button"
-          aria-haspopup="menu"
-          aria-expanded={artMenu !== null}
-          onClick={(event) => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            setArtMenu({ x: rect.right, y: rect.bottom + 6 });
-          }}
-        >
-          {t("launcher.changeBackground")}
+    <section className={`hero ${picking ? "is-picking" : ""}`.trim()} aria-labelledby="hero-title">
+      <PlayBackdrop version={selection.version} editing={picking} />
+      {!picking && (
+        <button type="button" className="hero-tool glass" onClick={() => setPicking(true)}>
+          <Icon name="screenshots" size={16} />
+          {t("launcher.background")}
         </button>
-      </div>
-
-      <div className="mh-hero__body">
-        <LogoBox compact />
-        <h1 id="hero-title">{instance?.name ?? `Minecraft ${selection.version}`}</h1>
-        <p className="mh-hero__version" aria-label="Selected version">
+      )}
+      <div className="hero-body">
+        <p className="hero-state" aria-label="Selected version">
           <span className={`mh-state ${running ? "is-running" : game.status?.installed ? "is-ready" : ""}`.trim()}>{state}</span>
           <span>
             {instance ? `Minecraft ${selection.version} ${t("home.withLoader", { loader: loaderText })}` : loaderText}
             {instance?.loader === "fabric" && instance.loaderVersion ? ` ${instance.loaderVersion}` : ""}
           </span>
         </p>
-        {meta?.description && <p className="mh-hero__text">{meta.description}</p>}
+        <h1 id="hero-title">{instance?.name ?? `Minecraft ${selection.version}`}</h1>
+        {meta?.description && <p className="hero-text">{meta.description}</p>}
         <div className="mh-hero__launch">
           <PlayPanel data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} variant="quick" />
           <CustomSelect
@@ -221,49 +205,37 @@ export function LaunchHero({
             ]}
           />
         </div>
-        {repair.feedback && <p className="mh-hero__feedback" role="status">{repair.feedback}</p>}
+        {repair.feedback && <p className="hero-feedback" role="status">{repair.feedback}</p>}
       </div>
-
-      <div className="mh-hero__facts">
-        <span className="mh-pill">
-          {lastPlayed ? (
-            <>
-              {t("launcher.lastPlayed")}: <strong>{lastPlayed.name}</strong> ({formatAgo(lastPlayed.at)})
-            </>
-          ) : (
-            t("home.readyForFirstLaunch")
-          )}
-        </span>
+      <dl className="hero-facts">
+        <div>
+          <dt>{t("launcher.lastPlayed")}</dt>
+          <dd>
+            {lastPlayed ? (
+              <>
+                <strong>{lastPlayed.name}</strong> {formatAgo(lastPlayed.at)}
+              </>
+            ) : (
+              t("home.readyForFirstLaunch")
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("launcher.instancePlaytime")}</dt>
+          <dd><strong>{formatPlaytime(counted?.playTimeMs ?? 0)}</strong></dd>
+        </div>
         {memoryMb !== null && (
-          <button
-            type="button"
-            className="mh-pill mh-pill--button"
-            title={t("launcher.allocatedRamTitle")}
-            onClick={() => onNavigate("settings", "memory")}
-          >
-            {t("launcher.allocatedRam")}: <strong>{formatMemory(memoryMb)}</strong>
-          </button>
+          <div>
+            <dt>{t("launcher.allocatedRam")}</dt>
+            <dd>
+              <button type="button" title={t("launcher.allocatedRamTitle")} onClick={() => onNavigate("settings", "memory")}>
+                {formatMemory(memoryMb)}
+              </button>
+            </dd>
+          </div>
         )}
-      </div>
-
-      {artMenu && (
-        <ContextMenu
-          x={artMenu.x}
-          y={artMenu.y}
-          title={t("launcher.changeBackground")}
-          onClose={() => setArtMenu(null)}
-          items={HERO_ART_CHOICES.map((id) => ({
-            label:
-              id === "auto"
-                ? t("launcher.backgroundAuto")
-                : id === "plain"
-                  ? t("launcher.backgroundPlain")
-                  : `Minecraft ${id}`,
-            icon: id === art ? <Icon name="check" size={16} /> : <span />,
-            onSelect: () => setHeroArt(id),
-          }))}
-        />
-      )}
+      </dl>
+      {picking && <BackgroundPicker version={selection.version} onDone={stopPicking} />}
     </section>
   );
 }

@@ -4,19 +4,19 @@
 :root {
   color-scheme: light;
   --bg: var(--maple-web-light-background-primary);
-  --shell: var(--maple-web-light-surface-elevated);
-  --sidebar: var(--maple-web-light-surface-elevated);
+  --shell: #fffaf7;
+  --sidebar: #fffaf7;
   --surface: var(--maple-web-light-surface);
   --surface-solid: var(--maple-web-light-surface);
-  --surface-soft: var(--maple-web-light-surface-elevated);
-  --surface-strong: var(--maple-web-light-background-secondary);
-  --bg-2: var(--maple-web-light-background-secondary);
-  --raised: var(--maple-web-light-surface-elevated);
-  --raised-solid: var(--maple-web-light-surface-elevated);
-  --raised-2: var(--maple-web-light-background-secondary);
+  --surface-soft: #f8f3ef;
+  --surface-strong: #f1e9e3;
+  --bg-2: #f6ebe4;
+  --raised: #ffffff;
+  --raised-solid: #ffffff;
+  --raised-2: #f6f0ec;
   --glass: rgb(255 248 244 / 0.94);
   --glass-strong: var(--maple-web-light-surface-elevated);
-  --glass-border: var(--maple-web-light-border);
+  --glass-border: rgb(50 28 16 / 0.11);
   --glass-hi: rgb(255 255 255 / 0.88);
   --blur: 8px;
   --maple-forest: #172019;
@@ -24,18 +24,18 @@
   --maple-leaf: #e25303;
   --maple-bone: var(--maple-web-light-text-primary);
 
-  --line: var(--maple-web-light-border);
-  --border: var(--maple-web-light-border);
-  --border-strong: rgb(226 83 3 / 0.25);
-  --depth-edge: var(--maple-web-light-border);
-  --depth-edge-strong: rgb(226 83 3 / 0.25);
+  --line: rgb(50 28 16 / 0.11);
+  --border: rgb(50 28 16 / 0.11);
+  --border-strong: rgb(50 28 16 / 0.2);
+  --depth-edge: rgb(50 28 16 / 0.11);
+  --depth-edge-strong: rgb(50 28 16 / 0.2);
   --depth-edge-hover: rgb(226 83 3 / 0.38);
 
   --ink: var(--maple-web-light-text-primary);
   --text: var(--maple-web-light-text-primary);
   --text-soft: #334155;
   --muted: var(--maple-web-light-text-secondary);
-  --faint: #64748b;
+  --faint: #5f6b7c;
 
   --maple: var(--maple-web-light-accent);
   --maple-dark: var(--maple-web-light-accent-deep);
@@ -69,8 +69,8 @@
   --space-3: var(--maple-web-launcher-spacing-3);
   --space-4: var(--maple-web-launcher-spacing-4);
   --space-5: var(--maple-web-launcher-spacing-5);
-  --shadow-token: rgb(15 23 42 / 0.12);
-  --shadow: 0 12px 30px -14px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.82);
+  --shadow-token: rgb(60 32 16 / 0.12);
+  --shadow: 0 1px 2px rgb(60 32 16 / 0.05), 0 8px 24px -16px rgb(60 32 16 / 0.22);
   --shadow-lg: var(--maple-web-launcher-surface-shadow-light);
   --focus: 0 0 0 2px var(--maple-web-light-focus);
   --focus-color: var(--maple-web-light-accent);
@@ -103,36 +103,36 @@
   --sky-sun: #ff7b33;
 }
 
-/* The Website's dark theme uses warm charcoal and softened ember tones. */
+/* Four clear steps: page, frame, panel, control. The accent and type colours are the Website's. */
 :root[data-theme="classic"] {
   color-scheme: dark;
-  --bg: var(--maple-web-dark-background-primary);
-  --shell: var(--maple-web-dark-background-secondary);
-  --sidebar: var(--maple-web-dark-background-secondary);
-  --surface: var(--maple-web-dark-surface);
-  --surface-solid: var(--maple-web-dark-surface);
-  --surface-soft: var(--maple-web-dark-background-secondary);
-  --surface-strong: var(--maple-web-dark-surface-elevated);
-  --bg-2: var(--maple-web-dark-background-secondary);
-  --raised: var(--maple-web-dark-surface-elevated);
-  --raised-solid: var(--maple-web-dark-surface-elevated);
-  --raised-2: #29292e;
-  --glass: rgb(20 20 22 / 0.94);
-  --glass-strong: var(--maple-web-dark-background-secondary);
-  --glass-border: var(--maple-web-dark-border);
+  --bg: #0a0a0b;
+  --shell: #0f0f11;
+  --sidebar: #0f0f11;
+  --surface: #161618;
+  --surface-solid: #161618;
+  --surface-soft: #1d1d20;
+  --surface-strong: #28282c;
+  --bg-2: #0f0f11;
+  --raised: #1b1b1e;
+  --raised-solid: #1b1b1e;
+  --raised-2: #2b2b30;
+  --glass: rgb(15 15 17 / 0.94);
+  --glass-strong: #0f0f11;
+  --glass-border: rgb(255 244 236 / 0.09);
   --glass-hi: rgb(255 255 255 / 0.05);
   --maple-bone: var(--maple-web-dark-text-primary);
-  --line: var(--maple-web-dark-border);
-  --border: var(--maple-web-dark-border);
-  --border-strong: #453b36;
-  --depth-edge: var(--maple-web-dark-border);
-  --depth-edge-strong: #453b36;
+  --line: rgb(255 244 236 / 0.09);
+  --border: rgb(255 244 236 / 0.09);
+  --border-strong: rgb(255 244 236 / 0.17);
+  --depth-edge: rgb(255 244 236 / 0.09);
+  --depth-edge-strong: rgb(255 244 236 / 0.17);
   --depth-edge-hover: rgb(228 119 53 / 0.45);
   --ink: var(--maple-web-dark-text-primary);
   --text: var(--maple-web-dark-text-primary);
   --text-soft: #d2ccc6;
   --muted: var(--maple-web-dark-text-secondary);
-  --faint: #807a75;
+  --faint: #8b8580;
   --maple: var(--maple-web-dark-accent);
   --maple-dark: var(--maple-web-dark-accent-deep);
   --brand: var(--maple-web-dark-accent);
@@ -149,7 +149,7 @@
   --warn: #f0a54a;
   --bad: #ef6b6b;
   --shadow-token: rgb(0 0 0 / 0.42);
-  --shadow: 0 14px 36px -16px rgb(0 0 0 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 32px -20px rgb(0 0 0 / 0.8);
   --shadow-lg: var(--maple-web-launcher-surface-shadow-dark);
   --focus: 0 0 0 2px var(--maple-web-dark-focus);
   --focus-color: var(--maple-web-dark-accent-bright);
@@ -160,7 +160,7 @@
   --scene-vignette: radial-gradient(ellipse at 50% 42%, transparent 38%, rgb(13 13 15 / 0.84));
   --scene-filter: saturate(0.88) contrast(1.04) brightness(0.9);
   --hero-scrim: linear-gradient(90deg, rgb(17 17 20 / 0.88), rgb(17 17 20 / 0.35));
-  --dock-bg: #141416;
+  --dock-bg: #0f0f11;
   --dock-border: var(--maple-web-dark-border);
   --sky-top: #0d0d0f;
   --sky-mid: #141416;
@@ -174,36 +174,36 @@
   --sky-sun: #e47735;
 }
 
-/* Light is the Website's default. This alias keeps explicitly saved choices. */
+/* The Website's cream is the page. Panels are white, controls a neutral step below, and orange is left to what can be done or is chosen. */
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: var(--maple-web-light-background-primary);
-  --shell: var(--maple-web-light-surface-elevated);
-  --sidebar: var(--maple-web-light-surface-elevated);
+  --shell: #fffaf7;
+  --sidebar: #fffaf7;
   --surface: var(--maple-web-light-surface);
   --surface-solid: var(--maple-web-light-surface);
-  --surface-soft: var(--maple-web-light-surface-elevated);
-  --surface-strong: var(--maple-web-light-background-secondary);
-  --bg-2: var(--maple-web-light-background-secondary);
-  --raised: var(--maple-web-light-surface-elevated);
-  --raised-solid: var(--maple-web-light-surface-elevated);
-  --raised-2: var(--maple-web-light-background-secondary);
+  --surface-soft: #f8f3ef;
+  --surface-strong: #f1e9e3;
+  --bg-2: #f6ebe4;
+  --raised: #ffffff;
+  --raised-solid: #ffffff;
+  --raised-2: #f6f0ec;
   --glass: rgb(255 248 244 / 0.94);
   --glass-strong: var(--maple-web-light-surface-elevated);
-  --glass-border: var(--maple-web-light-border);
+  --glass-border: rgb(50 28 16 / 0.11);
   --glass-hi: rgb(255 255 255 / 0.88);
   --maple-bone: var(--maple-web-light-text-primary);
-  --line: var(--maple-web-light-border);
-  --border: var(--maple-web-light-border);
-  --border-strong: rgb(226 83 3 / 0.25);
-  --depth-edge: var(--maple-web-light-border);
-  --depth-edge-strong: rgb(226 83 3 / 0.25);
+  --line: rgb(50 28 16 / 0.11);
+  --border: rgb(50 28 16 / 0.11);
+  --border-strong: rgb(50 28 16 / 0.2);
+  --depth-edge: rgb(50 28 16 / 0.11);
+  --depth-edge-strong: rgb(50 28 16 / 0.2);
   --depth-edge-hover: rgb(226 83 3 / 0.38);
   --ink: var(--maple-web-light-text-primary);
   --text: var(--maple-web-light-text-primary);
   --text-soft: #334155;
   --muted: var(--maple-web-light-text-secondary);
-  --faint: #64748b;
+  --faint: #5f6b7c;
   --maple: var(--maple-web-light-accent);
   --maple-dark: var(--maple-web-light-accent-deep);
   --brand: var(--maple-web-light-accent);
@@ -219,8 +219,8 @@
   --good: #327251;
   --warn: #9a5b14;
   --bad: #bb3b32;
-  --shadow-token: rgb(15 23 42 / 0.12);
-  --shadow: 0 12px 30px -14px rgb(15 23 42 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.82);
+  --shadow-token: rgb(60 32 16 / 0.12);
+  --shadow: 0 1px 2px rgb(60 32 16 / 0.05), 0 8px 24px -16px rgb(60 32 16 / 0.22);
   --shadow-lg: var(--maple-web-launcher-surface-shadow-light);
   --focus: 0 0 0 2px var(--maple-web-light-focus);
   --focus-color: var(--maple-web-light-accent);

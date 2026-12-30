@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { usernameError } from "../core/game";
-import { announceFloatingLayer, nextFloatingLayerId, subscribeFloatingLayer } from "../core/floating";
 import { isMaplePlusActive } from "../core/maplePlatform";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { setTheme } from "../core/theme";
 import { skinActor } from "../cosmetics/assets";
 import type { Account } from "../hooks/useAuth";
 import type { MapleAccount } from "../hooks/useMapleAccount";
+import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { usePlayerLook } from "../hooks/usePlayerLook";
 import { useTheme } from "../hooks/useTheme";
@@ -17,11 +17,9 @@ import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import type { PageId } from "./Navigation";
 import { PlayerStage } from "./PlayerStage";
+import { ShardIcon } from "./ShardIcon";
 import { SkinHead } from "./SkinHead";
 import { Segmented } from "./ui";
-
-const GAP = 8;
-const MARGIN = 12;
 
 /**
  * The menu under the player's name: who plays, who else could, and where to change how they look.
@@ -35,53 +33,15 @@ export function ProfileMenu({ open, account, maple, anchorRef, onClose, onNaviga
   onClose: () => void;
   onNavigate: (page: PageId) => void;
 }) {
-  const { t, dir, isRtl } = useTranslation();
+  const { t, dir, lang } = useTranslation();
   const playAs = usePlayAs();
   const look = usePlayerLook(account);
   const theme = useTheme();
-  const layerId = useMemo(() => nextFloatingLayerId("profile"), []);
-  const panel = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ top: number; side: number } | null>(null);
+  const { panel, style, layerId } = useAnchoredPanel("profile", open, anchorRef, onClose);
   const [naming, setNaming] = useState(false);
-
   useEffect(() => {
-    if (!open) return;
-    setNaming(false);
-    announceFloatingLayer(layerId);
-    const unsubscribe = subscribeFloatingLayer((other) => {
-      if (other !== layerId) onClose();
-    });
-    const anchor = anchorRef.current;
-    const measure = () => {
-      const box = anchor?.getBoundingClientRect();
-      setPlace({
-        top: (box?.bottom || 48) + GAP,
-        side: Math.max(MARGIN, box ? (isRtl ? box.left : window.innerWidth - box.right) : MARGIN),
-      });
-    };
-    measure();
-    panel.current?.focus({ preventScroll: true });
-    const press = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!panel.current?.contains(target) && !anchor?.contains(target)) onClose();
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      anchor?.focus();
-    };
-    window.addEventListener("resize", measure);
-    document.addEventListener("mousedown", press);
-    window.addEventListener("keydown", key, true);
-    return () => {
-      unsubscribe();
-      window.removeEventListener("resize", measure);
-      document.removeEventListener("mousedown", press);
-      window.removeEventListener("keydown", key, true);
-    };
-  }, [open, layerId, anchorRef, isRtl, onClose]);
+    if (open) setNaming(false);
+  }, [open]);
 
   const { skin, model } = look;
   const portrait = useCallback(async () => (skin ? [await skinActor(skin, model)] : []), [skin, model]);
@@ -104,12 +64,12 @@ export function ProfileMenu({ open, account, maple, anchorRef, onClose, onNaviga
   return createPortal(
     <div
       ref={panel}
-      className="profile-menu"
+      className="profile-menu anchored-panel glass"
       dir={dir}
       role="dialog"
       aria-label={t("header.account")}
       tabIndex={-1}
-      style={place ? { top: place.top, maxHeight: `calc(100vh - ${place.top + MARGIN}px)`, [isRtl ? "left" : "right"]: place.side } : { visibility: "hidden" }}
+      style={style}
     >
       <div className="pm-who">
         <PlayerStage load={portrait} frame="bust" turn={28} tilt={4} plays={false} label={t("skins.previewAria")} className="pm-portrait" />
@@ -124,7 +84,10 @@ export function ProfileMenu({ open, account, maple, anchorRef, onClose, onNaviga
                   Maple+
                 </span>
               )}
-              <span>{t("profile.shards", { count: snapshot.shardsBalance })}</span>
+              <span className="shard-count">
+                <ShardIcon size={16} />
+                {t("profile.shards", { count: snapshot.shardsBalance.toLocaleString(lang) })}
+              </span>
             </span>
           )}
         </div>

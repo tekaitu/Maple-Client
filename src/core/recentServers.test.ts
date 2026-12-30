@@ -8,6 +8,7 @@ import {
   cleanServerMotd,
   clearRecentServers,
   markRecentServerClosed,
+  mergeSavedProxies,
   normalizeServerAddress,
   parseMinecraftMotd,
   preserveColoredServerMotd,
@@ -167,3 +168,58 @@ test("pins at most two recent servers ahead of newer history and clears pins on 
   assert.equal(store.getItem(PINNED_RECENT_SERVERS_STORAGE_KEY), '["pinned-b.example.net"]');
 });
 
+
+test("proxies that older versions saved go back into the server the player picked", () => {
+  const store = memoryStorage();
+  const icon = "data:image/png;base64,AAAA";
+  const add = (address: string, at: number, own = icon) => recordRecentServer({ address, at, icon: own }, store);
+  add("network.example", 100);
+  add("play.md-es.network.example", 400); // in the log
+  add("play.lim-de.network.example", 300); // only looks like one
+  add("eu.network.example", 200); // in the player's own list
+  add("na.network.example", 150, "data:image/png;base64,BBBB"); // another server of the same network
+  add("othernetwork.example", 120);
+  const merged = mergeSavedProxies(
+    { transfers: [["play.md-es.network.example", "network.example"]], listed: ["eu.network.example"] },
+    store,
+    450,
+  );
+  assert.deepEqual(merged.map((s) => s.address).sort(), [
+    "eu.network.example",
+    "na.network.example",
+    "network.example",
+    "othernetwork.example",
+  ]);
+  assert.equal(readRecentServers(store).find((s) => s.address === "network.example")?.lastJoinedAt, 400);
+
+  // A regional address the player joins from now on is a choice and stays.
+  add("play.md-es.network.example", 500);
+  const evidence = { transfers: [["play.md-es.network.example", "network.example"]] as [string, string][], listed: [] };
+  assert.equal(mergeSavedProxies(evidence, store, 600).length, 5);
+});
+
+test("a saved proxy is still cleaned up when the proof turns up after the first start", () => {
+  const store = memoryStorage();
+  recordRecentServer({ address: "play.md-es.network.example", at: 100 }, store);
+  assert.equal(mergeSavedProxies({ transfers: [], listed: [] }, store, 200).length, 1);
+  recordRecentServer({ address: "network.example", at: 300 }, store);
+  const merged = mergeSavedProxies({ transfers: [["play.md-es.network.example", "network.example"]], listed: [] }, store, 400);
+  assert.deepEqual(merged.map((s) => [s.address, s.lastJoinedAt]), [["network.example", 300]]);
+});
+
+test("a saved proxy takes the picked address when that is not saved itself", () => {
+  const store = memoryStorage();
+  recordRecentServer({ address: "play.lon-uk.network.example", at: 100 }, store);
+  recordRecentServer({ address: "play.md-es.network.example", at: 200 }, store);
+  const merged = mergeSavedProxies(
+    {
+      transfers: [
+        ["play.lon-uk.network.example", "network.example"],
+        ["play.md-es.network.example", "network.example"],
+      ],
+      listed: [],
+    },
+    store,
+  );
+  assert.deepEqual(merged.map((s) => [s.address, s.lastJoinedAt]), [["network.example", 200]]);
+});

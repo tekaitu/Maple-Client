@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { ServerIdentity } from "../api/types";
 import { presenceFor, presenceKey } from "../core/discord";
-import {
-  defaultServerResolver,
-  initialCanonicalServerState,
-  normalizeServerTarget,
-  resolveCanonicalServerTransition,
-} from "../core/serverRecognition";
+import { defaultServerResolver, normalizeServerTarget } from "../core/serverRecognition";
 import type { PageId } from "../components/Navigation";
 import { usePlayerAppearance } from "./useAppearance";
 
@@ -21,7 +16,6 @@ interface Options {
   playerName?: string | null;
   playerUuid?: string | null;
   serverAddress?: string | null;
-  serverIdentity?: ServerIdentity | null;
 }
 
 const IDLE_DEBOUNCE_MS = 250;
@@ -40,14 +34,12 @@ export function useDiscordPresence({
   playerName = null,
   playerUuid = null,
   serverAddress = null,
-  serverIdentity: canonicalServerIdentity = null,
 }: Options): void {
   const openedAt = useRef(Math.floor(Date.now() / 1000));
   const gameStartedAt = useRef<number | null>(null);
   const lastInstanceKey = useRef<string | null>(null);
   const lastSentKey = useRef<string | null>(null);
   const wasRunning = useRef(false);
-  const canonicalRef = useRef(initialCanonicalServerState());
   const [resolvedServer, setResolvedServer] = useState<{ key: string; identity: ServerIdentity } | null>(null);
 
   // Share the global appearance cache so Discord gets updated skinHash on skin changes without extra fetches.
@@ -60,51 +52,26 @@ export function useDiscordPresence({
 
   useEffect(() => {
     if (!enabled || !running || !targetLookupKey || !targetDisplayIp) {
-      canonicalRef.current = initialCanonicalServerState();
       setResolvedServer(null);
       return;
     }
-
-    const cached = canonicalServerIdentity ?? defaultServerResolver.getCached(targetDisplayIp);
-    canonicalRef.current = resolveCanonicalServerTransition(canonicalRef.current, targetDisplayIp, running, cached);
-    if (canonicalRef.current.canonicalIdentity) {
-      setResolvedServer({ key: targetLookupKey, identity: canonicalRef.current.canonicalIdentity });
-    } else if (cached) {
-      setResolvedServer({ key: targetLookupKey, identity: cached });
-    } else {
-      setResolvedServer((prev) => (prev?.key === targetLookupKey ? prev : null));
-    }
+    const cached = defaultServerResolver.getCached(targetDisplayIp);
+    if (cached) setResolvedServer({ key: targetLookupKey, identity: cached });
 
     let cancelled = false;
     void Promise.resolve(api.resolveServerIdentity(targetDisplayIp))
       .then((identity) => {
-        if (cancelled) return;
-        canonicalRef.current = resolveCanonicalServerTransition(
-          canonicalRef.current,
-          targetDisplayIp,
-          running,
-          identity ?? null,
-        );
-        const effectiveIdentity = canonicalRef.current.canonicalIdentity ?? identity;
-        if (effectiveIdentity) {
-          setResolvedServer({ key: targetLookupKey, identity: effectiveIdentity });
-        }
+        if (!cancelled && identity) setResolvedServer({ key: targetLookupKey, identity });
       })
       .catch(() => {});
 
     return () => {
       cancelled = true;
     };
-  }, [enabled, running, targetLookupKey, targetDisplayIp, canonicalServerIdentity]);
+  }, [enabled, running, targetLookupKey, targetDisplayIp]);
 
   const activeServerIdentity =
-    running && targetLookupKey
-      ? resolvedServer?.key === targetLookupKey
-        ? resolvedServer.identity
-        : canonicalServerIdentity ??
-          canonicalRef.current.canonicalIdentity ??
-          (targetDisplayIp ? defaultServerResolver.getCached(targetDisplayIp) : null)
-      : null;
+    running && targetLookupKey && resolvedServer?.key === targetLookupKey ? resolvedServer.identity : null;
 
   useEffect(() => {
     const clear = () => {

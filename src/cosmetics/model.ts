@@ -1,5 +1,5 @@
 import { readClips, type Bone, type Clip } from "./animation";
-import { addSide, apply, around, IDENTITY, SIDES, STRIDE, turned, unfolded, type Area, type BoxSide, type Side, type Vec3 } from "./shape";
+import { addSide, apply, around, IDENTITY, moved, multiply, scaled, SIDES, STRIDE, turned, unfolded, type Area, type BoxSide, type Matrix, type Side, type Vec3 } from "./shape";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_ELEMENTS = 2048;
@@ -29,6 +29,8 @@ export interface Model {
   parts: ModelPart[];
   textures: ModelTexture[];
   clips: Clip[];
+  /** How the file says that Minecraft puts it on a head, or null. */
+  worn: Matrix | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -131,7 +133,30 @@ export function readModel(json: string): Model {
   if (parts.length === 0) throw new Error("The model shows nothing.");
   for (const bone of bones) bone.origin = bone.origin.map((value, axis) => value + shift[axis]) as Vec3;
   const version = Number.parseFloat(text(meta.format_version)) || 4;
-  return { bones, parts, textures, clips: readClips(root.animations, version < 5) };
+  return { bones, parts, textures, clips: readClips(root.animations, version < 5), worn: meta.model_format === "java_block" ? wornOnHead(root) : null };
+}
+
+/**
+ * Block and item models can say how they are shown on a head. The game shrinks an item there to
+ * five eighths and holds its middle in the middle of the head; the rest is up to the artist.
+ */
+function wornOnHead(root: Raw): Matrix | null {
+  const head = isObject(root.display) ? root.display.head : null;
+  if (!isObject(head) || !["translation", "rotation", "scale"].some((key) => Array.isArray(head[key]))) return null;
+  const [x, y, z] = point(head.rotation);
+  const within = (values: Vec3, most: number) => values.map((value) => Math.min(most, Math.max(-most, value))) as Vec3;
+  const size = Array.isArray(head.scale) ? within(point(head.scale), 4) : ([1, 1, 1] as Vec3);
+  return [
+    moved([0, 28, 0]),
+    scaled([0.625, 0.625, 0.625]),
+    moved(within(point(head.translation), 80)),
+    turned([x, 0, 0]),
+    turned([0, y, 0]),
+    turned([0, 0, z]),
+    scaled(size),
+    // The model already stands around the middle of the block, except for its height.
+    moved([0, -8, 0]),
+  ].reduce(multiply);
 }
 
 /** The lowest and highest corner of the player's head, body, arms and legs. Slim arms are 3 wide. */

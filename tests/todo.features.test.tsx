@@ -350,7 +350,7 @@ describe("Complete To-Do UI integrations", () => {
 
     expect(screen.getByText(/Total playtime/)).toBeTruthy();
     expect(screen.getAllByText(/3h/).length).toBeGreaterThan(0);
-    expect(screen.getByText((_, el) => el?.className === "mh-pill" && /Instance playtime: 45m/.test(el.textContent ?? ""))).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.parentElement?.className === "hero-facts" && /Instance playtime\s*45m/.test(el.textContent ?? ""))).toBeTruthy();
 
     await goToAccounts();
     await waitFor(() => expect(screen.getByText("Across all games and instances")).toBeTruthy());
@@ -421,7 +421,7 @@ describe("Complete To-Do UI integrations", () => {
     expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
   });
 
-  it("filters notifications by Important vs Routine and navigates on click", () => {
+  it("opens what a notification is about", () => {
     notify({
       title: "Sign-in expired",
       body: "Refresh your Microsoft session.",
@@ -447,14 +447,6 @@ describe("Complete To-Do UI integrations", () => {
     fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
     expect(screen.getByText("Sign-in expired")).toBeTruthy();
     expect(screen.getByText("Theme applied")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Important/ }));
-    expect(screen.getByText("Sign-in expired")).toBeTruthy();
-    expect(screen.queryByText("Theme applied")).toBeNull();
-
-    fireEvent.click(screen.getByRole("tab", { name: /Routine/ }));
-    expect(screen.getByText("Theme applied")).toBeTruthy();
-    expect(screen.queryByText("Sign-in expired")).toBeNull();
 
     fireEvent.click(screen.getByText("Theme applied"));
     expect(onSelectTarget).toHaveBeenCalledWith({ page: "settings", section: "appearance" });

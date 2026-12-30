@@ -298,7 +298,7 @@ export function CustomSelect({
             <div className="select-scrim" onClick={close} aria-hidden="true" />
             <div
               ref={menu}
-              className="select-menu"
+              className="select-menu float-menu glass"
               role="group"
               aria-label={ariaLabel ?? label}
               tabIndex={-1}

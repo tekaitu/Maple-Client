@@ -7,7 +7,8 @@ import { notify } from "../../core/notifications";
 import { useMapleDashboard } from "../../hooks/useMapleDashboard";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
-import { FilterChips, SectionHeading } from "../LauncherDesign";
+import { FilterChips } from "../LauncherDesign";
+import { HomePanel } from "./HomePanel";
 
 type Kind = "update" | "announcement";
 
@@ -53,6 +54,16 @@ export function useNews(check: UpdateCheck | null) {
   return { entries, unavailable: dashboard.phase === "unavailable", loading: dashboard.phase === "loading" };
 }
 
+const ANNOUNCEMENT_ART = ["1.19", "1.20", "1.21"];
+
+/** Announcements come without a picture. Each keeps its own one from the launcher, chosen by its id. */
+export function newsArt(entry: NewsEntry, version: string): string | null {
+  if (entry.kind === "update") return versionArt(version);
+  let sum = 0;
+  for (const letter of entry.id) sum += letter.charCodeAt(0);
+  return versionArt(ANNOUNCEMENT_ART[sum % ANNOUNCEMENT_ART.length]);
+}
+
 export function openNews(entry: NewsEntry): void {
   if (!entry.url) return;
   void (entry.kind === "update" ? api.openUpdatePage(entry.url) : api.openMaplePage(entry.url)).catch((error: unknown) =>
@@ -96,10 +107,10 @@ export function NewsStrip({ check, version, onOpenNews }: { check: UpdateCheck |
   const shown = entries.filter((entry) => filter === "all" || entry.kind === filter).slice(0, 3);
 
   return (
-    <section className="mh-section" aria-label={t("launcher.news")}>
-      <SectionHeading
-        title={t("launcher.news")}
-        action={
+    <HomePanel
+      title={t("launcher.news")}
+      className="hw-news"
+      actions={
           <>
             {kinds.size > 1 && (
               <FilterChips
@@ -115,12 +126,12 @@ export function NewsStrip({ check, version, onOpenNews }: { check: UpdateCheck |
             )}
             <Button size="sm" variant="ghost" onClick={onOpenNews}>{t("launcher.showAll")}</Button>
           </>
-        }
-      />
+      }
+    >
       {shown.length > 0 ? (
         <div className={`mh-news-grid has-${shown.length}`}>
           {shown.map((entry) => (
-            <NewsCard key={entry.id} entry={entry} wide={shown.length === 1} art={versionArt(entry.kind === "update" ? version : "1.19")} />
+            <NewsCard key={entry.id} entry={entry} art={newsArt(entry, version)} />
           ))}
         </div>
       ) : (
@@ -128,6 +139,6 @@ export function NewsStrip({ check, version, onOpenNews }: { check: UpdateCheck |
           {loading ? "…" : unavailable ? t("launcher.newsUnavailable") : t("launcher.newsEmpty")}
         </p>
       )}
-    </section>
+    </HomePanel>
   );
 }

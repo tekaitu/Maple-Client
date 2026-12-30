@@ -5,6 +5,7 @@ import { useInstanceSnapshots } from "../../core/snapshots";
 import { useSharedSessions } from "../../core/socialActivity";
 import type { AppData } from "../../hooks/useAppData";
 import { formatPlaytimeLocalized, useTranslation } from "../../i18n";
+import { HomePanel } from "./HomePanel";
 
 /** Play time, the current streak and milestones, all counted from this launcher's own records. */
 export function ActivityCard({ data, instances, friendCount }: { data: AppData; instances: InstanceView[]; friendCount: number }) {
@@ -26,10 +27,7 @@ export function ActivityCard({ data, instances, friendCount }: { data: AppData; 
   const next = milestones.find((m) => !m.earned);
 
   return (
-    <section className="mh-panel mh-activity" aria-label={t("launcher.activity")}>
-      <div className="mh-panel__head">
-        <h2>{t("launcher.activity")}</h2>
-      </div>
+    <HomePanel title={t("launcher.activity")} className="mh-activity">
       <p className="mh-activity__total">
         <strong>{formatPlaytimeLocalized(totalMs, lang)}</strong>
         <span>{t("playtime.totalLabel")}</span>
@@ -51,6 +49,6 @@ export function ActivityCard({ data, instances, friendCount }: { data: AppData; 
         <strong>{earned} / {milestones.length}</strong>
         {next && <small title={next.description}>{next.title}: {next.progressLabel}</small>}
       </div>
-    </section>
+    </HomePanel>
   );
 }

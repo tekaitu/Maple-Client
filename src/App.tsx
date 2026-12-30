@@ -1,8 +1,10 @@
+import { useNarrowWindow } from "./hooks/useNarrowWindow";
+import { markMilestoneFlag } from "./core/insights";
+import { observeFriendsPresence } from "./core/socialActivity";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ProfileMenu } from "./components/ProfileMenu";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { DownloadCenter } from "./components/DownloadCenter";
-import { HomeLayoutEditor } from "./components/HomeLayoutEditor";
 import { CommandPalette } from "./components/CommandPalette";
 import { LogoMark } from "./components/Logo";
 import { LicenseDialog } from "./components/LicenseDialog";
@@ -24,13 +26,8 @@ import { readDiscordEnabled, writeDiscordEnabled } from "./core/discord";
 import { useDiscordPresence } from "./hooks/useDiscordPresence";
 import { notify, type NotificationTarget } from "./core/notifications";
 import { Toasts } from "./components/Toasts";
+import { mergeSavedProxies } from "./core/servers";
 import { writeRecent } from "./core/recent";
-import {
-  defaultServerResolver,
-  initialCanonicalServerState,
-  resolveCanonicalServerTransition,
-  type CanonicalServerState,
-} from "./core/serverRecognition";
 import { usePlayAs } from "./hooks/usePlayAs";
 import { useSocial } from "./hooks/useSocial";
 import { markReleaseSeen, readAutoUpdateCheck, readLastSeenRelease } from "./core/updates";
@@ -148,6 +145,7 @@ function AppWorkspace({ data }: { data: AppData }) {
   const [socialTarget, setSocialTarget] = useState<Extract<NotificationTarget, { page: "friends" }> | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCompact);
+  const narrow = useNarrowWindow();
   const [updateCheck, setUpdateCheck] = useState<UpdateCheck | null>(null);
   const [updateCheckError, setUpdateCheckError] = useState<string | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
@@ -198,7 +196,13 @@ function AppWorkspace({ data }: { data: AppData }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [licenseOpen, setLicenseOpen] = useState(false);
   const [downloadsOpen, setDownloadsOpen] = useState(false);
-  const [layoutOpen, setLayoutOpen] = useState(false);
+  const downloadsButtonRef = useRef<HTMLButtonElement>(null);
+  const closeDownloads = useCallback(() => setDownloadsOpen(false), []);
+  const [editingHome, setEditingHome] = useState(false);
+  const stopEditingHome = useCallback(() => setEditingHome(false), []);
+  useEffect(() => {
+    if (page !== "home") setEditingHome(false);
+  }, [page]);
   const [accepted, setAccepted] = useState(() => {
     try {
       return window.localStorage.getItem("unlimited.license") === LICENSE_VERSION;
@@ -487,6 +491,11 @@ function AppWorkspace({ data }: { data: AppData }) {
       writeDiscordEnabled(!v);
       return !v;
     });
+  // Proxies that older versions saved as servers go back into the server they belong to. The proof is in the game's last log,
+  // so it can turn up later than the first start.
+  useEffect(() => {
+    void api.savedServerEvidence?.().then((evidence) => mergeSavedProxies(evidence), () => {});
+  }, []);
   const launched = data.game.launched;
   const activeVersion = launched?.version ?? data.selection.version;
   const activeLoader = launched?.loader ?? data.selection.loader;
@@ -497,36 +506,8 @@ function AppWorkspace({ data }: { data: AppData }) {
   const activePlayerUuid =
     launched?.mode === "offline" || offlineMode ? null : microsoftName?.id ?? null;
 
-  const rawServerAddress = runPhase === "running" ? launched?.serverAddress ?? null : null;
-  const [canonicalServer, setCanonicalServer] = useState<CanonicalServerState>(initialCanonicalServerState);
-
-  useEffect(() => {
-    const running = runPhase === "running";
-    if (!running || !rawServerAddress) {
-      setCanonicalServer(initialCanonicalServerState());
-      return;
-    }
-
-    const cached = defaultServerResolver.getCached(rawServerAddress);
-    setCanonicalServer((prev) => resolveCanonicalServerTransition(prev, rawServerAddress, true, cached));
-
-    let cancelled = false;
-    if (typeof api.resolveServerIdentity === "function") {
-      void Promise.resolve(api.resolveServerIdentity(rawServerAddress))
-        .then((identity) => {
-          if (cancelled || !identity) return;
-          setCanonicalServer((prev) => resolveCanonicalServerTransition(prev, rawServerAddress, true, identity));
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [runPhase, rawServerAddress]);
-
-  const effectiveServerAddress =
-    runPhase === "running" ? canonicalServer.canonicalAddress ?? rawServerAddress : null;
+  // The launcher's Rust side already keeps the address the player picked through a network's proxies.
+  const serverAddress = runPhase === "running" ? launched?.serverAddress ?? null : null;
 
   useDiscordPresence({
     enabled: discordOn,
@@ -537,22 +518,26 @@ function AppWorkspace({ data }: { data: AppData }) {
     instanceName: activeInstanceName,
     playerName: activePlayerName,
     playerUuid: activePlayerUuid,
-    serverAddress: effectiveServerAddress,
-    serverIdentity: canonicalServer.canonicalIdentity,
+    serverAddress,
   });
 
   const social = useSocial({
     mapleSnapshot: data.maple.snapshot,
     activeOnFriendsPage: page === "friends",
     gameRunning: runPhase === "running",
-    serverAddress: effectiveServerAddress,
+    serverAddress,
   });
+
+  useEffect(() => {
+    if (social.friends.length > 0) markMilestoneFlag("firstFriend");
+    observeFriendsPresence(social.friends, new Set(social.blocks.map((entry) => entry.blockedUuid)), serverAddress);
+  }, [social.friends, social.blocks, serverAddress]);
 
   const appVersion = data.app.status === "ready" ? data.app.data.version : null;
 
   return (
     <main className={`app-shell layout ${dark ? "theme-dark" : ""}`.trim()} dir={dir}>
-      <div className={`launcher ${collapsed ? "launcher--collapsed" : ""}`.trim()}>
+      <div className={`launcher ${collapsed || narrow ? "is-slim" : ""}`.trim()}>
         <Sidebar
           page={page}
           settingsOpen={settingsOpen}
@@ -570,14 +555,18 @@ function AppWorkspace({ data }: { data: AppData }) {
           <Header
             page={page}
             onOpenSearch={() => setPaletteOpen(true)}
-            onOpenDownloads={() => setDownloadsOpen(true)}
-            onCustomize={() => setLayoutOpen(true)}
+            onOpenDownloads={() => setDownloadsOpen((open) => !open)}
+            downloadsOpen={downloadsOpen}
+            downloadsButtonRef={downloadsButtonRef}
+            editingHome={editingHome}
+            onEditHome={() => setEditingHome((editing) => !editing)}
             activeDownloads={(instPhase === "running" ? 1 : 0) + (javaInstPhase === "running" ? 1 : 0)}
             onAccountToggle={toggleAccount}
             onNotificationTarget={handleNotificationTarget}
             accountOpen={accountOpen}
             accountButtonRef={accountButtonRef}
             player={identity}
+            maple={data.maple}
           />
           <div className="workspace-col">
             <div className="content" ref={content}>
@@ -586,9 +575,11 @@ function AppWorkspace({ data }: { data: AppData }) {
                   {page === "home" && (
                     <HomePage
                       data={data}
+                      editing={editingHome}
+                      onEditDone={stopEditingHome}
                       onNavigate={navigate}
                       onOpenAccount={openAccount}
-                      onOpenDownloads={() => setDownloadsOpen(true)}
+                      onOpenDownloads={() => setDownloadsOpen((open) => !open)}
                       friends={social.friends}
                       friendsLoading={social.loading}
                       friendsEligible={social.eligible}
@@ -618,6 +609,8 @@ function AppWorkspace({ data }: { data: AppData }) {
                   )}
                   {page === "friends" && (
                     <FriendsPage
+                      data={data}
+                      onOpenAccount={openAccount}
                       social={social}
                       maple={data.maple}
                       account={data.account}
@@ -699,8 +692,7 @@ function AppWorkspace({ data }: { data: AppData }) {
       {accepted && <SignInDialog account={data.account} />}
       {accepted && <GameDialog data={data} onNavigate={navigate} />}
       {accepted && licenseOpen && <LicenseDialog mode="view" onClose={() => setLicenseOpen(false)} />}
-      <HomeLayoutEditor open={layoutOpen} onClose={() => setLayoutOpen(false)} />
-      <DownloadCenter open={downloadsOpen} onClose={() => setDownloadsOpen(false)} data={data} />
+      <DownloadCenter open={downloadsOpen} onClose={closeDownloads} data={data} anchorRef={downloadsButtonRef} />
       <Toasts />
       <ProfileMenu
         open={accountOpen}

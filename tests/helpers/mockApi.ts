@@ -20,6 +20,9 @@ export function mockErrorMessage(e: unknown): string {
 export function createApiMock(): MockApi {
   const mock: MockApi = {
     getAppInfo: vi.fn(),
+    readPlayBackground: vi.fn(async (): Promise<string | null> => null),
+    savePlayBackground: vi.fn(async (_picture: string | null) => {}),
+    savedServerEvidence: vi.fn(async () => ({ transfers: [], listed: [] })),
     getSystemInfo: vi.fn(),
     detectJava: vi.fn(),
     inspectJava: vi.fn(),

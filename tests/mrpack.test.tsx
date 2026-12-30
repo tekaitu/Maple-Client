@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseMrpackArchive } from "../src/core/mrpackWeb";
 import { webFallback } from "../src/api/webFallback";
 import { ChristmasFrost, SEASONAL_CHRISTMAS_FROST } from "../src/components/ChristmasFrost";
-import { Sidebar } from "../src/components/Navigation";
+import { Header } from "../src/components/Navigation";
 
 function buildStoreZipBase64(files: Array<{ name: string; content: string }>): string {
   const enc = new TextEncoder();
@@ -141,11 +141,21 @@ describe("mrpack archive inspection & installation", () => {
 });
 
 describe("Maple+ icon, and Christmas frost", () => {
-  it("renders the uploaded Maple+ icon inside Sidebar", () => {
+  it("renders the uploaded Maple+ icon beside the account", () => {
     const { container } = render(
-      <Sidebar page="home" collapsed={false} onToggleCollapse={() => {}} onNavigate={() => {}} />,
+      <Header
+        page="home"
+        onOpenSearch={() => {}}
+        onOpenDownloads={() => {}}
+        editingHome={false}
+        onEditHome={() => {}}
+        activeDownloads={0}
+        onAccountToggle={() => {}}
+        accountOpen={false}
+        player={null}
+      />,
     );
-    const leaf = container.querySelector(".sidebar-maple-btn .maple-plus-leaf") as HTMLImageElement | null;
+    const leaf = container.querySelector(".plus-button .maple-plus-leaf") as HTMLImageElement | null;
     expect(leaf).toBeTruthy();
     expect(leaf?.getAttribute("src")).toBe("/assets/ranks/maple_plus.png");
   });

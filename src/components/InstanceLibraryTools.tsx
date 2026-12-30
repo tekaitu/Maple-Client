@@ -3,13 +3,10 @@ import { api, errorMessage } from "../api/client";
 import type { InstanceView } from "../api/types";
 import {
   CONTEXTUAL_ACCENTS,
-  collectAllTags,
   getInstanceMeta,
-  toggleInstanceFavorite,
   updateInstanceMeta,
   useInstanceMetaMap,
 } from "../core/instanceMeta";
-import { formatPlaytime, lastPlayedText } from "../core/instances";
 import {
   createInstanceSnapshot,
   deleteInstanceSnapshot,
@@ -22,16 +19,14 @@ import {
 } from "../core/snapshots";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
-import { Badge, Banner } from "./ui";
+import { Banner } from "./ui";
 
-type ToolsTab = "dashboard" | "metadata" | "snapshots" | "share";
+type ToolsTab = "metadata" | "snapshots" | "share";
 
 export function InstanceLibraryTools({
   data,
-  onEditInstance,
 }: {
   data: AppData;
-  onEditInstance: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const instances = data.instances.status === "ready" ? data.instances.data : [];
@@ -39,10 +34,7 @@ export function InstanceLibraryTools({
   const metaMap = useInstanceMetaMap();
   const snapshots = useInstanceSnapshots();
 
-  const [tab, setTab] = useState<ToolsTab>("dashboard");
-  const [search, setSearch] = useState("");
-  const [tagFilter, setTagFilter] = useState("");
-  const [onlyFavs, setOnlyFavs] = useState(false);
+  const [tab, setTab] = useState<ToolsTab>("metadata");
 
   // Metadata form
   const activeMeta = getInstanceMeta(selected?.id);
@@ -88,21 +80,6 @@ export function InstanceLibraryTools({
     setConfirmRestoreId(null);
     setConfirmDeleteSnapId(null);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const allTags = useMemo(() => collectAllTags(metaMap), [metaMap]);
-
-  const filteredInstances = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return instances.filter((inst) => {
-      const m = metaMap[inst.id];
-      if (onlyFavs && !m?.favorite) return false;
-      if (tagFilter && !m?.tags.includes(tagFilter)) return false;
-      if (!q) return true;
-      return `${inst.name} ${inst.minecraft} ${inst.loader} ${(m?.tags ?? []).join(" ")} ${m?.description ?? ""}`
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [instances, metaMap, onlyFavs, tagFilter, search]);
 
   const instanceSnapshots = useMemo(
     () => (selected ? snapshots.filter((s) => s.instanceId === selected.id) : snapshots),
@@ -246,7 +223,6 @@ export function InstanceLibraryTools({
         <div className="seg" role="tablist" aria-label={t("ecosystem.library.title")}>
           {(
             [
-              ["dashboard", t("ecosystem.library.tabDashboard")],
               ["metadata", t("ecosystem.library.tabMetadata")],
               ["snapshots", t("ecosystem.library.tabSnapshots", { count: snapshots.length })],
               ["share", t("ecosystem.library.tabShare")],
@@ -273,124 +249,6 @@ export function InstanceLibraryTools({
         <Banner tone={snapNotice.tone} title={snapNotice.tone === "good" ? t("ecosystem.common.done") : t("ecosystem.common.cancel")}>
           {snapNotice.text}
         </Banner>
-      )}
-
-      {tab === "dashboard" && (
-        <div className="eco-tab-body">
-          <div className="eco-toolbar">
-            <input
-              type="search"
-              className="input"
-              placeholder={t("ecosystem.library.filterPlaceholder")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {allTags.length > 0 && (
-              <select
-                className="input"
-                aria-label={t("ecosystem.library.allTags")}
-                value={tagFilter}
-                onChange={(e) => setTagFilter(e.target.value)}
-              >
-                <option value="">{t("ecosystem.library.allTags")}</option>
-                {allTags.map((tag) => (
-                  <option key={tag} value={tag}>
-                    #{tag}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              type="button"
-              className={`btn btn-small ${onlyFavs ? "btn-primary" : ""}`.trim()}
-              onClick={() => setOnlyFavs((v) => !v)}
-              aria-pressed={onlyFavs}
-            >
-              {onlyFavs ? t("ecosystem.library.favoritesOnly") : t("ecosystem.library.favorites")}
-            </button>
-          </div>
-
-          {filteredInstances.length === 0 ? (
-            <p className="muted small">{t("ecosystem.library.noMatches")}</p>
-          ) : (
-            <div className="eco-table-wrap">
-              <table className="eco-table">
-                <thead>
-                  <tr>
-                    <th>{t("ecosystem.library.colInstance")}</th>
-                    <th>{t("ecosystem.library.colVersion")}</th>
-                    <th>{t("ecosystem.library.colLoader")}</th>
-                    <th>{t("ecosystem.library.colMods")}</th>
-                    <th>{t("ecosystem.library.colPlaytime")}</th>
-                    <th>{t("ecosystem.library.colLastPlayed")}</th>
-                    <th>{t("ecosystem.library.colActions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredInstances.map((inst) => {
-                    const m = metaMap[inst.id];
-                    const isCurrent = selected?.id === inst.id;
-                    return (
-                      <tr key={inst.id} className={isCurrent ? "is-current" : ""}>
-                        <td>
-                          <div className="eco-inst-cell">
-                            <button
-                              type="button"
-                              className="eco-star-btn"
-                              aria-label={m?.favorite ? `Unfavorite ${inst.name}` : `Favorite ${inst.name}`}
-                              onClick={() => toggleInstanceFavorite(inst.id)}
-                            >
-                              {m?.favorite ? "★" : "☆"}
-                            </button>
-                            <div>
-                              <strong>{inst.name}</strong>
-                              {m?.tags && m.tags.length > 0 && (
-                                <div className="eco-tag-row">
-                                  {m.tags.map((tag) => (
-                                    <span key={tag} className="eco-tag">
-                                      #{tag}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="mono">{inst.minecraft}</td>
-                        <td>
-                          <Badge tone={inst.loader === "fabric" ? "info" : "neutral"}>
-                            {inst.loader === "fabric" ? "Fabric" : "Vanilla"}
-                          </Badge>
-                        </td>
-                        <td className="mono">{inst.modCount}</td>
-                        <td className="mono">{formatPlaytime(inst.playTimeMs ?? 0)}</td>
-                        <td className="muted small">{lastPlayedText(inst.lastPlayed)}</td>
-                        <td>
-                          <div className="row" style={{ gap: 6 }}>
-                            <button
-                              type="button"
-                              className="btn btn-small"
-                              onClick={() => data.selection.selectInstance(inst)}
-                            >
-                              {isCurrent ? t("ecosystem.library.selected") : t("ecosystem.library.select")}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-small"
-                              onClick={() => onEditInstance(inst.id)}
-                            >
-                              {t("ecosystem.library.edit")}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
       )}
 
       {tab === "metadata" && (

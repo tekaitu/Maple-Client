@@ -73,7 +73,7 @@ export function observeFriendsPresence(
     const rawStatus = isHidden ? "offline" : String(p?.status || "offline").toLowerCase();
     const isOnline = rawStatus !== "offline" && !isHidden;
     const serverAddr = isHidden ? "" : (p?.serverAddress || "").trim();
-    const activity = serverAddr || (!isHidden && p?.clientSurface === "in_game" ? "In Minecraft" : "");
+    const activity = serverAddr || (!isHidden && p?.clientSurface === "mod" ? "In Minecraft" : "");
     const prev = prevPresenceMap.get(uuid);
 
     if (prev && isOnline) {
