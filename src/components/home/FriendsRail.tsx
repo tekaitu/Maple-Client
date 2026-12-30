@@ -6,6 +6,8 @@ import { useServerJoin } from "../../hooks/useServerJoin";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
 import { SkinHead } from "../SkinHead";
+import { serverOf, whereText } from "../friends/FriendParts";
+import { HomePanel } from "./HomePanel";
 
 const isOnline = (friend: SocialFriend) =>
   !friend.presence.hidden && friend.presence.status.toLowerCase() !== "offline";
@@ -18,9 +20,7 @@ function FriendRow({ friend, onOpen, onJoin, joining }: {
 }) {
   const { t } = useTranslation();
   const online = isOnline(friend);
-  const activity = online
-    ? friend.presence.serverAddress?.trim() || (friend.presence.clientSurface === "in_game" ? "Playing Minecraft" : t("launcher.onlineGroup"))
-    : t("launcher.offlineGroup");
+  const activity = whereText(friend.presence, t);
   return (
     <li className={`mh-friend ${online ? "is-online" : ""}`.trim()}>
       <button type="button" className="mh-friend__main" onClick={onOpen}>
@@ -42,7 +42,7 @@ function FriendRow({ friend, onOpen, onJoin, joining }: {
   );
 }
 
-/** Friends beside the launch console: who is online, where, and a way to join them. */
+/** Friends on Home: who is online, where, and a way to join them. */
 export function FriendsRail({
   data,
   friends,
@@ -70,15 +70,24 @@ export function FriendsRail({
   const offline = friends.filter((friend) => !isOnline(friend));
 
   return (
-    <aside className="mh-panel mh-friends" aria-label={t("friends.pageTitle")}>
-      <div className="mh-panel__head">
-        <h2>{t("friends.pageTitle")}</h2>
-        {pendingCount > 0 && (
-          <button type="button" className="mh-badge is-new" onClick={onOpenFriends} aria-label={`${pendingCount} pending friend requests`}>
-            {pendingCount}
-          </button>
-        )}
-      </div>
+    <HomePanel
+      title={t("friends.pageTitle")}
+      className="mh-friends"
+      actions={
+        eligible && (
+          <>
+            {pendingCount > 0 && (
+              <button type="button" className="mh-badge is-new" onClick={onOpenFriends} aria-label={`${pendingCount} pending friend requests`}>
+                {pendingCount}
+              </button>
+            )}
+            <Button size="sm" iconOnly aria-label={t("launcher.addFriend")} title={t("launcher.addFriend")} onClick={onAddFriend}>
+              <Icon name="add_friend" size={16} />
+            </Button>
+          </>
+        )
+      }
+    >
 
       {!eligible ? (
         <div className="mh-friends__empty">
@@ -89,9 +98,6 @@ export function FriendsRail({
         </div>
       ) : (
         <>
-          <Button size="sm" block icon={<Icon name="add" size={16} />} onClick={onAddFriend}>
-            {t("launcher.addFriend")}
-          </Button>
           {loading && friends.length === 0 ? (
             <p className="mh-empty" role="status">Loading your Friends list…</p>
           ) : friends.length === 0 ? (
@@ -102,7 +108,7 @@ export function FriendsRail({
               {online.length > 0 && (
                 <ul>
                   {online.map((friend) => {
-                    const address = friend.presence.serverAddress?.trim();
+                    const address = serverOf(friend.presence);
                     return (
                       <FriendRow
                         key={friend.friendshipId}
@@ -135,6 +141,6 @@ export function FriendsRail({
           {notice && <p className="mh-notice" role="status">{notice}</p>}
         </>
       )}
-    </aside>
+    </HomePanel>
   );
 }

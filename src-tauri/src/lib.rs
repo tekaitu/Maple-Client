@@ -28,10 +28,12 @@ pub mod packs;
 pub mod perf_pack;
 pub mod cosmetic_assets;
 pub mod picture_cache;
+pub mod play_background;
 pub mod playtime_sync;
 pub mod releases;
 pub mod runtime;
 pub mod server_recognition;
+pub mod server_session;
 pub mod servers;
 pub mod settings;
 mod settings_service;
@@ -79,8 +81,9 @@ struct AppLifecycleState {
 struct DiscordRuntimeState {
     enabled: AtomicBool,
     last_ui_presence: Mutex<Option<discord::Presence>>,
+    server_session: Mutex<server_session::ServerSession>,
+    /// The server that was announced last.
     active_server: Mutex<Option<String>>,
-    active_server_recognized: Mutex<bool>,
 }
 
 /// The Minecraft download that is running, and the game process, if any.
@@ -1004,6 +1007,44 @@ fn list_instances(app: AppHandle) -> Result<Vec<game::InstanceSummary>, String> 
     Ok(game::list_instances(&root))
 }
 
+fn launcher_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_local_data_dir().map_err(|e| e.to_string())
+}
+
+/// The player's own picture behind the Play area, or nothing.
+#[tauri::command]
+async fn read_play_background(app: AppHandle) -> Result<Option<String>, String> {
+    let dir = launcher_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || play_background::read(&dir)).await.map_err(|e| e.to_string())
+}
+
+/// Saves the player's own picture, or removes it.
+#[tauri::command]
+async fn save_play_background(app: AppHandle, picture: Option<String>) -> Result<(), String> {
+    let dir = launcher_data_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || play_background::save(&dir, picture.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Tells proxies from servers among the addresses that older versions saved (used once, after an update).
+#[tauri::command]
+async fn saved_server_evidence(app: AppHandle) -> Result<server_session::ServerEvidence, String> {
+    let (root, _) = game_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dirs: Vec<PathBuf> = instance::load(&root).iter().map(|cfg| instance::game_dir(&root, cfg)).collect();
+        if let Ok(entries) = std::fs::read_dir(root.join("instances")) {
+            dirs.extend(entries.flatten().map(|entry| entry.path()));
+        }
+        dirs.push(root);
+        dirs.sort();
+        dirs.dedup();
+        server_session::evidence(&dirs)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn list_instance_views(app: AppHandle) -> Result<Vec<instance::InstanceView>, String> {
     let (root, _) = game_root(&app)?;
@@ -1850,7 +1891,7 @@ async fn launch_game(
         .as_deref()
         .and_then(discord::normalize_server_address)
         .map(|(_, ip)| ip);
-    update_active_server(&app, initial_server);
+    change_active_server(&app, |session| session.start(initial_server));
 
     // Start ephemeral loopback IPC bridge for Maple Core runtime identity/cosmetics and live server state.
     // Tokens are passed strictly through child process env vars and never written to launch logs.
@@ -1879,7 +1920,7 @@ async fn launch_game(
     mod_payload.language = Some(launcher_lang.clone());
     let bridge_app = app.clone();
     let server_cb: bridge::ServerUpdateCallback = Arc::new(move |next_server| {
-        update_active_server(&bridge_app, next_server);
+        change_active_server(&bridge_app, |session| session.mod_report(next_server, std::time::Instant::now()));
     });
     let refresh_app = app.clone();
     let refresh_lang = launcher_lang.clone();
@@ -1992,7 +2033,7 @@ async fn launch_game(
         Ok(c) => c,
         Err(message) => {
             bridge_state.stop_active();
-            update_active_server(&app, None);
+            change_active_server(&app, |session| session.start(None));
             return refuse(&message);
         }
     };
@@ -2055,19 +2096,17 @@ async fn launch_game(
                 instance::heartbeat_active_session_journal(&stats_root, &playtime_session_id, hb_ms);
             }
             for line in read_appended_log_lines(&mc_latest_log, &mut mc_log_offset) {
-                if let Some(next_server) = discord::parse_log_server_transition(&line) {
-                    if let Some(server) = &next_server {
-                        play_session.joined(server);
-                    }
-                    update_active_server(&handle, next_server);
-                }
+                change_active_server(&handle, |session| session.log_line(&line, std::time::Instant::now()));
+            }
+            if let Some(server) = change_active_server(&handle, |session| session.settle(std::time::Instant::now())) {
+                play_session.joined(&server);
             }
             if let Some(exit) = game_process::poll_child(&slot, &stopped) {
                 let code = exit.code;
                 if let Some(bs) = handle.try_state::<bridge::BridgeState>() {
                     bs.stop_active();
                 }
-                update_active_server(&handle, None);
+                change_active_server(&handle, |session| session.start(None));
                 instance::clear_active_session_journal(&stats_root, Some(&playtime_session_id));
                 let elapsed_ms = play_session.end(&stats_root);
                 instance::record_playtime_session(
@@ -2760,47 +2799,27 @@ fn sync_discord_background(app: &AppHandle) {
     }
 }
 
-fn update_active_server(app: &AppHandle, next_server: Option<String>) {
-    let cache_dir = core_cache_dir(app).ok();
-    let (next_server, changed) = if let Some(rt) = app.try_state::<DiscordRuntimeState>() {
-        let prev_server = rt.active_server.lock().ok().and_then(|g| g.clone());
-        let prev_recognized = rt.active_server_recognized.lock().ok().map(|g| *g).unwrap_or(false);
-        let (resolved_server, resolved_recognized) = server_recognition::resolve_canonical_transition(
-            prev_server.as_deref(),
-            prev_recognized,
-            next_server.as_deref(),
-            cache_dir.as_deref(),
-        );
-        let mut did_change = false;
-        if let Ok(mut guard) = rt.active_server.lock() {
-            if *guard != resolved_server {
-                *guard = resolved_server.clone();
-                did_change = true;
-            }
-        }
-        if let Ok(mut rec_guard) = rt.active_server_recognized.lock() {
-            *rec_guard = resolved_recognized;
-        }
-        if did_change {
-            if let Ok(mut last) = rt.last_ui_presence.lock() {
-                if let Some(p) = last.as_mut() {
-                    if p.in_game {
-                        p.server_address = resolved_server.clone();
-                    }
-                }
-            }
-        }
-        (resolved_server, did_change)
-    } else {
-        (
-            next_server
-                .as_deref()
-                .and_then(discord::normalize_server_address)
-                .map(|(_, ip)| ip),
-            false,
-        )
+/// Feeds the running game's server session, announces a change, and returns the server the player is on.
+fn change_active_server(app: &AppHandle, change: impl FnOnce(&mut server_session::ServerSession)) -> Option<String> {
+    let rt = app.try_state::<DiscordRuntimeState>()?;
+    let next_server = {
+        let mut session = rt.server_session.lock().ok()?;
+        change(&mut session);
+        session.current().map(str::to_string)
+    };
+    let changed = {
+        let mut active = rt.active_server.lock().ok()?;
+        let changed = *active != next_server;
+        active.clone_from(&next_server);
+        changed
     };
     if changed {
+        if let Ok(mut last) = rt.last_ui_presence.lock() {
+            if let Some(p) = last.as_mut().filter(|p| p.in_game) {
+                p.server_address.clone_from(&next_server);
+            }
+        }
+        let shared = next_server.clone().filter(|server| server_session::is_shareable(server));
         let _ = app.emit(GAME_SERVER_EVENT, next_server.clone());
         sync_discord_background(app);
         if let Some(maple) = app.try_state::<maple_auth::MapleAuthState>() {
@@ -2822,12 +2841,13 @@ fn update_active_server(app: &AppHandle, next_server: Option<String>) {
                         &tok,
                         "online",
                         Some(surface),
-                        next_server.as_deref(),
+                        shared.as_deref(),
                     );
                 });
             }
         }
     }
+    next_server
 }
 
 /// Show (or update) the Discord status. Returns "shown", "notConfigured" (this
@@ -4295,6 +4315,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             get_system_info,
+            saved_server_evidence,
+            read_play_background,
+            save_play_background,
             detect_java,
             inspect_java,
             install_java,

@@ -250,7 +250,8 @@ describe("where cosmetics go", () => {
     };
     const hat = seated("hat-at-origin.bbmodel", "hats");
     expect(hat.min[1]).toBeCloseTo(32.1);
-    expect(hat.max[0] - hat.min[0]).toBeCloseTo(10.5);
+    // 30 wide without a brim, so all of it is what goes around the head.
+    expect(hat.max[0] - hat.min[0]).toBeCloseTo(9.2);
     // Its proportions stay.
     expect((hat.max[1] - hat.min[1]) / (hat.max[0] - hat.min[0])).toBeCloseTo(18 / 30);
     const banner = seated("banner.bbmodel", "other");
@@ -288,6 +289,33 @@ describe("where cosmetics go", () => {
     expect(boundsOf(project("free", GREY_PLAYER).parts)!.min[1]).toBeCloseTo(0);
   });
 
+  const seatedHat = (read: ReturnType<typeof readModel>) =>
+    boundsOf(read.parts.map((part) => movePiece({ texture: 0, corners: part.corners }, placement("hats", read.parts, read.worn))))!;
+  const WITCH = [cube("brim", [1, 0, 1], [15, 1, 15]), cube("crown", [5, 1, 5], [11, 6, 11]), cube("tip", [6, 6, 6], [10, 10, 10])];
+
+  it("sizes a hat by the crown that goes around the head, not by its brim", () => {
+    // The brim is 14 wide, which looked right, but nobody's head fits into a crown of 6.
+    const hat = seatedHat(project("java_block", WITCH));
+    expect((hat.max[0] - hat.min[0]) / 14).toBeCloseTo(18 / 14, 1);
+    // A crown that is wide enough leaves the hat as it was made, whatever the brim.
+    const wide = seatedHat(project("free", [cube("brim", [-10, 0, -10], [10, 1, 10]), cube("crown", [-5, 1, -5], [5, 7, 5])]));
+    expect(wide.max[0] - wide.min[0]).toBeCloseTo(20);
+    // One that is a little too large is only brought down to the limit.
+    const big = seatedHat(project("free", [cube("crown", [-7, 0, -7], [7, 9, 7])]));
+    expect(big.max[0] - big.min[0]).toBeCloseTo(12);
+  });
+
+  it("puts on an item the way its own file says, unless that is not on the head at all", () => {
+    const withDisplay = (head: unknown) =>
+      readModel(JSON.stringify({ meta: { format_version: "5.0", model_format: "java_block" }, resolution: { width: 64, height: 64 }, elements: WITCH, textures: [{ source: "" }], display: { head } }));
+    const hat = seatedHat(withDisplay({ scale: [1.6, 1.6, 1.6], translation: [0, 17.6, 0] }));
+    // 1.6 undoes the five eighths of the game, so the brim keeps its 14 pixels.
+    expect(hat.max[0] - hat.min[0]).toBeCloseTo(14);
+    expect(hat.min[1]).toBeCloseTo(28 + 0.625 * 17.6 - 8);
+    const lost = seatedHat(withDisplay({ translation: [0, 80, 0] }));
+    expect(lost.min[1]).toBeCloseTo(32.1);
+  });
+
   it("puts a hat drawn as a Minecraft item over the middle of the head, and the head into the hat", () => {
     // Its brim is at 2 and hangs down to 0 at the sides, and its tip leans back.
     const { parts } = project("java_block", [
@@ -297,8 +325,8 @@ describe("where cosmetics go", () => {
       cube("tip", [7, 2.5, 7], [9, 8, 16]),
     ]);
     const seated = boundsOf(parts.map((part) => movePiece({ texture: 0, corners: part.corners }, placement("hats", parts))))!;
-    expect([seated.min[0], seated.max[0], seated.min[2], seated.max[2]].map((value) => Math.round(value * 100) / 100)).toEqual([-5, 5, -4, 8]);
-    expect(seated.min[1]).toBeCloseTo(30.1);
+    expect([seated.min[0], seated.max[0], seated.min[2], seated.max[2]].map((value) => Math.round(value * 100) / 100)).toEqual([-5.14, 5.14, -4.11, 8.23]);
+    expect(seated.min[1]).toBeCloseTo(30.04);
   });
 
   it("knows every kind of the website, and older names", () => {

@@ -323,7 +323,7 @@ describe("Home", () => {
     for (const name of ["Servers", "News", "Your activity"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
     }
-    expect(screen.getByRole("complementary", { name: "Friends" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Friends" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add server" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Select instance or version/ })).toBeTruthy();
     const bgImg = document.querySelector(".launch-console .console-bg-img") as HTMLImageElement | null;
@@ -365,12 +365,12 @@ describe("Home", () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const news = within(nav).getByRole("button", { name: "News" });
-    await waitFor(() => expect(news.querySelector(".nav-item-unread-pip")).toBeTruthy(), { timeout: 8000 });
+    await waitFor(() => expect(news.querySelector(".rail-pip")).toBeTruthy(), { timeout: 8000 });
 
     fireEvent.click(news);
     expect(await screen.findByRole("heading", { level: 1, name: "News" })).toBeTruthy();
     await waitFor(() => expect(window.localStorage.getItem("maple.news.lastSeenRelease.v1")).toBe("0.3.4"));
-    expect(news.querySelector(".nav-item-unread-pip")).toBeNull();
+    expect(news.querySelector(".rail-pip")).toBeNull();
   });
 
   it("lets the Discord status be switched off in Settings", async () => {
@@ -1445,7 +1445,7 @@ describe("Play", () => {
       ),
     );
     expect(await screen.findByRole("timer", { name: /Minecraft running for \d{2}:\d{2}:\d{2}/ })).toBeTruthy();
-    expect(document.querySelector(".mh-hero .lp-live-session")).toBeTruthy();
+    expect(document.querySelector(".hero .lp-live-session")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Stop Minecraft" }));
     expect(mocked.stopGame).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(gameExitHandler).not.toBeNull());

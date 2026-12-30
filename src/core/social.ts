@@ -205,6 +205,25 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
   };
 }
 
+/** What a friend is doing, for the line under the name. The words for it are in `friends.where`. */
+export type Whereabouts =
+  | { kind: "server"; server: string }
+  | { kind: "minecraft" | "launcher" | "website" | "offline" }
+  | { kind: "away" | "idle" | "dnd" }
+  | { kind: "seen"; ago: string };
+
+export function whereabouts(presence: SocialPresence | null | undefined): Whereabouts {
+  const bucket = normalizePresenceBucket(presence);
+  if (!presence || bucket === "offline") {
+    return presence?.lastSeenAtIso && !presence.hidden ? { kind: "seen", ago: formatRelativeTime(presence.lastSeenAtIso) } : { kind: "offline" };
+  }
+  const surface = presence.clientSurface?.trim().toLowerCase();
+  const server = presence.serverAddress?.trim();
+  if (surface === "mod" && server) return { kind: "server", server };
+  if (bucket !== "online") return { kind: bucket };
+  return { kind: surface === "mod" ? "minecraft" : surface === "web" ? "website" : "launcher" };
+}
+
 const BUCKET_ORDER: Record<PresenceBucket, number> = {
   online: 0,
   away: 1,

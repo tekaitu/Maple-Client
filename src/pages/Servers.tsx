@@ -258,17 +258,7 @@ export function ServersPage({
         </Banner>
       )}
 
-      <section className="sv-section" aria-labelledby="partnered-title">
-        <header className="sv-section-head">
-          <h2 id="partnered-title">
-            <Icon name="server" /> {t("servers.partneredHeading")}
-          </h2>
-          {all.length > 0 && (
-            <span className="muted small">
-              <Icon name="multiplayer" /> Live player counts come from the server itself
-            </span>
-          )}
-        </header>
+      <section className="sv-section" aria-label={t("servers.partneredHeading")}>
 
         {all.length === 0 && partners.phase === "loading" ? (
           <div className="sv-empty" role="status">

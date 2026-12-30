@@ -2,9 +2,8 @@ import { PageHeader } from "../components/ui";
 import { Icon } from "../components/Icon";
 import { useState } from "react";
 import type { UpdateCheck } from "../api/types";
-import { versionArt } from "../core/art";
 import { Button } from "../components/Button";
-import { NewsCard, openNews, useNews } from "../components/home/NewsStrip";
+import { newsArt, NewsCard, openNews, useNews } from "../components/home/NewsStrip";
 import { FilterChips, StatusPill } from "../components/LauncherDesign";
 import { useTranslation } from "../i18n";
 
@@ -55,7 +54,7 @@ export function NewsPage({
           </>
         }
       >
-        Announcements from the Maple team and official release notes.
+        {t("launcher.newsSubtitle")}
       </PageHeader>
 
       {filter !== "announcement" &&
@@ -94,7 +93,7 @@ export function NewsPage({
         (announcements.length > 0 ? (
           <div className="mh-news-list">
             {announcements.map((entry) => (
-              <NewsCard key={entry.id} entry={entry} art={versionArt("1.19") ?? versionArt(version)} wide />
+              <NewsCard key={entry.id} entry={entry} art={newsArt(entry, version)} wide />
             ))}
           </div>
         ) : (

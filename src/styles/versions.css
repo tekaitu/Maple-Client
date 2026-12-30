@@ -1,562 +1,90 @@
-/* ==========================================================================
-   Versions: the release grid, the chosen version's panel on the right, and the
-   instance list underneath. Instances and versions live in one section but stay
-   two separate lists: nothing installable is mixed into the installed grid.
-   ========================================================================== */
+/* Versions: what is on this PC, everything that can be installed, and the chosen release beside it. */
+.vx { display: grid; grid-template-columns: minmax(0, 1fr) 312px; align-items: start; gap: 24px; }
+.vx-main { display: grid; gap: 14px; min-width: 0; }
+.vx-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.vx-head h2 { margin: 0; color: var(--ink); font: 700 18px/1.3 var(--font-display); }
+.vx-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.vx-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vx-inst-search { width: 190px; }
+.vx-instances { display: grid; gap: 12px; margin-bottom: 18px; }
+:root:root #root .inst-star { color: var(--faint); }
+:root:root #root .inst-star.is-on { color: var(--accent-text, var(--accent)); }
+.inst:not(:hover, :focus-within) .inst-star:not(.is-on) { opacity: 0; }
 
-.vx {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
-  align-items: start;
-}
+.vx-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vx-search { flex: 1 1 200px; min-width: 0; }
+.vx-snap-toggle .icon { --cell: 16px; --sheet: var(--icons-16); transition: transform var(--fast) var(--ease); }
+.vx-snap-toggle.is-on .icon { transform: rotate(180deg); }
+.vx-snapshots { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.vx-snap-label { margin: 0; }
+.vx-snap-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.vx-main {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
+.vx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); align-items: start; gap: 12px; }
+.vx-card { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); transition: border-color var(--fast) var(--ease); }
+.vx-card:hover { border-color: var(--border-strong); }
+.vx-card.is-active { border-color: var(--accent); }
+:root:root #root .vx-card-main { position: relative; display: flex; align-items: end; width: 100%; height: 104px; min-height: 0; overflow: hidden; padding: 12px 14px; border: 0; border-radius: 15px 15px 0 0; background: none; box-shadow: none; color: #fff; text-align: start; }
+:root:root #root .vx-card-art { position: absolute; inset: 0; width: 100%; height: 170%; object-fit: cover; object-position: 50% 100%; transform: translateY(-34%); }
+.vx-card-shade, .vx-rail-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgb(10 6 4 / .78), rgb(10 6 4 / .08) 72%); }
+.vx-card-title { position: relative; font: 750 24px/1 var(--font-display); letter-spacing: -.02em; }
+.vx-card-installed { position: absolute; top: 10px; inset-inline-end: 10px; display: flex; align-items: center; gap: 3px; padding: 3px 9px 3px 6px; border-radius: 999px; background: rgb(12 8 6 / .72); font: 600 12px/1.3 var(--font); }
+.vx-card-installed .icon { --cell: 16px; --sheet: var(--icons-16); }
+.vx-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+:root:root #root .vx-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); box-shadow: none; color: var(--ink); font: 600 12.5px/1 var(--font); font-variant-numeric: tabular-nums; }
+:root:root #root button.vx-chip:hover { border-color: var(--border-strong); background: var(--surface-strong); }
+.vx-chip.is-here::before { width: 6px; height: 6px; border-radius: 50%; background: var(--good); content: ""; }
+:root:root #root .vx-chip.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent, #fff); }
+.vx-chip.is-on.is-here::before { background: currentColor; }
+:root:root #root .vx-chip:is(.is-more, .is-off) { background: none; color: var(--muted); }
 
-/* ------------------------------------------------------------ the search row */
-.vx-bar {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.vx-search {
-  flex: 1;
-  min-width: 0;
-}
-.vx-snap-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.vx-snap-toggle .icon {
-  --cell: 16px;
-  --sheet: var(--icons-16);
-  transition: transform var(--med) var(--ease);
-}
-.vx-snap-toggle.is-on .icon {
-  transform: rotate(180deg);
-}
+.vx-rail { position: sticky; top: 0; display: grid; gap: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); }
+.vx-rail-head { position: relative; display: flex; align-items: end; height: 132px; overflow: hidden; padding: 14px; border-radius: 12px; color: #fff; }
+:root:root #root .vx-rail-art { position: absolute; inset: 0; width: 100%; height: 160%; object-fit: cover; object-position: 50% 100%; transform: translateY(-30%); }
+.vx-rail-title { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.vx-rail-title strong { font: 750 32px/1 var(--font-display); letter-spacing: -.03em; }
+.vx-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border-radius: 999px; background: rgb(12 8 6 / .72); font-size: 12px; font-weight: 600; }
+.vx-badge .icon { --cell: 16px; --sheet: var(--icons-16); }
+:root:root #root .vx-rail-loaders { display: grid; grid-template-columns: 1fr 1fr; }
+:root:root #root .vx-rail-loaders button { justify-content: center; width: 100%; }
+.vx-facts { display: grid; gap: 8px; margin: 0; font-size: 13px; }
+.vx-facts div { display: flex; justify-content: space-between; gap: 12px; }
+.vx-facts dt { color: var(--muted); }
+.vx-facts dd { margin: 0; color: var(--ink); font-weight: 600; text-align: end; }
+.vx-optifine { margin: 0; line-height: 1.5; }
+.vx-optifine-block { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-soft); }
+.vx-optifine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vx-optifine-name { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.vx-optifine-name .icon { --cell: 16px; --sheet: var(--icons-16); }
+.vx-optifine-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.vx-optifine-head .vx-badge { margin-inline-start: auto; padding-inline: 9px; background: none; color: var(--good); }
+.vx-optifine-block p { margin: 0; }
+.vx-note-good { color: var(--good); }
+.vx-note-bad { color: var(--bad); }
+.vx-rail-section { display: grid; gap: 8px; }
+.vx-rail-section h2 { margin: 0; color: var(--muted); font: 600 13px/1.4 var(--font); }
+.vx-rail-section p { margin: 0; }
+.vx-packs { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+:root:root #root .vx-pack { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 8px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--ink); text-align: start; }
+:root:root #root .vx-pack:hover { background: var(--surface-soft); }
+:root:root #root .vx-pack.is-on { background: var(--accent-soft); }
+.vx-pack-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--surface-strong); }
+.vx-pack-main { display: grid; flex: 1; min-width: 0; }
+.vx-pack-main strong { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.vx-pack-main small { color: var(--muted); font-size: 12px; }
+.vx-progress { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-soft); font-size: 13px; }
+.vx-progress > div { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.vx-progress p { margin: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.vx-progress progress { width: 100%; height: 6px; overflow: hidden; border: 0; border-radius: 99px; appearance: none; background: var(--surface-strong); }
+.vx-progress progress::-webkit-progress-bar { background: var(--surface-strong); }
+.vx-progress progress::-webkit-progress-value { border-radius: 99px; background: var(--accent); }
+.vx-rail-actions { display: grid; gap: 8px; }
+.vx-rail-more { display: flex; gap: 8px; }
+.vx-rail-more > :first-child:not(.ui-btn-icon) { flex: 1; }
 
-/* ------------------------------------------------------------ version cards */
-.vx-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-
-.vx-card {
-  position: relative;
-  border-radius: var(--radius-card-sm, 18px);
-  border: 1px solid var(--depth-edge, var(--border));
-  overflow: hidden;
-  background: var(--surface-solid, #121010);
-  isolation: isolate;
-  transition: border-color 180ms var(--ease);
-}
-.vx-card:hover {
-  border-color: var(--depth-edge-hover, var(--border-strong));
-}
-.vx-card.is-active {
-  border-color: var(--accent);
-}
-.vx-card::after {
-  display: none;
-  content: none;
-}
-
-.vx-card-main {
-  position: relative;
-  display: grid;
-  place-items: start center;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  padding: 16px 12px 52px;
-  border: 0;
-  background: none;
-  color: #fff;
-  cursor: pointer;
-  isolation: isolate;
-}
-.vx-card-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(0.08) brightness(0.74) saturate(1.06);
-  transform: scale(1.02);
-  transition: transform var(--med) var(--ease), filter var(--med) var(--ease);
-  z-index: -2;
-}
-.vx-card-main:hover .vx-card-art {
-  transform: scale(1.07);
-  filter: grayscale(0) brightness(0.84) saturate(1.12);
-}
-.vx-card.is-active .vx-card-art {
-  filter: grayscale(0.04) brightness(0.8) saturate(1.1);
-}
-.vx-card-shade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(8, 6, 5, 0.62) 0%, rgba(8, 6, 5, 0.44) 48%, rgba(8, 6, 5, 0.88) 100%);
-}
-.vx-card-title {
-  position: relative;
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 2vw, 1.75rem);
-  font-weight: 750;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95), 0 6px 24px rgba(0, 0, 0, 0.9);
-}
-.vx-card-installed {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(10, 8, 7, 0.6);
-  box-shadow: none;
-  backdrop-filter: blur(6px);
-}
-.vx-card-installed .icon {
-  --cell: 16px;
-  --sheet: var(--icons-16);
-}
-
-/* The releases of a family, as chips over the artwork's lower edge. */
-.vx-chips {
-  position: absolute;
-  left: 7px;
-  right: 7px;
-  bottom: 7px;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-height: 44px;
-  overflow: hidden;
-}
-.vx-card.is-opened .vx-chips {
-  position: relative;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  max-height: none;
-  overflow: visible;
-  padding: 8px;
-  border-top: 1px solid var(--line, var(--border));
-  background: var(--surface);
-}
-
-.vx-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 7px;
-  font-size: 0.67rem;
-  font-weight: 550;
-  letter-spacing: -0.01em;
-  color: rgba(255, 255, 255, 0.86);
-  background: rgba(9, 7, 6, 0.62);
-  box-shadow: none;
-  backdrop-filter: blur(8px);
-  cursor: pointer;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-.vx-chip:hover {
-  background: rgba(20, 16, 14, 0.86);
-  color: #fff;
-}
-.vx-chip.is-on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent, #1b0f09);
-  font-weight: 650;
-  box-shadow: none;
-}
-.vx-chip.is-more {
-  cursor: pointer;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(9, 7, 6, 0.56);
-}
-.vx-chip.is-off {
-  cursor: default;
-  color: rgba(255, 255, 255, 0.55);
-  background: rgba(9, 7, 6, 0.4);
-}
-
-/* ------------------------------------------------------------ snapshots */
-.vx-snapshots {
-  display: grid;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--depth-edge, var(--border));
-  border-radius: var(--radius, 14px);
-  background: var(--surface);
-  box-shadow: none;
-}
-.vx-snap-label {
-  margin: 0;
-}
-.vx-snap-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-/* ------------------------------------------------------------ the side panel */
-.vx-rail {
-  position: sticky;
-  top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--depth-edge, var(--border));
-  border-radius: var(--radius-card, 24px);
-  background: var(--surface);
-  box-shadow: none;
-}
-
-.vx-rail-head {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  min-height: 130px;
-  padding: 12px;
-  border-radius: var(--radius-card-sm, 18px);
-  overflow: hidden;
-  isolation: isolate;
-  color: #fff;
-}
-.vx-rail-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(0.06) brightness(0.7) saturate(1.08);
-  z-index: -2;
-}
-.vx-rail-shade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(8, 6, 5, 0.12) 0%, rgba(8, 6, 5, 0.8) 100%);
-}
-.vx-rail-title {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.vx-rail-title strong {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 750;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  text-shadow: 0 10px 34px rgba(0, 0, 0, 0.7);
-}
-.vx-rail-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.vx-badge {
-  padding: 2px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 550;
-  color: #fff;
-  background: rgba(10, 8, 7, 0.58);
-  box-shadow: none;
-  backdrop-filter: blur(6px);
-}
-.vx-badge-good {
-  color: var(--good);
-  border-color: currentColor;
-  box-shadow: none;
-}
-.vx-badge-quiet {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-/* Vanilla / Fabric / OptiFine */
-.vx-rail-loaders {
-  display: flex;
-  gap: 5px;
-}
-.vx-loader {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 7px 6px;
-  border: 0;
-  border-radius: 10px;
-  font-size: 0.74rem;
-  font-weight: 550;
-  color: var(--muted);
-  background: var(--raised);
-  box-shadow: none;
-  cursor: pointer;
-  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.vx-loader:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--raised-2);
-}
-.vx-loader:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.vx-loader.is-on {
-  color: var(--text);
-  background: var(--accent-soft);
-  box-shadow: none;
-}
-.vx-loader.is-off {
-  flex: none;
-  padding-inline: 9px;
-  cursor: default;
-  opacity: 0.55;
-}
-.vx-loader.is-off .icon {
-  --cell: 16px;
-  --sheet: var(--icons-16);
-}
-
-.vx-optifine {
-  margin: -4px 0 0;
-  line-height: 1.45;
-}
-
-/* OptiFine is added from the jar the person already downloaded. */
-.vx-optifine-block {
-  display: grid;
-  gap: 5px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--raised);
-  box-shadow: none;
-}
-.vx-optifine-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-}
-.vx-optifine-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text);
-}
-.vx-optifine-name .icon {
-  --cell: 16px;
-  --sheet: var(--icons-16);
-  color: var(--accent-2);
-}
-.vx-optifine-actions {
-  margin-inline-start: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.vx-optifine-head > .btn {
-  margin-inline-start: auto;
-  flex: none;
-}
-.vx-optifine-select {
-  width: 100%;
-  max-width: 100%;
-}
-.vx-optifine-head .vx-badge {
-  margin-inline-start: auto;
-  color: var(--good);
-  background: none;
-  border-color: currentColor;
-  box-shadow: none;
-}
-.vx-optifine-head .link-inline {
-  font-size: 0.74rem;
-}
-.vx-optifine-block p {
-  margin: 0;
-  line-height: 1.4;
-  font-size: 0.72rem;
-}
-.vx-optifine-note {
-  line-height: 1.4;
-}
-.vx-note-good {
-  color: var(--good);
-}
-.vx-note-bad {
-  color: var(--bad);
-}
-
-/* Instances built from this release */
-.vx-rail-section {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.vx-rail-section header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.vx-rail-section h2 {
-  margin: 0;
-  font-size: 0.68rem;
-  font-weight: 650;
-  color: var(--muted);
-}
-.vx-rail-section .link-inline {
-  font-size: 0.75rem;
-}
-
-.vx-packs {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 5px;
-}
-.vx-pack {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 11px;
-  background: var(--raised);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background-color 160ms var(--ease);
-}
-.vx-pack:hover {
-  background: var(--raised-2);
-}
-.vx-pack.is-on {
-  background: var(--accent-soft);
-  box-shadow: none;
-}
-.vx-pack-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 7px;
-  background: var(--surface-solid);
-  font-size: 0.72rem;
-  font-weight: 650;
-  color: var(--text-soft);
-}
-.vx-pack-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
-.vx-pack-main strong {
-  font-size: 0.82rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vx-pack-main small {
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-.vx-pack .badge {
-  margin-inline-start: auto;
-  flex: none;
-  font-size: 0.62rem;
-}
-
-.vx-rail-note {
-  margin: 0;
-  line-height: 1.45;
-  font-size: 0.72rem;
-}
-
-.vx-rail-actions {
-  display: grid;
-  gap: 7px;
-}
-.vx-rail-actions .btn {
-  justify-content: center;
-  width: 100%;
-}
-
-/* ------------------------------------------------------------ instances list */
-.vx-instances {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 4px;
-}
-.vx-instances-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-.vx-instances-head h2 {
-  margin: 0 0 2px;
-  font-size: 1.15rem;
-}
-.vx-instances-head p {
-  margin: 0;
-}
-.vx-instances-actions {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.vx-instances-empty {
-  margin: 0;
-}
-.vx-foot {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
+@media (max-width: 1080px) {
+  .vx { grid-template-columns: minmax(0, 1fr) 268px; gap: 16px; }
+  .vx-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .vx-pack .badge { display: none; }
 }
 
 /* ------------------------------------------------------------ modpack picker
@@ -625,28 +153,16 @@
   font-size: 0.68rem;
 }
 
-/* ------------------------------------------------------------ narrower windows */
-@media (max-width: 1180px) {
-  .vx {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .vx-rail {
-    position: static;
-  }
-  .vx-rail-actions {
-    grid-template-columns: 1fr 1fr;
-  }
+
+@media (max-width: 1280px) {
+  /* The name matters more than the word beside an icon that says the same. */
+  :root:root #root .vx-instances .inst-mods { justify-content: center; width: 34px; min-width: 0; padding: 0; gap: 0; }
+  :root:root #root .vx-instances .inst-art { width: 80px; }
+  .vx-instances .inst-mods .ui-btn-label { display: none; }
 }
-@media (max-width: 900px) {
-  .vx-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 620px) {
-  .vx-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .vx-bar {
-    flex-wrap: wrap;
-  }
-}
+/* The star sits on the picture, so that the name keeps the whole row. */
+.vx-instances .inst { position: relative; }
+:root:root #root .vx-instances .inst-star { position: absolute; top: 12px; inset-inline-start: 12px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 8px; background: rgb(12 12 14 / .62); color: #fff; }
+:root:root #root .vx-instances .inst-star.is-on { color: #ffb347; }
+:root:root #root .vx-instances .inst-star .icon { --cell: 16px; --sheet: var(--icons-16); }
+:root:root #root .vx-instances .inst-star::after { left: 0; transform: none; }

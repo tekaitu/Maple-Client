@@ -230,7 +230,7 @@ export function Select({
             <div className="sel-scrim" onClick={close} aria-hidden="true" />
             <div
               ref={menu}
-              className="sel-menu"
+              className="sel-menu float-menu glass"
               role="listbox"
               aria-label={ariaLabel}
               tabIndex={-1}

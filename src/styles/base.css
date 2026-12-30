@@ -28,10 +28,12 @@ button { -webkit-tap-highlight-color: transparent; }
 a { color: var(--accent-bright); }
 
 /* scrollbars */
-* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+/* Only the ::-webkit rules: Windows draws its own bar with arrow buttons as soon as scrollbar-width or -color is set. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--border-strong); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--faint); }
 
 /* ---------------------------------------------------------------- buttons */
 .btn, .btn-pill {

@@ -1,7 +1,8 @@
+import { api, errorMessage } from "../../api/client";
+import { notify } from "../../core/notifications";
 import { Icon } from "../Icon";
 import { useEffect, useMemo, useState } from "react";
 import type { InstanceView } from "../../api/types";
-import { useHomeLayout } from "../../core/homeLayout";
 import { gameInstallView } from "../../core/installProgress";
 import { useInstanceMetaMap } from "../../core/instanceMeta";
 import { recentlyPlayed, requiredJava } from "../../core/instances";
@@ -19,42 +20,34 @@ import type { AppData } from "../../hooks/useAppData";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
 import { InstanceIconBadge } from "../InstanceIconBadge";
-import { SectionHeading } from "../LauncherDesign";
+import { Select } from "../Select";
+import { HomePanel } from "./HomePanel";
 import type { PageId } from "../Navigation";
 
 interface WidgetProps {
   data: AppData;
   instances: InstanceView[];
-  wide: boolean;
   onNavigate: (page: PageId, section?: string) => void;
 }
 
-function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
+export function RecentInstances({ data, instances, onNavigate }: WidgetProps) {
   const { t } = useTranslation();
   const metaMap = useInstanceMetaMap();
   const recent = useMemo(() => recentlyPlayed(instances, readRecent()), [instances]);
   const { selection } = data;
   const instance = selection.instance;
   return (
-    <section className={`mh-panel instances-panel ${wide ? "is-wide" : ""}`.trim()} aria-label={t("home.recentTitle")}>
-      <SectionHeading
-        title={t("home.recentTitle")}
-        titleId="recent-title"
-        action={
-          <button
-            type="button"
-            className="square-button"
-            aria-label="Create instance"
-            title="Browse versions & create instance"
-            onClick={() => onNavigate("versions")}
-          >
-            <Icon name="add" />
-          </button>
-        }
-      />
+    <HomePanel
+      title={t("launcher.recentTitle")}
+      actions={
+        <Button size="sm" iconOnly aria-label="Create instance" title="Browse versions & create instance" onClick={() => onNavigate("versions")}>
+          <Icon name="add" size={16} />
+        </Button>
+      }
+    >
 
       {recent.length === 0 ? (
-        <div className="instances-empty">
+        <div className="hw-empty">
           <p>Nothing played yet</p>
           <Button variant="secondary" size="sm" onClick={() => onNavigate("versions")}>
             Install a version
@@ -80,7 +73,7 @@ function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
                   <span>
                     <strong>
                       {item.name}
-                      {itemMeta?.favorite ? " ★" : ""}
+                      {itemMeta?.favorite && <Icon name="star_full" size={16} />}
                     </strong>
                     <small>
                       Minecraft {item.minecraft}, {item.loader === "fabric" ? "Fabric" : "Vanilla"},{" "}
@@ -88,19 +81,18 @@ function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
                       {item.lastPlayed > 0 ? `, played ${formatAgo(item.lastPlayed)}` : ""}
                     </small>
                   </span>
-                  {isSelected && <em>Selected</em>}
-                  <Icon name="chevron_down" size={16} />
+                  {isSelected && <Icon name="check" size={16} />}
                 </button>
               </article>
             );
           })}
         </div>
       )}
-    </section>
+    </HomePanel>
   );
 }
 
-function PlayPresets({ data, instances, wide }: WidgetProps) {
+export function PlayPresets({ data, instances }: WidgetProps) {
   const { t } = useTranslation();
   const { selection } = data;
   const instance = selection.instance;
@@ -157,23 +149,23 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
   };
 
   return (
-    <section className={`mh-panel eco-home-card ${wide ? "is-wide" : ""}`.trim()} aria-label={t("ecosystem.home.playPresetsTitle")}>
-      <SectionHeading
-        title={t("ecosystem.home.playPresetsTitle")}
-        level={3}
-        action={
+    <HomePanel
+      title={t("ecosystem.home.playPresetsTitle")}
+      actions={
           <Button
             size="sm"
-            icon={presetDraftOpen ? undefined : <Icon name="add" />}
+            iconOnly={!presetDraftOpen}
+            aria-label={presetDraftOpen ? undefined : t("ecosystem.home.newPreset")}
+            title={presetDraftOpen ? undefined : t("ecosystem.home.newPreset")}
             onClick={() => {
               setPresetDraftOpen((v) => !v);
               setConfirmDeletePresetId(null);
             }}
           >
-            {presetDraftOpen ? t("ecosystem.common.cancel") : t("ecosystem.home.newPreset")}
+            {presetDraftOpen ? t("ecosystem.common.cancel") : <Icon name="add" />}
           </Button>
-        }
-      />
+      }
+    >
       {presetDraftOpen && (
         <form
           className="eco-preset-form"
@@ -191,18 +183,12 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
             onChange={(e) => setPresetName(e.target.value)}
           />
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <select
-              className="input"
+            <Select
               value={presetCategory}
-              onChange={(e) => setPresetCategory(e.target.value as PresetCategory)}
-              aria-label={t("ecosystem.home.playPresetsLabel")}
-            >
-              {(Object.keys(PRESET_CATEGORY_LABEL) as PresetCategory[]).map((cat) => (
-                <option key={cat} value={cat}>
-                  {categoryLabel(cat)}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => setPresetCategory(next as PresetCategory)}
+              ariaLabel={t("ecosystem.home.playPresetsLabel")}
+              options={(Object.keys(PRESET_CATEGORY_LABEL) as PresetCategory[]).map((cat) => ({ value: cat, label: categoryLabel(cat) }))}
+            />
             <input
               type="number"
               className="input"
@@ -225,8 +211,8 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
       )}
       {presetHint && <p className="muted small eco-hint-line" role="status">{presetHint}</p>}
       {playPresets.length === 0 ? (
-        <div className="eco-empty">
-          <p className="muted small" style={{ margin: 0 }}>
+        <div className="hw-empty">
+          <p>
             {t("ecosystem.home.presetEmpty")}
           </p>
         </div>
@@ -275,7 +261,7 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
                     title={t("ecosystem.common.delete")}
                     onClick={() => setConfirmDeletePresetId(preset.id)}
                   >
-                    ×
+                    <Icon name="close" size={16} />
                   </button>
                 )}
               </li>
@@ -283,37 +269,33 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
           })}
         </ul>
       )}
-    </section>
+    </HomePanel>
   );
 }
 
-function QuickJoin({ data, wide, onNavigate }: WidgetProps) {
+/** Places a player opens again and again for the instance that is selected. */
+export function Shortcuts({ data, onNavigate }: Omit<WidgetProps, "instances">) {
   const { t } = useTranslation();
   const instance = data.selection.instance;
+  const openFolder = () => {
+    const opened = instance ? api.openInstanceFolder(instance.id) : api.openGameFolder("game");
+    opened.catch((error: unknown) =>
+      notify({ title: "The folder could not be opened", body: errorMessage(error), tone: "bad", category: "system" }),
+    );
+  };
   return (
-    <section className={`mh-panel quick-join-panel ${wide ? "is-wide" : ""}`.trim()} aria-label={t("ecosystem.home.quickJoinLabel")}>
-      <SectionHeading
-        title={instance ? instance.name : t("ecosystem.home.quickJoinEmptyTitle")}
-        titleId="quick-title"
-        level={3}
-        description={
-          instance
-            ? `Minecraft ${instance.minecraft}, ${instance.loader === "fabric" ? "Fabric" : "Vanilla"}, ${
-                instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
-              }`
-            : t("ecosystem.home.quickJoinEmptyDesc")
-        }
-        action={
-          <button type="button" className="ghost-button" onClick={() => onNavigate(instance ? "library" : "versions")}>
-            {instance ? t("ecosystem.home.manageInstances") : t("ecosystem.home.browseVersions")}
-          </button>
-        }
-      />
-    </section>
+    <HomePanel title={t("launcher.shortcuts")}>
+      <div className="hw-shortcuts">
+        <button type="button" onClick={openFolder}><Icon name="folder" />{t("launcher.shortcutFolder")}</button>
+        <button type="button" onClick={() => onNavigate("mods")}><Icon name="grid" />{t("launcher.shortcutMods")}</button>
+        <button type="button" onClick={() => onNavigate("modpacks")}><Icon name="box" />{t("launcher.shortcutPacks")}</button>
+        <button type="button" onClick={() => onNavigate("diagnostics")}><Icon name="tools" />{t("launcher.shortcutProblems")}</button>
+      </div>
+    </HomePanel>
   );
 }
 
-function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProps & { onOpenDownloads: () => void }) {
+export function DownloadsWidget({ data, onOpenDownloads }: { data: AppData; onOpenDownloads: () => void }) {
   const { t } = useTranslation();
   const { game, selection } = data;
   const javaNeeded = requiredJava(selection.version, selection.loader);
@@ -365,12 +347,12 @@ function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProp
           : "Play downloads the game files first";
 
   return (
-    <section aria-label={t("ecosystem.home.backgroundTaskLabel")} className={`mh-panel download-panel ${wide ? "is-wide" : ""}`.trim()}>
-      <div className="download-icon">
-        <Icon name="download" />
-      </div>
-      <div className="download-copy">
-        <h3>{taskTitle}</h3>
+    <HomePanel
+      title={t("launcher.downloads")}
+      actions={<Button size="sm" variant="ghost" onClick={onOpenDownloads}>{t("launcher.showAll")}</Button>}
+    >
+      <div className="hw-task">
+        <strong>{taskTitle}</strong>
         <div className="progress">
           <span style={{ width: `${taskPercent}%` }} />
         </div>
@@ -379,41 +361,6 @@ function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProp
           <b>{taskPercent}%</b>
         </small>
       </div>
-      <div className="eco-dl-actions">
-        <button
-          type="button"
-          className="ghost-button"
-          onClick={onOpenDownloads}
-          aria-label={t("ecosystem.downloads.title")}
-        >
-          {t("ecosystem.home.queueBtn")}
-        </button>
-        <button
-          type="button"
-          className="more-button"
-          aria-label={t("diagnostics.title")}
-          title={t("diagnostics.title")}
-          onClick={() => onNavigate("diagnostics")}
-        >
-          <Icon name="more" />
-        </button>
-      </div>
-    </section>
+    </HomePanel>
   );
-}
-
-/** The part of the Play screen that players arrange themselves (Customize the Play screen). */
-export function HomeWidgets(props: Omit<WidgetProps, "wide"> & { onOpenDownloads: () => void }) {
-  const { widgets } = useHomeLayout();
-  const { onOpenDownloads, ...rest } = props;
-  const shown = widgets.flatMap((widget) => {
-    if (!widget.visible) return [];
-    const own = { ...rest, wide: widget.size === "wide" };
-    if (widget.id === "recentInstances") return <RecentInstances key={widget.id} {...own} />;
-    if (widget.id === "playPresets") return <PlayPresets key={widget.id} {...own} />;
-    if (widget.id === "quickJoin") return <QuickJoin key={widget.id} {...own} />;
-    if (widget.id === "downloads") return <DownloadsWidget key={widget.id} {...own} onOpenDownloads={onOpenDownloads} />;
-    return [];
-  });
-  return shown.length > 0 ? <div className="mh-widgets">{shown}</div> : null;
 }

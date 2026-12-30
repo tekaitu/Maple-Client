@@ -9,7 +9,7 @@ import { useServerStatus } from "../../hooks/useServerStatus";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
 import { Icon } from "../Icon";
-import { SectionHeading } from "../LauncherDesign";
+import { HomePanel } from "./HomePanel";
 import type { PageId } from "../Navigation";
 import { RecentServerTiles } from "../RecentServerCard";
 import { WebPicture } from "../WebPicture";
@@ -101,20 +101,20 @@ export function ServerStrip({
   };
 
   return (
-    <section className="mh-section" aria-label={t("launcher.servers")}>
-      <SectionHeading
-        title={t("launcher.servers")}
-        action={
+    <HomePanel
+      title={t("launcher.servers")}
+      className="hw-servers"
+      actions={
           <>
             <Button size="sm" variant="ghost" onClick={() => onNavigate("servers")}>
-              {t("launcher.showAll")}
+              {t("servers.partneredHeading")}
             </Button>
             <Button size="sm" aria-expanded={adding} icon={<Icon name="add" size={16} />} onClick={() => setAdding((v) => !v)}>
               {t("launcher.addServer")}
             </Button>
           </>
-        }
-      />
+      }
+    >
       {adding && (
         <form
           className="mh-add-server"
@@ -157,6 +157,6 @@ export function ServerStrip({
       ) : (
         !adding && <p className="mh-empty">{t("launcher.serversEmpty")}</p>
       )}
-    </section>
+    </HomePanel>
   );
 }

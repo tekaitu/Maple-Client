@@ -626,6 +626,85 @@ export function clearRecentServers(
   return [];
 }
 
+/** What the game's own files say about saved addresses (see server_session.rs). */
+export interface SavedServerEvidence {
+  /** Proxy address, and the address the player had picked. */
+  transfers: [string, string][];
+  /** Addresses in the player's Minecraft server lists. */
+  listed: string[];
+}
+
+/** When this launcher first ran with the fix. Everything saved after it is a server the player picked. */
+const PROXIES_FIXED_AT_KEY = "maple.recentServers.proxiesFixedAt.v1";
+
+const networkOf = (address: string) => address.replace(/:\d+$/, "").replace(/^(?:play|mc|www)\./, "");
+
+/**
+ * Older versions saved every proxy that a network handed the player to as a server of its own. This puts those entries back
+ * into the server the player picked. It runs once: from then on only picked servers are saved, so nothing has to be guessed.
+ *
+ * An entry is a proxy if the game's log shows the handover. For logs that are gone it has to look like one in every way:
+ * a name inside the network of another saved server, exactly the same icon, and in nobody's list or pins.
+ */
+export function mergeSavedProxies(
+  evidence: SavedServerEvidence,
+  storage: Pick<Storage, "getItem" | "setItem"> | null = defaultStorage(),
+  now = Date.now(),
+): RecentServerEntry[] {
+  const current = readRecentServers(storage);
+  if (!storage) return current;
+  const saved = Number(storage.getItem(PROXIES_FIXED_AT_KEY));
+  const fixedAt = saved > 0 ? saved : now;
+  const key = (address: string) => normalizeServerAddress(address) ?? address;
+  const listed = new Set(evidence.listed.map(key));
+  const pinned = new Set(readPinnedRecentServers(storage));
+  const handedOver = new Map(evidence.transfers.map(([proxy, picked]) => [key(proxy), key(picked)]));
+
+  const pickedFor = (entry: RecentServerEntry): string | null => {
+    const own = key(entry.address);
+    if (listed.has(own) || pinned.has(own) || entry.lastJoinedAt === 0 || entry.lastJoinedAt > fixedAt) return null;
+    const proven = handedOver.get(own);
+    if (proven) return proven;
+    // Without proof, the same picture on the same network is only taken as a hint at the first start.
+    if (saved > 0 || !entry.icon?.startsWith("data:")) return null;
+    const parent = current.find(
+      (other) =>
+        other !== entry && other.icon === entry.icon && own.replace(/:\d+$/, "").endsWith(`.${networkOf(key(other.address))}`) &&
+        networkOf(own) !== networkOf(key(other.address)),
+    );
+    return parent ? key(parent.address) : null;
+  };
+
+  const merged = new Map<string, RecentServerEntry>();
+  for (const entry of current) {
+    const picked = pickedFor(entry);
+    const target = picked ?? key(entry.address);
+    const other = merged.get(target);
+    const moved = picked ? { ...entry, address: picked } : entry;
+    if (!other) {
+      merged.set(target, moved);
+      continue;
+    }
+    const latest = other.lastJoinedAt >= entry.lastJoinedAt ? other : moved;
+    merged.set(target, {
+      ...latest,
+      address: picked ? other.address : entry.address,
+      serverName: other.serverName ?? entry.serverName,
+      icon: other.icon ?? entry.icon,
+    });
+  }
+  const next = [...merged.values()];
+  if (next.length !== current.length || next.some((entry, i) => entry.address !== current[i].address)) {
+    writeRecentServers(next, storage);
+  }
+  try {
+    if (!(saved > 0)) storage.setItem(PROXIES_FIXED_AT_KEY, String(fixedAt));
+  } catch {
+    /* it is tried again at the next start */
+  }
+  return next;
+}
+
 export function subscribeRecentServers(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (e: StorageEvent) => {

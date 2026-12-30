@@ -19,7 +19,9 @@ nothing else. When a Maple cloak covers the Minecraft cape, the Capes page says 
    checksum (64 MB at most) and hands it over. An animated GIF becomes one PNG sheet with its frame times.
 2. `src/cosmetics/assets.ts` turns it into an actor and keeps the last ones read.
 3. `src/cosmetics/kinds.ts` decides where it goes. A model drawn on the player stays exactly where the artist put it. A model
-   drawn around the origin is seated where its kind belongs. A hat goes down until the head touches its inside.
+   drawn around the origin is seated where its kind belongs. A hat goes down until the head touches its inside,
+   and is sized by its crown, the part the head goes into, not by its brim. A hat made as a Minecraft item is worn the way its own
+   file says (`display.head`), unless that is not on the head at all.
 4. `webgl.ts` draws it on Windows and macOS. `rasterizer.ts` draws it on Linux, where loading the graphics driver into the
    window costs about 95 MB, and wherever there is no graphics card. Both take their shapes from `scene.ts`, and the tests
    compare what the second one draws.

@@ -443,6 +443,17 @@ export const webFallback = {
     launcher_ready: true,
   }),
 
+  readPlayBackground: async (): Promise<string | null> => {
+    try {
+      return window.localStorage.getItem("maple.preview.playBackground");
+    } catch {
+      return null;
+    }
+  },
+  savePlayBackground: async (picture: string | null): Promise<void> => {
+    if (picture) window.localStorage.setItem("maple.preview.playBackground", picture);
+    else window.localStorage.removeItem("maple.preview.playBackground");
+  },
   getSystemInfo: async (): Promise<SystemInfo> => {
     const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }) : null;
     const totalRamMb = nav?.deviceMemory ? Math.max(4096, Math.round(nav.deviceMemory * 1024)) : 8192;

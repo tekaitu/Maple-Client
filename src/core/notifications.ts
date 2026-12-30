@@ -266,6 +266,10 @@ export function markAllRead(): void {
   if (items.some((i) => !i.read)) commit(items.map((i) => ({ ...i, read: true })));
 }
 
+export function removeNotifications(ids: readonly string[]): void {
+  commit(items.filter((i) => !ids.includes(i.id)));
+}
+
 export function clearNotifications(): void {
   commit([]);
 }
@@ -295,33 +299,22 @@ export function unreadCount(): number {
   return items.filter((i) => !i.read).length;
 }
 
-export function countByImportance(list: readonly AppNotification[]): {
-  all: number;
-  important: number;
-  routine: number;
-  unreadImportant: number;
-  unreadRoutine: number;
-} {
-  let important = 0;
-  let routine = 0;
-  let unreadImportant = 0;
-  let unreadRoutine = 0;
+export interface NotificationStack {
+  /** The newest of them, which stands for all. */
+  latest: AppNotification;
+  ids: string[];
+}
+
+/** Ten finished downloads in a row are one entry with a count, not ten. The order stays: newest first. */
+export function stackNotifications(list: readonly AppNotification[]): NotificationStack[] {
+  const stacks: NotificationStack[] = [];
   for (const item of list) {
-    if (item.importance === "important") {
-      important += 1;
-      if (!item.read) unreadImportant += 1;
-    } else {
-      routine += 1;
-      if (!item.read) unreadRoutine += 1;
-    }
+    const last = stacks[stacks.length - 1];
+    const same = last && last.latest.category === item.category && last.latest.title === item.title && last.latest.tone === item.tone;
+    if (same) last.ids.push(item.id);
+    else stacks.push({ latest: item, ids: [item.id] });
   }
-  return {
-    all: list.length,
-    important,
-    routine,
-    unreadImportant,
-    unreadRoutine,
-  };
+  return stacks;
 }
 
 export type NotificationPreferences = Record<NotificationCategory, boolean>;

@@ -381,9 +381,7 @@ h3 {
 :root #root .account-card,
 :root #root .install-card,
 :root #root .sv-card,
-:root #root .vc,
-:root #root .vx-card,
-:root #root .vx-rail {
+:root #root .vc {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-solid);
@@ -393,9 +391,7 @@ h3 {
 }
 
 :root[data-theme="colorful"] #root .card,
-:root[data-theme="colorful"] #root .sv-card,
-:root[data-theme="colorful"] #root .vx-card,
-:root[data-theme="colorful"] #root .vx-rail {
+:root[data-theme="colorful"] #root .sv-card {
   background: var(--surface);
   border-color: var(--line);
 }
@@ -404,9 +400,7 @@ h3 {
 :root[data-theme="light"] #root .account-card,
 :root[data-theme="light"] #root .install-card,
 :root[data-theme="light"] #root .sv-card,
-:root[data-theme="light"] #root .vc,
-:root[data-theme="light"] #root .vx-card,
-:root[data-theme="light"] #root .vx-rail {
+:root[data-theme="light"] #root .vc {
   background: var(--surface);
   border-color: var(--line);
 }
@@ -439,9 +433,7 @@ h3 {
 /* ---------------------------------------------------------------- overlays, modals, settings window */
 :root #root .modal,
 :root #root .welcome,
-:root #root .create-instance,
-:root #root .bell-panel,
-:root #root .ctx-menu {
+:root #root .create-instance {
   border: 1px solid var(--line);
   background: var(--surface);
   box-shadow: var(--shadow-lg);

@@ -572,7 +572,7 @@ describe("Friends & Chat page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Notifications/ }));
     const bellDialog = await screen.findByRole("dialog", { name: "Notifications" });
-    fireEvent.click(within(bellDialog).getByRole("button", { name: /New friend request/ }));
+    fireEvent.click(within(bellDialog).getByRole("button", { name: /^New friend request/ }));
 
     expect(await screen.findByLabelText("Incoming friend requests")).toBeTruthy();
   });

@@ -98,9 +98,6 @@ p { margin: 0 0 0.6rem; }
 a { color: var(--accent-bright); }
 code { font-family: Consolas, "Cascadia Mono", monospace; }
 ::selection { background: rgb(var(--accent-rgb) / 0.45); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--raised-2); border-radius: 999px; border: 2px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -379,7 +376,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 /* ============================================================ desktop redesign */
 /* Rule of the house: flat surfaces, 6-8px corners, one blue for what is active, no glow. */
 :focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
-.btn:focus-visible, .chip:focus-visible, .nav-item:focus-visible, .settings-tab:focus-visible { outline-offset: 1px; }
+.btn:focus-visible, .chip:focus-visible, .settings-tab:focus-visible { outline-offset: 1px; }
 .btn, .chip, .seg button, .card-icon, .badge { border-radius: 6px; }
 .seg button { border-radius: 5px; }
 .card, .banner, .theme-card { border-radius: 8px; }

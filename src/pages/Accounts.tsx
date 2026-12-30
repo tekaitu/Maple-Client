@@ -1,3 +1,4 @@
+import { ShardIcon } from "../components/ShardIcon";
 import type { PageId } from "../components/Navigation";
 import { AccountPanel } from "../components/AccountPanel";
 import { PlayerStage } from "../components/PlayerStage";
@@ -185,7 +186,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
       icon={<Icon name="sparkles" />}
       description="Shards, cosmetics and friends belong to it."
       action={
-        <Badge tone={snap?.signedIn ? (plusActive ? "good" : "info") : "neutral"}>
+        <Badge tone={snap?.signedIn ? "good" : "neutral"}>
           {snap?.signedIn ? (plusActive ? "Maple+" : "Connected") : "Not connected"}
         </Badge>
       }
@@ -292,8 +293,9 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
             </div>
             <div>
               <dt>Shards</dt>
-              <dd className="mono">
-                {snap.shardsBalance}
+              <dd className="shard-count">
+                <ShardIcon size={18} />
+                {snap.shardsBalance.toLocaleString("en")}
                 {(snap.pendingShardsBalance ?? 0) > 0 && (
                   <span className="muted small"> (+{snap.pendingShardsBalance} pending)</span>
                 )}

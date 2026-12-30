@@ -1,3 +1,4 @@
+import { Slider } from "./Slider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { CoreStatus, DirectoryValidation, GameProgress, GameStatus } from "../api/types";
@@ -906,9 +907,8 @@ export function SetupWizard({
                   <label className="field-label" htmlFor="setup-memory-range">
                     Allocated Memory ({formatMemory(memoryMb)}, {memoryMb} MB)
                   </label>
-                  <input
+                  <Slider
                     id="setup-memory-range"
-                    type="range"
                     min={minMem}
                     max={maxMem}
                     step={MEMORY_STEP_MB}

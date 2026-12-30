@@ -214,31 +214,39 @@ export function useSocial({
     setLoading(true);
     setError(null);
     try {
-      const [friendsRes, reqRes, blocksRes, convsRes, privacyRes] = await Promise.all([
-        api.mapleSocialListFriends(),
-        api.mapleSocialListRequests(),
-        api.mapleSocialListBlocks(),
-        api.mapleSocialListConversations(50),
-        api.mapleSocialGetPrivacy(),
+      // One part that can't be had must not take the others with it.
+      const problems: unknown[] = [];
+      const part = <T,>(load: Promise<T>, show: (value: T) => void) =>
+        load.then(show, (problem: unknown) => {
+          problems.push(problem);
+        });
+      await Promise.all([
+        part(api.mapleSocialListFriends(), (res) => {
+          setFriends(res?.friends ?? []);
+          setLimitMeta(
+            res
+              ? {
+                  count: res.count,
+                  limit: res.limit,
+                  maxFriends: res.maxFriends,
+                  remaining: res.remaining,
+                  isUnlimited: res.isUnlimited,
+                  maplePlusActive: res.maplePlusActive,
+                }
+              : null,
+          );
+        }),
+        part(api.mapleSocialListRequests(), (res) => {
+          setIncomingRequests(res?.incoming ?? []);
+          setOutgoingRequests(res?.outgoing ?? []);
+        }),
+        part(api.mapleSocialListBlocks(), (res) => setBlocks(res?.blocks ?? [])),
+        part(api.mapleSocialListConversations(50), (res) => setConversations(sortConversations(res?.conversations ?? []))),
+        part(api.mapleSocialGetPrivacy(), (res) => {
+          if (res) setPrivacy(res);
+        }),
       ]);
-      setFriends(friendsRes?.friends ?? []);
-      setLimitMeta(
-        friendsRes
-          ? {
-              count: friendsRes.count,
-              limit: friendsRes.limit,
-              maxFriends: friendsRes.maxFriends,
-              remaining: friendsRes.remaining,
-              isUnlimited: friendsRes.isUnlimited,
-              maplePlusActive: friendsRes.maplePlusActive,
-            }
-          : null,
-      );
-      setIncomingRequests(reqRes?.incoming ?? []);
-      setOutgoingRequests(reqRes?.outgoing ?? []);
-      setBlocks(blocksRes?.blocks ?? []);
-      setConversations(sortConversations(convsRes?.conversations ?? []));
-      if (privacyRes) setPrivacy(privacyRes);
+      if (problems.length > 0) throw problems[0];
     } catch (e) {
       const msg = errorMessage(e);
       setError(msg);

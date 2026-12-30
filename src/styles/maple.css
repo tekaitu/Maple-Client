@@ -485,52 +485,9 @@
 }
 
 .sel-scrim { position: fixed; inset: 0; z-index: 122; background: transparent; }
-.sel-menu {
-  position: fixed;
-  z-index: 123;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 320px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 6px;
-  border: 1px solid var(--depth-edge-strong, var(--border));
-  border-radius: 12px;
-  background: var(--raised-solid);
-  box-shadow: var(--shadow-lg);
-  animation: sel-drop 0.14s var(--ease) both;
-}
 @keyframes sel-drop {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
-}
-:root[data-reduce-motion="true"] .sel-menu { animation: none; }
-.sel-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-soft);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.sel-item.is-active { background: rgb(255 255 255 / 0.06); color: var(--text); }
-.sel-item.is-on { color: var(--text); }
-.sel-item.is-on.is-active { background: rgb(var(--accent-rgb) / 0.16); }
-.sel-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sel-item-note { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
-.sel-item > .icon {
-  --cell: 16px;
-  --sheet: var(--icons-16); color: var(--accent-bright);
 }
 
 /* The controls on the Browse header and the version rail. */
@@ -645,9 +602,6 @@ select { background-image: none; }
 
 /* The `+n` control on a version family is a button, so it says whether it opens
    the rest of the family or closes it again. */
-#root .vx-chip.is-more { cursor: pointer; }
-#root .vx-chip.is-more:hover { background: rgba(20, 16, 14, 0.86); color: #fff; }
-#root .vx-chip.is-more.is-open { color: var(--text); background: rgba(255, 255, 255, 0.14); }
 
 /* ---------------------------------------------------- the installed mod shelf
    One instance's mods read as a table: the project and who made it, the

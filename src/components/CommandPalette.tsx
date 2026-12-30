@@ -10,7 +10,7 @@ import { usePartnerServers } from "../hooks/usePartnerServers";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
 
-interface PaletteItem {
+export interface PaletteItem {
   id: string;
   group: string;
   title: string;
@@ -18,6 +18,33 @@ interface PaletteItem {
   keywords: string;
   icon: JSX.Element;
   run: () => void;
+}
+
+/** Where a word was found decides how high an entry stands; null when it is not in there at all. */
+function rank(item: PaletteItem, word: string): number | null {
+  const title = item.title.toLowerCase();
+  if (title.startsWith(word)) return 0;
+  if (startsAWord(title, word)) return 1;
+  if (startsAWord(item.keywords.toLowerCase(), word)) return 2;
+  if (word.length > 2 && title.includes(word)) return 3;
+  // Two letters inside some other word say nothing, so short words have to begin one.
+  const rest = `${item.subtitle} ${item.keywords} ${item.group}`.toLowerCase();
+  if (word.length > 2 ? rest.includes(word) : startsAWord(rest, word)) return 4;
+  return null;
+}
+const startsAWord = (text: string, word: string) => text.split(/[\s:,.()&-]+/).some((part) => part.startsWith(word));
+
+/** Every word has to be found; the entry whose name fits best comes first. */
+export function searchItems<T extends PaletteItem>(items: T[], query: string): T[] {
+  const words = query.trim().toLowerCase().split(/\s+/);
+  return items
+    .flatMap((item, order) => {
+      const ranks = words.map((word) => rank(item, word));
+      if (ranks.includes(null)) return [];
+      return [{ item, order, score: (ranks as number[]).reduce((sum, value) => sum + value, 0) }];
+    })
+    .sort((a, b) => a.score - b.score || a.order - b.order)
+    .map(({ item }) => item);
 }
 
 export function CommandPalette({
@@ -66,7 +93,7 @@ export function CommandPalette({
       },
       {
         id: "page-versions",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("versions.title"),
         subtitle: t("versions.subtitle"),
         keywords: "versions library instances fabric vanilla optifine snapshots share codes",
@@ -75,7 +102,7 @@ export function CommandPalette({
       },
       {
         id: "page-mods",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("mods.manageTitle"),
         subtitle: t("mods.subtitle"),
         keywords: "mods modpacks installed compatibility updates storage",
@@ -84,7 +111,7 @@ export function CommandPalette({
       },
       {
         id: "page-browse",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("mods.browseTitle"),
         subtitle: t("mods.subtitle"),
         keywords: "browse search download mods shaders resource packs",
@@ -93,7 +120,7 @@ export function CommandPalette({
       },
       {
         id: "page-servers",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("servers.title"),
         subtitle: t("servers.subtitle"),
         keywords: "servers multiplayer ping ip join",
@@ -102,7 +129,7 @@ export function CommandPalette({
       },
       {
         id: "page-friends",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("friends.pageTitle"),
         subtitle: t("friends.pageSubtitle"),
         keywords: "friends chat dm messages requests social online activity",
@@ -111,7 +138,7 @@ export function CommandPalette({
       },
       {
         id: "page-skins",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("skins.title"),
         subtitle: t("skins.subtitle"),
         keywords: "skins steve alex character look",
@@ -120,7 +147,7 @@ export function CommandPalette({
       },
       {
         id: "page-capes",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("capes.title"),
         subtitle: t("capes.subtitle"),
         keywords: "capes minecraft mojang migrator",
@@ -129,7 +156,7 @@ export function CommandPalette({
       },
       {
         id: "page-closet",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("closet.title"),
         subtitle: t("closet.subtitle"),
         keywords: "closet cosmetics cloaks wings hats pets outfits loadouts wardrobe",
@@ -137,8 +164,17 @@ export function CommandPalette({
         run: () => onNavigate("closet"),
       },
       {
+        id: "page-news",
+        group: t("ecosystem.palette.groupPages"),
+        title: t("nav.news"),
+        subtitle: t("launcher.newsSubtitle"),
+        keywords: "news announcements release notes changelog",
+        icon: <Icon name="news" />,
+        run: () => onNavigate("news"),
+      },
+      {
         id: "page-accounts",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("accounts.title"),
         subtitle: t("accounts.subtitle"),
         keywords: "accounts microsoft login switch uuid offline",
@@ -147,7 +183,7 @@ export function CommandPalette({
       },
       {
         id: "page-diagnostics",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("diagnostics.title"),
         subtitle: t("diagnostics.subtitle"),
         keywords: "diagnostics system cpu ram java crash report repair network",
@@ -156,7 +192,7 @@ export function CommandPalette({
       },
       {
         id: "page-about",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("about.title"),
         subtitle: t("about.subtitle"),
         keywords: "about version license credits",
@@ -165,7 +201,7 @@ export function CommandPalette({
       },
       {
         id: "page-support",
-        group: "Pages",
+        group: t("ecosystem.palette.groupPages"),
         title: t("support.title"),
         subtitle: t("support.subtitle"),
         keywords: "support help bug crash report ticket",
@@ -181,7 +217,7 @@ export function CommandPalette({
         group: t("nav.library"),
         title: `${inst.name}${m?.favorite ? " ★" : ""}`,
         subtitle: `${inst.minecraft}, ${inst.loader === "fabric" ? "Fabric" : "Vanilla"}, ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
-        keywords: `instance switch select ${inst.minecraft} ${inst.loader} ${(m?.tags ?? []).join(" ")}`,
+        keywords: `instance ${inst.minecraft} ${inst.loader} ${(m?.tags ?? []).join(" ")}`,
         icon: <Icon name="layers" />,
         run: () => {
           data.selection.selectInstance(inst);
@@ -230,17 +266,17 @@ export function CommandPalette({
     }));
 
     const settingsTabs: Array<{ id: string; title: string; subtitle: string; keywords: string }> = [
-      { id: "general", title: `${t("settings.title")}: ${t("settings.tabs.general")}`, subtitle: t("settings.general.languageDescription"), keywords: "general language community" },
-      { id: "appearance", title: `${t("settings.title")}: ${t("settings.tabs.appearance")}`, subtitle: t("settings.appearance.description"), keywords: "theme dark light colorful motion seasonal" },
-      { id: "minecraft", title: `${t("settings.title")}: ${t("settings.tabs.minecraft")}`, subtitle: "Minecraft version & Fabric", keywords: "version loader default" },
-      { id: "memory", title: `${t("settings.title")}: ${t("settings.tabs.memory")}`, subtitle: "RAM", keywords: "ram memory mb gb" },
-      { id: "performance", title: `${t("settings.title")}: ${t("settings.tabs.performance")}`, subtitle: "Java & JVM", keywords: "java jdk jvm flags gc" },
-      { id: "folder", title: `${t("settings.title")}: ${t("settings.tabs.folder")}`, subtitle: "Game directory", keywords: "folder path directory" },
-      { id: "launch", title: `${t("settings.title")}: ${t("settings.tabs.launch")}`, subtitle: "Window & offline defaults", keywords: "resolution window width height offline" },
-      { id: "keybinds", title: `${t("settings.title")}: ${t("settings.tabs.keybinds")}`, subtitle: "Keyboard shortcuts", keywords: "shortcuts keys hotkeys" },
-      { id: "updates", title: `${t("settings.title")}: ${t("settings.tabs.updates")}`, subtitle: "Maple Client updates", keywords: "updates release version" },
-      { id: "discord", title: `${t("settings.title")}: ${t("settings.tabs.discord")}`, subtitle: "Discord Rich Presence", keywords: "discord presence rpc" },
-      { id: "support", title: `${t("settings.title")}: ${t("settings.tabs.support")}`, subtitle: t("support.subtitle"), keywords: "support ticket help contact" },
+      { id: "general", title: t("settings.tabs.general"), subtitle: t("settings.general.languageDescription"), keywords: "general language community" },
+      { id: "appearance", title: t("settings.tabs.appearance"), subtitle: t("settings.appearance.description"), keywords: "theme dark light colorful motion seasonal" },
+      { id: "minecraft", title: t("settings.tabs.minecraft"), subtitle: "Minecraft version & Fabric", keywords: "version loader default" },
+      { id: "memory", title: t("settings.tabs.memory"), subtitle: "RAM", keywords: "ram memory mb gb" },
+      { id: "performance", title: t("settings.tabs.performance"), subtitle: "Java & JVM", keywords: "java jdk jvm flags gc" },
+      { id: "folder", title: t("settings.tabs.folder"), subtitle: "Game directory", keywords: "folder path directory" },
+      { id: "launch", title: t("settings.tabs.launch"), subtitle: "Window & offline defaults", keywords: "resolution window width height offline" },
+      { id: "keybinds", title: t("settings.tabs.keybinds"), subtitle: "Keyboard shortcuts", keywords: "shortcuts keys hotkeys" },
+      { id: "updates", title: t("settings.tabs.updates"), subtitle: "Maple Client updates", keywords: "updates release version" },
+      { id: "discord", title: t("settings.tabs.discord"), subtitle: "Discord Rich Presence", keywords: "discord presence rpc" },
+      { id: "support", title: t("settings.tabs.support"), subtitle: t("support.subtitle"), keywords: "support ticket help contact" },
     ];
 
     const settingsItems: PaletteItem[] = settingsTabs.map((s) => ({
@@ -248,7 +284,7 @@ export function CommandPalette({
       group: t("settings.title"),
       title: s.title,
       subtitle: s.subtitle,
-      keywords: `settings ${s.keywords}`,
+      keywords: s.keywords,
       icon: <Icon name="settings" />,
       run: () => onNavigate("settings", s.id),
     }));
@@ -305,26 +341,19 @@ export function CommandPalette({
     ];
 
     return [
-      ...actions,
       ...instanceItems,
+      ...pages,
+      ...actions,
       ...presetItems,
       ...serverItems,
-      ...pages,
       ...snapshotItems,
       ...settingsItems,
     ];
   }, [data, instances, metaMap, onNavigate, partnerServers, playPresets, snapshots, t]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 16);
-    return items.filter(
-      (item) =>
-        item.title.toLowerCase().includes(q) ||
-        item.subtitle.toLowerCase().includes(q) ||
-        item.group.toLowerCase().includes(q) ||
-        item.keywords.toLowerCase().includes(q),
-    );
+    if (!query.trim()) return items.slice(0, 16);
+    return searchItems(items, query);
   }, [items, query]);
 
   useEffect(() => {
@@ -370,7 +399,7 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("dialogs.commandPaletteTitle")}>
+      <div className="cmdk glass" role="dialog" aria-modal="true" aria-label={t("dialogs.commandPaletteTitle")}>
         <div className="cmdk-input-row">
           <Icon name="search" />
           <input
@@ -441,9 +470,6 @@ export function CommandPalette({
           </span>
           <span>
             <kbd>Enter</kbd> {t("ecosystem.palette.openHint")}
-          </span>
-          <span>
-            <kbd>Ctrl</kbd>+<kbd>K</kbd> {t("ecosystem.palette.toggleHint")}
           </span>
           <span>
             {filtered.length === 1

@@ -148,7 +148,7 @@ export function ContextMenu({
       />
       <div
         ref={menuRef}
-        className="ctx-menu"
+        className="ctx-menu float-menu glass"
         role="menu"
         aria-label={title || "Actions"}
         tabIndex={-1}

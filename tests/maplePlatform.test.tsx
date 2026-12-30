@@ -456,8 +456,8 @@ describe("Maple website platform launcher integration", () => {
     await goToAccounts();
 
     expect(await screen.findByText(/Expired \((Jan 1, 2020|Dec 31, 2019)\)/)).toBeTruthy();
-    const sidebarBtn = screen.getByRole("button", { name: "Maple+" });
-    expect(sidebarBtn.className).not.toContain("is-plus");
+    const plusButton = screen.getByRole("button", { name: "Maple+" });
+    expect(plusButton.className).not.toContain("is-plus");
   });
 
   it("Scenario D & E: manages active sessions, Discord 409 link-required notices, deduplicates syncs, and clears state on sign-out", async () => {

@@ -1,8 +1,15 @@
+import { Slider } from "../components/Slider";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import { copyText } from "../core/clipboard";
-import { notify } from "../core/notifications";
+import {
+  notify,
+  setNotificationCategoryEnabled,
+  useNotificationPreferences,
+  type NotificationCategory,
+} from "../core/notifications";
+import { useSeasonalExperience, type SeasonalPreference } from "../core/seasonal";
 import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SaveOutcome, SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
 import { Icon } from "../components/Icon";
@@ -32,7 +39,7 @@ import { readAutoUpdateCheck, writeAutoUpdateCheck } from "../core/updates";
 import { insideTauri, setNativeFrame, useNativeFrame } from "../core/windowFrame";
 import type { AppData } from "../hooks/useAppData";
 import { SupportPanel } from "../components/SupportPanel";
-import { LANGUAGES, normalizeLanguage, useTranslation, type AppLanguage } from "../i18n";
+import { LANGUAGES, normalizeLanguage, useTranslation, type AppLanguage, type TranslationKey } from "../i18n";
 
 type JavaTest = { status: "idle" } | { status: "running" } | { status: "done"; result: JavaAnalysis } | { status: "error"; message: string };
 
@@ -615,6 +622,7 @@ function SettingsForm({
         </Field>
         {isRtl && <p className="muted small">{t("settings.general.rtlActiveNote")}</p>}
       </Card>
+      <NotificationSettings />
       <Card
         id="sec-about"
         title={t("settings.general.communityTitle")}
@@ -729,6 +737,7 @@ function SettingsForm({
             ))}
           </div>
         </div>
+        <SeasonField />
         {insideTauri() && <NativeFrameSwitch />}
         <label className="check switch">
           <input
@@ -1087,8 +1096,7 @@ function SettingsForm({
           error={errors.memoryMb}
         >
           <div className="memory-row">
-            <input
-              type="range"
+            <Slider
               aria-label="Memory slider"
               min={limits.min}
               max={limits.max}
@@ -1590,6 +1598,58 @@ function NativeFrameSwitch() {
       <input type="checkbox" checked={native} onChange={(e) => setNativeFrame(e.target.checked)} />
       <span>{t("settings.appearance.nativeFrame")}</span>
     </label>
+  );
+}
+
+const NOTICE_KINDS: Record<NotificationCategory, TranslationKey> = {
+  friends: "ecosystem.notifications.catFriends",
+  messages: "ecosystem.notifications.catMessages",
+  downloads: "ecosystem.notifications.catDownloads",
+  updates: "ecosystem.notifications.catUpdates",
+  cosmetics: "ecosystem.notifications.catCosmetics",
+  announcements: "ecosystem.notifications.catAnnouncements",
+  system: "ecosystem.notifications.catSystem",
+};
+
+/** Which kinds of notification appear. Applied at once, like the theme. */
+function NotificationSettings() {
+  const { t } = useTranslation();
+  const shown = useNotificationPreferences();
+  return (
+    <Card id="sec-notifications" title={t("notifications.title")} icon={<Icon name="bell" />} description={t("ecosystem.notifications.prefsHelp")}>
+      <div className="switch-grid">
+        {(Object.keys(NOTICE_KINDS) as NotificationCategory[]).map((kind) => (
+          <label key={kind} className="check switch">
+            <input type="checkbox" checked={shown[kind] !== false} onChange={(e) => setNotificationCategoryEnabled(kind, e.target.checked)} />
+            <span>{t(NOTICE_KINDS[kind])}</span>
+          </label>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+const SEASONS: Record<SeasonalPreference, [label: TranslationKey, description: TranslationKey]> = {
+  auto: ["ecosystem.layout.seasonAuto", "ecosystem.layout.seasonAutoDesc"],
+  none: ["ecosystem.layout.seasonOff", "ecosystem.layout.seasonOffDesc"],
+  winter: ["ecosystem.layout.seasonWinter", "ecosystem.layout.seasonWinterDesc"],
+  halloween: ["ecosystem.layout.seasonHalloween", "ecosystem.layout.seasonHalloweenDesc"],
+  summer: ["ecosystem.layout.seasonSummer", "ecosystem.layout.seasonSummerDesc"],
+};
+
+function SeasonField() {
+  const { t } = useTranslation();
+  const { preference, setPreference } = useSeasonalExperience();
+  return (
+    <Field id="launcher-season" label={t("ecosystem.layout.seasonalHeading")} hint={t(SEASONS[preference][1])}>
+      <Select
+        id="launcher-season"
+        ariaLabel={t("ecosystem.layout.seasonalHeading")}
+        value={preference}
+        options={(Object.keys(SEASONS) as SeasonalPreference[]).map((season) => ({ value: season, label: t(SEASONS[season][0]) }))}
+        onChange={(next) => setPreference(next as SeasonalPreference)}
+      />
+    </Field>
   );
 }
 
