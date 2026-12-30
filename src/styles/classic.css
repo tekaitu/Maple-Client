@@ -52,128 +52,12 @@
 /* The version reads as the second headline, the way the old launcher showed it. */
 
 /* ---- sections */
-.home-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.home-section-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.02rem; letter-spacing: -0.01em; }
-.home-section-head h2 svg { width: 17px; height: 17px; color: var(--accent-bright); }
-.home-section-head p { margin: 2px 0 0; }
-.home-section-head .link-inline { white-space: nowrap; }
-.recent-error { color: var(--warn); margin: 0 0 8px; }
 #recent { scroll-margin-top: 14px; }
-
-/* ---- quick join */
-.quick-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.quick-head h2 { margin: 2px 0 2px; font-size: 1.08rem; letter-spacing: -0.01em; }
-.quick-head .link-inline { margin-left: 0; white-space: nowrap; }
 
 /* ---- empty states */
 
-/* ------------------------------------------------------------ instance cards */
-.instance-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 16px;
-}
-.ic {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-solid);
-  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
-}
-.ic:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.ic-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.ic-main {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  padding: 0;
-  border: 0;
-  background: var(--raised-solid);
-  color: #ffffff;
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-}
-.ic-main:focus-visible { outline: none; box-shadow: var(--focus) inset; }
-.ic-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scale(var(--z, 1.02));
-  transition: transform 260ms var(--ease);
-}
-.ic:hover .ic-art { transform: scale(1.06); }
-.ic-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.02) 28%, rgb(0 0 0 / 0.78) 100%);
-}
-.ic-badge {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.92);
-  color: #0b0b0b;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-.ic-text {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
-}
-.ic-name {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.76);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ic-title { font-size: 1.22rem; font-weight: 750; letter-spacing: -0.015em; line-height: 1.15; }
-.ic-meta {
-  font-size: 0.62rem;
-  font-weight: 650;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.7);
-}
-.ic-last { margin-top: 2px; font-size: 0.68rem; color: rgb(255 255 255 / 0.56); }
-.ic-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--surface-solid);
-  border-top: 1px solid var(--border);
-}
-.ic-actions .btn, .ic-actions .ui-btn { flex: none; }
-.ic-actions .ui-btn-primary { min-width: 108px; }
-.ic-tools { margin-left: auto; display: flex; gap: 4px; }
-.ic-photo { object-fit: cover; }
-
-/* The name, version and loader sit at the bottom of the art in the older card. */
-.ic-last { font-size: 0.7rem; }
-
 /* ------------------------------------------------------------ welcome chooser */
 .theme-card.theme-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.welcome-backdrop { z-index: 70; }
 .welcome {
   width: min(820px, 100%);
   max-height: 100%;
@@ -189,61 +73,6 @@
   backdrop-filter: blur(30px) saturate(140%);
   animation: pop-center 0.3s var(--ease) both;
 }
-.welcome-head h1 { margin: 4px 0 6px; font-size: clamp(1.6rem, 2.6vw, 2.1rem); letter-spacing: -0.02em; }
-.welcome-head p { margin: 0; max-width: 62ch; }
-.welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.welcome-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--fast) var(--ease), transform var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.welcome-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.welcome-card:focus-visible { outline: none; box-shadow: var(--focus); }
-.welcome-card.is-on { border-color: var(--accent); background: var(--accent-soft); }
-.welcome-preview {
-  display: flex;
-  gap: 6px;
-  height: 148px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  overflow: hidden;
-}
-.wp-side { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 22px; padding: 8px 0; border-radius: 6px; }
-.wp-side i { width: 10px; height: 10px; border-radius: 3px; background: rgb(255 255 255 / 0.35); }
-.wp-side i:first-child { background: rgb(255 255 255 / 0.8); }
-.wp-body { position: relative; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.wp-hero { flex: 1.1; border-radius: 6px; }
-.wp-card { position: relative; flex: 1; border-radius: 6px; overflow: hidden; }
-.wp-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 30%, rgb(0 0 0 / 0.55));
-}
-.wp-badge { position: absolute; right: 6px; top: 6px; width: 22px; height: 7px; border-radius: 999px; z-index: 1; }
-.wp-form { height: 18px; border-radius: 5px; }
-.wp-line { height: 5px; width: 70%; border-radius: 999px; background: rgb(255 255 255 / 0.25); }
-.wp-line.short { width: 46%; }
-.welcome-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1rem; }
-.welcome-check {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 0.66rem;
-  font-weight: 700;
-}
-.welcome-blurb { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
-.welcome-foot { margin: 0; }
 
 /* ------------------------------------------------------------ colorful theme
    The supplied Minecraft key art fills the window; warm neutral chrome sits on
@@ -271,14 +100,9 @@
   --scene-vignette: radial-gradient(ellipse at 50% 40%, transparent 42%, rgb(12 8 5 / 0.66) 100%);
 }
 :root[data-theme="colorful"] .side { background: linear-gradient(180deg, rgb(14 11 9 / 0.84), rgb(12 9 7 / 0.94)); }
-:root[data-theme="colorful"] .ic-badge { background: var(--brand); color: #ffffff; }
 /* The picture is the point of this look, so the veil only holds the text. */
 /* Every page keeps the picture: the rest of the shell hides it so Classic pages
    stay flat, but Colorful is one continuous scene. */
-/* Denser pages (Instances, Versions, Mods, Modpacks, Settings, account) hold more
-   type and cards, so the picture is held back further while staying visible. */
-:root[data-theme="colorful"] .home-section-head h2,
-:root[data-theme="colorful"] .quick-head h2 { text-shadow: 0 2px 14px rgb(0 0 0 / 0.55); }
 /* Type over the key art keeps a shadow of its own, so a bright block behind it never swallows a line. */
 
 /* The brand lettering used in About. */
@@ -287,7 +111,5 @@
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 880px) {
   .side { width: 66px; padding: 8px 6px 8px; }
-  .welcome-grid { grid-template-columns: 1fr; }
   .content { padding-left: 14px; padding-right: 14px; }
-  .instance-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }

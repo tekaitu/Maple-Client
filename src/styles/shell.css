@@ -5,15 +5,10 @@
 .workspace { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
 .content { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px clamp(16px, 3vw, 44px) 28px; }
 .page-enter { animation: page-in 0.4s var(--ease) both; min-height: 100%; }
-.page-enter .page > *, .page-enter .home > *, .page-enter .home-top > *, .page-enter .instance-grid > li, .page-enter .mods-layout > * { animation: none; }
-
-/* ---------------------------------------------------------------- scene behind everything */
-.app-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--bg); }
+.page-enter .page > *, .page-enter .home > * { animation: none; }
 /* The Home picture stays readable and still visible behind the title. */
 
 /* ---------------------------------------------------------------- top bar */
-
-.hdr-right { display: flex; align-items: center; gap: 8px; justify-self: end; }
 
 .hdr-account { display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 12px 0 6px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: #ffffff; cursor: pointer; transition: background var(--fast); }
 .hdr-account:hover, .hdr-account[aria-expanded="true"] { background: rgb(255 255 255 / 0.12); }
@@ -21,7 +16,10 @@
 
 .hdr-win { display: inline-flex; align-items: center; margin-left: 4px; }
 .hdr-win button { display: inline-grid; place-items: center; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--text-soft); cursor: pointer; transition: background var(--fast), color var(--fast); }
-.hdr-win button svg { width: 15px; height: 15px; }
+.hdr-win button .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .hdr-win button:hover { background: rgb(255 255 255 / 0.1); color: var(--text); }
 .hdr-win .hdr-win-close:hover { background: #d0393a; color: #ffffff; }
 
@@ -29,38 +27,15 @@
   .hdr-account { padding: 0 6px; }
 }
 
-/* ---------------------------------------------------------------- account panel on the side */
-.acct-layer { position: fixed; inset: 0; z-index: 110; display: flex; justify-content: flex-end; }
-.acct-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 14px; border-bottom: 1px solid var(--border); }
-.acct-head h2 { font-size: 1.3rem; }
-.acct-head .eyebrow { margin-bottom: 3px; }
-.offline-form { display: flex; flex-direction: column; gap: 8px; }
-.offline-form > label { font-size: 0.74rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.offline-form .ui-btn { align-self: flex-start; }
-.offline-note { font-size: 0.8rem; color: var(--text-soft); }
-
 /* ---------------------------------------------------------------- startup screen */
 .boot { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: #000000; color: #ffffff; }
 .boot .logo-mark { width: auto; }
 .boot-spinner { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.16); border-top-color: #ffffff; animation: spin 0.8s linear infinite; }
-.boot-text { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); }
+.boot-text { font-size: 0.74rem; font-weight: 600; color: rgb(255 255 255 / 0.55); }
 
 /* ---------------------------------------------------------------- footer */
-.footbar { position: relative; z-index: 2; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px clamp(14px, 2vw, 28px); background: linear-gradient(0deg, rgba(10, 10, 10, 0.55), rgba(10, 10, 10, 0)); }
-.foot-left, .foot-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.footbar .pill { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
-.footbar .pill-button { cursor: pointer; transition: background var(--fast), color var(--fast); }
-.footbar .pill-button:hover { background: var(--raised); color: var(--text); }
-.footbar .pill-warn .dot { background: var(--warn); }
-.footbar svg, .footbar .brand-icon { width: 14px; height: 14px; }
-@media (max-width: 760px) { .foot-right .pill:not(.pill-community) { display: none; } }
 
 /* ---------------------------------------------------------------- page frame */
 .page { display: flex; flex-direction: column; gap: 18px; max-width: 1280px; margin: 0 auto; padding-top: 6px; }
-.page-head { display: flex; flex-direction: column; gap: 4px; }
-.page-head-row { flex-direction: row; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-.page-head h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
-.page-head p { color: var(--text-soft); max-width: 62ch; }
 .page-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 0.7rem; font-weight: 750; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-2); }
 /* With the names hidden the tabs need their tooltips back. */

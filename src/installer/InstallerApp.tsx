@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type {
@@ -209,9 +210,7 @@ export function InstallerApp() {
               aria-label="Minimize installer"
               onClick={() => windowActions.minimize()}
             >
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                <path d="M2 6h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="minimize" size={16} />
             </button>
             <button
               type="button"
@@ -219,14 +218,7 @@ export function InstallerApp() {
               aria-label={installing ? "Cancel installation" : "Close installer"}
               onClick={() => void handleCloseWindow()}
             >
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                <path
-                  d="M2.5 2.5l7 7M9.5 2.5l-7 7"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="close" size={16} />
             </button>
           </div>
         </header>
@@ -289,9 +281,9 @@ export function InstallerApp() {
                     <ul className="maple-check-list">
                       <li className="maple-check-row">
                         <div className="maple-check-main">
-                          <strong>Target Launcher Binary</strong>
+                          <strong>Launcher</strong>
                           <small>
-                            <code>{inspection?.executableName ?? "Maple Client.exe"}</code> — Minecraft 1.21.11 + Fabric &amp; Classic support
+                            <code>{inspection?.executableName ?? "Maple Client.exe"}</code>, for Minecraft with Fabric and classic versions
                           </small>
                         </div>
                         <span className="maple-status-tag maple-status-tag--neutral">v{versionText}</span>
@@ -455,7 +447,7 @@ export function InstallerApp() {
                           <span>
                             {progress.percent}%
                             {progress.totalBytes > 0
-                              ? ` · ${formatBytes(progress.bytesWritten)} / ${formatBytes(progress.totalBytes)}`
+                              ? `, ${formatBytes(progress.bytesWritten)} / ${formatBytes(progress.totalBytes)}`
                               : ""}
                           </span>
                         </div>
@@ -515,7 +507,6 @@ export function InstallerApp() {
               <>
                 <div className="maple-setup-body">
                   <div className="maple-setup-header">
-                    <span className="maple-setup-kicker">Installation Verified</span>
                     <h2>Maple Client is Ready</h2>
                     <p>
                       {outcome.upgraded

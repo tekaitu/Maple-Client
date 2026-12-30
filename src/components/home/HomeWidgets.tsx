@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { useEffect, useMemo, useState } from "react";
 import type { InstanceView } from "../../api/types";
 import { useHomeLayout } from "../../core/homeLayout";
@@ -17,7 +18,6 @@ import { formatAgo, readRecent } from "../../core/recent";
 import type { AppData } from "../../hooks/useAppData";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
-import { FrontIcon } from "../FrontPrimitives";
 import { InstanceIconBadge } from "../InstanceIconBadge";
 import { SectionHeading } from "../LauncherDesign";
 import type { PageId } from "../Navigation";
@@ -38,7 +38,6 @@ function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
   return (
     <section className={`mh-panel instances-panel ${wide ? "is-wide" : ""}`.trim()} aria-label={t("home.recentTitle")}>
       <SectionHeading
-        eyebrow={t("home.recentKicker")}
         title={t("home.recentTitle")}
         titleId="recent-title"
         action={
@@ -49,7 +48,7 @@ function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
             title="Browse versions & create instance"
             onClick={() => onNavigate("versions")}
           >
-            <FrontIcon name="plus" size={18} />
+            <Icon name="add" />
           </button>
         }
       />
@@ -84,13 +83,13 @@ function RecentInstances({ data, instances, wide, onNavigate }: WidgetProps) {
                       {itemMeta?.favorite ? " ★" : ""}
                     </strong>
                     <small>
-                      Minecraft {item.minecraft} · {item.loader === "fabric" ? "Fabric" : "Vanilla"} ·{" "}
+                      Minecraft {item.minecraft}, {item.loader === "fabric" ? "Fabric" : "Vanilla"},{" "}
                       {item.modCount} {item.modCount === 1 ? "mod" : "mods"}
-                      {item.lastPlayed > 0 ? ` · Played ${formatAgo(item.lastPlayed)}` : ""}
+                      {item.lastPlayed > 0 ? `, played ${formatAgo(item.lastPlayed)}` : ""}
                     </small>
                   </span>
-                  {isSelected && <em>CURRENT</em>}
-                  <FrontIcon name="chevron" size={16} />
+                  {isSelected && <em>Selected</em>}
+                  <Icon name="chevron_down" size={16} />
                 </button>
               </article>
             );
@@ -160,20 +159,19 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
   return (
     <section className={`mh-panel eco-home-card ${wide ? "is-wide" : ""}`.trim()} aria-label={t("ecosystem.home.playPresetsTitle")}>
       <SectionHeading
-        eyebrow={t("ecosystem.home.playPresetsKicker")}
         title={t("ecosystem.home.playPresetsTitle")}
         level={3}
         action={
-          <button
-            type="button"
-            className="ghost-button"
+          <Button
+            size="sm"
+            icon={presetDraftOpen ? undefined : <Icon name="add" />}
             onClick={() => {
               setPresetDraftOpen((v) => !v);
               setConfirmDeletePresetId(null);
             }}
           >
             {presetDraftOpen ? t("ecosystem.common.cancel") : t("ecosystem.home.newPreset")}
-          </button>
+          </Button>
         }
       />
       {presetDraftOpen && (
@@ -197,7 +195,7 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
               className="input"
               value={presetCategory}
               onChange={(e) => setPresetCategory(e.target.value as PresetCategory)}
-              aria-label={t("ecosystem.home.playPresetsKicker")}
+              aria-label={t("ecosystem.home.playPresetsLabel")}
             >
               {(Object.keys(PRESET_CATEGORY_LABEL) as PresetCategory[]).map((cat) => (
                 <option key={cat} value={cat}>
@@ -246,7 +244,7 @@ function PlayPresets({ data, instances, wide }: WidgetProps) {
                 >
                   <strong>{preset.name}</strong>
                   <span className="muted small">
-                    {categoryLabel(preset.category)} · {resolved.instance ? resolved.instance.name : t("ecosystem.common.none")} · {resolved.summary}
+                    {categoryLabel(preset.category)}, {resolved.instance ? resolved.instance.name : t("ecosystem.common.none")}, {resolved.summary}
                   </span>
                 </button>
                 {confirming ? (
@@ -293,15 +291,14 @@ function QuickJoin({ data, wide, onNavigate }: WidgetProps) {
   const { t } = useTranslation();
   const instance = data.selection.instance;
   return (
-    <section className={`mh-panel quick-join-panel ${wide ? "is-wide" : ""}`.trim()} aria-label={t("ecosystem.home.quickJoinKicker")}>
+    <section className={`mh-panel quick-join-panel ${wide ? "is-wide" : ""}`.trim()} aria-label={t("ecosystem.home.quickJoinLabel")}>
       <SectionHeading
-        eyebrow={t("ecosystem.home.quickJoinKicker")}
         title={instance ? instance.name : t("ecosystem.home.quickJoinEmptyTitle")}
         titleId="quick-title"
         level={3}
         description={
           instance
-            ? `Minecraft ${instance.minecraft} · ${instance.loader === "fabric" ? "Fabric" : "Vanilla"} · ${
+            ? `Minecraft ${instance.minecraft}, ${instance.loader === "fabric" ? "Fabric" : "Vanilla"}, ${
                 instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods"
               }`
             : t("ecosystem.home.quickJoinEmptyDesc")
@@ -368,12 +365,11 @@ function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProp
           : "Play downloads the game files first";
 
   return (
-    <section aria-label={t("ecosystem.home.backgroundTaskKicker")} className={`mh-panel download-panel ${wide ? "is-wide" : ""}`.trim()}>
+    <section aria-label={t("ecosystem.home.backgroundTaskLabel")} className={`mh-panel download-panel ${wide ? "is-wide" : ""}`.trim()}>
       <div className="download-icon">
-        <FrontIcon name="download" size={21} />
+        <Icon name="download" />
       </div>
       <div className="download-copy">
-        <span className="section-kicker">{t("ecosystem.home.backgroundTaskKicker")}</span>
         <h3>{taskTitle}</h3>
         <div className="progress">
           <span style={{ width: `${taskPercent}%` }} />
@@ -399,7 +395,7 @@ function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProp
           title={t("diagnostics.title")}
           onClick={() => onNavigate("diagnostics")}
         >
-          <FrontIcon name="more" size={18} />
+          <Icon name="more" />
         </button>
       </div>
     </section>

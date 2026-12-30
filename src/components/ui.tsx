@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 export type Tone =
   | "neutral"
@@ -106,6 +107,70 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
       <dt>{label}</dt>
       <dd>{value}</dd>
       {hint && <dd className="muted small">{hint}</dd>}
+    </div>
+  );
+}
+
+/** The heading every page starts with: what it is, one line on what it is for, and what can be done with all of it. */
+export function PageHeader({ title, children, actions }: { title: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="page-top">
+      <div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {actions && <div className="page-top-actions">{actions}</div>}
+    </header>
+  );
+}
+
+/** Says why there is nothing here and what to do about it. */
+export function EmptyState({ icon, title, children, action, compact = false }: { icon: IconName; title: string; children?: ReactNode; action?: ReactNode; compact?: boolean }) {
+  return (
+    <div className={`empty-state ${compact ? "is-compact" : ""}`}>
+      <Icon name={icon} size={32} />
+      <div>
+        <h2>{title}</h2>
+        {children && <p>{children}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/** A few choices next to each other, one of which is on. The arrow keys move between them. */
+export function Segmented<T extends string>({ label, value, options, onChange, disabled = false }: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string; icon?: IconName }>;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}) {
+  const move = (event: KeyboardEvent<HTMLDivElement>) => {
+    const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (!by) return;
+    event.preventDefault();
+    const at = options.findIndex((option) => option.value === value);
+    const next = (at + by + options.length) % options.length;
+    onChange(options[next].value);
+    (event.currentTarget.children[next] as HTMLElement).focus();
+  };
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={move}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="radio"
+          aria-checked={option.value === value}
+          tabIndex={option.value === value ? 0 : -1}
+          disabled={disabled}
+          onClick={() => onChange(option.value)}
+        >
+          {option.icon && <Icon name={option.icon} size={16} />}
+          {option.label}
+        </button>
+      ))}
     </div>
   );
 }

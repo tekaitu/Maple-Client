@@ -18,7 +18,7 @@ import {
 import { notify } from "../core/notifications";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
-import { CheckIcon, CopyIcon, ExternalIcon, ShieldIcon, UserIcon } from "./Icons";
+import { Icon } from "./Icon";
 import type { PageId } from "./Navigation";
 import { Badge, Banner, Card } from "./ui";
 
@@ -132,7 +132,7 @@ export function SupportPanel({
       <Card
         title={t("support.title")}
         tone="blue"
-        icon={<ShieldIcon />}
+        icon={<Icon name="shield" />}
         description={t("support.subtitle")}
         action={
           <Badge tone={anonymousAllowed ? "good" : accountCompleted ? "good" : "warn"}>
@@ -145,7 +145,7 @@ export function SupportPanel({
         <div className="row" style={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           {accountCompleted ? (
             <span className="muted small">
-              <UserIcon /> {t("support.signingInAs", { name: snapshot?.username ?? "Minecraft Player" })}
+              <Icon name="singleplayer" /> {t("support.signingInAs", { name: snapshot?.username ?? "Minecraft Player" })}
             </span>
           ) : (
             <span className="muted small">{t("support.anonymousModeNote")}</span>
@@ -199,7 +199,7 @@ export function SupportPanel({
             title={t("support.authGateTitle")}
             actions={
               <button type="button" className="btn btn-primary" onClick={() => onNavigate("accounts")}>
-                <UserIcon />
+                <Icon name="singleplayer" />
                 {t("support.authGateAction")}
               </button>
             }
@@ -290,11 +290,11 @@ export function SupportPanel({
                 actions={
                   <div className="row" style={{ gap: 8 }}>
                     <button type="button" className="btn btn-primary" onClick={openPortal}>
-                      <ExternalIcon />
+                      <Icon name="external" />
                       {t("support.openPortalButton")}
                     </button>
                     <button type="button" className="btn" onClick={copySummary}>
-                      <CopyIcon />
+                      <Icon name="copy" />
                       {copiedSummary ? t("common.copied") : t("common.copy")}
                     </button>
                   </div>
@@ -302,7 +302,7 @@ export function SupportPanel({
               >
                 <span style={{ display: "block", margin: "0 0 6px" }}>{t("support.contractNoticeBody")}</span>
                 <span className="mono small" style={{ display: "block" }}>
-                  <CheckIcon /> {t("support.confirmationBody", { id: preparedRef })}
+                  <Icon name="check" /> {t("support.confirmationBody", { id: preparedRef })}
                 </span>
               </Banner>
             )}
@@ -313,7 +313,7 @@ export function SupportPanel({
                   {t("support.submitButton")}
                 </button>
                 <button type="button" className="btn" onClick={openPortal}>
-                  <ExternalIcon />
+                  <Icon name="external" />
                   {t("support.openPortalButton")}
                 </button>
               </div>

@@ -6,7 +6,7 @@ import { MOD_CATEGORIES, MOD_SORTS, PAGE_SIZE, rankModHitsByQuery, type ModCompa
 import { notify } from "../../core/notifications";
 import type { JobMessage, ModJobs } from "../../hooks/useModJobs";
 import type { ModLibrary } from "../../hooks/useModLibrary";
-import { SearchIcon } from "../Icons";
+import { Icon } from "../Icon";
 import { Pagination } from "../Pagination";
 import { Select } from "../Select";
 import { CardPlaceholders, LibraryCard, type CardState } from "./LibraryCard";
@@ -272,7 +272,7 @@ export function LibraryBrowser({
     <section className="ml" aria-label={kind === "mod" ? "Mod library" : "Shader library"} ref={top}>
       <div className="ml-bar">
         <form className="ml-search" onSubmit={onSubmit} role="search">
-          <SearchIcon />
+          <Icon name="search" />
           <input
             type="search"
             aria-label={`Search ${word}`}
@@ -340,7 +340,7 @@ export function LibraryBrowser({
       {error && (
         <div className="ml-empty" role="alert">
           <strong>The {kind} library could not be loaded</strong>
-          <p>{error} Your installed mods are not affected.</p>
+          <p>{/[.!?]$/.test(error) ? error : `${error}.`} Your installed mods are not affected.</p>
           <button type="button" className="btn btn-small" onClick={() => void load(search, true)}>
             Try again
           </button>

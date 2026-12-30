@@ -138,17 +138,6 @@
 }
 
 /* ------------------------------------------------------------ page frame */
-.page-head h1 {
-  font-size: 1.9rem;
-  letter-spacing: -0.03em;
-}
-.page-head p {
-  color: var(--text-soft);
-}
-.eyebrow {
-  color: var(--accent-2);
-  letter-spacing: 0.18em;
-}
 .card {
   box-sizing: border-box;
   border-radius: 14px;
@@ -304,54 +293,7 @@ textarea {
 }
 .vc-line {
   font-size: 0.72rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   color: rgba(255, 255, 255, 0.6);
-}
-
-/* ------------------------------------------------------------ footer
-   One line at the edge: the build on the left, the community on the right. */
-.footbar {
-  padding: 7px clamp(14px, 2vw, 26px);
-  background: rgba(8, 8, 8, 0.5);
-  border-top: 1px solid rgba(192, 192, 192, 0.07);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-.footbar .pill {
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 7px;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.footbar .pill-button:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text);
-}
-:root[data-theme="light"] .footbar {
-  background: rgba(255, 255, 255, 0.6);
-}
-/* The Home footer sits under the same dark picture as the menu, so its text stays readable. */
-:root[data-theme="light"]:has(.app-bg[data-backdrop="home"]) .footbar,
-:root[data-theme="light"]:has(.app-bg[data-backdrop="home"]) .footbar .pill {
-  color: var(--muted);
-}
-
-/* ------------------------------------------------------------ account panel */
-.acct-head {
-  padding: 22px 22px 16px;
-  border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent);
-}
-.acct-head h2 {
-  font-size: 1.45rem;
-  letter-spacing: -0.025em;
-}
-.offline-form .ui-btn {
-  align-self: stretch;
 }
 
 /* ------------------------------------------------------------ startup screen */
@@ -364,7 +306,6 @@ textarea {
   border-top-color: #ffffff;
 }
 .boot-text {
-  letter-spacing: 0.2em;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -421,9 +362,9 @@ textarea {
   background: none;
   color: var(--text-soft);
 }
-.card .card-icon svg {
-  width: 19px;
-  height: 19px;
+.card .card-icon .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20);
 }
 .tone-cyan .card-icon,
 .tone-green .card-icon,
@@ -545,17 +486,6 @@ textarea {
   box-shadow: none;
 }
 
-/* footer: one rule, no strip */
-.footbar {
-  background: transparent;
-  border-top-color: var(--border);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-:root[data-theme="light"] .footbar {
-  background: transparent;
-}
-
 /* ------------------------------------------------------------ selection as a rule
    Segmented controls, settings sections and category lists all use the same
    language: gray until chosen, then white text with a short white indicator. */
@@ -585,20 +515,6 @@ textarea {
   background: transparent;
   box-shadow: none;
   color: var(--text);
-}
-.seg-icons {
-  gap: 10px;
-}
-.seg-icons > button {
-  width: 26px;
-  padding: 0;
-  border-bottom: 0;
-}
-.seg-icons > button.seg-on {
-  color: var(--text);
-}
-.seg-stack {
-  gap: 18px;
 }
 
 /* settings sections: a quiet rail with a white mark on the open one */
@@ -636,7 +552,7 @@ textarea {
   width: 2px;
   background: var(--accent);
 }
-.settings-tab svg {
+.settings-tab .icon {
   color: currentColor;
 }
 
@@ -645,51 +561,6 @@ textarea {
 .browse {
   grid-template-columns: 212px minmax(0, 1fr);
   gap: 32px;
-}
-.browse-filters {
-  padding: 2px 24px 0 0;
-  border: 0;
-  border-right: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.radio-list {
-  gap: 0;
-}
-.radio-row {
-  position: relative;
-  padding: 8px 0 8px 14px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-}
-.radio-row::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 2px;
-  height: 14px;
-  border-radius: 2px;
-  background: transparent;
-  transform: translateY(-50%);
-}
-.radio-row:hover {
-  background: transparent;
-  color: var(--text);
-}
-.radio-row.radio-on {
-  background: transparent;
-  color: var(--text);
-}
-.radio-row.radio-on::before {
-  background: var(--accent);
-}
-.radio-dot {
-  display: none;
 }
 
 /* ------------------------------------------------------------ mod results
@@ -886,10 +757,9 @@ textarea {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-.empty > svg,
-.empty-big svg {
+.empty > .icon,
+.empty-big .icon {
   color: var(--text-soft);
-  opacity: 0.8;
 }
 .skin-head-empty {
   box-sizing: border-box;
@@ -898,8 +768,7 @@ textarea {
   box-shadow: none;
   color: var(--text-soft);
 }
-.crash-icon,
-.studio-library-art {
+.crash-icon {
   width: auto;
   height: auto;
   border: 0;
@@ -910,15 +779,6 @@ textarea {
 }
 .crash-icon {
   color: var(--bad);
-}
-.vp-trigger-icon {
-  width: auto;
-  height: auto;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--text-soft);
 }
 
 /* ------------------------------------------------------------ version cards
@@ -974,24 +834,9 @@ textarea {
   color: var(--text);
 }
 
-/* menus and dialogs are the one place a fill is still earned */
-.vp-installed-chip.is-active,
-.vp-row.is-selected {
-  border-color: var(--border);
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: none;
-}
-
 /* Light appearance: the same quiet selection, with a dark rule on white. */
 :root[data-theme="light"] .seg {
   background: transparent;
-}
-
-/* The Home picture stays dark in both appearances, so its footer text lightens
-   with it instead of turning into gray-on-gray. */
-:root[data-theme="light"]:has(.app-bg[data-backdrop="home"]) .footbar,
-:root[data-theme="light"]:has(.app-bg[data-backdrop="home"]) .footbar .pill {
-  color: rgba(255, 255, 255, 0.72);
 }
 
 /* Narrow windows: the settings rail becomes one row of underlined tabs. */
@@ -1037,11 +882,6 @@ textarea {
   .browse {
     gap: 24px;
   }
-  .browse-filters {
-    padding: 0 0 18px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
 }
 
 /* ==========================================================================
@@ -1051,42 +891,6 @@ textarea {
    space, icons sit straight on the surface, the only filled control is the
    primary action, and nothing introduces a colour outside the palette.
    ========================================================================== */
-
-/* ------------------------------------------------- browse: mods | packs */
-.browse-switch {
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  margin: 6px 0 2px;
-  border-bottom: 1px solid var(--border);
-}
-.browse-switch button {
-  position: relative;
-  padding: 8px 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 650;
-  cursor: pointer;
-  transition: color var(--fast) var(--ease);
-}
-.browse-switch button:hover {
-  color: var(--text-soft);
-}
-.browse-switch button.is-on {
-  color: var(--text);
-}
-.browse-switch button.is-on::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent);
-}
 
 /* ------------------------------------------------------ local mod upload */
 .upload-drop {
@@ -1111,9 +915,9 @@ textarea {
   color: var(--text-soft);
   flex: none;
 }
-.upload-drop-icon svg {
-  width: 20px;
-  height: 20px;
+.upload-drop-icon .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20);
 }
 .upload-drop-text {
   display: flex;
@@ -1294,18 +1098,15 @@ textarea {
   background: var(--accent);
 }
 .browse-tabs .browse-tabs-end {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-size: 0.76rem;
 }
-.browse-tabs .browse-tabs-end svg {
-  width: 14px;
-  height: 14px;
-}
-.packs-browser-layout {
-  align-items: start;
+.browse-tabs .browse-tabs-end .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 .pack-grid {
   list-style: none;
@@ -1371,7 +1172,6 @@ textarea {
   color: #ffffff;
   font-size: 0.66rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
 }
 .pack-card-body {
   display: flex;
@@ -1406,9 +1206,9 @@ textarea {
   gap: 5px;
   margin-top: 2px;
 }
-.pack-card-foot svg {
-  width: 13px;
-  height: 13px;
+.pack-card-foot .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 .pack-card-site {
   white-space: nowrap;
@@ -1548,11 +1348,11 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
-.pack-detail-attribution svg {
-  width: 13px;
-  height: 13px;
+.pack-detail-attribution .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 .pack-detail-long {
   padding-top: 12px;
@@ -1716,8 +1516,6 @@ textarea {
   left: 12px;
   color: rgba(255, 255, 255, 0.5);
   font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   pointer-events: none;
 }
 .skin-viewer-bar {
@@ -1749,9 +1547,9 @@ textarea {
   cursor: pointer;
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease);
 }
-.skin-viewer-btn svg {
-  width: 16px;
-  height: 16px;
+.skin-viewer-btn .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 .skin-viewer-btn:hover:not(:disabled) {
   color: var(--text);
@@ -1783,20 +1581,6 @@ textarea {
   color: var(--muted);
 }
 /* The studio already provides the dark stage, so its viewer drops the duplicate. */
-.studio-figure .skin-viewer-stage {
-  min-height: 0;
-  padding: 34px 12px 30px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-.studio-figure .skin-viewer-floor {
-  bottom: 8px;
-}
-.studio-figure .skin-viewer {
-  gap: 12px;
-}
 @media (max-width: 640px) {
   .skin-viewer-stage {
     min-height: 260px;
@@ -1809,56 +1593,12 @@ textarea {
    ========================================================================== */
 
 /* ------------------------------------------------------------ Online / Offline */
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  background: rgb(8 8 8 / 0.55);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-.mode-switch button {
-  height: 26px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgb(255 255 255 / 0.62);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition: color var(--fast), background var(--fast);
-}
-.mode-switch button:hover { color: #ffffff; }
-.mode-switch button.is-on { background: #ffffff; color: #0b0b0b; }
-.mode-switch button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
-@media (max-width: 1040px) {
-  .mode-switch button { padding: 0 8px; font-size: 0.68rem; }
-}
-@media (max-width: 760px) {
-  .mode-switch { padding: 2px; }
-  .mode-switch button { height: 24px; padding: 0 7px; }
-}
-
-/* ------------------------------------------------------------ version library */
-.versions-page .versions-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 22px; }
-.library-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.library-title { margin: 0; font-family: var(--font-display); font-size: 1.12rem; font-weight: 750; letter-spacing: -0.01em; }
-.library-head p { margin: 3px 0 0; }
-
-/* Add Version: the catalogue in a window of its own, so the page stays two columns. */
-.add-version-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.add-version-head p { margin: 4px 0 0; max-width: 54ch; }
 
 /* ------------------------------------------------------------ launch panel */
 .launch-block { box-sizing: border-box; display: flex; flex-direction: column; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: rgb(255 255 255 / 0.02); box-shadow: none; }
 :root[data-theme="light"] .launch-block { background: rgb(12 12 12 / 0.025); }
 .launch-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.launch-block-title { font-size: 0.68rem; font-weight: 750; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.launch-block-title { font-size: 0.68rem; font-weight: 750; color: var(--muted); }
 .launch-status { font-size: 0.72rem; font-weight: 650; color: var(--muted); }
 .launch-status-good { color: var(--good); }
 .launch-status-warn { color: var(--warn); }
@@ -1866,7 +1606,7 @@ textarea {
 .seg-wide > button { flex: 1 1 0; justify-content: center; }
 .launch-version-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; margin: 0; }
 .launch-version-line strong { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
-.launch-version-line .launch-status { margin-left: auto; }
+.launch-version-line .launch-status { margin-inline-start: auto; }
 .launch-version-note { margin: 0; }
 .launch-version .why-optifine { margin-top: 2px; }
 
@@ -1899,34 +1639,25 @@ textarea {
 :root[data-play-mode="offline"] .vc,
 :root[data-play-mode="offline"] .modal,
 :root[data-play-mode="offline"] .launch-block,
-:root[data-play-mode="offline"] .launch-advanced,
-:root[data-play-mode="offline"] .studio-stage-card {
+:root[data-play-mode="offline"] .launch-advanced {
   box-sizing: border-box;
   border-radius: var(--radius);
   box-shadow: none;
 }
 :root[data-play-mode="offline"] .vc-selected,
 :root[data-play-mode="offline"] .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
-:root[data-play-mode="offline"] .eyebrow { color: var(--text); }
 :root[data-play-mode="offline"] .btn-primary,
 :root[data-play-mode="offline"] .ui-btn-primary { box-shadow: none; }
 :root[data-play-mode="offline"] .boot { background: var(--bg); }
-:root[data-play-mode="offline"] .mode-switch { border-color: var(--border-strong); background: var(--surface-solid); }
-:root[data-play-mode="offline"] .mode-switch button.is-on { background: var(--accent); color: var(--on-accent); }
 
 /* A quiet marker that this identity is not a Microsoft account. */
-
-@media (max-width: 1080px) {
-  .versions-page .versions-layout { grid-template-columns: 1fr; }
-}
 
 /* Type never wraps inside a segmented control, and the library toolbar stacks
    its filter on a narrow window instead of squeezing it past the search box. */
 .seg > button { white-space: nowrap; }
 .launch-account .seg > button { padding-inline: 6px; font-size: 0.8rem; }
 :root[data-play-mode="offline"] .vc-art,
-:root[data-play-mode="offline"] .mod-card-art img,
-:root[data-play-mode="offline"] .studio-stage img {
+:root[data-play-mode="offline"] .mod-card-art img {
   filter: grayscale(1) contrast(1.05);
 }
 
@@ -1935,28 +1666,23 @@ textarea {
    ========================================================================== */
 
 /* --- Discord: white mark, brand colour only on hover ---------------------- */
-.pill-community,
 .btn-discord {
   transition: background-color var(--med) var(--ease), color var(--med) var(--ease),
     border-color var(--med) var(--ease), transform var(--fast) var(--ease);
 }
-.pill-community svg,
-.btn-discord svg {
+.btn-discord .icon {
   color: inherit;
   transition: color var(--med) var(--ease);
 }
-.pill-community:hover,
 .btn-discord:hover:not(:disabled) {
   background: #5865f2;
   border-color: #5865f2;
   color: #fff;
 }
-.pill-community:hover svg,
-.btn-discord:hover:not(:disabled) svg {
+.btn-discord:hover:not(:disabled) .icon {
   color: #fff;
   animation: none;
 }
-.pill-community:active,
 .btn-discord:active:not(:disabled) {
   background: #4752c4;
   border-color: #4752c4;
@@ -1991,25 +1717,8 @@ textarea {
 .shortcut span { display: flex; flex-direction: column; line-height: 1.25; }
 .shortcut strong { font-size: 0.92rem; font-weight: 600; }
 .shortcut small { font-size: 0.76rem; }
-.home-section-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.home-section-head h2 {
-  margin: 0;
-  font-size: 1.02rem;
-  letter-spacing: -0.01em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.home-section-head p { margin: 2px 0 0; }
 
 /* --- Versions: families -------------------------------------------------- */
-.families { display: grid; gap: 14px; }
 .family {
   box-sizing: border-box;
   border: 1px solid var(--border);
@@ -2020,21 +1729,6 @@ textarea {
   transition: border-color var(--med) var(--ease);
 }
 .family.is-open { border-color: var(--border-strong); }
-.family-head {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  width: 100%;
-  min-height: 132px;
-  padding: 16px 18px;
-  border: 0;
-  background: none;
-  color: #fff;
-  text-align: left;
-  cursor: pointer;
-  isolation: isolate;
-}
 .release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .release-row {
   display: flex;
@@ -2047,7 +1741,6 @@ textarea {
 .release-name { font-weight: 550; font-size: 0.93rem; min-width: 13ch; }
 .release-meta { flex: 1; }
 .release-actions { display: flex; align-items: center; gap: 8px; }
-.versions-note { margin: -4px 0 12px; }
 
 /* --- Install dialog ------------------------------------------------------ */
 .install-modal { width: min(620px, 94vw); }
@@ -2098,16 +1791,10 @@ textarea {
   background: var(--raised);
   margin-bottom: 14px;
 }
-.install-optifine svg { flex: none; }
 .install-actions { justify-content: flex-end; gap: 8px; }
 .install-done { padding: 8px 0 4px; display: grid; gap: 8px; }
 .install-done h3 { margin: 0; font-size: 1.05rem; }
 .install-progress-wrap { padding: 10px 0; display: grid; gap: 8px; }
-
-/* --- Library ------------------------------------------------------------- */
-.library-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-.library-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.library-foot { margin: 4px 0 0; }
 
 /* --- Instance settings --------------------------------------------------- */
 .instance-modal { width: min(720px, 96vw); max-height: 88vh; overflow-y: auto; }
@@ -2175,7 +1862,7 @@ textarea {
 .update-notes summary { cursor: pointer; font-size: 0.8rem; color: var(--text-soft); }
 .update-notes p { margin: 6px 0 0; white-space: pre-wrap; font-size: 0.82rem; color: var(--muted); max-height: 180px; overflow: auto; }
 .update-install-note { margin: 4px 0 0; }
-.update-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.update-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; flex: none; }
 .update-panel { display: grid; gap: 10px; }
 
 /* --- Crash recovery ------------------------------------------------------ */
@@ -2227,28 +1914,9 @@ textarea {
 
 /* --- Narrow windows ------------------------------------------------------ */
 @media (max-width: 760px) {
-  .family-head { min-height: 112px; }
   .install-types { grid-template-columns: 1fr; }
   .instance-form { grid-template-columns: 1fr; }
   .update-notice { flex-wrap: wrap; }
   .update-actions { margin-left: 0; }
   .release-row { flex-wrap: wrap; }
-}
-
-/* The footer's pill rules are more specific than a plain :hover, so the Discord
-   brand colour is applied at the same level (white mark in both appearances). */
-.footbar .pill.pill-community .brand-icon {
-  background-color: #ffffff;
-}
-.footbar .pill.pill-community.pill-button:hover {
-  background: #5865f2;
-  border-color: #5865f2;
-  color: #ffffff;
-}
-.footbar .pill.pill-community.pill-button:hover .brand-icon {
-  background-color: #ffffff;
-}
-.footbar .pill.pill-community.pill-button:active {
-  background: #4752c4;
-  border-color: #4752c4;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type { UpdateCheck } from "../api/types";
-import { CloseIcon, UpdateIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 import { readAutoUpdateCheck } from "../core/updates";
 import { useTranslation } from "../i18n";
@@ -48,13 +48,13 @@ export function UpdateNotice({ sharedCheck }: { sharedCheck?: UpdateCheck | null
   return (
     <aside className="update-notice" role="status" aria-label={t("dialogs.updateAvailable")}>
       <span className="update-icon" aria-hidden="true">
-        <UpdateIcon />
+        <Icon name="update" />
       </span>
       <div className="update-text">
         <strong>{t("dialogs.updateAvailable")}</strong>
         <span className="muted small">
           v{check.current} → v{check.latest}
-          {check.publishedAt ? ` · ${new Date(check.publishedAt).toLocaleDateString()}` : ""}
+          {check.publishedAt ? `, ${new Date(check.publishedAt).toLocaleDateString()}` : ""}
         </span>
         {check.notes && (
           <details className="update-notes">
@@ -72,7 +72,7 @@ export function UpdateNotice({ sharedCheck }: { sharedCheck?: UpdateCheck | null
           {t("dialogs.updateLater")}
         </button>
         <button type="button" className="icon-btn" aria-label="Dismiss update notice" onClick={() => setDismissed(true)}>
-          <CloseIcon />
+          <Icon name="close" />
         </button>
       </div>
     </aside>

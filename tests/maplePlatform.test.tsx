@@ -5,8 +5,6 @@ import App from "../src/App";
 import { api } from "../src/api/client";
 import type { AuthStatus, GameStatus, InstanceView, MapleAccountSnapshot } from "../src/api/types";
 import {
-  formatCosmeticKind,
-  groupCosmeticsByKind,
   isEntitlementActive,
   isEntitlementExpired,
   isMaplePlusActive,
@@ -174,20 +172,6 @@ describe("maplePlatform domain logic", () => {
     expect(isEntitlementActive({ maplePlus: true, tier: "maple_plus", expiresAt: "corrupt-date", badge: "maple_plus" }, now)).toBe(false);
     expect(isMaplePlusActive(defaultMapleSnapshot({ signedIn: false, entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: null, badge: "maple_plus" } }), now)).toBe(false);
     expect(isEntitlementExpired(defaultMapleSnapshot({ signedIn: true, entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2020-01-01T00:00:00Z", badge: "maple_plus" } }), now)).toBe(true);
-  });
-
-  it("formats and groups cosmetics cleanly by kind including cloaks alias", () => {
-    expect(formatCosmeticKind("cape")).toBe("Cape");
-    expect(formatCosmeticKind("cloaks")).toBe("Cape");
-    expect(formatCosmeticKind("wings")).toBe("Wings");
-    const grouped = groupCosmeticsByKind([
-      { id: "c1", kind: "cape", name: "Autumn Cape", equipped: true, textureUrl: null },
-      { id: "c2", kind: "wings", name: "Frost Wings", equipped: false, textureUrl: null },
-      { id: "c3", kind: "cape", name: "Maple Leaf Cape", equipped: false, textureUrl: null },
-    ]);
-    expect(grouped).toHaveLength(2);
-    expect(grouped[0]!.items).toHaveLength(2);
-    expect(grouped[1]!.label).toBe("Wings");
   });
 
   it("validates cosmetic bbmodel format, HTTPS trusted CDN URLs, and 64-hex SHA-256 integrity fail-closed", () => {
@@ -404,20 +388,18 @@ describe("Maple website platform launcher integration", () => {
     expect(screen.getByText("Server Partner").className).toContain("badge-color-amber");
     expect(screen.queryByText(/spoofed_godmode/i)).toBeNull();
 
-    // Equip cosmetic on Accounts page and confirm state updates.
-    const equipBtn = screen.getByRole("button", { name: "Equip" });
-    fireEvent.click(equipBtn);
+    // Cosmetics are equipped in the closet, not on the Accounts page.
+    expect(screen.queryByRole("button", { name: /^Equip/ })).toBeNull();
+    goTo("Closet");
+    fireEvent.click(await screen.findByRole("button", { name: "Equip: Autumn Cape" }, { timeout: 5000 }));
     await waitFor(() => expect(mocked.mapleEquipCosmetic).toHaveBeenCalledWith("cape-autumn", true));
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Unequip" })).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Take off: / }).length).toBeGreaterThanOrEqual(2));
 
-    // Refresh cosmetics from server and verify new cloak appears on Skins page.
-    fireEvent.click(screen.getByRole("button", { name: "Refresh cosmetics" }));
+    // Loading them again from the website brings the new cloak.
+    fireEvent.click(screen.getByRole("button", { name: "Load the closet again" }));
     await waitFor(() => expect(mocked.mapleRefreshCosmetics).toHaveBeenCalledTimes(1));
-
-    goTo("Skins");
-    expect((await screen.findAllByText("Autumn Cape", undefined, { timeout: 5000 })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Ember Cloak")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Frost Wings").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Ember Cloak").length).toBeGreaterThan(0);
   });
 
   it("Scenario A2: supports 1-click Microsoft account token exchange when Microsoft session is signed in", async () => {

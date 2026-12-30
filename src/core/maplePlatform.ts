@@ -432,46 +432,6 @@ export function isEntitlementExpired(
   return !isEntitlementActive(snapshot.entitlement, nowMs);
 }
 
-const COSMETIC_KIND_LABELS: Record<string, string> = {
-  cape: "Cape",
-  capes: "Cape",
-  cloak: "Cape",
-  cloaks: "Cape",
-  wings: "Wings",
-  wing: "Wings",
-  hat: "Hat",
-  hats: "Hat",
-  pet: "Pet",
-  pets: "Pet",
-  emote: "Emote",
-  emotes: "Emote",
-};
-
-export function formatCosmeticKind(kind: string): string {
-  const norm = kind.trim().toLowerCase();
-  return COSMETIC_KIND_LABELS[norm] ?? (kind.trim() || "Cosmetic");
-}
-
-export function groupCosmeticsByKind(
-  cosmetics: readonly MapleCosmeticItem[],
-): Array<{ kind: string; label: string; items: MapleCosmeticItem[] }> {
-  const buckets = new Map<string, { kind: string; label: string; items: MapleCosmeticItem[] }>();
-  for (const item of cosmetics) {
-    const key = item.kind.trim().toLowerCase() || "other";
-    const existing = buckets.get(key);
-    if (existing) {
-      existing.items.push(item);
-    } else {
-      buckets.set(key, {
-        kind: key,
-        label: formatCosmeticKind(key),
-        items: [item],
-      });
-    }
-  }
-  return Array.from(buckets.values());
-}
-
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 
 export function normalizeSha256Hex(raw: string | null | undefined): string | null {

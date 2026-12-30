@@ -6,6 +6,6 @@ export function formatMemory(mb: number): string {
   return Number.isInteger(gb) ? `${gb} GB` : `${gb.toFixed(1)} GB`;
 }
 
-export function joinParts(parts: Array<string | null | undefined>, separator = " · "): string {
+export function joinParts(parts: Array<string | null | undefined>, separator = ", "): string {
   return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(separator);
 }

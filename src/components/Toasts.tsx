@@ -1,15 +1,15 @@
 import { useEffect } from "react";
 import { dismissToast, useToasts, type AppToast } from "../core/notifications";
 import { useTranslation } from "../i18n";
-import { CheckIcon, CloseIcon, InfoIcon, WarningIcon } from "./Icons";
+import { Icon } from "./Icon";
 
 /** How long a toast stays before it quietly leaves. */
 const TOAST_MS = 6000;
 
 function toneIcon(tone: AppToast["tone"]) {
-  if (tone === "good") return <CheckIcon />;
-  if (tone === "bad" || tone === "warn") return <WarningIcon />;
-  return <InfoIcon />;
+  if (tone === "good") return <Icon name="check" />;
+  if (tone === "bad" || tone === "warn") return <Icon name="warning" />;
+  return <Icon name="info" />;
 }
 
 function Toast({ toast }: { toast: AppToast }) {
@@ -34,7 +34,7 @@ function Toast({ toast }: { toast: AppToast }) {
         aria-label={`${t("notifications.dismissToast")}: ${toast.title}`}
         onClick={() => dismissToast(toast.id)}
       >
-        <CloseIcon />
+        <Icon name="close" />
       </button>
     </li>
   );

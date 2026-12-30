@@ -25,7 +25,7 @@ import { LANGUAGES, normalizeLanguage, useTranslation, type AppLanguage } from "
 
 const WIZARD_STEPS: { id: SetupStepId; title: string; subtitle: string }[] = [
   { id: 1, title: "Welcome", subtitle: "Overview & setup" },
-  { id: 2, title: "Theme", subtitle: "Classic, Colorful or Light" },
+  { id: 2, title: "Theme", subtitle: "Light, Dark or Colorful" },
   { id: 3, title: "Java Runtime", subtitle: "Detect or install JDK" },
   { id: 4, title: "Minecraft Folder", subtitle: "Storage & writability" },
   { id: 5, title: "Memory (RAM)", subtitle: "Allocate game heap" },
@@ -461,7 +461,7 @@ export function SetupWizard({
             </div>
             <div className="maple-setup-brand-copy">
               <strong>Maple Client</strong>
-              <span>Setup · v{appVersion}</span>
+              <span>Setup v{appVersion}</span>
             </div>
           </div>
 
@@ -525,7 +525,7 @@ export function SetupWizard({
                       options={LANGUAGES.map((item) => ({
                         value: item.code,
                         label: item.nativeName,
-                        note: item.dir === "rtl" ? `${item.englishName} · RTL` : item.englishName,
+                        note: item.dir === "rtl" ? `${item.englishName}, RTL` : item.englishName,
                       }))}
                       onChange={(next) => setLanguage(normalizeLanguage(next) as AppLanguage)}
                     />
@@ -670,7 +670,7 @@ export function SetupWizard({
                               <div className="maple-check-main">
                                 <strong>
                                   {j.major ? `Java ${j.major}` : "Unreadable Java"}
-                                  {j.versionString ? ` (${j.versionString})` : ""} · {j.source}
+                                  {j.versionString ? ` (${j.versionString})` : ""}, {j.source}
                                 </strong>
                                 <small>
                                   <code>{j.path}</code>
@@ -904,7 +904,7 @@ export function SetupWizard({
                   </div>
 
                   <label className="field-label" htmlFor="setup-memory-range">
-                    Allocated Memory ({formatMemory(memoryMb)} · {memoryMb} MB)
+                    Allocated Memory ({formatMemory(memoryMb)}, {memoryMb} MB)
                   </label>
                   <input
                     id="setup-memory-range"
@@ -1061,7 +1061,7 @@ export function SetupWizard({
                       <div className="maple-check-main">
                         <strong>Game Directory &amp; RAM</strong>
                         <small>
-                          <code>{gameDir || "Not configured"}</code> · {formatMemory(memoryMb)}
+                          <code>{gameDir || "Not configured"}</code>, {formatMemory(memoryMb)}
                         </small>
                       </div>
                       <span
@@ -1207,7 +1207,7 @@ export function SetupWizard({
                   <div className="maple-summary-cell">
                     <dt>Memory &amp; Target</dt>
                     <dd>
-                      {formatMemory(memoryMb)} · {targetVersion} ({targetLoader})
+                      {formatMemory(memoryMb)}, {targetVersion} ({targetLoader})
                     </dd>
                   </div>
                 </dl>

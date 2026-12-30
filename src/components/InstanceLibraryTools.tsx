@@ -241,7 +241,6 @@ export function InstanceLibraryTools({
     <section className="eco-panel" aria-label={t("ecosystem.library.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">{t("ecosystem.library.kicker")}</span>
           <h2 className="eco-panel-title">{t("ecosystem.library.title")}</h2>
         </div>
         <div className="seg" role="tablist" aria-label={t("ecosystem.library.title")}>
@@ -528,7 +527,7 @@ export function InstanceLibraryTools({
                       <div>
                         <strong>{snap.label}</strong>
                         <p className="muted small mono">
-                          {snap.payload.minecraft} ({snap.payload.loader}) · {snap.sizeBytes} B · {snap.integrityHash.slice(0, 8)} ·{" "}
+                          {snap.payload.minecraft} ({snap.payload.loader}), {snap.sizeBytes} B, {snap.integrityHash.slice(0, 8)},{" "}
                           {valid ? t("ecosystem.library.integrityOk") : t("ecosystem.library.integrityBad")}
                         </p>
                       </div>
@@ -674,9 +673,9 @@ export function InstanceLibraryTools({
             {parsedShare?.ok && (
               <div className="eco-share-preview">
                 <p className="small" style={{ margin: 0 }}>
-                  <strong>{parsedShare.payload.label}</strong> · Minecraft{" "}
-                  <span className="mono">{parsedShare.payload.minecraft}</span> ·{" "}
-                  {parsedShare.payload.loader} · {parsedShare.payload.memoryMb} MB RAM
+                  <strong>{parsedShare.payload.label}</strong>, Minecraft{" "}
+                  <span className="mono">{parsedShare.payload.minecraft}</span>,{" "}
+                  {parsedShare.payload.loader}, {parsedShare.payload.memoryMb} MB RAM
                 </p>
                 <p className="muted small mono" style={{ margin: 0 }}>
                   {t("ecosystem.library.integrityVerified", { hash: parsedShare.hash.slice(0, 8) })}

@@ -52,12 +52,10 @@ body {
   font-variant-numeric: tabular-nums;
   background: var(--bg);
 }
-h1, h2, h3, h4, .page-head h1 {
+h1, h2, h3, h4 {
   letter-spacing: -0.016em;
   font-weight: 700;
 }
-.page-head h1 { font-weight: 750; letter-spacing: -0.02em; }
-.eyebrow { color: var(--accent-2); letter-spacing: 0.18em; }
 ::selection { background: rgb(var(--accent-rgb) / 0.34); color: var(--text); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
@@ -73,22 +71,17 @@ h1, h2, h3, h4, .page-head h1 {
 .btn-pill,
 .chip,
 .seg,
-.ic,
 .vc,
 .sv-card,
 .account-card,
 .install-card,
-.offline-card,
-.welcome-card,
 .create-type,
 .theme-card,
 .modal,
 .welcome,
 .create-instance,
-.popover,
 .side,
 .search-box,
-.mode-switch,
 .hdr-account,
 .settings-glass-page {
   corner-shape: round;
@@ -100,7 +93,6 @@ h1, h2, h3, h4, .page-head h1 {
 .skin-head,
 .toggle,
 .switch input,
-.pill,
 .badge,
 .avatar,
 .bell-dot {
@@ -354,11 +346,10 @@ h1, h2, h3, h4, .page-head h1 {
   background: transparent;
   box-shadow: none;
 }
-.pick > span, .pick > label, .field-label, .name-field > label, .offline-form > label {
+.pick > span, .pick > label, .field-label, .name-field > label {
   color: var(--faint);
   font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.1em;
 }
 :root progress { height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; }
 :root progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.08); }
@@ -478,16 +469,6 @@ h1, h2, h3, h4, .page-head h1 {
   color: var(--accent-bright);
   corner-shape: round;
 }
-.ic {
-  border: 1px solid var(--depth-edge);
-  border-radius: var(--radius-card);
-  background: var(--surface-solid);
-  box-shadow: none;
-  transition: border-color 180ms var(--ease), background-color 180ms var(--ease);
-}
-.ic:hover { border-color: var(--depth-edge-hover); }
-.ic-selected { border-color: var(--accent); box-shadow: none; }
-.ic-actions { border-top: 0; background: transparent; }
 .vc {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card);
@@ -508,8 +489,7 @@ h1, h2, h3, h4, .page-head h1 {
 .sv-address { border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.045); box-shadow: none; }
 .sv-address:hover { border-color: transparent; background: rgb(var(--accent-rgb) / 0.12); color: var(--text); box-shadow: none; }
 .account-card,
-.install-card,
-.offline-card {
+.install-card {
   border: 1px solid var(--depth-edge);
   border-radius: var(--radius-card-sm);
   background: rgba(255, 255, 255, 0.032);
@@ -535,15 +515,6 @@ h1, h2, h3, h4, .page-head h1 {
 .pack-card:hover { border-bottom-color: var(--border-strong); transform: none; }
 
 /* Inner elements inside parent cards stay borderless so no double edges stack. */
-.account-profile-card { border: 0; box-shadow: none; }
-.character-stage { border: 0; box-shadow: none; }
-.character-loading,
-.character-empty {
-  border: 0;
-  box-shadow: none;
-  background: rgba(255, 255, 255, 0.035);
-}
-.character-note { border: 0; box-shadow: none; }
 .account-list li {
   border: 0;
   border-radius: 12px;
@@ -553,17 +524,9 @@ h1, h2, h3, h4, .page-head h1 {
 }
 .account-list li:hover { background: rgba(255, 255, 255, 0.07); }
 .account-list li.on { background: rgb(var(--accent-rgb) / 0.14); }
-.cape-option {
-  border: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: none;
-}
-.cape-option:hover { background: rgba(255, 255, 255, 0.08); }
-.cape-option-on { background: var(--accent-soft); box-shadow: none; }
 .discord-status { border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.035); box-shadow: none; }
 .stat { padding: 12px 14px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.03); box-shadow: none; }
-.stat dt { color: var(--faint); letter-spacing: 0.08em; }
+.stat dt { color: var(--faint); }
 .java-row,
 .java-list li,
 .crash-fixes li {
@@ -590,7 +553,8 @@ h1, h2, h3, h4, .page-head h1 {
 .banner-bad { background: linear-gradient(90deg, rgba(255, 95, 120, 0.16), rgba(255, 255, 255, 0.03) 72%); }
 .banner-info { background: linear-gradient(90deg, rgb(var(--accent-rgb) / 0.14), rgba(255, 255, 255, 0.03) 72%); }
 .empty { color: var(--muted); }
-.empty > svg { color: var(--accent); opacity: 0.85; }
+.empty > .icon { color: var(--accent);
+}
 .link-inline { color: var(--accent-bright); font-weight: 550; text-underline-offset: 4px; }
 
 /* A dense row keeps its name readable: when there is no room beside it, the
@@ -604,8 +568,7 @@ h1, h2, h3, h4, .page-head h1 {
 .modal,
 .welcome,
 .create-instance,
-.bell-panel,
-.vp-panel {
+.bell-panel {
   border: 1px solid var(--depth-edge-strong);
   border-radius: var(--radius-window);
   background: var(--glass-strong);
@@ -614,23 +577,6 @@ h1, h2, h3, h4, .page-head h1 {
   -webkit-backdrop-filter: blur(30px) saturate(1.1);
 }
 .modal { padding: 26px; }
-.popover {
-  border: 1px solid var(--depth-edge-strong);
-  border-radius: var(--radius-window);
-  background: var(--glass-strong);
-  box-shadow: var(--shadow-lg);
-}
-.popover .card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.welcome-card {
-  border: 1px solid var(--depth-edge);
-  border-radius: var(--radius-card-sm);
-  background: rgba(255, 255, 255, 0.03);
-  box-shadow: none;
-}
-.welcome-card:hover { border-color: var(--depth-edge-hover); }
-.welcome-card.is-on { border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.1); }
-.welcome-preview { border: 0; border-radius: 14px; box-shadow: none; }
-.welcome-check { background: var(--accent); color: var(--on-accent); }
 .create-type { border: 1px solid var(--depth-edge); border-radius: 16px; background: rgba(255, 255, 255, 0.032); box-shadow: none; }
 .create-type:hover:not(.is-unavailable) { border-color: var(--depth-edge-hover); background: rgba(255, 255, 255, 0.06); }
 .create-type-icon { border-radius: 12px; background: rgb(var(--accent-rgb) / 0.12); color: var(--accent); }
@@ -673,70 +619,17 @@ h1, h2, h3, h4, .page-head h1 {
 .hdr-win button { border-radius: 10px; }
 
 /* The play-mode switch reads as one small segmented control. */
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 36px;
-  padding: 3px;
-  border: 1px solid var(--depth-edge);
-  border-radius: 999px;
-  corner-shape: round;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: none;
-}
-.mode-switch button {
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 550;
-  cursor: pointer;
-  transition: background-color 200ms var(--ease), color 200ms var(--ease);
-}
-.mode-switch button:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
-.mode-switch button.is-on {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
-}
 :root[data-play-mode="offline"] .card { border-radius: var(--radius-card-sm); box-shadow: none; }
 :root[data-play-mode="offline"] .vc { border-radius: var(--radius-card); box-shadow: none; }
 :root[data-play-mode="offline"] .vc.vc-selected { border-color: var(--accent); box-shadow: none; }
-:root[data-play-mode="offline"] .mode-switch { border-color: var(--depth-edge-strong); background: var(--surface-solid); }
-
-.footbar {
-  padding: 8px clamp(16px, 2vw, 28px);
-  background: linear-gradient(0deg, rgba(11, 9, 8, 0.5), rgba(11, 9, 8, 0));
-  border-top: 0;
-}
-.footbar .pill { color: var(--faint); font-weight: 550; }
-.footbar .pill-button:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
 
 .page { gap: 20px; }
-.page-head p { color: var(--muted); }
 .content { padding: 6px clamp(18px, 3vw, 46px) 32px; }
 
 /* ---------------------------------------------------------------- home hero */
 .home { gap: 18px; }
 
 /* the one loud control on the page */
-
-/* ---------------------------------------------------------------- ambient light behind the window
-   The picture carries the light on its own: the grain sits on top of it, but the
-   56px grid squares that used to be drawn over the artwork are gone. */
-.app-bg::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 
 /* ---------------------------------------------------------------- motion */
 @keyframes ember-rise {
@@ -756,23 +649,17 @@ h1, h2, h3, h4, .page-head h1 {
 .page-enter { animation: ember-rise 620ms var(--ease) backwards; }
 .page-enter .page > *,
 .page-enter .home > *,
-.page-enter .home .home-top > *,
-.page-enter .sv-section,
-.page-enter .instance-grid > li,
-.page-enter .mods-layout > * {
+.page-enter .sv-section {
   animation: ember-rise 700ms var(--ease) backwards;
 }
 .page-enter .page > *:nth-child(2),
 .page-enter .home > *:nth-child(2),
-.page-enter .sv-section:nth-child(2),
-.page-enter .instance-grid > li:nth-child(2) { animation-delay: 80ms; }
+.page-enter .sv-section:nth-child(2) { animation-delay: 80ms; }
 .page-enter .page > *:nth-child(3),
 .page-enter .home > *:nth-child(3),
-.page-enter .sv-section:nth-child(3),
-.page-enter .instance-grid > li:nth-child(3) { animation-delay: 160ms; }
+.page-enter .sv-section:nth-child(3) { animation-delay: 160ms; }
 .page-enter .page > *:nth-child(4),
-.page-enter .home > *:nth-child(4),
-.page-enter .instance-grid > li:nth-child(4) { animation-delay: 240ms; }
+.page-enter .home > *:nth-child(4) { animation-delay: 240ms; }
 .page-enter .page > *:nth-child(5),
 .page-enter .home > *:nth-child(5) { animation-delay: 320ms; }
 .page-enter .page > *:nth-child(6),
@@ -781,7 +668,7 @@ h1, h2, h3, h4, .page-head h1 {
 /* the hero enters in order: mark, headline, version, paragraph, action, note */
 
 .modal, .welcome, .create-instance { animation: ember-panel 350ms var(--ease) both; }
-.toast, .popover { animation: ember-panel 300ms var(--ease) both; }
+.toast { animation: ember-panel 300ms var(--ease) both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -848,7 +735,6 @@ h1, h2, h3, h4, .page-head h1 {
 }
 :root[data-theme="light"] #root .seg { background: rgba(74, 40, 22, 0.04); }
 :root[data-theme="light"] #root .seg > button.seg-on { background: #fffaf6; color: #1d1410; }
-:root[data-theme="light"] .app-bg::after { opacity: 0.03; mix-blend-mode: multiply; }
 :root[data-theme="light"] .side { animation: none; }
 :root[data-theme="light"] .hdr-account {
   background: rgba(255, 255, 255, 0.72);
@@ -860,29 +746,18 @@ h1, h2, h3, h4, .page-head h1 {
   background: rgba(255, 255, 255, 0.92);
   border-color: var(--depth-edge-hover);
 }
-:root[data-theme="light"] .hdr-account > svg { color: var(--text-soft); }
-:root[data-theme="light"] .mode-switch {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: var(--depth-edge);
+:root[data-theme="light"] .hdr-account > .icon { color: var(--text-soft);
 }
-:root[data-theme="light"] .mode-switch button { color: var(--muted); }
-:root[data-theme="light"] .mode-switch button:hover { color: var(--text); background: rgba(74, 40, 22, 0.06); }
-:root[data-theme="light"] .mode-switch button.is-on { background: #fffaf6; color: #1d1410; }
-:root[data-theme="light"] .footbar { background: linear-gradient(0deg, rgba(244, 237, 231, 0.72), rgba(244, 237, 231, 0)); }
-:root[data-theme="light"] #root .footbar .pill { color: var(--text-soft); }
 :root[data-theme="light"] #root .chip { background: rgba(74, 40, 22, 0.05); }
 :root[data-theme="light"] #root .chip-on { background: rgb(var(--accent-rgb) / 0.12); }
 :root[data-theme="light"] .card,
 :root[data-theme="light"] .sv-card,
 :root[data-theme="light"] .account-card,
-:root[data-theme="light"] .offline-card,
 :root[data-theme="light"] .theme-card,
-:root[data-theme="light"] .welcome-card,
 :root[data-theme="light"] .create-type {
   background: rgba(255, 252, 249, 0.74);
 }
-:root[data-theme="light"] .theme-card.theme-on,
-:root[data-theme="light"] .welcome-card.is-on {
+:root[data-theme="light"] .theme-card.theme-on {
   background: rgb(var(--accent-rgb) / 0.1);
 }
 :root[data-theme="light"] .sv-status,
@@ -893,10 +768,7 @@ h1, h2, h3, h4, .page-head h1 {
 :root[data-theme="light"] .crash-fixes li,
 :root[data-theme="light"] .discord-status,
 :root[data-theme="light"] .settings-account-row,
-:root[data-theme="light"] .account-list li,
-:root[data-theme="light"] .cape-option,
-:root[data-theme="light"] .character-loading,
-:root[data-theme="light"] .character-empty {
+:root[data-theme="light"] .account-list li {
   background: rgba(74, 40, 22, 0.045);
 }
 :root[data-theme="light"] .account-list li:hover { background: rgba(74, 40, 22, 0.08); }
@@ -906,25 +778,16 @@ h1, h2, h3, h4, .page-head h1 {
    Footer pills, Create Instance image, and Home identity each carry a single
    clean border—never an extra inset shadow on top of a border. The bell stays
    clean and layer-free without an enclosing box. */
-:root #root .footbar .pill.pill-button,
 :root #root .create-image {
   border: 1px solid var(--depth-edge);
   box-shadow: none;
 }
 
-:root #root .footbar .pill.pill-button:hover {
-  border-color: var(--depth-edge-hover);
-  box-shadow: none;
-}
-
-:root #root .footbar .pill.pill-button:focus-visible,
 :root #root .sv-address:focus-visible {
   outline: 2px solid var(--depth-edge-accent);
   outline-offset: 2px;
   box-shadow: none;
 }
-
-:root #root .footbar .pill.pill-button { border-color: var(--depth-edge-strong); }
 
 /* ---------------------------------------------------------------- widget fit
    The Versions rail is exactly as tall as its content, so on a short window its
@@ -940,71 +803,6 @@ h1, h2, h3, h4, .page-head h1 {
 }
 
 /* Recently played's empty state sits inside .home-section cleanly without a second border. */
-
-/* ---------------------------------------------------------------- first run
-   The first-launch question is a window, not a page: two ways to play, one
-   line each, then the offline name for a guest. */
-.firstrun-layer { z-index: 90; }
-.firstrun {
-  width: min(560px, calc(100vw - 48px));
-  padding: 26px 26px 18px;
-  display: grid;
-  gap: 18px;
-  border: 1px solid var(--depth-edge-strong);
-  border-radius: var(--radius-window);
-  box-shadow: var(--shadow-lg);
-}
-.firstrun-head { display: grid; gap: 6px; }
-.firstrun-head h2 { margin: 0; font-family: var(--font-display); font-size: 1.45rem; letter-spacing: -0.015em; }
-.firstrun-options { display: grid; gap: 10px; }
-.firstrun-option {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  padding: 14px 16px;
-  text-align: left;
-  color: var(--text);
-  font: inherit;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: none;
-  cursor: pointer;
-  transition: background-color 120ms var(--ease), transform 80ms var(--ease);
-}
-.firstrun-option:hover { background: rgba(255, 255, 255, 0.08); }
-.firstrun-option:active { transform: translateY(1px); }
-.firstrun-option:focus-visible { outline: 2px solid var(--depth-edge-accent); outline-offset: 2px; }
-.firstrun-option-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-soft);
-}
-.firstrun-option-icon svg { width: 20px; height: 20px; }
-.firstrun-option-ms { background: rgba(255, 255, 255, 0.09); }
-.firstrun-option-text { display: grid; gap: 2px; min-width: 0; }
-.firstrun-option-text strong { font-size: 0.94rem; }
-.firstrun-option-text small { color: var(--text-soft); font-size: 0.78rem; line-height: 1.45; }
-.firstrun-option-go { color: var(--faint); font-size: 1rem; }
-.firstrun-option:hover .firstrun-option-go { color: var(--accent-bright); }
-.firstrun-guest { display: grid; gap: 8px; }
-.firstrun-guest label { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.firstrun-guest input { height: 40px; }
-.firstrun-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.firstrun-foot {
-  display: grid;
-  gap: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-:root[data-theme="light"] .firstrun-option { background: rgba(74, 40, 22, 0.05); }
-:root[data-theme="light"] .firstrun-option:hover { background: rgba(74, 40, 22, 0.09); }
 
 /* ---------------------------------------------------------------- context menu
    Right-clicking the Discord pill is answered by the launcher: the same
@@ -1027,8 +825,6 @@ h1, h2, h3, h4, .page-head h1 {
 .ctx-menu-title {
   margin: 2px 8px 6px;
   font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--faint);
 }
 .ctx-item {
@@ -1053,16 +849,6 @@ h1, h2, h3, h4, .page-head h1 {
 /* ---------------------------------------------------------------- Discord colour
    The one button that is allowed a second brand: on hover it becomes Discord's
    blurple, with white type, instead of the maple accent. */
-:root #root .pill-community:hover,
-:root #root .pill-community:focus-visible {
-  background: #5865f2;
-  border-color: #5865f2;
-  box-shadow: 0 6px 18px -10px rgba(88, 101, 242, 0.9);
-  color: #fff;
-}
-:root #root .pill-community:hover svg,
-:root #root .pill-community:focus-visible svg { color: #fff; }
-:root #root .pill-community:active { background: #4752c4; border-color: #4752c4; }
 :root #root .btn-discord:hover:not(:disabled) {
   background: #5865f2;
   border-color: #5865f2;
@@ -1070,7 +856,8 @@ h1, h2, h3, h4, .page-head h1 {
   box-shadow: 0 8px 22px -12px rgba(88, 101, 242, 0.95);
 }
 :root #root .btn-discord:active:not(:disabled) { background: #4752c4; border-color: #4752c4; }
-:root #root .btn-discord:hover:not(:disabled) svg { color: #fff; }
+:root #root .btn-discord:hover:not(:disabled) .icon { color: #fff;
+}
 
 /* ---------------------------------------------------------------- settings window
    Settings opens as a window with its own title bar, like the Windows settings
@@ -1106,7 +893,10 @@ h1, h2, h3, h4, .page-head h1 {
   border-bottom: 1px solid var(--border);
 }
 .settings-winbar-icon { display: grid; place-items: center; width: 18px; height: 18px; color: var(--accent); }
-.settings-winbar-icon svg { width: 16px; height: 16px; }
+.settings-winbar-icon .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .settings-winbar-title { margin: 0; font-size: 0.85rem; font-weight: 650; }
 .settings-winbar-sub {
   min-width: 0;
@@ -1122,7 +912,7 @@ h1, h2, h3, h4, .page-head h1 {
   place-items: center;
   width: 38px;
   height: 30px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0;
   border: 0;
   border-radius: 7px;
@@ -1130,7 +920,10 @@ h1, h2, h3, h4, .page-head h1 {
   color: var(--text-soft);
   cursor: pointer;
 }
-.settings-winbar-close svg { width: 14px; height: 14px; }
+.settings-winbar-close .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .settings-winbar-close:hover { background: #c42b1c; color: #fff; }
 .settings-winbar-close:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: -2px; }
 :root #root .settings-glass-layout { padding: 18px 20px 22px; }
@@ -1141,22 +934,11 @@ h1, h2, h3, h4, .page-head h1 {
 /* ---------------------------------------------------------------- skin stage
    The character sits on a lit floor rather than in a flat box: one warm light
    from above, a soft contact shadow, and the figure lifted off the surface. */
-:root #root .studio-stage {
-  background:
-    radial-gradient(120% 78% at 50% 0%, rgba(255, 122, 69, 0.12), transparent 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.24));
-}
-:root #root .studio-figure { filter: drop-shadow(0 22px 34px rgba(0, 0, 0, 0.5)); }
 :root #root .skin-viewer-floor {
   height: 26px;
   border-radius: 50%;
   background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.5), transparent 70%);
   filter: blur(3px);
-}
-:root[data-theme="light"] #root .studio-stage {
-  background:
-    radial-gradient(120% 78% at 50% 0%, rgba(226, 83, 3, 0.14), transparent 62%),
-    linear-gradient(180deg, rgba(74, 40, 22, 0.06), rgba(74, 40, 22, 0.12));
 }
 
 /* ---------------------------------------------------------------- button icons
@@ -1201,12 +983,11 @@ h1, h2, h3, h4, .page-head h1 {
   width: 20px;
   height: 20px;
 }
-.accounts-main .account-card .card-icon svg,
-.accounts-main .account-card .card-icon img { width: 18px; height: 18px; }
-
-/* The same control rhythm in both widgets: a 38px field and actions that wrap
-   instead of running past the frame. */
-.acct-head h2 { font-size: 1.15rem; }
+.accounts-main .account-card .card-icon .icon,
+.accounts-main .account-card .card-icon img {
+  --cell: 20px;
+  --sheet: var(--icons-20);
+}
 
 /* ---------------------------------------------------------------- profile head
    The head is the avatar: the skin's own square, with nothing drawn around it —

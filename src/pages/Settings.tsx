@@ -5,28 +5,7 @@ import { copyText } from "../core/clipboard";
 import { notify } from "../core/notifications";
 import type { CoreStatus, CoreUpdateOutcome, PerfPackChoice, PerfPackStatus, SaveOutcome, SettingsState, UpdateCheck } from "../api/types";
 import { BrandIcon } from "../components/BrandIcon";
-import {
-  CheckIcon,
-  CloseIcon,
-  CopyIcon,
-  CpuIcon,
-  CubeIcon,
-  DownloadIcon,
-  FolderIcon,
-  InfoIcon,
-  JavaIcon,
-  KeyboardIcon,
-  MemoryIcon,
-  PaletteIcon,
-  PlusIcon,
-  RefreshArrowIcon,
-  RocketIcon,
-  SearchIcon,
-  SettingsIcon,
-  ShieldIcon,
-  TrashIcon,
-  UserIcon,
-} from "../components/Icons";
+import { Icon } from "../components/Icon";
 import type { PageId } from "../components/Navigation";
 import { PAGE_SHORTCUTS } from "../core/shortcuts";
 import { usernameError, type LoaderId } from "../core/game";
@@ -126,26 +105,22 @@ const TABS: Array<{
   groupKey:
     | "settings.groups.general"
     | "settings.groups.minecraft"
-    | "settings.groups.appearance"
-    | "settings.groups.downloads"
     | "settings.groups.account"
-    | "settings.groups.discord"
-    | "settings.groups.support"
-    | "settings.groups.info";
+    | "settings.groups.support";
 }> = [
-  { id: "general", labelKey: "settings.tabs.general", icon: <SettingsIcon />, groupKey: "settings.groups.general" },
-  { id: "keybinds", labelKey: "settings.tabs.keybinds", icon: <KeyboardIcon />, groupKey: "settings.groups.general" },
-  { id: "minecraft", labelKey: "settings.tabs.minecraft", icon: <CubeIcon />, groupKey: "settings.groups.minecraft" },
-  { id: "folder", labelKey: "settings.tabs.folder", icon: <FolderIcon />, groupKey: "settings.groups.minecraft" },
-  { id: "launch", labelKey: "settings.tabs.launch", icon: <RocketIcon />, groupKey: "settings.groups.minecraft" },
-  { id: "performance", labelKey: "settings.tabs.performance", icon: <CpuIcon />, groupKey: "settings.groups.minecraft" },
-  { id: "memory", labelKey: "settings.tabs.memory", icon: <MemoryIcon />, groupKey: "settings.groups.minecraft" },
-  { id: "appearance", labelKey: "settings.tabs.appearance", icon: <PaletteIcon />, groupKey: "settings.groups.appearance" },
-  { id: "updates", labelKey: "settings.tabs.updates", icon: <DownloadIcon />, groupKey: "settings.groups.downloads" },
-  { id: "account", labelKey: "settings.tabs.account", icon: <UserIcon />, groupKey: "settings.groups.account" },
-  { id: "discord", labelKey: "settings.tabs.discord", icon: <BrandIcon name="discord" />, groupKey: "settings.groups.discord" },
-  { id: "support", labelKey: "settings.tabs.support", icon: <ShieldIcon />, groupKey: "settings.groups.support" },
-  { id: "info", labelKey: "settings.tabs.info", icon: <InfoIcon />, groupKey: "settings.groups.info" },
+  { id: "general", labelKey: "settings.tabs.general", icon: <Icon name="settings" />, groupKey: "settings.groups.general" },
+  { id: "keybinds", labelKey: "settings.tabs.keybinds", icon: <Icon name="keyboard" />, groupKey: "settings.groups.general" },
+  { id: "appearance", labelKey: "settings.tabs.appearance", icon: <Icon name="palette" />, groupKey: "settings.groups.general" },
+  { id: "updates", labelKey: "settings.tabs.updates", icon: <Icon name="download" />, groupKey: "settings.groups.general" },
+  { id: "minecraft", labelKey: "settings.tabs.minecraft", icon: <Icon name="cube" />, groupKey: "settings.groups.minecraft" },
+  { id: "folder", labelKey: "settings.tabs.folder", icon: <Icon name="folder" />, groupKey: "settings.groups.minecraft" },
+  { id: "launch", labelKey: "settings.tabs.launch", icon: <Icon name="rocket" />, groupKey: "settings.groups.minecraft" },
+  { id: "performance", labelKey: "settings.tabs.performance", icon: <Icon name="chip" />, groupKey: "settings.groups.minecraft" },
+  { id: "memory", labelKey: "settings.tabs.memory", icon: <Icon name="memory" />, groupKey: "settings.groups.minecraft" },
+  { id: "account", labelKey: "settings.tabs.account", icon: <Icon name="singleplayer" />, groupKey: "settings.groups.account" },
+  { id: "discord", labelKey: "settings.tabs.discord", icon: <BrandIcon name="discord" />, groupKey: "settings.groups.account" },
+  { id: "support", labelKey: "settings.tabs.support", icon: <Icon name="shield" />, groupKey: "settings.groups.support" },
+  { id: "info", labelKey: "settings.tabs.info", icon: <Icon name="info" />, groupKey: "settings.groups.support" },
 ];
 
 const TAB_GROUPS = TABS.reduce<Array<{ groupKey: (typeof TABS)[number]["groupKey"]; tabs: typeof TABS }>>((groups, tab) => {
@@ -218,7 +193,6 @@ function SettingsForm({
   const [javaTest, setJavaTest] = useState<JavaTest>({ status: "idle" });
   const [look, setLook] = useState(() => ({ theme: getTheme() }));
   const [autoUpdates, setAutoUpdates] = useState(readAutoUpdateCheck);
-  const [characterSpin, setCharacterSpin] = useState(() => readLocal("cirrus.characterSpin") !== "off");
   // Whether a Discord client is actually reachable, so the panel never claims a
   // connection that is not there.
   const [discordAvailable, setDiscordAvailable] = useState<boolean | null>(null);
@@ -517,7 +491,7 @@ function SettingsForm({
     <div className="page settings-page settings-glass-page">
       <header className="settings-winbar">
         <span className="settings-winbar-icon" aria-hidden="true">
-          <SettingsIcon />
+          <Icon name="settings" />
         </span>
         <h1 className="settings-winbar-title">{t("settings.title")}</h1>
         <span className="settings-winbar-sub">
@@ -529,7 +503,7 @@ function SettingsForm({
           aria-label={t("settings.closeAria")}
           onClick={() => (onClose ? onClose() : onNavigate("home"))}
         >
-          <CloseIcon />
+          <Icon name="close" />
         </button>
       </header>
       {state.status === "recoveredFromCorruption" && state.message && (
@@ -541,7 +515,7 @@ function SettingsForm({
       <div className="settings-layout settings-glass-layout">
         <nav className="settings-tabs settings-glass-nav" aria-label={t("settings.navAria")} role="tablist" aria-orientation="vertical">
           <div className="settings-nav-search">
-            <SearchIcon />
+            <Icon name="search" />
             <input
               type="search"
               aria-label={t("settings.filterAria")}
@@ -556,7 +530,7 @@ function SettingsForm({
                 aria-label={t("settings.filterClearAria")}
                 onClick={() => setNavFilter("")}
               >
-                <CloseIcon />
+                <Icon name="close" />
               </button>
             )}
           </div>
@@ -615,7 +589,7 @@ function SettingsForm({
         id="sec-language"
         title={t("settings.general.languageTitle")}
         tone="cyan"
-        icon={<SettingsIcon />}
+        icon={<Icon name="settings" />}
         description={t("settings.general.languageDescription")}
         action={isRtl ? <span className="lang-badge-dir mono">RTL</span> : undefined}
       >
@@ -631,7 +605,7 @@ function SettingsForm({
             options={LANGUAGES.map((item) => ({
               value: item.code,
               label: item.nativeName,
-              note: item.dir === "rtl" ? `${item.englishName} · RTL` : item.englishName,
+              note: item.dir === "rtl" ? `${item.englishName}, RTL` : item.englishName,
             }))}
             onChange={(next) => {
               const normalized = normalizeLanguage(next) as AppLanguage;
@@ -663,7 +637,7 @@ function SettingsForm({
             </button>
           )}
           <button type="button" className="btn" onClick={() => setTab("support")}>
-            <ShieldIcon />
+            <Icon name="shield" />
             {t("settings.tabs.support")}
           </button>
         </div>
@@ -683,7 +657,7 @@ function SettingsForm({
         <Card
           id="sec-setup-wizard"
           title={t("settings.general.setupTitle")}
-          icon={<RocketIcon />}
+          icon={<Icon name="rocket" />}
           description={t("settings.general.setupDescription")}
           action={
             <button type="button" className="btn" onClick={onOpenSetup}>
@@ -696,7 +670,7 @@ function SettingsForm({
       )}
       <Card
         title={t("settings.general.fileTitle")}
-        icon={<InfoIcon />}
+        icon={<Icon name="info" />}
         description={t("settings.general.fileDescription")}
         action={
           <button
@@ -714,7 +688,7 @@ function SettingsForm({
                 });
             }}
           >
-            <CopyIcon />
+            <Icon name="copy" />
             {pathCopied ? t("common.copied") : t("settings.general.copyPath")}
           </button>
         }
@@ -725,7 +699,7 @@ function SettingsForm({
           )}
           {tab === "appearance" && (
             <>
-      <Card id="sec-interface" title={t("settings.appearance.title")} icon={<PaletteIcon />} description={t("settings.appearance.description")}>
+      <Card id="sec-interface" title={t("settings.appearance.title")} icon={<Icon name="palette" />} description={t("settings.appearance.description")}>
         <div className="field">
           <span id="theme-label" className="field-label">
             {t("settings.appearance.themeLabel")}
@@ -764,20 +738,6 @@ function SettingsForm({
           />
           <span>Reduce motion (turns off animations and transitions)</span>
         </label>
-        <label className="check switch">
-          <input
-            type="checkbox"
-            checked={characterSpin}
-            onChange={(e) => {
-              setCharacterSpin(e.target.checked);
-              writeLocal("cirrus.characterSpin", e.target.checked ? "on" : "off");
-            }}
-          />
-          <span>
-            Turn the character preview automatically
-            <small className="muted"> Off keeps the figure still until you drag it.</small>
-          </span>
-        </label>
       </Card>
             </>
           )}
@@ -787,7 +747,7 @@ function SettingsForm({
         id="sec-perf-pack"
         title="Performance modpack"
         tone="green"
-        icon={<CpuIcon />}
+        icon={<Icon name="chip" />}
         description="Optional Fabric optimization mods (Sodium, Lithium, FerriteCore) matched to your Minecraft, Fabric Loader, and Java versions."
         action={
           <Badge tone={draft.performancePackChoice === "accepted" ? "good" : draft.performancePackChoice === "declined" ? "neutral" : "warn"}>
@@ -829,14 +789,14 @@ function SettingsForm({
             <p className="muted small">
               Environment: <strong>Minecraft {perfStatus.minecraft}</strong> ({perfStatus.fabric ? "Fabric" : "Vanilla"}
               {perfStatus.loaderVersion ? ` ${perfStatus.loaderVersion}` : ""})
-              {perfStatus.javaMajor ? ` · Java ${perfStatus.javaMajor}` : ""}
+              {perfStatus.javaMajor ? `, Java ${perfStatus.javaMajor}` : ""}
             </p>
             <p className="muted small">{perfStatus.message}</p>
             {perfStatus.managedMods.length > 0 && (
               <ul className="muted small">
                 {perfStatus.managedMods.map((m) => (
                   <li key={m.fileName}>
-                    <strong>{m.name}</strong> ({m.versionNumber}) · <code>{m.fileName}</code>
+                    <strong>{m.name}</strong> ({m.versionNumber}), <code>{m.fileName}</code>
                   </li>
                 ))}
               </ul>
@@ -853,7 +813,7 @@ function SettingsForm({
             disabled={perfBusy || mcLoader !== "fabric"}
             onClick={() => void handleInstallPerfPack()}
           >
-            <DownloadIcon />
+            <Icon name="download" />
             {perfBusy ? "Working…" : perfStatus && perfStatus.installedCount > 0 ? "Update / Reinstall performance mods" : "Install performance mods"}
           </button>
           <button
@@ -862,7 +822,7 @@ function SettingsForm({
             disabled={perfBusy || !perfStatus || perfStatus.installedCount === 0}
             onClick={() => void handleRemovePerfPack()}
           >
-            <TrashIcon />
+            <Icon name="delete" />
             Remove optional performance mods
           </button>
         </div>
@@ -871,7 +831,7 @@ function SettingsForm({
           mods are never removed.
         </p>
       </Card>
-      <Card id="sec-java" title="Java" tone="amber" icon={<JavaIcon />} description="What is installed, what this Minecraft version needs, and which runtime starts it.">
+      <Card id="sec-java" title="Java" tone="amber" icon={<Icon name="java" />} description="What is installed, what this Minecraft version needs, and which runtime starts it.">
         <Field
           id="java-path"
           label="Java executable"
@@ -907,7 +867,7 @@ function SettingsForm({
             onClick={() => void testJava()}
             disabled={!draft.javaPath?.trim() || javaTest.status === "running"}
           >
-            <RefreshArrowIcon />
+            <Icon name="refresh" />
             {javaTest.status === "running" ? "Testing…" : "Test this Java"}
           </button>
         </div>
@@ -950,7 +910,7 @@ function SettingsForm({
                         </Badge>
                       ) : (
                         <Badge tone={fits ? "good" : "warn"}>
-                          {fits ? "Compatible" : needed <= 8 ? `Java ${a.major} · needs Java 8` : `Java ${a.major} · needs ${needed}+`}
+                          {fits ? "Compatible" : needed <= 8 ? `Java ${a.major}, needs Java 8` : `Java ${a.major}, needs ${needed}+`}
                         </Badge>
                       )}
                       {draft.javaPath === a.path && <Badge tone="info">Selected</Badge>}
@@ -972,7 +932,7 @@ function SettingsForm({
 
         <div className="row">
           <button type="button" className="btn" onClick={data.reloadJava} disabled={data.installer.state.phase === "running"}>
-            <RefreshArrowIcon /> Refresh detection
+            <Icon name="refresh" /> Refresh detection
           </button>
           {[8, 17, 21].map((major) => (
             <button
@@ -988,7 +948,7 @@ function SettingsForm({
         </div>
         <JavaInstallPanel installer={data.installer} needed={false} major={requiredJava(data.selection.version, data.selection.loader)} />
       </Card>
-      <Card title="JVM options" tone="cyan" icon={<CpuIcon />} description="Extra options passed to Java, after the memory limit.">
+      <Card title="JVM options" tone="cyan" icon={<Icon name="chip" />} description="Extra options passed to Java, after the memory limit.">
         <Field
           id="jvm-args"
           label="Extra JVM options"
@@ -1009,7 +969,7 @@ function SettingsForm({
           )}
           {tab === "minecraft" && (
             <>
-      <Card title="Default version" icon={<CubeIcon />} description="What Play starts with. Applied at once.">
+      <Card title="Default version" icon={<Icon name="cube" />} description="What Play starts with. Applied at once.">
         <div className="pick-row">
           <div className="pick">
             <span>Minecraft version</span>
@@ -1052,7 +1012,7 @@ function SettingsForm({
         id="sec-maple-core"
         title="In-Game Client Features"
         tone="blue"
-        icon={<ShieldIcon />}
+        icon={<Icon name="shield" />}
         description="Built-in Maple HUD, friends panel, wardrobe, and controls for Fabric instances."
         action={
           <Badge tone={coreStatus?.status === "ready" ? "good" : coreStatus?.status === "incompatible" ? "bad" : "warn"}>
@@ -1094,7 +1054,7 @@ function SettingsForm({
             disabled={coreBusy || mcLoader !== "fabric"}
             onClick={() => void handleRepairCore()}
           >
-            <RefreshArrowIcon />
+            <Icon name="refresh" />
             {coreBusy ? "Checking…" : "Verify Client Files"}
           </button>
           <button
@@ -1103,12 +1063,12 @@ function SettingsForm({
             disabled={coreBusy}
             onClick={() => void handleCheckCoreUpdate()}
           >
-            <DownloadIcon />
+            <Icon name="download" />
             Check feature updates
           </button>
         </div>
       </Card>
-      <Card title="OptiFine & performance" icon={<InfoIcon />} description="Classic versions use OptiFine directly; modern Fabric uses Sodium + Lithium.">
+      <Card title="OptiFine & performance" icon={<Icon name="info" />} description="Classic versions use OptiFine directly; modern Fabric uses Sodium + Lithium.">
         <p className="muted small">
           For classic Minecraft versions (1.8–1.12), you can download OptiFine directly onto any Vanilla instance from
           the Versions page. For modern Fabric versions (1.14+), Sodium, Lithium, and FerriteCore provide higher FPS and
@@ -1119,7 +1079,7 @@ function SettingsForm({
           )}
           {tab === "memory" && (
             <>
-      <Card id="sec-memory" title="Memory" tone="cyan" icon={<MemoryIcon />} description="How much RAM Minecraft may use.">
+      <Card id="sec-memory" title="Memory" tone="cyan" icon={<Icon name="memory" />} description="How much RAM Minecraft may use.">
         <Field
           id="memory"
           label="Memory for Minecraft"
@@ -1172,7 +1132,7 @@ function SettingsForm({
           )}
           {tab === "folder" && (
             <>
-      <Card id="sec-folder" title="Game folder" tone="green" icon={<FolderIcon />} description="Where game data will be stored.">
+      <Card id="sec-folder" title="Game folder" tone="green" icon={<Icon name="folder" />} description="Where game data will be stored.">
         <Field
           id="game-dir"
           label="Game directory"
@@ -1192,7 +1152,7 @@ function SettingsForm({
           )}
           {tab === "launch" && (
             <>
-      <Card title="Who plays" icon={<UserIcon />} description="The way Play signs you in by default. Applied at once.">
+      <Card title="Who plays" icon={<Icon name="singleplayer" />} description="The way Play signs you in by default. Applied at once.">
         <div className="field">
           <span id="default-mode-label" className="field-label">
             Play as
@@ -1236,19 +1196,19 @@ function SettingsForm({
           </p>
         </div>
       </Card>
-      <Card title="Java for launching" icon={<JavaIcon />} description="Which Java starts the game.">
+      <Card title="Java for launching" icon={<Icon name="java" />} description="Which Java starts the game.">
         <p className="muted small">
           Maple finds Java 21 automatically and can install it for you. To pick one yourself or test a path, open
           Performance.
         </p>
         <div className="row">
           <button type="button" className="btn" onClick={() => setTab("performance")}>
-            <CpuIcon />
+            <Icon name="chip" />
             Open Performance
           </button>
         </div>
       </Card>
-      <Card title="Game window" icon={<RocketIcon />} description="The size Minecraft opens at.">
+      <Card title="Game window" icon={<Icon name="rocket" />} description="The size Minecraft opens at.">
         <div className="resolution-row">
           <Field id="window-width" label="Window width" error={errors.windowWidth}>
             <input
@@ -1285,13 +1245,13 @@ function SettingsForm({
           )}
           {tab === "account" && (
             <>
-      <Card title="Active account" icon={<UserIcon />} description="The account Play signs in with.">
+      <Card title="Active account" icon={<Icon name="singleplayer" />} description="The account Play signs in with.">
         {data.account.state.phase === "signedIn" ? (
           <div className="settings-account-row">
             <SkinHead uuid={data.account.state.profile.id} name={data.account.state.profile.name} size={44} />
             <div className="account-list-text">
               <strong>{data.account.state.profile.name}</strong>
-              <span className="muted small">Microsoft account · connected</span>
+              <span className="muted small">Microsoft account, connected</span>
             </div>
             <Badge tone="good">Active</Badge>
           </div>
@@ -1307,7 +1267,7 @@ function SettingsForm({
             Manage accounts
           </button>
           <button type="button" className="btn" onClick={() => data.account.signIn()}>
-            <PlusIcon />
+            <Icon name="add" />
             Add account
           </button>
         </div>
@@ -1318,7 +1278,7 @@ function SettingsForm({
       </Card>
       <Card
         title="Maple Website & Web Store (Optional)"
-        icon={<ShieldIcon />}
+        icon={<Icon name="shield" />}
         description="Your Microsoft account handles Friends, presence, badges, and cosmetics automatically. Connecting a Maple Website account is only needed for website support or Discord linking."
         action={
           <Badge tone={data.maple?.snapshot?.signedIn ? "good" : "neutral"}>
@@ -1328,8 +1288,8 @@ function SettingsForm({
       >
         <p className="muted small">
           {data.maple?.snapshot?.signedIn
-            ? `Active for ${data.maple.snapshot.username ?? "Minecraft Player"} · ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Standard"} · ${data.maple.snapshot.shardsBalance} Shards.`
-            : "Sign in with your Microsoft account to sync Friends, badges, and cosmetics automatically — or visit Accounts for optional website tools."}
+            ? `Active for ${data.maple.snapshot.username ?? "Minecraft Player"}, ${data.maple.snapshot.entitlement.maplePlus ? "Maple+ active" : "Standard"}, ${data.maple.snapshot.shardsBalance} Shards.`
+            : "Sign in with your Microsoft account to sync Friends, badges, and cosmetics automatically, or visit Accounts for optional website tools."}
         </p>
         <div className="row">
           <button type="button" className="btn" onClick={() => onNavigate("accounts")}>
@@ -1377,7 +1337,7 @@ function SettingsForm({
           <p className="muted small">Rich Presence is only available inside the desktop app.</p>
         )}
       </Card>
-      <Card title="Community" icon={<InfoIcon />} description="Questions, bug reports and ideas.">
+      <Card title="Community" icon={<Icon name="info" />} description="Questions, bug reports and ideas.">
         <div className="row">
           <button
             type="button"
@@ -1393,7 +1353,7 @@ function SettingsForm({
           )}
           {tab === "keybinds" && (
             <>
-      <Card title="Shortcuts" icon={<KeyboardIcon />} description="Press these anywhere in the launcher.">
+      <Card title="Shortcuts" icon={<Icon name="keyboard" />} description="Press these anywhere in the launcher.">
         <table className="key-table">
           <tbody>
             <tr>
@@ -1420,7 +1380,7 @@ function SettingsForm({
           )}
           {tab === "updates" && (
             <>
-      <Card title="Launcher updates" icon={<DownloadIcon />} description="Checked against Maple's release feed over HTTPS.">
+      <Card title="Launcher updates" icon={<Icon name="download" />} description="Checked against Maple's release feed over HTTPS.">
         <label className="check switch">
           <input
             type="checkbox"
@@ -1434,7 +1394,7 @@ function SettingsForm({
         </label>
         <UpdateCheckPanel />
       </Card>
-      <Card title="What an update keeps" icon={<InfoIcon />} description="Updating Maple never touches your game data.">
+      <Card title="What an update keeps" icon={<Icon name="info" />} description="Updating Maple never touches your game data.">
         <p className="muted small">
           Accounts, settings, instances, mods, worlds and Java choices live outside the launcher file and are kept when a
           new build replaces it.
@@ -1449,7 +1409,7 @@ function SettingsForm({
           {tab === "support" && <SupportPanel data={data} onNavigate={onNavigate} />}
           {tab === "info" && (
             <>
-      <Card title="Maple Client" icon={<InfoIcon />} description="Installed client version and release details.">
+      <Card title="Maple Client" icon={<Icon name="info" />} description="Installed client version and release details.">
         <dl className="config-list">
           <div>
             <dt>Version</dt>
@@ -1470,11 +1430,11 @@ function SettingsForm({
         </dl>
         <div className="row">
           <button type="button" className="btn" onClick={() => onNavigate("about")}>
-            <InfoIcon />
+            <Icon name="info" />
             {t("common.openAbout")}
           </button>
           <button type="button" className="btn" onClick={() => setTab("support")}>
-            <ShieldIcon />
+            <Icon name="shield" />
             {t("common.openSupport")}
           </button>
         </div>
@@ -1511,7 +1471,7 @@ function SettingsForm({
                   aria-label={t("common.close")}
                   onClick={() => setConfirmReset(false)}
                 >
-                  <CloseIcon />
+                  <Icon name="close" />
                 </button>
               </header>
               <div className="settings-reset-body">
@@ -1536,7 +1496,7 @@ function SettingsForm({
           {saveStatus === "saving" && <span className="settings-save-pill is-saving">{t("settings.actions.saving")}</span>}
           {saveStatus === "saved" && (
             <span className="settings-save-pill is-saved">
-              <CheckIcon />
+              <Icon name="check" />
               <span>{t("settings.actions.saved")}</span>
             </span>
           )}
@@ -1590,7 +1550,7 @@ function UpdateCheckPanel() {
             ) : (
               <>
                 <strong>Up to date</strong>
-                <span className="muted"> · you are on the newest release</span>
+                <span className="muted">, you are on the newest release</span>
               </>
             )}
           </p>
@@ -1603,7 +1563,7 @@ function UpdateCheckPanel() {
           {state.check.available && <p className="muted small">{state.check.installMessage}</p>}
           <div className="row">
             <button type="button" className="btn" onClick={check}>
-              <RefreshArrowIcon /> Check again
+              <Icon name="refresh" /> Check again
             </button>
             {state.check.available && state.check.pageUrl && (
               <button
@@ -1611,7 +1571,7 @@ function UpdateCheckPanel() {
                 className="btn btn-primary"
                 onClick={() => void api.openUpdatePage(state.check!.pageUrl!).catch((e) => setState({ phase: "error", message: errorMessage(e) }))}
               >
-                <DownloadIcon /> Open the update
+                <Icon name="download" /> Open the update
               </button>
             )}
           </div>
@@ -1655,7 +1615,7 @@ export function SettingsPage({
       <div className="page settings-page settings-glass-page">
         <header className="settings-winbar">
           <span className="settings-winbar-icon" aria-hidden="true">
-            <SettingsIcon />
+            <Icon name="settings" />
           </span>
           <h1 className="settings-winbar-title">{t("settings.title")}</h1>
           <button
@@ -1664,7 +1624,7 @@ export function SettingsPage({
             aria-label={t("settings.closeAria")}
             onClick={() => (onClose ? onClose() : onNavigate("home"))}
           >
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
         <div className="settings-glass-loading">
@@ -1678,7 +1638,7 @@ export function SettingsPage({
       <div className="page settings-page settings-glass-page">
         <header className="settings-winbar">
           <span className="settings-winbar-icon" aria-hidden="true">
-            <SettingsIcon />
+            <Icon name="settings" />
           </span>
           <h1 className="settings-winbar-title">{t("settings.title")}</h1>
           <button
@@ -1687,7 +1647,7 @@ export function SettingsPage({
             aria-label={t("settings.closeAria")}
             onClick={() => (onClose ? onClose() : onNavigate("home"))}
           >
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
         <div className="settings-glass-loading">

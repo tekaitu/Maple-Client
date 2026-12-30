@@ -1,7 +1,7 @@
 import { matchInstalled } from "../core/library";
 import type { ModJobs } from "../hooks/useModJobs";
 import type { ModLibrary } from "../hooks/useModLibrary";
-import { CheckIcon, SparkIcon, SunIcon } from "./Icons";
+import { Icon } from "./Icon";
 
 /** Iris on Modrinth. A shader is only a zip file; this Fabric mod is what draws it. */
 const IRIS = { id: "YL57xq9U", title: "Iris", pageUrl: "https://modrinth.com/mod/iris" };
@@ -23,7 +23,7 @@ export function ShaderNote({
   const message = jobs.messages.get(IRIS.id);
   return (
     <div className="shader-note">
-      <SunIcon />
+      <Icon name="sun" />
       <p>
         {iris ? (
           "Iris draws your shaders. Choose one in the game under Options, Video Settings, Shaders."
@@ -42,7 +42,7 @@ export function ShaderNote({
       </p>
       {iris ? (
         <span className="ml-here">
-          <CheckIcon /> {iris.mod.enabled === false ? "Iris is switched off" : "Iris is installed"}
+          <Icon name="check" /> {iris.mod.enabled === false ? "Iris is switched off" : "Iris is installed"}
         </span>
       ) : (
         <button
@@ -52,7 +52,7 @@ export function ShaderNote({
           title={blocked ?? undefined}
           onClick={() => (onNeedInstance ? onNeedInstance("Iris") : void jobs.install(IRIS))}
         >
-          <SparkIcon />
+          <Icon name="sparkles" />
           {working ? "Installing Iris…" : "Install Iris"}
         </button>
       )}

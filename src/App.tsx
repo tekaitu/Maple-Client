@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AccountDrawer } from "./components/AccountDrawer";
+import { ProfileMenu } from "./components/ProfileMenu";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { DownloadCenter } from "./components/DownloadCenter";
 import { HomeLayoutEditor } from "./components/HomeLayoutEditor";
@@ -46,6 +46,8 @@ const DiagnosticsPage = lazy(() => import("./pages/Diagnostics").then((module) =
 const FriendsPage = lazy(() => import("./pages/Friends").then((module) => ({ default: module.FriendsPage })));
 const ModsPage = lazy(() => import("./pages/Mods").then((module) => ({ default: module.ModsPage })));
 const SettingsPage = lazy(() => import("./pages/Settings").then((module) => ({ default: module.SettingsPage })));
+const CapesPage = lazy(() => import("./pages/Capes").then((module) => ({ default: module.CapesPage })));
+const ClosetPage = lazy(() => import("./pages/Closet").then((module) => ({ default: module.ClosetPage })));
 const SkinsPage = lazy(() => import("./pages/Skins").then((module) => ({ default: module.SkinsPage })));
 const VersionsPage = lazy(() => import("./pages/Versions").then((module) => ({ default: module.VersionsPage })));
 const NewsPage = lazy(() => import("./pages/News").then((module) => ({ default: module.NewsPage })));
@@ -249,8 +251,8 @@ function AppWorkspace({ data }: { data: AppData }) {
 
   const accountButtonRef = useRef<HTMLButtonElement>(null);
   const openAccount = () => setAccountOpen(true);
-  // The Accounts page already shows the account, so the account button does not also open the panel there.
-  const toggleAccount = () => (page === "accounts" ? undefined : setAccountOpen((v) => !v));
+  const closeAccount = useCallback(() => setAccountOpen(false), []);
+  const toggleAccount = () => setAccountOpen((v) => !v);
 
   const accountState = data.account.state;
   const microsoftName = accountState.phase === "signedIn" ? accountState.profile : null;
@@ -553,7 +555,6 @@ function AppWorkspace({ data }: { data: AppData }) {
       <div className={`launcher ${collapsed ? "launcher--collapsed" : ""}`.trim()}>
         <Sidebar
           page={page}
-          section={settingsSection}
           settingsOpen={settingsOpen}
           collapsed={collapsed}
           onToggleCollapse={toggleCollapsed}
@@ -572,7 +573,6 @@ function AppWorkspace({ data }: { data: AppData }) {
             onOpenDownloads={() => setDownloadsOpen(true)}
             onCustomize={() => setLayoutOpen(true)}
             activeDownloads={(instPhase === "running" ? 1 : 0) + (javaInstPhase === "running" ? 1 : 0)}
-            onOpenAccount={openAccount}
             onAccountToggle={toggleAccount}
             onNotificationTarget={handleNotificationTarget}
             accountOpen={accountOpen}
@@ -603,7 +603,9 @@ function AppWorkspace({ data }: { data: AppData }) {
                   )}
                   {page === "browse" && <ModsPage data={data} mode="browse" onNavigate={navigate} />}
                   {(page === "mods" || page === "modpacks") && <ModsPage data={data} mode="manage" onNavigate={navigate} />}
-                  {page === "skins" && <SkinsPage data={data} onNavigate={navigate} />}
+                  {page === "skins" && <SkinsPage data={data} onSignIn={openAccount} />}
+                  {page === "capes" && <CapesPage data={data} onNavigate={navigate} onSignIn={openAccount} />}
+                  {page === "closet" && <ClosetPage data={data} onSignIn={openAccount} />}
                   {page === "servers" && <ServersPage data={data} onNavigate={navigate} onOpenAccount={openAccount} />}
                   {page === "news" && (
                     <NewsPage
@@ -700,12 +702,13 @@ function AppWorkspace({ data }: { data: AppData }) {
       <HomeLayoutEditor open={layoutOpen} onClose={() => setLayoutOpen(false)} />
       <DownloadCenter open={downloadsOpen} onClose={() => setDownloadsOpen(false)} data={data} />
       <Toasts />
-      <AccountDrawer
+      <ProfileMenu
         open={accountOpen}
         account={data.account}
+        maple={data.maple}
         anchorRef={accountButtonRef}
-        onClose={() => setAccountOpen(false)}
-        onManage={() => navigate("accounts")}
+        onClose={closeAccount}
+        onNavigate={navigate}
       />
       <CommandPalette
         open={paletteOpen}

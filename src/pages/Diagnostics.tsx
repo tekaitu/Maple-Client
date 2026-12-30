@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { CopyIcon, DiagnosticsIcon, DownloadIcon, FolderIcon, JavaIcon, MemoryIcon } from "../components/Icons";
+import { Icon } from "../components/Icon";
 import { DiagnosticsEcosystemPanel } from "../components/DiagnosticsEcosystemPanel";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
-import { Badge, Banner, Card, Skeleton, Stat } from "../components/ui";
+import { Badge, Banner, Card, PageHeader, Skeleton, Stat } from "../components/ui";
 import { formatMemory, joinParts } from "../core/format";
 import { copyText } from "../core/clipboard";
 import { requiredJava } from "../core/instances";
@@ -22,7 +22,7 @@ function dataOrNull<T>(r: ResourceState<T>): T | null {
 function SystemCard({ data }: { data: AppData }) {
   const s = data.system;
   return (
-    <Card title="System" icon={<MemoryIcon />} description="Your PC, read live.">
+    <Card title="System" icon={<Icon name="memory" />} description="Your PC, read live.">
       {s.status === "loading" && <Skeleton label="Reading system information" lines={4} />}
       {s.status === "error" && (
         <Banner tone="bad" title="System information unavailable">
@@ -77,7 +77,7 @@ function JavaCard({ data }: { data: AppData }) {
   return (
     <Card
       title="Java installations"
-      icon={<JavaIcon />}
+      icon={<Icon name="java" />}
       description="Every Java found, in the order Maple Client prefers them."
       action={
         <button type="button" className="btn" onClick={data.reloadJava} disabled={j.status === "loading"}>
@@ -97,7 +97,7 @@ function JavaCard({ data }: { data: AppData }) {
             <strong>No Java installations found</strong>
           </p>
           <p className="muted">
-            Checked {j.data.candidatesChecked} location(s): the Java path in Settings, JAVA_HOME, PATH, common
+            Checked {j.data.candidatesChecked} places: the Java path in Settings, JAVA_HOME, PATH, common
             install folders and the Minecraft launcher&apos;s own runtimes. Minecraft {data.selection.version}{" "}
             needs Java {javaNeeded} or newer.
           </p>
@@ -121,7 +121,7 @@ function JavaCard({ data }: { data: AppData }) {
       {j.status === "ready" && j.data.analyses.length > 0 && (
         <>
           <p className="muted">
-            {j.data.analyses.length} found, {j.data.candidatesChecked} location(s) checked.{" "}
+            {j.data.analyses.length} found, {j.data.candidatesChecked} places checked.{" "}
             {j.data.selected ? (
               <>
                 Using <strong>{javaTitle(j.data.selected)}</strong>.
@@ -195,16 +195,16 @@ function ReportCard({ data }: { data: AppData }) {
   return (
     <Card
       title="Report"
-      icon={<DiagnosticsIcon />}
+      icon={<Icon name="signal" />}
       description="Copy or save this when asking for help."
       action={
         <div className="row">
           <button type="button" className="btn" onClick={() => void copy()} disabled={loading}>
-            <CopyIcon />
+            <Icon name="copy" />
             {copied === "ok" ? t("diagnostics.copiedReport") : t("diagnostics.copyReport")}
           </button>
           <button type="button" className="btn" onClick={downloadReport} disabled={loading}>
-            <DownloadIcon />
+            <Icon name="download" />
             Download .txt
           </button>
         </div>
@@ -234,7 +234,7 @@ function SettingsCard({ data }: { data: AppData }) {
   return (
     <Card
       title="Settings file"
-      icon={<FolderIcon />}
+      icon={<Icon name="folder" />}
       action={
         s.status === "ready" ? (
           <button
@@ -251,7 +251,7 @@ function SettingsCard({ data }: { data: AppData }) {
                 });
             }}
           >
-            <CopyIcon />
+            <Icon name="copy" />
             {copied ? "Copied" : "Copy path"}
           </button>
         ) : undefined
@@ -283,14 +283,10 @@ export function DiagnosticsPage({ data }: { data: AppData }) {
   const app = dataOrNull(data.app);
   return (
     <div className="page">
-      <header className="page-head">
-        <span className="section-kicker">SYSTEM</span>
-        <h1>{t("diagnostics.title")}</h1>
-        <p className="muted">
+      <PageHeader title={t("diagnostics.title")}>
           {insideTauri() ? t("diagnostics.runtimeLive") : t("diagnostics.runtimePreview")}
-          {app && <span className="mono">{` Target Minecraft ${app.target_minecraft}.`}</span>}
-        </p>
-      </header>
+          {app && ` Made for Minecraft ${app.target_minecraft}.`}
+        </PageHeader>
       {data.app.status === "error" && (
         <Banner tone="bad" title="App information unavailable">
           {data.app.message}

@@ -1,94 +1,68 @@
 import type { PageId } from "../components/Navigation";
 import { AccountPanel } from "../components/AccountPanel";
-import { PageHeading, StatusPill } from "../components/LauncherDesign";
-import { CharacterPreview } from "../components/CharacterPreview";
-import {
-  CheckIcon,
-  PlayArrowIcon,
-  PlusIcon,
-  RefreshArrowIcon,
-  ShieldIcon,
-  SparkIcon,
-  UserIcon,
-  WarningIcon,
-} from "../components/Icons";
+import { PlayerStage } from "../components/PlayerStage";
+import { capeActor, skinActor } from "../cosmetics/assets";
+import { Icon } from "../components/Icon";
 import { Button } from "../components/Button";
 import { PlaytimeCard } from "../components/PlaytimeCard";
 import { SkinHead } from "../components/SkinHead";
 import { api, errorMessage } from "../api/client";
 import { notify } from "../core/notifications";
-import { Badge, Banner, Card } from "../components/ui";
+import { Badge, Banner, Card, PageHeader, Spinner } from "../components/ui";
 import type { AppData } from "../hooks/useAppData";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { usernameError } from "../core/game";
 import { usePlayerAppearance } from "../hooks/useAppearance";
 import { usePlayAs } from "../hooks/usePlayAs";
 import {
-  formatCosmeticKind,
   isEntitlementExpired,
   isMaplePlusActive,
   normalizeMapleBadges,
 } from "../core/maplePlatform";
 import { useTranslation } from "../i18n";
 
-/**
- * Name, character and identity of one signed-in Minecraft account. The UUID is
- * shown because it is the account's public Minecraft identity, not a secret;
- * the sign-in token never reaches the interface.
- */
-function ProfileCard({
-  player,
-  onNavigate,
-}: {
-  player: { name: string; id: string; ownsMinecraft?: boolean };
+/** The signed-in Minecraft account: how it looks in the game, and what can be done with it. */
+function ProfileCard({ data, player, onNavigate }: {
+  data: AppData;
+  player: { name: string; id: string };
   onNavigate: (page: PageId) => void;
 }) {
-  const appearance = usePlayerAppearance(player.id);
-  const character = appearance.appearance;
+  const { t } = useTranslation();
+  const { appearance, loading, error, reload } = usePlayerAppearance(player.id);
+  const { state } = data.account;
+  const skin = appearance?.skin ?? null;
+  const model = appearance?.model ?? "classic";
+  const cape = appearance?.cape ?? null;
+  const load = useCallback(
+    async () => (skin ? Promise.all([skinActor(skin, model), ...(cape ? [capeActor(cape)] : [])]) : []),
+    [skin, model, cape],
+  );
   return (
-    <Card
-      title="Minecraft profile"
-      icon={<UserIcon />}
-      description="The account Maple will start Minecraft with."
-      action={<Badge tone="good">Active account</Badge>}
-    >
-      <div className="account-profile-card">
-        <div className="account-profile-figure">
-          <CharacterPreview player={player} scale={7} />
-        </div>
-        <div className="account-profile-content">
-          <span className="account-kicker">MINECRAFT: JAVA EDITION</span>
-          <h2>{player.name}</h2>
-          <span className="account-online-status">
-            <span className="dot dot-live" aria-hidden="true" /> Microsoft account connected
-          </span>
-          <dl className="account-details">
-            <div>
-              <dt>Player name</dt>
-              <dd>{player.name}</dd>
-            </div>
-            <div>
-              <dt>Cape</dt>
-              <dd>{character?.cape ? "Equipped on your account" : "None equipped"}</dd>
-            </div>
-            <div>
-              <dt>Skin</dt>
-              <dd>{character ? "Loaded from your account" : appearance.loading ? "Loading…" : "Unavailable"}</dd>
-            </div>
-          </dl>
-          <div className="row account-profile-actions">
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => onNavigate("skins")}
-              icon={<UserIcon />}
-            >
-              Change skin
-            </Button>
-          </div>
+    <section className="card id-card" aria-labelledby="id-card-name">
+      <div className="id-card-stage">
+        {skin ? (
+          <PlayerStage load={load} label={t("skins.previewAria")} turn={28} plays={false} />
+        ) : (
+          <div className="stage-message">{loading ? <Spinner label={t("stage.loading")} /> : <Icon name="singleplayer" size={32} />}</div>
+        )}
+      </div>
+      <div className="id-card-text">
+        <h2 id="id-card-name">{player.name}</h2>
+        <p>{t("profile.microsoft")}</p>
+        {error && !loading && <p role="alert">{t("skins.appearanceFailed")} {error}</p>}
+        {state.phase === "signedIn" && state.note && <p>{state.note}</p>}
+        <div className="row">
+          <Button variant="primary" onClick={() => onNavigate("skins")}>
+            {t("profile.changeSkin")}
+          </Button>
+          <Button onClick={() => onNavigate("capes")}>{t("nav.capes")}</Button>
+          <Button onClick={() => onNavigate("closet")}>{t("nav.closet")}</Button>
+          <Button variant="ghost" icon={<Icon name="refresh" />} loading={loading} onClick={reload}>
+            Refresh profile
+          </Button>
         </div>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -101,10 +75,10 @@ function SavedAccounts({ data }: { data: AppData }) {
   return (
     <Card
       title="Accounts on this PC"
-      icon={<UserIcon />}
+      icon={<Icon name="singleplayer" />}
       description="Switch without signing in again."
       action={
-        <Button variant="secondary" size="sm" icon={<PlusIcon />} onClick={() => account.signIn()}>
+        <Button variant="secondary" size="sm" icon={<Icon name="add" />} onClick={() => account.signIn()}>
           Add account
         </Button>
       }
@@ -207,9 +181,9 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
 
   return (
     <Card
-      title="Maple Account"
-      icon={<SparkIcon />}
-      description="Sync Shards, cosmetics, Discord linking, and Friends across Maple Client."
+      title="Maple account"
+      icon={<Icon name="sparkles" />}
+      description="Shards, cosmetics and friends belong to it."
       action={
         <Badge tone={snap?.signedIn ? (plusActive ? "good" : "info") : "neutral"}>
           {snap?.signedIn ? (plusActive ? "Maple+" : "Connected") : "Not connected"}
@@ -289,13 +263,13 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
         <div className="maple-account-details">
           <dl className="account-details">
             <div>
-              <dt>Maple User</dt>
+              <dt>Maple name</dt>
               <dd>
                 <strong>{snap.username ?? snap.accountId ?? "Player"}</strong>
                 <span className="maple-badges-row">
                   {snap.verifiedBadge && (
                     <Badge tone="good">
-                      <CheckIcon /> Verified player
+                      <Icon name="check" /> Verified player
                     </Badge>
                   )}
                   {badges.map((b) => (
@@ -310,27 +284,27 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
               <dt>Maple+</dt>
               <dd>
                 {plusActive
-                  ? `Active${plusPlan ? ` (${plusPlan})` : ""}${plusExpiry ? ` · expires ${plusExpiry}` : ""}`
+                  ? `Active${plusPlan ? ` (${plusPlan})` : ""}${plusExpiry ? `, expires ${plusExpiry}` : ""}`
                   : plusExpired
                     ? `Expired${plusExpiry ? ` (${plusExpiry})` : ""}`
-                    : "Free tier"}
+                    : "Not active"}
               </dd>
             </div>
             <div>
-              <dt>Maple Shards</dt>
+              <dt>Shards</dt>
               <dd className="mono">
-                {snap.shardsBalance} Shards
+                {snap.shardsBalance}
                 {(snap.pendingShardsBalance ?? 0) > 0 && (
                   <span className="muted small"> (+{snap.pendingShardsBalance} pending)</span>
                 )}
               </dd>
             </div>
             <div>
-              <dt>Minecraft Profile</dt>
+              <dt>Minecraft profile</dt>
               <dd>{snap.minecraftVerified ? "Connected to Java Edition" : "Needs Microsoft refresh"}</dd>
             </div>
             <div>
-              <dt>Discord Account</dt>
+              <dt>Discord</dt>
               <dd>
                 {snap.discord.linked
                   ? `Linked (${snap.discord.username ?? snap.discord.discordId ?? "Discord user"})`
@@ -340,7 +314,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
           </dl>
 
           <div className="row">
-            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()} icon={<RefreshArrowIcon />}>
+            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()} icon={<Icon name="refresh" />}>
               Sync account
             </Button>
             {!snap.minecraftVerified && msSignedIn && (
@@ -353,15 +327,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                 Link Discord
               </Button>
             )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={maple.busy}
-              onClick={() => void maple.refreshCosmetics()}
-            >
-              Refresh cosmetics
-            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -405,8 +370,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                 <ul className="muted small">
                   {maple.transactions.slice(0, 10).map((t) => (
                     <li key={t.id}>
-                      <strong className="mono">{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong> · {t.reason} (
-                      <span className="mono">{t.createdAt}</span>)
+                      <strong className="mono">{t.amount >= 0 ? `+${t.amount}` : t.amount} Shards</strong>, {t.reason} (
+                      <span>{new Date(t.createdAt).toLocaleString(lang)}</span>)
                     </li>
                   ))}
                 </ul>
@@ -416,7 +381,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
 
           {showSessions && (
             <div className="maple-sessions">
-              <p className="field-label">Active Launcher Sessions</p>
+              <p className="field-label">Active launcher sessions</p>
               {maple.sessions.length === 0 ? (
                 <p className="muted small">No active launcher sessions reported.</p>
               ) : (
@@ -426,7 +391,7 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                       <div className="account-list-text">
                         <strong>{sess.deviceLabel}</strong>
                         <span className="muted small">
-                          Active session · {sess.lastSeenAtIso}
+                          Last seen {new Date(sess.lastSeenAtIso).toLocaleString(lang)}
                         </span>
                       </div>
                       {sess.current && <Badge tone="good">This device</Badge>}
@@ -443,31 +408,6 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
                   ))}
                 </ul>
               )}
-            </div>
-          )}
-
-          {snap.cosmetics.length > 0 && (
-            <div className="maple-cosmetics">
-              <p className="field-label">Maple Cosmetics</p>
-              <ul className="account-list">
-                {snap.cosmetics.map((c) => (
-                  <li key={c.id} className={c.equipped ? "on" : ""}>
-                    <div className="account-list-text">
-                      <strong>{c.name}</strong>
-                      <span className="muted small">{formatCosmeticKind(c.kind)}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant={c.equipped ? "secondary" : "primary"}
-                      size="sm"
-                      disabled={maple.busy}
-                      onClick={() => void maple.equipCosmetic(c.id, !c.equipped)}
-                    >
-                      {c.equipped ? "Unequip" : "Equip"}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
         </div>
@@ -495,56 +435,40 @@ export function AccountsPage({
 
   return (
     <div className="page accounts-page">
-      <PageHeading
-        className="page-head accounts-page-head"
-        eyebrow={t("accounts.eyebrowIdentity")}
+      <PageHeader
         title={t("accounts.title")}
-        description={t("accounts.subtitle")}
         actions={
-          <>
-            <StatusPill tone={signedIn ? "good" : "neutral"} className={`account-connection-pill ${signedIn ? "is-connected" : ""}`}>
-              <span className="account-connection-indicator" />
-              {signedIn ? t("accounts.microsoftConnected") : t("accounts.noMicrosoftAccount")}
-            </StatusPill>
-            {!signedIn && (
-              <Button variant="primary" size="md" onClick={() => data.account.signIn()} icon={<PlusIcon />}>
+          !signedIn && (
+              <Button variant="primary" size="md" onClick={() => data.account.signIn()} icon={<Icon name="add" />}>
                 {t("accounts.addAccount")}
               </Button>
-            )}
-          </>
+          )
         }
-      />
+      >
+        {t("accounts.subtitle")}
+      </PageHeader>
 
       <div className="accounts-grid">
         <div className="accounts-main">
           {accountState.phase === "signedIn" && (
-            <ProfileCard player={accountState.profile} onNavigate={onNavigate} />
-          )}
-          {accountState.phase === "error" && (
-            <div className="banner banner-bad" role="alert">
-              <WarningIcon />
-              <div>
-                <strong>{t("accounts.signInProblem")}</strong>
-                <p>{accountState.message}</p>
-              </div>
-            </div>
+            <ProfileCard data={data} player={accountState.profile} onNavigate={onNavigate} />
           )}
           <MapleEcosystemCard data={data} />
           <SavedAccounts data={data} />
-          <AccountPanel account={data.account} />
+          {!signedIn && <AccountPanel account={data.account} />}
         </div>
 
         <aside className="accounts-side" aria-label="Account information">
           <PlaytimeCard data={data} />
 
-          <Card title={t("accounts.supportCardTitle")} icon={<ShieldIcon />} description={t("support.subtitle")}>
+          <Card title={t("accounts.supportCardTitle")} icon={<Icon name="shield" />} description={t("support.subtitle")}>
             <button type="button" className="btn" onClick={() => onNavigate("settings", "support")}>
-              <ShieldIcon />
+              <Icon name="shield" />
               {t("common.openSupport")}
             </button>
           </Card>
 
-          <Card title={t("accounts.offlinePlayTitle")} icon={<UserIcon />}>
+          <Card title={t("accounts.offlinePlayTitle")} icon={<Icon name="singleplayer" />}>
             <p className="muted small">{t("accounts.offlinePlayBody")}</p>
             <form
               className="field"
@@ -585,13 +509,9 @@ export function AccountsPage({
               {offlineError && <p className="error-text" role="alert">{offlineError}</p>}
               {offlineSaved && <p className="ok-text" role="status">{t("accounts.offlineUpdated")}</p>}
             </form>
-            <button type="button" className="btn" onClick={() => onNavigate("versions")}>
-              <PlayArrowIcon />
-              {t("accounts.choosePlayerName")}
-            </button>
           </Card>
 
-          <Card title={t("accounts.protectedTitle")} icon={<ShieldIcon />}>
+          <Card title={t("accounts.protectedTitle")} icon={<Icon name="shield" />}>
             <p className="muted small">{t("accounts.protectedBody")}</p>
           </Card>
         </aside>

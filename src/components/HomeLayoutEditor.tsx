@@ -12,7 +12,7 @@ import {
   type HomeWidgetId,
 } from "../core/homeLayout";
 import { useSeasonalExperience, type SeasonalPreference } from "../core/seasonal";
-import { CloseIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { useTranslation } from "../i18n";
 
 /** These two have their own place on the Play screen, so they can only be shown or hidden. */
@@ -110,7 +110,7 @@ export function HomeLayoutEditor({ open, onClose }: { open: boolean; onClose: ()
             <p className="muted small">{t("ecosystem.layout.subtitle")}</p>
           </div>
           <button type="button" className="icon-btn" aria-label={t("ecosystem.common.close")} onClick={onClose}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 

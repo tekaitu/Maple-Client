@@ -1,18 +1,15 @@
 import { Fragment, type RefObject } from "react";
 import { api, errorMessage } from "../api/client";
-import { CloseIcon, LeafIcon, MaximizeIcon, MinimizeIcon } from "./Icons";
-import { FrontIcon, LogoBox, type FrontIconName } from "./FrontPrimitives";
+import { Icon, type IconName } from "./Icon";
+import { LogoBox } from "./FrontPrimitives";
 import { NotificationBell } from "./NotificationBell";
 import { BrandIcon } from "./BrandIcon";
 import { SkinHead } from "./SkinHead";
 import { useMapleDashboard } from "../hooks/useMapleDashboard";
-import { setTheme } from "../core/theme";
 import { getOrAssignOfflineSkin } from "../core/defaultSkins";
 import { notify, type NotificationTarget } from "../core/notifications";
 import { useCustomFrame, windowActions } from "../core/windowFrame";
-import { usePlayAs } from "../hooks/usePlayAs";
 import { useSubscribed } from "../hooks/useSubscription";
-import { useTheme } from "../hooks/useTheme";
 import type { MapleAccount } from "../hooks/useMapleAccount";
 import { useTranslation } from "../i18n";
 
@@ -24,6 +21,8 @@ export type PageId =
   | "mods"
   | "modpacks"
   | "skins"
+  | "capes"
+  | "closet"
   | "servers"
   | "friends"
   | "news"
@@ -40,8 +39,10 @@ export const PAGE_TITLES: Record<PageId, string> = {
   mods: "Mods",
   modpacks: "Modpacks",
   skins: "Skins",
+  capes: "Capes",
+  closet: "Closet",
   servers: "Servers",
-  friends: "Chat",
+  friends: "Friends",
   news: "News",
   accounts: "Accounts",
   settings: "Settings",
@@ -58,27 +59,31 @@ interface NavItem {
     | "nav.servers"
     | "nav.friends"
     | "nav.news"
-    | "nav.skins";
-  icon: FrontIconName;
-  section?: string;
+    | "nav.skins"
+    | "nav.capes"
+    | "nav.closet";
+  icon: IconName;
+  /** Starts a new group: playing, how the player looks, what is new. */
+  group?: boolean;
 }
 
 /**
  * Primary destinations inside `<nav aria-label="Main">`.
  */
 export const NAV_ITEMS: NavItem[] = [
-  { id: "home", labelKey: "nav.home", icon: "home" },
-  { id: "versions", labelKey: "nav.versions", icon: "cube" },
-  { id: "mods", labelKey: "nav.mods", icon: "mods" },
-  { id: "servers", labelKey: "nav.servers", icon: "server" },
-  { id: "friends", labelKey: "nav.friends", icon: "chat" },
-  { id: "skins", labelKey: "nav.skins", icon: "shirt" },
-  { id: "news", labelKey: "nav.news", icon: "news" },
+  { id: "home", labelKey: "nav.home", icon: "duo:nav_play" },
+  { id: "versions", labelKey: "nav.versions", icon: "duo:nav_versions" },
+  { id: "mods", labelKey: "nav.mods", icon: "duo:nav_mods" },
+  { id: "servers", labelKey: "nav.servers", icon: "duo:server" },
+  { id: "friends", labelKey: "nav.friends", icon: "duo:chat" },
+  { id: "skins", labelKey: "nav.skins", icon: "duo:skin", group: true },
+  { id: "capes", labelKey: "nav.capes", icon: "duo:cosmetics" },
+  { id: "closet", labelKey: "nav.closet", icon: "duo:nav_closet" },
+  { id: "news", labelKey: "nav.news", icon: "duo:nav_news", group: true },
 ];
 
 interface SidebarProps {
   page: PageId;
-  section?: string;
   settingsOpen?: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -100,7 +105,6 @@ function report(title: string) {
  */
 export function Sidebar({
   page,
-  section,
   settingsOpen = false,
   collapsed,
   onToggleCollapse,
@@ -125,7 +129,7 @@ export function Sidebar({
     if (settingsOpen) return false;
     if (item.id === "versions" && (page === "versions" || page === "library")) return true;
     if (item.id === "mods" && (page === "mods" || page === "modpacks" || page === "browse")) return true;
-    return item.section ? page === item.id && section === item.section : page === item.id && !section;
+    return page === item.id;
   };
 
   return (
@@ -139,7 +143,7 @@ export function Sidebar({
         >
           <LogoBox />
           <span className="brand-copy">
-            <strong>MAPLE CLIENT</strong>
+            <strong>Maple Client</strong>
             {appVersion && (
               <small>
                 v{appVersion}
@@ -159,12 +163,11 @@ export function Sidebar({
           aria-label={collapsed ? t("nav.expandMenu") : t("nav.collapseMenu")}
           aria-pressed={collapsed}
         >
-          <FrontIcon name={collapsed ? "arrow" : "menu"} size={18} />
+          <Icon name={collapsed ? "chevron" : "menu"} />
         </button>
       </div>
 
       <nav aria-label={t("nav.mainAria")}>
-        <p className="nav-caption">{t("nav.captionLauncher")}</p>
         {NAV_ITEMS.map((item) => {
           const active = isCurrent(item);
           const label = t(item.labelKey);
@@ -172,13 +175,13 @@ export function Sidebar({
             <Fragment key={item.id}>
             <button
               type="button"
-              className={`nav-item ${active ? "is-active" : ""}`}
+              className={`nav-item ${active ? "is-active" : ""} ${item.group ? "starts-group" : ""}`}
               aria-label={label}
               aria-current={active ? "page" : undefined}
               title={collapsed ? label : undefined}
-              onClick={() => onNavigate(item.id, item.section)}
+              onClick={() => onNavigate(item.id)}
             >
-              <FrontIcon name={item.icon} size={19} />
+              <Icon name={item.icon} size={24} />
               <span>{label}</span>
               {item.id === "friends" && socialBadgeCount > 0 && (
                 <span className="nav-item-badge mono" aria-label={t("nav.pendingRequestsAria", { count: socialBadgeCount })}>
@@ -189,7 +192,7 @@ export function Sidebar({
                 <span className="nav-item-unread-pip" aria-label={t("nav.unreadNews")} title={t("nav.unreadNews")} />
               )}
             </button>
-            {item.id === "skins" && storeUrl && (
+            {item.id === "closet" && storeUrl && (
               <button
                 type="button"
                 className="nav-item"
@@ -197,16 +200,15 @@ export function Sidebar({
                 title={t("launcher.shopTitle")}
                 onClick={() => void api.openMaplePage(storeUrl).catch(report("Could not open the Maple store"))}
               >
-                <FrontIcon name="bag" size={19} />
+                <Icon name="duo:nav_shop" size={24} />
                 <span>{t("launcher.shop")}</span>
-                <FrontIcon name="external" size={13} />
+                <Icon name="external" size={16} />
               </button>
             )}
             </Fragment>
           );
         })}
 
-        <p className="nav-caption nav-caption--second">{t("nav.captionSystem")}</p>
         <button
           type="button"
           className={`nav-item ${settingsOpen ? "is-active" : ""}`}
@@ -216,7 +218,7 @@ export function Sidebar({
           title={collapsed ? t("nav.settings") : undefined}
           onClick={() => onNavigate("settings")}
         >
-          <FrontIcon name="settings" size={19} />
+          <Icon name="duo:nav_settings" size={24} />
           <span>{t("nav.settings")}</span>
         </button>
       </nav>
@@ -235,7 +237,7 @@ export function Sidebar({
         <div className="sidebar-links">
           {shards !== null && (
             <span className="sidebar-shards" title={t("nav.shardsTitle", { count: shards })}>
-              <LeafIcon />
+              <Icon name="leaf" />
               <span className="mono">{shards}</span>
             </span>
           )}
@@ -261,7 +263,6 @@ interface HeaderProps {
   onCustomize: () => void;
   /** Downloads that are running right now. */
   activeDownloads: number;
-  onOpenAccount: () => void;
   onAccountToggle: () => void;
   onNotificationTarget?: (target: NotificationTarget) => void;
   accountOpen: boolean;
@@ -275,7 +276,6 @@ export function Header({
   onOpenDownloads,
   onCustomize,
   activeDownloads,
-  onOpenAccount,
   onAccountToggle,
   onNotificationTarget,
   accountOpen,
@@ -284,14 +284,6 @@ export function Header({
 }: HeaderProps) {
   const { t } = useTranslation();
   const customFrame = useCustomFrame();
-  const playAs = usePlayAs();
-  const offline = playAs.mode === "offline";
-  const theme = useTheme();
-  const dark = theme !== "light";
-
-  const toggleTheme = () => {
-    setTheme(dark ? "light" : "classic");
-  };
 
   return (
     <header className="topbar" data-tauri-drag-region>
@@ -303,53 +295,17 @@ export function Header({
           title={t("launcher.customize")}
           onClick={onCustomize}
         >
-          <FrontIcon name="pencil" size={18} />
+          <Icon name="edit" />
         </button>
       )}
       <button type="button" className="ms-search" aria-label={t("launcher.searchAria")} aria-keyshortcuts="Control+K" onClick={onOpenSearch}>
-        <FrontIcon name="search" size={16} />
+        <Icon name="search" size={16} />
         <span>{t("launcher.search")}</span>
         <kbd>Ctrl K</kbd>
       </button>
 
       <div className="top-actions">
-        <div className="mode-switch mode-switch-compact" role="radiogroup" aria-label={t("header.playModeAria")}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!offline}
-            aria-label={t("header.onlineModeAria")}
-            className={!offline ? "is-on" : ""}
-            onClick={() => playAs.useMicrosoft()}
-          >
-            {t("header.online")}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={offline}
-            aria-label={t("header.offlineModeAria")}
-            className={offline ? "is-on" : ""}
-            onClick={() => {
-              playAs.setMode("offline");
-              if (!playAs.name.trim()) onOpenAccount();
-            }}
-          >
-            {t("header.offline")}
-          </button>
-        </div>
-
         <NotificationBell onSelectTarget={onNotificationTarget} />
-
-        <button
-          type="button"
-          className="icon-button"
-          onClick={toggleTheme}
-          aria-label={dark ? t("header.useLightTheme") : t("header.useDarkTheme")}
-          title={dark ? t("header.switchToLight") : t("header.switchToDark")}
-        >
-          <FrontIcon name={dark ? "sun" : "moon"} size={18} />
-        </button>
 
         <button
           type="button"
@@ -358,14 +314,14 @@ export function Header({
           title={t("launcher.downloads")}
           onClick={onOpenDownloads}
         >
-          <FrontIcon name="download" size={18} />
+          <Icon name="download" />
           {activeDownloads > 0 && <span className="bell-dot" aria-hidden="true" />}
         </button>
 
         <button
           ref={accountButtonRef}
           type="button"
-          className="account-button hdr-account"
+          className={`account-button hdr-account ${player?.offline ? "is-offline" : ""}`}
           aria-label={t("header.account")}
           aria-expanded={accountOpen}
           aria-haspopup="dialog"
@@ -388,19 +344,19 @@ export function Header({
             <strong>{player ? player.name : t("header.signIn")}</strong>
             <small>{player ? (player.offline ? t("header.offline") : t("header.microsoft")) : t("header.microsoftAccount")}</small>
           </div>
-          <FrontIcon name="chevron" size={16} />
+          <Icon name="chevron_down" size={16} />
         </button>
 
         {customFrame && (
           <div className="hdr-win" role="group" aria-label={t("header.windowAria")}>
             <button type="button" aria-label={t("header.minimize")} onClick={windowActions.minimize}>
-              <MinimizeIcon />
+              <Icon name="minimize" />
             </button>
             <button type="button" aria-label={t("header.maximize")} onClick={windowActions.toggleMaximize}>
-              <MaximizeIcon />
+              <Icon name="maximize" />
             </button>
             <button type="button" className="hdr-win-close" aria-label={t("header.close")} onClick={windowActions.close}>
-              <CloseIcon />
+              <Icon name="close" />
             </button>
           </div>
         )}

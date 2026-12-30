@@ -2038,6 +2038,7 @@ mod tests {
                 granted_at_iso: None,
                 animation: None,
                 metadata: None,
+                ..Default::default()
             }],
             verified_uuids: vec!["01234567-89ab-cdef-0123-456789abcdef".to_string()],
             token_scope: Some("mod:read".to_string()),

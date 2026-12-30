@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomeLayoutEditor } from "../src/components/HomeLayoutEditor";
 import { DownloadCenter } from "../src/components/DownloadCenter";
-import { SkinLoadoutsPanel } from "../src/components/SkinLoadoutsPanel";
 import { FriendsEcosystemPanel } from "../src/components/FriendsEcosystemPanel";
 import { NotificationBell } from "../src/components/NotificationBell";
 import { InstanceLibraryTools } from "../src/components/InstanceLibraryTools";
@@ -148,25 +147,6 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("SkinLoadoutsPanel saves on Enter with feedback and requires two-step confirm to delete", () => {
-    render(
-      <I18nProvider initialLanguage="en">
-        <SkinLoadoutsPanel skins={[]} selectedSkin={null} ownedCosmetics={[]} onSelectSkin={vi.fn()} />
-      </I18nProvider>,
-    );
-
-    const input = screen.getByPlaceholderText(/Loadout name/i);
-    fireEvent.change(input, { target: { value: "Tournament Fit" } });
-    fireEvent.submit(input.closest("form")!);
-    expect(screen.getByText(/Saved loadout “Tournament Fit”/i)).toBeTruthy();
-    expect(screen.getByText("Tournament Fit")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
-    expect(screen.getByRole("button", { name: /Confirm delete/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Confirm delete/i }));
-    expect(screen.queryByText("Tournament Fit")).toBeNull();
-  });
-
   it("InstanceLibraryTools syncs metadata drafts when switching instances", async () => {
     const instA = mockInstance("a", "Survival A");
     const instB = mockInstance("b", "PvP B");
@@ -179,7 +159,7 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
       </I18nProvider>,
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: /Profile & Theme/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /Description and tags/i }));
     const descInput = screen.getByLabelText(/Description for “Survival A”/i) as HTMLInputElement;
     expect(descInput.value).toBe("Base survival world");
 
@@ -197,6 +177,7 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
 
   it("NotificationBell offers clear-category-filter button when category hides all items", () => {
     notify({ title: "New Update", category: "updates", tone: "info" });
+    notify({ title: "Alex is online", category: "friends", tone: "info" });
 
     render(
       <I18nProvider initialLanguage="en">
@@ -209,7 +190,9 @@ describe("Ecosystem UI polish, keyboard UX, confirmations, and localization", ()
 
     fireEvent.click(screen.getByRole("button", { name: /^Friends$/i }));
     expect(screen.queryByText("New Update")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Important/ }));
     fireEvent.click(screen.getByRole("button", { name: /Show all categories/i }));
+    fireEvent.click(screen.getByRole("tab", { name: /All/ }));
     expect(screen.getByText("New Update")).toBeTruthy();
   });
 

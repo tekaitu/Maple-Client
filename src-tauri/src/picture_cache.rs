@@ -381,7 +381,7 @@ fn touch(path: &Path) {
 }
 
 /// Counts the files and, over the limit, removes large ones first and then those not shown for longest.
-fn make_room(dir: &Path, limit: u64) -> u64 {
+pub(crate) fn make_room(dir: &Path, limit: u64) -> u64 {
     let mut files: Vec<(bool, SystemTime, u64, PathBuf)> = fs::read_dir(dir)
         .into_iter()
         .flatten()

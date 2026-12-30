@@ -151,7 +151,7 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
     {
       label: "Active instance",
       ok: Boolean(selected),
-      detail: selected ? `${selected.name} (${selected.minecraft} · ${selected.loader})` : "No instance selected",
+      detail: selected ? `${selected.name} (${selected.minecraft}, ${selected.loader})` : "No instance selected",
     },
   ];
 
@@ -160,7 +160,6 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
       <section className="eco-panel" aria-label={t("ecosystem.diagnostics.healthTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">{t("ecosystem.diagnostics.reliabilityKicker")}</span>
             <h2 className="eco-panel-title">{t("ecosystem.diagnostics.healthTitle")}</h2>
           </div>
           {selected && !repairConfirmOpen && (
@@ -213,7 +212,6 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
       <section className="eco-panel" aria-label={t("ecosystem.diagnostics.crashTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">{t("ecosystem.diagnostics.troubleshootingKicker")}</span>
             <h2 className="eco-panel-title">{t("ecosystem.diagnostics.crashTitle")}</h2>
           </div>
           {crashInput.trim() && (
@@ -268,7 +266,6 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
       <section className="eco-panel" aria-label={t("ecosystem.diagnostics.networkTitle")}>
         <div className="eco-panel-head">
           <div>
-            <span className="section-kicker">{t("ecosystem.diagnostics.connectivityKicker")}</span>
             <h2 className="eco-panel-title">{t("ecosystem.diagnostics.networkTitle")}</h2>
           </div>
           <button type="button" className="btn btn-primary btn-small" disabled={netRunning} onClick={() => void handleRunNetworkCheck()}>

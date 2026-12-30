@@ -14,7 +14,6 @@ export const DISCORD_BLURPLE = "#5865f2";
 export const MAPLE_ABOUT = {
   /** Shown in About and Settings: what updates look like today, honestly. */
   updateSummary:
-    "Maple checks a signed release feed over HTTPS and only offers a strictly newer version. " +
-    "There is no GitHub page to visit: this build reports when an update exists, and installing it " +
-    "waits until the signed release feed is configured.",
+    "Maple looks for newer signed versions and tells you when there is one. Installing one from the launcher " +
+    "waits until the signed release feed is set up.",
 };

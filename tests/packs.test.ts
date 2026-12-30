@@ -51,8 +51,8 @@ describe("texture pack browsing helpers", () => {
   });
 
   it("describes an installed pack in one line", () => {
-    expect(packMetaLine(pack(), "2.0 MB")).toBe("Pack format 34 · 2.0 MB");
-    expect(packMetaLine(pack({ enabled: true, packFormat: null }), "2.0 MB")).toBe("2.0 MB · On in Minecraft");
+    expect(packMetaLine(pack(), "2.0 MB")).toBe("Pack format 34, 2.0 MB");
+    expect(packMetaLine(pack({ enabled: true, packFormat: null }), "2.0 MB")).toBe("2.0 MB, On in Minecraft");
   });
 
   it("never invents a resolution", () => {

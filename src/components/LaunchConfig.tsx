@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
-import { CubeIcon, FolderIcon, JavaIcon, MemoryIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Card, Skeleton } from "./ui";
 import { formatMemory } from "../core/format";
 import { javaTitle } from "./JavaStatus";
@@ -36,14 +36,14 @@ export function LaunchConfig({ data, onNavigate }: { data: AppData; onNavigate: 
   };
 
   return (
-    <Card className="play-config" id="launch-config" title="Launch configuration" icon={<CubeIcon />} description="What the game starts with.">
+    <Card className="play-config" id="launch-config" title="Launch configuration" icon={<Icon name="cube" />} description="What the game starts with.">
       {!settings ? (
         <Skeleton label="Loading launch settings" lines={3} />
       ) : (
         <dl className="config-list">
           <div>
             <dt>
-              <MemoryIcon /> Memory
+              <Icon name="memory" /> Memory
             </dt>
             <dd>
               <strong>{formatMemory(settings.settings.memoryMb)}</strong>
@@ -66,7 +66,7 @@ export function LaunchConfig({ data, onNavigate }: { data: AppData; onNavigate: 
           </div>
           <div>
             <dt>
-              <JavaIcon /> Java
+              <Icon name="java" /> Java
             </dt>
             <dd>
               {java ? <strong>{javaTitle(java)}</strong> : <span className="muted">Not found yet. Set up &amp; play installs it.</span>}
@@ -77,7 +77,7 @@ export function LaunchConfig({ data, onNavigate }: { data: AppData; onNavigate: 
           </div>
           <div>
             <dt>
-              <FolderIcon /> Game folder
+              <Icon name="folder" /> Game folder
             </dt>
             <dd>
               <span className="path">{settings.settings.gameDir}</span>

@@ -5,7 +5,7 @@ import { javaForVersion } from "../core/java";
 import { NO_MAPLE_BUILD, requiredJava, supportsFabric, supportsOptifine } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { BrandIcon } from "./BrandIcon";
-import { PackageIcon, PlayArrowIcon, SettingsIcon, StopIcon, TerminalIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Banner } from "./ui";
 import { InstallProgress } from "./InstallProgress";
 import { Button } from "./Button";
@@ -218,7 +218,7 @@ export function PlayPanel({
       )}
       {variant === "full" && selection.instance && (
         <div className="profile-chip">
-          <PackageIcon />
+          <Icon name="box" />
           <span>
             Instance: <strong>{selection.instance.name}</strong>
           </span>
@@ -308,7 +308,7 @@ export function PlayPanel({
               <span className="vp-chip">{fabric ? "Fabric" : "Vanilla"}</span>
               {selection.instance && <span className="muted small">{selection.instance.name}</span>}
               <span className={`launch-status launch-status-${game.status?.installed ? "good" : "warn"}`}>
-                {game.status?.installed ? "Installed · Ready to play" : "Not installed"}
+                {game.status?.installed ? "Installed, ready to play" : "Not installed"}
               </span>
             </p>
             {selection.instance?.javaPath && (
@@ -373,14 +373,11 @@ export function PlayPanel({
               loadingLabel={t("play.launching")}
               onClick={action.onClick}
               icon={
-                action.danger ? <StopIcon /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
+                action.danger ? <Icon name="stop" /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <Icon name="play" />
               }
             >
               <span className="mh-launch__copy">
                 <strong>{action.kind || action.danger || autoPlay || needsSetup ? action.label : t("home.launchGame")}</strong>
-                <small>
-                  {[selection.instance?.name, `${fabric ? "Fabric" : "Vanilla"} ${selection.version}`].filter(Boolean).join(" · ")}
-                </small>
               </span>
             </Button>
           ) : (
@@ -393,19 +390,19 @@ export function PlayPanel({
               loadingLabel={t("play.launching")}
               onClick={action.onClick}
               icon={
-                action.danger ? <StopIcon /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <PlayArrowIcon />
+                action.danger ? <Icon name="stop" /> : action.kind === "signin" ? <BrandIcon name="microsoft" size={20} /> : <Icon name="play" />
               }
             >
               {action.label}
             </Button>
           )}
           {game.run.phase === "starting" || running ? (
-            <Button variant="secondary" size="lg" onClick={game.openLog} icon={<TerminalIcon />}>
+            <Button variant="secondary" size="lg" onClick={game.openLog} icon={<Icon name="terminal" />}>
               {t("play.viewLog")}
             </Button>
           ) : (
             variant === "full" && (
-              <Button variant="secondary" size="lg" onClick={() => onNavigate("settings")} icon={<SettingsIcon />}>
+              <Button variant="secondary" size="lg" onClick={() => onNavigate("settings")} icon={<Icon name="settings" />}>
                 {t("nav.settings")}
               </Button>
             )
@@ -415,7 +412,7 @@ export function PlayPanel({
       {variant === "quick" && running && game.startedAt !== null && (
         <span className="lp-live-session" role="timer" aria-label={`Minecraft running for ${formatSessionDuration(game.startedAt, sessionNow)}`}>
           <span className="lp-live-session-dot" aria-hidden="true" />
-          <span>RUNNING</span>
+          <span>Running</span>
           <time>{formatSessionDuration(game.startedAt, sessionNow)}</time>
         </span>
       )}

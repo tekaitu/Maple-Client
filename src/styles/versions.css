@@ -34,12 +34,12 @@
   gap: 6px;
   flex: none;
 }
-.vx-snap-toggle svg {
-  width: 14px;
-  height: 14px;
+.vx-snap-toggle .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
   transition: transform var(--med) var(--ease);
 }
-.vx-snap-toggle.is-on svg {
+.vx-snap-toggle.is-on .icon {
   transform: rotate(180deg);
 }
 
@@ -133,9 +133,9 @@
   box-shadow: none;
   backdrop-filter: blur(6px);
 }
-.vx-card-installed svg {
-  width: 11px;
-  height: 11px;
+.vx-card-installed .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 
 /* The releases of a family, as chips over the artwork's lower edge. */
@@ -340,9 +340,9 @@
   cursor: default;
   opacity: 0.55;
 }
-.vx-loader.is-off svg {
-  width: 13px;
-  height: 13px;
+.vx-loader.is-off .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 
 .vx-optifine {
@@ -374,20 +374,20 @@
   font-weight: 600;
   color: var(--text);
 }
-.vx-optifine-name svg {
-  width: 14px;
-  height: 14px;
+.vx-optifine-name .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
   color: var(--accent-2);
 }
 .vx-optifine-actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 .vx-optifine-head > .btn {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
 }
 .vx-optifine-select {
@@ -395,7 +395,7 @@
   max-width: 100%;
 }
 .vx-optifine-head .vx-badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--good);
   background: none;
   border-color: currentColor;
@@ -437,8 +437,6 @@
   margin: 0;
   font-size: 0.68rem;
   font-weight: 650;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .vx-rail-section .link-inline {
@@ -504,7 +502,7 @@
   color: var(--muted);
 }
 .vx-pack .badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   font-size: 0.62rem;
 }
@@ -622,7 +620,7 @@
   color: var(--muted);
 }
 .pack-pick-last {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   font-size: 0.68rem;
 }

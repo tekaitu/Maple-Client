@@ -4,7 +4,7 @@ import { clearDownloadHistory, useDownloadHistory, type DownloadJobStatus } from
 import { gameInstallView } from "../core/installProgress";
 import { formatAgo } from "../core/recent";
 import type { AppData } from "../hooks/useAppData";
-import { CloseIcon, DownloadIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { useTranslation } from "../i18n";
 
 export function DownloadCenter({
@@ -100,7 +100,7 @@ export function DownloadCenter({
             </p>
           </div>
           <button type="button" className="icon-btn" aria-label={t("ecosystem.common.close")} onClick={onClose}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 
@@ -108,7 +108,7 @@ export function DownloadCenter({
           <h3 className="eco-section-label">{t("ecosystem.downloads.activeQueue")}</h3>
           {activeCount === 0 ? (
             <div className="eco-empty">
-              <DownloadIcon />
+              <Icon name="download" />
               <span>{t("ecosystem.downloads.emptyQueue")}</span>
             </div>
           ) : (
@@ -145,7 +145,6 @@ export function DownloadCenter({
               )}
             </div>
           )}
-          <p className="muted small eco-hint-line">{t("ecosystem.downloads.pauseNote")}</p>
         </div>
 
         <div className="eco-modal-section">
@@ -184,7 +183,7 @@ export function DownloadCenter({
                     <strong>{item.title}</strong>
                     <span className="muted small">
                       {item.detail}
-                      {item.error ? ` · ${item.error}` : ""}
+                      {item.error ? `, ${item.error}` : ""}
                     </span>
                   </div>
                   <div className="eco-dl-meta">

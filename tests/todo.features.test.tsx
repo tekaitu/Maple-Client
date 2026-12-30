@@ -375,7 +375,7 @@ describe("Complete To-Do UI integrations", () => {
     render(<App />);
     await settled();
 
-    goTo("Chat");
+    goTo("Friends");
     await waitFor(() => expect(screen.getAllByText(/95 \/ 100 friends/).length).toBeGreaterThan(0));
     expect(screen.getByText("Approaching free friend limit (95 / 100)")).toBeTruthy();
 
@@ -416,8 +416,8 @@ describe("Complete To-Do UI integrations", () => {
 
     render(<App />);
     await settled();
-    goTo("Chat");
-    await waitFor(() => expect(screen.getAllByText(/105 friends · Unlimited with Maple\+/).length).toBeGreaterThan(0));
+    goTo("Friends");
+    await waitFor(() => expect(screen.getAllByText(/105 friends, unlimited with Maple\+/).length).toBeGreaterThan(0));
     expect(screen.queryByRole("button", { name: "Upgrade to Maple+" })).toBeNull();
   });
 
@@ -486,10 +486,10 @@ describe("Complete To-Do UI integrations", () => {
       });
       fireEvent.click(screen.getByRole("button", { name: "Send support request" }));
 
-      expect(await screen.findByText("Website Support API awaiting publication")).toBeTruthy();
+      expect(await screen.findByText("Support requests are not open yet")).toBeTruthy();
       expect(screen.getAllByText(/Reference MC-/).length).toBeGreaterThan(0);
 
-      fireEvent.click(screen.getAllByRole("button", { name: "Open Maple Support Portal" })[0]!);
+      fireEvent.click(screen.getAllByRole("button", { name: "Open Maple support" })[0]!);
       expect(mocked.openWebsite).toHaveBeenCalled();
 
       const nestingWarnings = errSpy.mock.calls.filter((args) =>

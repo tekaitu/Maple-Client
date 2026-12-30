@@ -5,23 +5,7 @@ import { PRESET_CATEGORY_LABEL, markPresetUsed, resolvePresetForInstance, usePla
 import { useInstanceSnapshots } from "../core/snapshots";
 import { useInstanceMetaMap } from "../core/instanceMeta";
 import type { PageId } from "./Navigation";
-import {
-  CloseIcon,
-  CubeIcon,
-  DiagnosticsIcon,
-  HomeIcon,
-  InfoIcon,
-  LibraryIcon,
-  ModsIcon,
-  PlayArrowIcon,
-  SearchIcon,
-  ServerIcon,
-  SettingsIcon,
-  ShieldIcon,
-  ShirtIcon,
-  UserIcon,
-  UsersIcon,
-} from "./Icons";
+import { Icon } from "./Icon";
 import { usePartnerServers } from "../hooks/usePartnerServers";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
@@ -77,7 +61,7 @@ export function CommandPalette({
         title: t("nav.home"),
         subtitle: t("home.heroSubtitle"),
         keywords: "home launch play presets insights",
-        icon: <HomeIcon />,
+        icon: <Icon name="home" />,
         run: () => onNavigate("home"),
       },
       {
@@ -86,7 +70,7 @@ export function CommandPalette({
         title: t("versions.title"),
         subtitle: t("versions.subtitle"),
         keywords: "versions library instances fabric vanilla optifine snapshots share codes",
-        icon: <CubeIcon />,
+        icon: <Icon name="cube" />,
         run: () => onNavigate("versions"),
       },
       {
@@ -95,7 +79,7 @@ export function CommandPalette({
         title: t("mods.manageTitle"),
         subtitle: t("mods.subtitle"),
         keywords: "mods modpacks installed compatibility updates storage",
-        icon: <ModsIcon />,
+        icon: <Icon name="grid" />,
         run: () => onNavigate("mods"),
       },
       {
@@ -104,7 +88,7 @@ export function CommandPalette({
         title: t("mods.browseTitle"),
         subtitle: t("mods.subtitle"),
         keywords: "browse search download mods shaders resource packs",
-        icon: <SearchIcon />,
+        icon: <Icon name="search" />,
         run: () => onNavigate("browse"),
       },
       {
@@ -113,7 +97,7 @@ export function CommandPalette({
         title: t("servers.title"),
         subtitle: t("servers.subtitle"),
         keywords: "servers multiplayer ping ip join",
-        icon: <ServerIcon />,
+        icon: <Icon name="server" />,
         run: () => onNavigate("servers"),
       },
       {
@@ -122,7 +106,7 @@ export function CommandPalette({
         title: t("friends.pageTitle"),
         subtitle: t("friends.pageSubtitle"),
         keywords: "friends chat dm messages requests social online activity",
-        icon: <UsersIcon />,
+        icon: <Icon name="multiplayer" />,
         run: () => onNavigate("friends"),
       },
       {
@@ -130,9 +114,27 @@ export function CommandPalette({
         group: "Pages",
         title: t("skins.title"),
         subtitle: t("skins.subtitle"),
-        keywords: "skins capes cosmetics loadouts favorites 3d character",
-        icon: <ShirtIcon />,
+        keywords: "skins steve alex character look",
+        icon: <Icon name="skin" />,
         run: () => onNavigate("skins"),
+      },
+      {
+        id: "page-capes",
+        group: "Pages",
+        title: t("capes.title"),
+        subtitle: t("capes.subtitle"),
+        keywords: "capes minecraft mojang migrator",
+        icon: <Icon name="cape" />,
+        run: () => onNavigate("capes"),
+      },
+      {
+        id: "page-closet",
+        group: "Pages",
+        title: t("closet.title"),
+        subtitle: t("closet.subtitle"),
+        keywords: "closet cosmetics cloaks wings hats pets outfits loadouts wardrobe",
+        icon: <Icon name="hanger" />,
+        run: () => onNavigate("closet"),
       },
       {
         id: "page-accounts",
@@ -140,7 +142,7 @@ export function CommandPalette({
         title: t("accounts.title"),
         subtitle: t("accounts.subtitle"),
         keywords: "accounts microsoft login switch uuid offline",
-        icon: <UserIcon />,
+        icon: <Icon name="singleplayer" />,
         run: () => onNavigate("accounts"),
       },
       {
@@ -149,7 +151,7 @@ export function CommandPalette({
         title: t("diagnostics.title"),
         subtitle: t("diagnostics.subtitle"),
         keywords: "diagnostics system cpu ram java crash report repair network",
-        icon: <DiagnosticsIcon />,
+        icon: <Icon name="signal" />,
         run: () => onNavigate("diagnostics"),
       },
       {
@@ -158,7 +160,7 @@ export function CommandPalette({
         title: t("about.title"),
         subtitle: t("about.subtitle"),
         keywords: "about version license credits",
-        icon: <InfoIcon />,
+        icon: <Icon name="info" />,
         run: () => onNavigate("about"),
       },
       {
@@ -167,7 +169,7 @@ export function CommandPalette({
         title: t("support.title"),
         subtitle: t("support.subtitle"),
         keywords: "support help bug crash report ticket",
-        icon: <ShieldIcon />,
+        icon: <Icon name="shield" />,
         run: () => onNavigate("settings", "support"),
       },
     ];
@@ -178,9 +180,9 @@ export function CommandPalette({
         id: `inst-${inst.id}`,
         group: t("nav.library"),
         title: `${inst.name}${m?.favorite ? " ★" : ""}`,
-        subtitle: `${inst.minecraft} · ${inst.loader === "fabric" ? "Fabric" : "Vanilla"} · ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
+        subtitle: `${inst.minecraft}, ${inst.loader === "fabric" ? "Fabric" : "Vanilla"}, ${inst.modCount} ${inst.modCount === 1 ? "mod" : "mods"}`,
         keywords: `instance switch select ${inst.minecraft} ${inst.loader} ${(m?.tags ?? []).join(" ")}`,
-        icon: <LibraryIcon />,
+        icon: <Icon name="layers" />,
         run: () => {
           data.selection.selectInstance(inst);
           onNavigate("home");
@@ -194,9 +196,9 @@ export function CommandPalette({
         id: `preset-${preset.id}`,
         group: t("ecosystem.palette.groupPresets"),
         title: preset.name,
-        subtitle: `${PRESET_CATEGORY_LABEL[preset.category]} · ${resolved.instance ? resolved.instance.name : t("ecosystem.common.none")} · ${resolved.summary}`,
+        subtitle: `${PRESET_CATEGORY_LABEL[preset.category]}, ${resolved.instance ? resolved.instance.name : t("ecosystem.common.none")}, ${resolved.summary}`,
         keywords: `preset launch play ${preset.category}`,
-        icon: <PlayArrowIcon />,
+        icon: <Icon name="play" />,
         run: () => {
           if (resolved.instance) {
             data.selection.selectInstance(resolved.instance);
@@ -213,7 +215,7 @@ export function CommandPalette({
       title: sv.name,
       subtitle: sv.address,
       keywords: `server multiplayer join ${sv.address}`,
-      icon: <ServerIcon />,
+      icon: <Icon name="server" />,
       run: () => onNavigate("servers"),
     }));
 
@@ -221,9 +223,9 @@ export function CommandPalette({
       id: `snap-${snap.id}`,
       group: t("ecosystem.palette.groupSnapshots"),
       title: snap.label,
-      subtitle: `${snap.payload.minecraft} (${snap.payload.loader}) · hash ${snap.integrityHash.slice(0, 8)}`,
+      subtitle: `${snap.payload.minecraft} (${snap.payload.loader}), hash ${snap.integrityHash.slice(0, 8)}`,
       keywords: `snapshot backup restore ${snap.payload.minecraft}`,
-      icon: <CubeIcon />,
+      icon: <Icon name="cube" />,
       run: () => onNavigate("versions"),
     }));
 
@@ -247,7 +249,7 @@ export function CommandPalette({
       title: s.title,
       subtitle: s.subtitle,
       keywords: `settings ${s.keywords}`,
-      icon: <SettingsIcon />,
+      icon: <Icon name="settings" />,
       run: () => onNavigate("settings", s.id),
     }));
 
@@ -258,7 +260,7 @@ export function CommandPalette({
         title: t("settings.general.rescanJava"),
         subtitle: t("diagnostics.subtitle"),
         keywords: "java scan detect refresh",
-        icon: <DiagnosticsIcon />,
+        icon: <Icon name="signal" />,
         run: () => {
           data.reloadJava();
           onNavigate("diagnostics");
@@ -270,7 +272,7 @@ export function CommandPalette({
         title: t("ecosystem.palette.crashAnalyzerAction"),
         subtitle: t("ecosystem.palette.crashAnalyzerDesc"),
         keywords: "crash analyzer log error repair diagnose",
-        icon: <DiagnosticsIcon />,
+        icon: <Icon name="signal" />,
         run: () => onNavigate("diagnostics"),
       },
       {
@@ -279,7 +281,7 @@ export function CommandPalette({
         title: t("ecosystem.palette.switchAccountAction"),
         subtitle: t("ecosystem.palette.switchAccountDesc"),
         keywords: "account switch login sign out",
-        icon: <UserIcon />,
+        icon: <Icon name="singleplayer" />,
         run: () => onNavigate("accounts"),
       },
       {
@@ -288,7 +290,7 @@ export function CommandPalette({
         title: t("ecosystem.palette.openCosmeticsAction"),
         subtitle: t("ecosystem.palette.openCosmeticsDesc"),
         keywords: "skin cosmetic cape loadout studio",
-        icon: <ShirtIcon />,
+        icon: <Icon name="skin" />,
         run: () => onNavigate("skins"),
       },
       {
@@ -297,7 +299,7 @@ export function CommandPalette({
         title: t("settings.tabs.updates"),
         subtitle: t("settings.title"),
         keywords: "update check release",
-        icon: <SettingsIcon />,
+        icon: <Icon name="settings" />,
         run: () => onNavigate("settings", "updates"),
       },
     ];
@@ -370,7 +372,7 @@ export function CommandPalette({
     >
       <div className="cmdk" role="dialog" aria-modal="true" aria-label={t("dialogs.commandPaletteTitle")}>
         <div className="cmdk-input-row">
-          <SearchIcon />
+          <Icon name="search" />
           <input
             ref={inputRef}
             type="text"
@@ -392,7 +394,7 @@ export function CommandPalette({
                 inputRef.current?.focus();
               }}
             >
-              <CloseIcon />
+              <Icon name="close" />
             </button>
           )}
           <kbd className="cmdk-kbd">Esc</kbd>

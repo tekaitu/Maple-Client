@@ -26,6 +26,7 @@ pub mod mrpack;
 pub mod optifine;
 pub mod packs;
 pub mod perf_pack;
+pub mod cosmetic_assets;
 pub mod picture_cache;
 pub mod playtime_sync;
 pub mod releases;
@@ -1285,9 +1286,47 @@ async fn appearance_for(app: &AppHandle, cache: &AppearanceCache, player: String
     Ok(appearance)
 }
 
-/// Every cape the signed-in account owns, with the active one marked. Minecraft
-/// offers no way for another launcher to equip a cape, so this only feeds the
-/// library the Skins page shows and the preview it draws.
+/// Shows one of the account's own capes in Minecraft, or none, and answers with the new list.
+#[tauri::command]
+async fn show_cape(
+    auth: State<'_, AuthState>,
+    cache: State<'_, AppearanceCache>,
+    cape_id: Option<String>,
+) -> Result<Vec<skins::OwnedCape>, String> {
+    let (token, profile_id, profile_name) = auth
+        .session
+        .lock()
+        .ok()
+        .and_then(|s| s.as_ref().map(|s| (s.mc_token.clone(), s.profile.id.clone(), s.profile.name.clone())))
+        .ok_or("Sign in with Microsoft to change your cape.")?;
+    let capes = tauri::async_runtime::spawn_blocking(move || {
+        let client = skins::http_client()?;
+        skins::show_cape(&client, &skins::Endpoints::production(), &token, cape_id.as_deref())?;
+        skins::fetch_owned_capes(&client, &token)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if let Ok(mut map) = cache.0.lock() {
+        map.remove(&profile_id.trim().to_ascii_lowercase());
+        map.remove(&profile_name.trim().to_ascii_lowercase());
+    }
+    capes
+}
+
+/// A cosmetic's model or texture, for the previews. See `cosmetic_assets.rs`.
+#[tauri::command]
+async fn cosmetic_asset(app: AppHandle, url: String, sha256: Option<String>) -> Result<tauri::ipc::Response, String> {
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("cosmetics");
+    tauri::async_runtime::spawn_blocking(move || {
+        let token = app.state::<maple_auth::MapleAuthState>().access_token();
+        cosmetic_assets::get(&dir, &maple_auth::api_base(), token.as_deref(), &url, sha256.as_deref())
+            .map(|asset| tauri::ipc::Response::new(asset.packed()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Every cape the signed-in account owns, with the active one marked.
 #[tauri::command]
 async fn account_capes(auth: State<'_, AuthState>) -> Result<Vec<skins::OwnedCape>, String> {
     let token = auth
@@ -3600,6 +3639,38 @@ async fn maple_equip_cosmetic(
     }
 }
 
+/// Wears a whole outfit: exactly these cosmetics and no others.
+#[tauri::command]
+async fn maple_wear_cosmetics(
+    app: AppHandle,
+    maple: State<'_, maple_auth::MapleAuthState>,
+    cosmetic_ids: Vec<String>,
+) -> Result<maple_auth::MapleAccountSnapshot, String> {
+    let base = maple_auth::api_base();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let state = app_clone.state::<maple_auth::MapleAuthState>();
+        let store = maple_store_for_app(&app_clone);
+        maple_auth::execute_with_refresh(&state, &base, &store, |sess| {
+            maple_auth::wear_cosmetics_err(&base, sess, &cosmetic_ids)
+        })
+        .map_err(String::from)
+    })
+    .await
+    .map_err(|e| format!("Cosmetic update stopped: {e}"))?;
+    match res {
+        Ok(snap) => {
+            maple.update_snapshot(snap.clone());
+            push_bridge_update(&app);
+            Ok(snap)
+        }
+        Err(err) => {
+            push_bridge_update(&app);
+            Err(err)
+        }
+    }
+}
+
 #[tauri::command]
 async fn maple_sync_settings(
     app: AppHandle,
@@ -4254,6 +4325,7 @@ pub fn run() {
             maple_revoke_session,
             maple_refresh_cosmetics,
             maple_equip_cosmetic,
+            maple_wear_cosmetics,
             maple_sync_settings,
             maple_social_search_players,
             maple_social_relationship,
@@ -4356,6 +4428,8 @@ pub fn run() {
             player_skin,
             player_appearance,
             account_capes,
+            show_cape,
+            cosmetic_asset,
             set_mod_enabled,
             remove_mod,
             mod_versions,

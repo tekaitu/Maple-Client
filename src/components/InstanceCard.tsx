@@ -1,25 +1,21 @@
 import type { MouseEvent } from "react";
 import type { InstanceView } from "../api/types";
 import { Button } from "./Button";
-import { FolderIcon, ModsIcon, PlayArrowIcon, SettingsIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { VersionArt } from "./VersionCard";
 import { formatPlaytime, lastPlayedText } from "../core/instances";
 import { readInstanceIcon } from "../core/instanceIcons";
 
 function loaderLine(instance: InstanceView) {
-  const optifine = instance.optifine ? `OptiFine ${instance.optifine}` : "";
   if (instance.loader === "fabric") {
-    const version = instance.loaderVersion ? `LOADER ${instance.loaderVersion}` : "LOADER";
-    const mods = instance.modCount > 0 ? ` · ${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "";
-    return `${version}${mods}`;
+    return instance.modCount > 0 ? `${instance.modCount} ${instance.modCount === 1 ? "mod" : "mods"}` : "no mods yet";
   }
-  return optifine ? `Vanilla · ${optifine}` : "Vanilla";
+  return instance.optifine ? `OptiFine ${instance.optifine}` : "";
 }
 
 /**
- * An installed instance as the older Maple card: full-bleed Minecraft art, the
- * version and loader as the title, the instance name and loader line beneath,
- * then Launch (and Mods for Fabric) along the bottom.
+ * An installed instance as one row: its picture, its name, what it runs, and
+ * the actions for it.
  *
  * Selecting the card selects the instance; the buttons act on this card only.
  */
@@ -46,49 +42,39 @@ export function InstanceCard({
   launchDisabled?: boolean;
   launchTitle?: string;
 }) {
-  const title = `${instance.minecraft} ${instance.loader === "fabric" ? "Fabric" : "Vanilla"}`;
+  const title = `Minecraft ${instance.minecraft} ${instance.loader === "fabric" ? "Fabric" : "Vanilla"}`;
   // A picture chosen for this instance wins over the Minecraft family art.
   const photo = readInstanceIcon(instance.id);
   return (
-    <article
-      className={`ic ${selected ? "ic-selected" : ""}`}
-      aria-label={instance.name}
-      onContextMenu={onContextMenu}
-    >
-      <button
-        type="button"
-        className="ic-main"
-        aria-pressed={selected}
-        aria-label={`Select ${instance.name}`}
-        onClick={onSelect}
-      >
+    <article className={`inst ${selected ? "is-selected" : ""}`.trim()} aria-label={instance.name} onContextMenu={onContextMenu}>
+      <button type="button" className="inst-main" aria-pressed={selected} aria-label={`Select ${instance.name}`} onClick={onSelect}>
         {photo ? (
-          <img className="ic-art ic-photo" src={photo} alt="" aria-hidden="true" />
+          <img className="inst-art" src={photo} alt="" aria-hidden="true" />
         ) : (
-          <VersionArt version={instance.minecraft} extra={instance.loader} className="ic-art" />
+          <VersionArt version={instance.minecraft} extra={instance.loader} className="inst-art" />
         )}
-        <span className="ic-shade" aria-hidden="true" />
-        {selected && <span className="ic-badge">Selected</span>}
-        <span className="ic-text">
-          <h2 className="ic-name">{instance.name}</h2>
-          <span className="ic-title">{title}</span>
-          <span className="ic-meta">{loaderLine(instance)}</span>
-          <span className="ic-last">
+        <span className="inst-text">
+          <span className="inst-name">
+            <h3>{instance.name}</h3>
+            {selected && <span className="inst-selected">Selected</span>}
+          </span>
+          <span>{[title, loaderLine(instance)].filter(Boolean).join(", ")}</span>
+          <span>
             {lastPlayedText(instance.lastPlayed)}
-            {instance.playTimeMs && instance.playTimeMs > 0 ? ` · ${formatPlaytime(instance.playTimeMs)}` : ""}
+            {instance.playTimeMs && instance.playTimeMs > 0 ? `, ${formatPlaytime(instance.playTimeMs)}` : ""}
           </span>
         </span>
       </button>
-      <div className="ic-actions">
-        <Button variant="primary" size="md" onClick={onLaunch} disabled={launchDisabled} title={launchTitle} icon={<PlayArrowIcon />}>
+      <div className="inst-actions">
+        <Button variant="primary" size="sm" onClick={onLaunch} disabled={launchDisabled} title={launchTitle} icon={<Icon name="play" />}>
           Launch
         </Button>
         {instance.loader === "fabric" && onMods && (
-          <Button variant="secondary" size="md" onClick={onMods} title={`Manage mods for ${instance.name}`} icon={<ModsIcon />}>
+          <Button variant="secondary" size="sm" onClick={onMods} title={`Manage mods for ${instance.name}`} icon={<Icon name="grid" />}>
             Mods
           </Button>
         )}
-        <span className="ic-tools">
+        
           {onSettings && (
             <button
               type="button"
@@ -97,7 +83,7 @@ export function InstanceCard({
               data-tip="Instance settings"
               onClick={onSettings}
             >
-              <SettingsIcon />
+              <Icon name="settings" />
             </button>
           )}
           {onFolder && (
@@ -108,10 +94,9 @@ export function InstanceCard({
               data-tip="Open folder"
               onClick={onFolder}
             >
-              <FolderIcon />
+              <Icon name="folder" />
             </button>
           )}
-        </span>
       </div>
     </article>
   );

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -14,7 +15,6 @@ import {
   type NotificationTarget,
 } from "../core/notifications";
 import { formatAgo } from "../core/recent";
-import { FrontIcon } from "./FrontPrimitives";
 import {
   announceFloatingLayer,
   nextFloatingLayerId,
@@ -46,6 +46,9 @@ export function NotificationBell({
 
   const counts = useMemo(() => countByImportance(items), [items]);
   const unread = counts.unreadImportant + counts.unreadRoutine;
+
+  /** Only the kinds there is something of, plus the chosen one. */
+  const present = ALL_CATEGORIES.filter((cat) => cat === categoryFilter || items.some((item) => item.category === cat));
 
   const categoryLabel = (cat: NotificationCategory): string => {
     switch (cat) {
@@ -135,7 +138,7 @@ export function NotificationBell({
         data-tip={t("notifications.title")}
         onClick={() => setOpen((o) => !o)}
       >
-        <FrontIcon name="bell" size={18} />
+        <Icon name="bell" />
         {unread > 0 && <span className="bell-dot" aria-hidden="true" />}
       </button>
       {open &&
@@ -231,25 +234,27 @@ export function NotificationBell({
                   </button>
                 </div>
 
-                <div className="eco-cat-bar" role="group" aria-label={t("notifications.title")}>
-                  <button
-                    type="button"
-                    className={`eco-cat-btn ${categoryFilter === "all" ? "is-active" : ""}`.trim()}
-                    onClick={() => setCategoryFilter("all")}
-                  >
-                    {t("ecosystem.common.all")}
-                  </button>
-                  {ALL_CATEGORIES.map((cat) => (
+                {present.length > 1 && (
+                  <div className="eco-cat-bar" role="group" aria-label={t("notifications.title")}>
                     <button
-                      key={cat}
                       type="button"
-                      className={`eco-cat-btn ${categoryFilter === cat ? "is-active" : ""}`.trim()}
-                      onClick={() => setCategoryFilter(cat)}
+                      className={`eco-cat-btn ${categoryFilter === "all" ? "is-active" : ""}`.trim()}
+                      onClick={() => setCategoryFilter("all")}
                     >
-                      {categoryLabel(cat)}
+                      {t("ecosystem.common.all")}
                     </button>
-                  ))}
-                </div>
+                    {present.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        className={`eco-cat-btn ${categoryFilter === cat ? "is-active" : ""}`.trim()}
+                        onClick={() => setCategoryFilter(cat)}
+                      >
+                        {categoryLabel(cat)}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {filteredItems.length === 0 ? (
                   <div className="bell-empty-wrap">

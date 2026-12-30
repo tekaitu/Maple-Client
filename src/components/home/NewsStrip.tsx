@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import type { UpdateCheck } from "../../api/types";
@@ -6,7 +7,6 @@ import { notify } from "../../core/notifications";
 import { useMapleDashboard } from "../../hooks/useMapleDashboard";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
-import { FrontIcon } from "../FrontPrimitives";
 import { FilterChips, SectionHeading } from "../LauncherDesign";
 
 type Kind = "update" | "announcement";
@@ -67,7 +67,7 @@ export function NewsCard({ entry, art, wide = false }: { entry: NewsEntry; art: 
   const body = (
     <>
       <span className="mh-news__art" aria-hidden="true">
-        {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <FrontIcon name="news" size={24} />}
+        {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <Icon name="news" size={24} />}
         <span className={`mh-badge ${entry.highlighted ? "is-new" : ""}`.trim()}>{entry.badge}</span>
       </span>
       <span className="mh-news__copy">

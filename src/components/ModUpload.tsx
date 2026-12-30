@@ -11,7 +11,7 @@ import {
   needsConfirmation,
   readBase64,
 } from "../core/upload";
-import { UploadIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Banner, Card } from "./ui";
 
 type FileState = "inspecting" | "ready" | "installing" | "installed" | "failed";
@@ -188,7 +188,7 @@ export function ModUpload({
     <Card
       id="mod-upload"
       title="Upload mods"
-      icon={<UploadIcon />}
+      icon={<Icon name="upload" />}
       description="Install .jar mods you already have. Each file is checked before anything is written."
     >
       <div
@@ -201,11 +201,11 @@ export function ModUpload({
         onDrop={onDrop}
       >
         <span className="upload-drop-icon" aria-hidden="true">
-          <UploadIcon />
+          <Icon name="upload" />
         </span>
         <div className="upload-drop-text">
           <strong>Choose .jar files</strong>
-          <span className="muted small">or drop them here · several mods at once is fine</span>
+          <span className="muted small">or drop them here, several mods at once is fine</span>
         </div>
         <button
           type="button"
@@ -320,7 +320,7 @@ export function ModUpload({
           <div className="upload-actions">
             <span className="muted small">
               {installable.length === 1 ? "1 mod ready" : `${installable.length} mods ready`}
-              {blocked.length > 0 && ` · ${blocked.length} cannot be installed`}
+              {blocked.length > 0 && `, ${blocked.length} cannot be installed`}
             </span>
             <div className="upload-buttons">
               <button type="button" className="btn btn-small" disabled={busy} onClick={clear}>
@@ -332,7 +332,7 @@ export function ModUpload({
                 disabled={busy || !fabricReady || installable.length === 0}
                 onClick={() => void install()}
               >
-                <UploadIcon />
+                <Icon name="upload" />
                 {busy
                   ? progress
                     ? `Installing ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`

@@ -45,6 +45,8 @@ const PAGE_LINES: Record<PageId, string> = {
   mods: "Managing mods",
   modpacks: "Managing modpacks",
   skins: "Choosing a skin",
+  capes: "Choosing a cape",
+  closet: "Dressing up in the closet",
   servers: "Looking at servers",
   friends: "Chatting with friends",
   news: "Reading Maple release notes",

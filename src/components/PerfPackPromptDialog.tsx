@@ -5,7 +5,7 @@ import type { PerfPackChoice, PerfPackResult } from "../api/types";
 import { requiredJava } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { Button } from "./Button";
-import { CpuIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Banner, Spinner } from "./ui";
 
 type StepStage = "prompt" | "installing" | "review";
@@ -126,7 +126,7 @@ export function PerfPackPromptDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="row" style={{ alignItems: "center", gap: "0.6rem" }}>
-          <CpuIcon />
+          <Icon name="chip" />
           <h2 className="modal-title" id="perf-pack-prompt-title">
             Would you like us to install performance mods to improve your Minecraft experience?
           </h2>

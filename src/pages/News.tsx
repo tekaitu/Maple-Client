@@ -1,10 +1,11 @@
+import { PageHeader } from "../components/ui";
+import { Icon } from "../components/Icon";
 import { useState } from "react";
 import type { UpdateCheck } from "../api/types";
 import { versionArt } from "../core/art";
 import { Button } from "../components/Button";
-import { FrontIcon } from "../components/FrontPrimitives";
 import { NewsCard, openNews, useNews } from "../components/home/NewsStrip";
-import { FilterChips, PageHeading, StatusPill } from "../components/LauncherDesign";
+import { FilterChips, StatusPill } from "../components/LauncherDesign";
 import { useTranslation } from "../i18n";
 
 /** The website's announcements and the notes of the newest release. */
@@ -34,10 +35,8 @@ export function NewsPage({
 
   return (
     <div className="page news-page">
-      <PageHeading
-        eyebrow="MAPLE CLIENT"
+      <PageHeader
         title={t("nav.news")}
-        description="Announcements from the Maple team and official release notes."
         actions={
           <>
             {release && announcements.length > 0 && (
@@ -55,7 +54,9 @@ export function NewsPage({
             {checkButton}
           </>
         }
-      />
+      >
+        Announcements from the Maple team and official release notes.
+      </PageHeader>
 
       {filter !== "announcement" &&
         (check && release ? (
@@ -67,17 +68,13 @@ export function NewsPage({
               </StatusPill>
               {check.publishedAt && <time dateTime={check.publishedAt}>{new Date(check.publishedAt).toLocaleDateString()}</time>}
             </div>
-            <p>
-              {check.available
-                ? `Version ${check.latest} is available. You are currently running ${check.current}.`
-                : `You are up to date on Maple Client ${check.current}.`}
-            </p>
+            {check.available && <p>You are running {check.current}.</p>}
             {check.notes ? (
               <pre className="mh-release__notes">{check.notes}</pre>
             ) : (
               <p className="muted">No release notes were published for this version.</p>
             )}
-            {check.installMessage && <p className="muted small">{check.installMessage}</p>}
+            {check.available && check.installMessage && <p className="muted small">{check.installMessage}</p>}
             {release.url && (
               <Button size="sm" variant="primary" onClick={() => openNews(release)}>
                 Open official release
@@ -86,7 +83,7 @@ export function NewsPage({
           </article>
         ) : (
           <div className="mh-panel mh-release-note" role="status">
-            <FrontIcon name="download" size={18} />
+            <Icon name="download" />
             <p>
               <strong>{checking ? "Checking the official release feed…" : error ?? "Updates have not been checked yet."}</strong>
             </p>

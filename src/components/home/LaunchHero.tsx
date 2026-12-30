@@ -1,3 +1,4 @@
+import { Icon } from "../Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import type { InstanceView } from "../../api/types";
@@ -9,7 +10,7 @@ import { readRecentServers, subscribeRecentServers } from "../../core/servers";
 import type { AppData } from "../../hooks/useAppData";
 import { useTranslation } from "../../i18n";
 import { ContextMenu } from "../ContextMenu";
-import { CustomSelect, FrontIcon, LogoBox, type CustomSelectOption } from "../FrontPrimitives";
+import { CustomSelect, LogoBox, type CustomSelectOption } from "../FrontPrimitives";
 import type { PageId } from "../Navigation";
 import { PlayPanel } from "../PlayPanel";
 
@@ -89,13 +90,12 @@ function useLaunchChoices(data: AppData, instances: InstanceView[]) {
       ...ordered.map((item) => ({
         value: `inst:${item.id}`,
         label: item.name,
-        note: `${item.minecraft} · ${item.loader === "fabric" ? "Fabric" : "Vanilla"}`,
+        note: `${item.minecraft}, ${item.loader === "fabric" ? "Fabric" : "Vanilla"}`,
         group: "Instances",
       })),
       ...releases.map((v) => ({
         value: `ver:${v}`,
         label: `${loaderName} ${v}`,
-        note: "Quick release",
         group: "Quick releases",
       })),
     ];
@@ -157,19 +157,19 @@ export function LaunchHero({
 
   const loaderText = (instance?.loader ?? selection.loader) === "fabric" ? "Fabric" : "Vanilla";
   const state = running
-    ? t("home.eyebrowRunning")
+    ? t("home.stateRunning")
     : installing
-      ? t("home.eyebrowPreparing")
+      ? t("home.statePreparing")
       : game.status?.installed
-        ? t("home.eyebrowReady")
-        : t("home.eyebrowSetup");
+        ? t("home.stateReady")
+        : t("home.stateSetup");
 
   return (
     <section className={`mh-hero ${artSrc ? "has-art" : ""}`.trim()} aria-labelledby="hero-title">
       {artSrc && <img className="mh-hero__art" src={artSrc} alt="" decoding="async" draggable={false} />}
       <div className="mh-hero__bar">
         <span className="mh-pill">
-          <FrontIcon name="clock" size={14} />
+          <Icon name="clock" size={16} />
           {t("launcher.instancePlaytime")}: <strong>{formatPlaytime(counted?.playTimeMs ?? 0)}</strong>
         </span>
         <button
@@ -188,17 +188,15 @@ export function LaunchHero({
 
       <div className="mh-hero__body">
         <LogoBox compact />
-        <h1 id="hero-title">Maple Client</h1>
+        <h1 id="hero-title">{instance?.name ?? `Minecraft ${selection.version}`}</h1>
         <p className="mh-hero__version" aria-label="Selected version">
           <span className={`mh-state ${running ? "is-running" : game.status?.installed ? "is-ready" : ""}`.trim()}>{state}</span>
           <span>
-            Minecraft {selection.version} · {loaderText}
+            {instance ? `Minecraft ${selection.version} ${t("home.withLoader", { loader: loaderText })}` : loaderText}
             {instance?.loader === "fabric" && instance.loaderVersion ? ` ${instance.loaderVersion}` : ""}
           </span>
         </p>
-        <p className="mh-hero__text">
-          {meta?.description || (instance && game.status?.installed ? t("home.heroSubtitleInstance") : t("home.heroSubtitle"))}
-        </p>
+        {meta?.description && <p className="mh-hero__text">{meta.description}</p>}
         <div className="mh-hero__launch">
           <PlayPanel data={data} onNavigate={onNavigate} onOpenAccount={onOpenAccount} variant="quick" />
           <CustomSelect
@@ -261,7 +259,7 @@ export function LaunchHero({
                 : id === "plain"
                   ? t("launcher.backgroundPlain")
                   : `Minecraft ${id}`,
-            icon: id === art ? <FrontIcon name="check" size={15} /> : <span />,
+            icon: id === art ? <Icon name="check" size={16} /> : <span />,
             onSelect: () => setHeroArt(id),
           }))}
         />

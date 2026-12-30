@@ -107,8 +107,11 @@
   color: var(--text-soft);
   box-shadow: none;
 }
-#root .ui-btn-icon svg,
-#root .icon-btn svg { display: block; width: 16px; height: 16px; }
+#root .ui-btn-icon .icon,
+#root .icon-btn .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 #root .ui-btn-icon:hover:not(:disabled),
 #root .icon-btn:hover:not(:disabled) {
   border-color: var(--border-strong);
@@ -192,25 +195,22 @@
 
 /* ------------------------------------------------------------ icon + label alignment */
 #root .ui-btn-icon-slot,
-#root .btn > svg,
-#root .btn-pill > svg,
-#root .btn-small > svg {
-  display: inline-flex;
+#root .btn > .icon,
+#root .btn-pill > .icon,
+#root .btn-small > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
   align-items: center;
   justify-content: center;
-  flex: none;
-  width: 16px;
-  height: 16px;
 }
-#root .btn > svg,
-#root .btn-pill > svg,
-#root .btn-small > svg,
-#root .ui-btn-icon-slot svg,
+#root .btn > .icon,
+#root .btn-pill > .icon,
+#root .btn-small > .icon,
+#root .ui-btn-icon-slot .icon,
 #root .ui-btn-icon-slot .brand-icon,
 #root .ui-btn-icon-slot img {
-  display: block;
-  width: 16px;
-  height: 16px;
+  --cell: 16px;
+  --sheet: var(--icons-16);
 }
 #root .ui-btn-label {
   display: block;
@@ -219,10 +219,16 @@
   text-overflow: ellipsis;
 }
 #root .ui-btn-sm .ui-btn-icon-slot,
-#root .ui-btn-sm .ui-btn-icon-slot svg,
-#root .btn-small > svg { width: 14px; height: 14px; }
+#root .ui-btn-sm .ui-btn-icon-slot .icon,
+#root .btn-small > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 #root .ui-btn-lg .ui-btn-icon-slot,
-#root .ui-btn-lg .ui-btn-icon-slot svg { width: 18px; height: 18px; }
+#root .ui-btn-lg .ui-btn-icon-slot .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20);
+}
 
 #root .ui-btn-spinner {
   width: 14px;
@@ -241,7 +247,6 @@
   gap: 6px;
   line-height: 1;
 }
-#root .seg button svg { display: block; }
 
 :root[data-theme="light"] #root .ui-btn:not(.ui-btn-primary):not(.ui-btn-danger):not(.ui-btn-ghost),
 :root[data-theme="light"] #root .btn:not(.btn-primary):not(.btn-danger):not(.btn-quiet):not(.btn-discord):not(.btn-signin),
