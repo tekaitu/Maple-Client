@@ -210,6 +210,8 @@ subprojects { port ->
         task.javaLauncher = toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(javaMajor) }
         task.jvmArgs.add('-Xmx2G')
     }
+    // Minecraft's list names some files twice, and two downloads of the same file at once break each other.
+    tasks.withType(net.fabricmc.loom.task.DownloadAssetsTask).configureEach { downloadThreads = 1 }
     tasks.register('checkHooks', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
         description = 'Starts the game with the finished mod file and fails if one of its hooks finds no target.'
         game(it)
