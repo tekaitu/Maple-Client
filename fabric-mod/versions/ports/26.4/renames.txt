@@ -1,0 +1,30 @@
+# 26.4 took its textures apart (providers and handles instead of texture objects), gave the interface its own pipelines and no longer passes
+# the mouse and the frame time through every drawing call.
+/\bRenderPipeline pipeline\(\) \{ return RenderPipelines\.GUI_TEXTURED; \}/ => net.minecraft.client.gui.GuiPipeline pipeline() { return net.minecraft.client.gui.GuiPipeline.TEXTURED; }
+/\b(net\.minecraft\.client\.renderer\.)?RenderPipelines\.GUI_TEXTURED\b/ => net.minecraft.client.gui.GuiPipeline.TEXTURED
+/(void \w+\(GuiGraphicsExtractor g), int (\w+), int (\w+), float (\w+)\) \{/ => $1) { int $2 = g.mouseX(), $3 = g.mouseY(); float $4 = g.partialTicks();
+/parent\.extractRenderState\(g, -1, -1, delta\)/ => g.extractWithoutMouse(() -> parent.extractRenderState(g))
+/\b(extract\w+)\(g, (mx, my|mouseX, mouseY), delta\)/ => $1(g)
+/\bextractPanorama\(g, delta\)/ => extractPanorama(g)
+/\bisHoveredOrFocused\(\)/ => isHighlighted()
+/\b(search|box)\.visible = (\w+);/ => $1.setVisible($2);
+/mc\.mouseHandler\.([xy])pos\(\) \* host\.\w+ \/ Math\.max\(1, mc\.getWindow\(\)\.getScreen\w+\(\)\)/ => dev.mapleclient.client.render.Mouse.$1(mc)
+/\b(mc\.mouseHandler|mouse|net\.minecraft\.client\.Minecraft\.getInstance\(\)\.mouseHandler)\.is(Left|Right|Middle)Pressed\(\)/ => dev.mapleclient.client.render.Mouse.is$2Pressed()
+/import net\.minecraft\.client\.renderer\.texture\.DynamicTexture;/ => import dev.mapleclient.client.render.PaintedTexture;
+/\bnew DynamicTexture\(/ => new PaintedTexture(
+/\bDynamicTexture(\[\]| texture;|\[VANILLA)/ => PaintedTexture$1
+/(Minecraft\.getInstance\(\)|client|mc)\.getTextureManager\(\)\.(register|release)\(/ => dev.mapleclient.client.render.Textures.$2(
+/\btextures\.register\(/ => dev.mapleclient.client.render.Textures.register(
+/getFluidInCamera\(\)/ => getFogType()
+/\(GuiGraphicsExtractor graphics, RenderPipeline pipeline,/ => (GuiGraphicsExtractor graphics, net.minecraft.client.gui.GuiPipeline pipeline,
+/GuiGraphicsExtractor;blitSprite\(Lcom\/mojang\/renderpearl\/api\/pipeline\/RenderPipeline;/ => GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;
+com.mojang.renderpearl.api.pipeline.RenderPipeline => com.mojang.blaze3d.pipeline.RenderPipeline
+net.minecraft.client.renderer.RenderPipelines => net.minecraft.client.renderer.pipeline.RenderPipelines
+/lambda\$createPauseMenu\$10/ => lambda\$createPauseMenu\$9
+/, DeltaTracker deltaTracker(, CallbackInfo ci\)|\) \{)/ => $1
+/\(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci\)/ => (GuiGraphicsExtractor graphics, CallbackInfo ci)
+/gui\/Font;IIILnet\/minecraft\/client\/gui\/components\/ChatComponent/ => gui/Font;ILnet/minecraft/client/gui/components/ChatComponent
+/Font font, int tick, int mouseX, int mouseY, ChatComponent/ => Font font, int tick, ChatComponent
+/(SubmitNodeCollector;ILnet\/minecraft\/resources\/Identifier;II\))V/ => $1I
+/core\/screenquad/ => core/screentriangle
+/(extractScoreboardSidebar\(Lnet\/minecraft\/client\/gui\/GuiGraphicsExtractor;)Lnet\/minecraft\/client\/DeltaTracker;\)/ => $1)

@@ -1,0 +1,90 @@
+# The HUD was drawn by one long method, without a method for each part.
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+import net.minecraft.world.scores.Team;
+====
+import net.minecraft.world.scores.Team;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import org.objectweb.asm.Opcodes;
+>>>>
+<<<<
+    @Inject(method = "renderTitle", at = @At("HEAD"), cancellable = true, require = 0)
+    private void maple$hideTitle(GuiGraphics graphics, float partialTick, CallbackInfo ci) { if (PvpHooks.titlesHidden()) ci.cancel(); }
+====
+    /** The game draws neither line when there is no title. */
+    @ModifyExpressionValue(method = "render", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, ordinal = 0, target = "Lnet/minecraft/client/gui/Gui;title:Lnet/minecraft/network/chat/Component;"))
+    private Component maple$hideTitle(Component title) { return PvpHooks.titlesHidden() ? null : title; }
+>>>>
+<<<<
+    @ModifyArgs(method = "renderTitle", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"), require = 0)
+====
+    @ModifyArgs(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"), require = 0)
+>>>>
+<<<<
+    @Inject(method = "renderScoreboardSidebar", at = @At("HEAD"), require = 0)
+====
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/client/gui/Gui;renderEffects(Lnet/minecraft/client/gui/GuiGraphics;)V"), require = 0)
+>>>>
+<<<<
+    @WrapOperation(method = "renderOverlayMessage", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/Gui;drawBackdrop(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;III)V"), require = 0)
+====
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", ordinal = 0,
+        target = "Lnet/minecraft/client/gui/Gui;drawBackdrop(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;III)V"), require = 0)
+>>>>
+
+# One method cut a message into lines and kept it.
+@@ dev/mapleclient/client/mixin/ChatComponentMixin.java
+<<<<
+    @ModifyVariable(method = "addMessageToDisplayQueue", at = @At("HEAD"), argsOnly = true, require = 0)
+    private GuiMessage maple$hideName(GuiMessage message) { return PvpHooks.hideNameInChat(message); }
+====
+    @ModifyArg(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V", index = 0, require = 0,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ComponentRenderUtils;wrapComponents(Lnet/minecraft/network/chat/FormattedText;ILnet/minecraft/client/gui/Font;)Ljava/util/List;"))
+    private FormattedText maple$hideName(FormattedText message) { return message instanceof Component text ? PvpHooks.hideNameInChat(new GuiMessage(0, text, null, null)).content() : message; }
+>>>>
+<<<<
+    @ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100), require = 0)
+====
+    @ModifyConstant(method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;ILnet/minecraft/client/GuiMessageTag;Z)V", constant = @Constant(intValue = 100), require = 0)
+>>>>
+<<<<
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+====
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import net.minecraft.network.chat.FormattedText;
+>>>>
+
+# The page was built again when the window changed its size.
+@@ dev/mapleclient/client/mixin/PackSelectionScreenMixin.java
+<<<<
+    @Inject(method = "repositionElements", at = @At("TAIL"))
+    private void maple$place(CallbackInfo ci) {
+====
+    @Unique private void maple$place(CallbackInfo ci) {
+>>>>
+
+# A nametag did not know the moment between two ticks.
+@@ dev/mapleclient/client/mixin/EntityRendererMixin.java
+<<<<
+        target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;renderNameTag(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/network/chat/Component;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IF)V"))
+    private void maple$nametag(EntityRenderer<?> self, Entity entity, Component name, PoseStack pose, MultiBufferSource buffers, int light, float partial, Operation<Void> original) {
+====
+        target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;renderNameTag(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/network/chat/Component;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void maple$nametag(EntityRenderer<?> self, Entity entity, Component name, PoseStack pose, MultiBufferSource buffers, int light, Operation<Void> original) {
+>>>>
+<<<<
+            original.call(self, entity, shown, pose, buffers, light, partial);
+            return;
+====
+            original.call(self, entity, shown, pose, buffers, light);
+            return;
+>>>>
+<<<<
+        original.call(self, entity, shown, pose, buffers, light, partial);
+        pose.popPose();
+====
+        original.call(self, entity, shown, pose, buffers, light);
+        pose.popPose();
+>>>>

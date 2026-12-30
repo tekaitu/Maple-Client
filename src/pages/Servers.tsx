@@ -169,7 +169,7 @@ export function ServersPage({
   // The same choice as the Play button: the instance's own Java first, then one that fits its version.
   const javaPath =
     data.selection.instance?.javaPath ??
-    (data.java.status === "ready" ? javaForVersion(data.java.data, requiredJava(version))?.path : null) ??
+    (data.java.status === "ready" ? javaForVersion(data.java.data, requiredJava(version, data.selection.instance?.loader ?? data.selection.loader))?.path : null) ??
     null;
 
   // A launch that settles clears the button; the game's own state stays the source of truth.

@@ -52,7 +52,10 @@ export const LEGACY_ART = "/assets/versions/other.jpg";
 export function versionArt(version: string): string | null {
   const parts = version.split(".");
   const minor = Number(parts[1]);
-  if (parts[0] !== "1" || !Number.isFinite(minor)) return null;
+  if (!Number.isFinite(minor)) return null;
+  // Releases numbered by year have no picture of their own here yet; they follow 1.21.
+  if (Number(parts[0]) >= 26) return FAMILY_ART_LIST[0].src;
+  if (parts[0] !== "1") return null;
   return FAMILY_ART_LIST.find((entry) => entry.minor === minor)?.src ?? LEGACY_ART;
 }
 

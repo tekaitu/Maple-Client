@@ -1,0 +1,2 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+b2a7ad3d8f17 dev/mapleclient/client/compat/Pictures.java

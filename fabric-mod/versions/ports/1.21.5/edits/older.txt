@@ -1,0 +1,381 @@
+# Drawing the interface in batches, and other names of 1.21.5.
+@@ dev/mapleclient/client/mixin/GuiGraphicsMixin.java
+<<<<
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+====
+import net.minecraft.client.renderer.MultiBufferSource;
+>>>>
+<<<<
+    @Shadow @Final GuiRenderState guiRenderState;
+====
+    @Shadow @Final private MultiBufferSource.BufferSource bufferSource;
+>>>>
+<<<<
+    @Override public void maple$submit(GuiElementRenderState element) { guiRenderState.submitGuiElement(element); }
+====
+    @Override public MultiBufferSource.BufferSource maple$buffers() { return bufferSource; }
+>>>>
+
+@@ dev/mapleclient/client/render/Quads.java
+<<<<
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
+====
+>>>>
+<<<<
+        float[] quads = Arrays.copyOf(corners, count * FLOATS);
+        int[] tints = Arrays.copyOf(colors, count * 2);
+        count = 0;
+        Matrix4f pose = new Matrix4f(g.pose().last().pose());
+        ElementSink sink = (ElementSink) g;
+        ScreenRectangle scissor = sink.maple$clip(), bounds = bounds(quads, pose);
+        if (scissor != null) bounds = scissor.intersection(bounds);
+        if (bounds != null) sink.maple$submit(new Element(quads, tints, pose, texture, scissor, bounds));
+    }
+====
+        VertexConsumer out = ((ElementSink) g).maple$buffers().getBuffer(texture.batch());
+        Matrix4f pose = g.pose().last().pose();
+        for (int quad = 0; quad < count; quad++) {
+            int i = quad * FLOATS;
+            float x0 = corners[i], y0 = corners[i + 1], x1 = corners[i + 2], y1 = corners[i + 3];
+            float u0 = corners[i + 4], v0 = corners[i + 5], u1 = corners[i + 6], v1 = corners[i + 7];
+            int left = colors[quad * 2], right = colors[quad * 2 + 1];
+            out.addVertex(pose, x0, y0, 0).setUv(u0, v0).setColor(left);
+            out.addVertex(pose, x0, y1, 0).setUv(u0, v1).setColor(left);
+            out.addVertex(pose, x1, y1, 0).setUv(u1, v1).setColor(right);
+            out.addVertex(pose, x1, y0, 0).setUv(u1, v0).setColor(right);
+        }
+        count = 0;
+    }
+>>>>
+<<<<
+    private record Element(float[] quads, int[] tints, Matrix4f pose, TextureSetup textureSetup, ScreenRectangle scissorArea,
+                           ScreenRectangle bounds) implements GuiElementRenderState {
+        @Override public RenderPipeline pipeline() { return RenderPipelines.GUI_TEXTURED; }
+
+        @Override public void buildVertices(VertexConsumer out, float depth) {
+            for (int i = 0, tint = 0; i < quads.length; i += FLOATS, tint += 2) {
+                float x0 = quads[i], y0 = quads[i + 1], x1 = quads[i + 2], y1 = quads[i + 3];
+                float u0 = quads[i + 4], v0 = quads[i + 5], u1 = quads[i + 6], v1 = quads[i + 7];
+                int left = tints[tint], right = tints[tint + 1];
+                out.addVertex(pose, x0, y0, depth).setUv(u0, v0).setColor(left);
+                out.addVertex(pose, x0, y1, depth).setUv(u0, v1).setColor(left);
+                out.addVertex(pose, x1, y1, depth).setUv(u1, v1).setColor(right);
+                out.addVertex(pose, x1, y0, depth).setUv(u1, v0).setColor(right);
+            }
+        }
+    }
+====
+>>>>
+
+@@ dev/mapleclient/client/render/SceneRenderer.java
+<<<<
+import net.minecraft.client.gui.render.state.GuiElementRenderState;
+====
+>>>>
+<<<<
+            ((ElementSink) g).maple$submit(new Element(quads, SCENE.opacity(), new Matrix4f(g.pose().last().pose()), texture, screen));
+====
+            new Element(quads, SCENE.opacity(), g.pose().last().pose()).buildVertices(((ElementSink) g).maple$buffers().getBuffer(texture.batch()), 0);
+>>>>
+<<<<
+        ScreenRectangle screen = new ScreenRectangle(0, 0, width, height);
+====
+>>>>
+<<<<
+    private record Element(float[] quads, float opacity, Matrix4f pose, TextureSetup textureSetup, ScreenRectangle bounds) implements GuiElementRenderState {
+        @Override public RenderPipeline pipeline() { return RenderPipelines.GUI_TEXTURED; }
+        @Override public ScreenRectangle scissorArea() { return null; }
+====
+    private record Element(float[] quads, float opacity, Matrix4f pose) {
+>>>>
+<<<<
+        @Override public void buildVertices(VertexConsumer out, float depth) {
+====
+        void buildVertices(VertexConsumer out, float depth) {
+>>>>
+
+@@ dev/mapleclient/client/nativeui/MapleUiBlurRenderer.java
+<<<<
+import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+import net.minecraft.client.renderer.UniformValue;
+====
+import org.joml.Vector3f;
+>>>>
+<<<<
+        final CachedOrthoProjectionMatrixBuffer projection;
+====
+>>>>
+<<<<
+        Backdrop(PostChain chain, CachedOrthoProjectionMatrixBuffer projection, int divisor) {
+====
+        Backdrop(PostChain chain, int divisor) {
+>>>>
+<<<<
+            this.projection = projection;
+====
+>>>>
+<<<<
+                Vector2f from = matrix.transformPosition(left + inset, top + start, new Vector2f());
+====
+                Vector3f from = matrix.last().pose().transformPosition(left + inset, top + start, 0, new Vector3f());
+>>>>
+<<<<
+                Vector2f to = matrix.transformPosition(right - inset, top + end, new Vector2f());
+====
+                Vector3f to = matrix.last().pose().transformPosition(right - inset, top + end, 0, new Vector3f());
+>>>>
+<<<<
+            // What follows is drawn on top of the blur.
+            graphics.nextStratum();
+====
+>>>>
+<<<<
+        backdrop.chain.addToFrame(frame, main.width, main.height, targets);
+====
+        backdrop.chain.addToFrame(frame, main.width, main.height, targets, null);
+>>>>
+<<<<
+        CachedOrthoProjectionMatrixBuffer projection = new CachedOrthoProjectionMatrixBuffer(
+            "Maple UI backdrop projection", 0.1f, 1000f, false);
+====
+>>>>
+<<<<
+        ResourceLocation screenQuad = ResourceLocation.withDefaultNamespace("post/screenquad");
+====
+        ResourceLocation screenQuad = ResourceLocation.withDefaultNamespace("post/blur");
+>>>>
+<<<<
+        Map<String, List<UniformValue>> horizontal = Map.of("BlurConfig", List.of(
+            new UniformValue.Vec2Uniform(new Vector2f(1.0f, 0.0f)), new UniformValue.FloatUniform(radius)));
+        Map<String, List<UniformValue>> vertical = Map.of("BlurConfig", List.of(
+            new UniformValue.Vec2Uniform(new Vector2f(0.0f, 1.0f)), new UniformValue.FloatUniform(radius / (float) divisor)));
+====
+        List<PostChainConfig.Uniform> horizontal = List.of(
+            new PostChainConfig.Uniform("BlurDir", "vec2", Optional.of(List.of(1.0f, 0.0f))), new PostChainConfig.Uniform("Radius", "float", Optional.of(List.of((float) radius))));
+        List<PostChainConfig.Uniform> vertical = List.of(
+            new PostChainConfig.Uniform("BlurDir", "vec2", Optional.of(List.of(0.0f, 1.0f))), new PostChainConfig.Uniform("Radius", "float", Optional.of(List.of(radius / (float) divisor))));
+>>>>
+<<<<
+                ResourceLocation.fromNamespaceAndPath("maple_ui", "region_blur"), projection);
+====
+                ResourceLocation.fromNamespaceAndPath("maple_ui", "region_blur"));
+>>>>
+<<<<
+            return new Backdrop(chain, projection, divisor);
+====
+            return new Backdrop(chain, divisor);
+>>>>
+<<<<
+            projection.close();
+====
+>>>>
+<<<<
+        backdrop.chain.close();
+        backdrop.projection.close();
+====
+>>>>
+<<<<
+import org.joml.Vector2f;
+====
+>>>>
+<<<<
+import java.util.Map;
+====
+import java.util.Map;
+import java.util.Optional;
+>>>>
+
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+        .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+====
+        .withUniform("Keep", UniformType.FLOAT)
+>>>>
+<<<<
+        try (var pass = commands.createRenderPass(() -> "Maple motion blur", next.getColorTexture(), OptionalInt.empty())) {
+====
+        try (var pass = commands.createRenderPass(next.getColorTexture(), OptionalInt.empty())) {
+>>>>
+<<<<
+            pass.setUniform("DynamicTransforms", amount);
+====
+            pass.setUniform("Keep", keep);
+>>>>
+<<<<
+            pass.drawIndexed(0, 0, 6, 1);
+====
+            pass.drawIndexed(0, 6);
+>>>>
+<<<<
+        var amount = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(), new Vector4f(1, 1, 1, keep), new Vector3f(), new Matrix4f(), 1);
+====
+>>>>
+
+@@ dev/mapleclient/client/render/SharpImages.java
+<<<<
+        float scale = guiScale * (float) Math.hypot(pose.m00(), pose.m01());
+====
+        float scale = guiScale * (float) Math.hypot(pose.last().pose().m00(), pose.last().pose().m01());
+>>>>
+<<<<
+        pose.m20 = Math.round(pose.m20 * guiScale) / (float) guiScale;
+        pose.m21 = Math.round(pose.m21 * guiScale) / (float) guiScale;
+====
+        var at = pose.last().pose();
+        at.m30(Math.round(at.m30() * guiScale) / (float) guiScale);
+        at.m31(Math.round(at.m31() * guiScale) / (float) guiScale);
+>>>>
+
+@@ dev/mapleclient/client/render/GpuImage.java
+<<<<
+        texture = device.createTexture(name, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, width, height, 1, 1);
+        textureView = device.createTextureView(texture);
+====
+        texture = device.createTexture(name, TextureFormat.RGBA8, width, height, 1);
+>>>>
+<<<<
+            .writeToTexture(texture, image, 0, 0, x, y, image.getWidth(), image.getHeight(), 0, 0);
+====
+            .writeToTexture(texture, image, 0, x, y, image.getWidth(), image.getHeight(), 0, 0);
+>>>>
+
+@@ dev/mapleclient/client/render/RestingItem.java
+<<<<
+    void maple$scale(float scale);
+====
+    void maple$scale(float scale);
+
+    /** The box around the model of an item. */
+    static net.minecraft.world.phys.AABB box(net.minecraft.client.renderer.item.ItemStackRenderState item) {
+        var box = new net.minecraft.world.phys.AABB.Builder();
+        item.visitExtents(box::include);
+        return box.build();
+    }
+>>>>
+
+@@ dev/mapleclient/client/mixin/PauseScreenMixin.java
+<<<<
+        if (disconnectButton.getMessage().getString().equals(LeaveGuardMod.LABEL)) disconnectButton.setMessage(CommonComponents.disconnectButtonLabel(minecraft.isLocalServer()));
+====
+        if (disconnectButton.getMessage().getString().equals(LeaveGuardMod.LABEL)) disconnectButton.setMessage(minecraft.isLocalServer() ? Component.translatable("menu.returnToMenu") : CommonComponents.GUI_DISCONNECT);
+>>>>
+
+@@ dev/mapleclient/client/mixin/JoinMultiplayerScreenMixin.java
+<<<<
+        net.minecraft.client.gui.screens.PauseScreen.disconnectFromWorld(minecraft, ClientLevel.DEFAULT_QUIT_MESSAGE);
+====
+        {
+            boolean own = minecraft.isLocalServer();
+            minecraft.level.disconnect();
+            if (own) minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+            else minecraft.disconnect();
+        }
+>>>>
+
+@@ dev/mapleclient/client/ui/ReportForm.java
+<<<<
+        box = MultiLineEditBox.builder().setX(field.x() + 2).setY(field.y() + 1).setTextColor(t.text).setTextShadow(false).setCursorColor(t.text)
+            .setShowBackground(false).setShowDecorations(false).build(InputFont.small(font), field.w() - 4, field.h() - 2, Component.literal("What happened"));
+====
+        box = new dev.mapleclient.client.compat.PlainTextArea(InputFont.small(font), field.x() + 2, field.y() + 1, field.w() - 4, field.h() - 2, Component.literal("What happened"), t.text);
+>>>>
+
+@@ dev/mapleclient/client/mixin/RenderTypeMixin.java
+<<<<
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "draw", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/systems/RenderSystem;getShaderLineWidth()F"), require = 0)
+    private float maple$lineWidth() {
+        return dev.mapleclient.client.render.LineWidth.of(com.mojang.blaze3d.systems.RenderSystem.getShaderLineWidth());
+    }
+====
+>>>>
+<<<<
+    @ModifyArg(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/DynamicUniforms;writeTransform(Lorg/joml/Matrix4fc;Lorg/joml/Vector4fc;Lorg/joml/Vector3fc;Lorg/joml/Matrix4fc;F)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
+        index = 1, require = 0)
+    private Vector4fc maple$tintGlint(Vector4fc color) { return pipeline() == RenderPipelines.GLINT ? GlintColor.tint(color) : color; }
+====
+    // The colour of a batch comes from the game's shader colour.
+    @Inject(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;setupRenderState()V", shift = At.Shift.AFTER), require = 0)
+    private void maple$tintGlint(MeshData mesh, CallbackInfo ci) {
+        if (pipeline() != RenderPipelines.GLINT) return;
+        Vector4fc color = GlintColor.tint(WHITE);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(color.x(), color.y(), color.z(), color.w());
+    }
+
+    @Inject(method = "draw", at = @At("RETURN"), require = 0)
+    private void maple$plainAgain(MeshData mesh, CallbackInfo ci) {
+        if (pipeline() == RenderPipelines.GLINT) com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1, 1, 1, 1);
+    }
+
+    @org.spongepowered.asm.mixin.Unique private static final Vector4fc WHITE = new org.joml.Vector4f(1, 1, 1, 1);
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    public static void blitCrosshair(GuiGraphics g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, ResourceLocation sprite, int x, int y, int w, int h) {
+====
+    public static void blitCrosshair(GuiGraphics g, java.util.function.Function<ResourceLocation, net.minecraft.client.renderer.RenderType> pipeline, ResourceLocation sprite, int x, int y, int w, int h) {
+>>>>
+<<<<
+        g.blitSprite(CrosshairMod.nativeBlend(c) ? pipeline : net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sprite, nx, ny, s, s, CrosshairMod.argb(c));
+====
+        g.blitSprite(CrosshairMod.nativeBlend(c) ? pipeline : net.minecraft.client.renderer.RenderType::guiTextured, sprite, nx, ny, s, s, CrosshairMod.argb(c));
+>>>>
+
+@@ dev/mapleclient/client/mixin/LightTextureMixin.java
+<<<<
+/** Fullbright: the seventh number of the light map's settings is its brightness. */
+====
+/** Fullbright: the eighth number that the light map's shader gets is its brightness. */
+>>>>
+<<<<
+    @ModifyArg(method = "updateLightTexture", require = 0,
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/buffers/Std140Builder;putFloat(F)Lcom/mojang/blaze3d/buffers/Std140Builder;", ordinal = 6))
+    private float maple$brightness(float vanilla) { return PvpHooks.brightness(vanilla); }
+====
+    @ModifyArg(method = "updateLightTexture", index = 1, require = 0,
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderPass;setUniform(Ljava/lang/String;[F)V", ordinal = 7))
+    private float[] maple$brightness(float[] vanilla) {
+        vanilla[0] = PvpHooks.brightness(vanilla[0]);
+        return vanilla;
+    }
+>>>>
+
+
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+    @Inject(method = "render", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/Gui;renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"), require = 0)
+====
+    @Inject(method = "renderScoreboardSidebar", at = @At("HEAD"), require = 0)
+>>>>
+
+@@ dev/mapleclient/client/ui/MapleScreen.java
+<<<<
+        MapleTheme t = theme();
+        MapleTooltip.beginFrame(this);
+        if (activeTab() != null) drawHeader(g, t);
+====
+        MapleTheme t = theme();
+        drawBackground(g, mx, my, delta);
+        MapleTooltip.beginFrame(this);
+        if (activeTab() != null) drawHeader(g, t);
+>>>>
+<<<<
+    /** Panels, cards and static text. Widgets are drawn after this. */
+====
+    @Override public final void renderBackground(GuiGraphics g, int mx, int my, float delta) { }
+
+    /** Panels, cards and static text. Widgets are drawn after this. */
+>>>>
+
+@@ dev/mapleclient/client/MapleTitleScreen.java
+<<<<
+        MapleTheme t = theme();
+        MapleTooltip.beginFrame(this);
+====
+        MapleTheme t = theme();
+        drawBackground(g, mx, my, delta);
+        MapleTooltip.beginFrame(this);
+>>>>

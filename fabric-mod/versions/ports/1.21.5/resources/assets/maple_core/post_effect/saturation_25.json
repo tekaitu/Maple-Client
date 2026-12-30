@@ -1,0 +1,70 @@
+{
+  "targets": {
+    "swap": {}
+  },
+  "passes": [
+    {
+      "vertex_shader": "minecraft:post/sobel",
+      "fragment_shader": "minecraft:post/color_convolve",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main"
+        }
+      ],
+      "output": "swap",
+      "uniforms": [
+        {
+          "name": "RedMatrix",
+          "type": "vec3",
+          "values": [
+            0.39722,
+            0.50806,
+            0.09472
+          ]
+        },
+        {
+          "name": "GreenMatrix",
+          "type": "vec3",
+          "values": [
+            0.25833,
+            0.64694,
+            0.09472
+          ]
+        },
+        {
+          "name": "BlueMatrix",
+          "type": "vec3",
+          "values": [
+            0.25833,
+            0.50806,
+            0.23361
+          ]
+        }
+      ]
+    },
+    {
+      "vertex_shader": "minecraft:post/blit",
+      "fragment_shader": "minecraft:post/blit",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap"
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": [
+        {
+          "name": "ColorModulate",
+          "type": "vec4",
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      ]
+    }
+  ]
+}

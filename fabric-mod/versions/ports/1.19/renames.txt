@@ -1,0 +1,8 @@
+# 1.19.1 renamed or added these.
+/import net\.minecraft\.client\.gui\.components\.PlayerFaceRenderer;/ => // not on this release
+/PlayerFaceRenderer\.draw\(g\.pose\(\),x, y, size\)/ => dev.mapleclient.client.compat.GuiGraphics.face(g.pose(), x, y, size)
+/import net\.minecraft\.client\.gui\.components\.MultiLineEditBox;/ => import dev.mapleclient.client.compat.PlainTextArea;
+MultiLineEditBox => PlainTextArea
+/\? plain : wanted\), false\)/ => ? plain : wanted))
+/commandSigned\(text\.substring\(1\), null\)/ => command(text.substring(1))
+/chatSigned\(text, null\)/ => chat(text)

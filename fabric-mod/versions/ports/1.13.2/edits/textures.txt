@@ -1,0 +1,158 @@
+@@ dev/mapleclient/legacy/mod/LegacySkinLayers.java
+<<<<
+        boolean leggings = !player.inventory.armor.get(1).isEmpty(), mobHead = helmet != null && helmet.getItem() == Items.SKULL;
+====
+        boolean leggings = !player.inventory.armor.get(1).isEmpty(), mobHead = net.minecraft.block.Block.getBlockFromItem(helmet.getItem()) instanceof net.minecraft.block.SkullBlock;
+>>>>
+<<<<
+        BufferedImage downloaded = texture instanceof PlayerSkinTexture ? ((PlayerSkinTextureAccessor) texture).maple$image() : null;
+====
+        int[] downloaded = texture instanceof PlayerSkinTexture ? ((SkinPixels) texture).maple$pixels() : null;
+>>>>
+<<<<
+            known.building = SkinShape.later(() -> pixels(downloaded != null ? downloaded : read(skin)), slim, LegacyMods.skinDepth());
+====
+            known.building = SkinShape.later(() -> downloaded != null ? downloaded : pixels(read(skin)), slim, LegacyMods.skinDepth());
+>>>>
+<<<<
+            return TextureUtil.create(MinecraftClient.getInstance().getResourceManager().getResource(skin).getInputStream());
+====
+            return javax.imageio.ImageIO.read(MinecraftClient.getInstance().getResourceManager().getResource(skin).getInputStream());
+>>>>
+<<<<
+import dev.mapleclient.legacy.mixin.PlayerSkinTextureAccessor;
+====
+>>>>
+<<<<
+import net.minecraft.client.texture.TextureUtil;
+====
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyPlayerPreview.java
+<<<<
+            @Override public void method_0_4387(MinecraftProfileTexture.Type type, Identifier texture, MinecraftProfileTexture source) {
+====
+            @Override public void onSkinTextureAvailable(MinecraftProfileTexture.Type type, Identifier texture, MinecraftProfileTexture source) {
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyAtlas.java
+<<<<
+import net.minecraft.client.texture.TextureUtil;
+====
+>>>>
+<<<<
+            TextureUtil.prepareImage(texture, size, size);
+====
+            net.minecraft.class_1042.method_4521(texture, size, size);
+>>>>
+<<<<
+        GlStateManager.bindTexture(texture);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, region.x, region.y, region.width, region.height,
+====
+        GlStateManager.bindTexture(texture);
+        // The game's own uploads leave these as their last picture needed them.
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, region.x, region.y, region.width, region.height,
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyBackdrop.java
+<<<<
+            int id = new NativeImageBackedTexture(ImageIO.read(in)).getGlId();
+====
+            int id = new NativeImageBackedTexture(net.minecraft.client.texture.NativeImage.read(in)).getGlId();
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyServerRow.java
+<<<<
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(banner.width, banner.height);
+            System.arraycopy(banner.argb, 0, texture.getPixels(), 0, banner.argb.length);
+====
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(banner.width, banner.height, false);
+            for (int i = 0; i < banner.argb.length; i++) {
+                int argb = banner.argb[i];
+                texture.getPixels().setColor(i % banner.width, i / banner.width, argb & 0xFF00FF00 | (argb & 0xFF) << 16 | argb >> 16 & 0xFF);
+            }
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyLeaf.java
+<<<<
+    private static final int SIZE = 9, ADVANCE = 10;
+====
+    static final int SIZE = 9;
+    private static final int ADVANCE = 10;
+>>>>
+<<<<
+    /** Draws the leaf where the text renderer would draw a letter. The caller sets its color again. */
+    public static float draw(char c, float x, float y, float alpha) {
+        int mark = c - FIRST;
+        if (TEXTURES[mark] == 0 && !broken) TEXTURES[mark] = load(mark);
+        if (TEXTURES[mark] == 0) return ADVANCE;
+        GlStateManager.bindTexture(TEXTURES[mark]);
+        GlStateManager.color(1, 1, 1, alpha);
+        float top = y - 1;
+        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+        GL11.glTexCoord2f(0, 0);
+        GL11.glVertex3f(x, top, 0);
+        GL11.glTexCoord2f(0, 1);
+        GL11.glVertex3f(x, top + SIZE, 0);
+        GL11.glTexCoord2f(1, 0);
+        GL11.glVertex3f(x + SIZE, top, 0);
+        GL11.glTexCoord2f(1, 1);
+        GL11.glVertex3f(x + SIZE, top + SIZE, 0);
+        GL11.glEnd();
+        return ADVANCE;
+    }
+====
+    /** The texture with this mark, or 0 when it can't be read. */
+    static int texture(char c) {
+        int mark = c - FIRST;
+        if (TEXTURES[mark] == 0 && !broken) TEXTURES[mark] = load(mark);
+        return TEXTURES[mark];
+    }
+>>>>
+<<<<
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+====
+            GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyCanvas.java
+<<<<
+            fontTexels = 0;
+====
+            fontTexels = 0;
+            Arrays.fill(letterWidths, -1);
+>>>>
+<<<<
+    private double fontTexels;
+====
+    private double fontTexels;
+    /** The widths of plain letters, which the font system of this version works out anew each time; -1 until one is needed. */
+    private final int[] letterWidths = new int[127];
+    { Arrays.fill(letterWidths, -1); }
+
+    private int letterWidth(char c) {
+        if (letterWidths[c] < 0) letterWidths[c] = vanillaFont.getWidth(String.valueOf(c));
+        return letterWidths[c];
+    }
+>>>>
+<<<<
+import java.util.ArrayDeque;
+====
+import java.util.ArrayDeque;
+import java.util.Arrays;
+>>>>
+<<<<
+        vanillaFont.draw(value, 0f, 0f, argb, shadow);
+====
+        if (shadow) vanillaFont.drawWithShadow(value, 0f, 0f, argb);
+        else vanillaFont.draw(value, 0f, 0f, argb);
+>>>>
+<<<<
+        if (fontTexels < 0 || vanillaFont.isUnicode()) return false;
+====
+        if (fontTexels < 0 || MinecraftClient.getInstance().forcesUnicodeFont()) return false;
+>>>>
+<<<<
+            int advance = vanillaFont.getCharWidth(c);
+====
+            int advance = letterWidth(c);
+>>>>

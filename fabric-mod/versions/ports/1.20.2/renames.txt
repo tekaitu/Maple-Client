@@ -1,0 +1,13 @@
+# 1.20.3 renamed or added these.
+/rail\.getBottom\(\)/ => rail.getY() + rail.getHeight()
+/x < getRight\(\) \+ AROUND/ => x < getX() + getWidth() + AROUND
+/y < getBottom\(\) \+ AROUND/ => y < getY() + getHeight() + AROUND
+/\.withColor\(0xFFA8A8A8\)/ => .withStyle(style -> style.withColor(0xA8A8A8))
+/PlayerTeam team = player\.getTeam\(\)/ => Team team = player.getTeam()
+/ConfirmLinkScreen\.confirmLinkNow\(from, url\)/ => ConfirmLinkScreen.confirmLinkNow(url, from, true)
+# The sidebar was put together where it was drawn.
+/method = "method_55439"/ => method = "displayScoreboardSidebar"
+/method = "method_55440"/ => method = "displayScoreboardSidebar"
+/setRectangle\(84, 16, availablePackList\.getRight\(\) - 84, availablePackList\.getY\(\) - 18\);/ => setPosition(width / 2 - 4 - 84, 32 - 18);
+/import net\.minecraft\.network\.chat\.numbers\.StyledFormat;/ => import net.minecraft.world.scores.Score;
+/import net\.minecraft\.world\.scores\.PlayerScoreEntry;/ => // not on this release

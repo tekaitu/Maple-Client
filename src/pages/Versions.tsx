@@ -26,6 +26,7 @@ import {
 import type { PageId } from "../components/Navigation";
 import { FALLBACK_SVG_ART } from "../core/art";
 import {
+  NO_MAPLE_BUILD,
   FAMILIES,
   familyOf,
   groupByFamily,
@@ -191,7 +192,7 @@ export function VersionsPage({
           return !missingOwnership && group.versions.some((v) => installedVersionIds.has(v.id));
         }
         if (familyFilter === "modern") {
-          return typeof group.family.minor === "number" && group.family.minor >= 16;
+          return group.family.minor === "year" || (typeof group.family.minor === "number" && group.family.minor >= 16);
         }
         if (familyFilter === "classic") {
           return group.family.minor === "other" || (typeof group.family.minor === "number" && group.family.minor < 16);
@@ -222,7 +223,7 @@ export function VersionsPage({
   const running = game.run.phase === "running" || game.run.phase === "starting";
   const downloading = game.installer.phase === "running";
   const launchVersion = selection.instance?.minecraft ?? version;
-  const javaNeeded = requiredJava(launchVersion);
+  const javaNeeded = requiredJava(launchVersion, selection.instance?.loader ?? loader);
   const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
   const launchJavaPath = selection.instance?.javaPath ?? java?.path ?? null;
   const nameProblem = playAs.mode === "offline" ? usernameError(playAs.name) : null;
@@ -719,7 +720,7 @@ export function VersionsPage({
                   aria-checked={loader === id}
                   className={`vx-loader ${loader === id ? "is-on" : ""}`}
                   disabled={disabled}
-                  title={disabled ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                  title={disabled ? NO_MAPLE_BUILD : undefined}
                   onClick={() => !disabled && selection.setLoader(id)}
                 >
                   {label}

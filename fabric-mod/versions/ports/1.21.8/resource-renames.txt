@@ -1,0 +1,2 @@
+# The full-screen vertex shader sits in another folder on this release.
+/core\/screenquad/ => post/screenquad

@@ -1,0 +1,2 @@
+# A font can't name another one yet; FontManagerMixin gives Maple's fonts the letters of Minecraft's own.
+/,\s*\{\s*"type": "reference",\s*"id": "minecraft:default"\s*\}/ =>

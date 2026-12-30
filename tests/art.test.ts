@@ -26,6 +26,7 @@ describe("cardArt", () => {
     expect(versionArt("1.12.2")).toBe("/assets/versions/1-12.jpg");
     expect(versionArt("1.8.9")).toBe("/assets/versions/1-8.jpg");
     expect(versionArt("1.14.4")).toBe("/assets/versions/other.jpg");
+    expect(versionArt("26.4.1")).toBe("/assets/versions/1-21.jpg");
     expect(versionArt("24w14a")).toBeNull();
   });
 });

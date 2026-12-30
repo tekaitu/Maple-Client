@@ -1,0 +1,118 @@
+# Builds Maple's mod file for every supported Minecraft release and packs them for the launcher.
+# Result: one artifact, maple-core-bundle. How the ports work: fabric-mod/versions/ports/README.md.
+name: Maple for every Minecraft release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The list of ports comes from the folders, so a new port is built without a change here.
+  ports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.list.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        working-directory: fabric-mod/versions/ports
+        run: |
+          echo "groups=$(ls -d */port.properties | xargs -n1 dirname | sort -V | xargs -n6 | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.ports }}
+    needs: ports
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        ports: ${{ fromJSON(needs.ports.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - uses: actions/download-artifact@v7
+        with:
+          name: maple-ui-natives
+          path: maple-ui-natives
+      - name: Build the shared Core
+        working-directory: fabric-mod
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+        run: '"$JAVA_HOME/bin/java" -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain coreJava8Jar --no-daemon'
+      - name: Build the mod files
+        working-directory: fabric-mod/versions/ports
+        env:
+          PORTS: ${{ matrix.ports }}
+        run: |
+          # One at a time: each Minecraft version needs much memory while it is prepared.
+          for port in $PORTS; do
+            for attempt in 1 2 3; do
+              if java -classpath ../../gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain "-Pport=$port" ":$port:ship" "-PmapleUiNativeDir=$GITHUB_WORKSPACE/maple-ui-natives"; then break; fi
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              sleep 10
+            done
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maple-port-${{ strategy.job-index }}
+          path: fabric-mod/versions/ports/*/build/shipped/*.jar
+          if-no-files-found: error
+          retention-days: 3
+
+  bundle:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            25
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - uses: actions/download-artifact@v7
+        with:
+          name: maple-ui-natives
+          path: maple-ui-natives
+      - name: Build the Minecraft 1.8.9 mod
+        working-directory: fabric-mod
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+        run: |
+          gradle() { "$JAVA_HOME/bin/java" -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon "-PmapleUiNativeDir=$GITHUB_WORKSPACE/maple-ui-natives" "$@"; }
+          gradle coreJava8Jar
+          gradle -p versions/legacy-1.8.9 build verifyLegacyArtifact
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: maple-port-*
+          merge-multiple: true
+          path: fabric-mod/versions/ports
+      - name: Test the build scripts, compare the release list with the ports and pack all mod files
+        working-directory: fabric-mod/versions/ports
+        run: |
+          gradle() { java -classpath ../../gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --no-daemon "$@"; }
+          gradle -p buildSrc test
+          gradle -Pport=1.21.11 bundle
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maple-core-bundle
+          path: fabric-mod/build/libs/maple-core-bundle.zip
+          if-no-files-found: error
+          retention-days: 14

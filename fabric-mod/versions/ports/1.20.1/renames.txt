@@ -1,0 +1,17 @@
+# 1.20.2 renamed or added these.
+net.minecraft.client.resources.PlayerSkin => dev.mapleclient.client.compat.PlayerSkin
+net.minecraft.client.gui.components.PlayerSkinWidget => dev.mapleclient.client.compat.PlayerSkinWidget
+/\b\w+\.getSkinManager\(\)\.lookupInsecure\(/ => dev.mapleclient.client.compat.PlayerSkin.of(
+/\b(mc|minecraft)\.getGameProfile\(\)/ => $1.getUser().getGameProfile()
+/state\.skin = player\.getSkin\(\)/ => state.skin = PlayerSkin.of(player, state.skin)
+/player\.getSkin\(\)\.texture\(\)/ => player.getSkinTextureLocation()
+/\.getDebugOverlay\(\)\.showDebugScreen\(\)/ => .options.renderDebug
+/CommonComponents\.GUI_DISCONNECT/ => Component.translatable("menu.disconnect")
+/minecraft\.disconnect\(/ => minecraft.clearLevel(
+/search\.setHeight\(9\);/ => // its height is set when it is made
+/ServerData\.Type\.OTHER/ => false
+# One wheel, and one background for every place of the mouse.
+/@Override public final boolean mouseScrolled\(double x, double y, double h, double v\) \{/ => @Override public final boolean mouseScrolled(double x, double y, double v) { double h = 0;
+/super\.mouseScrolled\(x, y, h, v\)/ => super.mouseScrolled(x, y, v)
+/@Override (public (?:final )?void renderBackground\(GuiGraphics g, int \w+, int \w+, float delta\))/ => $1
+/PlayerFaceRenderer\.draw\(g, skin, / => PlayerFaceRenderer.draw(g, skin.texture(), 

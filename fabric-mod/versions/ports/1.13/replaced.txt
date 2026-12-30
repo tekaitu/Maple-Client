@@ -1,0 +1,4 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+49d3a3ccab22 dev/mapleclient/legacy/mixin/ScreenshotUtilsMixin.java
+bae885ef4db2 dev/mapleclient/legacy/mixin/TextRendererMixin.java
+ccb087554e70 dev/mapleclient/legacy/ui/LeafLetter.java

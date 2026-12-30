@@ -1,0 +1,5 @@
+# Names that changed in 1.13.1
+method_10863 => asFormattedString
+field_9240 => loadedEntities
+net.minecraft.registry.Registry.BLOCK => net.minecraft.block.Block.REGISTRY
+net.minecraft.registry.Registry.ITEM => net.minecraft.item.Item.REGISTRY

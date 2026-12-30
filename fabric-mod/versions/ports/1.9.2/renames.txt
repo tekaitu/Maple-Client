@@ -1,0 +1,32 @@
+# What the game calls the same things here.
+ClientConnection.field_11553 => ClientConnection.CLIENT_IO_GROUP
+ClientConnection.field_11554 => ClientConnection.EPOLL_CLIENT_IO_GROUP
+/\(\(TntEntity\) entity\)\.fuseTimer/ => ((TntEntity) entity).getFuseTimer()
+/world\.dimension\.getType\(\)/ => world.dimension.method_12460().getRawId()
+/StatusEffect\.STATUS_EFFECTS\[e\.getEffectId\(\)\]/ => e.getEffectId()
+/player\.rider != null/ => player.hasPassengers()
+/method_7047\(MinecraftProfileTexture/ => method_0_4387(MinecraftProfileTexture
+/PositionedSoundInstance\.master\(new Identifier\("gui\.button\.press"\), 1f\)/ => PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK, 1f)
+/CoreWidgets\.register\(false\)/ => CoreWidgets.register(true)
+/new ClassicPvpMod\(false\)/ => new ClassicPvpMod(true)
+/import net\.minecraft\.item\.PotionItem;/ => import net.minecraft.class_1812;
+/player\.getUsedItem\(\)\.getItem\(\) == Items\.BOW/ => player.getActiveItem().getItem() == Items.BOW
+/player\.getRemainingUseTime\(\)/ => player.getItemUseTime()
+/private static void centred\(/ => static void centred(
+/new SoundsMod\(true\)/ => new SoundsMod(false)
+/new TntCountdownMod\(false\)/ => new TntCountdownMod(true)
+method_10222 => getRenderedAmount
+method_10221 => method_3997
+/method_10252\(Lnet/ => applyOverlayColor(Lnet
+/method_10256\(Lnet/ => renderLabelIfPresent(Lnet
+/method_6913\(Lnet\/minecraft\/entity\/Entity;DDDFFZ\)Z/ => render(Lnet/minecraft/entity/Entity;DDDFFZ)V
+field_6550 => field_0_5070
+/method = "method_7100"/ => method = "getAdjustedVolume"
+/maple\$volume\(SoundInstance sound, Sound file, SoundCategory category, / => maple\$volume(SoundInstance sound, 
+/targets = "net\.minecraft\.client\.resource\.ResourcePackLoader\$Entry"/ => net.minecraft.resource.AbstractFileResourcePack.class
+"resourcePackFile" => "base"
+/\(\(ResourcePackEntryAccessor\) \(\(ResourcePackEntryWidget\) pack\)\.getEntry\(\)\)/ => ((ResourcePackEntryAccessor) ((ResourcePackEntryWidget) pack).getEntry().getResourcePack())
+/"1\.8\.9", "legacy-fabric"/ => minecraftVersion(), "legacy-fabric"
+/minecraftVersion\(\) \{ return "1\.8\.9"; \}/ => minecraftVersion() { return net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft").get().getMetadata().getVersion().getFriendlyString(); }
+/private void maple\$(hideGlint|glintColor)\((CallbackInfo ci|Args args)\)/ => private static void maple\$$1($2)
+/target = "Lorg\/lwjgl\/opengl\/GL11;glLineWidth\(F\)V", remap = false/ => target = "Lcom/mojang/blaze3d/platform/GlStateManager;method_4455(F)V"

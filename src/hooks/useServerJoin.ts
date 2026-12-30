@@ -20,7 +20,7 @@ export function useServerJoin(data: AppData, onOpenAccount: () => void) {
   }, [runPhase]);
 
   const version = data.selection.instance?.minecraft ?? data.selection.version;
-  const javaNeeded = requiredJava(version ?? "1.21.11");
+  const javaNeeded = requiredJava(version ?? "1.21.11", data.selection.instance?.loader ?? data.selection.loader);
   const java = data.java.status === "ready" ? javaForVersion(data.java.data, javaNeeded) : null;
   const javaPath = data.selection.instance?.javaPath ?? java?.path ?? null;
   const { status, play } = data.game;

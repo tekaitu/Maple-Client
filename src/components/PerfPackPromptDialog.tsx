@@ -48,7 +48,7 @@ export function PerfPackPromptDialog({
   const version = data.selection.version;
   const loader = data.selection.loader;
   const profileId = data.selection.instance?.id;
-  const resolvedJava = javaMajor ?? requiredJava(version);
+  const resolvedJava = javaMajor ?? requiredJava(version, loader);
 
   const persistChoice = async (choice: PerfPackChoice) => {
     if (data.settings.status !== "ready") {

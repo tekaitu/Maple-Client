@@ -1,0 +1,6 @@
+@@ dev/mapleclient/client/render/GlintColor.java
+<<<<
+    private static boolean active() { return PvpHooks.glintColored() && !unreadable && load(); }
+====
+    public static boolean active() { return PvpHooks.glintColored() && !unreadable && load(); }
+>>>>

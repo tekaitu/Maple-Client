@@ -1,0 +1,163 @@
+# Textures became handles, and the game's flash picture can no longer be painted on.
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        try {
+            if (mc.gameRenderer == null) return false;
+            net.minecraft.client.renderer.texture.OverlayTexture overlay = mc.gameRenderer.overlayTexture();
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(overlay);
+                var pixels = tex == null ? null : tex.getPixels();
+                if (pixels == null) return false;
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) pixels.setPixel(x, y, argb);
+                tex.upload();
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dev.mapleclient.core.log.CoreLog.warn("Hit Color: the game's hit flash could not be recoloured", e);
+        }
+        return false;
+    }
+====
+        dev.mapleclient.client.render.HitFlash.paint(argb, HitColorMod.vanillaArgb());
+        return true;
+    }
+>>>>
+<<<<
+        try {
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(mc.gameRenderer.overlayTexture());
+                return tex.getPixels().getPixel(0, 0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { return 0; }
+        return 0;
+    }
+====
+        return dev.mapleclient.client.render.HitFlash.color(HitColorMod.vanillaArgb());
+    }
+>>>>
+<<<<
+        text.visit((style, part) -> {
+====
+        text.visitUnbounded((style, part) -> {
+>>>>
+<<<<
+            Identifier id = hitboxId();
+====
+            var id = hitboxId();
+>>>>
+<<<<
+    private static Identifier hitboxId() {
+====
+    private static net.minecraft.resources.ResourceKey<net.minecraft.client.gui.components.debug.DebugScreenEntry> hitboxId() {
+>>>>
+<<<<
+    public static void blitCrosshair(GuiGraphicsExtractor g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
+====
+    public static void blitCrosshair(GuiGraphicsExtractor g, net.minecraft.client.gui.GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h) {
+>>>>
+
+@@ dev/mapleclient/client/render/GpuImage.java
+<<<<
+import net.minecraft.client.renderer.texture.AbstractTexture;
+====
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+>>>>
+<<<<
+public final class GpuImage extends AbstractTexture {
+====
+public final class GpuImage implements Textures.Owned {
+    private final GpuTexture texture;
+    private final GpuTextureView textureView;
+    private final GpuSampler sampler;
+
+    @Override public GpuTextureView textureView() { return textureView; }
+    @Override public GpuSampler sampler() { return sampler; }
+    public GpuTextureView getTextureView() { return textureView; }
+    public GpuSampler getSampler() { return sampler; }
+
+    @Override public void close() {
+        texture.close();
+        textureView.close();
+    }
+
+>>>>
+<<<<
+        RenderSystem.getDevice().createCommandEncoder()
+            .writeToTexture(texture, image, 0, 0, x, y);
+====
+        image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture, 0, 0, x, y);
+>>>>
+
+@@ dev/mapleclient/client/render/GlintColor.java
+<<<<
+        for (int i = 0; i < VANILLA.length; i++) if (textures.getTexture(VANILLA[i]).getTextureView() == vanilla) return GRAY[i].getTextureView();
+====
+        for (int i = 0; i < VANILLA.length; i++) if (textures.getTexture(VANILLA[i]).textureView() == vanilla) return GRAY[i].getTextureView();
+>>>>
+
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+        try (var pass = commands.createRenderPass(() -> "Maple motion blur", next.getColorTextureView(), java.util.Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+====
+        var layout = net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY;
+        try (var pass = commands.createRenderPass(() -> "Maple motion blur", layout, next.getColorTextureView(), java.util.Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, layout.subpass(0)));
+>>>>
+
+@@ dev/mapleclient/client/render/SkinLayers.java
+<<<<
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import dev.mapleclient.client.render.PaintedTexture;
+====
+>>>>
+<<<<
+import net.minecraft.client.renderer.texture.SimpleTexture;
+====
+>>>>
+<<<<
+        Key key = new Key(texture.getTexture(), slim, PvpHooks.skinDepth());
+====
+        Key key = new Key(texture.textureView().texture(), slim, PvpHooks.skinDepth());
+>>>>
+<<<<
+        if (known == null) SHAPES.put(key, known = SkinShape.later(pixels(texture), slim, key.depth));
+====
+        if (known == null) SHAPES.put(key, known = SkinShape.later(pixels(skin), slim, key.depth));
+>>>>
+<<<<
+    private static Supplier<int[]> pixels(AbstractTexture texture) {
+        if (texture instanceof DynamicTexture loaded) {
+            // The game can replace or close this picture at any time, so it is copied now.
+            int[] copy = pixels(loaded.getPixels());
+            return () -> copy;
+        }
+        if (!(texture instanceof SimpleTexture file)) return () -> null;
+        return () -> {
+            try (var in = Minecraft.getInstance().getResourceManager().open(file.resourceId()); NativeImage image = NativeImage.read(in)) {
+                return pixels(image);
+            } catch (IOException missing) {
+                // The game shows its missing texture then, which stays flat.
+                return null;
+            }
+        };
+    }
+====
+    private static Supplier<int[]> pixels(Identifier skin) {
+        int[] downloaded = SkinPixels.of(skin);
+        if (downloaded != null) return () -> downloaded;
+        return () -> {
+            try (var in = Minecraft.getInstance().getResourceManager().open(skin); NativeImage image = NativeImage.read(in)) {
+                return pixels(image);
+            } catch (IOException missing) {
+                // The game shows its missing texture then, which stays flat.
+                return null;
+            }
+        };
+    }
+>>>>

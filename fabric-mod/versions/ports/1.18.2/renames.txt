@@ -1,0 +1,22 @@
+# 1.19 renamed or added these.
+/(?:net\.minecraft\.network\.chat\.)?\bComponent\.literal\(/ => new net.minecraft.network.chat.TextComponent(
+/(?:net\.minecraft\.network\.chat\.)?\bComponent\.translatable\(/ => new net.minecraft.network.chat.TranslatableComponent(
+/(?:net\.minecraft\.network\.chat\.)?\bComponent\.empty\(\)/ => new net.minecraft.network.chat.TextComponent("")
+/net\.minecraft\.util\.RandomSource\.create\(\)/ => new java.util.Random()
+/net\.minecraft\.util\.RandomSource/ => java.util.Random
+/if \(mesh\.building\(\)\) mesh\.end\(\)\.release\(\);/ => if (mesh.building()) { mesh.end(); mesh.discard(); }
+/import net\.minecraft\.core\.UUIDUtil;/ => // not on this release
+/UUIDUtil\.getOrCreatePlayerUUID\(account\)/ => net.minecraft.world.entity.player.Player.createPlayerUUID(account)
+/this::rebuildWidgets\b/ => () -> init(minecraft, width, height)
+/\brebuildWidgets\(\)/ => init(minecraft, width, height)
+/id\.toLanguageKey\("key\.category"\)/ => "key.category." + id.getNamespace() + "." + id.getPath().replace('/', '.')
+/options\.(chatScale|chatWidth|chatHeightFocused|toggleSprint|toggleCrouch|rawMouseInput)\(\)\.get\(\)/ => options.$1
+/options\.(toggleSprint|toggleCrouch)\(\)\.set\((\w+)\)/ => options.$1 = $2
+/mc\.options\.rawMouseInput\(\)\.set\((\w+)\)/ => rawMouse(mc, $1)
+/\|\| living\.hasEffect\(net\.minecraft\.world\.effect\.MobEffects\.DARKNESS\)/ => || false
+/player != null && player\.hasEffect\(net\.minecraft\.world\.effect\.MobEffects\.DARKNESS\) \? vanilla : FULLBRIGHT/ => FULLBRIGHT
+/mc\.player\.command\(text\.substring\(1\)\)/ => mc.player.chat(text)
+/getResourceManager\(\)\.open\((id|VANILLA\[i\]|.*?maple\$file\(\))\)/ => getResourceManager().getResource($1).getInputStream()
+/CommonComponents\.EMPTY/ => new net.minecraft.network.chat.TextComponent("")
+/float distance, boolean thick, float partialTick, CallbackInfo ci/ => float distance, boolean thick, CallbackInfo ci
+/\.append\(new net\.minecraft\.network\.chat\.TextComponent\(" "\)\.withStyle\(style\)\)/ => .append(new net.minecraft.network.chat.TextComponent("\\uE0FF").withStyle(style))

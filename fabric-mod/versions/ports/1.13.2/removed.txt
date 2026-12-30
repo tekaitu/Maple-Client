@@ -1,0 +1,3 @@
+dev/mapleclient/legacy/mixin/MouseInputMixin.java
+dev/mapleclient/legacy/mixin/ResourcePackEntryAccessor.java
+dev/mapleclient/legacy/mixin/PlayerSkinTextureAccessor.java

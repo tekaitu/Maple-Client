@@ -1,0 +1,77 @@
+@@ dev/mapleclient/client/compat/GuiGraphics.java
+<<<<
+        GuiComponent.fill(pose.last().pose(), left, top, right, bottom, color);
+====
+        pose.enter();
+        GuiComponent.fill(left, top, right, bottom, color);
+        PoseStack.leave();
+>>>>
+<<<<
+        int end = font.drawInBatch(text, x, y, color, shadow, pose.last().pose(), buffers, false, 0, 15728880);
+        flush();
+        return end;
+====
+        flush();
+        GlStateManager.disableDepthTest();
+        pose.enter();
+        int end = shadow ? font.drawShadow(text, x, y, color) : font.draw(text, x, y, color);
+        PoseStack.leave();
+        GlStateManager.enableDepthTest();
+        return end;
+>>>>
+@@ dev/mapleclient/client/mod/ClientModContext.java
+<<<<
+        var turn = camera.rotation().copy();
+        turn.conj();
+        view = projection.copy();
+        view.multiply(dev.mapleclient.client.compat.Axis.YP.rotationDegrees(180));
+        view.multiply(turn);
+====
+        view = projection.copy();
+        view.multiply(dev.mapleclient.client.compat.Axis.XP.rotationDegrees(camera.getXRot()));
+        view.multiply(dev.mapleclient.client.compat.Axis.YP.rotationDegrees(camera.getYRot() + 180));
+>>>>
+@@ dev/mapleclient/client/compat/PlayerSkinWidget.java
+<<<<
+        Lighting.setupFor3DItems();
+        pose.pushPose();
+====
+        Lighting.turnOnGui();
+        pose.pushPose();
+>>>>
+<<<<
+        model.renderToBuffer(pose, g.bufferSource().getBuffer(model.renderType(worn.texture())), 15728880, 0, 1, 1, 1, 1);
+        pose.popPose();
+        g.flush();
+        Lighting.setupFor3DItems();
+====
+        pose.enter();
+        net.minecraft.client.Minecraft.getInstance().getTextureManager().bind(worn.texture());
+        com.mojang.blaze3d.platform.GlStateManager.color4f(1, 1, 1, 1);
+        com.mojang.blaze3d.platform.GlStateManager.disableCull();
+        com.mojang.blaze3d.platform.GlStateManager.enableRescaleNormal();
+        for (var part : new net.minecraft.client.model.geom.ModelPart[] {model.head, model.body, model.leftArm, model.rightArm, model.leftLeg, model.rightLeg,
+            model.hat, model.jacket, model.leftSleeve, model.rightSleeve, model.leftPants, model.rightPants}) part.render(0.0625f);
+        com.mojang.blaze3d.platform.GlStateManager.disableRescaleNormal();
+        com.mojang.blaze3d.platform.GlStateManager.enableCull();
+        PoseStack.leave();
+        pose.popPose();
+        Lighting.turnOff();
+>>>>
+@@ dev/mapleclient/client/compat/LoadedTextures.java
+<<<<
+    public static AbstractTexture get(ResourceLocation name) {
+====
+    public static TextureObject get(ResourceLocation name) {
+>>>>
+<<<<
+        AbstractTexture known = textures.getTexture(name);
+====
+        TextureObject known = textures.getTexture(name);
+>>>>
+@@ dev/mapleclient/client/render/SkinLayers.java
+<<<<
+    private static Supplier<int[]> pixels(AbstractTexture texture) {
+====
+    private static Supplier<int[]> pixels(TextureObject texture) {
+>>>>

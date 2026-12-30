@@ -1,0 +1,29 @@
+# Spears came with 1.21.11.
+@@ dev/mapleclient/client/mixin/MultiPlayerGameModeMixin.java
+<<<<
+import net.minecraft.world.item.component.PiercingWeapon;
+====
+>>>>
+<<<<
+
+    @Inject(method = "piercingAttack", at = @At("HEAD"), require = 0)
+    private void maple$onStab(PiercingWeapon weapon, CallbackInfo ci) {
+        CombatHooks.stabbed();
+    }
+====
+>>>>
+@@ dev/mapleclient/client/mod/CombatHooks.java
+<<<<
+import net.minecraft.world.item.component.PiercingWeapon;
+====
+>>>>
+<<<<
+        var player = Minecraft.getInstance().player;
+        if (player == null) return;
+        List<Entity> hit = ProjectileUtil.getHitEntitiesAlong(player, player.entityAttackRange(), e -> PiercingWeapon.canHitEntity(player, e), ClipContext.Block.COLLIDER)
+            .map(wall -> List.of(), hits -> hits.stream().map(EntityHitResult::getEntity).toList());
+        for (Entity entity : hit) PvpHooks.attacked(entity);
+        TRACKER.attackedThrough(hit, hit.stream().mapToDouble(e -> distance(player, e)).toArray(), System.currentTimeMillis());
+====
+        // No spears on this release.
+>>>>

@@ -1,0 +1,9 @@
+@@ dev/mapleclient/client/glyph/MapleGlyph.java
+<<<<
+    /** Default regular leaf private-use character. */
+====
+    /** Whether this text is one of Maple's own pictures. */
+    public static boolean isMaple(Style style) { return style.getFont().getNamespace().equals("maple_core") && style.getFont().getPath().startsWith("marks_"); }
+
+    /** Default regular leaf private-use character. */
+>>>>

@@ -1,0 +1,64 @@
+# 1.21 and 1.21.1: things in the world are drawn straight from the entity, and the interface has no batches for tinted pictures.
+/net\.minecraft\.client\.renderer\.entity\.state\.(PlayerRenderState|ItemEntityRenderState)/ => dev.mapleclient.client.render.$1
+/import net\.minecraft\.client\.renderer\.entity\.state\.HumanoidRenderState;/ => import net.minecraft.world.entity.LivingEntity;
+/Lnet\/minecraft\/client\/renderer\/entity\/state\/HumanoidRenderState;FF\)V/ => Lnet/minecraft/world/entity/LivingEntity;FFFFFF)V
+/HumanoidRenderState state, float yaw, float pitch,/ => LivingEntity state, float walk, float speed, float partial, float age, float yaw, float pitch,
+/\bHumanoidRenderState\b/ => LivingEntity
+/Lnet\/minecraft\/client\/renderer\/entity\/state\/PlayerRenderState;FF\)V/ => Lnet/minecraft/world/entity/LivingEntity;FFFFFF)V
+/PlayerRenderState player, float yaw, float pitch, CallbackInfo/ => net.minecraft.world.entity.LivingEntity player, float walk, float speed, float partial, float age, float yaw, float pitch, CallbackInfo
+/MapleCosmeticLayer<M extends HumanoidModel<PlayerRenderState>> extends RenderLayer<PlayerRenderState, M>/ => MapleCosmeticLayer<M extends HumanoidModel<net.minecraft.client.player.AbstractClientPlayer>> extends RenderLayer<net.minecraft.client.player.AbstractClientPlayer, M>
+/RenderLayer(Parent)?<PlayerRenderState, M>/ => RenderLayer$1<net.minecraft.client.player.AbstractClientPlayer, M>
+/RenderLayer(Parent)?<PlayerRenderState, PlayerModel>/ => RenderLayer$1<net.minecraft.client.player.AbstractClientPlayer, PlayerModel<net.minecraft.client.player.AbstractClientPlayer>>
+/PlayerModel model = getParentModel\(\)/ => PlayerModel<?> model = getParentModel()
+/\(PlayerModel model,/ => (PlayerModel<?> model,
+/SkinShape shape, PlayerModel model,/ => SkinShape shape, PlayerModel<?> model,
+/int light, PlayerRenderState state, float yaw, float pitch\) \{/ => int light, net.minecraft.client.player.AbstractClientPlayer player, float walk, float speed, float partial, float age, float yaw, float pitch) { PlayerRenderState state = PlayerRenderState.now();
+/int overlay = LivingEntityRenderer\.getOverlayCoords\(state, 0\)/ => int overlay = LivingEntityRenderer.getOverlayCoords(player, 0)
+/state\.chestItem\.has\(DataComponents\.GLIDER\)/ => state.chestItem.is(net.minecraft.world.item.Items.ELYTRA)
+/var equippable = state\.chestItem\.get\(DataComponents\.EQUIPPABLE\);/ => // Whether it is armour, and not an elytra.
+/return equippable != null && equippable\.model\(\)\.isPresent\(\);/ => return state.chestItem.getItem() instanceof net.minecraft.world.item.ArmorItem;
+/import net\.minecraft\.core\.component\.DataComponents;/ => // not on this release
+/\bstate\.itemModel\b/ => state.itemModel()
+/\b(g|graphics)\.blit\(net\.minecraft\.client\.renderer\.RenderType::guiTextured, / => dev.mapleclient.client.compat.Pictures.blit($1, 
+/g\.blitSprite\(pipeline, sprite, x, y, w, h\)/ => dev.mapleclient.client.compat.Pictures.sprite(g, pipeline, sprite, x, y, w, h, -1)
+/g\.blitSprite\((CrosshairMod\.native|net\.minecraft\.client\.renderer\.RenderType::gui)/ => dev.mapleclient.client.compat.Pictures.sprite(g, $1
+/g\.blitSprite\(RenderType::guiTextured, (.*), x, y, size, size\);/ => dev.mapleclient.client.compat.Pictures.sprite(g, dev.mapleclient.client.compat.GuiTypes::textured, $1, x, y, size, size, -1);
+/(?:net\.minecraft\.client\.renderer\.)?RenderType::guiTextured/ => dev.mapleclient.client.compat.GuiTypes::textured
+/RenderType\.guiTextured\(name\)/ => GuiTypes.textured(name)
+/\bMOB_EFFECT\.get\(/ => MOB_EFFECT.getHolder(
+/renderBlurredBackground\(\)/ => renderBlurredBackground(net.minecraft.client.Minecraft.getInstance().getTimer().getRealtimeDeltaTicks())
+/\b(image|pixels)\.setPixel\(/ => dev.mapleclient.client.compat.Pixels.set($1, 
+/\btex\.getPixels\(\)\.getPixel\(/ => dev.mapleclient.client.compat.Pixels.get(tex.getPixels(), 
+/\bimage\.getPixel\(/ => dev.mapleclient.client.compat.Pixels.get(image, 
+/\b(image|sheet|marks?)\.getPixels\(\)/ => dev.mapleclient.client.compat.Pixels.all($1)
+/\b(client|minecraft)\.schedule\(/ => $1.tell(
+/client\.wrapRunnable\((SharpImages::makeRoom)\)/ => $1
+/\bgetDeltaTracker\(\)/ => getTimer()
+/all\.(isOnCooldown|getCooldownPercent)\(stack/ => all.$1(stack.getItem()
+/all\.getCooldownGroup\(stack\)/ => net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
+/saturate\(com\.mojang\.blaze3d\.resource\.GraphicsResourceAllocator resources\)/ => saturate()
+/saturate\(resourcePool\)/ => saturate()
+/import com\.mojang\.blaze3d\.resource\.CrossFrameResourcePool;/ => // not on this release
+/@Shadow @Final private CrossFrameResourcePool resourcePool;/ => // not on this release
+/boolean useFovSetting, CallbackInfoReturnable<Float> cir\) \{/ => boolean useFovSetting, CallbackInfoReturnable<Double> cir) {
+/cir\.setReturnValue\(PvpHooks\.applyZoom\(cir\.getReturnValue\(\)\)\)/ => cir.setReturnValue((double) PvpHooks.applyZoom(cir.getReturnValue().floatValue()))
+/Lcom\/mojang\/blaze3d\/systems\/RenderSystem;setProjectionMatrix\(Lorg\/joml\/Matrix4f;Lcom\/mojang\/blaze3d\/ProjectionType;\)V/ => Lnet/minecraft/client/renderer/GameRenderer;resetProjectionMatrix(Lorg/joml/Matrix4f;)V
+/import net\.minecraft\.client\.renderer\.CompiledShaderProgram;/ => import net.minecraft.client.renderer.ShaderInstance;
+CompiledShaderProgram => ShaderInstance
+/import net\.minecraft\.client\.renderer\.ShapeRenderer;/ => import net.minecraft.client.renderer.LevelRenderer;
+/Lnet\/minecraft\/client\/renderer\/ShapeRenderer;renderVector/ => Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderVector
+/ShapeRenderer\.renderVector/ => renderVector
+/Lnet\/minecraft\/client\/renderer\/ShapeRenderer;/ => Lnet/minecraft/client/renderer/LevelRenderer;
+ShapeRenderer => LevelRenderer
+/net\.minecraft\.util\.ARGB\.colorFromFloat/ => net.minecraft.util.FastColor.ARGB32.colorFromFloat
+/blitSprite\(Ljava\/util\/function\/Function;Lnet\/minecraft\/resources\/ResourceLocation;IIII\)V/ => blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V
+/GuiGraphics graphics, java\.util\.function\.Function<ResourceLocation, net\.minecraft\.client\.renderer\.RenderType> pipeline, ResourceLocation sprite, int x, int y, int w, int h\) \{\n        PvpHooks\.blitCrosshair\(graphics, pipeline, sprite, x, y, w, h\);/ => GuiGraphics graphics, ResourceLocation sprite, int x, int y, int w, int h) { PvpHooks.blitCrosshair(graphics, dev.mapleclient.client.compat.GuiTypes::crosshair, sprite, x, y, w, h); com.mojang.blaze3d.systems.RenderSystem.enableBlend(); dev.mapleclient.client.compat.GuiTypes.invert();
+/shouldShowName\(Lnet\/minecraft\/world\/entity\/LivingEntity;D\)Z/ => shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z
+/maple\$ownNametag\(LivingEntity entity, double distanceSq, / => maple\$ownNametag(LivingEntity entity, 
+/self == RenderType\.armorEntityGlint\(\);/ => self == RenderType.armorEntityGlint() || self == RenderType.entityGlintDirect();
+/java\.util\.function\.Function<ResourceLocation, net\.minecraft\.client\.renderer\.RenderType> pipeline, ResourceLocation sprite, int x, int y, int w, int h, Operation/ => ResourceLocation sprite, int x, int y, int w, int h, Operation
+/original\.call\(graphics, pipeline, sprite,/ => original.call(graphics, sprite,
+/method = "displayScoreboardSidebar"(, at = @At\(value = "INVOKE")/ => method = "method_55440"$1
+/g\.enableScissor\(x, y, x \+ w, y \+ h\);/ => g.flush(); g.enableScissor(x, y, x + w, y + h);
+/PlayerFaceRenderer\.draw\(g, skin,/ => g.flush(); PlayerFaceRenderer.draw(g, skin,
+/popClip\(\) \{ g\.disableScissor\(\); \}/ => popClip() { g.flush(); g.disableScissor(); }

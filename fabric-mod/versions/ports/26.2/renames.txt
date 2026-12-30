@@ -1,0 +1,15 @@
+# 26.2 moved the open screen and everything around the HUD out of Minecraft itself, and drawing is collected first and drawn later.
+/((?:\bmc|\bminecraft|\bclient|\bgame|Minecraft\.getInstance\(\)))\.setScreen\(/ => $1.gui.setScreen(
+/((?:\bmc|\bminecraft|\bclient|Minecraft\.getInstance\(\)))\.screen\b(?!\()/ => $1.gui.screen()
+/((?:\bmc|Minecraft\.getInstance\(\)))\.gui\.(getChat|setOverlayMessage)\(/ => $1.gui.hud.$2(
+/((?:\bmc|\bminecraft|Minecraft\.getInstance\(\)))\.getMainRenderTarget\(\)/ => $1.gameRenderer.mainRenderTarget()
+/mc\.options\.hideGui/ => mc.gui.hud.isHidden()
+/(new TextureTarget\("[^"]+", [^;]+), false\)/ => $1, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM)
+com.mojang.blaze3d.textures.TextureFormat => com.mojang.blaze3d.GpuFormat
+TextureFormat.RGBA8 => GpuFormat.RGBA8_UNORM
+/method = "renderArmWithItem"/ => method = "submitArmWithItem"
+# The compiler numbers its lambdas again in every release.
+/lambda\$grab\$1/ => lambda\$grab\$3
+/lambda\$createPauseMenu\$6/ => lambda\$createPauseMenu\$11
+/gameRenderer\.getMainCamera\(\)/ => gameRenderer.mainCamera()
+/gui\/Gui;extractScoreboardSidebar\(/ => gui/Hud;extractScoreboardSidebar(

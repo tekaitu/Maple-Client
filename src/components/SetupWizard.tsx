@@ -100,7 +100,7 @@ export function SetupWizard({
   const targetVersion = setupState.selectedVersion || data.selection.version || "1.21.11";
   const targetLoader: LoaderId =
     setupState.selectedLoader === "vanilla" || !supportsFabric(targetVersion) ? "vanilla" : "fabric";
-  const requiredJavaMajor = requiredJava(targetVersion);
+  const requiredJavaMajor = requiredJava(targetVersion, targetLoader);
   const javaAnalyses = useMemo(() => (data.java.status === "ready" ? data.java.data.analyses : []), [data.java]);
   const compatibleJava = useMemo(() => {
     if (data.java.status !== "ready") return null;

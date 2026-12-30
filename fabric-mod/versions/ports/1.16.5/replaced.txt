@@ -1,0 +1,5 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+a9191d0d7dd1 dev/mapleclient/client/compat/FilledBox.java
+32cf9a2f235b dev/mapleclient/client/compat/GuiTypes.java
+be5cbc818f4d dev/mapleclient/client/compat/PlayerSkinWidget.java
+94dd806ac6dd dev/mapleclient/client/render/ScreenPass.java

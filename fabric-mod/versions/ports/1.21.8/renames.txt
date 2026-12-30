@@ -1,0 +1,51 @@
+# 1.21.9 renamed these; 1.21.6 to 1.21.8 have the old names.
+net.minecraft.client.renderer.entity.player.AvatarRenderer => net.minecraft.client.renderer.entity.player.PlayerRenderer
+AvatarRenderer => PlayerRenderer
+net.minecraft.client.renderer.entity.state.AvatarRenderState => net.minecraft.client.renderer.entity.state.PlayerRenderState
+AvatarRenderState => PlayerRenderState
+net.minecraft.world.entity.player.PlayerSkin => net.minecraft.client.resources.PlayerSkin
+net.minecraft.world.entity.Avatar => net.minecraft.client.player.AbstractClientPlayer
+Avatar => AbstractClientPlayer
+net.minecraft.client.input.KeyEvent => dev.mapleclient.client.compat.KeyEvent
+net.minecraft.client.input.MouseButtonEvent => dev.mapleclient.client.compat.MouseButtonEvent
+net.minecraft.client.input.CharacterEvent => dev.mapleclient.client.compat.CharacterEvent
+# The game passed the numbers themselves: Maple's screens get them packed, and hand them on unpacked.
+/@Override public (final )?boolean mouseClicked\([\w.]*MouseButtonEvent event, boolean doubleClick\) \{/ => @Override public $1boolean mouseClicked(double eventX, double eventY, int eventButton) { var event = new dev.mapleclient.client.compat.MouseButtonEvent(eventX, eventY, eventButton); boolean doubleClick = event.isDouble();
+/@Override public (final )?boolean mouseReleased\([\w.]*MouseButtonEvent event\) \{/ => @Override public $1boolean mouseReleased(double eventX, double eventY, int eventButton) { var event = new dev.mapleclient.client.compat.MouseButtonEvent(eventX, eventY, eventButton);
+/@Override public (final )?boolean mouseDragged\([\w.]*MouseButtonEvent event, double dx, double dy\) \{/ => @Override public $1boolean mouseDragged(double eventX, double eventY, int eventButton, double dx, double dy) { var event = new dev.mapleclient.client.compat.MouseButtonEvent(eventX, eventY, eventButton);
+/@Override public (final )?boolean key(Pressed|Released)\([\w.]*KeyEvent event\) \{/ => @Override public $1boolean key$2(int eventKey, int eventScancode, int eventModifiers) { var event = new dev.mapleclient.client.compat.KeyEvent(eventKey, eventScancode, eventModifiers);
+/@Override public boolean charTyped\([\w.]*CharacterEvent event\) \{/ => @Override public boolean charTyped(char eventCharacter, int eventModifiers) { var event = new dev.mapleclient.client.compat.CharacterEvent(eventCharacter, eventModifiers);
+/super\.mouseClicked\(event, doubleClick\)/ => super.mouseClicked(event.x(), event.y(), event.button())
+/super\.mouseReleased\(event\)/ => super.mouseReleased(event.x(), event.y(), event.button())
+/super\.mouseDragged\(event, dx, dy\)/ => super.mouseDragged(event.x(), event.y(), event.button(), dx, dy)
+/super\.key(Pressed|Released)\(event\)/ => super.key$1(event.key(), event.scancode(), event.modifiers())
+/super\.charTyped\(event\)/ => super.charTyped(event.character(), event.modifiers())
+/InputConstants\.isKeyDown\(Minecraft\.getInstance\(\)\.getWindow\(\), / => InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), 
+# Fonts were plain names.
+/import net\.minecraft\.network\.chat\.FontDescription;/ => import net.minecraft.resources.ResourceLocation;
+/new FontDescription\.Resource\((\w+)\)/ => $1
+/new FontDescription\.Resource\((ResourceLocation\.\w+\([^)]*\))\)/ => $1
+FontDescription => ResourceLocation
+/\.addFormatter\(/ => .setFormatter(
+# Skins and accounts.
+/\.createLookup\((\w+\.getGameProfile\(\)), false\)/ => .lookupInsecure($1)
+/\.body\(\)\.texturePath\(\)/ => .texture()
+/\.cape\(\)\.texturePath\(\)/ => .capeTexture()
+/\b(sk|s)\.cape\(\)/ => $1.capeTexture()
+/get(Game)?Profile\(\)\.id\(\)/ => get$1Profile().getId()
+/import net\.minecraft\.world\.entity\.player\.PlayerModelType;/ => import net.minecraft.client.resources.PlayerSkin;
+/PlayerModelType\.SLIM/ => PlayerSkin.Model.SLIM
+/state\.appearsGlowing\(\)/ => state.appearsGlowing
+# Entities were drawn at once instead of being collected first.
+/void submit\(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, float yaw, float pitch\)/ => void render(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, float yaw, float pitch)
+/collector\.submitCustomGeometry\(pose, ([^;]+), \(at, out\) -> Corners\.draw\(at, out, / => Corners.draw(pose.last(), collector.getBuffer($1), 
+/Corners\.draw\(([^;]+)\)\);/ => Corners.draw($1);
+net.minecraft.client.renderer.SubmitNodeCollector => net.minecraft.client.renderer.MultiBufferSource
+SubmitNodeCollector => MultiBufferSource
+# Every shape carried its own depth.
+/void buildVertices\(VertexConsumer out\)/ => void buildVertices(VertexConsumer out, float depth)
+/(out\.addVertexWith2DPose\(pose, (?:\w+|quads\[i \+ \d\]), (?:\w+|quads\[i \+ \d\]))\)/ => $1, depth)
+/KeyMapping\.Category CATEGORY/ => String CATEGORY
+/core\/screenquad/ => post/screenquad
+/(\w+|Minecraft\.getInstance\(\))\.debugEntries\.isF3Visible\(\)/ => $1.getDebugOverlay().showDebugScreen()
+/getGameProfile\(\)\.name\(\)/ => getGameProfile().getName()

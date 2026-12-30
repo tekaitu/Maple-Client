@@ -36,6 +36,9 @@ const ALLOWED_HOSTS: &[&str] = &[
     "resources.download.minecraft.net",
     "meta.fabricmc.net",
     "maven.fabricmc.net",
+    // Names for 1.8.9 to 1.13.2; the first address forwards to the second.
+    "maven.legacyfabric.net",
+    "repo.legacyfabric.net",
 ];
 
 // ------------------------------------------------------------------ types
@@ -87,7 +90,7 @@ pub struct InstallInfo {
     pub loader: Option<String>,
     /// Folder name of the profile under `versions/` (the Minecraft version for plain Minecraft).
     pub profile_id: String,
-    /// The Java major version Mojang's version file asks for (8, 17 or 21 for the
+    /// The Java major version Mojang's version file asks for (8, 17, 21 or 25 for the
     /// releases this launcher installs). Older markers do not have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub java_major: Option<u32>,
@@ -97,35 +100,22 @@ pub struct InstallInfo {
 /// snapshots and anything that needs a Java the launcher cannot install are left
 /// out; the required Java is read from Mojang's version file at install time.
 pub fn supported_release(id: &str) -> bool {
-    let parts: Vec<&str> = id.split('.').collect();
-    if parts.len() < 2 || parts.len() > 3 || parts[0] != "1" {
-        return false;
+    let parts: Option<Vec<u32>> = id.split('.').map(|p| p.parse::<u32>().ok()).collect();
+    match parts.as_deref() {
+        Some([1, minor] | [1, minor, _]) => *minor >= 8,
+        // Since 26.1 releases are named after their year.
+        Some([year, _] | [year, _, _]) => *year >= 26,
+        _ => false,
     }
-    let Ok(minor) = parts[1].parse::<u32>() else { return false };
-    if let Some(p) = parts.get(2) {
-        if p.parse::<u32>().is_err() {
-            return false;
-        }
-    }
-    (8..=21).contains(&minor)
 }
 
-/// Fabric Loader starts at Minecraft 1.14; older releases launch as Vanilla (with optional OptiFine).
+/// Fabric is there to run Maple, so it is offered for the releases that have a Maple build (see `releases`).
+/// Others launch as Vanilla (with optional OptiFine).
 pub fn supports_fabric(id: &str) -> bool {
-    let parts: Vec<&str> = id.split('.').collect();
-    if parts.len() < 2 || parts.len() > 3 || parts[0] != "1" {
-        return false;
-    }
-    let Ok(minor) = parts[1].parse::<u32>() else { return false };
-    if let Some(p) = parts.get(2) {
-        if p.parse::<u32>().is_err() {
-            return false;
-        }
-    }
-    (14..=21).contains(&minor)
+    crate::releases::find(id).is_some()
 }
 
-/// Java major version required by a Minecraft release.
+/// Java major version required by a Minecraft release without mods.
 pub fn required_java_for(id: &str) -> u32 {
     let mut parts = id.split('.');
     let major = parts.next().and_then(|p| p.parse::<u32>().ok());
@@ -134,18 +124,21 @@ pub fn required_java_for(id: &str) -> u32 {
     match (major, minor) {
         (Some(1), Some(m)) if m <= 16 => 8,
         (Some(1), Some(m)) if m < 20 || (m == 20 && patch <= 4) => 17,
-        _ => 21,
+        (Some(1), _) => 21,
+        _ => 25,
     }
 }
 
-/// The Java major version the game asks for, defaulting to 8 for very old files.
+/// The Java major version the game asks for, defaulting to 8 for very old files. 1.17 asks for 16, which is
+/// no longer offered for download; it runs on 17 as well.
 pub fn java_major_of(version: &Value) -> u32 {
-    version
+    let asked = version
         .get("javaVersion")
         .and_then(|j| j.get("majorVersion"))
         .and_then(Value::as_u64)
         .and_then(|n| u32::try_from(n).ok())
-        .unwrap_or(8)
+        .unwrap_or(8);
+    if asked == 16 { 17 } else { asked }
 }
 
 /// Release versions from Mojang's list that the launcher supports, newest first.
@@ -714,7 +707,7 @@ pub fn parse_fabric_loaders(list: &Value) -> Vec<FabricLoader> {
 pub fn fabric_loaders(mc: &str) -> Result<Vec<FabricLoader>, GameError> {
     let c = client().map_err(GameError::Failed)?;
     let list = parse_json(
-        &fetch_text(&c, &format!("{FABRIC_META}/{mc}"))?,
+        &fetch_text(&c, &format!("{FABRIC_META}/{}", fabric_listing(mc)))?,
         "Fabric loader list",
     )?;
     let out = parse_fabric_loaders(&list);
@@ -722,6 +715,29 @@ pub fn fabric_loaders(mc: &str) -> Result<Vec<FabricLoader>, GameError> {
         return Err(GameError::failed(format!("Fabric does not list a loader for Minecraft {mc} yet.")));
     }
     Ok(out)
+}
+
+/// The release under which Fabric lists its loaders for `mc`. Fabric's own list starts at 1.14, but the loader itself
+/// runs every release: only the names of Minecraft's classes come from elsewhere, see [`use_legacy_names`].
+fn fabric_listing(mc: &str) -> &str {
+    match crate::releases::find(mc) {
+        Some(r) if r.intermediary.is_some() => "1.14.4",
+        _ => mc,
+    }
+}
+
+/// Turns the profile of [`fabric_listing`] into one for an older release, with Legacy Fabric's names in place of Fabric's.
+fn use_legacy_names(profile: &mut Value, mc: &str, profile_id: &str, names: &str) -> Result<(), GameError> {
+    let wrong = || GameError::failed("Fabric's profile looks different than expected, so it was not used.");
+    let libraries = profile.get_mut("libraries").and_then(Value::as_array_mut).ok_or_else(wrong)?;
+    let entry = libraries
+        .iter_mut()
+        .find(|l| l.get("name").and_then(Value::as_str).is_some_and(|n| n.starts_with("net.fabricmc:intermediary:")))
+        .ok_or_else(wrong)?;
+    *entry = serde_json::json!({ "name": names, "url": "https://maven.legacyfabric.net/" });
+    profile["id"] = Value::from(profile_id);
+    profile["inheritsFrom"] = Value::from(mc);
+    Ok(())
 }
 
 /// The newest stable Fabric loader listed for `mc`.
@@ -956,8 +972,9 @@ pub fn install(
     }
     let vanilla = parse_json(&version_text, "Minecraft version file")?;
 
-    let java_major = java_major_of(&vanilla);
-    if !(8..=21).contains(&java_major) {
+    let maple = crate::releases::find(mc).filter(|_| fabric_wanted);
+    let java_major = maple.map(|r| r.java).unwrap_or_else(|| java_major_of(&vanilla));
+    if !crate::runtime::supported_major(java_major) {
         return Err(GameError::failed(format!(
             "Minecraft {mc} needs Java {java_major}, which this launcher cannot install yet."
         )));
@@ -974,7 +991,7 @@ pub fn install(
         let version = match loader_version {
             Some(v) => v.to_string(),
             None => {
-                let loaders = parse_json(&fetch_text(&c, &format!("{FABRIC_META}/{mc}"))?, "Fabric loader list")?;
+                let loaders = parse_json(&fetch_text(&c, &format!("{FABRIC_META}/{}", fabric_listing(mc)))?, "Fabric loader list")?;
                 pick_loader(&loaders)
                     .ok_or_else(|| GameError::failed(format!("Fabric does not list a loader for Minecraft {mc} yet.")))?
             }
@@ -982,9 +999,13 @@ pub fn install(
         if version.is_empty() || !version.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-' || ch == '+') {
             return Err(GameError::failed("Fabric returned a loader version that looks wrong, so it was not used."));
         }
-        fabric_text = fetch_text(&c, &format!("{FABRIC_META}/{mc}/{version}/profile/json"))?;
+        fabric_text = fetch_text(&c, &format!("{FABRIC_META}/{}/{version}/profile/json", fabric_listing(mc)))?;
         fabric = parse_json(&fabric_text, "Fabric profile")?;
         profile_id = format!("fabric-loader-{version}-{mc}");
+        if let Some(names) = maple.and_then(|r| r.intermediary.as_deref()) {
+            use_legacy_names(&mut fabric, mc, &profile_id, names)?;
+            fabric_text = serde_json::to_string_pretty(&fabric).map_err(|e| GameError::failed(e.to_string()))?;
+        }
         loader = Some(version);
     }
 
@@ -1081,10 +1102,10 @@ pub fn installed(root: &Path, mc: &str, fabric: bool) -> Option<InstallInfo> {
         minecraft: v.get("minecraft")?.as_str()?.to_string(),
         loader: v.get("loader").and_then(Value::as_str).map(str::to_string),
         profile_id: v.get("profileId")?.as_str()?.to_string(),
-        java_major: v
-            .get("javaMajor")
-            .and_then(Value::as_u64)
-            .and_then(|n| u32::try_from(n).ok()),
+        // The mod decides with Fabric. Installs from before that was so say what plain Minecraft needs.
+        java_major: crate::releases::find(mc).filter(|_| fabric).map(|r| r.java).or_else(|| {
+            v.get("javaMajor").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok())
+        }),
     };
     if info.minecraft != mc || safe_relative(&info.profile_id).is_none() || info.loader.is_some() != fabric {
         return None;
@@ -1294,7 +1315,11 @@ pub fn quick_play_supported(version: &str) -> bool {
     let mut parts = version.split('.');
     let major = parts.next().and_then(|p| p.parse::<u32>().ok());
     let minor = parts.next().and_then(|p| p.parse::<u32>().ok());
-    matches!((major, minor), (Some(1), Some(m)) if m >= 20)
+    match (major, minor) {
+        (Some(1), Some(m)) => m >= 20,
+        (Some(year), Some(_)) => year >= 26,
+        _ => false,
+    }
 }
 
 /// The logging rules old versions start with. Mojang ships such a file for them too,
@@ -1827,16 +1852,44 @@ mod tests {
 
     #[test]
     fn supported_releases_start_at_1_8() {
-        for ok in ["1.20", "1.20.5", "1.21.11", "1.20.4", "1.19.4", "1.12.2", "1.8.9", "1.16.5"] {
+        for ok in ["1.20", "1.20.5", "1.21.11", "1.20.4", "1.19.4", "1.12.2", "1.8.9", "1.16.5", "26.1", "26.4.1"] {
             assert!(supported_release(ok), "{ok}");
         }
-        for no in ["1.7.10", "2.0", "1.21-pre1", "24w14a", "1.x", "1.21.1.1"] {
+        for no in ["1.7.10", "2.0", "1.21-pre1", "24w14a", "1.x", "1.21.1.1", "26.4-pre1"] {
             assert!(!supported_release(no), "{no}");
         }
         let manifest = json!({"versions":[
             {"id":"1.21.11","type":"release"},{"id":"25w01a","type":"snapshot"},
             {"id":"1.20.4","type":"release"},{"id":"1.8.9","type":"release"}]});
         assert_eq!(releases_from_manifest(&manifest), vec!["1.21.11", "1.20.4", "1.8.9"]);
+    }
+
+    #[test]
+    fn releases_before_1_14_get_the_loader_with_legacy_fabrics_names() {
+        assert_eq!(fabric_listing("1.12.2"), "1.14.4");
+        assert_eq!(fabric_listing("1.14.4"), "1.14.4");
+        assert_eq!(fabric_listing("26.4.1"), "26.4.1");
+        let mut profile = json!({
+            "id": "fabric-loader-0.18.4-1.14.4", "inheritsFrom": "1.14.4", "mainClass": "x",
+            "libraries": [
+                {"name": "org.ow2.asm:asm:9.9", "url": "https://maven.fabricmc.net/"},
+                {"name": "net.fabricmc:intermediary:1.14.4", "url": "https://maven.fabricmc.net/"},
+                {"name": "net.fabricmc:fabric-loader:0.18.4", "url": "https://maven.fabricmc.net/"}]});
+        let names = crate::releases::find("1.12.2").unwrap().intermediary.as_deref().unwrap();
+        use_legacy_names(&mut profile, "1.12.2", "fabric-loader-0.18.4-1.12.2", names).unwrap();
+        assert_eq!(profile["id"], "fabric-loader-0.18.4-1.12.2");
+        assert_eq!(profile["inheritsFrom"], "1.12.2");
+        assert_eq!(profile["libraries"][1], json!({"name": names, "url": "https://maven.legacyfabric.net/"}));
+        assert_eq!(profile["libraries"].as_array().unwrap().len(), 3);
+        assert!(use_legacy_names(&mut json!({"libraries": []}), "1.12.2", "p", names).is_err());
+    }
+
+    #[test]
+    fn plain_minecraft_needs_the_java_of_its_time() {
+        for (id, java) in [("1.8.9", 8), ("1.16.5", 8), ("1.17", 17), ("1.20.4", 17), ("1.20.5", 21), ("1.21.11", 21), ("26.1", 25)] {
+            assert_eq!(required_java_for(id), java, "{id}");
+        }
+        assert_eq!(java_major_of(&json!({"javaVersion":{"majorVersion":16}})), 17, "16 is no longer offered");
     }
 
     #[test]

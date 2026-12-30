@@ -1,0 +1,5 @@
+# 1.18 renamed or added these.
+isHoveredOrFocused => isHovered
+/\.color\((left|right|color|argb)\)\.endVertex\(\)/ => .color($1 >> 16 & 255, $1 >> 8 & 255, $1 & 255, $1 >>> 24).endVertex()
+/JsonParser\.parseString\(/ => new JsonParser().parse(
+/!fa\.isEmpty\(\)/ => fa.size() > 0

@@ -1,0 +1,60 @@
+# The outline of a block is collected like everything else in the world.
+@@ dev/mapleclient/client/mixin/LevelRendererMixin.java
+<<<<
+import net.minecraft.client.renderer.MultiBufferSource;
+====
+import net.minecraft.client.renderer.SubmitNodeCollector;
+>>>>
+<<<<
+    private static final String LINES = "Lnet/minecraft/client/renderer/LevelRenderer;renderHitOutline(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;DDDLnet/minecraft/client/renderer/state/level/BlockOutlineRenderState;IF)V";
+====
+    private static final String LINES = "Lnet/minecraft/client/renderer/LevelRenderer;submitHitOutline(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/state/level/BlockOutlineRenderState;IFZ)V";
+>>>>
+<<<<
+    // The first question about contrast comes right after the game has decided to draw an outline in this pass.
+    @Inject(method = "renderBlockOutline", cancellable = true, require = 0,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/state/level/BlockOutlineRenderState;highContrast()Z", ordinal = 0))
+    private void maple$fillBlock(MultiBufferSource.BufferSource buffers, PoseStack pose, boolean translucent, LevelRenderState level, CallbackInfo ci) {
+        PvpHooks.fillBlock(buffers, pose, level);
+====
+    // The question about the place comes right after the game has decided to draw an outline, and before it moves there.
+    @Inject(method = "submitBlockOutline", cancellable = true, require = 0,
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/state/level/BlockOutlineRenderState;pos()Lnet/minecraft/core/BlockPos;", ordinal = 0))
+    private void maple$fillBlock(PoseStack pose, SubmitNodeCollector nodes, LevelRenderState level, CallbackInfo ci) {
+        PvpHooks.fillBlock(nodes, pose, level);
+>>>>
+<<<<
+    @ModifyArg(method = "renderBlockOutline", at = @At(value = "INVOKE", target = LINES, ordinal = 1), index = 6, require = 0)
+====
+    @ModifyArg(method = "submitBlockOutline", at = @At(value = "INVOKE", target = LINES, ordinal = 1), index = 4, require = 0)
+>>>>
+<<<<
+    @ModifyArg(method = "renderBlockOutline", at = @At(value = "INVOKE", target = LINES, ordinal = 1), index = 7, require = 0)
+====
+    @ModifyArg(method = "submitBlockOutline", at = @At(value = "INVOKE", target = LINES, ordinal = 1), index = 5, require = 0)
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    /** Tints the sides of the outlined block. It draws at once, so the game's own outline follows as usual. */
+    public static void fillBlock(net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, com.mojang.blaze3d.vertex.PoseStack pose,
+====
+    /** Tints the sides of the outlined block. */
+    public static void fillBlock(net.minecraft.client.renderer.SubmitNodeCollector nodes, com.mojang.blaze3d.vertex.PoseStack pose,
+>>>>
+<<<<
+        var type = net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox();
+        var out = buffers.getBuffer(type);
+        var at = pose.last();
+====
+        var shape = block.shape();
+>>>>
+<<<<
+        block.shape().forAllBoxes((x0, y0, z0, x1, y1, z1) -> dev.mapleclient.core.visual.BoxSides.add(x + x0 - edge, y + y0 - edge, z + z0 - edge,
+            x + x1 + edge, y + y1 + edge, z + z1 + edge, (cx, cy, cz) -> out.addVertex(at, (float) cx, (float) cy, (float) cz).setColor(argb)));
+        buffers.endBatch(type);
+====
+        nodes.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox(), (at, out) ->
+            shape.forAllBoxes((x0, y0, z0, x1, y1, z1) -> dev.mapleclient.core.visual.BoxSides.add(x + x0 - edge, y + y0 - edge, z + z0 - edge,
+                x + x1 + edge, y + y1 + edge, z + z1 + edge, (cx, cy, cz) -> out.addVertex(at, (float) cx, (float) cy, (float) cz).setColor(argb))));
+>>>>

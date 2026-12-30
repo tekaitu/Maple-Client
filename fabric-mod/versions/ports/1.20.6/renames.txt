@@ -1,0 +1,29 @@
+# 1.20.5 and 1.20.6: corners are written one value after the other, and a frame's time is a plain number.
+/ResourceLocation\.fromNamespaceAndPath\(/ => new ResourceLocation(
+/net\.minecraft\.client\.gui\.screens\.options\.OptionsScreen/ => net.minecraft.client.gui.screens.OptionsScreen
+/import net\.minecraft\.client\.DeltaTracker;/ => // not on this release
+/DeltaTracker deltaTracker/ => float partialTick
+/(?:net\.minecraft\.client\.)?Minecraft\.getInstance\(\)\.getTimer\(\)\.getRealtimeDeltaTicks\(\)/ => net.minecraft.client.Minecraft.getInstance().getDeltaFrameTime()
+/getTimer\(\)\.getGameTimeDeltaPartialTick\(false\)/ => getFrameTime()
+/\.addVertex\((pose|at), / => .vertex($1, 
+/\.setUv\((u\w), (v\w)\)/ => .uv($1, $2)
+/\.setColor\((argb|left|right|color)\)/ => .color($1).endVertex()
+/out\.addVertex\(place\.x, place\.y, place\.z, -1,/ => out.vertex(place.x, place.y, place.z, 1, 1, 1, 1,
+/confirmLinkNow\(from, URI\.create\(url\)\)/ => confirmLinkNow(from, url)
+/getPlatform\(\)\.openPath\(dir\)/ => getPlatform().openFile(dir.toFile())
+/import com\.mojang\.blaze3d\.vertex\.MeshData;/ => import com.mojang.blaze3d.vertex.BufferBuilder;
+/MeshData mesh, CallbackInfo ci/ => BufferBuilder mesh, com.mojang.blaze3d.vertex.VertexSorting sorting, CallbackInfo ci
+/mesh\.close\(\)/ => if (mesh.building()) mesh.end().release()
+/method = "draw", at/ => method = "end", at
+/@Override public VertexConsumer addVertex\(float x, float y, float z\) \{/ => @Override public VertexConsumer vertex(double wide, double high, double deep) { float x = (float) wide, y = (float) high, z = (float) deep;
+/@Override public VertexConsumer setColor\(int red/ => @Override public void endVertex() { } @Override public void defaultColor(int red, int green, int blue, int alpha) { } @Override public void unsetDefaultColor() { } @Override public VertexConsumer color(int red
+/@Override public VertexConsumer setUv\(/ => @Override public VertexConsumer uv(
+/@Override public VertexConsumer setUv1\(/ => @Override public VertexConsumer overlayCoords(
+/@Override public VertexConsumer setUv2\(/ => @Override public VertexConsumer uv2(
+/@Override public VertexConsumer setNormal\(/ => @Override public VertexConsumer normal(
+/float partialTick, float red, float green, float blue, CallbackInfo ci/ => float partialTick, CallbackInfo ci
+/(HumanoidModel;renderToBuffer\(Lcom\/mojang\/blaze3d\/vertex\/PoseStack;Lcom\/mojang\/blaze3d\/vertex\/VertexConsumer;)III?\)V/ => $1IIFFFF)V
+/import net\.minecraft\.client\.renderer\.ShaderInstance;/ => import com.mojang.blaze3d.vertex.VertexBuffer;
+/@Mixin\(ShaderInstance\.class\)/ => @Mixin(VertexBuffer.class)
+/method = "setDefaultUniforms"/ => method = "_drawWithShader"
+/self == RenderType\.entityGlintDirect\(\);/ => self == RenderType.entityGlintDirect() || self == RenderType.glintDirect() || self == RenderType.armorGlint();

@@ -1,0 +1,1 @@
+dev/mapleclient/client/mixin/FogRendererMixin.java

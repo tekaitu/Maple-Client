@@ -32,7 +32,7 @@ import { PAGE_SHORTCUTS } from "../core/shortcuts";
 import { usernameError, type LoaderId } from "../core/game";
 import { JavaStatusBadge, javaTitle } from "../components/JavaStatus";
 import { JavaInstallPanel } from "../components/JavaInstallPanel";
-import { requiredJava, supportsFabric } from "../core/instances";
+import { NO_MAPLE_BUILD, requiredJava, supportsFabric } from "../core/instances";
 import { Select } from "../components/Select";
 import { Badge, Banner, Card, Skeleton, type Tone } from "../components/ui";
 import { SkinHead } from "../components/SkinHead";
@@ -290,7 +290,7 @@ function SettingsForm({
     }
     if (typeof api.perfPackStatus === "function") {
       void api
-        .perfPackStatus(mcVer, mcLoader, instId, requiredJava(mcVer))
+        .perfPackStatus(mcVer, mcLoader, instId, requiredJava(mcVer, mcLoader))
         .then((s) => alive && setPerfStatus(s))
         .catch(() => alive && setPerfStatus(null));
     }
@@ -456,7 +456,7 @@ function SettingsForm({
     setPerfNotice(null);
     try {
       await savePerfChoice("accepted");
-      const res = await api.installPerfPack(mcVer, mcLoader, instId, requiredJava(mcVer));
+      const res = await api.installPerfPack(mcVer, mcLoader, instId, requiredJava(mcVer, mcLoader));
       setPerfStatus(res.status);
       data.reloadInstances();
       setPerfNotice({ tone: res.failed.length > 0 ? "warn" : "good", text: res.message });
@@ -472,7 +472,7 @@ function SettingsForm({
     setPerfNotice(null);
     try {
       await savePerfChoice("declined");
-      const res = await api.removePerfPack(mcVer, mcLoader, instId, requiredJava(mcVer));
+      const res = await api.removePerfPack(mcVer, mcLoader, instId, requiredJava(mcVer, mcLoader));
       setPerfStatus(res.status);
       data.reloadInstances();
       setPerfNotice({ tone: "good", text: res.message });
@@ -935,7 +935,7 @@ function SettingsForm({
           {data.java.status === "ready" && data.java.data.analyses.length > 0 && (
             <ul className="java-rows">
               {data.java.data.analyses.map((a) => {
-                const needed = requiredJava(data.selection.version);
+                const needed = requiredJava(data.selection.version, data.selection.loader);
                 const fits = a.major !== null && fitsJavaForVersion(a.major, needed);
                 return (
                   <li key={a.path} className="java-row">
@@ -964,9 +964,9 @@ function SettingsForm({
             </ul>
           )}
           <p className="muted small">
-            {requiredJava(data.selection.version) <= 8
+            {requiredJava(data.selection.version, data.selection.loader) <= 8
               ? `Minecraft ${data.selection.version} requires Java 8 specifically (newer Java runtimes break classic LaunchWrapper/LWJGL). An instance can use a different Java from its own settings in the Library.`
-              : `Minecraft ${data.selection.version} needs Java ${requiredJava(data.selection.version)} or newer. An instance can use a different Java from its own settings in the Library.`}
+              : `Minecraft ${data.selection.version} needs Java ${requiredJava(data.selection.version, data.selection.loader)} or newer. An instance can use a different Java from its own settings in the Library.`}
           </p>
         </div>
 
@@ -986,7 +986,7 @@ function SettingsForm({
             </button>
           ))}
         </div>
-        <JavaInstallPanel installer={data.installer} needed={false} major={requiredJava(data.selection.version)} />
+        <JavaInstallPanel installer={data.installer} needed={false} major={requiredJava(data.selection.version, data.selection.loader)} />
       </Card>
       <Card title="JVM options" tone="cyan" icon={<CpuIcon />} description="Extra options passed to Java, after the memory limit.">
         <Field
@@ -1033,7 +1033,7 @@ function SettingsForm({
                     aria-checked={data.selection.loader === l}
                     className={data.selection.loader === l ? "seg-on" : ""}
                     disabled={disabled}
-                    title={disabled ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                    title={disabled ? NO_MAPLE_BUILD : undefined}
                     onClick={() => !disabled && data.selection.setLoader(l)}
                   >
                     {l === "fabric" ? "Fabric" : "Vanilla"}

@@ -122,7 +122,7 @@ export function LaunchHero({
   const { t } = useTranslation();
   const { selection, game } = data;
   const instance = selection.instance;
-  const javaNeeded = requiredJava(selection.version);
+  const javaNeeded = requiredJava(selection.version, selection.loader);
   const repair = useRepair(data, javaNeeded);
   const choices = useLaunchChoices(data, instances);
   const meta = useInstanceMetaMap()[instance?.id ?? ""];

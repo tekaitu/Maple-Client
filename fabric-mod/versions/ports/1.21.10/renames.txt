@@ -1,0 +1,14 @@
+# 1.21.11 gave these new names or packages; 1.21.9 and 1.21.10 still have the old ones.
+net.minecraft.resources.Identifier => net.minecraft.resources.ResourceLocation
+Identifier => ResourceLocation
+net.minecraft.util.Util => net.minecraft.Util
+net.minecraft.client.model.player.PlayerModel => net.minecraft.client.model.PlayerModel
+net.minecraft.world.entity.projectile.arrow.AbstractArrow => net.minecraft.world.entity.projectile.AbstractArrow
+net.minecraft.client.renderer.rendertype.RenderType => net.minecraft.client.renderer.RenderType
+net.minecraft.client.renderer.rendertype.RenderTypes => net.minecraft.client.renderer.RenderType
+RenderTypes => RenderType
+getIdentifier => getLocation
+org.jspecify.annotations.Nullable => org.jetbrains.annotations.Nullable
+getItemSwapScale => getAttackStrengthScale
+renderContents => renderWidget
+/debugEntries\.isOverlayVisible\(\)/ => debugEntries.isF3Visible()

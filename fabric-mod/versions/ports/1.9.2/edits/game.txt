@@ -1,0 +1,162 @@
+@@ dev/mapleclient/legacy/hud/LegacyGameHud.java
+<<<<
+    /** The game is about to draw its boss bar, if it has one: the name at 2, the bar at 12. */
+    public static void bossBar() {
+        if (BossBar.name == null || BossBar.framesToLive <= 0) return;
+        centred(GameArea.BOSS_BARS, Math.max(182, text(BossBar.name)), 2, 17);
+    }
+
+====
+>>>>
+@@ dev/mapleclient/legacy/mixin/InGameHudMixin.java
+<<<<
+    /** The Boss Bar widget draws the bar in its own place. */
+    @Inject(method = "renderBossBar()V", at = @At("HEAD"), cancellable = true)
+    private void maple$bossBar(CallbackInfo ci) {
+        if (LegacyBossBar.take()) ci.cancel();
+        else LegacyGameHud.bossBar();
+    }
+
+====
+>>>>
+@@ dev/mapleclient/legacy/hud/LegacyModContext.java
+<<<<
+        Item item = block.getPickItem(game().world, pos);
+        ItemStack stack = null;
+        if (item != null) {
+            Block source = item instanceof BlockItem && !block.isFlowerPot() ? Block.getBlockFromItem(item) : block;
+            stack = new ItemStack(item, 1, source.getMeta(game().world, pos));
+        }
+====
+        ItemStack stack = block.getPickItem(game().world, pos, game().world.getBlockState(pos));
+        if (stack != null && stack.getItem() == null) stack = null;
+>>>>
+<<<<
+    /** This version has no cooldowns; the time since the player's own throw stands in. */
+    @Override public List<CooldownInfo> cooldowns() {
+        int whole = CoreWidgets.cooldowns().pearlSeconds(config());
+        float left = pearls.left(whole, System.nanoTime());
+        return left <= 0 ? Collections.<CooldownInfo>emptyList()
+            : Collections.singletonList(new CooldownInfo(sampleItem(ItemKind.ENDER_PEARLS), left, left / whole));
+    }
+====
+    @Override public List<CooldownInfo> cooldowns() {
+        ClientPlayerEntity p = player();
+        if (p == null) return Collections.emptyList();
+        List<CooldownInfo> out = null;
+        java.util.Set<Item> seen = null;
+        for (int i = 0; i < p.inventory.getInvSize(); i++) {
+            ItemStack stack = p.inventory.getInvStack(i);
+            if (stack == null || !p.getItemCooldownManager().isCoolingDown(stack.getItem())) continue;
+            if (out == null) {
+                out = new ArrayList<CooldownInfo>();
+                seen = new java.util.HashSet<Item>();
+            }
+            if (seen.add(stack.getItem())) out.add(CooldownInfo.fromParts(stack, p.getItemCooldownManager().getCooldownProgress(stack.getItem(), 0),
+                p.getItemCooldownManager().getCooldownProgress(stack.getItem(), 1)));
+        }
+        return out == null ? Collections.<CooldownInfo>emptyList() : out;
+    }
+>>>>
+<<<<
+            case HEALING_POTIONS: return item == Items.POTION && (stack.getData() & 0xF) == HEALING;
+====
+            case HEALING_POTIONS: return item instanceof net.minecraft.class_1812 && (net.minecraft.item.PotionItem.getPotion(stack) == net.minecraft.potion.Potions.HEALING
+                || net.minecraft.item.PotionItem.getPotion(stack) == net.minecraft.potion.Potions.STRONG_HEALING);
+>>>>
+<<<<
+    /** Potions of this version keep their kind in the lowest four bits of the item's number. */
+    private static final int HEALING = 5, SPLASH_HEALING_II = 16421;
+====
+>>>>
+<<<<
+                : kind == ItemKind.HEALING_POTIONS ? new ItemStack(Items.POTION, 1, SPLASH_HEALING_II) : new ItemStack(Blocks.STONE);
+====
+                : kind == ItemKind.HEALING_POTIONS ? net.minecraft.item.PotionItem.setPotion(new ItemStack(Items.field_8436), net.minecraft.potion.Potions.STRONG_HEALING)
+                : new ItemStack(Blocks.STONE);
+>>>>
+@@ dev/mapleclient/legacy/mixin/ClientPlayerInteractionManagerMixin.java
+<<<<
+
+    /** The result is true only when the item was used, which leaves out creative mode, where this version throws no pearls. */
+    @Inject(method = "interactItem", at = @At("RETURN"))
+    private void maple$onUse(PlayerEntity player, World world, ItemStack stack, CallbackInfoReturnable<Boolean> ci) {
+        if (ci.getReturnValue() && stack.getItem() == Items.ENDER_PEARL) LegacyHud.pearlThrown();
+    }
+====
+>>>>
+@@ dev/mapleclient/legacy/mod/LegacyMods.java
+<<<<
+        if (stack == null || !(stack.getItem() instanceof PotionItem)) return false;
+        List<StatusEffectInstance> effects = ((PotionItem) stack.getItem()).getCustomPotionEffects(stack);
+        return effects != null && !effects.isEmpty();
+====
+        return stack != null && stack.getItem() instanceof class_1812 && !net.minecraft.item.PotionItem.getPotionEffects(stack).isEmpty();
+>>>>
+<<<<
+        int argb = SHINY_POTIONS.behind(config(), ((PotionItem) stack.getItem()).getDisplayColor(stack, 0));
+====
+        int argb = SHINY_POTIONS.behind(config(), net.minecraft.item.PotionItem.getColor(net.minecraft.item.PotionItem.getPotionEffects(stack)));
+>>>>
+<<<<
+    public static boolean swingsWhileUsing() { return CLASSIC.swings(config()); }
+====
+    public static boolean swingsWhileUsing() { return CLASSIC.swings(config()); }
+
+    public static boolean swordHidesShield(PlayerEntity player) {
+        ItemStack held = player.method_6047(), other = player.getOffHandStack();
+        return CLASSIC.swordBlocks(config()) && held != null && other != null && other.getItem() == Items.SHIELD && held.getItem() instanceof net.minecraft.item.SwordItem;
+    }
+>>>>
+@@ dev/mapleclient/legacy/mixin/PotionItemMixin.java
+<<<<
+@Mixin(PotionItem.class)
+====
+@Mixin(class_1812.class)
+>>>>
+@@ dev/mapleclient/legacy/mixin/InGameHudMixin.java
+<<<<
+    @Inject(method = "showCrosshair()Z", at = @At("RETURN"), cancellable = true)
+    private void maple$crosshair(CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() && LegacyMods.drawCrosshair((InGameHud) (Object) this)) cir.setReturnValue(false);
+    }
+====
+    /** The crosshair is the first cell of the picture; the attack cooldown under it stays the game's. */
+    @Redirect(method = "showCrosshair", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/InGameHud;drawTexture(IIIIII)V"))
+    private void maple$crosshair(InGameHud self, int x, int y, int u, int v, int w, int h) {
+        if (u != 0 || v != 0 || !LegacyMods.drawCrosshair(self)) { self.drawTexture(x, y, u, v, w, h); return; }
+        com.mojang.blaze3d.platform.GlStateManager.enableBlend();
+        com.mojang.blaze3d.platform.GlStateManager.blendFuncSeparate(org.lwjgl.opengl.GL11.GL_ONE_MINUS_DST_COLOR, org.lwjgl.opengl.GL11.GL_ONE_MINUS_SRC_COLOR, 1, 0);
+        com.mojang.blaze3d.platform.GlStateManager.enableAlphaTest();
+    }
+
+    /** This version shows the crosshair only where this is 0, in first person. */
+    @Redirect(method = "showCrosshair", at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/option/GameOptions;perspective:I"))
+    private int maple$crosshairView(net.minecraft.client.option.GameOptions options) { return LegacyMods.crosshairShows(options.perspective) ? 0 : 1; }
+>>>>
+@@ dev/mapleclient/legacy/mod/LegacyMods.java
+<<<<
+        if (game.options.perspective != 0 && !CrosshairMod.inThirdPerson(config, true)) return true;
+====
+>>>>
+<<<<
+    public static boolean drawCrosshair(DrawableHelper hud) {
+====
+    public static boolean crosshairShows(int perspective) { return perspective == 0 || on(CROSSHAIR) && CrosshairMod.inThirdPerson(config(), false); }
+
+    public static boolean drawCrosshair(DrawableHelper hud) {
+>>>>
+<<<<
+        if (flat) GlStateManager.translate(0, 0, -layers / 2);
+        GlStateManager.color(1, 1, 1, 1);
+====
+        // The game itself moves a flat stack back by half its depth here.
+        GlStateManager.color(1, 1, 1, 1);
+>>>>
+@@ dev/mapleclient/legacy/mixin/MinecraftClientMixin.java
+<<<<
+    @ModifyVariable(method = "setScreen", argsOnly = true, at = @At(value = "JUMP", opcode = Opcodes.IFEQ, ordinal = 0))
+====
+    // Since 1.9 the game asks for the title screen or the server list in one condition, which jumps the other way.
+    @ModifyVariable(method = "setScreen", argsOnly = true, at = @At(value = "JUMP", opcode = Opcodes.IFNE, ordinal = 0))
+>>>>

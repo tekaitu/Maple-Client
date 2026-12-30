@@ -1,0 +1,57 @@
+@@ dev/mapleclient/client/mixin/ClientClockManagerMixin.java
+<<<<
+@Mixin(ClientClockManager.class)
+====
+@Mixin(ClientClockManager.ClientClockInstance.class)
+>>>>
+<<<<
+    @Inject(method = "getTotalTicks", at = @At("RETURN"), cancellable = true, require = 0)
+====
+    @Inject(method = "totalTicks", at = @At("RETURN"), cancellable = true, require = 0)
+>>>>
+
+@@ dev/mapleclient/client/mixin/ClientLevelMixin.java
+<<<<
+    private void maple$blockMined(BlockPos at, Direction side, CallbackInfo ci) { if (PvpHooks.hidesBlockPieces()) ci.cancel(); }
+====
+    private void maple$blockMined(BlockPos at, Direction side, boolean sound, CallbackInfo ci) { if (PvpHooks.hidesBlockPieces()) ci.cancel(); }
+>>>>
+
+@@ dev/mapleclient/client/mixin/EntityRenderDispatcherMixin.java
+<<<<
+    private void maple$hideLandedArrows(Entity entity, Frustum view, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
+====
+    private void maple$hideLandedArrows(Entity entity, Frustum view, double x, double y, double z, float partialTick, CallbackInfoReturnable<Boolean> cir) {
+>>>>
+
+@@ dev/mapleclient/client/mixin/MultiPlayerGameModeMixin.java
+<<<<
+    private void maple$onStab(PiercingWeapon weapon, CallbackInfo ci) {
+====
+    private void maple$onStab(net.minecraft.world.item.component.SwingAnimation swing, PiercingWeapon weapon, CallbackInfo ci) {
+>>>>
+
+@@ dev/mapleclient/client/mixin/GameRendererMixin.java
+<<<<
+    @ModifyArg(method = "bobHurt", at = @At(value = "INVOKE", target = "Lcom/mojang/math/Axis;rotationDegrees(F)Lorg/joml/Quaternionf;", ordinal = 2), index = 0, require = 0)
+====
+    @ModifyArg(method = "bobHurt", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;rotateDegrees(Lcom/mojang/math/Axis;F)V", ordinal = 2), index = 1, require = 0)
+>>>>
+
+@@ dev/mapleclient/client/mixin/ItemEntityRendererMixin.java
+<<<<
+    @Redirect(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;mulPose(Lorg/joml/Quaternionfc;)V"), require = 0)
+    private void maple$lay(PoseStack pose, Quaternionfc spin, ItemEntityRenderState state, PoseStack same, SubmitNodeCollector collector, CameraRenderState camera) {
+====
+    @Redirect(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;rotate(Lcom/mojang/math/Axis;F)V"), require = 0)
+    private void maple$lay(PoseStack pose, com.mojang.math.Axis axis, float spin, ItemEntityRenderState state, PoseStack same, SubmitNodeCollector collector, CameraRenderState camera) {
+>>>>
+<<<<
+        else pose.rotate(spin);
+====
+        else pose.rotate(axis, spin);
+>>>>
+<<<<
+import org.joml.Quaternionfc;
+====
+>>>>

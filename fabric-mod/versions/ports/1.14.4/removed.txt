@@ -1,0 +1,10 @@
+dev/mapleclient/client/mixin/RenderTypeMixin.java
+dev/mapleclient/client/mixin/HumanoidArmorLayerMixin.java
+dev/mapleclient/client/mixin/EquipmentLayerRendererMixin.java
+dev/mapleclient/client/mixin/ScreenEffectRendererMixin.java
+dev/mapleclient/client/mixin/StuckInBodyLayerMixin.java
+dev/mapleclient/client/mixin/LineWidthMixin.java
+dev/mapleclient/client/mixin/MatrixAccessor.java
+dev/mapleclient/client/mod/ArmorTint.java
+dev/mapleclient/client/render/LineWidth.java
+dev/mapleclient/client/render/GlintColor.java

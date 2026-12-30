@@ -319,7 +319,7 @@ function QuickJoin({ data, wide, onNavigate }: WidgetProps) {
 function DownloadsWidget({ data, wide, onNavigate, onOpenDownloads }: WidgetProps & { onOpenDownloads: () => void }) {
   const { t } = useTranslation();
   const { game, selection } = data;
-  const javaNeeded = requiredJava(selection.version);
+  const javaNeeded = requiredJava(selection.version, selection.loader);
   const [downloadStartedAt, setDownloadStartedAt] = useState(0);
   useEffect(() => {
     if (game.installer.phase === "running") setDownloadStartedAt((at) => (at === 0 ? Date.now() : at));

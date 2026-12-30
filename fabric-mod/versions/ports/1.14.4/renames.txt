@@ -1,0 +1,53 @@
+# Before 1.15 the graphics card's own matrix is moved and drawn with; Maple brings the classes that came later itself.
+com.mojang.blaze3d.vertex.PoseStack => dev.mapleclient.client.compat.PoseStack
+com.mojang.blaze3d.vertex.VertexConsumer => dev.mapleclient.client.compat.VertexConsumer
+com.mojang.math.Matrix4f => dev.mapleclient.client.compat.Matrix4f
+net.minecraft.client.renderer.MultiBufferSource => dev.mapleclient.client.compat.MultiBufferSource
+net.minecraft.client.renderer.RenderType => dev.mapleclient.client.compat.RenderType
+/(?:Minecraft\.getInstance\(\)|\bminecraft|\bmc)\.renderBuffers\(\)\.bufferSource\(\)/ => MultiBufferSource.shared()
+/import net\.minecraft\.client\.renderer\.texture\.OverlayTexture;/ => // not on this release
+OverlayTexture.NO_OVERLAY => 0
+/com\.mojang\.blaze3d\.systems\.RenderSystem/ => com.mojang.blaze3d.platform.GlStateManager
+/RenderSystem::defaultBlendFunc/ => RenderType::usualBlend
+/RenderSystem\.defaultBlendFunc\(\)/ => RenderType.usualBlend()
+/RenderSystem\.isOnRenderThread\(\)/ => net.minecraft.client.Minecraft.getInstance().isSameThread()
+/RenderSystem\.multMatrix\(pose\.last\(\)\.pose\(\)\)/ => pose.last().pose().apply()
+/com\/mojang\/blaze3d\/systems\/RenderSystem/ => com/mojang/blaze3d/platform/GlStateManager
+RenderSystem => GlStateManager
+/(?:com\.mojang\.math\.)?Vector3f\.([XYZ]P)\b/ => dev.mapleclient.client.compat.Axis.$1
+/int overlay = LivingEntityRenderer\.getOverlayCoords\(player, 0\);/ => int overlay = 0;
+/\bbone\(getParentModel\(\), part\.bone\)\.translateAndRotate\(pose\)/ => pose.to(bone(getParentModel(), part.bone))
+/\blimb\.translateAndRotate\(pose\)/ => pose.to(limb)
+/direction\.transform\(pose\.normal\(\)\)/ => dev.mapleclient.client.compat.Matrices.turn(pose.normal(), direction)
+/sprite\.atlas\(\)\.location\(\)/ => net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_MOB_EFFECTS
+
+# Things that had another name, or none.
+/\bgetWindow\(\)\.getWindow\(\)/ => window.getWindow()
+/\bgetWindow\(\)(?=\.(?!getWindow))/ => window
+/(?<=mc\.)getWindow\(\)/ => window
+/minecraft\.getWindow\(\);/ => minecraft.window;
+net.minecraft.client.multiplayer.ClientLevel => net.minecraft.client.multiplayer.MultiPlayerLevel
+/\b(p|tnt|living|player|stand)\.getX\(\)/ => $1.x
+/\b(p|tnt|living|player|stand)\.getY\(\)/ => $1.y
+/\b(p|tnt|living|player|stand)\.getZ\(\)/ => $1.z
+/\bliving\.getEyeY\(\)/ => living.y + living.getEyeHeight()
+/distanceToSqr\(player\)/ => distanceToSqr(player.x, player.y, player.z)
+/player\.isCrouching\(\)/ => player.isVisuallySneaking()
+/new net\.minecraft\.network\.chat\.ClickEvent\(net\.minecraft\.network\.chat\.ClickEvent\.Action\.COPY_TO_CLIPBOARD,/ => new dev.mapleclient.client.compat.CopyClick(
+/ScreenshotHook\.clicked\(style\)/ => (ScreenshotHook.clicked(style) || dev.mapleclient.client.compat.CopyClick.clicked(style))
+/smooth, true, false, false\)/ => smooth, true, false)
+net.minecraft.client.renderer.culling.Frustum => net.minecraft.client.renderer.culling.Culler
+/Entity entity, Frustum view/ => Entity entity, Culler view
+/maple\$skipHiddenKinds\(PoseStack pose, VertexConsumer out, Entity entity, float partialTick, CallbackInfo ci\)/ => maple\$skipHiddenKinds(Entity entity, double x, double y, double z, float yaw, float partial, CallbackInfo ci)
+/private static void maple\$skipHiddenKinds/ => private void maple\$skipHiddenKinds
+/render\(Lnet\/minecraft\/world\/level\/block\/entity\/SkullBlockEntity;FLcom\/mojang\/blaze3d\/vertex\/PoseStack;Lnet\/minecraft\/client\/renderer\/MultiBufferSource;II\)V/ => render(Lnet/minecraft/world/level/block/entity/SkullBlockEntity;DDDFI)V
+/maple\$hideHead\(SkullBlockEntity head, float partialTick, PoseStack pose, MultiBufferSource collector, int light, int overlay, CallbackInfo ci\)/ => maple\$hideHead(CallbackInfo ci)
+/render\(Lcom\/mojang\/blaze3d\/vertex\/PoseStack;Lnet\/minecraft\/client\/renderer\/MultiBufferSource;ILnet\/minecraft\/client\/player\/AbstractClientPlayer;FFFFFF\)V/ => render(Lnet/minecraft/client/player/AbstractClientPlayer;FFFFFFF)V
+/maple\$ownCape\([^)]*\)/ => maple\$ownCape(CallbackInfo ci)
+/import dev\.mapleclient\.client\.render\.GlintColor;/ => // not on this release
+/GlintColor\.release\(\);/ =>
+/import net\.minecraft\.client\.renderer\.texture\.AbstractTexture;/ => import net.minecraft.client.renderer.texture.*;
+
+/extends RenderLayer<net\.minecraft\.client\.player\.AbstractClientPlayer, / => extends dev.mapleclient.client.compat.BodyLayer<
+
+/value = "INVOKE", ordinal = 0, target = "Lnet\/minecraft\/client\/gui\/screens\/Screen;setBlitOffset\(I\)V"/ => value = "FIELD", opcode = org.objectweb.asm.Opcodes.PUTFIELD, ordinal = 0, target = "Lnet/minecraft/client/gui/screens/Screen;blitOffset:I"

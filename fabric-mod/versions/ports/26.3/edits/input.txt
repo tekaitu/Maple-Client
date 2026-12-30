@@ -1,0 +1,14 @@
+# SDL always reports what the mouse itself measured, and the game has no setting for it any more. So Raw Mouse Input has nothing left to do here.
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        boolean wantRaw = on(RAW);
+        if (wantRaw != rawApplied) {
+            if (wantRaw) { prevRaw = mc.options.rawMouseInput().get(); mc.options.rawMouseInput().set(true); } else mc.options.rawMouseInput().set(prevRaw);
+            rawApplied = wantRaw;
+        }
+====
+>>>>
+<<<<
+        if (rawApplied) { mc.options.rawMouseInput().set(prevRaw); rawApplied = false; }
+====
+>>>>

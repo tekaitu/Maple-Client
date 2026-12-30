@@ -1,0 +1,26 @@
+# 1.21.4: pictures and shaders are plain OpenGL numbers, before the graphics library of 1.21.5.
+com.mojang.blaze3d.opengl.GlProgram => net.minecraft.client.renderer.CompiledShaderProgram
+GlProgram => CompiledShaderProgram
+net.minecraft.util.random.WeightedList => net.minecraft.util.random.WeightedRandomList
+ENCHANTED_GLINT_ARMOR => ENCHANTED_GLINT_ENTITY
+/import com\.mojang\.blaze3d\.textures\.FilterMode;/ => import dev.mapleclient.client.compat.FilterMode;
+/import com\.mojang\.blaze3d\.textures\.GpuTexture;/ => // not on this release
+/import net\.minecraft\.client\.renderer\.RenderPipelines;/ => // not on this release
+/import com\.mojang\.blaze3d\.pipeline\.RenderPipeline;/ => // not on this release
+/\bGpuTexture\b/ => int
+/\.getTexture\(\)/ => .getId()
+/new DynamicTexture\(\(\) -> "[^"]*", / => new DynamicTexture(
+/image\.getPointer\(\)/ => ((dev.mapleclient.client.mixin.NativeImageAccessor) (Object) image).maple\$pixels()
+/new HoverEvent\.ShowText\(/ => new HoverEvent(HoverEvent.Action.SHOW_TEXT, 
+/new net\.minecraft\.network\.chat\.HoverEvent\.ShowText\(/ => new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, 
+/new net\.minecraft\.network\.chat\.ClickEvent\.CopyToClipboard\(/ => new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.COPY_TO_CLIPBOARD, 
+/mc\.mouseHandler\.getScaledXPos\(mc\.getWindow\(\)\)/ => mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / Math.max(1, mc.getWindow().getScreenWidth())
+/mc\.mouseHandler\.getScaledYPos\(mc\.getWindow\(\)\)/ => mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / Math.max(1, mc.getWindow().getScreenHeight())
+/dev\.mapleclient\.client\.render\.RestingItem\.box\(state\.item\)/ => dev.mapleclient.client.render.ItemBoxes.of(state)
+/Lorg\/joml\/Quaternionfc;/ => Lorg/joml/Quaternionf;
+/\bQuaternionfc\b/ => Quaternionf
+/ItemDisplayContext context, PoseStack pose, MultiBufferSource collector, int light\);/ => ItemDisplayContext context, boolean left, PoseStack pose, MultiBufferSource collector, int light);
+/ItemDisplayContext\.FIRST_PERSON_LEFT_HAND, pose, collector, light\)/ => ItemDisplayContext.FIRST_PERSON_LEFT_HAND, side < 0, pose, collector, light)
+/MultiBufferSource;IILnet\/minecraft\/world\/phys\/Vec3;\)V/ => MultiBufferSource;II)V
+/int light, int overlay, Vec3 camera, CallbackInfo ci/ => int light, int overlay, CallbackInfo ci
+/"method_22691"/ => "method_1661"

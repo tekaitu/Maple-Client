@@ -1,0 +1,26 @@
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    public static net.minecraft.client.GuiMessage hideNameInChat(net.minecraft.client.GuiMessage message) {
+        var content = replaceName(message.content(), NICK_HIDER.shownInChat(cfg(), realName()));
+        return content == message.content() ? message : new net.minecraft.client.GuiMessage(message.addedTime(), content, message.headerSignature(), message.tag());
+    }
+====
+    public static net.minecraft.network.chat.Component hideNameInChat(net.minecraft.network.chat.Component message) {
+        return replaceName(message, NICK_HIDER.shownInChat(cfg(), realName()));
+    }
+>>>>
+
+@@ dev/mapleclient/client/compat/GuiGraphics.java
+<<<<
+    public void renderItem(ItemStack stack, int x, int y) {
+====
+    /** The head of the skin that is set as the picture, with its hat. */
+    public static void face(PoseStack pose, int x, int y, int size) {
+        net.minecraft.client.gui.GuiComponent.blit(pose, x, y, size, size, 8, 8, 8, 8, 64, 64);
+        RenderSystem.enableBlend();
+        net.minecraft.client.gui.GuiComponent.blit(pose, x, y, size, size, 40, 8, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
+    }
+
+    public void renderItem(ItemStack stack, int x, int y) {
+>>>>

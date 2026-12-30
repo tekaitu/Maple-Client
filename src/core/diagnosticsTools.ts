@@ -281,7 +281,7 @@ export function inspectInstalledModsCompatibility(
   const issues: ModCompatibilityIssue[] = [];
   if (!instance) return issues;
 
-  const neededJava = requiredJava(instance.minecraft);
+  const neededJava = requiredJava(instance.minecraft, instance.loader);
   if (javaMajor !== null && javaMajor < neededJava) {
     issues.push({
       id: "java-too-old",
@@ -376,7 +376,7 @@ export function buildSmartUpdatePlan(input: {
     });
   }
   if (input.instance && input.javaMajor !== null) {
-    const need = requiredJava(input.instance.minecraft);
+    const need = requiredJava(input.instance.minecraft, input.instance.loader);
     if (input.javaMajor < need) {
       items.push({
         id: "java-runtime",

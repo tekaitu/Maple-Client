@@ -1,0 +1,6 @@
+@@ dev/mapleclient/client/mixin/FogRendererMixin.java
+<<<<
+    private void maple$thinFog(Args args, Camera camera, int chunks, DeltaTracker delta, float darken, ClientLevel level) {
+====
+    private void maple$thinFog(Args args, Camera camera, int chunks, boolean thick, DeltaTracker delta, float darken, ClientLevel level) {
+>>>>

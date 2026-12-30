@@ -1,0 +1,109 @@
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        boolean wantSprint = on(TOGGLE) && TOGGLE.sprint(c), wantSneak = on(TOGGLE) && TOGGLE.sneak(c);
+        if (wantSprint != sprintApplied) {
+            if (wantSprint) { prevSprint = mc.options.toggleSprint; mc.options.toggleSprint = true; } else mc.options.toggleSprint = prevSprint;
+            sprintApplied = wantSprint;
+        }
+        if (wantSneak != sneakApplied) {
+            if (wantSneak) { prevSneak = mc.options.toggleCrouch; mc.options.toggleCrouch = true; } else mc.options.toggleCrouch = prevSneak;
+            sneakApplied = wantSneak;
+        }
+====
+        // The game has no options for these two here; see KeyMappingMixin.
+        SPRINT_KEY.update(on(TOGGLE) && TOGGLE.sprint(c) && mc.level != null, 0);
+        SNEAK_KEY.update(on(TOGGLE) && TOGGLE.sneak(c) && mc.level != null, 0);
+>>>>
+<<<<
+        if (sprintApplied) { mc.options.toggleSprint = prevSprint; sprintApplied = false; }
+        if (sneakApplied) { mc.options.toggleCrouch = prevSneak; sneakApplied = false; }
+====
+        SPRINT_KEY.release();
+        SNEAK_KEY.release();
+>>>>
+<<<<
+    /** ARGB currently painted into the game's hit-flash texture by this module, or 0 while the game's own colour is in place. */
+    private static int hitColorApplied;
+
+    /** Keeps the game's hit-flash colour in step with the Hit Color module (it is repainted only when the setting changes). */
+    private static void applyHitColor(Minecraft mc) {
+        int want = on(HIT_COLOR) ? HIT_COLOR.argb(cfg()) : 0;
+        if (want == hitColorApplied) return;
+        paintHitFlash(mc, want == 0 ? HitColorMod.vanillaArgb() : want);
+        hitColorApplied = want;   // also when the texture is unreachable on this game version: do not retry every tick
+    }
+
+    /**
+     * Paints the red half of the game's overlay texture (the 16x16 texture that tints a hurt entity, armour included) in one colour.
+     * Rows 0 to 7 are the red hurt flash; the rest is the white creeper/TNT flash and is left alone. Returns false when this game
+     * version has no such texture.
+     */
+    public static boolean paintHitFlash(Minecraft mc, int argb) {
+        try {
+            if (mc.gameRenderer == null) return false;
+            net.minecraft.client.renderer.texture.OverlayTexture overlay = mc.gameRenderer.overlayTexture();
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(overlay);
+                var pixels = tex == null ? null : tex.getPixels();
+                if (pixels == null) return false;
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) dev.mapleclient.client.compat.Pixels.set(pixels,x, y, argb);
+                tex.upload();
+                return true;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            dev.mapleclient.core.log.CoreLog.warn("Hit Color: the game's hit flash could not be recoloured", e);
+        }
+        return false;
+    }
+
+    /** The colour of the hit flash's red half as it is now (ARGB), or 0 when it cannot be read. For checks. */
+    public static int hitFlashPixel(Minecraft mc) {
+        try {
+            for (Field f : net.minecraft.client.renderer.texture.OverlayTexture.class.getDeclaredFields()) {
+                if (f.getType() != net.minecraft.client.renderer.texture.DynamicTexture.class) continue;
+                f.setAccessible(true);
+                var tex = (net.minecraft.client.renderer.texture.DynamicTexture) f.get(mc.gameRenderer.overlayTexture());
+                return dev.mapleclient.client.compat.Pixels.get(tex.getPixels(),0, 0);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) { return 0; }
+        return 0;
+    }
+
+====
+    /** One part of the flash of a hit: red, green, blue, then strength. The game has no picture for it here, but sets four numbers. */
+    public static float hitColor(int part, float vanilla) {
+        if (!on(HIT_COLOR)) return vanilla;
+        return part == 3 ? HIT_COLOR.strength(cfg()) : (HIT_COLOR.color(cfg()) >> (16 - 8 * part) & 255) / 255f;
+    }
+
+    // ---- Toggle Sprint ---------------------------------------------------------------------------------------------------------
+
+    private static final dev.mapleclient.core.pvp.KeyLatch SPRINT_KEY = new dev.mapleclient.core.pvp.KeyLatch(), SNEAK_KEY = new dev.mapleclient.core.pvp.KeyLatch();
+
+    public static void keyPressed(net.minecraft.client.KeyMapping key) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options == null || mc.level == null || mc.screen != null) return;
+        if (key == mc.options.keySprint) SPRINT_KEY.update(on(TOGGLE) && TOGGLE.sprint(cfg()), 1);
+        else if (key == mc.options.keySneak) SNEAK_KEY.update(on(TOGGLE) && TOGGLE.sneak(cfg()), 1);
+    }
+
+    /** Whether a toggled key counts as held. Not while a screen is open: the game lets go of every key there too. */
+    public static boolean keyHeld(net.minecraft.client.KeyMapping key) {
+        if (!SPRINT_KEY.held() && !SNEAK_KEY.held()) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options == null || mc.screen != null) return false;
+        return key == mc.options.keySprint ? SPRINT_KEY.held() : key == mc.options.keySneak && SNEAK_KEY.held();
+    }
+
+>>>>
+<<<<
+        applyHitColor(mc);
+====
+>>>>
+<<<<
+        if (hitColorApplied != 0) paintHitFlash(mc, HitColorMod.vanillaArgb());
+        hitColorApplied = 0;
+====
+>>>>

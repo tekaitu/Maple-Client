@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "maple_port_check",
+  "version": "1",
+  "name": "Maple port check (never shipped)",
+  "environment": "client",
+  "entrypoints": { "preLaunch": ["dev.mapleclient.check.HookCheck"] }
+}

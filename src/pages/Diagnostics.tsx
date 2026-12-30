@@ -72,7 +72,7 @@ function SearchNotes({ notes }: { notes: string[] }) {
 function JavaCard({ data }: { data: AppData }) {
   const j = data.java;
   // Java 8 for 1.8.9, 17 for 1.18, 21 for 1.20.5 and newer.
-  const javaNeeded = requiredJava(data.selection.version);
+  const javaNeeded = requiredJava(data.selection.version, data.selection.loader);
   const needsJava = j.status === "ready" && !j.data.selected;
   return (
     <Card

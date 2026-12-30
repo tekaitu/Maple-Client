@@ -1,0 +1,171 @@
+# The parts of a floating text were read one by one.
+@@ dev/mapleclient/client/glyph/Nametags.java
+<<<<
+                Display.TextDisplay.TextRenderState state = text.textRenderState();
+                if (state != null) NAMES.text(text.getId(), state.text().getString(), text.getX(), text.getY(), text.getZ(), top(text, state));
+====
+                String words = text.getText().getString();
+                NAMES.text(text.getId(), words, text.getX(), text.getY(), text.getZ(), top(text, words));
+>>>>
+<<<<
+    private static double top(Display.TextDisplay text, Display.TextDisplay.TextRenderState state) {
+        Display.RenderState display = text.renderState();
+        if (display == null) return text.getY();
+        var form = display.transformation().get(1);
+        int lines = Math.max(1, state.text().getString().split("\n", -1).length);
+====
+    private static double top(Display.TextDisplay text, String words) {
+        var form = text.transformation(1);
+        int lines = Math.max(1, words.split("\n", -1).length);
+>>>>
+
+# The hooks get the stack of positions, or the parts of a sheet that was chosen before.
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+        at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"))
+    private void maple$nativeCrosshair(com.mojang.blaze3d.vertex.PoseStack maplePose, ResourceLocation sheet, int x, int y, int u, int v, int w, int h) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+====
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;blit(Lcom/mojang/blaze3d/vertex/PoseStack;IIIIII)V"))
+    private void maple$nativeCrosshair(com.mojang.blaze3d.vertex.PoseStack maplePose, int x, int y, int u, int v, int w, int h) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+>>>>
+<<<<
+            graphics.blit(sheet, x, y, u, v, w, h);
+====
+            graphics.blit(x, y, u, v, w, h);
+>>>>
+<<<<
+    private void maple$titleSize(Args args, GuiGraphics graphics, float partialTick) {
+        float scale = PvpHooks.titleScale(getFont(), title, subtitle, graphics.guiWidth());
+====
+    private void maple$titleSize(Args args, com.mojang.blaze3d.vertex.PoseStack maplePose, float partialTick) {
+        float scale = PvpHooks.titleScale(getFont(), title, subtitle, GuiGraphics.of(maplePose).guiWidth());
+>>>>
+<<<<
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/client/gui/Gui;renderEffects(Ldev/mapleclient/client/compat/GuiGraphics;)V"), require = 0)
+====
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER, target = "Lnet/minecraft/client/gui/Gui;renderEffects(Lcom/mojang/blaze3d/vertex/PoseStack;)V"), require = 0)
+>>>>
+<<<<
+    @WrapOperation(method = "displayScoreboardSidebar", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;fill(IIIII)V"), require = 0)
+====
+    @WrapOperation(method = "displayScoreboardSidebar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;fill(Lcom/mojang/blaze3d/vertex/PoseStack;IIIII)V"), require = 0)
+>>>>
+<<<<
+        original.call(graphics, left, top, right, bottom, color);
+====
+        original.call(maplePose, left, top, right, bottom, color);
+>>>>
+<<<<
+        target = "Ldev/mapleclient/client/compat/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"), require = 0)
+    private void maple$effectsArea(com.mojang.blaze3d.vertex.PoseStack maplePose, ResourceLocation sheet, int x, int y, int u, int v, int w, int h, Operation<Void> original) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+====
+        target = "Lnet/minecraft/client/gui/Gui;blit(Lcom/mojang/blaze3d/vertex/PoseStack;IIIIII)V"), require = 0)
+    private void maple$effectsArea(com.mojang.blaze3d.vertex.PoseStack maplePose, int x, int y, int u, int v, int w, int h, Operation<Void> original) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+>>>>
+<<<<
+        original.call(graphics, sheet, x, y, u, v, w, h);
+====
+        original.call(maplePose, x, y, u, v, w, h);
+>>>>
+<<<<
+        target = "Lnet/minecraft/client/gui/Gui;drawBackdrop(Ldev/mapleclient/client/compat/GuiGraphics;Lnet/minecraft/client/gui/Font;III)V"), require = 0)
+    private void maple$actionBarArea(Gui self, GuiGraphics graphics, Font font, int y, int width, int color, Operation<Void> original) {
+====
+        target = "Lnet/minecraft/client/gui/Gui;drawBackdrop(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/Font;III)V"), require = 0)
+    private void maple$actionBarArea(Gui self, com.mojang.blaze3d.vertex.PoseStack maplePose, Font font, int y, int width, int color, Operation<Void> original) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+>>>>
+<<<<
+        original.call(self, graphics, font, y, width, color);
+====
+        original.call(self, maplePose, font, y, width, color);
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlayerTabOverlayMixin.java
+<<<<
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;fill(IIIII)V"), require = 0)
+====
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;fill(Lcom/mojang/blaze3d/vertex/PoseStack;IIIII)V"), require = 0)
+>>>>
+<<<<
+        original.call(graphics, left, top, right, bottom, color);
+====
+        original.call(maplePose, left, top, right, bottom, color);
+>>>>
+
+@@ dev/mapleclient/client/mixin/BossHealthOverlayMixin.java
+<<<<
+        target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;drawBar(Ldev/mapleclient/client/compat/GuiGraphics;IILnet/minecraft/world/BossEvent;)V"), require = 0)
+    private void maple$bossBarArea(BossHealthOverlay self, GuiGraphics graphics, int x, int y, BossEvent event, Operation<Void> original) {
+====
+        target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;drawBar(Lcom/mojang/blaze3d/vertex/PoseStack;IILnet/minecraft/world/BossEvent;)V"), require = 0)
+    private void maple$bossBarArea(BossHealthOverlay self, com.mojang.blaze3d.vertex.PoseStack maplePose, int x, int y, BossEvent event, Operation<Void> original) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+>>>>
+<<<<
+        original.call(self, graphics, x, y, event);
+====
+        original.call(self, maplePose, x, y, event);
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlainTextMixin.java
+<<<<
+    @Redirect(method = "renderWidget", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)I"), require = 0)
+    private int maple$text(com.mojang.blaze3d.vertex.PoseStack maplePose, Font font, FormattedCharSequence text, int x, int y, int color) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+====
+    @Redirect(method = "renderWidget", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/util/FormattedCharSequence;FFI)I"), require = 0)
+    private int maple$text(Font font, com.mojang.blaze3d.vertex.PoseStack pose, FormattedCharSequence text, float x, float y, int color) {
+>>>>
+<<<<
+        return graphics.drawString(font, text, x, y, color, !maple$plain) + (maple$plain ? 1 : 0);
+====
+        return maple$plain ? font.draw(pose, text, x, y, color) + 1 : font.drawShadow(pose, text, x, y, color);
+>>>>
+<<<<
+    @Redirect(method = "renderWidget", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)I"), require = 0)
+    private int maple$caret(com.mojang.blaze3d.vertex.PoseStack maplePose, Font font, String text, int x, int y, int color) { GuiGraphics graphics = GuiGraphics.of(maplePose); return graphics.drawString(font, text, x, y, color, !maple$plain); }
+====
+    @Redirect(method = "renderWidget", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/lang/String;FFI)I"), require = 0)
+    private int maple$caret(Font font, com.mojang.blaze3d.vertex.PoseStack pose, String text, float x, float y, int color) { return maple$plain ? font.draw(pose, text, x, y, color) : font.drawShadow(pose, text, x, y, color); }
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlainTextAreaMixin.java
+<<<<
+    @Redirect(method = "renderContents", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)I"), require = 0)
+    private int maple$text(com.mojang.blaze3d.vertex.PoseStack maplePose, Font font, String text, int x, int y, int color) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+        return (Object) this instanceof PlainTextArea plain ? graphics.drawString(font, text, x, y, plain.color, false) : graphics.drawString(font, text, x, y, color);
+====
+    @Redirect(method = "renderContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/lang/String;FFI)I"), require = 0)
+    private int maple$text(Font font, com.mojang.blaze3d.vertex.PoseStack pose, String text, float x, float y, int color) {
+        return (Object) this instanceof PlainTextArea plain ? font.draw(pose, text, x, y, plain.color) : font.drawShadow(pose, text, x, y, color);
+>>>>
+<<<<
+    @Redirect(method = "renderContents", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/GuiGraphics;fill(IIIII)V"), require = 0)
+    private void maple$caret(com.mojang.blaze3d.vertex.PoseStack maplePose, int left, int top, int right, int bottom, int color) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+        graphics.fill(left, top, right, bottom, (Object) this instanceof PlainTextArea plain ? plain.color : color);
+====
+    @Redirect(method = "renderContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiComponent;fill(Lcom/mojang/blaze3d/vertex/PoseStack;IIIII)V"), require = 0)
+    private void maple$caret(com.mojang.blaze3d.vertex.PoseStack maplePose, int left, int top, int right, int bottom, int color) {
+        net.minecraft.client.gui.GuiComponent.fill(maplePose, left, top, right, bottom, (Object) this instanceof PlainTextArea plain ? plain.color : color);
+>>>>
+
+@@ dev/mapleclient/client/mixin/ServerRowMixin.java
+<<<<
+        target = "Ldev/mapleclient/client/compat/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I"))
+    private int maple$name(GuiGraphics g, Font font, String name, int x, int y, int color, boolean shadow, Operation<Integer> draw, GuiGraphics same, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float delta) {
+====
+        target = "Lnet/minecraft/client/gui/Font;draw(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/lang/String;FFI)I"))
+    private int maple$name(Font font, com.mojang.blaze3d.vertex.PoseStack maplePose, String name, float textX, float textY, int color, Operation<Integer> draw, com.mojang.blaze3d.vertex.PoseStack same, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovered, float delta) { GuiGraphics g = GuiGraphics.of(maplePose); int x = (int) textX, y = (int) textY;
+>>>>
+<<<<
+int end = draw.call(g, font, name, x, y, color, shadow);
+        ServerRowArt.star(g, row, x + font.width(name), y, mouseX, mouseY, hovered); return end;
+====
+        g.flush(); int end = draw.call(font, maplePose, name, (float) x, (float) y, color);
+        ServerRowArt.star(g, row, x + font.width(name), y, mouseX, mouseY, hovered); g.flush(); return end;
+>>>>
+
+@@ dev/mapleclient/client/mixin/TextDisplayRendererMixin.java
+<<<<
+    @ModifyExpressionValue(method = "renderInner(Lnet/minecraft/world/entity/Display$TextDisplay;Lnet/minecraft/world/entity/Display$TextDisplay$TextRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IF)V", require = 0,
+====
+    @ModifyExpressionValue(method = "renderInner(Lnet/minecraft/world/entity/Display$TextDisplay;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IF)V", require = 0,
+>>>>

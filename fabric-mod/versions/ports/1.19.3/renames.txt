@@ -1,0 +1,26 @@
+# 1.19.4 renamed or added these.
+/MARKED\.(?:clear\(\)|keySet\(\).*);/ => // no floating texts on this release
+/import net\.minecraft\.world\.entity\.Display;/ => // not on this release
+net.minecraft.client.gui.navigation.ScreenRectangle => dev.mapleclient.client.compat.ScreenRectangle
+/import net\.minecraft\.client\.gui\.(?:ComponentPath|navigation\.FocusNavigationEvent);/ => // not on this release
+/import net\.minecraft\.world\.item\.ItemDisplayContext;/ => import net.minecraft.client.renderer.block.model.ItemTransforms;
+/(?<!\/)\bItemDisplayContext\b/ => ItemTransforms.TransformType
+net.minecraft.client.gui.components.StringWidget => net.minecraft.client.gui.components.CenteredStringWidget
+StringWidget => CenteredStringWidget
+/, Font\.DisplayMode\.NORMAL, 0, LightTexture/ => , false, 0, LightTexture
+/@Override public (final )?void renderWidget\(com\.mojang\.blaze3d\.vertex\.PoseStack/ => @Override public $1void renderButton(com.mojang.blaze3d.vertex.PoseStack
+/super\.renderWidget\(g\.pose\(\)/ => super.renderButton(g.pose()
+/method = "renderWidget"/ => method = "renderButton"
+/@Mixin\(net\.minecraft\.client\.gui\.components\.AbstractButton\.class\)/ => @Mixin(net.minecraft.client.gui.components.AbstractWidget.class)
+/\bisHovered\(\)/ => isHovered
+/@Override public void added\(\) \{ \}/ => // no such moment on this release
+/\b(search|chatBox|filterBox|box|nameBox|searchBox|nameBox\(\))\.setFocused\((true|false)\)/ => $1.setFocus($2)
+/player\.getMainHandItem\(\)\.is\(net\.minecraft\.tags\.ItemTags\.SWORDS\)/ => player.getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem
+/String id = pack\.getId\(\);/ => String id = ((dev.mapleclient.client.mixin.PackEntryAccessor) pack).maple\$pack().getId();
+/net\.minecraft\.client\.renderer\.RenderType\.debugFilledBox\(\)/ => dev.mapleclient.client.compat.FilledBox.TYPE
+/e\.isInfiniteDuration\(\) \? -1 : / => /* never endless */
+/player\.walkAnimation\.speed\(partial\)/ => net.minecraft.util.Mth.lerp(partial, player.animationSpeedOld, player.animationSpeed)
+/\{ItemRenderer\.ENCHANTED_GLINT_ITEM, ItemRenderer\.ENCHANTED_GLINT_ENTITY\}/ => {ItemRenderer.ENCHANT_GLINT_LOCATION}
+# Pictures were drawn by the page itself.
+/maple\$(nativeCrosshair|effectsArea)\(com\.mojang\.blaze3d\.vertex\.PoseStack maplePose/ => maple\$$1(Gui self, com.mojang.blaze3d.vertex.PoseStack maplePose
+/original\.call\(maplePose, x, y, u, v, w, h\)/ => original.call(self, maplePose, x, y, u, v, w, h)

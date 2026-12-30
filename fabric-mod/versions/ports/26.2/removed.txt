@@ -1,0 +1,3 @@
+# Replaced by this port's own version in src/.
+dev/mapleclient/client/mixin/RenderSetupMixin.java
+dev/mapleclient/client/mixin/RenderTypeMixin.java

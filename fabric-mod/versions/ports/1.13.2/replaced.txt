@@ -1,0 +1,23 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+1a326a2a913e dev/mapleclient/legacy/hud/LegacyInput.java
+56a96e027caa dev/mapleclient/legacy/mixin/CameraMatricesAccessor.java
+d6b3136dfabf dev/mapleclient/legacy/mixin/CameraMixin.java
+99d00df5edd1 dev/mapleclient/legacy/mixin/GameMenuScreenMixin.java
+dd6ad1a20296 dev/mapleclient/legacy/mixin/GameRendererMixin.java
+b7311d889bfb dev/mapleclient/legacy/mixin/GuiMainMenuMixin.java
+a2336f1535a5 dev/mapleclient/legacy/mixin/InGameHudMixin.java
+f63bc1408b8d dev/mapleclient/legacy/mixin/ItemRendererMixin.java
+f911dd2804da dev/mapleclient/legacy/mixin/MinecraftClientMixin.java
+060bd484e516 dev/mapleclient/legacy/mixin/PlayerEntityRendererMixin.java
+1a239940aa37 dev/mapleclient/legacy/mixin/PlayerListHudMixin.java
+c6d9c0dce9ec dev/mapleclient/legacy/mixin/ResourcePackScreenMixin.java
+459527bf7189 dev/mapleclient/legacy/mixin/ScreenshotUtilsMixin.java
+58608940fe3f dev/mapleclient/legacy/mixin/ServerRowMixin.java
+96f4dfa9c32b dev/mapleclient/legacy/mixin/SkullBlockEntityRendererMixin.java
+f578b36b28a7 dev/mapleclient/legacy/mixin/TextRendererMixin.java
+ffa4a2e328d1 dev/mapleclient/legacy/mixin/TitleScreenAccessor.java
+bad7cbedecda dev/mapleclient/legacy/mixin/WorldMixin.java
+6d7db2c0d429 dev/mapleclient/legacy/mixin/WorldRendererMixin.java
+6e89962b6d0a dev/mapleclient/legacy/mod/LegacyBorderless.java
+84e458d476ff dev/mapleclient/legacy/mod/LegacyRawMouse.java
+50656efca5c2 dev/mapleclient/legacy/ui/LegacyKeys.java

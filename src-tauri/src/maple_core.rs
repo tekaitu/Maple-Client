@@ -10,8 +10,10 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-/// The Maple Core jar built from `fabric-mod/`, or empty when built without one.
+/// What the build found of Maple: the bundle with the mod files of all releases (made by the `bundle` task in
+/// `fabric-mod/versions/ports`), a single mod file, or nothing. Use [`embedded_for`].
 pub const EMBEDDED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/maple-core.jar"));
 /// Canonical built-in Core file name inside an instance's `mods` directory.
 pub const CORE_FILE_NAME: &str = "maple-core.jar";
@@ -20,7 +22,7 @@ pub const LEGACY_FILE_NAME: &str = "cirrus-client-fabric.jar";
 /// Backward-compatible alias.
 pub const FILE_NAME: &str = CORE_FILE_NAME;
 /// Built-in mod IDs protected across third-party mod management and uploads.
-pub const CORE_MOD_IDS: &[&str] = &["maple_core", "cirrus_fabric"];
+pub const CORE_MOD_IDS: &[&str] = &["maple_core", "maple_client_legacy", "cirrus_fabric"];
 
 /// Shown when this launcher was built without the mod, so there is nothing to install or repair.
 pub const NOT_BUNDLED_MESSAGE: &str = "This copy of the launcher was built without the Maple mod, so Minecraft would start without Maple. Install the official launcher again, or choose Vanilla to play without Maple.";
@@ -75,6 +77,42 @@ pub struct CoreStatus {
 
 pub fn is_bundled() -> bool {
     !EMBEDDED.is_empty()
+}
+
+/// The bundled mod file for a release; empty when there is none.
+pub fn embedded_for(minecraft: &str) -> Arc<Vec<u8>> {
+    // The interface asks for the state of an instance often, and always for the same one.
+    static LAST: Mutex<Option<(String, Arc<Vec<u8>>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((_, jar)) = last.as_ref().filter(|(known, _)| known == minecraft) {
+        return jar.clone();
+    }
+    let jar = Arc::new(from_bundle(EMBEDDED, minecraft));
+    *last = Some((minecraft.to_string(), jar.clone()));
+    jar
+}
+
+/// Puts the mod file of a release together. The mod files share most of what is in them, so the bundle holds every
+/// content once, and `builds.json` lists the names and contents of each file. The contents stay compressed on the way.
+fn from_bundle(bundle: &[u8], minecraft: &str) -> Vec<u8> {
+    let Ok(mut zip) = zip::ZipArchive::new(Cursor::new(bundle)) else { return bundle.to_vec() };
+    let Ok(list) = zip.by_name("builds.json") else { return bundle.to_vec() };
+    type Builds = std::collections::HashMap<String, Vec<(String, u32)>>;
+    let Ok(builds) = serde_json::from_reader::<_, Builds>(list) else { return Vec::new() };
+    let Some(files) = crate::releases::find(minecraft).and_then(|r| builds.get(&r.build)) else { return Vec::new() };
+    let mut jar = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, content) in files {
+        let Ok(entry) = zip.by_name(&format!("files/{content}")) else { return Vec::new() };
+        if jar.raw_copy_file_rename(entry, name.as_str()).is_err() {
+            return Vec::new();
+        }
+    }
+    jar.finish().map(Cursor::into_inner).unwrap_or_default()
+}
+
+/// Whether Maple's mod file for this release needs Fabric API beside it.
+fn needs_fabric_api(minecraft: &str) -> bool {
+    crate::releases::find(minecraft).map_or(true, |r| r.needs_fabric_api())
 }
 
 pub fn is_core_mod_id(id: &str) -> bool {
@@ -181,7 +219,7 @@ pub fn is_compatible_mc(meta: &CoreMetadata, minecraft: &str) -> bool {
 /// first only when its manifest SHA-256 matches and it is strictly newer than the compile-time
 /// bundled JAR (or when no JAR is bundled), falling back to the compile-time bundled JAR.
 pub fn resolve_source_bytes(cache_dir: Option<&Path>, minecraft: &str) -> Result<Option<Vec<u8>>, String> {
-    resolve_source_bytes_with_embedded(cache_dir, minecraft, EMBEDDED)
+    resolve_source_bytes_with_embedded(cache_dir, minecraft, &embedded_for(minecraft))
 }
 
 pub fn resolve_source_bytes_with_embedded(
@@ -338,7 +376,7 @@ fn enable_disabled_fabric_api(mods_dir: &Path) -> bool {
 /// Inspects the installed & available Maple Core state for an instance without modifying files.
 pub fn status(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> CoreStatus {
     let source = resolve_source_bytes(cache_dir, minecraft).ok().flatten();
-    let fabric_api_present = has_fabric_api(mods_dir);
+    let fabric_api_present = !needs_fabric_api(minecraft) || has_fabric_api(mods_dir);
     let installed_path = mods_dir.join(CORE_FILE_NAME);
     let installed_bytes = fs::read(&installed_path).ok();
 
@@ -426,7 +464,7 @@ pub fn status(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> Cor
 
 /// Everything a Fabric launch needs for Maple Core. Blocking; call from a worker thread.
 pub fn prepare_with_cache(mods_dir: &Path, cache_dir: Option<&Path>, minecraft: &str) -> Result<(), String> {
-    prepare_with_embedded(mods_dir, cache_dir, minecraft, EMBEDDED)
+    prepare_with_embedded(mods_dir, cache_dir, minecraft, &embedded_for(minecraft))
 }
 
 fn prepare_with_embedded(
@@ -440,7 +478,7 @@ fn prepare_with_embedded(
         return Err(NOT_BUNDLED_MESSAGE.to_string());
     };
     sync_verified(mods_dir, minecraft, &bytes)?;
-    if !has_fabric_api(mods_dir) && !enable_disabled_fabric_api(mods_dir) {
+    if needs_fabric_api(minecraft) && !has_fabric_api(mods_dir) && !enable_disabled_fabric_api(mods_dir) {
         mods::install(Provider::Modrinth, "fabric-api", minecraft, mods_dir, None).map_err(|e| {
             format!("Maple Core requires Fabric API and could not download it ({e}). Check your internet connection and try again.")
         })?;
@@ -521,6 +559,58 @@ mod tests {
             zip.finish().unwrap();
         }
         cursor.into_inner()
+    }
+
+    /// A bundle as the mod's `bundle` task writes it.
+    fn fake_bundle() -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let mut put = |name: &str, text: &str| {
+            zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        };
+        put("files/0", r#"{"id":"maple_core","version":"0.1.0","depends":{"minecraft":["1.21.11"]}}"#);
+        put("files/1", "shared");
+        put("files/2", r#"{"id":"maple_client_legacy","version":"0.1.0","depends":{"minecraft":[">=1.12 <=1.12.2"]}}"#);
+        put(
+            "builds.json",
+            r#"{"1.21.11":[["fabric.mod.json",0],["core/A.class",1]],"1.12.2":[["fabric.mod.json",2],["core/A.class",1]]}"#,
+        );
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn each_release_gets_its_own_mod_file_from_the_bundle() {
+        let bundle = fake_bundle();
+        let jar = from_bundle(&bundle, "1.12.1");
+        let meta = inspect_core_bytes(&jar).unwrap();
+        assert_eq!(meta.mod_id, "maple_client_legacy");
+        assert!(is_compatible_mc(&meta, "1.12.1") && !is_compatible_mc(&meta, "1.21.11"));
+        let mut zip = zip::ZipArchive::new(Cursor::new(&jar)).unwrap();
+        assert_eq!(std::io::read_to_string(zip.by_name("core/A.class").unwrap()).unwrap(), "shared");
+        assert_eq!(jar, from_bundle(&bundle, "1.12.2"), "always the same bytes, or the file would be repaired on every start");
+        assert!(from_bundle(&bundle, "1.20.1").is_empty(), "a release this bundle has no mod file for");
+        let single = fake_core_jar("maple_core", "0.1.0", "1.21.11");
+        assert_eq!(from_bundle(&single, "1.21.11"), single, "a build with one mod file");
+    }
+
+    #[test]
+    fn old_releases_do_not_ask_for_fabric_api() {
+        let mods = tempfile::tempdir().unwrap();
+        let jar = from_bundle(&fake_bundle(), "1.12.2");
+        prepare_with_embedded(mods.path(), None, "1.12.2", &jar).unwrap();
+        assert!(mods.path().join(CORE_FILE_NAME).is_file());
+    }
+
+    /// Runs when the launcher is built with the real bundle, as releases are.
+    #[test]
+    fn the_real_bundle_covers_every_listed_release() {
+        if zip::ZipArchive::new(Cursor::new(EMBEDDED)).map_or(true, |zip| zip.index_for_name("builds.json").is_none()) {
+            return;
+        }
+        for release in crate::releases::all() {
+            let meta = inspect_core_bytes(&embedded_for(&release.minecraft)).unwrap_or_else(|e| panic!("{}: {e}", release.minecraft));
+            assert!(is_compatible_mc(&meta, &release.minecraft), "{} got a file for {:?}", release.minecraft, meta.minecraft_range);
+        }
     }
 
     #[test]

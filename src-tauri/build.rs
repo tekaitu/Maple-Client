@@ -3,7 +3,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// The Maple Core Fabric mod is built first (see the Windows workflow) and embedded into the launcher.
-/// Set MAPLE_CORE_JAR (or legacy CIRRUS_MOD_JAR) to point at a specific jar; otherwise fabric-mod/build/libs is searched.
+/// Releases of the launcher embed `maple-core-bundle.zip`, which holds the mod files for all Minecraft releases; without it
+/// the 1.21.11 mod alone is used. Set MAPLE_CORE_JAR (or legacy CIRRUS_MOD_JAR) to point at a specific jar or bundle;
+/// otherwise fabric-mod/build/libs is searched.
 /// A debug build works without a jar and has no mod to install. A release build without the mod would start
 /// Minecraft without Maple, so it stops here unless MAPLE_ALLOW_MISSING_CORE=1 says that is intended.
 fn main() {
@@ -26,8 +28,8 @@ fn main() {
         Some(path) => {
             let jar = fs::read(&path).unwrap_or_else(|e| panic!("Could not read the Maple mod {}: {e}", path.display()));
             assert!(
-                is_fabric_mod(&jar),
-                "{} is not the Maple Fabric mod (it lacks fabric.mod.json or the dev.mapleclient.core classes).",
+                is_fabric_mod(&jar) || is_bundle(&jar),
+                "{} is not the Maple Fabric mod or its bundle (it lacks fabric.mod.json or the dev.mapleclient.core classes).",
                 path.display()
             );
             println!("cargo:warning=Embedding Maple Core Fabric mod: {}", path.display());
@@ -72,9 +74,18 @@ fn is_fabric_mod(jar: &[u8]) -> bool {
     jar.starts_with(b"PK") && has(b"fabric.mod.json") && has(b"dev/mapleclient/core/")
 }
 
+fn is_bundle(zip: &[u8]) -> bool {
+    let list = b"builds.json";
+    zip.starts_with(b"PK") && zip.windows(list.len()).any(|part| part == list)
+}
+
 /// The same folder also receives `maple-core-<version>-java8.jar`, the class library of the older
 /// Minecraft adapters. That one is not a mod, so only the mod's own file names count.
 fn find_in_libs(dir: &Path) -> Option<PathBuf> {
+    let bundle = dir.join("maple-core-bundle.zip");
+    if bundle.is_file() {
+        return Some(bundle);
+    }
     let mut jars: Vec<PathBuf> = fs::read_dir(dir)
         .ok()?
         .flatten()

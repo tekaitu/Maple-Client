@@ -1,0 +1,17 @@
+# Since 26.1 the time of day comes from clocks.
+@@ dev/mapleclient/client/mixin/LevelMixin.java
+<<<<
+    @Inject(method = "getDayTime", at = @At("RETURN"), cancellable = true, require = 0)
+    private void maple$dayTime(CallbackInfoReturnable<Long> cir) {
+        long real = cir.getReturnValueJ(), shown = PvpHooks.dayTime((Level) (Object) this, real);
+        if (shown != real) cir.setReturnValue(shown);
+    }
+
+====
+>>>>
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        return content == message.content() ? message : new net.minecraft.client.multiplayer.chat.GuiMessage(message.addedTime(), content, message.signature(), message.tag());
+====
+        return content == message.content() ? message : new net.minecraft.client.multiplayer.chat.GuiMessage(message.addedTime(), content, message.signature(), message.source(), message.tag());
+>>>>

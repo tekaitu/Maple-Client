@@ -1,0 +1,2 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+e2cec1765ea4 dev/mapleclient/client/render/ElementSink.java

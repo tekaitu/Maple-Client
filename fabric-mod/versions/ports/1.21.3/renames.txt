@@ -1,0 +1,15 @@
+# 1.21.2 and 1.21.3: items are drawn from their stack and their model.
+chestEquipment => chestItem
+legsEquipment => legsItem
+/state\.wornHeadType != null/ => state.headItem.getItem() instanceof net.minecraft.world.item.BlockItem head && head.getBlock() instanceof net.minecraft.world.level.block.AbstractSkullBlock
+/\bstate\.count\b/ => dev.mapleclient.client.render.ItemBoxes.count(state)
+/\bstate\.seed\b/ => net.minecraft.client.renderer.entity.ItemEntityRenderer.getSeedForItemStack(state.item)
+/state\.getCloneItemStack\(mc\.level, lookedPos, false\)/ => state.getBlock().getCloneItemStack(mc.level, lookedPos, state)
+/file\.resourceId\(\)/ => ((dev.mapleclient.client.mixin.SimpleTextureAccessor) file).maple\$file()
+/\.withShadowColor\(0\);/ => ;
+/equippable\.assetId\(\)/ => equippable.model()
+/Lnet\/minecraft\/client\/resources\/model\/EquipmentClientInfo\$LayerType;Lnet\/minecraft\/resources\/ResourceKey;/ => Lnet/minecraft/world/item/equipment/EquipmentModel\$LayerType;Lnet/minecraft/resources/ResourceLocation;
+/\(PoseStack poseStack, MultiBufferSource buffers, CallbackInfo ci\)/ => (net.minecraft.client.Minecraft mc, PoseStack poseStack, CallbackInfo ci)
+/drawString\((Lnet\/minecraft\/client\/gui\/Font;Ljava\/lang\/String;III)\)I("\)\)\s+private int maple\$name)/ => drawString($1Z)I$2
+/String name, int x, int y, int color, Operation<Integer>/ => String name, int x, int y, int color, boolean shadow, Operation<Integer>
+/draw\.call\(g, font, name, x, y, color\)/ => draw.call(g, font, name, x, y, color, shadow)

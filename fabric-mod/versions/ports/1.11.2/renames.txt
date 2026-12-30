@@ -1,0 +1,17 @@
+# Since 1.11 a place without an item holds an empty stack instead of nothing.
+/copy\.count = 1;/ => copy.setCount(1);
+/boolean empty = stack == null \|\| stack\.count <= 0;/ => boolean empty = stack.isEmpty();
+/empty \? 0 : stack\.count/ => stack.getCount()
+/count \+= stack\.count;/ => count += stack.getCount();
+/if \(stack != null && stack\.getItem\(\) == null\) stack = null;/ => if (stack != null && stack.isEmpty()) stack = null;
+/example &= worn == null;/ => example &= worn.isEmpty();
+/p\.inventory\.armor\[3 - i\]/ => p.inventory.armor.get(3 - i)
+/out\.add\(stack == null \? null :/ => out.add(stack.isEmpty() ? null :
+/held == null \|\| held\.isDamageable\(\)/ => held == null || held.isEmpty() || held.isDamageable()
+/if \(stack == null \|\| (!belongs|!p\.getItemCooldownManager)/ => if (stack.isEmpty() || $1
+/item\.getItemStack\(\)\.getItem\(\) == null/ => item.getItemStack().isEmpty()
+/player\.inventory\.armor\[3\]/ => player.inventory.armor.get(3)
+/player\.inventory\.armor\[1\] != null/ => !player.inventory.armor.get(1).isEmpty()
+/stack\.getItem\(\) == null \|\| !on\(BIGGER_ITEMS\)/ => stack.isEmpty() || !on(BIGGER_ITEMS)
+/addParticle\(IZDDDDDD\[I\)V/ => addParticle(IZZDDDDDD[I)V
+/maple\$particle\(int kind, boolean always, / => maple\$particle(int kind, boolean always, boolean few, 

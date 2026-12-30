@@ -1,0 +1,3 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+564ef8fd3b9c dev/mapleclient/legacy/hud/LegacyBossBar.java
+2f7c485a98ef dev/mapleclient/legacy/mixin/HeldItemRendererMixin.java

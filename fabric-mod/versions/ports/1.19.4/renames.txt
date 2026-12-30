@@ -1,0 +1,18 @@
+# 1.20 has a class for drawing the interface; before, the game handed out the stack of positions. See compat/GuiGraphics.
+/@Override (?:public|protected) (final )?void (render|renderWidget)\(GuiGraphics g, int (\w+), int (\w+), float delta\) \{/ => @Override public $1void $2(com.mojang.blaze3d.vertex.PoseStack maplePose, int $3, int $4, float delta) { GuiGraphics g = GuiGraphics.of(maplePose); $2(g, $3, $4, delta); g.flush(); } public $1void $2(GuiGraphics g, int $3, int $4, float delta) {
+/super\.(render|renderWidget)\(g, / => g.flush(); super.$1(g.pose(), 
+/\bw\.render\(g, / => w.render(g.pose(), 
+/@Override protected void renderBackground\(GuiGraphics graphics\) \{ \}/ => // the frame is left out by PlainTextAreaFrameMixin
+/@Override protected void renderDecorations\(GuiGraphics graphics\)/ => @Override protected void renderDecorations(com.mojang.blaze3d.vertex.PoseStack pose)
+/(private \w+ maple\$\w+)\(GuiGraphics graphics((?:, [^)]*)?)\) \{/ => $1(com.mojang.blaze3d.vertex.PoseStack maplePose$2) { GuiGraphics graphics = GuiGraphics.of(maplePose);
+/MapleHooks\.onHudRender\(graphics\);/ => MapleHooks.onHudRender(graphics); graphics.flush();
+/if \(PvpHooks\.(drawCrosshair|drawTabPing)\((.*)\)\) ci\.cancel\(\);/ => if (PvpHooks.$1($2)) { graphics.flush(); ci.cancel(); }
+/PauseButtons\.draw\(graphics, button, maple\$hover\);/ => PauseButtons.draw(graphics, button, maple\$hover); graphics.flush();
+/MapleHooks\.onScreenAfterRender\(this, graphics\);/ => MapleHooks.onScreenAfterRender(this, graphics); graphics.flush();
+/PlayerFaceRenderer\.draw\(g, skin\.texture\(\), */ => g.flush(); com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, skin.texture()); PlayerFaceRenderer.draw(g.pose(), 
+net.minecraft.client.gui.GuiGraphics => dev.mapleclient.client.compat.GuiGraphics
+/\bonGround\(\)/ => isOnGround()
+/\bof\.level\(\)/ => of.level
+/(BufferBuilder mesh), com\.mojang\.blaze3d\.vertex\.VertexSorting sorting/ => $1, int cameraX, int cameraY, int cameraZ
+/server\.address\(\), false\), false\)/ => server.address(), false))
+/parent\.render\(g, / => parent.render(g.pose(),

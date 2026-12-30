@@ -1,0 +1,3 @@
+dev/mapleclient/client/compat/TextureSetup.java
+dev/mapleclient/client/render/GpuImage.java
+dev/mapleclient/client/render/ItemBoxes.java
