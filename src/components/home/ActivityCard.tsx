@@ -19,7 +19,9 @@ export function ActivityCard({ data, instances, friendCount }: { data: AppData; 
   );
   const insights = useMemo(() => buildGamingInsights(instances, sessions), [instances, sessions]);
   const streak = useMemo(() => playStreak(sessions), [sessions]);
-  const totalMs = Math.max(playtime.totalMs, insights.totalMs);
+  // The session history can reach further back than the counters, so the total never goes down
+  // when an instance gets its first playtime.
+  const totalMs = Math.max(playtime.totalMs, insights.totalMs, insights.recordedMs);
   const milestones = evaluateMilestones({
     instances,
     totalPlayMs: totalMs,

@@ -10,6 +10,7 @@ vi.mock("../src/api/client", async () => {
 vi.mock("../src/core/notifications", () => ({ notify: vi.fn() }));
 
 import { api } from "../src/api/client";
+import { Markdown } from "../src/components/library/Markdown";
 import { LibraryBrowser } from "../src/components/library/LibraryBrowser";
 import { installSummary, matchInstalled, parseMarkdown, sideText, timeAgo } from "../src/core/library";
 import { installedFor } from "../src/core/mods";
@@ -279,5 +280,13 @@ describe("library helpers", () => {
     expect(installSummary("A", { installed: ["a", "b"], present: [], enabled: ["c"] })).toBe(
       "A is installed, with 1 other mod it needs. One mod it needs was switched on.",
     );
+  });
+});
+
+describe("a mod's description", () => {
+  it("shows words between underscores in italics, and leaves names with underscores alone", () => {
+    const { container } = render(<Markdown source={"Put it into your _mods folder_, not my_old_mods."} />);
+    expect(container.querySelector("em")?.textContent).toBe("mods folder");
+    expect(container.textContent).toBe("Put it into your mods folder, not my_old_mods.");
   });
 });

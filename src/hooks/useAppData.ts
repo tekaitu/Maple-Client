@@ -47,9 +47,23 @@ export function useAppData(): AppData {
   // The instance list comes first: it decides which Minecraft version Play will
   // start, and that version decides which Java is old enough or new enough.
   const [instancesTick, setInstancesTick] = useState(0);
-  const instances = useResource<InstanceView[]>(() => api.listInstanceViews(), String(instancesTick));
-  const playtime = useResource<PlaytimeStats>(() => api.getPlaytimeStats(), String(instancesTick));
-  const selection = useSelection(instances.state.status === "ready" ? instances.state.data : null);
+  // The last list stays while a new one is read. Without it the selected instance
+  // is gone for that moment, and an action would not belong to any instance.
+  const instanceList = useResource<{ tick: number; list: InstanceView[] }>(
+    async () => ({ tick: instancesTick, list: await api.listInstanceViews() }),
+    String(instancesTick),
+    { keep: true },
+  );
+  const read = instanceList.state;
+  const instances = useMemo<ResourceState<InstanceView[]>>(
+    () => (read.status === "ready" ? { status: "ready", data: read.data.list } : read),
+    [read],
+  );
+  const playtime = useResource<PlaytimeStats>(() => api.getPlaytimeStats(), String(instancesTick), { keep: true });
+  const selection = useSelection(
+    instances.status === "ready" ? instances.data : null,
+    read.status === "ready" && read.data.tick === instancesTick,
+  );
 
   // Java detection waits for settings (a custom Java path changes what is
   // checked) and re-runs when that path changes. If settings failed to load,
@@ -142,7 +156,7 @@ export function useAppData(): AppData {
     maple,
     game,
     selection,
-    instances: instances.state,
+    instances,
     playtime: playtime.state,
     reloadInstances,
     app: app.state,

@@ -15,15 +15,20 @@ export interface ResourceHandle<T> {
 /**
  * Runs `load` on mount and whenever `key` changes or `reload()` is called.
  * A `null` key keeps the resource in the loading state without running `load`.
+ * With `keep`, data that was already read stays in place while it is read again.
  */
-export function useResource<T>(load: () => Promise<T>, key: string | null = ""): ResourceHandle<T> {
+export function useResource<T>(
+  load: () => Promise<T>,
+  key: string | null = "",
+  { keep = false }: { keep?: boolean } = {},
+): ResourceHandle<T> {
   const [state, setState] = useState<ResourceState<T>>({ status: "loading" });
   const [nonce, setNonce] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
 
   useEffect(() => {
-    setState({ status: "loading" });
+    setState((current) => (keep && key !== null && current.status === "ready" ? current : { status: "loading" }));
     if (key === null) return undefined;
     let cancelled = false;
     loadRef
@@ -37,7 +42,7 @@ export function useResource<T>(load: () => Promise<T>, key: string | null = ""):
     return () => {
       cancelled = true;
     };
-  }, [key, nonce]);
+  }, [key, nonce, keep]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   const set = useCallback((data: T) => setState({ status: "ready", data }), []);

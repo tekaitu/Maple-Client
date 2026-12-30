@@ -74,10 +74,12 @@ export function Select({
     setBox(null);
   }, []);
 
+  const hasNotes = options.some((option) => option.note);
   const computeMenuBox = useCallback((): MenuBox | null => {
     if (!button.current) return null;
     const rect = button.current.getBoundingClientRect();
-    const width = Math.max(rect.width, 196);
+    // Room for the notes beside the names, or two similar names look the same.
+    const width = Math.max(rect.width, hasNotes ? 280 : 196);
     const estHeight = Math.min(Math.max(options.length, 1) * 38 + 12, 320);
     const pos = computeFloatingPosition({
       anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width },
@@ -91,7 +93,7 @@ export function Select({
       maxMenuHeight: 320,
     });
     return { left: pos.left, top: pos.top, maxHeight: pos.maxHeight, width: Math.min(width, window.innerWidth - 16) };
-  }, [options.length, align]);
+  }, [options.length, align, hasNotes]);
 
   const openMenu = () => {
     if (disabled || !button.current) return;
