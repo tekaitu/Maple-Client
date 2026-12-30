@@ -80,12 +80,12 @@ export function InstanceCard({
         </span>
       </button>
       <div className="ic-actions">
-        <Button variant="primary" size="md" onClick={onLaunch} disabled={launchDisabled} title={launchTitle}>
-          <PlayArrowIcon /> Launch
+        <Button variant="primary" size="md" onClick={onLaunch} disabled={launchDisabled} title={launchTitle} icon={<PlayArrowIcon />}>
+          Launch
         </Button>
         {instance.loader === "fabric" && onMods && (
-          <Button variant="secondary" size="md" onClick={onMods} title={`Manage mods for ${instance.name}`}>
-            <ModsIcon /> Mods
+          <Button variant="secondary" size="md" onClick={onMods} title={`Manage mods for ${instance.name}`} icon={<ModsIcon />}>
+            Mods
           </Button>
         )}
         <span className="ic-tools">

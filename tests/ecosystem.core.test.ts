@@ -162,7 +162,6 @@ describe("Maple Ecosystem Core", () => {
     expect(buildGamingInsights([]).sessionCount).toBe(1);
     const insights = buildGamingInsights([inst]);
     expect(insights.totalMs).toBe(4_000_000);
-    expect(insights.recordedMs).toBe(60_000);
     expect(insights.mostPlayedInstance?.name).toBe("Survival SMP");
     const milestones = evaluateMilestones({
       instances: [inst],

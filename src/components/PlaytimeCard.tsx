@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import { notify } from "../core/notifications";
-import { summarizePlaytime } from "../core/instances";
+import { useLocalPlaytime } from "../core/insights";
 import type { AppData } from "../hooks/useAppData";
 import { useResource } from "../hooks/useResource";
 import { formatPlaytimeLocalized, useTranslation } from "../i18n";
@@ -22,7 +22,7 @@ export function PlaytimeCard({ data }: { data: AppData }) {
   const { t, lang } = useTranslation();
   const instances = data.instances.status === "ready" ? data.instances.data : [];
   const stats = data.playtime?.status === "ready" ? data.playtime.data : null;
-  const here = summarizePlaytime(instances, stats);
+  const here = useLocalPlaytime(instances, stats);
   const player = data.account.state.phase === "signedIn" ? data.account.state.profile.id : null;
   // Reloads when a session has ended, together with the totals of this PC.
   const key = `${player ?? "nobody"}:${here.totalMs}`;

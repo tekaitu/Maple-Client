@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { InstanceView, LocalPlaySession } from "../api/types";
+import { summarizePlaytime } from "./instances";
 
 export interface GamingSessionRecord {
   id: string;
@@ -23,8 +24,6 @@ export interface MilestoneItem {
 
 export interface GamingInsightsSummary {
   totalMs: number;
-  /** Everything in the session history, also when the instances have counted less. */
-  recordedMs: number;
   sessionCount: number;
   avgSessionMs: number;
   mostPlayedInstance: { id: string; name: string; ms: number } | null;
@@ -130,6 +129,22 @@ export function markMilestoneFlag(key: keyof MilestoneFlags): void {
   emit();
 }
 
+/**
+ * Playtime of this PC as every page shows it. The history also knows sessions from before instances
+ * counted their own time, so the larger of the two is the honest total.
+ */
+export function useLocalPlaytime(instances: InstanceView[], stats: Parameters<typeof summarizePlaytime>[1]) {
+  const history = useGamingSessions();
+  return useMemo(() => {
+    const summary = summarizePlaytime(instances, stats);
+    return {
+      ...summary,
+      totalMs: Math.max(summary.totalMs, history.reduce((sum, s) => sum + s.durationMs, 0)),
+      totalSessions: Math.max(summary.totalSessions, history.length),
+    };
+  }, [instances, stats, history]);
+}
+
 export function buildGamingInsights(
   instances: InstanceView[],
   recordedSessions: GamingSessionRecord[] = sessions,
@@ -180,7 +195,6 @@ export function buildGamingInsights(
 
   return {
     totalMs,
-    recordedMs: sessionTotal,
     sessionCount: recordedSessions.length,
     avgSessionMs: recordedSessions.length > 0 ? Math.round(sessionTotal / recordedSessions.length) : 0,
     mostPlayedInstance,

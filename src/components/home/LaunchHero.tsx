@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import type { InstanceView } from "../../api/types";
-import { formatPlaytime, requiredJava, sortInstances } from "../../core/instances";
+import { formatPlaytime, instanceOfVersion, requiredJava, sortInstances } from "../../core/instances";
 import { formatAgo } from "../../core/recent";
 import { HERO_ART_CHOICES, heroArtSrc, setHeroArt, useHeroArt } from "../../core/heroArt";
 import { useInstanceMetaMap } from "../../core/instanceMeta";
@@ -122,6 +122,7 @@ export function LaunchHero({
   const { t } = useTranslation();
   const { selection, game } = data;
   const instance = selection.instance;
+  const counted = instance ?? instanceOfVersion(instances, selection.version, selection.loader);
   const javaNeeded = requiredJava(selection.version, selection.loader);
   const repair = useRepair(data, javaNeeded);
   const choices = useLaunchChoices(data, instances);
@@ -169,7 +170,7 @@ export function LaunchHero({
       <div className="mh-hero__bar">
         <span className="mh-pill">
           <FrontIcon name="clock" size={14} />
-          {t("launcher.instancePlaytime")}: <strong>{formatPlaytime(instance?.playTimeMs ?? 0)}</strong>
+          {t("launcher.instancePlaytime")}: <strong>{formatPlaytime(counted?.playTimeMs ?? 0)}</strong>
         </span>
         <button
           type="button"

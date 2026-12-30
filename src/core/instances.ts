@@ -202,6 +202,18 @@ export function formatPlaytime(ms: number): string {
  * Rust `PlaytimeStats` summary (which also preserves archived hours from removed
  * instances) and falls back cleanly to summing active `InstanceView` records.
  */
+/**
+ * The instance a start by version counts for, as `credited_id` in the launcher's Rust code decides it:
+ * the one that belongs to the installed version itself, never a copy the player made.
+ */
+export function instanceOfVersion(instances: InstanceView[], version: string, loader: string): InstanceView | null {
+  return (
+    instances.find((i) =>
+      loader === "fabric" ? i.id.startsWith("fabric-loader-") && i.id.endsWith(`-${version}`) : i.id === version,
+    ) ?? null
+  );
+}
+
 export function summarizePlaytime(
   instances: InstanceView[],
   backendStats?: {

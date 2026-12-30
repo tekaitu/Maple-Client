@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption, InstanceContents, InstanceView } from "../api/types";
@@ -36,6 +36,8 @@ export function InstanceEditor({
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The question opens below the buttons, which are at the end of a scrolling dialog.
+  const showConfirm = useCallback((panel: HTMLDivElement | null) => panel?.scrollIntoView?.({ block: "nearest" }), []);
   const [confirm, setConfirm] = useState<"delete" | "repair" | "clone" | null>(null);
   const [contents, setContents] = useState<InstanceContents | null>(null);
   const [deleteFiles, setDeleteFiles] = useState(false);
@@ -342,7 +344,7 @@ export function InstanceEditor({
         </div>
 
         {confirm && (
-          <div className="confirm-panel" role="group" aria-label={`Confirm ${confirm}`}>
+          <div className="confirm-panel" role="group" ref={showConfirm} aria-label={`Confirm ${confirm}`}>
             {confirm === "repair" && (
               <>
                 <h3>Repair this instance?</h3>

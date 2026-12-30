@@ -1413,8 +1413,7 @@ function SettingsForm({
           </tbody>
         </table>
         <p className="muted small">
-          These shortcuts are fixed for now. In-game keybinds come with the in-game client, which is not part of this
-          release.
+          These shortcuts are fixed for now. Keys for the game itself are set in Minecraft.
         </p>
       </Card>
             </>

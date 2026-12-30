@@ -175,6 +175,7 @@ function SavedAccounts({ data }: { data: AppData }) {
 
 /** Authoritative Maple account: Maple+, Shards, cosmetics, Discord linking, Role/Partner badges, active sessions, and Minecraft verification. */
 function MapleEcosystemCard({ data }: { data: AppData }) {
+  const { lang } = useTranslation();
   const maple = data.maple;
   const snap = maple?.snapshot;
   const [code, setCode] = useState("");
@@ -186,7 +187,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
   const plusActive = isMaplePlusActive(snap);
   const plusExpired = isEntitlementExpired(snap);
   const plusPlan = snap?.maplePlusPlanId ?? snap?.entitlement.planId ?? null;
-  const plusExpiry = snap?.maplePlusExpiresAtIso ?? snap?.entitlement.expiresAt ?? null;
+  const plusExpiryAt = Date.parse(snap?.maplePlusExpiresAtIso ?? snap?.entitlement.expiresAt ?? "");
+  const plusExpiry = Number.isNaN(plusExpiryAt) ? null : new Date(plusExpiryAt).toLocaleDateString(lang, { dateStyle: "medium" });
   const badges = normalizeMapleBadges(
     snap?.role,
     snap?.badges,
@@ -338,8 +340,8 @@ function MapleEcosystemCard({ data }: { data: AppData }) {
           </dl>
 
           <div className="row">
-            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()}>
-              <RefreshArrowIcon /> Sync account
+            <Button type="button" variant="secondary" size="sm" loading={maple.busy} onClick={() => void maple.refresh()} icon={<RefreshArrowIcon />}>
+              Sync account
             </Button>
             {!snap.minecraftVerified && msSignedIn && (
               <Button type="button" variant="primary" size="sm" loading={maple.busy} onClick={() => void maple.verifyMinecraft()}>
@@ -500,7 +502,7 @@ export function AccountsPage({
         description={t("accounts.subtitle")}
         actions={
           <>
-            <StatusPill tone={signedIn ? "good" : "neutral"} className="account-connection-pill">
+            <StatusPill tone={signedIn ? "good" : "neutral"} className={`account-connection-pill ${signedIn ? "is-connected" : ""}`}>
               <span className="account-connection-indicator" />
               {signedIn ? t("accounts.microsoftConnected") : t("accounts.noMicrosoftAccount")}
             </StatusPill>

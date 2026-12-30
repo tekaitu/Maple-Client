@@ -33,11 +33,11 @@ import {
   lastPlayedText,
   requiredJava,
   sortInstances,
-  summarizePlaytime,
   supportsFabric,
   supportsOptifine,
   type FamilyGroup,
 } from "../core/instances";
+import { useLocalPlaytime } from "../core/insights";
 import { javaForVersion } from "../core/java";
 import { usernameError } from "../core/game";
 import { readBase64 } from "../core/upload";
@@ -103,6 +103,7 @@ export function VersionsPage({
   const loader = selection.loader;
   const fabricAllowed = supportsFabric(version);
   const instances = data.instances.status === "ready" ? data.instances.data : [];
+  const playedHere = useLocalPlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null);
   const loaded = data.instances.status === "ready";
   const instancesLoading = data.instances.status === "loading";
   const missingOwnership =
@@ -631,10 +632,7 @@ export function VersionsPage({
               <div className="vx-instances-actions">
                 <Badge tone="neutral">
                   {t("versions.overallPlaytimeBadge", {
-                    duration: formatPlaytimeLocalized(
-                      summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null).totalMs,
-                      lang,
-                    ),
+                    duration: formatPlaytimeLocalized(playedHere.totalMs, lang),
                   })}
                 </Badge>
                 <button type="button" className="btn btn-small" onClick={() => onNavigate("mods")}>
@@ -860,8 +858,7 @@ export function VersionsPage({
           </div>
 
           <p className="vx-rail-note muted small">
-            Every instance is its own copy of the game. Worlds, settings and mods are shared unless the instance has its
-            own folder, and each one keeps a separate mods folder.
+            Every instance is its own copy of the game, with its own mods, worlds and settings.
           </p>
 
           <div className="vx-rail-actions">

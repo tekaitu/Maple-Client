@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import type { InstanceView } from "../../api/types";
-import { buildGamingInsights, evaluateMilestones, playStreak, useGamingSessions } from "../../core/insights";
-import { summarizePlaytime } from "../../core/instances";
+import { evaluateMilestones, playStreak, useGamingSessions, useLocalPlaytime } from "../../core/insights";
 import { useInstanceSnapshots } from "../../core/snapshots";
 import { useSharedSessions } from "../../core/socialActivity";
 import type { AppData } from "../../hooks/useAppData";
@@ -13,15 +12,8 @@ export function ActivityCard({ data, instances, friendCount }: { data: AppData; 
   const sessions = useGamingSessions();
   const snapshots = useInstanceSnapshots();
   const shared = useSharedSessions();
-  const playtime = useMemo(
-    () => summarizePlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null),
-    [instances, data.playtime],
-  );
-  const insights = useMemo(() => buildGamingInsights(instances, sessions), [instances, sessions]);
+  const { totalMs } = useLocalPlaytime(instances, data.playtime?.status === "ready" ? data.playtime.data : null);
   const streak = useMemo(() => playStreak(sessions), [sessions]);
-  // The session history can reach further back than the counters, so the total never goes down
-  // when an instance gets its first playtime.
-  const totalMs = Math.max(playtime.totalMs, insights.totalMs, insights.recordedMs);
   const milestones = evaluateMilestones({
     instances,
     totalPlayMs: totalMs,
