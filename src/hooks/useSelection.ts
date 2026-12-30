@@ -36,7 +36,8 @@ function write(key: string, value: string) {
  * saved instance that no longer exists is ignored, and a version/loader picked
  * by hand clears it so the two can never disagree.
  */
-export function useSelection(instances: InstanceView[] | null = null): Selection {
+/** `current` is false while `instances` is still the list from before a reload. */
+export function useSelection(instances: InstanceView[] | null = null, current = true): Selection {
   const [versions, setVersions] = useState<string[]>([FALLBACK_VERSION]);
   const [version, setVersionState] = useState(() => read("unlimited.version") ?? FALLBACK_VERSION);
   const [loader, setLoaderState] = useState<LoaderId>(() => {
@@ -116,13 +117,15 @@ export function useSelection(instances: InstanceView[] | null = null): Selection
   // the launcher pointing at something that is not there. Matching the saved
   // version and loader keeps the card selected across a loader switch.
   useEffect(() => {
+    // An instance that was just created is not in an older list yet.
+    if (!current) return;
     if (!instances || instances.length === 0 || instance) return;
     if (!instanceId) return;
     const match = instances.find((i) => i.minecraft === version && i.loader === loader);
     if (match) rememberInstance(match.id);
     else rememberInstance(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instances, instance, instanceId]);
+  }, [instances, instance, instanceId, current]);
 
   return { version, loader, versions, instance, setVersion, setLoader, selectInstance };
 }

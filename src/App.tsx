@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AccountDrawer } from "./components/AccountDrawer";
 import { ChristmasFrost } from "./components/ChristmasFrost";
 import { DownloadCenter } from "./components/DownloadCenter";
@@ -136,6 +136,11 @@ function AppWorkspace({ data }: { data: AppData }) {
   const theme = useTheme();
   const dark = theme !== "light";
   const [page, setPage] = useState<PageId>("home");
+  // The scrolling area outlives the pages in it, so every page starts at its top here.
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [page]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<string | undefined>(undefined);
   const [socialTarget, setSocialTarget] = useState<Extract<NotificationTarget, { page: "friends" }> | null>(null);
@@ -575,7 +580,7 @@ function AppWorkspace({ data }: { data: AppData }) {
             player={identity}
           />
           <div className="workspace-col">
-            <div className="content">
+            <div className="content" ref={content}>
               <div key={page} className="page-enter">
                 <Suspense fallback={<PageLoading />}>
                   {page === "home" && (

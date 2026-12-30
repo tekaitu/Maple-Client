@@ -433,6 +433,13 @@ button.mh-news:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(-
 :root #root .page-head h1 { margin: 0; color: var(--ink); font: 700 25px/1.2 var(--font-display); letter-spacing: -.02em; }
 :root #root .page-head h1 + p { max-width: 68ch; margin: 5px 0 0; padding: 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
 
+/* A long description wraps beside the actions instead of pushing them to a line of their own. */
+@media (min-width: 900px) {
+  :root #root .mods-page > .page-head-row { flex-wrap: nowrap; }
+  :root #root .mods-page > .page-head-row > div:first-child { min-width: 0; }
+  :root #root .mods-page > .page-head-row > .page-actions { flex: none; }
+}
+
 /* On/off switches: one look, and visible when off. */
 :root #root :is(.check.switch, .switch-row) input[type="checkbox"] {
   position: relative;

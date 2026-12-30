@@ -3,10 +3,10 @@ import { parseMarkdown } from "../../core/library";
 
 /** Bold, italic and code inside a line; everything else stays plain text. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*\*)/g).map((part, i) => {
+  return text.split(/(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*\*|(?<![\p{L}\p{N}_])_[^_\s](?:[^_]*[^_\s])?_(?![\p{L}\p{N}_]))/gu).map((part, i) => {
     if (/^(\*\*|__).+(\*\*|__)$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (/^`.+`$/.test(part)) return <code key={i}>{part.slice(1, -1)}</code>;
-    if (/^\*.+\*$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
+    if (/^(\*.+\*|_[^_].*_)$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
     return part;
   });
 }

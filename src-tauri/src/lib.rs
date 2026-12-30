@@ -4096,6 +4096,8 @@ pub fn run() {
             }
             if let Ok((root, _)) = game_root(&handle) {
                 playtime_sync::close_cut_off_sessions(&root);
+                // Before the window reads the instances, or the list shows the time from before.
+                let _ = instance::recover_crashed_session_playtime(&root);
             }
             let sender = handle.clone();
             std::thread::Builder::new().name("playtime".into()).spawn(move || {

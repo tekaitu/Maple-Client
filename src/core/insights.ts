@@ -23,6 +23,8 @@ export interface MilestoneItem {
 
 export interface GamingInsightsSummary {
   totalMs: number;
+  /** Everything in the session history, also when the instances have counted less. */
+  recordedMs: number;
   sessionCount: number;
   avgSessionMs: number;
   mostPlayedInstance: { id: string; name: string; ms: number } | null;
@@ -178,6 +180,7 @@ export function buildGamingInsights(
 
   return {
     totalMs,
+    recordedMs: sessionTotal,
     sessionCount: recordedSessions.length,
     avgSessionMs: recordedSessions.length > 0 ? Math.round(sessionTotal / recordedSessions.length) : 0,
     mostPlayedInstance,

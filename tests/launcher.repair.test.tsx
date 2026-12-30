@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import App from "../src/App";
 import { api } from "../src/api/client";
 import { getNotifications, resetNotifications } from "../src/core/notifications";
+import { useAppData } from "../src/hooks/useAppData";
 import { resetPartnerServers } from "../src/hooks/usePartnerServers";
 import { resetServerStatusCache } from "../src/hooks/useServerStatus";
 import type { AuthStatus, GameExit, GameStatus, InstanceView } from "../src/api/types";
@@ -243,5 +244,65 @@ describe("crash window", () => {
     });
     await waitFor(() => expect(mocked.diagnoseCrash).toHaveBeenCalled());
     expect(mocked.diagnoseCrash.mock.lastCall?.[0]).toMatchObject({ version: "1.21.11", loader: "fabric", instanceId: "inst-1" });
+  });
+});
+
+describe("the selected instance while the list is read again", () => {
+  const pvp = instance();
+  const other = instance({ id: "inst-2", name: "Test" });
+  const later = () => {
+    let give: (list: InstanceView[]) => void = () => {};
+    mocked.listInstanceViews.mockImplementationOnce(() => new Promise((resolve) => (give = resolve)));
+    return (list: InstanceView[]) => give(list);
+  };
+  const start = async () => {
+    window.localStorage.setItem("unlimited.instance", other.id);
+    mocked.listInstanceViews.mockResolvedValue([pvp, other]);
+    const hook = renderHook(() => useAppData());
+    await waitFor(() => expect(hook.result.current.instances.status).toBe("ready"));
+    act(() => hook.result.current.selection.selectInstance(other));
+    expect(hook.result.current.selection.instance?.id).toBe(other.id);
+    return hook;
+  };
+
+  it("stays selected", async () => {
+    const { result } = await start();
+    const give = later();
+    act(() => result.current.reloadInstances());
+    expect(result.current.selection.instance?.id).toBe(other.id);
+    expect(result.current.instances.status).toBe("ready");
+    await act(async () => give([pvp, { ...other, name: "Renamed" }]));
+    expect(result.current.selection.instance?.name).toBe("Renamed");
+  });
+
+  it("selects an instance that was just created, not another one of the same version", async () => {
+    const { result } = await start();
+    const created = instance({ id: "inst-3", name: "New" });
+    const give = later();
+    act(() => {
+      result.current.reloadInstances();
+      result.current.selection.selectInstance(created);
+    });
+    await act(async () => give([pvp, other, created]));
+    expect(result.current.selection.instance?.id).toBe(created.id);
+  });
+
+  it("falls back to another one when it was deleted", async () => {
+    const { result } = await start();
+    const give = later();
+    act(() => result.current.reloadInstances());
+    await act(async () => give([pvp]));
+    await waitFor(() => expect(result.current.selection.instance?.id).toBe(pvp.id));
+  });
+});
+
+describe("changing pages", () => {
+  it("starts every page at its top", async () => {
+    render(<App />);
+    nav("Versions");
+    const area = document.querySelector<HTMLElement>(".content")!;
+    area.scrollTop = 400;
+    nav("Mods");
+    await waitFor(() => expect(area.scrollTop).toBe(0));
   });
 });
