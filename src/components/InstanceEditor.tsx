@@ -4,7 +4,7 @@ import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption, InstanceContents, InstanceView } from "../api/types";
 import { INSTANCE_ICONS, iconLabel } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
-import { CloseIcon, FolderIcon, CopyStackIcon, TrashIcon, WarningIcon, WrenchIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { InstanceIconBadge } from "./InstanceIconBadge";
 import { Select } from "./Select";
 import { Spinner } from "./ui";
@@ -187,14 +187,11 @@ export function InstanceEditor({
       <div className="modal instance-modal" role="dialog" aria-modal="true" aria-label={`${instance.name} settings`}>
         <header className="instance-head">
           <div>
-            <p className="eyebrow">
-              {instance.minecraft} · {instance.loader === "fabric" ? `Fabric ${instance.loaderVersion ?? ""}`.trim() : "Vanilla"}
-            </p>
             <h2 className="modal-title">Instance settings</h2>
             <p className="muted small">These choices apply to this instance only.</p>
           </div>
           <button type="button" className="icon-btn" aria-label="Close instance settings" onClick={onClose} disabled={!!busy}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 
@@ -326,16 +323,16 @@ export function InstanceEditor({
 
           <div className="row instance-actions field-wide">
             <button type="button" className="btn" onClick={() => void api.openInstanceFolder(instance.id).catch((e) => setError(errorMessage(e)))}>
-              <FolderIcon /> Open folder
+              <Icon name="folder" /> Open folder
             </button>
             <button type="button" className="btn" onClick={() => setConfirm("repair")} disabled={!!busy}>
-              <WrenchIcon /> Repair
+              <Icon name="tools" /> Repair
             </button>
             <button type="button" className="btn" onClick={() => setConfirm("clone")} disabled={!!busy}>
-              <CopyStackIcon /> Duplicate
+              <Icon name="copy" /> Duplicate
             </button>
             <button type="button" className="btn btn-danger" onClick={() => setConfirm("delete")} disabled={!!busy}>
-              <TrashIcon /> Delete
+              <Icon name="delete" /> Delete
             </button>
             <button type="button" className="btn btn-primary push-right" onClick={save} disabled={!!busy || !name.trim()}>
               {busy === "save" ? <Spinner label="Saving" /> : "Save"}
@@ -350,7 +347,7 @@ export function InstanceEditor({
                 <h3>Repair this instance?</h3>
                 <p className="muted small">
                   Maple checks Minecraft's own files for {instance.minecraft} and downloads anything missing or damaged.
-                  Worlds, saves, screenshots, mods and settings are not touched — the files are only read.
+                  Worlds, saves, screenshots, mods and settings are not touched. The files are only read.
                 </p>
                 <div className="row">
                   <button type="button" className="btn" onClick={() => setConfirm(null)}>
@@ -389,7 +386,7 @@ export function InstanceEditor({
             {confirm === "delete" && (
               <>
                 <h3>
-                  <WarningIcon /> Delete {instance.name}?
+                  <Icon name="warning" /> Delete {instance.name}?
                 </h3>
                 <p className="muted small">
                   The instance is removed from the Library{deleteFiles ? " and its folder is deleted" : ""}. Other instances
@@ -401,7 +398,7 @@ export function InstanceEditor({
                     Also delete its folder
                     {contents
                       ? contents.worlds + contents.mods + contents.screenshots > 0
-                        ? " — this removes " +
+                        ? ", which removes " +
                           [
                             contents.worlds ? `${contents.worlds} world${contents.worlds === 1 ? "" : "s"}` : null,
                             contents.mods ? `${contents.mods} mod${contents.mods === 1 ? "" : "s"}` : null,

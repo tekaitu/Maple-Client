@@ -5,7 +5,7 @@
 **Contract Reference:** `docs/BACKEND_SPEC.md`  
 **Scope & Boundaries:** Implementation blueprint inside `Maple-Client` only. No `Maple-Website` source changes, no Partner Plugin work, no Maple Shards changes, and **no GIF support**.
 
-**Later change, December 2026:** Maple-UI (`maple-ui-cosmetics`) now reads models and pictures for the game, instead of the Java classes named below.
+**Later change, December 2026:** Maple-UI (`maple-ui-cosmetics`) now reads models and pictures for the game, instead of the Java classes named below. The launcher has a new renderer too, described in `docs/LAUNCHER_COSMETICS.md`; `SkinModel.tsx` and `src/core/bbmodel.ts` are gone, and animated capes, GIFs and keyframes play there.
 
 ---
 

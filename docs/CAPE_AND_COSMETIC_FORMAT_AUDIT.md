@@ -2,7 +2,7 @@
 
 **Audit Scope:** Read-only code inspection and verification of cosmetics and cape rendering across `fabric-mod/`, `src/`, and `src-tauri/`. No application source code was modified during this audit.
 
-**Later change, December 2026:** The parts about the Fabric mod describe the code at the time of the audit. `BbModelParser` and `BbModel` no longer exist; Maple-UI reads the files (`maple-ui-cosmetics`), and `docs/FEATURE_PARITY.md` says what the game supports now.
+**Later change, December 2026:** The parts about the Fabric mod describe the code at the time of the audit. `BbModelParser` and `BbModel` no longer exist; Maple-UI reads the files (`maple-ui-cosmetics`), and `docs/FEATURE_PARITY.md` says what the game supports now. The launcher has a new renderer too, described in `docs/LAUNCHER_COSMETICS.md`; `SkinModel.tsx` and `src/core/bbmodel.ts` are gone, and animated capes, GIFs and keyframes play there.
 
 **Environment & Execution Scope:**
 - **Launcher TypeScript / Vitest & Browser Preview (`node v22.23.5`, `playwright-cli` Headless Chromium):** Executed (`npm test`: 32 files / 351 tests passed; live `parseBbModel` & `SkinFigure` rendering verified in Chromium on `http://localhost:3000` using four custom non-third-party test assets).

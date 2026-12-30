@@ -3,17 +3,7 @@ import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { InstanceView, VersionEntry } from "../api/types";
 import { Button } from "./Button";
-import {
-  CheckIcon,
-  CloseIcon,
-  CubeIcon,
-  DownloadIcon,
-  PackageIcon,
-  PlusIcon,
-  SearchIcon,
-  SparkIcon,
-  UploadIcon,
-} from "./Icons";
+import { Icon } from "./Icon";
 import { Select } from "./Select";
 import { Banner, Badge } from "./ui";
 import { NO_MAPLE_BUILD, INSTANCE_ICONS, iconLabel, supportsFabric } from "../core/instances";
@@ -38,13 +28,13 @@ const TYPES: Array<{
     id: "custom",
     title: "Custom setup",
     blurb: "Start from scratch by picking a loader and game version.",
-    icon: <CubeIcon />,
+    icon: <Icon name="cube" />,
   },
   {
     id: "upload",
     title: "Upload a modpack",
     blurb: "Install a modpack from a .mrpack file on your device.",
-    icon: <UploadIcon />,
+    icon: <Icon name="upload" />,
   },
 ];
 
@@ -310,7 +300,7 @@ export function CreateInstanceDialog({
         <header className="create-head">
           <h2 id="create-instance-title">Create instance</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose} disabled={busy}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 
@@ -319,7 +309,7 @@ export function CreateInstanceDialog({
             <label className="create-search">
               <span className="create-label">Already know what you want to play?</span>
               <span className="search-box">
-                <SearchIcon />
+                <Icon name="search" />
                 <input
                   type="search"
                   aria-label="Search mods, modpacks, and more"
@@ -358,7 +348,6 @@ export function CreateInstanceDialog({
           </div>
         ) : (
           <div className="create-body">
-            <p className="eyebrow">{TYPES.find((t) => t.id === type)?.title ?? "Custom setup"}</p>
             <div className="create-image-row">
               <div className={`create-image ${photo ? "has-photo" : ""}`}>
                 {photo ? (
@@ -368,13 +357,13 @@ export function CreateInstanceDialog({
                 )}
               </div>
               <div className="create-image-actions">
-                <Button size="sm" icon={<UploadIcon />} onClick={() => fileInput.current?.click()}>
+                <Button size="sm" icon={<Icon name="upload" />} onClick={() => fileInput.current?.click()}>
                   Upload
                 </Button>
-                <Button size="sm" icon={<SparkIcon />} onClick={pickRandom}>
+                <Button size="sm" icon={<Icon name="sparkles" />} onClick={pickRandom}>
                   Randomize
                 </Button>
-                <Button size="sm" icon={<PackageIcon />} onClick={() => setIconGrid((v) => !v)} aria-expanded={iconGrid}>
+                <Button size="sm" icon={<Icon name="box" />} onClick={() => setIconGrid((v) => !v)} aria-expanded={iconGrid}>
                   Choose icon
                 </Button>
                 <input
@@ -432,11 +421,11 @@ export function CreateInstanceDialog({
                       {mrpackReading
                         ? "Reading modpack manifest…"
                         : mrpackInfo
-                          ? `${mrpackInfo.minecraft ?? "?"} · ${mrpackInfo.loader ?? "fabric"} · ${mrpackInfo.modCount} mods · ${formatBytes(mrpackInfo.size)}`
+                          ? `${mrpackInfo.minecraft ?? "?"}, ${mrpackInfo.loader ?? "fabric"}, ${mrpackInfo.modCount} mods, ${formatBytes(mrpackInfo.size)}`
                           : "Drop a .mrpack archive here or pick one from your PC."}
                     </span>
                   </div>
-                  <Button size="sm" icon={<UploadIcon />} onClick={() => mrpackInput.current?.click()} disabled={busy || mrpackReading}>
+                  <Button size="sm" icon={<Icon name="upload" />} onClick={() => mrpackInput.current?.click()} disabled={busy || mrpackReading}>
                     {mrpackFile ? "Change file" : "Choose .mrpack"}
                   </Button>
                   <input
@@ -519,7 +508,7 @@ export function CreateInstanceDialog({
                         title={id === "fabric" && !fabricSupported ? NO_MAPLE_BUILD : undefined}
                         onClick={() => (id === "fabric" && !fabricSupported ? undefined : setLoader(id))}
                       >
-                        {loader === id && <CheckIcon />}
+                        {loader === id && <Icon name="check" />}
                         {label}
                       </button>
                     ))}
@@ -558,7 +547,7 @@ export function CreateInstanceDialog({
 
                 {!data.game.status?.installed && version === data.selection.version && (
                   <p className="create-note muted small">
-                    <DownloadIcon /> Minecraft {version} is not downloaded yet. The game files download when the instance is
+                    <Icon name="download" /> Minecraft {version} is not downloaded yet. The game files download when the instance is
                     launched for the first time, with progress shown on the Play panel.
                   </p>
                 )}
@@ -568,12 +557,12 @@ export function CreateInstanceDialog({
             {error && <Banner tone="bad" title="The instance was not created">{error}</Banner>}
 
             <footer className="create-foot">
-              <Button icon={<CloseIcon />} onClick={() => setStep("type")} disabled={busy}>
+              <Button icon={<Icon name="close" />} onClick={() => setStep("type")} disabled={busy}>
                 Back
               </Button>
               <Button
                 variant="primary"
-                icon={<PlusIcon />}
+                icon={<Icon name="add" />}
                 loading={busy}
                 loadingLabel={type === "upload" ? "Installing…" : "Creating…"}
                 onClick={() => void create()}

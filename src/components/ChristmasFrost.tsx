@@ -1,15 +1,4 @@
-import {
-  CORNER_FROST_PIXELS,
-  CORNER_FROST_SIZE,
-  EDGE_FROST_COLS,
-  EDGE_FROST_PIXELS,
-  EDGE_FROST_ROWS,
-  FROST_TEXEL_SIZE,
-  SIDE_FROST_COLS,
-  SIDE_FROST_PIXELS,
-  SIDE_FROST_ROWS,
-  type FrostPixel,
-} from "../core/frostPixels";
+import { CORNER_FROST_PIXELS, CORNER_FROST_SIZE, FROST_TEXEL_SIZE, type FrostPixel } from "../core/frostPixels";
 import { useSeasonalExperience } from "../core/seasonal";
 
 /**
@@ -35,34 +24,11 @@ function FrostPixelRects({ pixels }: { pixels: readonly FrostPixel[] }) {
   );
 }
 
-function SideFrostStrip({ side }: { side: "left" | "right" | "top" | "bottom" }) {
-  const vertical = side === "left" || side === "right";
-  const tileW = (vertical ? SIDE_FROST_COLS : EDGE_FROST_COLS) * FROST_TEXEL_SIZE;
-  const tileH = (vertical ? SIDE_FROST_ROWS : EDGE_FROST_ROWS) * FROST_TEXEL_SIZE;
-  const patternId = `mc-frost-tile-${side}`;
-  const pixels = vertical ? SIDE_FROST_PIXELS : EDGE_FROST_PIXELS;
-
-  return (
-    <svg
-      className={`christmas-frost-strip christmas-frost-strip--${side}`}
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-    >
-      <defs>
-        <pattern id={patternId} width={tileW} height={tileH} patternUnits="userSpaceOnUse">
-          <FrostPixelRects pixels={pixels} />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${patternId})`} />
-    </svg>
-  );
-}
-
-function CornerFrostSvg({ corner }: { corner: "tl" | "tr" | "bl" | "br" }) {
+function CornerFrostSvg() {
   const size = CORNER_FROST_SIZE * FROST_TEXEL_SIZE;
   return (
     <svg
-      className={`christmas-frost-corner christmas-frost-corner--${corner}`}
+      className="christmas-frost-corner christmas-frost-corner--br"
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
       fill="none"
@@ -86,18 +52,10 @@ export function ChristmasFrost() {
     return <div className="seasonal-overlay seasonal-overlay--summer" aria-hidden="true" />;
   }
 
+  // Only in the corner where nothing else is: along the edges it lay over the menu, the logo and the window buttons.
   return (
     <div className="christmas-frost" aria-hidden="true">
-      <div className="christmas-frost-edge">
-        <SideFrostStrip side="left" />
-        <SideFrostStrip side="right" />
-        <SideFrostStrip side="top" />
-        <SideFrostStrip side="bottom" />
-      </div>
-      <CornerFrostSvg corner="tl" />
-      <CornerFrostSvg corner="tr" />
-      <CornerFrostSvg corner="bl" />
-      <CornerFrostSvg corner="br" />
+      <CornerFrostSvg />
     </div>
   );
 }

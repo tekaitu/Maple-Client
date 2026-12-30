@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import {
   useCallback,
   useEffect,
@@ -6,7 +7,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import markUrl from "../assets/brand/maple-mark.png";
@@ -17,161 +17,6 @@ import {
   nextFloatingLayerId,
   subscribeFloatingLayer,
 } from "../core/floating";
-
-export type FrontIconName =
-  | "home"
-  | "cube"
-  | "shirt"
-  | "users"
-  | "news"
-  | "settings"
-  | "bell"
-  | "chevron"
-  | "play"
-  | "download"
-  | "sparkles"
-  | "menu"
-  | "arrow"
-  | "check"
-  | "moon"
-  | "sun"
-  | "folder"
-  | "sliders"
-  | "plus"
-  | "clock"
-  | "server"
-  | "mods"
-  | "more"
-  | "chat"
-  | "bag"
-  | "external"
-  | "pencil"
-  | "search";
-
-const paths: Record<FrontIconName, ReactNode> = {
-  home: (
-    <>
-      <path d="m3.5 10 8.5-7 8.5 7" />
-      <path d="M5.5 9v11h13V9M9.5 20v-6h5v6" />
-    </>
-  ),
-  cube: (
-    <>
-      <path d="m12 2.8 8 4.5v9.4l-8 4.5-8-4.5V7.3Z" />
-      <path d="m4.4 7.5 7.6 4.3 7.6-4.3M12 21v-9.2" />
-    </>
-  ),
-  mods: (
-    <>
-      <rect x="4" y="4" width="7" height="7" rx="1.5" />
-      <rect x="13" y="4" width="7" height="7" rx="1.5" />
-      <rect x="4" y="13" width="7" height="7" rx="1.5" />
-      <path d="M16.5 13v7M13 16.5h7" />
-    </>
-  ),
-  server: (
-    <>
-      <rect x="3" y="4" width="18" height="7" rx="2" />
-      <rect x="3" y="13" width="18" height="7" rx="2" />
-      <path d="M7 7.5h.01M7 16.5h.01" />
-    </>
-  ),
-  shirt: <path d="m8.3 3 3.7 2 3.7-2 5 3.6-2.8 4-2-1.1V21H8.1V9.5l-2 1.1-2.8-4Z" />,
-  users: (
-    <>
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3.5 20v-1.6A5.5 5.5 0 0 1 9 13a5.5 5.5 0 0 1 5.5 5.4V20M15 5.3a3 3 0 0 1 0 5.7M17 13.7a5 5 0 0 1 3.5 4.7V20" />
-    </>
-  ),
-  settings: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19 15.1a1.7 1.7 0 0 0 .3 1.9l-2.3 2.3a1.7 1.7 0 0 0-2-.3 1.7 1.7 0 0 0-1 1.6V21h-4v-.4A1.7 1.7 0 0 0 9 19a1.7 1.7 0 0 0-2 .3L4.7 17a1.7 1.7 0 0 0 .3-2A1.7 1.7 0 0 0 3.4 14H3v-4h.4A1.7 1.7 0 0 0 5 9a1.7 1.7 0 0 0-.3-2L7 4.7a1.7 1.7 0 0 0 2 .3 1.7 1.7 0 0 0 1-1.6V3h4v.4A1.7 1.7 0 0 0 15 5a1.7 1.7 0 0 0 2-.3L19.3 7a1.7 1.7 0 0 0-.3 2 1.7 1.7 0 0 0 1.6 1h.4v4h-.4a1.7 1.7 0 0 0-1.6 1.1Z" />
-    </>
-  ),
-  bell: (
-    <>
-      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7M14.3 19a2.6 2.6 0 0 1-4.6 0" />
-    </>
-  ),
-  chevron: <path d="m8.5 10 3.5 3.5 3.5-3.5" />,
-  play: <path d="m8 5 11 7-11 7Z" />,
-  download: <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" />,
-  sparkles: (
-    <path d="m12 3 1 3.2L16 7.5l-3 1.2-1 3.3-1.1-3.3-3-1.2 3-1.3ZM18.5 13l.7 2.1 2.1.8-2.1.8-.7 2.3-.7-2.3-2.1-.8 2.1-.8Z" />
-  ),
-  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-  more: (
-    <>
-      <circle cx="5" cy="12" r="1.1" />
-      <circle cx="12" cy="12" r="1.1" />
-      <circle cx="19" cy="12" r="1.1" />
-    </>
-  ),
-  chat: (
-    <>
-      <path d="M20.5 11.5a8 8 0 0 1-8 7.5 9 9 0 0 1-3.4-.7L4 20l1.5-4.3a7.3 7.3 0 0 1-1.5-4.2A8 8 0 0 1 12.3 4a8 8 0 0 1 8.2 7.5Z" />
-      <path d="M9 10.2h7M9 13.6h4.5" />
-    </>
-  ),
-  bag: <path d="M5.5 8h13l1 12.5h-15ZM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5" />,
-  external: <path d="M9 5H5v14h14v-4M13.5 4H20v6.5M19.5 4.5 11 13" />,
-  pencil: <path d="m4 20 1-4.5L16.2 4.3a1.7 1.7 0 0 1 2.4 0l1.1 1.1a1.7 1.7 0 0 1 0 2.4L8.5 19ZM14 6.5l3.5 3.5" />,
-  search: (
-    <>
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m15.5 15.5 5 5" />
-    </>
-  ),
-  arrow: <path d="M5 12h14m-5-5 5 5-5 5" />,
-  check: <path d="m5 12 4 4L19 6" />,
-  moon: <path d="M20 15.2A8.5 8.5 0 0 1 8.8 4a8.5 8.5 0 1 0 11.2 11.2Z" />,
-  sun: (
-    <>
-      <circle cx="12" cy="12" r="3.5" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </>
-  ),
-  folder: <path d="M3 6.5h7l2 2h9v10.5H3Z" />,
-  sliders: (
-    <>
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </>
-  ),
-  plus: <path d="M12 5v14M5 12h14" />,
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
-  news: (
-    <>
-      <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5a1.5 1.5 0 0 1 1-1.5Z" />
-      <path d="M14 3.5V8h4M9 12h6M9 15.5h6" />
-    </>
-  ),
-};
-
-export function FrontIcon({ name, size = 20 }: { name: FrontIconName; size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {paths[name]}
-    </svg>
-  );
-}
 
 export function LogoBox({ compact = false }: { compact?: boolean }) {
   return (
@@ -288,7 +133,7 @@ export function CustomSelect({
       estimatedHeight: estHeight,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
-      align: "start",
+      align: "end",
       gap: 7,
       margin: 8,
       maxMenuHeight: 376,
@@ -444,7 +289,7 @@ export function CustomSelect({
         onClick={() => (open ? close() : openMenu())}
       >
         <span className="select-trigger-label">{selected?.label ?? value}</span>
-        <FrontIcon name="chevron" size={16} />
+        <Icon name="chevron_down" size={16} />
       </button>
       {open &&
         box &&
@@ -505,7 +350,7 @@ export function CustomSelect({
                         >
                           <span className="select-option-label">{option.label}</span>
                           {option.note && <small className="select-option-note">{option.note}</small>}
-                          {isSelected && <FrontIcon name="check" size={15} />}
+                          {isSelected && <Icon name="check" size={16} />}
                         </button>
                       </div>
                     );
@@ -527,7 +372,7 @@ export function CustomSelect({
                         action.onClick();
                       }}
                     >
-                      <FrontIcon name={action.busy ? "clock" : "check"} size={15} />
+                      <Icon name={action.busy ? "clock" : "refresh"} size={16} />
                       <span>{action.busy ? `${action.label}…` : action.label}</span>
                     </button>
                   ))}

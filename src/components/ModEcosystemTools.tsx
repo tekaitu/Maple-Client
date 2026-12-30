@@ -79,7 +79,6 @@ export function ModEcosystemTools({
     <section className="eco-panel" aria-label={t("ecosystem.mods.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">{t("ecosystem.mods.kicker")}</span>
           <h2 className="eco-panel-title">{t("ecosystem.mods.title")}</h2>
         </div>
         <div className="seg" role="tablist" aria-label={t("ecosystem.mods.title")}>
@@ -178,7 +177,7 @@ export function ModEcosystemTools({
                         <strong>{p.name}</strong>
                         <p className="muted small">
                           {t("ecosystem.mods.resourcePacksLabel")}:{" "}
-                          {p.resourcePacks.length > 0 ? p.resourcePacks.join(", ") : t("ecosystem.mods.defaultLabel")} ·{" "}
+                          {p.resourcePacks.length > 0 ? p.resourcePacks.join(", ") : t("ecosystem.mods.defaultLabel")},{" "}
                           {t("ecosystem.mods.shaderLabel")}: {p.shaderPack ?? t("ecosystem.common.none")}
                         </p>
                       </div>
@@ -223,7 +222,7 @@ export function ModEcosystemTools({
                   <div>
                     <strong>{item.title}</strong>
                     <p className="muted small">
-                      <span className="mono">{item.currentVersion} → {item.targetVersion}</span> · {item.note}
+                      <span className="mono">{item.currentVersion} → {item.targetVersion}</span>, {item.note}
                     </p>
                   </div>
                   <Badge tone={item.risk === "medium" ? "warn" : "good"}>

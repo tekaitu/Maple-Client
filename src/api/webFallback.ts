@@ -1159,6 +1159,12 @@ export const webFallback = {
   }),
 
   accountCapes: async (): Promise<OwnedCape[]> => [],
+  showCape: async (_capeId: string | null): Promise<OwnedCape[]> => {
+    throw new Error("Changing your cape needs the Maple Client desktop app.");
+  },
+  cosmeticAsset: async (_url: string): Promise<ArrayBuffer> => {
+    throw new Error("Cosmetics need the Maple Client desktop app.");
+  },
   quitApp: async (): Promise<void> => {},
   curseforgeAvailable: async (): Promise<boolean> => false,
 
@@ -1942,6 +1948,7 @@ export const webFallback = {
   mapleRevokeSession: async (_sessionId: string): Promise<number> => 0,
   mapleRefreshCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+  mapleWearCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
 
   mapleSocialSearchPlayers: async (_query: string, _limit?: number): Promise<SocialPlayerCard[]> =>

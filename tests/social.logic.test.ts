@@ -80,7 +80,7 @@ describe("social domain logic", () => {
 
     expect(
       formatPresenceDisplay(presence("u1", { status: "away", clientSurface: "mod", serverAddress: "eu.minemen.club" })),
-    ).toEqual({ bucket: "away", label: "Away", detail: "Away · eu.minemen.club" });
+    ).toEqual({ bucket: "away", label: "Away", detail: "Away, eu.minemen.club" });
 
     expect(
       formatPresenceDisplay(presence("u1", { status: "idle", clientSurface: "mod", serverAddress: null })),

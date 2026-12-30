@@ -73,7 +73,7 @@ export function inspectionLine(inspection: ModInspection): string {
   if (inspection.modId) parts.push(inspection.modId);
   parts.push(formatBytes(inspection.size));
   if (inspection.minecraft) parts.push(`Minecraft ${inspection.minecraft}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function formatBytes(bytes: number): string {

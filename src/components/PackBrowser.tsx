@@ -17,7 +17,7 @@ import {
   resolutionText,
 } from "../core/packs";
 import { CardPlaceholders, LibraryCard, type CardState } from "./library/LibraryCard";
-import { DownloadIcon, ExternalIcon, RefreshArrowIcon, SearchIcon, TrashIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Pagination } from "./Pagination";
 import { Select } from "./Select";
 import { Banner, Skeleton } from "./ui";
@@ -297,7 +297,7 @@ export function PackBrowser({
             void refreshInstalled();
           }}
         >
-          <RefreshArrowIcon /> Refresh installed
+          <Icon name="refresh" /> Refresh installed
         </button>
       </div>
 
@@ -311,7 +311,7 @@ export function PackBrowser({
         <div className="ml">
           <div className="ml-bar">
             <form className="ml-search" onSubmit={onSubmit} role="search">
-              <SearchIcon />
+              <Icon name="search" />
               <input
                 type="search"
                 aria-label="Search texture packs"
@@ -360,7 +360,7 @@ export function PackBrowser({
             )}
             {hits && hits.length === 0 && !searching && !error && (
               <div className="empty">
-                <SearchIcon />
+                <Icon name="search" />
                 <h2>No packs found</h2>
                 <p className="muted small">
                   Nothing matches {submitted ? `“${submitted}”` : "these filters"} for Minecraft {version}
@@ -414,7 +414,7 @@ export function PackBrowser({
               ← Back to texture packs
             </button>
             <span className="muted small">
-              From {packSiteName(open.hit.provider)} · {open.hit.pageUrl ?? packSiteName(open.hit.provider)}
+              From {packSiteName(open.hit.provider)}, {open.hit.pageUrl ?? packSiteName(open.hit.provider)}
             </span>
           </div>
 
@@ -464,9 +464,9 @@ export function PackBrowser({
                 <h2>{open.details.title}</h2>
                 <p className="muted small">
                   {open.details.author || open.hit.author ? `by ${open.details.author || open.hit.author}` : "Author not listed"}
-                  {" · "}
+                  {", "}
                   {resolutionText(open.details.resolution ?? open.hit.resolution)}
-                  {" · "}
+                  {", "}
                   {formatDownloads(open.details.downloads || open.hit.downloads)} downloads
                 </p>
                 <p className="pack-detail-desc">{open.details.description || open.hit.description}</p>
@@ -482,7 +482,7 @@ export function PackBrowser({
                     <dt>File</dt>
                     <dd>
                       {open.details.fileName
-                        ? `${open.details.fileName}${open.details.fileSize ? ` · ${formatFileSize(open.details.fileSize)}` : ""}`
+                        ? `${open.details.fileName}${open.details.fileSize ? `, ${formatFileSize(open.details.fileSize)}` : ""}`
                         : "No file for this Minecraft version"}
                     </dd>
                   </div>
@@ -490,7 +490,7 @@ export function PackBrowser({
                     <dt>Source</dt>
                     <dd>
                       {packSiteName(open.hit.provider)}
-                      {open.hit.pageUrl ? ` · ${open.hit.pageUrl}` : ""}
+                      {open.hit.pageUrl ? `, ${open.hit.pageUrl}` : ""}
                     </dd>
                   </div>
                 </dl>
@@ -510,7 +510,7 @@ export function PackBrowser({
                   {!gameInstalled && <span className="muted small">Install Minecraft {version} first.</span>}
                   {open.hit.pageUrl && (
                     <span className="pack-detail-attribution muted small">
-                      <ExternalIcon /> {packSiteName(open.hit.provider)}
+                      <Icon name="external" /> {packSiteName(open.hit.provider)}
                     </span>
                   )}
                 </div>
@@ -533,11 +533,11 @@ export function PackBrowser({
             <div>
               <h2>Installed packs</h2>
               <p className="muted small">
-                {activeSummary(installed ?? [])} · Minecraft {version}
+                {activeSummary(installed ?? [])}, Minecraft {version}
               </p>
             </div>
             <button type="button" className="btn btn-small" onClick={() => void refreshInstalled()}>
-              <RefreshArrowIcon /> Refresh
+              <Icon name="refresh" /> Refresh
             </button>
           </div>
 
@@ -549,7 +549,7 @@ export function PackBrowser({
           {installed === null && !installedError && <Skeleton lines={3} label="Loading installed texture packs" />}
           {installed && installed.length === 0 && (
             <div className="empty">
-              <DownloadIcon />
+              <Icon name="download" />
               <h2>No texture packs installed</h2>
               <p className="muted small">
                 Install one from Browse packs. Packs are kept apart from mods, and Maple only lists the ones in this
@@ -590,7 +590,7 @@ export function PackBrowser({
                       disabled={busyFile !== null}
                       onClick={() => void remove(pack)}
                     >
-                      <TrashIcon />
+                      <Icon name="delete" />
                     </button>
                   </div>
                 </li>

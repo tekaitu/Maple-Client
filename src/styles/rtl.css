@@ -26,23 +26,13 @@
   text-align: start;
 }
 
-[dir="rtl"] .collapse-button {
-  margin-left: 0;
-  margin-right: auto;
-}
-
-[dir="rtl"] .collapse-button svg {
+[dir="rtl"] .collapse-button .icon {
   transform: scaleX(-1);
 }
 
 [dir="rtl"] .nav-item.is-active::before {
   left: auto;
   right: -17px;
-}
-
-[dir="rtl"] .nav-item .nav-item-badge {
-  margin-left: 0;
-  margin-right: auto;
 }
 
 [dir="rtl"] .launcher--collapsed .nav-item .nav-item-badge {
@@ -55,17 +45,8 @@
   margin-right: 4px;
 }
 
-/* Account drawer slides in from the inline-end (left side in RTL) */
-
 /* Friends & DMs RTL alignment */
-[dir="rtl"] .fr-group-head small,
-[dir="rtl"] .fr-msg-report {
-  margin-left: 0;
-  margin-right: auto;
-}
-
-[dir="rtl"] .fr-avatar-status,
-[dir="rtl"] .acct-presence-dot {
+[dir="rtl"] .fr-avatar-status {
   right: auto;
   left: -2px;
 }
@@ -132,7 +113,6 @@
 .bell-importance-chip {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.03em;
   padding: 1px 6px;
   border-radius: 5px;
   border: 1px solid var(--border);

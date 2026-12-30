@@ -11,3 +11,17 @@ beforeEach(() => {
   libraryCache.clear();
   if (typeof window !== "undefined") window.sessionStorage.clear();
 });
+
+// jsdom has no layout, so it brings neither observer. Previews ask both when to draw; here they never do.
+class NoObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+}
+Object.assign(globalThis, {
+  ResizeObserver: globalThis.ResizeObserver ?? NoObserver,
+  IntersectionObserver: globalThis.IntersectionObserver ?? NoObserver,
+});

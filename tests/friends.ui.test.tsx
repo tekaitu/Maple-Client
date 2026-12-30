@@ -184,7 +184,7 @@ const INITIAL_MESSAGES: DmMessage[] = [
 
 function goToFriends() {
   const nav = screen.getByRole("navigation", { name: "Main" });
-  fireEvent.click(within(nav).getByRole("button", { name: "Chat" }));
+  fireEvent.click(within(nav).getByRole("button", { name: "Friends" }));
 }
 
 beforeEach(() => {
@@ -336,7 +336,7 @@ describe("Friends & Chat page", () => {
   it("renders Online, Away, and Offline friends with role leaf, equipped badge, server status, no role text, and sidebar badge", async () => {
     render(<App />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    const friendsNavBtn = within(nav).getByRole("button", { name: "Chat" });
+    const friendsNavBtn = within(nav).getByRole("button", { name: "Friends" });
     await waitFor(() => expect(within(friendsNavBtn).getByText("1")).toBeTruthy());
     expect(within(friendsNavBtn).getByLabelText("1 pending friend requests")).toBeTruthy();
 
@@ -542,8 +542,8 @@ describe("Friends & Chat page", () => {
     render(<App />);
     goToFriends();
 
-    expect(await screen.findByRole("region", { name: "Online Players" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Offline Friends" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Online" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Offline" })).toBeTruthy();
     // Recent chats are in their own tab rather than mixed into the Friends roster.
     expect(screen.queryByRole("region", { name: "Recent conversations" })).toBeNull();
 

@@ -31,6 +31,8 @@ export interface MapleAccount {
   revokeSession: (sessionId: string) => Promise<void>;
   refreshCosmetics: () => Promise<void>;
   equipCosmetic: (cosmeticId: string, equipped: boolean) => Promise<void>;
+  /** Wears exactly these cosmetics and takes everything else off. */
+  wearCosmetics: (cosmeticIds: string[]) => Promise<void>;
   syncSettings: () => Promise<void>;
 }
 
@@ -260,6 +262,14 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     [run],
   );
 
+  const wearCosmetics = useCallback(
+    async (cosmeticIds: string[]) => {
+      if (typeof api.mapleWearCosmetics !== "function") return;
+      await run(() => api.mapleWearCosmetics(cosmeticIds));
+    },
+    [run],
+  );
+
   const syncSettings = useCallback(async () => {
     if (typeof api.mapleSyncSettings !== "function") return;
     await run(() => api.mapleSyncSettings());
@@ -287,6 +297,7 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     revokeSession,
     refreshCosmetics,
     equipCosmetic,
+    wearCosmetics,
     syncSettings,
   };
 }

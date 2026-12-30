@@ -381,6 +381,11 @@ export const api = {
     call<PlayerAppearance>("player_appearance", { player, force }, () => webFallback.playerAppearance(player)),
   /** Every cape the signed-in account owns, read from Minecraft's own profile. */
   accountCapes: () => call<OwnedCape[]>("account_capes", undefined, webFallback.accountCapes),
+  /** Shows one of the account's own capes in Minecraft, or none, and answers with the new list. */
+  showCape: (capeId: string | null) => call<OwnedCape[]>("show_cape", { capeId }, () => webFallback.showCape(capeId)),
+  /** A cosmetic's model or texture, checked against its checksum. `unpack` in cosmetics/assets.ts reads it. */
+  cosmeticAsset: (url: string, sha256: string | null) =>
+    call<ArrayBuffer>("cosmetic_asset", { url, sha256 }, () => webFallback.cosmeticAsset(url)),
   quitApp: () => call<void>("quit_app", undefined, webFallback.quitApp),
   curseforgeAvailable: () => call<boolean>("curseforge_available", undefined, webFallback.curseforgeAvailable),
   searchMods: (
@@ -662,6 +667,9 @@ export const api = {
       { cosmeticId, equipped },
       () => webFallback.mapleEquipCosmetic(),
     ),
+  /** Wears exactly these cosmetics and takes everything else off. */
+  mapleWearCosmetics: (cosmeticIds: string[]) =>
+    call<MapleAccountSnapshot>("maple_wear_cosmetics", { cosmeticIds }, () => webFallback.mapleWearCosmetics()),
   mapleSyncSettings: () =>
     call<MapleAccountSnapshot>("maple_sync_settings", undefined, webFallback.mapleSyncSettings),
 

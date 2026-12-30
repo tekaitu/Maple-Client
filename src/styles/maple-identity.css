@@ -39,19 +39,10 @@ textarea:focus-visible,
 }
 
 .brand-copy strong {
-  letter-spacing: 0.18em;
 }
 
 .brand-copy span {
   color: var(--muted);
-  letter-spacing: 0.24em;
-}
-
-.nav-caption {
-  margin: 18px 8px 7px;
-  color: var(--faint);
-  font-size: 9px;
-  letter-spacing: 0.16em;
 }
 
 .nav-item {
@@ -63,10 +54,9 @@ textarea:focus-visible,
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
 
-.nav-item svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.8;
+.nav-item .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20);
 }
 
 .nav-item:hover:not(.is-active) {
@@ -90,7 +80,7 @@ textarea:focus-visible,
   box-shadow: none;
 }
 
-.nav-item.is-active svg {
+.nav-item.is-active .icon {
   color: var(--accent);
 }
 
@@ -121,12 +111,6 @@ textarea:focus-visible,
   to { transform: rotate(360deg); }
 }
 
-.page-head h1,
-.panel-top h2,
-.panel-top h3 {
-  letter-spacing: -0.035em;
-}
-
 .lp-go-tile {
   border-radius: 7px;
   background: rgba(28, 25, 18, 0.22);
@@ -142,15 +126,6 @@ textarea:focus-visible,
 
 .panel {
   padding: 18px;
-}
-
-.panel-top {
-  margin-bottom: 8px;
-}
-
-.section-kicker {
-  color: var(--muted);
-  letter-spacing: 0.13em;
 }
 
 .instance-row-card {

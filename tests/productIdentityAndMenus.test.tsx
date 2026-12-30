@@ -196,7 +196,7 @@ describe("Custom ContextMenu & Select components", () => {
       <CustomSelect
         label="Version"
         value="1.21.11"
-        options={[{ value: "1.21.11", label: "Minecraft 1.21.11 · Fabric" }]}
+        options={[{ value: "1.21.11", label: "Minecraft 1.21.11, Fabric" }]}
         onChange={onChange}
         footerActions={[
           { label: "Verify game & Fabric files", onClick: onRepairGame },

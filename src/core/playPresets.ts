@@ -162,7 +162,7 @@ export function resolvePresetForInstance(
   if (preset.jvmArgs) parts.push("Custom JVM flags");
   return {
     instance,
-    summary: parts.length > 0 ? parts.join(" · ") : "Uses instance defaults",
+    summary: parts.length > 0 ? parts.join(", ") : "Uses instance defaults",
   };
 }
 

@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { FabricLoaderOption } from "../api/types";
-import { FabricIcon, GrassBlockIcon, OptifineIcon, PlayArrowIcon } from "./Icons";
-import { CloseIcon, WarningIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { InstallProgress } from "./InstallProgress";
 import { Select } from "./Select";
 import { Spinner } from "./ui";
@@ -94,12 +93,11 @@ export function InstallDialog({
       <div className="modal install-modal" role="dialog" aria-modal="true" aria-label={`Install Minecraft ${version}`}>
         <header className="install-head">
           <div>
-            <p className="eyebrow">Install</p>
             <h2 className="modal-title">Minecraft {version}</h2>
             <p className="muted small">Pick how you want to play it. Game files are checked against Mojang's hashes as they arrive.</p>
           </div>
           <button type="button" className="icon-btn" aria-label="Close install" onClick={onClose} disabled={running}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 
@@ -143,7 +141,7 @@ export function InstallDialog({
                 onClick={() => fabricSupported && setType("fabric")}
               >
                 <span className="install-type-icon install-type-fabric">
-                  <FabricIcon />
+                  <Icon name="layers" />
                 </span>
                 <span className="install-type-text">
                   <strong>Fabric</strong>
@@ -162,7 +160,7 @@ export function InstallDialog({
                 onClick={() => setType("vanilla")}
               >
                 <span className="install-type-icon install-type-vanilla">
-                  <GrassBlockIcon />
+                  <Icon name="block" />
                 </span>
                 <span className="install-type-text">
                   <strong>Vanilla</strong>
@@ -176,7 +174,7 @@ export function InstallDialog({
                 <label htmlFor="fabric-loader">Fabric Loader version</label>
                 {loaderError ? (
                   <p className="error-text">
-                    <WarningIcon /> {loaderError}
+                    <Icon name="warning" /> {loaderError}
                   </p>
                 ) : loaders === null ? (
                   <p className="muted small">
@@ -206,7 +204,7 @@ export function InstallDialog({
             )}
 
             <p className="install-optifine muted small">
-              <OptifineIcon />{" "}
+              <Icon name="eye" />{" "}
               {optifineSupported ? (
                 <>
                   <strong>OptiFine</strong> for {version} can be downloaded directly on the Versions page once this
@@ -237,7 +235,7 @@ export function InstallDialog({
                 onClick={start}
                 disabled={type === "fabric" && (loaders === null || chosen === "")}
               >
-                <PlayArrowIcon /> Install {type === "fabric" ? "Fabric" : "Vanilla"}
+                <Icon name="play" /> Install {type === "fabric" ? "Fabric" : "Vanilla"}
               </button>
             </div>
           </>

@@ -37,7 +37,6 @@ export function FriendsEcosystemPanel({
     <section className="eco-panel" aria-label={t("ecosystem.friends.title")}>
       <div className="eco-panel-head">
         <div>
-          <span className="section-kicker">{t("ecosystem.friends.kicker")}</span>
           <h2 className="eco-panel-title">{t("ecosystem.friends.title")}</h2>
         </div>
         {feed.length > 0 &&

@@ -316,7 +316,7 @@ impl Default for MapleEntitlement {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CapeAnimationSpec {
     #[serde(default)]
@@ -337,6 +337,9 @@ pub struct CapeAnimationSpec {
     pub fps: Option<f64>,
     #[serde(default)]
     pub frame_time_ms: Option<f64>,
+    /// How long each frame stays, when the frames of the original GIF differ.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_delays_ms: Option<Vec<f64>>,
     #[serde(default)]
     pub playback_order: Option<String>,
     #[serde(default)]
@@ -347,7 +350,7 @@ pub struct CapeAnimationSpec {
     pub animated: Option<bool>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MapleCosmeticItem {
     #[serde(default)]
@@ -379,6 +382,19 @@ pub struct MapleCosmeticItem {
     pub animation: Option<CapeAnimationSpec>,
     #[serde(default)]
     pub metadata: Option<serde_json::Value>,
+    /// A small picture of the cosmetic for lists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_url: Option<String>,
+    /// The next three are how the website describes an animated cape. They are read once and
+    /// folded into `texture_url` and `animation`, which is what the launcher and the game use.
+    #[serde(default, skip_serializing)]
+    pub animation_sprite_url: Option<String>,
+    #[serde(default, skip_serializing)]
+    pub animation_sprite_sha256: Option<String>,
+    #[serde(default, skip_serializing)]
+    pub animation_metadata: Option<CapeAnimationSpec>,
 }
 
 pub fn normalize_sha256_hex(raw: &str) -> Option<String> {
@@ -453,6 +469,14 @@ pub fn verify_cosmetic_asset_sha256(
 
 pub fn is_allowed_cape_frame_size(width: u32, height: u32) -> bool {
     matches!((width, height), (64, 32) | (128, 64) | (256, 128))
+}
+
+/// Frame sizes the website accepts for capes: 2:1, the bare 22:17 cape, or a square,
+/// at any resolution up to 1024 pixels wide.
+pub fn is_known_cape_frame(width: u32, height: u32) -> bool {
+    (22..=1024).contains(&width)
+        && (17..=1024).contains(&height)
+        && (width == height * 2 || width * 17 == height * 22 || width == height)
 }
 
 fn is_gif_url(raw: &str) -> bool {
@@ -651,7 +675,7 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
         return None;
     }
     let (frame_width, frame_height) = match (spec.frame_width, spec.frame_height) {
-        (Some(w), Some(h)) if is_allowed_cape_frame_size(w, h) => (Some(w), Some(h)),
+        (Some(w), Some(h)) if is_known_cape_frame(w, h) => (Some(w), Some(h)),
         (None, None) => (None, None),
         _ => return None,
     };
@@ -700,6 +724,9 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
         }
         _ => None,
     };
+    let frame_delays_ms = spec.frame_delays_ms.filter(|delays| {
+        delays.len() == frame_count as usize && delays.iter().all(|d| d.is_finite() && *d > 0.0)
+    });
     let animated = frame_count > 1 || frames.as_ref().map(|v| v.len() > 1).unwrap_or(false);
     Some(CapeAnimationSpec {
         format: Some("sprite_sheet".to_string()),
@@ -711,6 +738,7 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
         rows,
         fps: Some(fps),
         frame_time_ms: None,
+        frame_delays_ms,
         playback_order: Some(playback_order.to_string()),
         frames,
         loop_anim: Some(spec.loop_anim.unwrap_or(true)),
@@ -767,6 +795,12 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
         .map(|s| !s.trim().is_empty())
         .unwrap_or(false);
     c.texture_sha256 = c.texture_sha256.as_deref().and_then(normalize_sha256_hex);
+    let sheet = c
+        .animation_sprite_url
+        .take()
+        .filter(|u| !is_gif_url(u))
+        .and_then(|u| validate_cosmetic_asset_url(&u, None));
+    let sheet_sha256 = c.animation_sprite_sha256.take().as_deref().and_then(normalize_sha256_hex);
     c.texture_url = if had_raw_texture_sha && c.texture_sha256.is_none() {
         None
     } else {
@@ -776,7 +810,16 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
             .and_then(|u| validate_cosmetic_asset_url(u, None))
     };
 
-    let raw_anim = c.animation.take().or_else(|| {
+    let described = c.animation_metadata.take();
+    if let (Some(url), Some(sha), true) = (sheet, sheet_sha256, described.is_some()) {
+        c.texture_url = Some(url);
+        c.texture_sha256 = Some(sha);
+    }
+    for url in [&mut c.thumbnail_url, &mut c.preview_url] {
+        *url = url.as_deref().and_then(|u| validate_cosmetic_asset_url(u, None));
+    }
+
+    let raw_anim = c.animation.take().or(described).or_else(|| {
         c.metadata
             .as_ref()
             .and_then(|m| m.get("animation"))
@@ -1258,6 +1301,10 @@ impl MapleAuthState {
             out.message = msg.clone();
         }
         out
+    }
+
+    pub fn access_token(&self) -> Option<String> {
+        self.session.lock().ok()?.as_ref().map(|s| s.access_token.clone())
     }
 
     pub fn set_session(&self, session: MapleSession) {
@@ -3479,15 +3526,20 @@ pub fn equip_cosmetic_err(
     cosmetic_id: &str,
     equipped: bool,
 ) -> Result<MapleAccountSnapshot, MapleApiError> {
+    send_equipped(base, session, serde_json::json!({ "cosmeticId": cosmetic_id, "equipped": equipped }))
+}
+
+fn send_equipped(
+    base: &str,
+    session: &MapleSession,
+    wanted: serde_json::Value,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
     let url = validate_api_url(&format!("{base}/client/cosmetics/equipped"))?;
     let client = shared_http_client()?;
     let res = client
         .patch(url)
         .bearer_auth(&session.access_token)
-        .json(&serde_json::json!({
-            "cosmeticId": cosmetic_id,
-            "equipped": equipped,
-        }))
+        .json(&wanted)
         .send()
         .map_err(|e| classify_reqwest_error("Could not update equipped cosmetic", &e))?;
     let parsed: CosmeticsEquipResponse = read_json_response(res)?;
@@ -3508,6 +3560,16 @@ pub fn equip_cosmetic_err(
         }
     }
     Ok(updated)
+}
+
+/// Wears exactly these cosmetics and takes everything else off. The website checks that the
+/// account owns them all and keeps one of each kind.
+pub fn wear_cosmetics_err(
+    base: &str,
+    session: &MapleSession,
+    cosmetic_ids: &[String],
+) -> Result<MapleAccountSnapshot, MapleApiError> {
+    send_equipped(base, session, serde_json::json!({ "cosmeticIds": cosmetic_ids }))
 }
 
 pub fn equip_cosmetic(
@@ -3749,6 +3811,7 @@ mod tests {
                     granted_at_iso: None,
                     animation: None,
                     metadata: None,
+                    ..Default::default()
                 },
                 MapleCosmeticItem {
                     id: "maple-wings-frost".to_string(),
@@ -3766,6 +3829,7 @@ mod tests {
                     granted_at_iso: None,
                     animation: None,
                     metadata: None,
+                    ..Default::default()
                 },
             ],
             synced_settings: None,
@@ -4690,6 +4754,7 @@ mod tests {
             granted_at_iso: None,
             animation: None,
             metadata: None,
+            ..Default::default()
         });
         assert!(untrusted.texture_url.is_none());
         assert!(untrusted.model_sha256.is_none());
@@ -4894,6 +4959,7 @@ mod tests {
             rows: None,
             fps: Some(12.0),
             frame_time_ms: None,
+            frame_delays_ms: None,
             playback_order: Some("ping_pong".to_string()),
             frames: None,
             loop_anim: Some(true),
@@ -4930,6 +4996,7 @@ mod tests {
                     "loop": true
                 }
             })),
+            ..Default::default()
         });
         assert_eq!(item.model_format.as_deref(), Some("png"));
         assert!(item.texture_url.is_some());
@@ -4941,5 +5008,40 @@ mod tests {
             ..item
         });
         assert!(gif_item.texture_url.is_none());
+    }
+
+    /// Exactly what the website sends for an animated cape. Its animation used to be lost here.
+    #[test]
+    fn an_animated_cape_from_the_website_keeps_its_frames() {
+        let sha = "b633917d352c7b1397fe66287df15734c3a05a9073546bacaa00f4eaf28eb4fc";
+        let sheet = "https://assets.mapleclient.net/cosmetics/cos_1/sprites/0-b633917d352c.png";
+        let mut wire = serde_json::json!({
+            "id": "cos_1", "kind": "cloaks", "name": "Ghost", "equipped": true, "modelFormat": "bbmodel",
+            "textureUrl": sheet, "textureSha256": sha, "isAnimated": true,
+            "thumbnailUrl": "https://assets.mapleclient.net/cosmetics/cos_1/thumbnails/5.png",
+            "previewUrl": "https://evil.example/p.png",
+            "animationSpriteUrl": sheet, "animationSpriteSha256": sha,
+            "animationMetadata": {"frameWidth": 256, "frameHeight": 128, "frameCount": 3, "frameTimeMs": 200, "loop": true, "frameDelaysMs": [100, 200, 300]}
+        });
+        let item = normalize_cosmetic_item(serde_json::from_value(wire.clone()).unwrap());
+        let anim = item.animation.clone().unwrap();
+        assert_eq!((anim.frame_count, anim.frame_width, anim.frame_height), (Some(3), Some(256), Some(128)));
+        assert_eq!((anim.fps, anim.animated, anim.layout.as_deref()), (Some(5.0), Some(true), Some("vertical")));
+        assert_eq!(anim.frame_delays_ms, Some(vec![100.0, 200.0, 300.0]));
+        assert_eq!(item.texture_sha256.as_deref(), Some(sha));
+        assert!(item.thumbnail_url.is_some() && item.preview_url.is_none());
+
+        // What goes on to the game says the same, without the website's own names for it.
+        let sent = serde_json::to_value(&item).unwrap();
+        assert_eq!(sent["animation"]["frameCount"], 3);
+        assert!(sent.get("animationMetadata").is_none());
+        assert_eq!(normalize_cosmetic_item(serde_json::from_value(sent).unwrap()), item);
+
+        wire["animationMetadata"]["frameDelaysMs"] = serde_json::json!([100]);
+        let item = normalize_cosmetic_item(serde_json::from_value(wire.clone()).unwrap());
+        assert!(item.animation.unwrap().frame_delays_ms.is_none());
+        wire["animationMetadata"]["frameWidth"] = serde_json::json!(4096);
+        let item = normalize_cosmetic_item(serde_json::from_value(wire).unwrap());
+        assert!(item.animation.is_none());
     }
 }

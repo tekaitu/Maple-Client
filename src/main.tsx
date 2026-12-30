@@ -33,6 +33,7 @@ import "./styles/rtl.css";
 import "./styles/maple-identity.css";
 import "./styles/launcher-system.css";
 import "./styles/maple-launcher.css";
+import "./styles/maple-kit.css";
 
 initTheme();
 initWindowFrame();

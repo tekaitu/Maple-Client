@@ -112,7 +112,7 @@ export function activeSummary(packs: InstalledPack[]): string {
 export function packMetaLine(pack: InstalledPack, size: string): string {
   const parts = [pack.packFormat ? `Pack format ${pack.packFormat}` : null, size];
   if (pack.enabled) parts.push("On in Minecraft");
-  return parts.filter(Boolean).join(" · ");
+  return parts.filter(Boolean).join(", ");
 }
 
 /** Packs look the same for every version, so a poor match is still worth listing. */

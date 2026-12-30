@@ -1,34 +1,7 @@
 import type { ReactNode } from "react";
 
-/** Shared page title treatment used by launcher sections. */
-export function PageHeading({
-  eyebrow,
-  title,
-  description,
-  actions,
-  className = "",
-}: {
-  eyebrow?: ReactNode;
-  title: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <header className={`ld-page-heading ${className}`.trim()}>
-      <div className="ld-page-heading__copy">
-        {eyebrow && <p className="ld-eyebrow">{eyebrow}</p>}
-        <h1>{title}</h1>
-        {description && <p className="ld-page-heading__description">{description}</p>}
-      </div>
-      {actions && <div className="ld-page-heading__actions">{actions}</div>}
-    </header>
-  );
-}
-
 /** Reusable section title for dashboard, account and library surfaces. */
 export function SectionHeading({
-  eyebrow,
   title,
   description,
   action,
@@ -36,7 +9,6 @@ export function SectionHeading({
   level = 2,
   className = "",
 }: {
-  eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
@@ -48,7 +20,6 @@ export function SectionHeading({
   return (
     <div className={`ld-section-heading ${className}`.trim()}>
       <div className="ld-section-heading__copy">
-        {eyebrow && <span className="ld-eyebrow">{eyebrow}</span>}
         <Heading id={titleId}>{title}</Heading>
         {description && <p>{description}</p>}
       </div>

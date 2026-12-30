@@ -23,6 +23,10 @@ export interface Account {
   linkError: string | null;
 }
 
+/** Whoever is signed in is always in the list, so that signing out stays possible even if the list could not be saved. */
+const savedAccounts = (status: AuthStatus): AccountRef[] =>
+  status.accounts?.length ? status.accounts : status.profile ? [{ id: status.profile.id, name: status.profile.name }] : [];
+
 /**
  * Tracks the Microsoft accounts. `ready` is false while Settings are still
  * loading; the saved account is then restored silently from Windows
@@ -49,7 +53,7 @@ export function useAuth(ready: boolean): Account {
   const adopt = useCallback(
     (status: AuthStatus) => {
       set(accountFromStatus(status));
-      setAccounts(status.accounts ?? []);
+      setAccounts(savedAccounts(status));
       setActiveId(status.activeId ?? status.profile?.id ?? null);
     },
     [set],
@@ -64,7 +68,7 @@ export function useAuth(ready: boolean): Account {
         if (cancelled) return;
         if (quick.state === "signedIn" || quick.state === "notConfigured" || !quick.savedLogin) {
           set(accountFromStatus(quick));
-          setAccounts(quick.accounts ?? []);
+          setAccounts(savedAccounts(quick));
           setActiveId(quick.activeId ?? quick.profile?.id ?? null);
           return;
         }

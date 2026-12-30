@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { libraryPicture, timeAgo } from "../../core/library";
 import { formatDownloads } from "../../core/mods";
-import { CheckIcon, ClockIcon, DownloadIcon, StarIcon, UpdateIcon, WarningIcon } from "../Icons";
+import { Icon } from "../Icon";
 
 export type CardState =
   | { kind: "available" }
@@ -79,7 +79,7 @@ export const LibraryCard = memo(function LibraryCard<T extends CardItem>({
       : state.kind === "update"
         ? `Update to ${state.to}`
         : state.kind === "installed"
-          ? `Installed${state.version ? ` · ${state.version}` : ""}${state.off ? " · switched off" : ""}`
+          ? `Installed${state.version ? `, ${state.version}` : ""}${state.off ? ", switched off" : ""}`
           : label;
   const updated = timeAgo(item.updated);
   return (
@@ -103,38 +103,38 @@ export const LibraryCard = memo(function LibraryCard<T extends CardItem>({
           onClick={() => (state.kind === "installed" ? onOpen(item) : onAct(item))}
         >
           {state.kind === "installed" ? (
-            <CheckIcon />
+            <Icon name="check" />
           ) : state.kind === "update" ? (
-            <UpdateIcon />
+            <Icon name="update" />
           ) : state.kind === "working" ? (
             <span className="ml-spin" aria-hidden="true" />
           ) : (
-            <DownloadIcon />
+            <Icon name="download" />
           )}
         </button>
       </div>
       <p className="ml-card__text">{item.description}</p>
       {message && (
         <p className={`ml-card__message is-${message.tone}`} role={message.tone === "bad" ? "alert" : "status"}>
-          <WarningIcon /> <span>{message.text}</span>
+          <Icon name="warning" /> <span>{message.text}</span>
         </p>
       )}
       <p className="ml-card__foot">
         <span title={`${item.downloads.toLocaleString("en")} downloads`}>
-          <DownloadIcon />
+          <Icon name="download" />
           <span>{formatDownloads(item.downloads)}</span>
           <span className="visually-hidden"> downloads</span>
         </span>
         {item.followers !== undefined && (
           <span title={`${item.followers.toLocaleString("en")} followers`}>
-            <StarIcon />
+            <Icon name="star" />
             <span>{formatDownloads(item.followers)}</span>
             <span className="visually-hidden"> followers</span>
           </span>
         )}
         {updated && (
           <span className="ml-card__time" title={`Updated ${updated}`}>
-            <ClockIcon />
+            <Icon name="clock" />
             <span>{updated}</span>
           </span>
         )}

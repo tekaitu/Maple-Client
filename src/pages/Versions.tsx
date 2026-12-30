@@ -8,26 +8,13 @@ import { InstanceCard } from "../components/InstanceCard";
 import { InstanceEditor } from "../components/InstanceEditor";
 import { InstanceIconBadge } from "../components/InstanceIconBadge";
 import { InstanceLibraryTools } from "../components/InstanceLibraryTools";
-import { PageHeading } from "../components/LauncherDesign";
 import { Select } from "../components/Select";
-import { Badge, Banner, Skeleton } from "../components/ui";
-import {
-  ChevronDownIcon,
-  CubeIcon,
-  FolderIcon,
-  LibraryIcon,
-  ModsIcon,
-  OptifineIcon,
-  PlayArrowIcon,
-  PlusIcon,
-  SearchIcon,
-  SettingsIcon,
-} from "../components/Icons";
+import { Badge, Banner, PageHeader, Skeleton } from "../components/ui";
+import { Icon } from "../components/Icon";
 import type { PageId } from "../components/Navigation";
 import { FALLBACK_SVG_ART } from "../core/art";
 import {
   NO_MAPLE_BUILD,
-  FAMILIES,
   familyOf,
   groupByFamily,
   lastPlayedText,
@@ -50,7 +37,8 @@ const CHIPS_SHOWN = 8;
 
 /** Short version label for a family card: `1.21` for the modern families, `other` never shows. */
 function familyLabel(key: string): string {
-  return key === "other" ? "1.9 – 1.15" : key;
+  if (key === "year") return "26";
+  return key === "other" ? "1.9 to 1.15" : key;
 }
 
 /**
@@ -352,20 +340,20 @@ export function VersionsPage({
     const items: ContextMenuItem[] = [
       {
         label: running ? "Minecraft running" : "Play instance",
-        icon: <PlayArrowIcon />,
+        icon: <Icon name="play" />,
         disabled: running || downloading,
         onSelect: () => launch(instance),
       },
       {
         label: "Select instance",
-        icon: <LibraryIcon />,
+        icon: <Icon name="layers" />,
         onSelect: () => selection.selectInstance(instance),
       },
       ...(instance.loader === "fabric"
         ? [
             {
               label: "Manage mods",
-              icon: <ModsIcon />,
+              icon: <Icon name="grid" />,
               onSelect: () => {
                 selection.selectInstance(instance);
                 onNavigate("mods");
@@ -375,13 +363,13 @@ export function VersionsPage({
         : []),
       {
         label: "Open folder",
-        icon: <FolderIcon />,
+        icon: <Icon name="folder" />,
         dividerBefore: true,
         onSelect: () => void api.openInstanceFolder(instance.id).catch((e) => setActionError(errorMessage(e))),
       },
       {
         label: "Instance settings",
-        icon: <SettingsIcon />,
+        icon: <Icon name="settings" />,
         onSelect: () => setEditing(instance.id),
       },
     ];
@@ -397,12 +385,11 @@ export function VersionsPage({
 
   return (
     <div className="page versions-page vx-page">
-      <PageHeading
-        className="page-head"
-        eyebrow="Versions & instances"
+      <PageHeader
         title={t("versions.title")}
-        description={t("versions.subtitle")}
-      />
+      >
+        {t("versions.subtitle")}
+      </PageHeader>
 
       {actionError && (
         <Banner tone="warn" title="That needs something first">
@@ -414,7 +401,7 @@ export function VersionsPage({
         <div className="vx-main">
           <div className="vx-bar">
             <div className="search-box vx-search">
-              <SearchIcon />
+              <Icon name="search" />
               <input
                 type="search"
                 aria-label="Search a version"
@@ -451,7 +438,7 @@ export function VersionsPage({
               onClick={() => setSnapshotsOpen((v) => !v)}
             >
               Snapshots
-              <ChevronDownIcon />
+              <Icon name="chevron_down" />
             </button>
           </div>
 
@@ -470,7 +457,7 @@ export function VersionsPage({
               ) : (
                 <>
                   <p className="muted small vx-snap-label">
-                    Snapshots · {grouped.snapshots} listed by Mojang, none installable here
+                    Snapshots, {grouped.snapshots} listed by Mojang, none installable here
                   </p>
                   <div className="vx-snap-row">
                     {snapshotIds.map((id) => (
@@ -490,7 +477,7 @@ export function VersionsPage({
 
           {catalog && !(familyFilter === "installed" && instancesLoading) && shown.length === 0 && (
             <div className="empty empty-big">
-              <CubeIcon />
+              <Icon name="cube" />
               {familyFilter === "installed" && missingOwnership ? (
                 <>
                   <h2>No entitled Minecraft versions</h2>
@@ -569,7 +556,7 @@ export function VersionsPage({
                       <span className="vx-card-title mono">{familyLabel(family.key)}</span>
                       {installedInFamily > 0 && (
                         <span className="vx-card-installed mono">
-                          <LibraryIcon /> {installedInFamily}
+                          <Icon name="layers" /> {installedInFamily}
                         </span>
                       )}
                     </button>
@@ -580,7 +567,7 @@ export function VersionsPage({
                           type="button"
                           className={`vx-chip mono ${v.id === version ? "is-on" : ""}`.trim()}
                           aria-pressed={v.id === version}
-                          title={installedVersionIds.has(v.id) ? `${v.id} · installed` : v.id}
+                          title={installedVersionIds.has(v.id) ? `${v.id}, installed` : v.id}
                           onClick={() => selection.setVersion(v.id)}
                         >
                           {v.id}
@@ -636,10 +623,10 @@ export function VersionsPage({
                   })}
                 </Badge>
                 <button type="button" className="btn btn-small" onClick={() => onNavigate("mods")}>
-                  <ModsIcon /> Modpacks
+                  <Icon name="grid" /> Modpacks
                 </button>
                 <button type="button" className="btn btn-small btn-primary" onClick={() => setCreating(true)}>
-                  <PlusIcon /> Create instance
+                  <Icon name="add" /> Create instance
                 </button>
               </div>
             </header>
@@ -651,7 +638,7 @@ export function VersionsPage({
             )}
 
             {instances.length > 0 && (
-              <div className="instance-grid library-grid">
+              <div className="inst-list">
                 {sortInstances(instances, "recent").map((instance) => (
                   <InstanceCard
                     key={instance.id}
@@ -731,7 +718,7 @@ export function VersionsPage({
             <div className="vx-optifine-block">
               <div className="vx-optifine-head">
                 <span className="vx-optifine-name">
-                  <OptifineIcon /> OptiFine
+                  <Icon name="eye" /> OptiFine
                 </span>
                 {optifineTarget.optifine ? (
                   <>
@@ -863,11 +850,11 @@ export function VersionsPage({
 
           <div className="vx-rail-actions">
             <button type="button" className="btn btn-primary" onClick={start} disabled={running || downloading}>
-              <PlayArrowIcon />
+              <Icon name="play" />
               {!chosen ? `Install ${version}` : installed ? "Play" : "Set up & play"}
             </button>
             <button type="button" className="btn" onClick={() => onNavigate("mods")}>
-              <ModsIcon /> Mods &amp; more
+              <Icon name="grid" /> Mods &amp; more
             </button>
             {chosen && (
               <>
@@ -876,10 +863,10 @@ export function VersionsPage({
                   className="btn"
                   onClick={() => void api.openInstanceFolder(chosen.id).catch((e) => setActionError(errorMessage(e)))}
                 >
-                  <FolderIcon /> Open folder
+                  <Icon name="folder" /> Open folder
                 </button>
                 <button type="button" className="btn" onClick={() => setEditing(chosen.id)}>
-                  <SettingsIcon /> Instance settings
+                  <Icon name="settings" /> Instance settings
                 </button>
               </>
             )}
@@ -915,7 +902,7 @@ export function VersionsPage({
       )}
 
       <p className="muted small vx-foot">
-        {FAMILIES.length} families · Releases are checked against Mojang&apos;s hashes as they download.
+        Releases are checked against Mojang&apos;s hashes as they download.
       </p>
 
       {instanceMenu && (

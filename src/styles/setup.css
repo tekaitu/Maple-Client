@@ -292,8 +292,6 @@ button.maple-step-item:not(:disabled):hover {
 .maple-setup-kicker {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--maple);
 }
 
@@ -580,8 +578,6 @@ button.maple-step-item:not(:disabled):hover {
 .maple-summary-cell dt {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 

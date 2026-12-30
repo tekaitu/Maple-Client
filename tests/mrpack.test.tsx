@@ -150,16 +150,15 @@ describe("Maple+ icon, and Christmas frost", () => {
     expect(leaf?.getAttribute("src")).toBe("/assets/ranks/maple_plus.png");
   });
 
-  it("renders non-interactive Minecraft pixel-textured frost sides and corners", () => {
+  it("renders non-interactive Minecraft pixel-textured frost in one corner, clear of the controls", () => {
     expect(SEASONAL_CHRISTMAS_FROST).toBe(true);
     const { container } = render(<ChristmasFrost />);
     const frost = container.querySelector(".christmas-frost");
     expect(frost?.getAttribute("aria-hidden")).toBe("true");
-    expect(container.querySelectorAll(".christmas-frost-strip").length).toBe(4);
-    expect(container.querySelectorAll(".christmas-frost-corner").length).toBe(4);
-    expect(container.querySelectorAll("svg[shape-rendering='crispEdges']").length).toBe(8);
+    expect(container.querySelectorAll(".christmas-frost-corner").length).toBe(1);
+    expect(container.querySelectorAll("svg[shape-rendering='crispEdges']").length).toBe(1);
     expect(container.querySelectorAll("radialGradient").length).toBe(0);
     expect(container.querySelectorAll("path").length).toBe(0);
-    expect(container.querySelectorAll(".christmas-frost-px").length).toBeGreaterThan(200);
+    expect(container.querySelectorAll(".christmas-frost-px").length).toBeGreaterThan(40);
   });
 });

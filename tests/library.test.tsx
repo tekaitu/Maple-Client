@@ -24,7 +24,6 @@ vi.mock("../src/core/notifications", () => ({ notify: vi.fn() }));
 import { api } from "../src/api/client";
 import { ModUpload } from "../src/components/ModUpload";
 import { PackBrowser } from "../src/components/PackBrowser";
-import { SkinViewer } from "../src/components/SkinViewer";
 import { packCache } from "../src/core/packs";
 
 const mocked = vi.mocked(api);
@@ -90,7 +89,7 @@ describe("uploading mods", () => {
 
     choose("Example-1.2.3.jar");
     expect(await screen.findByText("Example")).toBeTruthy();
-    expect(screen.getByText("v1.2.3 · example_mod · 2.0 MB · Minecraft 1.21.x")).toBeTruthy();
+    expect(screen.getByText("v1.2.3, example_mod, 2.0 MB, Minecraft 1.21.x")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Install mod" }));
     await waitFor(() => expect(mocked.installUploadedMod).toHaveBeenCalledTimes(1));
@@ -285,57 +284,5 @@ describe("texture pack browsing", () => {
     expect(mocked.removeResourcePack).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirm removing Clean.zip" }));
     await waitFor(() => expect(mocked.removeResourcePack).toHaveBeenCalledWith("1.21.11", "Clean.zip", undefined));
-  });
-});
-
-describe("character viewer", () => {
-  it("has front, back, side, rotation, reset and zoom controls", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="slim" label="Alex" initialScale={10} />);
-    for (const name of ["Front view", "Back view", "Left side view", "Right side view", "Turn the character", "Reset camera", "Zoom out", "Zoom in"]) {
-      expect(screen.getByRole("button", { name })).toBeTruthy();
-    }
-    expect(screen.getByText("100%")).toBeTruthy();
-  });
-
-  it("turns, zooms and resets without leaving the current view", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" initialScale={10} />);
-    fireEvent.click(screen.getByRole("button", { name: "Turn the character" }));
-    expect(screen.getByRole("button", { name: "Stop turning" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(screen.getByText("110%")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(screen.getByText("120%")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Reset camera" }));
-    expect(screen.getByText("100%")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Turn the character" }).getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("shows the back and side of the figure when asked", () => {
-    render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" />);
-    fireEvent.click(screen.getByRole("button", { name: "Back view" }));
-    expect(screen.getByText("Idle · Back")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Left side view" }));
-    expect(screen.getByText("Idle · Left side")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Walk" }));
-    expect(screen.getByText("Walk · Left side")).toBeTruthy();
-  });
-
-  it("plays a hurt damage animation on click without treating a drag as a click", () => {
-    const { container } = render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="Steve" />);
-    const stage = screen.getByRole("img", { name: "Steve" });
-    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1 });
-    fireEvent.pointerUp(stage, { clientX: 101, clientY: 100, pointerId: 1 });
-    expect(container.querySelector(".skin-center.skin-center-pop")).toBeTruthy();
-    expect(container.querySelector(".skin-center.is-damaged")).toBeTruthy();
-    expect(screen.getByText(/click to animate/)).toBeTruthy();
-  });
-
-  it("does not trigger hurt animation when the character is dragged to rotate", () => {
-    const { container } = render(<SkinViewer skin="data:image/png;base64,x" model="classic" label="SteveDrag" />);
-    const stage = screen.getByRole("img", { name: "SteveDrag" });
-    fireEvent.pointerDown(stage, { clientX: 100, clientY: 100, pointerId: 1 });
-    fireEvent.pointerMove(stage, { clientX: 140, clientY: 100, pointerId: 1 });
-    fireEvent.pointerUp(stage, { clientX: 140, clientY: 100, pointerId: 1 });
-    expect(container.querySelector(".skin-center.is-damaged")).toBeNull();
   });
 });

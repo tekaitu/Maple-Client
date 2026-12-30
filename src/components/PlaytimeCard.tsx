@@ -5,7 +5,7 @@ import { useLocalPlaytime } from "../core/insights";
 import type { AppData } from "../hooks/useAppData";
 import { useResource } from "../hooks/useResource";
 import { formatPlaytimeLocalized, useTranslation } from "../i18n";
-import { ClockIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { Badge, Card } from "./ui";
 
 /** One session in the list, whether the website or this PC counted it. */
@@ -83,7 +83,7 @@ export function PlaytimeCard({ data }: { data: AppData }) {
   return (
     <Card
       title={t("accounts.playtimeCardTitle")}
-      icon={<ClockIcon />}
+      icon={<Icon name="clock" />}
       description={t("playtime.totalAcrossGames")}
       action={remote?.playtime.playingNow && !remote.offline ? <Badge tone="good">{t("playtime.playingNow")}</Badge> : undefined}
     >

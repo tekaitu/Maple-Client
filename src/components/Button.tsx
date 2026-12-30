@@ -1,4 +1,5 @@
 import { Children, isValidElement, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Icon } from "./Icon";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -44,7 +45,7 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonProps) {
-  // `<Button><PlayArrowIcon /> Launch</Button>` is how most call sites write an
+  // `<Button><Icon name="play" /> Launch</Button>` is how most call sites write an
   // icon. Left alone, that icon lands inside the text label and sits on the text
   // baseline, which reads as "icon a little up, text a little down". A leading
   // icon component is moved into the icon slot, where the flex row centres it.
@@ -54,8 +55,7 @@ export function Button({
     !icon &&
     !loading &&
     isValidElement(first) &&
-    typeof first.type === "function" &&
-    /Icon$/.test((first.type as { name?: string }).name ?? "")
+    first.type === Icon
       ? first
       : null;
   const label = leadingIcon ? kids.slice(1) : kids;

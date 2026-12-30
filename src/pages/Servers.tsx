@@ -10,10 +10,9 @@ import { requiredJava } from "../core/instances";
 import { javaForVersion } from "../core/java";
 import { ART } from "../core/art";
 import { Button } from "../components/Button";
-import { PageHeading } from "../components/LauncherDesign";
-import { CopyIcon, RefreshArrowIcon, SearchIcon, ServerIcon, UsersIcon } from "../components/Icons";
+import { Icon } from "../components/Icon";
 import type { PageId } from "../components/Navigation";
-import { Banner } from "../components/ui";
+import { Banner, PageHeader } from "../components/ui";
 import { WebPicture } from "../components/WebPicture";
 import { useTranslation } from "../i18n";
 
@@ -32,7 +31,7 @@ function statusLine(state: ServerStatusState, address: string) {
       : status.playersOnline !== null
         ? `${formatCount(status.playersOnline)} players`
         : null;
-  const meta = [players, status.latencyMs !== null ? `${status.latencyMs} ms` : null].filter(Boolean).join(" · ");
+  const meta = [players, status.latencyMs !== null ? `${status.latencyMs} ms` : null].filter(Boolean).join(", ");
   return { detail: meta || null, hint: meta ? null : `Checked ${address}` };
 }
 
@@ -91,7 +90,7 @@ function PartnerCard({
             height={56}
             fallback={
               <span className="sv-icon sv-icon-fallback" aria-hidden="true">
-                <ServerIcon />
+                <Icon name="server" />
               </span>
             }
           />
@@ -115,7 +114,7 @@ function PartnerCard({
             title="Check again"
             onClick={() => void refresh(true)}
           >
-            <RefreshArrowIcon />
+            <Icon name="refresh" />
           </button>
         </div>
 
@@ -127,12 +126,12 @@ function PartnerCard({
             loading={joining}
             loadingLabel="Starting Minecraft…"
             onClick={onJoin}
-            icon={<ServerIcon />}
+            icon={<Icon name="server" />}
           >
             {t("servers.joinServer")}
           </Button>
           <button type="button" className="sv-address" onClick={onCopy} title="Copy the server address">
-            <CopyIcon />
+            <Icon name="copy" />
             <span className="mono">{copied ? "Address copied" : server.address}</span>
           </button>
         </div>
@@ -233,15 +232,12 @@ export function ServersPage({
 
   return (
     <div className="page servers-page">
-      <PageHeading
-        className="page-head page-head-row sv-head"
-        eyebrow={t("servers.eyebrowCommunity")}
+      <PageHeader
         title={t("servers.title")}
-        description={t("servers.subtitle")}
         actions={all.length > 0 ? (
           <div className="sv-tools">
             <div className="search-box sv-search">
-              <SearchIcon />
+              <Icon name="search" />
               <input
                 type="search"
                 aria-label={t("servers.searchPlaceholder")}
@@ -252,7 +248,9 @@ export function ServersPage({
             </div>
           </div>
         ) : undefined}
-      />
+      >
+        {t("servers.subtitle")}
+      </PageHeader>
 
       {notice && (
         <Banner tone={notice.tone} title="Before Minecraft starts">
@@ -263,23 +261,23 @@ export function ServersPage({
       <section className="sv-section" aria-labelledby="partnered-title">
         <header className="sv-section-head">
           <h2 id="partnered-title">
-            <ServerIcon /> {t("servers.partneredHeading")}
+            <Icon name="server" /> {t("servers.partneredHeading")}
           </h2>
           {all.length > 0 && (
             <span className="muted small">
-              <UsersIcon /> Live player counts come from the server itself
+              <Icon name="multiplayer" /> Live player counts come from the server itself
             </span>
           )}
         </header>
 
         {all.length === 0 && partners.phase === "loading" ? (
           <div className="sv-empty" role="status">
-            <ServerIcon />
+            <Icon name="server" />
             <h3>Loading partnered servers…</h3>
           </div>
         ) : all.length === 0 && partners.phase === "unavailable" ? (
           <div className="sv-empty">
-            <ServerIcon />
+            <Icon name="server" />
             <h3>Partnered servers could not be loaded</h3>
             <p className="muted small">{partners.message}</p>
             <Button variant="secondary" size="sm" onClick={() => void partners.retry()}>
@@ -288,7 +286,7 @@ export function ServersPage({
           </div>
         ) : all.length === 0 ? (
           <div className="sv-empty">
-            <ServerIcon />
+            <Icon name="server" />
             <h3>{t("servers.emptyTitle")}</h3>
             <p className="muted small">
               Servers appear here when Maple announces a partner. Your latest played servers are available directly from
@@ -310,7 +308,7 @@ export function ServersPage({
           </div>
         ) : (
           <div className="sv-empty">
-            <SearchIcon />
+            <Icon name="search" />
             <h3>No server matches</h3>
             <p className="muted small">Try another name or clear the tag filter.</p>
             <Button variant="secondary" size="sm" onClick={() => setQuery("")}>
@@ -322,11 +320,10 @@ export function ServersPage({
 
       <p className="muted small sv-foot">
         Partners are published on Maple&apos;s website. Who is online is read from each server&apos;s
-        own status answer, and Join needs the server&apos;s version installed —{" "}
+        own status answer, and Join needs the server&apos;s version installed.{" "}
         <button type="button" className="link-inline" onClick={() => onNavigate("versions")}>
-          manage versions
+          Manage versions
         </button>
-        .
       </p>
     </div>
   );

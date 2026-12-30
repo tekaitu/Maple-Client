@@ -301,6 +301,7 @@ pub struct Endpoints {
     pub profile_by_name: String,
     pub session_profile: String,
     pub upload: String,
+    pub active_cape: String,
 }
 
 impl Endpoints {
@@ -309,6 +310,7 @@ impl Endpoints {
             profile_by_name: "https://api.mojang.com/users/profiles/minecraft/".into(),
             session_profile: "https://sessionserver.mojang.com/session/minecraft/profile/".into(),
             upload: "https://api.minecraftservices.com/minecraft/profile/skins".into(),
+            active_cape: "https://api.minecraftservices.com/minecraft/profile/capes/active".into(),
         }
     }
 }
@@ -566,6 +568,26 @@ pub fn fetch_owned_capes(client: &Client, mc_token: &str) -> Result<Vec<OwnedCap
     Ok(capes)
 }
 
+/// Shows one of the account's own capes in Minecraft, or none.
+pub fn show_cape(client: &Client, ep: &Endpoints, mc_token: &str, cape_id: Option<&str>) -> Result<(), String> {
+    let request = match cape_id {
+        Some(id) if is_uuid(id) => client.put(&ep.active_cape).json(&serde_json::json!({ "capeId": id })),
+        Some(_) => return Err("That is not a cape of this account.".to_string()),
+        None => client.delete(&ep.active_cape),
+    };
+    let resp = request
+        .bearer_auth(mc_token)
+        .send()
+        .map_err(|_| "Could not reach Minecraft services. Check your internet connection.".to_string())?;
+    match resp.status().as_u16() {
+        200 | 204 => Ok(()),
+        400 | 404 => Err("Minecraft says this account does not own that cape.".to_string()),
+        401 | 403 => Err("Minecraft did not accept your session. Sign out, sign in again and retry.".to_string()),
+        429 => Err("Minecraft services are rate-limiting cape changes. Wait a few minutes and try again.".to_string()),
+        other => Err(format!("Minecraft services answered HTTP {other}.")),
+    }
+}
+
 const BOUNDARY: &str = "----MapleClientSkinUpload7d1f3a9c";
 
 /// The multipart body Minecraft services expects: a `variant` field and the `file`.
@@ -749,7 +771,7 @@ mod tests {
     #[test]
     fn old_skins_cannot_be_applied_to_an_account() {
         let client = Client::new();
-        let ep = Endpoints { profile_by_name: String::new(), session_profile: String::new(), upload: "http://127.0.0.1:9/".into() };
+        let ep = Endpoints { profile_by_name: String::new(), session_profile: String::new(), upload: "http://127.0.0.1:9/".into(), active_cape: String::new() };
         assert!(apply(&client, &ep, "token", "classic", &fake_png(64, 32)).unwrap_err().contains("64 x 32"));
         assert!(apply(&client, &ep, "token", "huge", &fake_png(64, 64)).unwrap_err().contains("Classic or Slim"));
     }
@@ -796,5 +818,44 @@ mod tests {
         assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/0123abcd/nested"), None);
         assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/not_hex!"), None);
         assert_eq!(skin_hash_from_url("https://textures.minecraft.net/texture/abc"), None);
+    }
+
+    #[test]
+    fn a_cape_is_shown_and_hidden_the_way_minecraft_expects() {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ep = Endpoints {
+            profile_by_name: String::new(),
+            session_profile: String::new(),
+            upload: String::new(),
+            active_cape: format!("http://{}/capes/active", listener.local_addr().unwrap()),
+        };
+        let server = std::thread::spawn(move || {
+            [200, 200, 400].map(|status| {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut part = [0u8; 2048];
+                loop {
+                    let n = stream.read(&mut part).unwrap();
+                    request.extend_from_slice(&part[..n]);
+                    let text = String::from_utf8_lossy(&request);
+                    if text.starts_with("DELETE") && text.ends_with("\r\n\r\n") || text.ends_with('}') || n == 0 {
+                        break;
+                    }
+                }
+                write!(stream, "HTTP/1.1 {status} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                String::from_utf8(request).unwrap()
+            })
+        });
+        let client = Client::builder().no_proxy().build().unwrap();
+        let id = "9349fa25-64ae-4935-aa7f-eee6c7ba95ff";
+        show_cape(&client, &ep, "token", Some(id)).unwrap();
+        show_cape(&client, &ep, "token", None).unwrap();
+        assert!(show_cape(&client, &ep, "token", Some(id)).unwrap_err().contains("does not own"));
+        assert!(show_cape(&client, &ep, "token", Some("../skins")).is_err());
+        let requests = server.join().unwrap();
+        assert!(requests[0].starts_with("PUT /capes/active ") && requests[0].ends_with(&format!(r#"{{"capeId":"{id}"}}"#)));
+        assert!(requests[1].starts_with("DELETE /capes/active "));
+        assert!(requests.iter().all(|r| r.to_ascii_lowercase().contains("authorization: bearer token")));
     }
 }

@@ -1,0 +1,59 @@
+/* Maple's icons. Each size has a sheet for every Windows scale, so a pixel of the sheet is a pixel of the screen. */
+:root {
+  --icons-16: image-set(url("../assets/icons/icons-16.png") 1x, url("../assets/icons/icons-20.png") 1.25x, url("../assets/icons/icons-24.png") 1.5x, url("../assets/icons/icons-32.png") 2x);
+  --icons-20: image-set(url("../assets/icons/icons-20.png") 1x, url("../assets/icons/icons-25.png") 1.25x, url("../assets/icons/icons-30.png") 1.5x, url("../assets/icons/icons-40.png") 2x);
+  --icons-24: image-set(url("../assets/icons/icons-24.png") 1x, url("../assets/icons/icons-30.png") 1.25x, url("../assets/icons/icons-36.png") 1.5x, url("../assets/icons/icons-48.png") 2x);
+  --icons-32: image-set(url("../assets/icons/icons-32.png") 1x, url("../assets/icons/icons-40.png") 1.25x, url("../assets/icons/icons-48.png") 1.5x, url("../assets/icons/icons-64.png") 2x);
+}
+
+.icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--cell);
+  height: var(--cell);
+  vertical-align: middle;
+}
+
+.icon::before,
+.icon-duo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  -webkit-mask: var(--sheet) calc(var(--ax) * var(--cell) * -1) calc(var(--ay) * var(--cell) * -1) / calc(16 * var(--cell)) auto no-repeat;
+  mask: var(--sheet) calc(var(--ax) * var(--cell) * -1) calc(var(--ay) * var(--cell) * -1) / calc(16 * var(--cell)) auto no-repeat;
+}
+
+.icon-duo::after {
+  background: var(--icon-accent, var(--accent));
+  -webkit-mask-position: calc(var(--bx) * var(--cell) * -1) calc(var(--by) * var(--cell) * -1);
+  mask-position: calc(var(--bx) * var(--cell) * -1) calc(var(--by) * var(--cell) * -1);
+}
+
+.icon-16 {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
+
+.icon-20 {
+  --cell: 20px;
+  --sheet: var(--icons-20);
+}
+
+.icon-24 {
+  --cell: 24px;
+  --sheet: var(--icons-24);
+}
+
+.icon-32 {
+  --cell: 32px;
+  --sheet: var(--icons-32);
+}
+
+@media (forced-colors: active) {
+  .icon::before,
+  .icon-duo::after {
+    background: CanvasText;
+  }
+}

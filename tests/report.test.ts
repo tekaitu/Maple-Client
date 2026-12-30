@@ -51,7 +51,7 @@ describe("format helpers", () => {
   });
 
   it("joins only the parts that have content", () => {
-    expect(joinParts(["a", null, "", "  ", "b"])).toBe("a · b");
+    expect(joinParts(["a", null, "", "  ", "b"])).toBe("a, b");
     expect(joinParts([undefined], ", ")).toBe("");
   });
 });

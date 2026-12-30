@@ -316,13 +316,10 @@ afterEach(() => {
 });
 
 describe("Home", () => {
-  it("shows the branded hero, the Play button and the launcher's own sections", async () => {
+  it("leads with what Play starts, then the launcher's own sections", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Maple Client" })).toBeTruthy();
-    expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric/)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Minecraft 1.21.11" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Sign in to play" })).toBeTruthy();
-    // The version is secondary information now, not the headline.
-    expect(screen.queryByRole("heading", { level: 1, name: /1\.21\.11\s+Fabric/ })).toBeNull();
     for (const name of ["Servers", "News", "Your activity"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
     }
@@ -337,7 +334,7 @@ describe("Home", () => {
   it("has a vertical sidebar with labelled sections, a bell and the account", async () => {
     render(<App />);
     const main = screen.getByRole("navigation", { name: "Main" });
-    for (const name of ["Play", "Versions", "Mods", "Servers", "Chat", "News", "Skins"]) {
+    for (const name of ["Play", "Versions", "Mods", "Servers", "Friends", "News", "Skins"]) {
       expect(within(main).getByRole("button", { name })).toBeTruthy();
     }
     // Instances and modpacks are sections inside Versions and Mods now, not
@@ -390,13 +387,13 @@ describe("Home", () => {
 
   it("jumps between pages with Alt + a number", async () => {
     render(<App />);
-    fireEvent.keyDown(window, { key: "4", altKey: true });
+    fireEvent.keyDown(window, { key: "3", altKey: true });
     expect(await screen.findByRole("heading", { level: 1, name: "Mod manager" }, { timeout: 5000 })).toBeTruthy();
     fireEvent.keyDown(window, { key: "6", altKey: true });
     expect(await screen.findByRole("heading", { level: 1, name: "Skins" }, { timeout: 5000 })).toBeTruthy();
-    fireEvent.keyDown(window, { key: "7", altKey: true });
+    fireEvent.keyDown(window, { key: "4", altKey: true });
     expect(await screen.findByRole("heading", { level: 1, name: "Servers" }, { timeout: 5000 })).toBeTruthy();
-    fireEvent.keyDown(window, { key: "3", altKey: true, ctrlKey: true }); // not ours
+    fireEvent.keyDown(window, { key: "9", altKey: true, ctrlKey: true }); // not ours
     expect(screen.getByRole("heading", { level: 1, name: "Servers" })).toBeTruthy();
     await settled();
   });
@@ -417,7 +414,7 @@ describe("Home", () => {
     render(<App />);
     await goToAbout();
     expect(await screen.findByRole("heading", { level: 1, name: "About" })).toBeTruthy();
-    expect(screen.getByText(/NOT AN OFFICIAL MINECRAFT PRODUCT/)).toBeTruthy();
+    expect(screen.getByText(/Not an official Minecraft product/)).toBeTruthy();
     await settled();
   });
 
@@ -624,7 +621,7 @@ describe("Microsoft account", () => {
     mocked.openMicrosoftLink.mockResolvedValue(undefined);
     render(<App />);
     openAccount();
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code instead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code" }));
     expect(await screen.findByText("Contacting Microsoft…")).toBeTruthy();
 
     await waitFor(() => expect(codeHandler).not.toBeNull());
@@ -635,8 +632,6 @@ describe("Microsoft account", () => {
 
     await act(async () => finish(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve })));
     expect(await screen.findAllByText("Steve")).toBeTruthy();
-    expect(document.querySelector(".account-card .skin-head")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Minecraft Account" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 
@@ -671,7 +666,7 @@ describe("Microsoft account", () => {
     mocked.authSignIn.mockReturnValue(new Promise<AuthStatus>(() => {}));
     render(<App />);
     openAccount();
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code instead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code" }));
     await waitFor(() => expect(codeHandler).not.toBeNull());
     act(() => codeHandler?.({ userCode: "ZZZZ", verificationUri: "https://evil.example.com/link", expiresIn: 900 }));
     expect(await screen.findByText(/unexpected address/)).toBeTruthy();
@@ -684,7 +679,7 @@ describe("Microsoft account", () => {
     mocked.authSignIn.mockReturnValue(new Promise<AuthStatus>((resolve) => (finish = resolve)));
     render(<App />);
     openAccount();
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code instead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with a code" }));
     await waitFor(() => expect(codeHandler).not.toBeNull());
     act(() => codeHandler?.({ userCode: "ABCD1234", verificationUri: "https://www.microsoft.com/link", expiresIn: 900 }));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -705,10 +700,9 @@ describe("Microsoft account", () => {
     render(<App />);
     openAccount();
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Microsoft" }));
-    expect(await screen.findByText("Sign-in problem")).toBeTruthy();
-    expect(screen.getByText(/does not own Minecraft/)).toBeTruthy();
+    expect((await screen.findAllByText(/does not own Minecraft/)).length).toBeGreaterThan(0);
     mocked.authSignInWindow.mockResolvedValueOnce(authStatus({ state: "signedIn", configured: true, profile: steve }));
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Microsoft" }));
     expect(await screen.findAllByText("Steve")).toBeTruthy();
   });
 
@@ -719,7 +713,9 @@ describe("Microsoft account", () => {
     render(<App />);
     openAccount();
     expect(await screen.findAllByText("Steve")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(mocked.authSignOut).toHaveBeenCalledTimes(1));
+    openAccount();
     expect(await screen.findByRole("button", { name: "Sign in with Microsoft" })).toBeTruthy();
     expect(mocked.authSignOut).toHaveBeenCalledTimes(1);
   });
@@ -1146,11 +1142,11 @@ describe("Settings", () => {
     mocked.resetSettings.mockResolvedValue(settingsState({ memoryMb: 4096 }));
     render(<App />);
     goTo("Settings");
-    fireEvent.click(await screen.findByRole("button", { name: "Reset All" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reset all" }));
     expect(mocked.resetSettings).not.toHaveBeenCalled();
     const modal = await screen.findByRole("dialog", { name: "Reset all settings?" });
     expect(within(modal).getByText(/will not be deleted/i)).toBeTruthy();
-    fireEvent.click(within(modal).getByRole("button", { name: "Reset All" }));
+    fireEvent.click(within(modal).getByRole("button", { name: "Reset all" }));
     expect(await screen.findByText("All settings were reset to their defaults.")).toBeTruthy();
     expect(mocked.resetSettings).toHaveBeenCalledTimes(1);
   });
@@ -1225,10 +1221,10 @@ describe("Play", () => {
   };
   beforeEach(() => owned());
 
-  it("shows the chosen version and loader under the branded headline", async () => {
+  it("shows the chosen version and loader as the headline", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Maple Client" })).toBeTruthy();
-    expect(screen.getByText(/Minecraft 1\.21\.11 · Fabric/)).toBeTruthy();
+    const headline = screen.getByRole("heading", { level: 1, name: "Minecraft 1.21.11" });
+    expect(headline.closest("section")!.textContent).toMatch(/Fabric/);
     await settled();
   });
 
@@ -1256,7 +1252,7 @@ describe("Play", () => {
     expect(firstSvg?.classList.contains("inst-icon-0")).toBe(true);
     fireEvent.click(within(cards[0]!).getByRole("button", { name: "Select PvP" }));
     expect(window.localStorage.getItem("unlimited.instance")).toBe("a");
-    expect((await screen.findAllByText(/Minecraft 1\.21\.11 · Fabric/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Minecraft 1\.21\.11, Fabric/)).length).toBeGreaterThan(0);
   });
 
   it("uses the player's custom instance photo instead of the default Minecraft texture when set", async () => {
@@ -1344,30 +1340,33 @@ describe("Play", () => {
     await waitFor(() => expect(mocked.installJava).toHaveBeenCalledTimes(1));
   });
 
-  it("opens the side account panel with both ways to play when nobody is signed in", async () => {
+  it("opens the account menu with both ways to play when nobody is signed in", async () => {
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true }));
     ready();
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign in to play" }));
     const panel = await screen.findByRole("dialog", { name: "Account" });
     expect(within(panel).getByRole("button", { name: "Sign in with Microsoft" })).toBeTruthy();
-    expect(within(panel).getByLabelText("Cracked username")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Play offline" }));
+    expect(within(panel).getByLabelText("Offline name")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Use this name" })).toBeTruthy();
   });
 
-  it("plays as a cracked username chosen in the account panel, straight from Home", async () => {
+  it("plays under an offline name chosen in the account menu, straight from Home", async () => {
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true }));
     ready();
     mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: null });
     render(<App />);
     await loaded();
     openAccount();
-    fireEvent.change(await screen.findByLabelText("Cracked username"), { target: { value: "Herobrine" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Play offline" }));
+    fireEvent.change(await screen.findByLabelText("Offline name"), { target: { value: "Herobrine" } });
     fireEvent.click(screen.getByRole("button", { name: "Use this name" }));
     expect(window.localStorage.getItem("unlimited.username")).toBe("Herobrine");
     expect(window.localStorage.getItem("unlimited.playMode")).toBe("offline");
     expect((await screen.findAllByText("Herobrine")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Close account panel" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Account" })).toBeNull();
     fireEvent.click(await playButton());
     await waitFor(() =>
       expect(mocked.launchGame).toHaveBeenCalledWith(
@@ -1382,12 +1381,13 @@ describe("Play", () => {
     );
   });
 
-  it("refuses a cracked username Minecraft would refuse", async () => {
+  it("refuses an offline name Minecraft would refuse", async () => {
     mocked.authStatus.mockResolvedValue(authStatus());
     ready();
     render(<App />);
     openAccount();
-    const field = await screen.findByLabelText("Cracked username");
+    fireEvent.click(await screen.findByRole("button", { name: "Play offline" }));
+    const field = await screen.findByLabelText("Offline name");
     fireEvent.change(field, { target: { value: "a" } });
     expect((screen.getByRole("button", { name: "Use this name" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/3 to 16 characters/)).toBeTruthy();
@@ -1529,7 +1529,7 @@ describe("Modpacks", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Mod manager" })).toBeTruthy();
     const list = await screen.findByRole("list", { name: "Modpacks" });
     const pvp = within(list).getByRole("button", { name: /PvP/ });
-    expect(pvp.textContent).toContain("1.21.11 · Fabric · 3 mods");
+    expect(pvp.textContent).toContain("1.21.11, Fabric, 3 mods");
     expect(within(list).getByRole("button", { name: /Building/ })).toBeTruthy();
     fireEvent.click(pvp);
     expect(pvp.getAttribute("aria-pressed")).toBe("true");
@@ -1547,7 +1547,7 @@ describe("Modpacks", () => {
     const list = await screen.findByRole("list", { name: "Modpacks" });
     fireEvent.click(within(list).getByRole("button", { name: /Building/ }));
     // The mods below belong to the pack that was picked.
-    expect(await screen.findByText(/Installed in your “Building” instance/)).toBeTruthy();
+    expect(await screen.findByText(/Installed in Building/)).toBeTruthy();
   });
 });
 
@@ -1622,7 +1622,7 @@ describe("Library", () => {
     mocked.launchGame.mockResolvedValue({ started: true, message: null, logPath: null });
     await settled();
     goTo("Library");
-    expect(await screen.findByRole("heading", { level: 2, name: "PvP" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 3, name: "PvP" })).toBeTruthy();
     expect(screen.getAllByText(/3 mods/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Building").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Open folder for Building" }));
@@ -1643,7 +1643,7 @@ describe("Library", () => {
     const dialog = await screen.findByRole("dialog", { name: "PvP settings" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(mocked.deleteInstance).not.toHaveBeenCalled();
-    expect(await within(dialog).findByText(/this removes 2 worlds, 1 mod, 1 screenshot/)).toBeTruthy();
+    expect(await within(dialog).findByText(/removes 2 worlds, 1 mod, 1 screenshot/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete instance" }));
     await waitFor(() => expect(mocked.deleteInstance).toHaveBeenCalledWith("a", false));
   });
@@ -1758,6 +1758,7 @@ describe("Launch log and crash details", () => {
   };
 
   it("shows what Minecraft prints while it starts, and can copy it", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
     mocked.readGameLog.mockResolvedValue({ text: "[main/INFO]: Loading Minecraft 1.21.11\n", offset: 40 });
     await start();
     fireEvent.click(await screen.findByRole("button", { name: "View log" }));
@@ -2096,7 +2097,9 @@ describe("Accounts page", () => {
     await settled();
     await goToAccounts();
     expect((await screen.findAllByText("Steve")).length).toBeGreaterThan(0);
-    fireEvent.click(await screen.findByRole("button", { name: /Sign out/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Steve" }));
+    expect(mocked.authSignOut).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm removing Steve" }));
     await waitFor(() => expect(mocked.authSignOut).toHaveBeenCalledTimes(1));
   });
 
@@ -2108,16 +2111,18 @@ describe("Accounts page", () => {
     render(<App />);
     await settled();
     await goToAccounts();
-    fireEvent.click(await screen.findByRole("button", { name: /Sign out/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Steve" }));
+    expect(mocked.authSignOut).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm removing Steve" }));
 
     expect((await screen.findAllByText("The saved Microsoft login could not be removed.")).length).toBeGreaterThan(0);
   });
 
-  it("does not open the account menu on top of the Accounts page", async () => {
+  it("opens the account menu on every page, Accounts included", async () => {
     render(<App />);
     await goToAccounts();
     openAccount();
-    expect(screen.queryByRole("dialog", { name: "Account" })).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "Account" })).toBeTruthy();
     await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
   });
 
@@ -2150,192 +2155,144 @@ describe("Skins page", () => {
     mocked.authStatus.mockResolvedValue(authStatus({ state: "signedOut", configured: true, savedLogin: true }));
     mocked.authRestore.mockResolvedValue(authStatus({ state: "signedIn", configured: true, savedLogin: true, profile: steve }));
   };
-
-  it("shows an empty state when the library has no skins", async () => {
+  const openSkins = async () => {
     render(<App />);
+    await settled();
     goTo("Character");
-    expect(await screen.findByRole("heading", { level: 2, name: "No skins yet" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Choose a PNG file/ })).toBeTruthy();
-    await waitFor(() => expect(mocked.detectJava).toHaveBeenCalled());
+    await screen.findByRole("heading", { level: 1, name: "Skins" });
+  };
+  const pick = async (name: string) => fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+
+  it("shows an empty state that leads to Minecraft's own skins", async () => {
+    await openSkins();
+    expect(await screen.findByRole("heading", { name: "No saved skins yet" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Minecraft defaults" }));
+    expect(screen.getAllByRole("button", { name: /^Steve/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /^Alex/ }).length).toBeGreaterThan(0);
   });
 
-  it("adds a skin from a username and a link", async () => {
+  it("adds a skin from a player name and a link", async () => {
     mocked.addSkinPlayer.mockResolvedValue(skin({ id: "notch", name: "Notch", source: "player:Notch" }));
     mocked.addSkinUrl.mockResolvedValue(skin({ id: "link", name: "Skin from a link", source: "url" }));
-    render(<App />);
-    goTo("Character");
-    const input = await screen.findByLabelText("Username or skin link");
-    fireEvent.change(input, { target: { value: "Notch" } });
+    await openSkins();
+    fireEvent.click(screen.getByRole("button", { name: "Add a skin" }));
+    fireEvent.change(screen.getByLabelText("Copy from a player or link"), { target: { value: "Notch" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(mocked.addSkinPlayer).toHaveBeenCalledWith("Notch"));
     expect(await screen.findByText(/Added “Notch”/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Slim for new skins" }));
-    fireEvent.change(screen.getByLabelText("Username or skin link"), {
+    fireEvent.click(screen.getByRole("button", { name: "Add a skin" }));
+    fireEvent.change(screen.getByLabelText("Copy from a player or link"), {
       target: { value: "https://textures.minecraft.net/texture/abc" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() =>
-      expect(mocked.addSkinUrl).toHaveBeenCalledWith("https://textures.minecraft.net/texture/abc", "Skin from a link", "slim"),
+      expect(mocked.addSkinUrl).toHaveBeenCalledWith("https://textures.minecraft.net/texture/abc", "Skin from a link", "classic"),
     );
   });
 
   it("asks for something to add when the box is empty", async () => {
-    render(<App />);
-    goTo("Character");
-    await screen.findByLabelText("Username or skin link");
+    await openSkins();
+    fireEvent.click(screen.getByRole("button", { name: "Add a skin" }));
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByText(/Enter a Minecraft username or a skin link first/)).toBeTruthy();
+    expect(await screen.findByText(/Type a player name or a skin link first/)).toBeTruthy();
     expect(mocked.addSkinPlayer).not.toHaveBeenCalled();
   });
 
-  it("lists saved skins, changes the type and removes one after a second click", async () => {
+  it("changes the arms of a saved skin and removes one after a second click", async () => {
     mocked.listSkins.mockResolvedValue([skin(), skin({ id: "bob", name: "Bob", model: "slim" })]);
     mocked.setSkinModel.mockResolvedValue(skin({ model: "slim" }));
     mocked.removeSkin.mockResolvedValue(undefined);
-    render(<App />);
-    goTo("Character");
-    expect(await screen.findByRole("button", { name: "Select Alex" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Select Bob" }));
-    expect(screen.getByRole("button", { name: "Select Bob" }).getAttribute("aria-pressed")).toBe("true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Select Alex" }));
-    const types = screen.getByRole("radiogroup", { name: "Skin type" });
-    fireEvent.click(within(types).getByRole("radio", { name: "Slim" }));
+    await openSkins();
+    await pick("Alex");
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Arms" })).getByRole("radio", { name: "Slim" }));
     await waitFor(() => expect(mocked.setSkinModel).toHaveBeenCalledWith("alex", "slim"));
+    await screen.findByText("Arms changed to Slim.");
 
     fireEvent.click(screen.getByRole("button", { name: "Remove Alex" }));
     expect(mocked.removeSkin).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Confirm removing Alex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Click again to remove Alex" }));
     await waitFor(() => expect(mocked.removeSkin).toHaveBeenCalledWith("alex"));
+    expect(await screen.findByText("Removed “Alex”.")).toBeTruthy();
   });
 
-  it("will not apply a skin while signed out, and says why", async () => {
+  it("puts the arms back when saving them fails", async () => {
     mocked.listSkins.mockResolvedValue([skin()]);
-    render(<App />);
-    goTo("Character");
-    const apply = await screen.findByRole("button", { name: "Apply to my account" });
-    expect((apply as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/Sign in with Microsoft to change your account's skin/)).toBeTruthy();
+    mocked.setSkinModel.mockRejectedValue(new Error("The disk is full."));
+    await openSkins();
+    await pick("Alex");
+    const arms = screen.getByRole("radiogroup", { name: "Arms" });
+    fireEvent.click(within(arms).getByRole("radio", { name: "Slim" }));
+    expect(await screen.findByText("The disk is full.")).toBeTruthy();
+    expect(within(arms).getByRole("radio", { name: "Classic" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("applies the chosen skin to a signed-in account and marks it in use", async () => {
+  it("offers sign-in instead of wearing a skin while signed out", async () => {
+    mocked.listSkins.mockResolvedValue([skin()]);
+    await openSkins();
+    await pick("Alex");
+    expect(screen.getByText("Sign in with Microsoft to change your skin.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Wear this skin" })).toBeNull();
+  });
+
+  it("wears the chosen skin on the signed-in account and marks it", async () => {
     signedIn();
     mocked.listSkins.mockResolvedValue([skin()]);
     mocked.applySkin.mockResolvedValue(undefined);
-    render(<App />);
-    await settled();
-    goTo("Character");
-    const apply = await screen.findByRole("button", { name: "Apply to my account" });
-    await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(apply);
+    await openSkins();
+    await screen.findAllByText("Steve");
+    await pick("Alex");
+    fireEvent.click(await screen.findByRole("button", { name: "Wear this skin" }));
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
-    expect(await screen.findByText("In use")).toBeTruthy();
+    expect(await screen.findByText("Worn")).toBeTruthy();
     expect(window.localStorage.getItem("cirrus.appliedSkin")).toBe("alex");
   });
 
-  it("shows an honest empty state when the account has no cape", async () => {
-    signedIn();
-    mocked.listSkins.mockResolvedValue([]);
-    render(<App />);
-    await settled();
-    goTo("Character");
-    expect(await screen.findByText("No cape equipped")).toBeTruthy();
-    expect(screen.getByText(/Capes can only be equipped on minecraft.net/)).toBeTruthy();
-    expect(screen.queryByText(/Cirrus Cloud/)).toBeNull();
-  });
-
-  it("shows the cape the account actually has equipped and adds no cosmetics", async () => {
-    signedIn();
-    mocked.playerAppearance.mockResolvedValue(appearance({ cape: "data:image/png;base64,CCCC" }));
-    mocked.listSkins.mockResolvedValue([]);
-    render(<App />);
-    await settled();
-    goTo("Character");
-    expect(await screen.findByText("Equipped and synced")).toBeTruthy();
-    expect(screen.getByText("Account cape")).toBeTruthy();
-    expect(screen.queryByText(/Cirrus Cloud/)).toBeNull();
-    expect(mocked.applySkin).not.toHaveBeenCalled();
-  });
-
-  it("uploads a PNG to the library and applies it to the account", async () => {
+  it("uploads a PNG to the library and wears it", async () => {
     signedIn();
     const uploaded = skin({ id: "hero", name: "hero" });
     mocked.listSkins.mockResolvedValueOnce([]).mockResolvedValue([uploaded]);
     mocked.addSkinFile.mockResolvedValue(uploaded);
     mocked.applySkin.mockResolvedValue(undefined);
-    render(<App />);
-    await settled();
-    goTo("Character");
+    await openSkins();
+    await screen.findAllByText("Steve");
     const file = new File([new Uint8Array([137, 80, 78, 71])], "hero.png", { type: "image/png" });
-    fireEvent.change(screen.getByLabelText("Skin file"), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText("Choose a PNG"), { target: { files: [file] } });
     await waitFor(() => expect(mocked.addSkinFile).toHaveBeenCalledTimes(1));
     const [name, model] = mocked.addSkinFile.mock.calls[0]!;
     expect(name).toBe("hero");
     expect(model).toBe("classic");
-    fireEvent.click(await screen.findByRole("button", { name: "Apply to my account" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Wear this skin" }));
     await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("hero"));
   });
 
-  it("zooms the character preview without touching the account", async () => {
-    signedIn();
-    mocked.listSkins.mockResolvedValue([skin()]);
-    render(<App />);
-    await settled();
-    goTo("Character");
-    const zoomIn = await screen.findByRole("button", { name: "Zoom in" });
-    const zoomOut = screen.getByRole("button", { name: "Zoom out" });
-    expect(screen.getByText("100%")).toBeTruthy();
-    fireEvent.click(zoomIn);
-    fireEvent.click(zoomIn);
-    expect(screen.getByText("118%")).toBeTruthy();
-    fireEvent.click(zoomOut);
-    expect(screen.getByText("109%")).toBeTruthy();
-    expect(mocked.applySkin).not.toHaveBeenCalled();
+  it("refuses a file that is not a PNG", async () => {
+    await openSkins();
+    const file = new File(["x"], "hero.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText("Choose a PNG"), { target: { files: [file] } });
+    expect(await screen.findByText(/Choose a PNG file/)).toBeTruthy();
+    expect(mocked.addSkinFile).not.toHaveBeenCalled();
   });
 
-  it("restores the skin that was in use before the last change", async () => {
-    signedIn();
-    mocked.listSkins.mockResolvedValue([
-      skin({ id: "alex", name: "Alex" }),
-      skin({ id: "bob", name: "Bob" }),
-    ]);
-    mocked.applySkin.mockResolvedValue(undefined);
-    window.localStorage.setItem("cirrus.appliedSkin", "bob");
-    window.localStorage.setItem("cirrus.previousSkin", "alex");
-    render(<App />);
-    await settled();
-    goTo("Character");
-    const restore = await screen.findByRole("button", { name: "Restore previous skin" });
-    fireEvent.click(restore);
-    await waitFor(() => expect(mocked.applySkin).toHaveBeenCalledWith("alex"));
-    expect(await screen.findByText("Restored “Alex”.")).toBeTruthy();
-  });
-
-  it("shows why a skin could not be applied", async () => {
+  it("shows why a skin could not be worn", async () => {
     signedIn();
     mocked.listSkins.mockResolvedValue([skin()]);
     mocked.applySkin.mockRejectedValue(new Error("Minecraft rejected the skin."));
-    render(<App />);
-    await settled();
-    goTo("Character");
-    const apply = await screen.findByRole("button", { name: "Apply to my account" });
-    await waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(apply);
+    await openSkins();
+    await screen.findAllByText("Steve");
+    await pick("Alex");
+    fireEvent.click(await screen.findByRole("button", { name: "Wear this skin" }));
     expect(await screen.findByText(/Minecraft rejected the skin/)).toBeTruthy();
   });
 
-  it("hides the default skin list and assigns a random default skin automatically in offline mode", async () => {
+  it("gives offline players one of Minecraft's own skins", async () => {
     window.localStorage.setItem("unlimited.playMode", "offline");
     window.localStorage.setItem("unlimited.username", "OfflineTester");
-    render(<App />);
-    goTo("Character");
-    expect(await screen.findByText("Random offline skin")).toBeTruthy();
-    expect(screen.queryByText("Default Minecraft skins")).toBeNull();
-    expect(screen.queryByRole("list", { name: "Official Minecraft default skins" })).toBeNull();
-    expect(screen.queryByLabelText("Choose player model")).toBeNull();
+    await openSkins();
+    expect(await screen.findByText("Default skin for offline play")).toBeTruthy();
   });
 });
+
 
 describe("About page", () => {
   it("keeps the client version in Settings Info while showing the tagline and community link on About", async () => {
@@ -2343,7 +2300,7 @@ describe("About page", () => {
     await goToAbout();
     await screen.findByText("Your world, your way.");
     expect(screen.queryByText(/Version 0\.1\.0/)).toBeNull();
-    expect(screen.getByText(/no GitHub page to visit/i)).toBeTruthy();
+    expect(screen.getByText(/Maple looks for newer signed versions/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Discord" }));
     expect(mocked.openCommunity).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /GitHub/i })).toBeNull();
@@ -2628,7 +2585,7 @@ describe("Account switching and removal", () => {
     render(<App />);
     await settled();
     await goToAccounts();
-    const refresh = await screen.findByRole("button", { name: "Refresh skin" });
+    const refresh = await screen.findByRole("button", { name: "Refresh profile" });
     fireEvent.click(refresh);
     await waitFor(() => expect(mocked.playerAppearance).toHaveBeenLastCalledWith(steve.id, true));
   });
@@ -2643,19 +2600,18 @@ describe("Account switching and removal", () => {
     await goToAccounts();
     const headerLayer = () => document.querySelector(".hdr-account .skin-head-layer") as HTMLElement | null;
     await waitFor(() => expect(headerLayer()?.style.backgroundImage).toContain("OLD"));
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh skin" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh profile" }));
     await waitFor(() => expect(headerLayer()?.style.backgroundImage).toContain("NEW"));
   });
 
-  it("draws a clearly labelled default character when the skin cannot be read", async () => {
+  it("says so when the skin cannot be read", async () => {
     twoAccounts();
     mocked.playerAppearance.mockRejectedValue(new Error("The skin service is unavailable."));
     render(<App />);
     await settled();
     await goToAccounts();
-    expect(await screen.findByText(/Default look/)).toBeTruthy();
-    expect(screen.getByText(/default look is shown instead/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Refresh skin" })).toBeTruthy();
+    expect((await screen.findAllByText(/Your skin could not be loaded|skin service is unavailable/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Refresh profile" })).toBeTruthy();
   });
 
   it("never starts Minecraft twice when Play is pressed twice", async () => {
@@ -2682,7 +2638,7 @@ describe("Settings sections in 0.3.1", () => {
     await settled();
     await goToSettings("Account");
     expect(screen.getByRole("heading", { level: 2, name: "Active account" })).toBeTruthy();
-    expect(screen.getByText("Microsoft account · connected")).toBeTruthy();
+    expect(screen.getByText("Microsoft account, connected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Manage accounts" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Accounts" })).toBeTruthy();
   });
@@ -2714,15 +2670,6 @@ describe("Settings sections in 0.3.1", () => {
     fireEvent.change(await screen.findByLabelText("Window width"), { target: { value: "320" } });
     expect(await screen.findByText(/Window width must be between/)).toBeTruthy();
     expect(mocked.saveSettings).not.toHaveBeenCalled();
-  });
-
-  it("remembers whether the character preview turns on its own", async () => {
-    render(<App />);
-    await goToSettings("Appearance");
-    const spin = (await screen.findByRole("checkbox", { name: /Turn the character preview automatically/ })) as HTMLInputElement;
-    expect(spin.checked).toBe(true);
-    fireEvent.click(spin);
-    expect(window.localStorage.getItem("cirrus.characterSpin")).toBe("off");
   });
 });
 
@@ -2931,12 +2878,12 @@ describe("Maple Core settings and unified Maple account", () => {
     await settled();
     await goToAccounts();
 
-    expect(await screen.findByRole("heading", { name: "Maple Account" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Maple account" })).toBeTruthy();
     expect(screen.getByText("MapleHero")).toBeTruthy();
     expect(screen.getByText("Verified player")).toBeTruthy();
-    expect(screen.getByText("450 Shards")).toBeTruthy();
+    expect(screen.getAllByText("450").length).toBeGreaterThan(0);
     expect(screen.getByText(/Linked \(maplehero#0001\)/)).toBeTruthy();
-    expect(screen.getByText(/Active · expires (Jan 1, 2027|Dec 31, 2026)/)).toBeTruthy();
+    expect(screen.getByText(/Active, expires (Jan 1, 2027|Dec 31, 2026)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
     expect(await screen.findByText(/\+250 Shards/)).toBeTruthy();
@@ -2988,7 +2935,7 @@ describe("Maple Core settings and unified Maple account", () => {
 
     // Refreshing the account skin updates the Discord small skin head URL cleanly.
     await goToAccounts();
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh skin" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh profile" }));
     await waitFor(() =>
       expect(mocked.discordSetPresence).toHaveBeenCalledWith(
         expect.objectContaining({

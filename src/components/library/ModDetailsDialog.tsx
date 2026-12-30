@@ -10,7 +10,7 @@ import {
   type ModCompatibilityTarget,
 } from "../../core/mods";
 import type { JobMessage } from "../../hooks/useModJobs";
-import { CheckIcon, CloseIcon, DownloadIcon, ExternalIcon, StarIcon, TrashIcon, UpdateIcon, WarningIcon } from "../Icons";
+import { Icon } from "../Icon";
 import { Skeleton } from "../ui";
 import { ProjectIcon } from "./LibraryCard";
 import { LibraryDialog } from "./LibraryDialog";
@@ -177,10 +177,10 @@ export function ModDetailsDialog({
             {details && (
               <>
                 <span>
-                  <DownloadIcon /> {formatDownloads(details.downloads)}
+                  <Icon name="download" /> {formatDownloads(details.downloads)}
                 </span>
                 <span>
-                  <StarIcon /> {formatDownloads(details.followers)}
+                  <Icon name="star" /> {formatDownloads(details.followers)}
                 </span>
               </>
             )}
@@ -191,11 +191,11 @@ export function ModDetailsDialog({
             <>
               {installed.update ? (
                 <button type="button" className="btn btn-primary" disabled={working || blocked !== null} onClick={() => onInstall(installed.update ?? undefined)}>
-                  <UpdateIcon /> {working ? "Updating…" : "Update"}
+                  <Icon name="update" /> {working ? "Updating…" : "Update"}
                 </button>
               ) : (
                 <span className="ml-here">
-                  <CheckIcon /> {installed.off ? "Installed, switched off" : "Installed"}
+                  <Icon name="check" /> {installed.off ? "Installed, switched off" : "Installed"}
                 </span>
               )}
               <button
@@ -204,16 +204,16 @@ export function ModDetailsDialog({
                 disabled={working}
                 onClick={() => (installed.neededBy.length > 0 && !confirming ? setConfirming(true) : onRemove())}
               >
-                <TrashIcon /> {confirming ? "Remove anyway" : "Remove"}
+                <Icon name="delete" /> {confirming ? "Remove anyway" : "Remove"}
               </button>
             </>
           ) : (
             <button type="button" className="btn btn-primary" disabled={working || reason !== null || !details} onClick={() => onInstall()}>
-              <DownloadIcon /> {working ? "Installing…" : "Install"}
+              <Icon name="download" /> {working ? "Installing…" : "Install"}
             </button>
           )}
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </div>
       </header>
@@ -222,12 +222,12 @@ export function ModDetailsDialog({
         <div className="ml-details__notes">
           {message && (
             <p className={`ml-note is-${message.tone}`} role={message.tone === "bad" ? "alert" : "status"}>
-              <WarningIcon /> <span>{message.text}</span>
+              <Icon name="warning" /> <span>{message.text}</span>
             </p>
           )}
           {confirming && installed && (
             <p className="ml-note is-warn" role="alert">
-              <WarningIcon />
+              <Icon name="warning" />
               <span>
                 {nameList(installed.neededBy)} {installed.neededBy.length === 1 ? "needs" : "need"} this mod and will stop working without it.
               </span>
@@ -235,12 +235,12 @@ export function ModDetailsDialog({
           )}
           {!installed && !message && reason && (
             <p className="ml-note is-warn" role="status">
-              <WarningIcon /> <span>{reason}</span>
+              <Icon name="warning" /> <span>{reason}</span>
             </p>
           )}
           {installed?.problems.map((p) => (
             <p key={p} className="ml-note is-warn">
-              <WarningIcon /> <span>{p}</span>
+              <Icon name="warning" /> <span>{p}</span>
             </p>
           ))}
         </div>
@@ -301,7 +301,7 @@ export function ModDetailsDialog({
               <section>
                 <h3>For this instance</h3>
                 <p className={`ml-fit ${fits ? "is-good" : "is-bad"}`}>
-                  {fits ? <CheckIcon /> : <WarningIcon />}
+                  {fits ? <Icon name="check" /> : <Icon name="warning" />}
                   <span>
                     {fits
                       ? `Fits Minecraft ${mc}${kind === "mod" ? " with Fabric" : ""}`
@@ -361,7 +361,7 @@ export function ModDetailsDialog({
                 {details.license && <p>Licence: {details.license}</p>}
                 {details.categories.length > 0 && <p>{details.categories.map(categoryLabel).join(", ")}</p>}
                 <button type="button" className="link-inline ml-outside" onClick={() => void api.openModPage(kind, target.id).catch(() => undefined)}>
-                  <ExternalIcon /> Open on Modrinth
+                  <Icon name="external" /> Open on Modrinth
                 </button>
               </section>
             </aside>
@@ -455,13 +455,13 @@ function VersionList({
                 <strong>{version.name}</strong>
                 <span>
                   {version.versionType !== "release" && <em>{version.versionType}</em>}
-                  {[timeAgo(version.published), `${formatDownloads(version.downloads)} downloads`].filter(Boolean).join(" · ")}
+                  {[timeAgo(version.published), `${formatDownloads(version.downloads)} downloads`].filter(Boolean).join(", ")}
                 </span>
                 {reason && <span>{reason}</span>}
               </div>
               {here ? (
                 <span className="ml-here">
-                  <CheckIcon /> Installed
+                  <Icon name="check" /> Installed
                 </span>
               ) : kind === "mod" ? (
                 <button

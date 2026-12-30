@@ -56,7 +56,7 @@ describe("chosen mod files", () => {
   });
 
   it("describes the file with its version, id, size and Minecraft range", () => {
-    expect(inspectionLine(inspection())).toBe("v1.2.3 · example_mod · 2.0 MB · Minecraft 1.21.x");
+    expect(inspectionLine(inspection())).toBe("v1.2.3, example_mod, 2.0 MB, Minecraft 1.21.x");
     expect(inspectionLine(inspection({ version: null, modId: null, minecraft: null }))).toBe("2.0 MB");
   });
 

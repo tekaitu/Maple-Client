@@ -25,7 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Draws every Maple icon and leaf the game ships from the vector files in {@code tools/icons}. Needs only a JDK:
+ * Draws every Maple icon and leaf the game and the launcher ship from the vector files in {@code tools/icons}. Needs only a JDK:
  * {@code java tools/IconSheet.java} from {@code fabric-mod}.
  *
  * <p>Reads the small part of SVG those files use: circles, and paths made of absolute M, L, H, V, C, A and Z commands.
@@ -36,6 +36,11 @@ public final class IconSheet {
     private static final int MOD_COLUMNS = 10, MOD_UNITS = 48, MOD_PIXELS = 256;
     private static final double MOD_STROKE = 2.5, MOD_SOFT = .14, MOD_HAZE = .3, MARGIN = 6;
     private static final int LOGO = 512;
+    /** The sizes in pixels in which the launcher has every icon: 16, 20, 24 and 32 at 100, 125, 150 and 200 percent. */
+    private static final int[] LAUNCHER_SIZES = {16, 20, 24, 25, 30, 32, 36, 40, 48, 64};
+    private static final int LAUNCHER_COLUMNS = 16;
+    /** The smallest size at which the two inks of a large icon can be told apart. */
+    private static final int LAUNCHER_LARGE = 20;
     /** Heights in pixels in which the marks beside names are drawn: 9 GUI units at every GUI scale, and steps between for nametags. */
     private static final int[] MARKS = {9, 12, 15, 18, 22, 27, 36, 45, 64};
     private static final Pattern NUMBER = Pattern.compile("-?(?:\\d+\\.?\\d*|\\.\\d+)");
@@ -49,6 +54,7 @@ public final class IconSheet {
         Path textures = root.resolve("src/main/resources/assets/maple_core/textures");
         write(icons(root.resolve("tools/icons/icons.svg")), textures.resolve("gui/icons.png"));
         modIcons(root.resolve("tools/icons"), textures.resolve("gui/mods"));
+        launcher(root.resolve("tools/icons"), root.resolve("../src/assets/icons"));
 
         Element logo = read(root.resolve("tools/icons/maple-leaf.svg"));
         Shape leaf = path(((Element) logo.getElementsByTagName("path").item(0)).getAttribute("d"));
@@ -109,6 +115,67 @@ public final class IconSheet {
     private static Color blend(Color color, int to, double part) {
         return new Color((int) Math.round(color.getRed() + (to - color.getRed()) * part), (int) Math.round(color.getGreen() + (to - color.getGreen()) * part),
             (int) Math.round(color.getBlue() + (to - color.getBlue()) * part));
+    }
+
+    /**
+     * One sheet per size for the launcher, with every icon drawn for exactly that many pixels: the small icons, those only the
+     * launcher needs, and then the two inks of each large icon, one behind the other. Beside them goes the list of where each is.
+     */
+    private static void launcher(Path source, Path target) throws Exception {
+        List<String> small = new ArrayList<>(), large = new ArrayList<>();
+        List<BufferedImage> pictures = new ArrayList<>();
+        for (String file : new String[] {"icons.svg", "launcher-icons.svg"}) {
+            BufferedImage sheet = icons(source.resolve(file));
+            NodeList groups = read(source.resolve(file)).getElementsByTagName("g");
+            for (int i = 0; i < groups.getLength(); i++) {
+                small.add(((Element) groups.item(i)).getAttribute("id"));
+                pictures.add(sheet.getSubimage(i % COLUMNS * CELL, i / COLUMNS * CELL, CELL, CELL));
+            }
+        }
+        for (String file : new String[] {"mod-icons.svg", "launcher-large.svg"}) {
+            NodeList groups = read(source.resolve(file)).getElementsByTagName("g");
+            for (int i = 0; i < groups.getLength(); i++) {
+                large.add(((Element) groups.item(i)).getAttribute("id"));
+                BufferedImage both = modIcon((Element) groups.item(i));
+                for (int ink = 16; ink >= 8; ink -= 8) {
+                    BufferedImage one = new BufferedImage(MOD_PIXELS, MOD_PIXELS, BufferedImage.TYPE_INT_ARGB);
+                    for (int p = 0; p < MOD_PIXELS * MOD_PIXELS; p++) {
+                        one.setRGB(p % MOD_PIXELS, p / MOD_PIXELS, (both.getRGB(p % MOD_PIXELS, p / MOD_PIXELS) >> ink & 255) << 24 | 0xFFFFFF);
+                    }
+                    pictures.add(one);
+                }
+            }
+        }
+        Files.createDirectories(target);
+        for (int size : LAUNCHER_SIZES) {
+            int count = size < LAUNCHER_LARGE ? small.size() : pictures.size();
+            BufferedImage sheet = new BufferedImage(LAUNCHER_COLUMNS * size, (count + LAUNCHER_COLUMNS - 1) / LAUNCHER_COLUMNS * size, BufferedImage.TYPE_INT_ARGB);
+            for (int i = 0; i < count; i++) average(pictures.get(i), sheet, i % LAUNCHER_COLUMNS * size, i / LAUNCHER_COLUMNS * size, size);
+            write(sheet, target.resolve("icons-" + size + ".png"));
+        }
+        StringBuilder list = new StringBuilder("// Written by fabric-mod/tools/IconSheet.java. The order is that of the pictures on each sheet.\n");
+        list.append("export const COLUMNS = ").append(LAUNCHER_COLUMNS).append(";\n\n");
+        for (boolean first : new boolean[] {true, false}) {
+            list.append(first ? "/** Icons in one colour. */\nexport const SMALL_ICONS = [\n" : "\n/** Icons in two colours, with two pictures each: the lines, then the details. */\nexport const LARGE_ICONS = [\n");
+            for (String name : first ? small : large) list.append("  \"").append(name).append("\",\n");
+            list.append("] as const;\n");
+        }
+        Files.writeString(target.resolve("sheet.ts"), list);
+    }
+
+    /** Draws the opacity of a white picture at an exact size, each pixel as the average of what it covers. */
+    private static void average(BufferedImage from, BufferedImage to, int left, int top, int size) {
+        double by = from.getWidth() / (double) size;
+        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+            double sum = 0;
+            for (int v = (int) (y * by); v < (y + 1) * by && v < from.getHeight(); v++) {
+                double high = Math.min(v + 1, (y + 1) * by) - Math.max(v, y * by);
+                for (int u = (int) (x * by); u < (x + 1) * by && u < from.getWidth(); u++) {
+                    sum += (from.getRGB(u, v) >>> 24) * high * (Math.min(u + 1, (x + 1) * by) - Math.max(u, x * by));
+                }
+            }
+            to.setRGB(left + x, top + y, (int) Math.round(sum / (by * by)) << 24 | 0xFFFFFF);
+        }
     }
 
     private static BufferedImage icons(Path source) throws Exception {

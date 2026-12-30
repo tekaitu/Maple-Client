@@ -8,8 +8,7 @@ import { useServerJoin } from "../../hooks/useServerJoin";
 import { useServerStatus } from "../../hooks/useServerStatus";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
-import { PlayArrowIcon } from "../Icons";
-import { FrontIcon } from "../FrontPrimitives";
+import { Icon } from "../Icon";
 import { SectionHeading } from "../LauncherDesign";
 import type { PageId } from "../Navigation";
 import { RecentServerTiles } from "../RecentServerCard";
@@ -44,7 +43,7 @@ function PartnerTile({ server, data, onOpenAccount }: { server: PartnerServer; d
             aria-hidden="true"
           />
           <span className="mh-server__play" aria-hidden="true">
-            {joining ? <span className="ui-btn-spinner" /> : <PlayArrowIcon />}
+            {joining ? <span className="ui-btn-spinner" /> : <Icon name="play" />}
           </span>
         </span>
         <span className="mh-server__copy">
@@ -110,7 +109,7 @@ export function ServerStrip({
             <Button size="sm" variant="ghost" onClick={() => onNavigate("servers")}>
               {t("launcher.showAll")}
             </Button>
-            <Button size="sm" aria-expanded={adding} icon={<FrontIcon name="plus" size={15} />} onClick={() => setAdding((v) => !v)}>
+            <Button size="sm" aria-expanded={adding} icon={<Icon name="add" size={16} />} onClick={() => setAdding((v) => !v)}>
               {t("launcher.addServer")}
             </Button>
           </>

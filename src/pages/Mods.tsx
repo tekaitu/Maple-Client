@@ -3,18 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, errorMessage } from "../api/client";
 import type { InstalledMod, InstanceView, LibraryEntry, ModVersion, MrpackInspection } from "../api/types";
-import {
-  CompassIcon,
-  ModsIcon,
-  PackageIcon,
-  PlusIcon,
-  RefreshIcon,
-  SearchIcon,
-  TrashIcon,
-  UpdateIcon,
-  UploadIcon,
-  WarningIcon,
-} from "../components/Icons";
+import { Icon } from "../components/Icon";
 import { LibraryBrowser } from "../components/library/LibraryBrowser";
 import { LibraryDialog } from "../components/library/LibraryDialog";
 import { ModDetailsDialog, type DetailsTarget, type InstalledCopy } from "../components/library/ModDetailsDialog";
@@ -25,7 +14,7 @@ import { PackBrowser } from "../components/PackBrowser";
 import { Select } from "../components/Select";
 import { ShaderNote } from "../components/ShaderNote";
 import type { PageId } from "../components/Navigation";
-import { Badge, Banner, Card, Spinner } from "../components/ui";
+import { Badge, Banner, Card, PageHeader, Spinner } from "../components/ui";
 import { nameList } from "../core/library";
 import { filterAndRankInstalledMods, formatFileSize, type ModCompatibilityTarget } from "../core/mods";
 import { formatPlaytime, lastPlayedText, sortInstances, supportsFabric } from "../core/instances";
@@ -282,7 +271,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
   const openedCopy = opening ? copyOf(opening.id) : null;
   const problemCount = installed.filter((m) => (entries.get(m.fileName)?.problems.length ?? 0) > 0).length;
 
-  const versionLabel = `${version} · ${selection.loader === "fabric" ? "Fabric" : "Vanilla"}`;
+  const versionLabel = `${version}, ${selection.loader === "fabric" ? "Fabric" : "Vanilla"}`;
   const updateCount = Object.keys(updates).length;
   // Every instance is a modpack: it owns a mods folder, so choosing one here is
   // how a mod ends up in that pack and nowhere else.
@@ -305,34 +294,21 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
 
   return (
     <div className={`page mods-page ${view === "browse" ? "browse-page" : ""}`}>
-      <header className="page-head page-head-row">
-        <div>
-          <p className="eyebrow">{view === "browse" ? t("mods.eyebrowDiscover") : t("mods.eyebrowLibrary")}</p>
-          <h1>
-            {view === "browse"
-              ? tab === "packs"
-                ? t("mods.browsePacksTitle")
-                : tab === "shaders"
-                  ? t("mods.browseShadersTitle")
-                  : t("mods.browseTitle")
-              : t("mods.manageTitle")}
-          </h1>
-          <p>
-            {view === "browse" && tab === "packs"
-              ? `Resource packs for Minecraft ${version}, from Modrinth.`
-              : view === "browse" && tab === "shaders"
-                ? `Shaders for Minecraft ${version}, from Modrinth. Iris or OptiFine draws them in game.`
-                : view === "browse"
-                  ? `Fabric mods for Minecraft ${version}, from Modrinth.`
-                  : selection.instance
-                    ? `Installed in your “${selection.instance.name}” instance · Minecraft ${version}`
-                    : `Installed for Minecraft ${version} with Fabric. Each version keeps its own mods.`}
-          </p>
-        </div>
+      <PageHeader
+        title={
+          view === "browse"
+            ? tab === "packs"
+              ? t("mods.browsePacksTitle")
+              : tab === "shaders"
+                ? t("mods.browseShadersTitle")
+                : t("mods.browseTitle")
+            : t("mods.manageTitle")
+        }
+        actions={
         <div className="page-actions">
           <Select
             className="instance-pick"
-            label="instance"
+            label="Instance"
             ariaLabel="Instance mods are installed in"
             value={profileId ?? ""}
             options={[
@@ -340,7 +316,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               ...packs.map((pack) => ({
                 value: pack.id,
                 label: pack.name,
-                note: `${pack.minecraft} · ${pack.loader === "fabric" ? "Fabric" : "Vanilla"}`,
+                note: `${pack.minecraft} ${pack.loader === "fabric" ? "Fabric" : "Vanilla"}`,
               })),
             ]}
             onChange={(next) => selection.selectInstance(next ? (packById.get(next) ?? null) : null)}
@@ -370,15 +346,26 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             </button>
           ) : (
             <button type="button" className="btn btn-primary" onClick={() => onNavigate("browse")}>
-              <CompassIcon />
+              <Icon name="compass" />
               Browse mods
             </button>
           )}
         </div>
-      </header>
+        }
+      >
+        {view === "browse" && tab === "packs"
+          ? `Resource packs for Minecraft ${version}, from Modrinth.`
+          : view === "browse" && tab === "shaders"
+            ? `Shaders for Minecraft ${version}, from Modrinth. Iris or OptiFine draws them in game.`
+            : view === "browse"
+              ? `Fabric mods for Minecraft ${version}, from Modrinth.`
+              : selection.instance
+                ? `Installed in ${selection.instance.name}, Minecraft ${version}.`
+                : `Installed for Minecraft ${version} with Fabric. Each version keeps its own mods.`}
+      </PageHeader>
 
       {view === "browse" && (
-        <div className="browse-switch" role="tablist" aria-label="Browse the library">
+        <div className="tab-bar" role="tablist" aria-label="Browse the library">
           <button
             type="button"
             role="tab"
@@ -395,7 +382,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
             className={tab === "packs" ? "is-on" : ""}
             onClick={() => setTab("packs")}
           >
-            Texture Packs
+            Texture packs
           </button>
           <button
             type="button"
@@ -415,7 +402,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           title="Choose an instance"
           actions={
             <button type="button" className="btn btn-pill" onClick={() => onNavigate("versions")}>
-              <PlusIcon /> Add instance
+              <Icon name="add" /> Add instance
             </button>
           }
         >
@@ -452,7 +439,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
       )}
 
       {notice && (
-        <Banner tone={notice.tone} title={notice.tone === "good" ? "Done" : "Something went wrong"}>
+        <Banner tone={notice.tone} title={notice.tone === "good" ? "Done" : "That did not work"}>
           {notice.text}
         </Banner>
       )}
@@ -462,32 +449,29 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           <Card
             id="mod-manager"
             title="Installed mods"
-            icon={<ModsIcon />}
+            icon={<Icon name="grid" />}
             description="Update them, switch them on or off, or change their version."
             action={
               <div className="row">
                 {library.online === false ? <Badge tone="warn">Modrinth not reachable</Badge> : library.online && <Badge tone="good">Modrinth connected</Badge>}
-                <button type="button" className="btn btn-small" onClick={() => onNavigate("browse")}>
-                  <CompassIcon /> Browse Modrinth
-                </button>
               </div>
             }
           >
 
             {installed.length === 0 ? (
               <div className="empty empty-big">
-                <ModsIcon />
+                <Icon name="grid" />
                 <p>
                   <strong>{fabricReady ? "No mods installed yet" : "Nothing to show yet"}</strong>
                 </p>
                 <p className="muted small">
                   {fabricReady
-                    ? "Browse Modrinth to install Fabric mods into your instance. Installed mods appear here, where you can check updates, switch versions, or toggle them."
+                    ? "Mods you install appear here. You can update them, change their version or switch them off."
                     : "Install Minecraft with Fabric first. Then your mods show up here."}
                 </p>
                 {fabricReady && (
                   <button type="button" className="btn btn-primary" onClick={() => onNavigate("browse")}>
-                    Browse for mods
+                    Browse mods
                   </button>
                 )}
               </div>
@@ -495,7 +479,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
               <>
                 <div className="mods-table">
                   <div className="search-box mods-search">
-                    <SearchIcon />
+                    <Icon name="search" />
                     <input
                       type="text"
                       aria-label="Filter installed mods"
@@ -556,7 +540,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         disabled={checking || busy !== null}
                         onClick={() => void checkUpdates()}
                       >
-                        <UpdateIcon />
+                        <Icon name="update" />
                         {checking ? "Checking…" : "Check for updates"}
                       </button>
                       {updateCount > 0 && (
@@ -570,7 +554,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                         </button>
                       )}
                       <button type="button" className="mods-bar-link" onClick={() => void refreshInstalled()}>
-                        <RefreshIcon />
+                        <Icon name="refresh" />
                         Refresh
                       </button>
                     </div>
@@ -629,7 +613,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             </small>
                             {entry?.problems.map((p) => (
                               <small key={p} className="ml-row-note">
-                                <WarningIcon /> {p}
+                                <Icon name="warning" /> {p}
                               </small>
                             ))}
                             {entry?.projectId && entry.versionId && library.online && entry.problems.some((p) => /which is (not installed|switched off)\.$/.test(p)) && (
@@ -645,7 +629,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             )}
                             {message && (
                               <small className="ml-row-note" role={message.tone === "bad" ? "alert" : "status"}>
-                                <WarningIcon /> {message.text}
+                                <Icon name="warning" /> {message.text}
                               </small>
                             )}
                           </span>
@@ -668,7 +652,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                               aria-label={`Update ${title}`}
                               onClick={() => void update(m)}
                             >
-                              <UpdateIcon />
+                              <Icon name="update" />
                               {running ? "Updating…" : "Update"}
                             </button>
                           )}
@@ -682,7 +666,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                               title="Change version"
                               onClick={() => show("versions")}
                             >
-                              <RefreshIcon />
+                              <Icon name="refresh" />
                             </button>
                           )}
                           <button
@@ -702,7 +686,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             title="Remove"
                             onClick={() => askFirst(m, "remove")}
                           >
-                            <TrashIcon />
+                            <Icon name="delete" />
                           </button>
                         </div>
                       </li>
@@ -719,7 +703,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
           <Card
             id="modpacks"
             title="Modpacks"
-            icon={<PackageIcon />}
+            icon={<Icon name="box" />}
             description="Pick an instance to manage its mods, or import a Modrinth .mrpack archive."
             action={
               <div className="row">
@@ -735,10 +719,10 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                     }
                   }}
                 >
-                  <UploadIcon /> Upload .mrpack
+                  <Icon name="upload" /> Upload .mrpack
                 </button>
                 <button type="button" className="btn btn-small" onClick={() => onNavigate("versions")}>
-                  <PlusIcon /> New modpack
+                  <Icon name="add" /> New modpack
                 </button>
               </div>
             }
@@ -782,12 +766,12 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                             {active && <span className="pack-pick-active">Active</span>}
                           </span>
                           <small className="mono">
-                            {pack.minecraft} · {pack.loader === "fabric" ? "Fabric" : "Vanilla"} · {pack.modCount}{" "}
+                            {pack.minecraft}, {pack.loader === "fabric" ? "Fabric" : "Vanilla"}, {pack.modCount}{" "}
                             {pack.modCount === 1 ? "mod" : "mods"}
                           </small>
                         </span>
                         <span className="pack-pick-last muted small">
-                          {totalTime ? `${totalTime} · ${playedText}` : playedText}
+                          {totalTime ? `${totalTime}, ${playedText}` : playedText}
                         </span>
                       </button>
                     </li>
@@ -816,7 +800,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                     {mrpackBusy === "reading"
                       ? "Inspecting .mrpack archive…"
                       : mrpackInfo
-                        ? `${mrpackInfo.minecraft ?? "?"} · ${mrpackInfo.loader ?? "fabric"} · ${mrpackInfo.modCount} mods · ${formatBytes(mrpackInfo.size)}`
+                        ? `${mrpackInfo.minecraft ?? "?"}, ${mrpackInfo.loader ?? "fabric"}, ${mrpackInfo.modCount} mods, ${formatBytes(mrpackInfo.size)}`
                         : "Supports Modrinth .mrpack archives (Fabric & Vanilla). Every download is SHA-512 verified."}
                   </span>
                 </div>
@@ -827,7 +811,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                     disabled={mrpackBusy !== null}
                     onClick={() => mrpackInput.current?.click()}
                   >
-                    <UploadIcon /> {mrpackFile ? "Choose another" : "Choose file"}
+                    <Icon name="upload" /> {mrpackFile ? "Choose another" : "Choose file"}
                   </button>
                   {(mrpackOpen || mrpackFile) && (
                     <button
@@ -1043,7 +1027,7 @@ export function ModsPage({ data, mode, onNavigate }: { data: AppData; mode: "man
                       onNavigate("versions");
                     }}
                   >
-                    <PlusIcon /> Add instance
+                    <Icon name="add" /> Add instance
                   </button>
                 </div>
               </div>

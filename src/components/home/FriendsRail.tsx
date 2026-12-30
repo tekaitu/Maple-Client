@@ -1,10 +1,10 @@
+import { Icon } from "../Icon";
 import { useState } from "react";
 import type { SocialFriend } from "../../api/types";
 import type { AppData } from "../../hooks/useAppData";
 import { useServerJoin } from "../../hooks/useServerJoin";
 import { useTranslation } from "../../i18n";
 import { Button } from "../Button";
-import { FrontIcon } from "../FrontPrimitives";
 import { SkinHead } from "../SkinHead";
 
 const isOnline = (friend: SocialFriend) =>
@@ -82,14 +82,14 @@ export function FriendsRail({
 
       {!eligible ? (
         <div className="mh-friends__empty">
-          <FrontIcon name="users" size={22} />
+          <Icon name="multiplayer" size={24} />
           <strong>Sign in to open Friends</strong>
           <span>Your Minecraft account powers Maple Friends.</span>
           <Button size="sm" onClick={onOpenAccount}>{t("header.signIn")}</Button>
         </div>
       ) : (
         <>
-          <Button size="sm" block icon={<FrontIcon name="plus" size={15} />} onClick={onAddFriend}>
+          <Button size="sm" block icon={<Icon name="add" size={16} />} onClick={onAddFriend}>
             {t("launcher.addFriend")}
           </Button>
           {loading && friends.length === 0 ? (
@@ -119,7 +119,7 @@ export function FriendsRail({
                 <>
                   <button type="button" className="mh-friends__toggle" aria-expanded={showOffline} onClick={() => setShowOffline((v) => !v)}>
                     {t("launcher.offlineGroup")} ({offline.length})
-                    <FrontIcon name="chevron" size={14} />
+                    <Icon name="chevron_down" size={16} />
                   </button>
                   {showOffline && (
                     <ul>

@@ -142,7 +142,7 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
     const surfaceDetail =
       surface === "mod"
         ? server
-          ? `Away · ${server}`
+          ? `Away, ${server}`
           : "Away in Menu"
         : surface === "web"
           ? "Away on Web"
@@ -158,7 +158,7 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
     const surfaceDetail =
       surface === "mod"
         ? server
-          ? `Idle · ${server}`
+          ? `Idle, ${server}`
           : "Idle in Menu"
         : surface === "web"
           ? "Idle on Web"
@@ -174,7 +174,7 @@ export function formatPresenceDisplay(presence: SocialPresence | null | undefine
     const surfaceDetail =
       surface === "mod"
         ? server
-          ? `DND · ${server}`
+          ? `DND, ${server}`
           : "Do Not Disturb"
         : "Do Not Disturb";
     return {

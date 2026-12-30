@@ -1,4 +1,4 @@
-import { ChatIcon, CodeIcon, CubeIcon } from "./Icons";
+import { Icon } from "./Icon";
 
 /**
  * Official logos live as files in src/assets/brand/ (see the README there). Nothing is drawn by hand.
@@ -22,9 +22,9 @@ function fileFor(name: BrandName): string | null {
 export function BrandIcon({ name, size = 18 }: { name: BrandName; size?: number }) {
   const url = fileFor(name);
   if (!url) {
-    if (name === "discord") return <ChatIcon />;
-    if (name === "github") return <CodeIcon />;
-    if (name === "minecraft") return <CubeIcon />;
+    if (name === "discord") return <Icon name="chat" />;
+    if (name === "github") return <Icon name="code" />;
+    if (name === "minecraft") return <Icon name="cube" />;
     return null;
   }
   if (name === "minecraft") {

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { api, errorMessage } from "../api/client";
 import { BrandIcon } from "../components/BrandIcon";
-import { DiagnosticsIcon, DownloadIcon, InfoIcon, ShieldIcon, SparkIcon } from "../components/Icons";
-import { CloudMark, Wordmark } from "../components/Logo";
+import { Icon } from "../components/Icon";
+import { Wordmark } from "../components/Logo";
 import type { PageId } from "../components/Navigation";
-import { Banner, Card } from "../components/ui";
+import { Banner, Card, PageHeader } from "../components/ui";
 import { MAPLE_ABOUT } from "../core/brand";
 import type { AppData } from "../hooks/useAppData";
 import { useTranslation } from "../i18n";
@@ -38,15 +38,9 @@ export function AboutPage({
 
   return (
     <div className="page about-page">
-      <header className="page-head">
-        <h1>{t("about.title")}</h1>
-        <p className="muted">{t("about.subtitle")}</p>
-      </header>
+      <PageHeader title={t("about.title")}>{t("about.subtitle")}</PageHeader>
 
       <section className="about-hero" aria-label="Maple Client">
-        <span className="about-mark" aria-hidden="true">
-          <CloudMark size={64} />
-        </span>
         <div>
           <Wordmark height={34} />
           <p className="about-tagline">Your world, your way.</p>
@@ -54,23 +48,24 @@ export function AboutPage({
         </div>
       </section>
 
-      {error && <Banner tone="bad" title={t("common.unknownError")}>{error}</Banner>}
+      {error && <Banner tone="bad" title={t("about.linkFailed")}>{error}</Banner>}
 
       <div className="about-grid">
         {onNavigate && (
-          <Card title={t("about.supportSectionTitle")} tone="blue" icon={<ShieldIcon />} description={t("about.supportSectionBody")}>
-            <button type="button" className="btn btn-primary" onClick={() => onNavigate("settings", "support")}>
-              <ShieldIcon />
+          <Card title={t("about.supportSectionTitle")} icon={<Icon name="shield" />}>
+            <p className="muted small">{t("about.supportSectionBody")}</p>
+            <button type="button" className="btn" onClick={() => onNavigate("settings", "support")}>
+              <Icon name="shield" />
               {t("common.openSupport")}
             </button>
           </Card>
         )}
 
-        <Card title={t("settings.tabs.updates")} icon={<DownloadIcon />} description={t("settings.tabs.updates")}>
+        <Card title={t("settings.tabs.updates")} icon={<Icon name="download" />}>
           <p className="muted small">{MAPLE_ABOUT.updateSummary}</p>
           {onNavigate ? (
             <button type="button" className="btn" onClick={() => onNavigate("settings", "updates")}>
-              <DownloadIcon />
+              <Icon name="download" />
               {t("settings.tabs.updates")}
             </button>
           ) : (
@@ -81,32 +76,25 @@ export function AboutPage({
           )}
         </Card>
 
-        <Card title={t("settings.general.communityTitle")} icon={<SparkIcon />} description={t("settings.general.communityDescription")}>
-          <div className="link-rows">
-            <div>
-              <div>
-                <strong>Discord</strong>
-                <p className="muted small">{t("settings.general.communityDescription")}</p>
-              </div>
-              <button type="button" className="btn btn-discord" onClick={() => open(() => api.openCommunity())}>
-                <BrandIcon name="discord" />
-                {t("about.openDiscord")}
-              </button>
-            </div>
-          </div>
+        <Card title={t("settings.general.communityTitle")} icon={<Icon name="sparkles" />}>
+          <p className="muted small">{t("settings.general.communityDescription")}</p>
+          <button type="button" className="btn" onClick={() => open(() => api.openCommunity())}>
+            <BrandIcon name="discord" />
+            {t("about.openDiscord")}
+          </button>
         </Card>
 
         {onNavigate && (
-          <Card title={t("diagnostics.title")} icon={<DiagnosticsIcon />} description={t("diagnostics.subtitle")}>
+          <Card title={t("diagnostics.title")} icon={<Icon name="signal" />}>
             <p className="muted small">{t("diagnostics.subtitle")}</p>
             <button type="button" className="btn" onClick={() => onNavigate("diagnostics")}>
-              <DiagnosticsIcon />
+              <Icon name="signal" />
               {t("about.diagnosticsButton")}
             </button>
           </Card>
         )}
 
-        <Card title="Credits" icon={<InfoIcon />} description="Projects Maple Client relies on.">
+        <Card title="Credits" icon={<Icon name="info" />} description="Projects Maple Client relies on.">
           <ul className="credit-list">
             {CREDITS.map((c) => (
               <li key={c.name}>
@@ -115,9 +103,7 @@ export function AboutPage({
               </li>
             ))}
           </ul>
-          <p className="about-notice">
-            NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
-          </p>
+          <p className="about-notice">Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p>
           <button type="button" className="btn" onClick={onLicense}>
             {t("about.licenseButton")}
           </button>

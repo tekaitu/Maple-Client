@@ -340,7 +340,7 @@ describe("Desktop app functionality", () => {
     render(<App />);
     await settled();
     goTo("Mods");
-    fireEvent.click(await screen.findByRole("button", { name: "Browse mods" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Browse mods" }))[0]);
 
     const searchInput = await screen.findByLabelText("Search mods");
     fireEvent.change(searchInput, { target: { value: "sod" } });
@@ -395,7 +395,7 @@ describe("Desktop app functionality", () => {
     const paletteInput = within(dialog).getByLabelText("Search instances, presets, servers, snapshots, settings, actions…");
     fireEvent.change(paletteInput, { target: { value: "About" } });
     fireEvent.keyDown(window, { key: "Enter" });
-    fireEvent.click(await screen.findByRole("button", { name: "Open Diagnostics" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open diagnostics" }));
 
     const downloadBtn = await screen.findByRole("button", { name: "Download .txt" });
     fireEvent.click(downloadBtn);

@@ -816,6 +816,8 @@ export interface MapleCosmeticAnimation {
   rows?: number | null;
   fps?: number | null;
   frameTimeMs?: number | null;
+  /** How long each frame stays, where the frames of the original GIF differ. */
+  frameDelaysMs?: number[] | null;
   playbackOrder?: "forward" | "reverse" | "ping_pong" | string | null;
   frames?: number[] | null;
   loop?: boolean | null;
@@ -838,6 +840,8 @@ export interface MapleCosmeticItem {
   grantedAtIso?: string | null;
   animation?: MapleCosmeticAnimation | null;
   metadata?: { animation?: MapleCosmeticAnimation | null; [key: string]: unknown } | null;
+  thumbnailUrl?: string | null;
+  previewUrl?: string | null;
 }
 
 export interface ModBootstrapPayload {

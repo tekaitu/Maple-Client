@@ -7,7 +7,7 @@ import { createSingleFlight } from "../core/singleFlight";
 import type { AppData } from "../hooks/useAppData";
 import type { PageId } from "./Navigation";
 import { Badge, Spinner } from "./ui";
-import { CloseIcon, CopyIcon, FolderIcon, WarningIcon, WrenchIcon } from "./Icons";
+import { Icon } from "./Icon";
 import { useTranslation } from "../i18n";
 
 type Tab = "report" | "log";
@@ -26,7 +26,7 @@ export function GameDialog({ data, onNavigate }: { data: AppData; onNavigate?: (
 function headerLine(data: AppData, extra: string): string {
   const version = data.app.status === "ready" ? data.app.data.version : "";
   const sel = data.game.lastLaunched ?? data.selection;
-  return `Maple Client ${version} · Minecraft ${sel.version} (${sel.loader === "fabric" ? "Fabric" : "Vanilla"}) · ${extra}`;
+  return `Maple Client ${version}, Minecraft ${sel.version} (${sel.loader === "fabric" ? "Fabric" : "Vanilla"}), ${extra}`;
 }
 
 function useCopy() {
@@ -100,21 +100,21 @@ function LogView({ data }: { data: AppData }) {
           <div>
             <h2 className="modal-title">{t("dialogs.launchLog")}</h2>
             <p className="muted small">
-              <span className={`dot ${live ? "dot-live" : ""}`} aria-hidden="true" /> {status} · everything Minecraft
+              <span className={`dot ${live ? "dot-live" : ""}`} aria-hidden="true" /> {status}, everything Minecraft
               prints is shown here as it happens.
             </p>
           </div>
           <button type="button" className="icon-btn" aria-label={t("dialogs.closeDialog")} onClick={game.closePanel}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
         <LogText text={game.log} label="Launch log text" />
         <div className="row game-modal-actions">
           <button type="button" className="btn" onClick={() => copy(reportText(headerLine(data, "launch log"), game.log))}>
-            <CopyIcon /> {copied ? t("common.copied") : t("dialogs.copyLog")}
+            <Icon name="copy" /> {copied ? t("common.copied") : t("dialogs.copyLog")}
           </button>
           <button type="button" className="btn" onClick={() => openFolder("logs")}>
-            <FolderIcon /> {t("dialogs.openLogsFolder")}
+            <Icon name="folder" /> {t("dialogs.openLogsFolder")}
           </button>
           {live && (
             <button type="button" className="btn btn-danger" onClick={game.stop}>
@@ -254,7 +254,7 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
       <div className="modal game-modal crash-modal" role="dialog" aria-modal="true" aria-label={t("play.crashedTitle")}>
         <header className="game-modal-head">
           <span className="crash-icon" aria-hidden="true">
-            <WarningIcon />
+            <Icon name="warning" />
           </span>
           <div>
             <h2 className="modal-title">{t("dialogs.gameCrashedTitle")}</h2>
@@ -263,7 +263,7 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
             </p>
           </div>
           <button type="button" className="icon-btn" aria-label={t("dialogs.closeDialog")} onClick={game.closePanel}>
-            <CloseIcon />
+            <Icon name="close" />
           </button>
         </header>
 
@@ -301,7 +301,7 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
         {diagnosis && diagnosis.fixes.length > 0 && (
           <section className="crash-fixes" aria-label={t("dialogs.suggestedFixes")}>
             <h3>
-              <WrenchIcon /> {t("dialogs.suggestedFixes")}
+              <Icon name="tools" /> {t("dialogs.suggestedFixes")}
             </h3>
             <ul>
               {diagnosis.fixes.map((fix) => (
@@ -380,10 +380,10 @@ function CrashView({ data, onNavigate }: { data: AppData; onNavigate?: (page: Pa
 
         <div className="row game-modal-actions">
           <button type="button" className="btn" onClick={() => copy(reportText(headerLine(data, code), shown))}>
-            <CopyIcon /> {copied ? t("common.copied") : "Copy technical details"}
+            <Icon name="copy" /> {copied ? t("common.copied") : "Copy technical details"}
           </button>
           <button type="button" className="btn" onClick={() => openFolder(crash.report ? "crash-reports" : "logs")}>
-            <FolderIcon /> {crash.report ? t("dialogs.openCrashFolder") : t("dialogs.openLogsFolder")}
+            <Icon name="folder" /> {crash.report ? t("dialogs.openCrashFolder") : t("dialogs.openLogsFolder")}
           </button>
           <button type="button" className="btn btn-primary push-right" onClick={game.closePanel}>
             {t("common.close")}

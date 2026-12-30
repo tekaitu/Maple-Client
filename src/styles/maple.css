@@ -21,15 +21,12 @@
 .wordmark-text {
   font-family: var(--font-display);
   font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   line-height: 1;
 }
 .wordmark-text em {
   margin-left: 0.4em;
   font-style: normal;
   font-weight: 600;
-  letter-spacing: 0.18em;
   color: var(--muted);
 }
 .cloud-mark {
@@ -37,15 +34,6 @@
   color: var(--brand);
 }
 .boot .logo-mark { color: var(--brand); }
-.about-hero .about-mark {
-  display: grid;
-  place-items: center;
-  width: 92px;
-  height: 92px;
-  border-radius: 24px;
-  background: rgb(var(--accent-rgb) / 0.12);
-  border: 1px solid rgb(var(--accent-rgb) / 0.24);
-}
 
 /* ------------------------------------------------------------ header actions */
 
@@ -123,7 +111,10 @@
   background: rgb(var(--accent-rgb) / 0.13);
   color: var(--brand);
 }
-.create-type-icon svg { width: 20px; height: 20px; }
+.create-type-icon .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20);
+}
 .create-type-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .create-type-text strong {
   display: flex;
@@ -133,7 +124,6 @@
   font-size: 0.95rem;
 }
 .create-type-text .small { line-height: 1.4; }
-.create-why { color: var(--muted); opacity: 0.9; line-height: 1.45; margin-top: 2px; }
 
 /* The dialog's fields are stacked labels, not inline runs: the label, the
    control and the note each take their own line. */
@@ -196,7 +186,10 @@
 .create-icons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .create-icon-name { margin-left: 4px; }
 .create-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; line-height: 1.45; }
-.create-note svg { flex: none; width: 15px; height: 15px; margin-top: 1px; color: var(--brand); }
+.create-note .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16); margin-top: 1px; color: var(--brand);
+}
 .create-foot {
   display: flex;
   justify-content: flex-end;
@@ -243,8 +236,9 @@
   color: #ffffff;
   border-color: transparent;
 }
-#root .ui-btn-danger svg,
-#root .btn-danger svg { color: #ffffff; opacity: 1; }
+#root .ui-btn-danger .icon,
+#root .btn-danger .icon { color: #ffffff;
+}
 #root .ui-btn-danger:hover:not(:disabled),
 #root .btn-danger:hover:not(:disabled) { background: #d13c39; }
 #root .ui-btn-danger:active:not(:disabled),
@@ -270,9 +264,15 @@
 .sv-section { display: flex; flex-direction: column; gap: 14px; }
 .sv-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sv-section-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.02rem; letter-spacing: 0.01em; }
-.sv-section-head h2 svg { width: 18px; height: 18px; color: var(--accent-bright); }
+.sv-section-head h2 .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20); color: var(--accent-bright);
+}
 .sv-section-head > span { display: inline-flex; align-items: center; gap: 6px; }
-.sv-section-head > span svg { width: 14px; height: 14px; }
+.sv-section-head > span .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 18px; }
 .sv-card {
   display: flex;
@@ -302,19 +302,20 @@
   object-fit: cover;
 }
 .sv-icon-fallback { display: grid; place-items: center; color: rgb(255 255 255 / 0.75); }
-.sv-icon-fallback svg { width: 24px; height: 24px; }
+.sv-icon-fallback .icon {
+  --cell: 24px;
+  --sheet: var(--icons-24);
+}
 .sv-art-text { min-width: 0; }
 .sv-name { margin: 0; color: #fff; font-size: 1.35rem; line-height: 1.15; }
 .sv-sub { margin: 3px 0 0; font-size: 0.78rem; color: var(--text-soft); }
 .sv-featured {
-  margin-left: auto;
+  margin-inline-start: auto;
   align-self: flex-start;
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--on-accent);
   background: var(--accent);
 }
@@ -340,7 +341,10 @@
 .sv-live-busy .sv-dot { background: var(--warn); }
 .sv-status-detail { flex: 1 1 auto; min-width: 0; font-size: 0.78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-refresh { flex: none; width: 26px; height: 26px; }
-.sv-refresh svg { width: 14px; height: 14px; }
+.sv-refresh .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .sv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sv-tags .chip { height: 24px; font-size: 0.72rem; }
 .sv-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 2px; }
@@ -360,18 +364,22 @@
   cursor: pointer;
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
-.sv-address svg { width: 14px; height: 14px; }
+.sv-address .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .sv-address:hover { color: var(--text); background: var(--accent-soft); }
 .sv-address:focus-visible { outline: none; box-shadow: var(--focus); }
 .sv-join-note { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 0; }
 .sv-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 20px; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius-lg); }
-.sv-empty svg { width: 26px; height: 26px; color: var(--muted); }
+.sv-empty .icon {
+  --cell: 24px;
+  --sheet: var(--icons-24); color: var(--muted);
+}
 .sv-empty h3 { margin: 0; font-size: 1rem; }
 .sv-foot { margin: 18px 0 0; max-width: 88ch; line-height: 1.6; }
 
 /* ------------------------------------------------------------ capes */
-.cape-art { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--raised); }
-.cape-art img { width: 32px; height: auto; image-rendering: pixelated; }
 
 @media (max-width: 900px) {
   .sv-grid { grid-template-columns: 1fr; }
@@ -385,38 +393,8 @@
    Browse belongs to one instance. Picking an instance locks the Minecraft
    version; with no instance the version pill is the control to use. */
 .instance-pick { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
-.instance-pick > span { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.instance-pick > span { font-size: 0.7rem; }
 .instance-pick select { width: auto; min-width: 180px; max-width: 250px; height: 38px; }
-.version-pill {
-  position: relative;
-  display: flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  background: rgb(var(--accent-rgb) / 0.1);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
-  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-.version-pill select {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 40px;
-  padding: 0 34px 0 15px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-.version-pill > svg { position: absolute; right: 12px; width: 15px; height: 15px; color: var(--accent-bright); pointer-events: none; }
-.version-pill:focus-within { border-color: var(--accent-bright); box-shadow: var(--focus); }
-.version-pill.is-locked { border-color: var(--border-strong); background: var(--surface); }
-.version-pill.is-locked select { color: var(--muted); cursor: not-allowed; }
-.version-pill.is-locked > svg { color: var(--muted); }
-.version-hint { margin: 0; line-height: 1.45; }
 .for-picker.is-locked { opacity: 0.6; }
 .for-picker.is-locked select { cursor: not-allowed; }
 
@@ -435,32 +413,32 @@
   font-size: 0.72rem;
   font-weight: 650;
 }
-.mod-installed svg { width: 12px; height: 12px; }
+.mod-installed .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .mod-foot-actions { display: flex; align-items: center; gap: 8px; }
 .mod-versions { padding: 10px 14px 14px; border-top: 1px dashed var(--border); }
-.mv-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; max-height: 248px; overflow: auto; list-style: none; }
-.mv-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); border: 0; background: var(--surface); }
-.mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 600; }
-.mv-kind { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
-.mv-release { color: var(--good); border-color: rgb(79 191 139 / 0.35); }
-.mv-beta { color: var(--warn); border-color: rgb(214 166 92 / 0.35); }
-.mv-alpha { color: var(--accent-bright); }
-.mv-note { margin: 0; }
 .mod-tile-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
 .mod-tile-links .link-inline { margin-left: 0; font-size: 0.78rem; }
 .mod-update-tools { flex-wrap: wrap; gap: 8px; }
 
 /* Shaders come as zips that Iris or OptiFine draws. */
-.shaders-browse { display: flex; flex-direction: column; gap: 14px; }
 .shader-note { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
-.shader-note > svg { flex: none; width: 20px; height: 20px; color: var(--accent-bright); }
+.shader-note > .icon {
+  --cell: 20px;
+  --sheet: var(--icons-20); color: var(--accent-bright);
+}
 .shader-note p { flex: 1 1 280px; margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--text-soft); }
 
 .add-instance-modal { width: min(460px, 100%); }
 .add-instance-modal p { margin: 0; line-height: 1.6; color: var(--text-soft); }
 .add-instance-actions { justify-content: flex-end; gap: 10px; }
 .add-instance-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
-.add-instance-actions .btn svg { width: 15px; height: 15px; }
+.add-instance-actions .btn .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 
 /* A partner card is its banner, its logo, who is online and Join. */
 .sv-card-compact .sv-body { padding: 14px 18px 16px; gap: 10px; }
@@ -474,7 +452,7 @@
    the closed control keeps the row it lives in, and the list drops in the
    same surface, radius and type as the menus the launcher already draws. */
 .sel { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.sel-label { flex: none; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sel-label { flex: none; font-size: 0.68rem; font-weight: 700; color: var(--muted); }
 .sel-btn {
   display: inline-flex;
   align-items: center;
@@ -499,8 +477,12 @@
 .sel-btn:disabled { cursor: not-allowed; color: var(--muted); }
 .sel.is-open > .sel-btn { border-color: var(--accent); box-shadow: var(--focus); }
 .sel-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sel-btn > svg { flex: none; width: 14px; height: 14px; color: var(--muted); transition: transform var(--fast) var(--ease); }
-.sel.is-open > .sel-btn > svg { transform: rotate(180deg); color: var(--accent-bright); }
+.sel-btn > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16); color: var(--muted); transition: transform var(--fast) var(--ease);
+}
+.sel.is-open > .sel-btn > .icon { transform: rotate(180deg); color: var(--accent-bright);
+}
 
 .sel-scrim { position: fixed; inset: 0; z-index: 122; background: transparent; }
 .sel-menu {
@@ -546,39 +528,18 @@
 .sel-item.is-on.is-active { background: rgb(var(--accent-rgb) / 0.16); }
 .sel-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sel-item-note { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
-.sel-item > svg { flex: none; width: 13px; height: 13px; color: var(--accent-bright); }
+.sel-item > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16); color: var(--accent-bright);
+}
 
 /* The controls on the Browse header and the version rail. */
 .instance-pick .sel-btn { min-width: 190px; max-width: 260px; }
 .for-picker .sel-btn { min-width: 150px; }
 .for-picker.is-locked .sel-btn { background: var(--surface); border-color: var(--border); }
-.sort-pick .sel-btn { min-width: 184px; max-width: 220px; }
 .java-pick .sel-btn { min-width: 260px; max-width: 340px; }
 .pick .sel, .pick .sel-btn { width: 100%; }
 .create-instance .field .sel, .create-instance .field .sel-btn { width: 100%; }
-.version-pill .sel { width: 100%; }
-.version-pill .sel-btn {
-  height: 40px;
-  padding: 0 34px 0 15px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  font-weight: 650;
-}
-.version-pill .sel-btn:hover:not(:disabled) { background: rgb(var(--accent-rgb) / 0.06); }
-.version-pill .sel-btn:focus-visible { box-shadow: none; }
-.version-pill .sel-btn > svg { position: absolute; right: 13px; width: 14px; height: 14px; color: var(--accent-bright); }
-.version-pill.is-locked .sel-btn { color: var(--muted); }
-.version-pill.is-locked .sel-btn > svg { color: var(--muted); }
-
-/* ------------------------------------------------------------ top bar
-   The strip reads like the site's own bar: the play mode on the left, the
-   leaf in the middle, and the account, Subscribe and window buttons on the
-   right. Nothing in it uses a browser control. */
-.hdr-left { display: flex; align-items: center; gap: 10px; justify-self: start; }
-/* The strip is laid out with flex, so the leaf is centred against the window
-   itself rather than against whatever room the two clusters leave. */
-.hdr-right { gap: 10px; }
 
 /* Only the Maple+ pill uses the dark charcoal + warm gold theme. */
 
@@ -602,8 +563,12 @@
 .hdr-account:active { transform: translateY(0); }
 .hdr-account .skin-head,
 .hdr-account > :first-child { border-radius: 8px; overflow: hidden; }
-.hdr-account > svg { width: 15px; height: 15px; color: rgb(255 255 255 / 0.55); transition: transform var(--fast) var(--ease); }
-.hdr-account[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.hdr-account > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16); color: rgb(255 255 255 / 0.55); transition: transform var(--fast) var(--ease);
+}
+.hdr-account[aria-expanded="true"] > .icon { transform: rotate(180deg);
+}
 /* The player's chip reads at a glance: a bigger head, leaf icon, and name. */
 #root .hdr-account { height: 40px; gap: 8px; padding: 0 13px 0 6px; }
 #root .logo-mark { filter: none; }
@@ -611,12 +576,6 @@
 /* ------------------------------------------------------------ one result row
    Mods and shaders are the same shelf: icon, words, downloads and the action
    in the same places, so the two tabs never look like different screens. */
-.mods-browser-layout .mod-results,
-.shaders-browse .mod-results {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 0 32px;
-  margin-top: 4px;
-}
 .mod-results .mod-card {
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: start;
@@ -707,7 +666,10 @@ select { background-image: none; }
   font-size: 0.84rem;
   font-weight: 600;
 }
-.mods-bar .mods-sort .sel-btn > svg { width: 14px; height: 14px; color: var(--muted); }
+.mods-bar .mods-sort .sel-btn > .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16); color: var(--muted);
+}
 .mods-pills { gap: 4px; }
 .mods-pills > button {
   height: 30px;
@@ -718,7 +680,7 @@ select { background-image: none; }
   font-size: 0.82rem;
 }
 .mods-pills > button.seg-on { color: var(--text); }
-.mods-bar-end { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.mods-bar-end { display: flex; align-items: center; gap: 14px; margin-inline-start: auto; }
 .mods-bar-link {
   display: inline-flex;
   align-items: center;
@@ -732,7 +694,10 @@ select { background-image: none; }
   font-weight: 600;
   cursor: pointer;
 }
-.mods-bar-link svg { width: 15px; height: 15px; }
+.mods-bar-link .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .mods-bar-link:hover:not(:disabled) { color: var(--text); }
 .mods-bar-link:disabled { opacity: 0.5; cursor: not-allowed; }
 .mods-headrow,
@@ -743,8 +708,6 @@ select { background-image: none; }
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .mods-headrow > :last-child { text-align: right; }
 .mods-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
@@ -772,10 +735,12 @@ select { background-image: none; }
 .mods-row-version small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 0.74rem; }
 .mods-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .mods-row-actions .btn { gap: 5px; height: 30px; padding: 0 10px; }
-.mods-row-actions .btn svg { width: 14px; height: 14px; }
+.mods-row-actions .btn .icon {
+  --cell: 16px;
+  --sheet: var(--icons-16);
+}
 .mods-row.is-off .mods-row-icon,
 .mods-row.is-off .mods-row-text strong { opacity: 0.6; }
-.mods-row-versions { grid-column: 1 / -1; margin-top: 6px; }
 @media (max-width: 820px) {
   .mods-headrow { display: none; }
   .mods-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -801,13 +766,4 @@ select { background-image: none; }
 
 /* Under a laptop width the studio becomes one column, and the four side panels
    scale into a grid instead of stacking into a very long strip. */
-@media (max-width: 1080px) {
-  .studio-grid { grid-template-columns: minmax(0, 1fr); }
-  .studio-side {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 12px;
-    align-items: start;
-  }
-}
 

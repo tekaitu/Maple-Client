@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon, ChevronDownIcon } from "./Icons";
+import { Icon } from "./Icon";
 import {
   announceFloatingLayer,
   computeFloatingPosition,
@@ -220,7 +220,7 @@ export function Select({
         onClick={() => (open ? close() : openMenu())}
       >
         <span className="sel-value">{current?.label ?? ""}</span>
-        <ChevronDownIcon />
+        <Icon name="chevron_down" />
       </button>
 
       {open &&
@@ -256,7 +256,7 @@ export function Select({
                   >
                     <span className="sel-item-label">{option.label}</span>
                     {option.note && <small className="sel-item-note">{option.note}</small>}
-                    {on && <CheckIcon />}
+                    {on && <Icon name="check" />}
                   </button>
                 );
               })}

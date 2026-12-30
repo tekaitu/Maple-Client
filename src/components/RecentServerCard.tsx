@@ -20,8 +20,7 @@ import {
 import type { AppData } from "../hooks/useAppData";
 import { useServerJoin } from "../hooks/useServerJoin";
 import { useServerStatus } from "../hooks/useServerStatus";
-import { PlayArrowIcon, RefreshArrowIcon, ServerIcon, StarIcon, TrashIcon } from "./Icons";
-import { FrontIcon } from "./FrontPrimitives";
+import { Icon } from "./Icon";
 import { ContextMenu } from "./ContextMenu";
 
 function RecentServerItem({
@@ -192,8 +191,8 @@ function RecentServerItem({
           title={displayName}
           onClose={() => setActionsMenu(null)}
           items={[
-            { label: "Refresh server status", icon: <RefreshArrowIcon />, onSelect: () => void refresh(true) },
-            { label: "Remove from recent servers", icon: <TrashIcon />, tone: "danger", onSelect: onRemove },
+            { label: "Refresh server status", icon: <Icon name="refresh" />, onSelect: () => void refresh(true) },
+            { label: "Remove from recent servers", icon: <Icon name="delete" />, tone: "danger", onSelect: onRemove },
           ]}
         />
       );
@@ -206,7 +205,7 @@ function RecentServerItem({
         className="mh-server__main"
         aria-label={`Join recent server ${entry.address}`}
         aria-busy={joining || undefined}
-        title={[entry.address, metaParts.join(" · ")].filter(Boolean).join("\n")}
+        title={[entry.address, metaParts.join(", ")].filter(Boolean).join("\n")}
         onClick={handleJoin}
       >
         <span className="mh-server__icon">
@@ -219,11 +218,11 @@ function RecentServerItem({
               onError={() => setFailedImages((prev) => (prev.includes(activeImage) ? prev : [...prev, activeImage]))}
             />
           ) : (
-            <ServerIcon />
+            <Icon name="server" />
           )}
           <span className={`mh-server__dot is-${dotClass}`} aria-hidden="true" />
           <span className="mh-server__play" aria-hidden="true">
-            {joining ? <span className="ui-btn-spinner" /> : <PlayArrowIcon />}
+            {joining ? <span className="ui-btn-spinner" /> : <Icon name="play" />}
           </span>
         </span>
         <span className="mh-server__copy">
@@ -241,7 +240,7 @@ function RecentServerItem({
           title={pinned ? "Unpin server" : "Pin server to the front"}
           onClick={togglePin}
         >
-          <StarIcon filled={pinned} />
+          <Icon name={pinned ? "star_full" : "star"} />
         </button>
         <button
           type="button"
@@ -253,7 +252,7 @@ function RecentServerItem({
             setActionsMenu({ x: rect.right, y: rect.bottom });
           }}
         >
-          <FrontIcon name="more" size={15} />
+          <Icon name="more" size={16} />
         </button>
       </span>
       {notice && <p className="mh-server__notice" role="status">{notice}</p>}

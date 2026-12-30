@@ -162,7 +162,7 @@ describe("SetupWizard and persistent setup state", () => {
     mocked.cancelGameInstall.mockRejectedValue(new Error("installer unavailable"));
     render(<SetupWizard data={makeAppData()} initialStep={6} onComplete={vi.fn()} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Prepare Game Files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare game files" }));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(await screen.findByText(/Could not cancel the download: installer unavailable/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false);
@@ -183,17 +183,17 @@ describe("SetupWizard and persistent setup state", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 2: Theme
-    expect(await screen.findByText("Choose Your Theme")).toBeTruthy();
+    expect(await screen.findByText("Choose your theme")).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Light theme" }));
     expect(getTheme()).toBe("light");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 3: Java Runtime (Java 21 already ready)
-    expect(await screen.findByText("Java Runtime Detection")).toBeTruthy();
+    expect(await screen.findByText("Find Java")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 4: Directory (reject invalid, then accept valid)
-    expect(await screen.findByText("Minecraft Directory")).toBeTruthy();
+    expect(await screen.findByText("Game folder")).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("button", { name: "Validate" })).toBeTruthy());
 
     mocked.validateDirectory.mockResolvedValueOnce({
@@ -206,7 +206,7 @@ describe("SetupWizard and persistent setup state", () => {
     });
     fireEvent.change(screen.getByLabelText("Game Directory Path"), { target: { value: "Z:\\Missing\\Game" } });
     expect(await screen.findByText("Drive Z is not available.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Save & Continue" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Save and continue" }) as HTMLButtonElement).disabled).toBe(true);
 
     mocked.validateDirectory.mockResolvedValueOnce({
       valid: true,
@@ -218,23 +218,23 @@ describe("SetupWizard and persistent setup state", () => {
     });
     fireEvent.change(screen.getByLabelText("Game Directory Path"), { target: { value: "C:\\MapleGame" } });
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Save & Continue" }) as HTMLButtonElement).disabled).toBe(false),
+      expect((screen.getByRole("button", { name: "Save and continue" }) as HTMLButtonElement).disabled).toBe(false),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
 
     // Step 5: Memory
-    expect(await screen.findByText("Memory Allocation")).toBeTruthy();
+    expect(await screen.findByText("Memory")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use Recommended" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
 
     // Step 6: Prepare Files -> fail first, verify Continue stays disabled
-    expect(await screen.findByRole("heading", { name: "Prepare Game Files" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Prepare game files" })).toBeTruthy();
     mocked.installGame.mockResolvedValueOnce({
       status: "failed",
       loader: "fabric",
       message: "Network timeout while downloading Fabric libraries.",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Prepare Game Files" }));
+    fireEvent.click(screen.getByRole("button", { name: "Prepare game files" }));
     expect(await screen.findByText("Network timeout while downloading Fabric libraries.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -258,7 +258,7 @@ describe("SetupWizard and persistent setup state", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     // Step 7: Ready -> Launch Maple Client marks setup complete
-    expect(await screen.findByText("You're Ready to Play")).toBeTruthy();
+    expect(await screen.findByText("You're ready to play")).toBeTruthy();
     expect(screen.getByText("MaplePlayer")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Launch Maple Client" }));
 
@@ -272,10 +272,10 @@ describe("SetupWizard and persistent setup state", () => {
     const { unmount } = render(<SetupWizard data={data} onComplete={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Continue" })); // Step 1 -> 2
     fireEvent.click(await screen.findByRole("button", { name: "Continue" })); // Step 2 -> 3
-    expect(await screen.findByText("Java Runtime Detection")).toBeTruthy();
+    expect(await screen.findByText("Find Java")).toBeTruthy();
     unmount();
 
     render(<SetupWizard data={data} onComplete={vi.fn()} />);
-    expect(screen.getByText("Java Runtime Detection")).toBeTruthy();
+    expect(screen.getByText("Find Java")).toBeTruthy();
   });
 });

@@ -1,0 +1,56 @@
+# Cosmetics, wardrobes and icons in the launcher
+
+How the launcher shows the player and every kind of cosmetic since December 2026. It replaces what older documents say about
+`SkinModel.tsx`, `src/core/bbmodel.ts` and the CSS 3D figure.
+
+## Two wardrobes
+
+| Page | What it changes | Who sees it |
+| --- | --- | --- |
+| Capes (`pages/Capes.tsx`) | the cape of the Minecraft account, through Mojang (`show_cape`) | everybody |
+| Closet (`pages/Closet.tsx`) | Maple cosmetics, through the Maple website (`maple_wear_cosmetics`) | players who use Maple |
+
+Skins has its own page. The three share `WardrobeStage` (the player on the left) and `PickCard` (one thing to choose), and
+nothing else. When a Maple cloak covers the Minecraft cape, the Capes page says so.
+
+## From file to picture
+
+1. `src-tauri/src/cosmetic_assets.rs` downloads the file, checks it against the website's SHA-256, keeps it on disk under that
+   checksum (64 MB at most) and hands it over. An animated GIF becomes one PNG sheet with its frame times.
+2. `src/cosmetics/assets.ts` turns it into an actor and keeps the last ones read.
+3. `src/cosmetics/kinds.ts` decides where it goes. A model drawn on the player stays exactly where the artist put it. A model
+   drawn around the origin is seated where its kind belongs. A hat goes down until the head touches its inside.
+4. `webgl.ts` draws it on Windows and macOS. `rasterizer.ts` draws it on Linux, where loading the graphics driver into the
+   window costs about 95 MB, and wherever there is no graphics card. Both take their shapes from `scene.ts`, and the tests
+   compare what the second one draws.
+
+`model.ts` also corrects two things artists leave in a file. A grey player that a cosmetic was fitted on is left out, and a
+model saved as a Minecraft block or item, whose middle is at 8, 8, is moved to the player's middle.
+
+One WebGL context serves every preview on the page. A preview draws only while it is on screen, and again only when a frame of
+its animation changes.
+
+## Kinds
+
+`KINDS` in `kinds.ts` is the only list: cloaks, wings, hats, back items, nametags, pets and other. To add a kind, add it there.
+The closet's categories, the camera and the place on the player all follow.
+
+## What moves
+
+The player never moves. Capes with frames play them, and pets play their idle animation (or their first) with keyframes,
+easing and the usual Molang numbers. Other models stand still. A pet without an animation hovers, as it does in the game.
+
+## Icons
+
+`fabric-mod/tools/icons` holds Maple's drawings, `java tools/IconSheet.java` draws them for each size the launcher needs, and
+`components/Icon.tsx` shows them. See `fabric-mod/tools/README.md`. The official leaf and the marks of other companies are
+image files of their own.
+
+## Known limits
+
+- The game draws cube models only. Keyframe animations and meshes play in the launcher, not yet in Minecraft.
+- The website removes animations when it stores a model, so an uploaded pet hovers until the website keeps them.
+- The game draws a model exactly as it was saved. Remove a grey player, and move a block or item model to 0, 0, before
+  publishing it.
+- Real files were checked for GIF cloaks, hats and pets. Meshes, wings, back items and nametags were checked only with models
+  made for the tests. The website's catalogue had only two cosmetics, both animated cloaks.

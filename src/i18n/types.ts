@@ -21,33 +21,28 @@ export const SUPPORTED_LANGUAGES: readonly AppLanguage[] = LANGUAGES.map((l) => 
 
 export interface TranslationCatalog {
   nav: {
+    friends: string;
+    capes: string;
+    closet: string;
     mainAria: string;
-    captionLauncher: string;
-    captionSystem: string;
     home: string;
     versions: string;
     library: string;
-    browse: string;
     mods: string;
-    modpacks: string;
     skins: string;
     servers: string;
-    friends: string;
     news: string;
-    accounts: string;
     settings: string;
     about: string;
     diagnostics: string;
     homeBrandAria: string;
     expandMenu: string;
     collapseMenu: string;
-    socialAlertsAria: string;
     pendingRequestsAria: string;
     unreadNews: string;
     maplePlusActiveTitle: string;
     maplePlusExploreTitle: string;
     shardsTitle: string;
-    readyStatus: string;
   };
   launcher: {
     search: string;
@@ -58,7 +53,6 @@ export interface TranslationCatalog {
     shop: string;
     shopTitle: string;
     discord: string;
-    website: string;
     upToDate: string;
     updateAvailable: string;
     instancePlaytime: string;
@@ -96,15 +90,7 @@ export interface TranslationCatalog {
     milestones: string;
   };
   header: {
-    playModeAria: string;
-    onlineModeAria: string;
-    offlineModeAria: string;
-    online: string;
     offline: string;
-    useLightTheme: string;
-    useDarkTheme: string;
-    switchToLight: string;
-    switchToDark: string;
     account: string;
     signIn: string;
     microsoftAccount: string;
@@ -115,61 +101,28 @@ export interface TranslationCatalog {
     close: string;
     chooseName: string;
   };
-  footer: {
-    about: string;
-    javaNeedsAttention: string;
-    discord: string;
-    discordTitle: string;
-    discordMenuTitle: string;
-    joinDiscord: string;
-    copyInvite: string;
-    support: string;
-  };
   common: {
     close: string;
     cancel: string;
-    save: string;
-    saved: string;
     saving: string;
     retry: string;
     tryAgain: string;
-    openSettings: string;
     openAccounts: string;
-    openVersions: string;
     openAbout: string;
-    openDiagnostics: string;
     openSupport: string;
     loading: string;
-    searchPlaceholder: string;
     clear: string;
     copy: string;
     copied: string;
     back: string;
-    next: string;
-    done: string;
-    unknownError: string;
-    desktopOnlyNotice: string;
-    active: string;
-    inactive: string;
-    signedIn: string;
-    signedOut: string;
     startingApp: string;
     loadingAppAria: string;
   };
   accountDrawer: {
-    eyebrow: string;
-    title: string;
-    closeAria: string;
     minecraftAccountTitle: string;
-    offlineHeading: string;
-    offlineDescription: string;
-    offlinePlaceholder: string;
-    offlineSave: string;
-    offlineUseMicrosoft: string;
     signInWithMicrosoft: string;
     manageAccounts: string;
     removeAccount: string;
-    switchAccount: string;
   };
   notifications: {
     bellLabel: string;
@@ -192,16 +145,10 @@ export interface TranslationCatalog {
     crashedBody: string;
     launchErrorTitle: string;
     installErrorTitle: string;
-    incomingRequestTitle: string;
-    incomingRequestBody: string;
-    unreadDmTitle: string;
-    unreadDmBody: string;
-    supportUpdateTitle: string;
   };
   playtime: {
     totalLabel: string;
     totalAcrossGames: string;
-    thisInstanceLabel: string;
     sessionsLabel: string;
     archivedHint: string;
     noneYet: string;
@@ -233,39 +180,15 @@ export interface TranslationCatalog {
   };
   home: {
     launchGame: string;
-    eyebrow: string;
-    eyebrowReady: string;
-    eyebrowRunning: string;
-    eyebrowPreparing: string;
-    eyebrowSetup: string;
-    heroTitle: string;
+    withLoader: string;
+    stateReady: string;
+    stateRunning: string;
+    statePreparing: string;
+    stateSetup: string;
     heroSubtitle: string;
-    heroSubtitleInstance: string;
     instanceLabel: string;
-    playButton: string;
-    launchSelected: string;
-    stopButton: string;
-    installingButton: string;
-    runningButton: string;
-    quickStatsTitle: string;
-    activeProfile: string;
-    instancesCount: string;
-    friendsOnline: string;
-    recentKicker: string;
     recentTitle: string;
-    recentEmpty: string;
-    newsTitle: string;
-    modsManage: string;
-    chooseVersion: string;
-    anotherVersion: string;
-    openLibrary: string;
-    manageInstances: string;
-    gameActive: string;
-    clientReady: string;
-    readyToInstall: string;
     readyForFirstLaunch: string;
-    lastPlayedAgo: string;
-    supportCta: string;
   };
   play: {
     play: string;
@@ -276,10 +199,6 @@ export interface TranslationCatalog {
     settingUp: string;
     checkingAccount: string;
     checking: string;
-    launchKicker: string;
-    runningKicker: string;
-    accountKicker: string;
-    setupKicker: string;
     viewLog: string;
     crashDetails: string;
     dismiss: string;
@@ -307,12 +226,8 @@ export interface TranslationCatalog {
     groups: {
       general: string;
       minecraft: string;
-      appearance: string;
-      downloads: string;
       account: string;
-      discord: string;
       support: string;
-      info: string;
     };
     tabs: {
       general: string;
@@ -334,7 +249,6 @@ export interface TranslationCatalog {
       languageDescription: string;
       languageLabel: string;
       languageHint: string;
-      languageApplied: string;
       languageSaveFailedTitle: string;
       languageSaveFailed: string;
       rtlActiveNote: string;
@@ -355,24 +269,7 @@ export interface TranslationCatalog {
       title: string;
       description: string;
       themeLabel: string;
-      reduceMotion: string;
-      characterSpin: string;
-      characterSpinHint: string;
       nativeFrame: string;
-    };
-    account: {
-      activeTitle: string;
-      activeDescription: string;
-      checking: string;
-      noMicrosoft: string;
-      addAccount: string;
-      storageNoteDesktop: string;
-      storageNotePreview: string;
-      websiteTitle: string;
-      websiteDescription: string;
-      connected: string;
-      autoWithMicrosoft: string;
-      openAccounts: string;
     };
     actions: {
       saving: string;
@@ -383,12 +280,12 @@ export interface TranslationCatalog {
       resetModalTitle: string;
       resetModalBody: string;
       resetModalKeepNote: string;
-      resetSuccess: string;
     };
     loadingLabel: string;
     loadErrorTitle: string;
   };
   friends: {
+    actionFailed: string;
     pageTitle: string;
     pageSubtitle: string;
     gateSignInTitle: string;
@@ -410,7 +307,6 @@ export interface TranslationCatalog {
       blocked: string;
       privacy: string;
     };
-    rosterHeading: string;
     filterAll: string;
     filterOnline: string;
     filterOffline: string;
@@ -418,16 +314,9 @@ export interface TranslationCatalog {
     onlinePlayers: string;
     offlineFriends: string;
     noFriendsTitle: string;
-    noFriendsBody: string;
     findPlayersCta: string;
     recentTitle: string;
-    recentEmptyTitle: string;
     recentEmptyBody: string;
-    findTitle: string;
-    findPlaceholder: string;
-    findAction: string;
-    quickAddPlaceholder: string;
-    quickAddAction: string;
     requestsIncomingTitle: string;
     requestsOutgoingTitle: string;
     requestsEmpty: string;
@@ -439,19 +328,7 @@ export interface TranslationCatalog {
     unblockPlayer: string;
     privacyTitle: string;
     privacyFriendRequests: string;
-    privacyPresence: string;
-    privacyDirectMessages: string;
-    privacySave: string;
-    privacySavedNotice: string;
-    sendMessage: string;
-    messagePlaceholder: string;
-    sendAction: string;
-    removeFriendTitle: string;
-    removeFriendConfirm: string;
-    reportTitle: string;
-    reportSubmit: string;
     limit: {
-      meterLabel: string;
       freeCountOfMax: string;
       unlimitedLabel: string;
       nearLimitTitle: string;
@@ -459,7 +336,6 @@ export interface TranslationCatalog {
       reachedTitle: string;
       reachedBody: string;
       upgradeCta: string;
-      upgradeHint: string;
       backendRejectedNotice: string;
     };
   };
@@ -484,7 +360,6 @@ export interface TranslationCatalog {
     authGateAction: string;
     attachmentsNote: string;
     submitButton: string;
-    submitting: string;
     openPortalButton: string;
     contractNoticeTitle: string;
     contractNoticeBody: string;
@@ -509,7 +384,6 @@ export interface TranslationCatalog {
     };
   };
   setup: {
-    dialogAria: string;
     stepOf: string;
     welcomeTitle: string;
     appearanceTitle: string;
@@ -522,17 +396,13 @@ export interface TranslationCatalog {
     saveContinue: string;
     launchClient: string;
     openSettings: string;
-    skipForNow: string;
-    finish: string;
     continueBtn: string;
   };
   dialogs: {
     licenseTitle: string;
     licenseTextAria: string;
     licenseAgreeCheck: string;
-    licenseAccept: string;
     licenseAcceptGate: string;
-    licenseDecline: string;
     licenseDeclineGate: string;
     signInTitle: string;
     signInWaiting: string;
@@ -545,7 +415,6 @@ export interface TranslationCatalog {
     copyLog: string;
     openLogsFolder: string;
     openCrashFolder: string;
-    gameRunningTitle: string;
     gameCrashedTitle: string;
     whatLikelyHappened: string;
     suggestedFixes: string;
@@ -556,20 +425,14 @@ export interface TranslationCatalog {
     updateNow: string;
     updateLater: string;
     commandPaletteTitle: string;
-    commandPalettePlaceholder: string;
     commandPaletteEmpty: string;
   };
   accounts: {
     title: string;
-    eyebrowIdentity: string;
     subtitle: string;
     microsoftConnected: string;
-    noMicrosoftAccount: string;
     addAccount: string;
     signInProblem: string;
-    minecraftSection: string;
-    mapleSection: string;
-    sessionsSection: string;
     playtimeCardTitle: string;
     supportCardTitle: string;
     offlinePlayTitle: string;
@@ -577,11 +440,11 @@ export interface TranslationCatalog {
     offlineNameLabel: string;
     useOfflineName: string;
     offlineUpdated: string;
-    choosePlayerName: string;
     protectedTitle: string;
     protectedBody: string;
   };
   about: {
+    linkFailed: string;
     title: string;
     subtitle: string;
     supportSectionTitle: string;
@@ -603,11 +466,8 @@ export interface TranslationCatalog {
     subtitle: string;
     yourInstancesTitle: string;
     overallPlaytimeBadge: string;
-    instancePlaytimeLabel: string;
   };
   mods: {
-    eyebrowDiscover: string;
-    eyebrowLibrary: string;
     browseTitle: string;
     browsePacksTitle: string;
     browseShadersTitle: string;
@@ -615,7 +475,6 @@ export interface TranslationCatalog {
     subtitle: string;
   };
   servers: {
-    eyebrowCommunity: string;
     title: string;
     subtitle: string;
     partneredHeading: string;
@@ -624,21 +483,134 @@ export interface TranslationCatalog {
     joinServer: string;
   };
   skins: {
-    eyebrow: string;
     title: string;
     subtitle: string;
-    capesHeading: string;
-    changeSkinHeading: string;
-    libraryHeading: string;
-    noSkinsTitle: string;
-    cosmeticsHeading: string;
+    previewAria: string;
+    current: string;
+    assigned: string;
+    wear: string;
+    wearing: string;
+    worn: string;
+    wearNeedsAccount: string;
+    saveCurrent: string;
+    savedCurrent: string;
+    refresh: string;
+    showCurrent: string;
+    arms: string;
+    classic: string;
+    slim: string;
+    armsChanged: string;
+    mine: string;
+    defaults: string;
+    add: string;
+    choosePng: string;
+    dropHint: string;
+    dropHere: string;
+    fromPlayer: string;
+    fromPlayerPlaceholder: string;
+    addButton: string;
+    added: string;
+    notPng: string;
+    remove: string;
+    removeSure: string;
+    removed: string;
+    pin: string;
+    unpin: string;
+    inUse: string;
+    emptyTitle: string;
+    emptyText: string;
+    loadFailed: string;
+    appearanceFailed: string;
+    usernameNone: string;
   };
-  errors: {
-    sessionExpired: string;
-    networkUnavailable: string;
-    rateLimited: string;
-    friendLimitReached: string;
-    supportAuthRequired: string;
+  capes: {
+    title: string;
+    subtitle: string;
+    wear: string;
+    wearNone: string;
+    changing: string;
+    worn: string;
+    none: string;
+    changed: string;
+    tookOff: string;
+    signInTitle: string;
+    signInText: string;
+    emptyTitle: string;
+    emptyText: string;
+    failedTitle: string;
+    coveredBy: string;
+    noPicture: string;
+  };
+  closet: {
+    title: string;
+    subtitle: string;
+    search: string;
+    all: string;
+    equippedOnly: string;
+    kindsAria: string;
+    equip: string;
+    takeOff: string;
+    equipped: string;
+    tryOn: string;
+    refresh: string;
+    wearing: string;
+    nothing: string;
+    trying: string;
+    stopTrying: string;
+    partial: string;
+    noPreview: string;
+    outfits: string;
+    outfitsHelp: string;
+    outfitName: string;
+    saveOutfit: string;
+    wearOutfit: string;
+    deleteOutfit: string;
+    outfitCount: string;
+    signInTitle: string;
+    signInText: string;
+    connect: string;
+    connectTitle: string;
+    emptyTitle: string;
+    emptyText: string;
+    openShop: string;
+    noMatchTitle: string;
+    noMatchText: string;
+    showAll: string;
+    kinds: {
+      cloaks: string;
+      wings: string;
+      hats: string;
+      backItems: string;
+      nametags: string;
+      pets: string;
+      other: string;
+    };
+  };
+  stage: {
+    turnLeft: string;
+    turnRight: string;
+    loading: string;
+    failed: string;
+  };
+  profile: {
+    microsoft: string;
+    offlinePlayer: string;
+    signedOut: string;
+    signedOutText: string;
+    useCode: string;
+    shards: string;
+    playAs: string;
+    addAccount: string;
+    playOffline: string;
+    offlineHelp: string;
+    offlineName: string;
+    useName: string;
+    changeName: string;
+    changeSkin: string;
+    openCloset: string;
+    theme: string;
+    light: string;
+    dark: string;
   };
   ecosystem: {
     common: {
@@ -657,8 +629,7 @@ export interface TranslationCatalog {
       none: string;
     };
     home: {
-      customizeHome: string;
-      playPresetsKicker: string;
+      playPresetsLabel: string;
       playPresetsTitle: string;
       newPreset: string;
       presetNamePlaceholder: string;
@@ -667,23 +638,17 @@ export interface TranslationCatalog {
       presetNeedInstance: string;
       presetLoaded: string;
       presetMissingInstance: string;
-      presetDeleteConfirm: string;
-      quickJoinKicker: string;
+      quickJoinLabel: string;
       quickJoinEmptyTitle: string;
       quickJoinEmptyDesc: string;
       manageInstances: string;
       browseVersions: string;
-      backgroundTaskKicker: string;
+      backgroundTaskLabel: string;
       queueBtn: string;
-      insightsKicker: string;
-      sessionsLogged: string;
-      topVersion: string;
-      snapshotsSaved: string;
       categoryPvp: string;
       categorySurvival: string;
       categoryPerformance: string;
       categoryRecording: string;
-      categoryTesting: string;
       categoryCustom: string;
     };
     layout: {
@@ -711,11 +676,9 @@ export interface TranslationCatalog {
       widgetPlayPresetsDesc: string;
       widgetQuickJoin: string;
       widgetQuickJoinDesc: string;
-      widgetRecentServer: string;
       widgetRecentServerDesc: string;
       widgetDownloads: string;
       widgetDownloadsDesc: string;
-      widgetInsights: string;
       widgetInsightsDesc: string;
       seasonAuto: string;
       seasonAutoDesc: string;
@@ -743,7 +706,6 @@ export interface TranslationCatalog {
       clearHistory: string;
       clearHistoryConfirm: string;
       emptyHistory: string;
-      pauseNote: string;
       statusQueued: string;
       statusRunning: string;
       statusDone: string;
@@ -751,7 +713,6 @@ export interface TranslationCatalog {
       statusCancelled: string;
     };
     library: {
-      kicker: string;
       title: string;
       tabDashboard: string;
       tabMetadata: string;
@@ -811,7 +772,6 @@ export interface TranslationCatalog {
       importedNotice: string;
     };
     mods: {
-      kicker: string;
       title: string;
       tabCompat: string;
       tabPacks: string;
@@ -837,7 +797,6 @@ export interface TranslationCatalog {
       storageNote: string;
     };
     friends: {
-      kicker: string;
       title: string;
       clearFeed: string;
       liveFeed: string;
@@ -846,29 +805,7 @@ export interface TranslationCatalog {
       sharedEmpty: string;
       infraNote: string;
     };
-    skins: {
-      kicker: string;
-      title: string;
-      showingFavs: string;
-      favoritesCount: string;
-      savedFavorites: string;
-      favsEmpty: string;
-      libraryEmpty: string;
-      loadoutsTitle: string;
-      loadoutsHelp: string;
-      loadoutPlaceholder: string;
-      saveLoadout: string;
-      loadoutSaved: string;
-      loadoutsEmpty: string;
-      skinLabel: string;
-      accountDefault: string;
-      ownedCosmeticsCount: string;
-      preview: string;
-      verified: string;
-      verifiedHint: string;
-    };
     diagnostics: {
-      reliabilityKicker: string;
       healthTitle: string;
       repairBtn: string;
       healthy: string;
@@ -879,13 +816,11 @@ export interface TranslationCatalog {
       repairComplete: string;
       repairFailed: string;
       repairSuccessText: string;
-      troubleshootingKicker: string;
       crashTitle: string;
       copyAnalysis: string;
       crashPlaceholder: string;
       confidenceSuffix: string;
       implicatedMods: string;
-      connectivityKicker: string;
       networkTitle: string;
       runNetworkCheck: string;
       testing: string;
