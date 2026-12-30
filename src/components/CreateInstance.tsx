@@ -538,6 +538,8 @@ export function CreateInstanceDialog({
                     value={version}
                     options={versions.map((v) => ({ value: v, label: v }))}
                     onChange={(next) => {
+                      // A suggested name follows the version. A name the person wrote stays.
+                      setName((current) => (current === `Maple ${version}` ? `Maple ${next}` : current));
                       setVersion(next);
                       if (!supportsFabric(next)) setLoader("vanilla");
                     }}

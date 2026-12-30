@@ -398,6 +398,13 @@ fn save_archive(root: &Path, archive: &PlaytimeArchive) {
     }
 }
 
+/// The instance a session counts for. A game started by its version names no
+/// instance, so it counts for the one that belongs to the installed version.
+pub fn credited_id(root: &Path, named: Option<&str>, profile_id: &str) -> Option<String> {
+    let id = named.unwrap_or(profile_id);
+    load(root).into_iter().find(|c| c.id == id).map(|c| c.id)
+}
+
 /// Remember when an instance was last started, and increment its launch count.
 pub fn touch(root: &Path, id: &str, at: u64) {
     let mut list = load(root);
@@ -898,6 +905,26 @@ mod tests {
         let c = contents(&dir2);
         assert_eq!(c.worlds, 1);
         assert_eq!(c.mods, 1);
+    }
+
+    #[test]
+    fn a_game_started_by_version_counts_for_the_instance_of_that_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let own = default_for(&info("1.21.11", Some("0.17.0")));
+        upsert(root, own.clone()).unwrap();
+
+        let id = credited_id(root, None, &own.id);
+        assert_eq!(id.as_deref(), Some(own.id.as_str()));
+        touch(root, id.as_deref().unwrap(), 1_000);
+        record_playtime(root, id.as_deref(), 90_000);
+        let saved = find(root, &own.id).unwrap();
+        assert_eq!((saved.last_played, saved.launch_count, saved.play_time_ms), (1_000, 1, 90_000));
+        assert_eq!(playtime_stats(root).archived_ms, 0);
+
+        // A named instance wins, and an unknown one is never credited to another.
+        assert_eq!(credited_id(root, Some("gone"), &own.id), None);
+        assert_eq!(credited_id(root, None, "not-in-the-library"), None);
     }
 
     #[test]
