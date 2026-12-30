@@ -906,12 +906,12 @@ describe("Settings layout", () => {
     expect((screen.getByLabelText("Memory in MB") as HTMLInputElement).value).toBe("2048");
   });
 
-  it("lists the fixed keyboard shortcuts and says in-game keybinds come later", async () => {
+  it("lists the fixed keyboard shortcuts and says where the keys of the game are set", async () => {
     render(<App />);
     await goToSettings("Keybinds");
     expect(await screen.findByText("Go to Mods")).toBeTruthy();
     expect(screen.getByText("Go to Skins")).toBeTruthy();
-    expect(screen.getByText(/In-game keybinds come with the in-game client/)).toBeTruthy();
+    expect(screen.getByText(/Keys for the game itself are set in Minecraft/)).toBeTruthy();
   });
 
   it("remembers the default Minecraft version from the Minecraft section", async () => {
@@ -2936,7 +2936,7 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(screen.getByText("Verified player")).toBeTruthy();
     expect(screen.getByText("450 Shards")).toBeTruthy();
     expect(screen.getByText(/Linked \(maplehero#0001\)/)).toBeTruthy();
-    expect(screen.getByText(/Active · expires 2027-01-01/)).toBeTruthy();
+    expect(screen.getByText(/Active · expires (Jan 1, 2027|Dec 31, 2026)/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
     expect(await screen.findByText(/\+250 Shards/)).toBeTruthy();

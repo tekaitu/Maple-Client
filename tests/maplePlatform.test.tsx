@@ -473,7 +473,7 @@ describe("Maple website platform launcher integration", () => {
     await settled();
     await goToAccounts();
 
-    expect(await screen.findByText("Expired (2020-01-01T00:00:00Z)")).toBeTruthy();
+    expect(await screen.findByText(/Expired \((Jan 1, 2020|Dec 31, 2019)\)/)).toBeTruthy();
     const sidebarBtn = screen.getByRole("button", { name: "Maple+" });
     expect(sidebarBtn.className).not.toContain("is-plus");
   });

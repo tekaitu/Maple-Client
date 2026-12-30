@@ -9,6 +9,9 @@ vi.mock("../src/api/client", async () => {
 });
 
 import { api } from "../src/api/client";
+import type { InstanceView } from "../src/api/types";
+import { adoptPlaySessions } from "../src/core/insights";
+import { instanceOfVersion } from "../src/core/instances";
 import { PlaytimeCard } from "../src/components/PlaytimeCard";
 
 const mocked = vi.mocked(api, { deep: true });
@@ -70,6 +73,14 @@ describe("playtime card", () => {
     expect(screen.getByText("1 waiting to be sent")).toBeTruthy();
   });
 
+  it("finds the instance a start by version counts for", () => {
+    const list = [{ id: "i-copy" }, { id: "1.8.9" }, { id: "fabric-loader-0.20.1-1.21.11" }] as InstanceView[];
+    expect(instanceOfVersion(list, "1.8.9", "vanilla")?.id).toBe("1.8.9");
+    expect(instanceOfVersion(list, "1.21.11", "fabric")?.id).toBe("fabric-loader-0.20.1-1.21.11");
+    expect(instanceOfVersion(list, "1.21.1", "fabric")).toBeNull();
+    expect(instanceOfVersion(list, "1.8.9", "fabric")).toBeNull();
+  });
+
   it("still shows this PC when the website is down", async () => {
     mocked.accountPlaytime.mockRejectedValue("offline");
     render(<PlaytimeCard data={appData(true)} />);
@@ -95,5 +106,12 @@ describe("playtime card", () => {
     expect(mocked.deleteAccountPlaytime).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Delete"));
     await waitFor(() => expect(mocked.deleteAccountPlaytime).toHaveBeenCalledTimes(1));
+  });
+
+  it("counts sessions from before the instances kept their own time", async () => {
+    adoptPlaySessions([{ ...session, sessionId: "old", playedMs: 11 * HOUR }]);
+    render(<PlaytimeCard data={appData(true)} />);
+    expect(await screen.findByText("11h 0m")).toBeTruthy();
+    expect(screen.queryByText("9h 0m")).toBeNull();
   });
 });
