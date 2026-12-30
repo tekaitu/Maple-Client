@@ -76,6 +76,8 @@ jobs:
             on=(); [ "$release" = "$(sed -n 's/^minecraft=//p' "$BUILD/port.properties")" ] || on=("-Pon=$release")
             [ "$api" = "-" ] || on+=("-PfabricApi=$api")
             echo "::group::Minecraft $release"
+            # Downloaded first, so that a slow download does not use up the game's ten minutes.
+            gradle ":$BUILD:downloadAssets" "${on[@]}" < /dev/null || { failed="$failed $release"; echo "::endgroup::"; continue; }
             xvfb-run -a -s "-screen 0 1280x720x24" timeout 600 java -classpath ../../gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain "-Pport=$BUILD" ":$BUILD:checkHooks" "${on[@]}" < /dev/null || failed="$failed $release"
             echo "::endgroup::"
           done < <(jq -r --arg build "$BUILD" '.releases[] | select(.build == $build) | "\(.minecraft) \(.fabricApi // "-")"' ../releases.json)
