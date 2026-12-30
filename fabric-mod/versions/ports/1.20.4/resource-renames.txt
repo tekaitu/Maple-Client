@@ -1,0 +1,5 @@
+# Up to here a letter's size is its full line height, and it hangs from the font's own top edge; 1.20.5 measures the letter itself and
+# sets it on Minecraft's line. Size: 2478/2048 of the shared one. Shift: half of what is missing to the line, since the game counts it twice.
+/"shift": \[0\.0, 0\.0\],\s*"size": 9\.0/ => "shift": [0.0, 0.6406], "size": 10.8896
+/"shift": \[0\.0, 0\.0\],\s*"size": 10\.0/ => "shift": [0.0, 0.1562], "size": 12.0996
+/"shift": \[0\.0, 0\.0\],\s*"size": 12\.0/ => "shift": [0.0, -0.8125], "size": 14.5195

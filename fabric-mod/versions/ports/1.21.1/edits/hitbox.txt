@@ -1,0 +1,8 @@
+@@ dev/mapleclient/client/mixin/HitboxLinesMixin.java
+<<<<
+public abstract class HitboxLinesMixin {
+====
+public abstract class HitboxLinesMixin {
+    @org.spongepowered.asm.mixin.Shadow private static void renderVector(PoseStack pose, VertexConsumer out, Vector3f from, Vec3 way, int argb) { throw new AssertionError(); }
+
+>>>>

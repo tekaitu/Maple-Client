@@ -1,0 +1,25 @@
+# 1.20.3 and 1.20.4: Java 17, items with tags instead of components, and no blur behind menus.
+/net\.minecraft\.client\.gui\.screens\.GenericMessageScreen/ => net.minecraft.client.gui.screens.GenericDirtMessageScreen
+/net\.minecraft\.util\.FastColor\.ARGB32\.colorFromFloat\(alpha, red, green, blue\)/ => net.minecraft.util.FastColor.ARGB32.color((int) (alpha * 255), (int) (red * 255), (int) (green * 255), (int) (blue * 255))
+/MapleChrome\.Section section = switch \(active\) \{/ => MapleChrome.Section section = active == null ? MapleChrome.Section.HOME : switch (active) {
+/case null -> MapleChrome\.Section\.HOME;/ => // not on this release
+/\{ g\.flush\(\); renderBlurredBackground\(net\.minecraft\.client\.Minecraft\.getInstance\(\)\.getDeltaFrameTime\(\)\); \}/ => { g.flush(); dev.mapleclient.client.render.MenuBlur.draw(); }
+/renderPanorama\(g, delta\)/ => dev.mapleclient.client.compat.Panorama.draw(g, width, height, delta)
+/setTooltipForNextRenderPass\(Component\.literal\(ServerRows\.STAR_HINT\)\)/ => setTooltipForNextRenderPass(List.of(Component.literal(ServerRows.STAR_HINT).getVisualOrderText()))
+/var potion = stack\.get\(net\.minecraft\.core\.component\.DataComponents\.POTION_CONTENTS\);\n        return potion != null && potion\.hasEffects\(\) &&/ => return dev.mapleclient.client.compat.PotionStacks.works(stack) &&
+/var potion = stack\.get\(net\.minecraft\.core\.component\.DataComponents\.POTION_CONTENTS\);\n        if \(potion == null \|\| !potion\.hasEffects\(\)\) return;/ => if (!SHINY_POTIONS.enabled(cfg()) || !dev.mapleclient.client.compat.PotionStacks.works(stack)) return;
+/potion\.getColor\(\)/ => dev.mapleclient.client.compat.PotionStacks.color(stack)
+/if \(!\(state instanceof dev\.mapleclient\.client\.render\.RestingItem item\)\) return;/ => var item = state;
+/state instanceof RestingItem item \? item\.maple\$entity\(\) : 0;/ => state.maple\$entity();
+/net\.minecraft\.client\.renderer\.entity\.ItemEntityRenderer\.getSeedForItemStack\(state\.item\)/ => net.minecraft.world.item.Item.getId(state.item.getItem()) + state.item.getDamageValue()
+/var at = pose\.last\(\);/ => var at = pose.last().pose();
+/isSameItemSameComponents/ => isSameItemSameTags
+/case HEALING_POTIONS -> \{\s+var potion = [^;]*;\s+yield [^;]*;\s+\}/ => case HEALING_POTIONS -> dev.mapleclient.client.compat.PotionStacks.heals(stack);
+/net\.minecraft\.world\.item\.alchemy\.PotionContents\.createItemStack\([^;]*\);/ => dev.mapleclient.client.compat.PotionStacks.healing();
+/e\.getEffect\(\)\.value\(\)/ => e.getEffect()
+/MOB_EFFECT\.getHolder\(/ => MOB_EFFECT.getOptional(
+/pose\.transformNormal\(/ => pose.normal().transform(
+/(new ServerData\(server\.name\(\), server\.address\(\), ServerData\.Type\.OTHER\), false), null\)/ => $1)
+# Fewer parameters.
+/(maple\$move(?:Down|Back)\(GuiGraphics graphics, int tick, int mouseX, int mouseY), boolean open/ => $1
+/(maple\$customCrosshair\(GuiGraphics graphics), float partialTick/ => $1

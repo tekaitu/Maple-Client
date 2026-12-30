@@ -1,0 +1,4 @@
+# Replaced by this port's own version in src/, or no longer needed.
+dev/mapleclient/client/mixin/GlintTypeMixin.java
+dev/mapleclient/client/mixin/ItemInHandRendererMixin.java
+dev/mapleclient/client/mixin/WindowMixin.java

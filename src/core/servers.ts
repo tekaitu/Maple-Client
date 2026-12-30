@@ -13,9 +13,9 @@ export function matchesServer(server: PartnerServer, query: string, tag: string 
 
 /** `1.20` and newer can open a server from the launcher (`--quickPlayMultiplayer`). */
 export function canJoinDirectly(version: string): boolean {
-  const [, minor] = version.split(".");
-  const value = Number.parseInt(minor ?? "", 10);
-  return version.startsWith("1.") && Number.isFinite(value) && value >= 20;
+  const [first, minor] = version.split(".").map((part) => Number.parseInt(part, 10));
+  // Releases numbered by year (26.1, ...) are all newer than 1.20.
+  return first === 1 ? minor >= 20 : first >= 26 && minor >= 1;
 }
 
 /** "1,234" — grouped the same way everywhere the launcher shows a count. */

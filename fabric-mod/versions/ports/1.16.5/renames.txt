@@ -1,0 +1,53 @@
+# 1.17 renamed or added these.
+/org\.slf4j\.LoggerFactory/ => org.apache.logging.log4j.LogManager
+/org\.slf4j\.Logger;/ => org.apache.logging.log4j.Logger;
+LoggerFactory => LogManager
+addRenderableWidget => addButton
+/((?:state\.)?(?:stack|chestItem))\.is\((net\.minecraft\.world\.item\.Items\.\w+)\)/ => ($1.getItem() == $2)
+/stack\.is\(net\.minecraft\.tags\.ItemTags\.ARROWS\)/ => stack.getItem().is(net.minecraft.tags.ItemTags.ARROWS)
+/player\.getInventory\(\)/ => player.inventory
+/\bplayer\.containerMenu\.getCarried\(\)/ => player.inventory.getCarried()
+/\b(p|player|mc\.player)\.getYRot\(\)/ => $1.yRot
+/\b(p|player|mc\.player)\.getXRot\(\)/ => $1.xRot
+/event\.getProgress\(\)/ => event.getPercent()
+/ \* Mth\.DEG_TO_RAD/ => * (float) (Math.PI / 180)
+/player\.isScoping\(\)/ => false
+/@Override public void updateNarration\(NarrationElementOutput out\) \{ defaultButtonNarrationText\(out\); \}/ => // no narration of this kind on this release
+/import net\.minecraft\.client\.gui\.narration\.\w+;/ => // not on this release
+/, mc\.getEntityModels\(\), skin\)/ => , skin)
+/EntityRendererProvider\.Context/ => net.minecraft.client.renderer.entity.EntityRenderDispatcher
+/import net\.minecraft\.client\.renderer\.entity\.EntityRendererProvider;/ => // not on this release
+/(?:com\.mojang\.blaze3d\.systems\.)?RenderSystem\.setShaderTexture\(0, (picture|skin\.texture\(\))\)/ => net.minecraft.client.Minecraft.getInstance().getTextureManager().bind($1)
+/RenderSystem\.setShaderColor\(/ => RenderSystem.color4f(
+/camera\.getFluidInCamera\(\) != net\.minecraft\.world\.level\.material\.FogType\.NONE/ => !camera.getFluidInCamera().isEmpty()
+/@Override protected void updateNarrationState\((?:net\.minecraft\.client\.gui\.narration\.)?NarrationElementOutput output\) \{\s+super\.updateNarrationState\(output\);/ => @Override public String getNarrationMessage() {
+/\) output\.add\(NarratedElementType\.HINT, new net\.minecraft\.network\.chat\.TextComponent\(ui\.narration\(\)\)\);/ => ) return super.getNarrationMessage() + ". " + ui.narration(); return super.getNarrationMessage();
+/output\.add\(net\.minecraft\.client\.gui\.narration\.NarratedElementType\.HINT,\s+new net\.minecraft\.network\.chat\.TextComponent\(rustUi\.narration\(\)\)\);\s+\}/ => return super.getNarrationMessage() + ". " + rustUi.narration(); } return super.getNarrationMessage();
+/LightTexture\.FULL_BRIGHT/ => 15728880
+/withColor\((0x\w+|equippedBadge\.color\(\)\.argb\(\))\)/ => withColor(net.minecraft.network.chat.TextColor.fromRgb($1 & 0xFFFFFF))
+/\bisActive\(\) && x/ => active && visible && x
+/@Override public boolean isActive\(\) \{ return false; \}/ => // never pressed: nothing asks on this release
+/getModel\(item, of\.level, null, of\.getId\(\)\)/ => getModel(item, of.level, null)
+/player\.getEyePosition\(\)/ => player.getEyePosition(1)
+/net\.minecraft\.world\.item\.ItemStack\.isSameItemSameTags\(stack, held\)/ => (net.minecraft.world.item.ItemStack.isSame(stack, held) && net.minecraft.world.item.ItemStack.tagMatches(stack, held))
+/ @Override public void defaultColor\(int red, int green, int blue, int alpha\) \{ \} @Override public void unsetDefaultColor\(\) \{ \}/ =>
+/mouse\.isMiddlePressed\(\)/ => org.lwjgl.glfw.GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().getWindow(), 2) == 1
+/import net\.minecraft\.client\.multiplayer\.resolver\.ServerAddress;/ => // not on this release
+/ConnectScreen\.startConnecting\(new JoinMultiplayerScreen\(this\), minecraft, ServerAddress\.parseString\(server\.address\(\)\),/ => minecraft.setScreen(new ConnectScreen(new JoinMultiplayerScreen(this), minecraft,
+/new ServerData\(server\.name\(\), server\.address\(\), false\)\);/ => new ServerData(server.name(), server.address(), false)));
+/<init>\(Lnet\/minecraft\/client\/renderer\/entity\/EntityRendererProvider\$Context;Z\)V/ => <init>(Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;Z)V
+/method = "renderHitbox", at = @At\(value = "INVOKE", target = "Lnet\/minecraft\/client\/renderer\/LevelRenderer;/ => method = {"renderHitbox", "renderBox"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;
+/private static (void|VertexConsumer) maple\$(ownLines|drawLines|box|flatBox|look)\(/ => private $1 maple\$$2(
+/Lnet\/minecraft\/client\/gui\/Font;renderChar\(Lnet/ => Lnet/minecraft/client/gui/Font;method_27518(Lnet/minecraft/client/gui/Font;Lnet
+/tryRenderGuiItem\(Lnet\/minecraft\/world\/entity\/LivingEntity;Lnet\/minecraft\/world\/item\/ItemStack;IIII\)V/ => tryRenderGuiItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;II)V
+/LivingEntity owner, ItemStack stack, int x, int y, int seed, int depth, CallbackInfo ci/ => LivingEntity owner, ItemStack stack, int x, int y, CallbackInfo ci
+/method = "renderTooltipInternal", require = 0, ordinal = 5/ => method = "renderTooltip(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;II)V", require = 0, ordinal = 4
+/@Local\(ordinal = 6\) int width, @Local\(ordinal = 7\) int height/ => @Local(ordinal = 5) int width, @Local(ordinal = 6) int height
+/and at 4 and 5 where the tooltip goes/ => and at 3 and 4 where the tooltip goes
+/@ModifyArgs\(method = "render", at = @At\(value = "INVOKE", target = "Lcom\/mojang\/blaze3d\/vertex\/PoseStack;scale\(FFF\)V"\)/ => @ModifyArgs(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;scalef(FFF)V")
+# 1.16.2 and 1.16.3 have no scissor call of their own.
+RenderSystem.disableScissor() => org.lwjgl.opengl.GL11.glDisable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST)
+/RenderSystem\.enableScissor\((.*)\);/ => org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST); org.lwjgl.opengl.GL11.glScissor($1);
+# Asking for a picture does not load it.
+/Minecraft\.getInstance\(\)\.getTextureManager\(\)\.getTexture\(skin\)/ => dev.mapleclient.client.compat.LoadedTextures.get(skin)
+/textures\.getTexture\(VANILLA\[i\]\)/ => dev.mapleclient.client.compat.LoadedTextures.get(VANILLA[i])

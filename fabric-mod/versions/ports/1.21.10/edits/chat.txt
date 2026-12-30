@@ -1,0 +1,29 @@
+@@ dev/mapleclient/client/mixin/ChatComponentMixin.java
+<<<<
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("HEAD"), require = 0)
+    private void maple$moveDown(GuiGraphics graphics, Font font, int tick, int mouseX, int mouseY, boolean open, boolean other, CallbackInfo ci) {
+====
+    @Inject(method = "render", at = @At("HEAD"), require = 0)
+    private void maple$moveDown(GuiGraphics graphics, int tick, int mouseX, int mouseY, boolean open, CallbackInfo ci) {
+>>>>
+<<<<
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V", at = @At("RETURN"), require = 0)
+    private void maple$moveBack(GuiGraphics graphics, Font font, int tick, int mouseX, int mouseY, boolean open, boolean other, CallbackInfo ci) {
+====
+    @Inject(method = "render", at = @At("RETURN"), require = 0)
+    private void maple$moveBack(GuiGraphics graphics, int tick, int mouseX, int mouseY, boolean open, CallbackInfo ci) {
+>>>>
+@@ dev/mapleclient/client/mixin/ChatScreenMixin.java
+<<<<
+@Mixin(ChatScreen.class)
+public abstract class ChatScreenMixin {
+    @Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true, require = 0)
+    private void maple$screenshotButton(Style style, boolean insert, CallbackInfoReturnable<Boolean> cir) { if (ScreenshotHook.clicked(style)) cir.setReturnValue(true); }
+====
+@Mixin(net.minecraft.client.gui.screens.Screen.class)
+public abstract class ChatScreenMixin {
+    @Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true, require = 0)
+    private void maple$screenshotButton(Style style, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof ChatScreen && ScreenshotHook.clicked(style)) cir.setReturnValue(true);
+    }
+>>>>

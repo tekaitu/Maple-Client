@@ -1,0 +1,33 @@
+@@ dev/mapleclient/client/ui/MaplePopup.java
+<<<<
+    @Override public void resize(int width, int height) {
+        parent.resize(width, height);
+        super.resize(width, height);
+====
+    @Override public void resize(net.minecraft.client.Minecraft client, int width, int height) {
+        parent.resize(client, width, height);
+        super.resize(client, width, height);
+>>>>
+@@ dev/mapleclient/client/ui/PauseBar.java
+<<<<
+            else if (child instanceof Button.Plain button) buttons = Math.min(buttons, button.getY());
+====
+            else if (child.getClass() == Button.class) buttons = Math.min(buttons, ((Button) child).getY());
+>>>>
+@@ dev/mapleclient/client/mixin/PlainButtonMixin.java
+<<<<
+@Mixin(Button.Plain.class)
+====
+@Mixin(net.minecraft.client.gui.components.AbstractButton.class)
+>>>>
+<<<<
+        if (!PauseButtons.restyled(Minecraft.getInstance().screen)) return;
+====
+        if (((Object) this).getClass() != Button.class || !PauseButtons.restyled(Minecraft.getInstance().screen)) return;
+>>>>
+@@ dev/mapleclient/client/mod/ClientModContext.java
+<<<<
+            dimension = dimensionKey.identifier().toString();
+====
+            dimension = dimensionKey.location().toString();
+>>>>

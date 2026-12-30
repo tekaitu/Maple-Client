@@ -1,0 +1,44 @@
+# LWJGL 3 came with this version. The classes in dev.mapleclient.legacy.input have the old names, with the numbers of GLFW.
+/import org\.lwjgl\.input\.Keyboard;/ => import dev.mapleclient.legacy.input.*;
+org.lwjgl.input.Mouse => dev.mapleclient.legacy.input.Mouse
+org.lwjgl.opengl.Display => dev.mapleclient.legacy.input.Display
+net.minecraft.client.util.Window => dev.mapleclient.legacy.input.Window
+/class MapleLegacyScreen extends Screen/ => class MapleLegacyScreen extends Screen implements OldInput
+/class LegacyTitlePage extends TitleScreen/ => class LegacyTitlePage extends TitleScreen implements OldInput
+/\bgetClipboard\(\)/ => Keyboard.clipboard()
+/\bScreen\.setClipboard\(text\)/ => dev.mapleclient.legacy.input.Keyboard.setClipboard(text)
+/([ {])setClipboard\(/ => $1Keyboard.setClipboard(
+/(keys\.get\(row\)|key\(action\))\.getCode\(\)/ => dev.mapleclient.legacy.input.GameKeys.code($1)
+/\b(OPEN|EDIT|key|other|mine)\.getCode\(\)/ => dev.mapleclient.legacy.input.GameKeys.code($1)
+/setCode\(Keyboard\.KEY_NONE\)/ => setCode(GameKeys.key(Keyboard.KEY_NONE))
+/new KeyBinding\((.*?), (Keyboard\.\w+), / => new KeyBinding($1, GameKeys.fresh($2), 
+/\b(game|client)\.width\b/ => $1.window.getFramebufferWidth()
+/\bgame\.height\b/ => game.window.getFramebufferHeight()
+/MinecraftClient\.getInstance\(\)\.width\b/ => MinecraftClient.getInstance().window.getFramebufferWidth()
+# Text, names and scoreboards
+getStringWidth => getWidth
+asFormattedString => method_10863
+asUnformattedString => getString
+/\.getCustomName\(\)/ => .getCustomName().method_10863()
+/\.getTranslatedName\(\)/ => .getTranslatedName().method_10863()
+/objective\.getDisplayName\(\)/ => objective.getDisplayName().method_10863()
+/Team\.decorateName\(scoreboard\.getPlayerTeam\(player\), player\)/ => Team.decorateName(scoreboard.getPlayerTeam(player), new net.minecraft.text.LiteralText(player)).method_10863()
+# The world, blocks, items and particles
+loadedEntities => field_9240
+/world\.getBlockState\(/ => world.getBlockAtPos(
+/new Vec3d\(x, y, z\), false, true, false\)/ => new Vec3d(x, y, z), net.minecraft.class_242.NEVER, true, false)
+/\b(Block|Item)\.REGISTRY\.getIdentifier\(block\)/ => net.minecraft.registry.Registry.BLOCK.getIdentifier(block)
+/\bItem\.REGISTRY\./ => net.minecraft.registry.Registry.ITEM.
+/isSubmergedIn\(Material\.WATER\)/ => isSubmergedIn(net.minecraft.registry.tag.FluidTags.WATER)
+/!game\.interactionManager\.isSpectator\(\)/ => game.interactionManager.getCurrentGameMode() != net.minecraft.world.GameMode.SPECTATOR
+/stack\.getMaxDamage\(\) - stack\.getDamage\(\)/ => stack.getMaxDamage() - stack.method_7919()
+/Items\.field_8436/ => Items.SPLASH_POTION
+/scale = game\.options\.chatScale/ => scale = (float) game.options.chatScale
+/ParticleType\.CRIT_MAGIC/ => net.minecraft.particle.ParticleTypes.field_11208
+/ParticleType\.CRIT\b/ => net.minecraft.particle.ParticleTypes.field_11205
+/ParticleType kind/ => net.minecraft.particle.ParticleEffect kind
+# Buttons draw without being given the game, and every button is a class of its own.
+/maple\$look\(MinecraftClient client, int mouseX, int mouseY, float tickDelta,/ => maple\$look(int mouseX, int mouseY, float tickDelta, 
+/button\.getClass\(\) != ButtonWidget\.class/ => button.getClass().getSuperclass() != ButtonWidget.class
+# This version gives held keys back to the world after a menu by itself.
+/, HELD_KEYS,/ => ,

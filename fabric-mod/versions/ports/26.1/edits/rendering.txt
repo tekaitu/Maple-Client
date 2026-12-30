@@ -1,0 +1,86 @@
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+import com.mojang.blaze3d.platform.DepthTestFunction;
+====
+>>>>
+<<<<
+        .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false)
+====
+        .withDepthStencilState(java.util.Optional.empty())
+>>>>
+@@ dev/mapleclient/client/nativeui/MapleUiBlurRenderer.java
+<<<<
+import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;
+====
+import net.minecraft.client.renderer.Projection;
+import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+>>>>
+<<<<
+        final CachedOrthoProjectionMatrixBuffer projection;
+====
+        final ProjectionMatrixBuffer projection;
+>>>>
+<<<<
+        Backdrop(PostChain chain, CachedOrthoProjectionMatrixBuffer projection, int divisor) {
+====
+        Backdrop(PostChain chain, ProjectionMatrixBuffer projection, int divisor) {
+>>>>
+<<<<
+        CachedOrthoProjectionMatrixBuffer projection = new CachedOrthoProjectionMatrixBuffer(
+            "Maple UI backdrop projection", 0.1f, 1000f, false);
+====
+        ProjectionMatrixBuffer projection = new ProjectionMatrixBuffer("Maple UI backdrop projection");
+        Projection flat = new Projection();
+        flat.setupOrtho(0.1f, 1000f, minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), false);
+>>>>
+@@ dev/mapleclient/client/mixin/LightTextureMixin.java
+<<<<
+import net.minecraft.client.renderer.LightTexture;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+
+/** Fullbright: the seventh number of the light map's settings is its brightness. */
+@Mixin(LightTexture.class)
+public abstract class LightTextureMixin {
+    @ModifyArg(method = "updateLightTexture", require = 0,
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/buffers/Std140Builder;putFloat(F)Lcom/mojang/blaze3d/buffers/Std140Builder;", ordinal = 6))
+    private float maple$brightness(float vanilla) { return PvpHooks.brightness(vanilla); }
+====
+import net.minecraft.client.renderer.LightmapRenderStateExtractor;
+import net.minecraft.client.renderer.state.LightmapRenderState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Fullbright. */
+@Mixin(LightmapRenderStateExtractor.class)
+public abstract class LightTextureMixin {
+    @Inject(method = "extract", at = @At("RETURN"), require = 0)
+    private void maple$brightness(LightmapRenderState state, float partialTicks, CallbackInfo ci) {
+        if (state.needsUpdate) state.brightness = PvpHooks.brightness(state.brightness);
+    }
+>>>>
+@@ dev/mapleclient/client/ValueEntryScreen.java
+<<<<
+        if (hint == null) box.setFilter(s -> s.matches(min < 0 ? "-?\\d*" : "\\d*"));
+====
+>>>>
+<<<<
+            Integer n = parse(v, min, max);
+====
+            // Text fields lost their filter: what does not belong in a number is taken out again.
+            String number = (min < 0 && v.startsWith("-") ? "-" : "") + v.replaceAll("\\D", "");
+            if (!number.equals(v)) {
+                box.setValue(number);
+                return;
+            }
+            Integer n = parse(v, min, max);
+>>>>
+@@ dev/mapleclient/client/nativeui/MapleUiBlurRenderer.java
+<<<<
+                Identifier.fromNamespaceAndPath("maple_ui", "region_blur"), projection);
+====
+                Identifier.fromNamespaceAndPath("maple_ui", "region_blur"), flat, projection);
+>>>>

@@ -63,7 +63,7 @@ export function useAppData(): AppData {
 
   // Detection is cached; the requirement is applied in memory, so switching from
   // 1.21.11 to 1.8.9 does not run `java -version` on every candidate again.
-  const javaNeeded = requiredJava(selection.version);
+  const javaNeeded = requiredJava(selection.version, selection.loader);
   const detected = detection.state;
   const java = useMemo<ResourceState<JavaView>>(() => {
     if (detected.status !== "ready") return detected;

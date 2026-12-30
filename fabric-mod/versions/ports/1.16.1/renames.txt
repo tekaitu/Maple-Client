@@ -1,0 +1,15 @@
+# 1.16.2 renamed or added these.
+net.minecraft.client.CameraType => dev.mapleclient.client.compat.CameraType
+/mc\.options\.getCameraType\(\)/ => dev.mapleclient.client.compat.CameraType.of(mc.options)
+/mc\.options\.setCameraType\(/ => dev.mapleclient.client.compat.CameraType.set(mc.options, 
+/getColorTextureId\(\)/ => colorTextureId
+# A line of text is still text, and its order from right to left is made while it is drawn.
+net.minecraft.util.FormattedCharSequence => net.minecraft.network.chat.FormattedText
+FormattedCharSequence => FormattedText
+/text\.getVisualOrderText\(\)/ => (net.minecraft.network.chat.FormattedText) text
+/Language\.getInstance\(\)\.getVisualOrder\(body\(value\)\)/ => body(value)
+# A field's formatter gives plain letters; PlainTextMixin draws them in Maple's font.
+/setFormatter\(\(value, cursor\) -> MapleUi\.formatSearch\(value\)\)/ => setFormatter((value, cursor) -> value)
+/GuiMessage<\w+>/ => GuiMessage
+/addMessage\(Lnet\/minecraft\/network\/chat\/Component;IIZ\)V/ => addMessage(Lnet/minecraft/network/chat/FormattedText;IIZ)V
+/ \|\| self == RenderType\.glintTranslucent\(\)/ =>

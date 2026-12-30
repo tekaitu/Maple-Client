@@ -1,0 +1,69 @@
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+    @Redirect(method = "renderCrosshair", at = @At(value = "INVOKE", target = "Ldev/mapleclient/client/compat/CameraType;isFirstPerson()Z"), require = 0)
+    private boolean maple$crosshairView(CameraType view) { return PvpHooks.crosshairIn(view); }
+====
+    @Redirect(method = "renderCrosshair", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;thirdPersonView:I"), require = 0)
+    private int maple$crosshairView(net.minecraft.client.Options options) { return PvpHooks.crosshairIn(CameraType.of(options)) ? 0 : 1; }
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlainTextMixin.java
+<<<<
+    @Redirect(method = "renderButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/network/chat/FormattedText;FFI)I"), require = 0)
+    private int maple$text(Font font, com.mojang.blaze3d.vertex.PoseStack pose, FormattedText text, float x, float y, int color) {
+        // The game counts the width of the shadow into where the text ends; one unit less without it.
+        return maple$plain ? font.draw(pose, text, x, y, color) + 1 : font.drawShadow(pose, text, x, y, color);
+    }
+
+    @Redirect(method = "renderButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/lang/String;FFI)I"), require = 0)
+    private int maple$caret(Font font, com.mojang.blaze3d.vertex.PoseStack pose, String text, float x, float y, int color) { return maple$plain ? font.draw(pose, text, x, y, color) : font.drawShadow(pose, text, x, y, color); }
+====
+    /** The text, the hint and the caret all come as plain letters here. */
+    @Redirect(method = "renderButton", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;drawShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/lang/String;FFI)I"), require = 0)
+    private int maple$text(Font font, com.mojang.blaze3d.vertex.PoseStack pose, String text, float x, float y, int color) {
+        // The game counts the width of the shadow into where the text ends; one unit less without it.
+        return maple$plain ? font.draw(pose, dev.mapleclient.client.ui.MapleUi.formatSearch(text), x, y, color) + 1 : font.drawShadow(pose, text, x, y, color);
+    }
+>>>>
+
+@@ dev/mapleclient/client/compat/TextureSetup.java
+<<<<
+        @Override public void close() { }
+====
+>>>>
+
+@@ dev/mapleclient/client/render/SceneRenderer.java
+<<<<
+                if (TEXTURES[i] != null) TEXTURES[i].close();
+====
+                if (TEXTURES[i] != null) TEXTURES[i].releaseId();
+>>>>
+
+@@ dev/mapleclient/client/mod/ClientModContext.java
+<<<<
+            var at = tnt.getPosition(partial);
+            visitor.tnt(tnt.getId(), at.x, at.y, at.z, tnt.getFuse() - partial);
+====
+            visitor.tnt(tnt.getId(), net.minecraft.util.Mth.lerp(partial, tnt.xo, tnt.getX()), net.minecraft.util.Mth.lerp(partial, tnt.yo, tnt.getY()),
+                net.minecraft.util.Mth.lerp(partial, tnt.zo, tnt.getZ()), tnt.getFuse() - partial);
+>>>>
+
+@@ dev/mapleclient/client/mixin/PauseScreenMixin.java
+<<<<
+        target = "Lnet/minecraft/client/gui/screens/PauseScreen;drawCenteredString(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"))
+    private void maple$name(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.gui.Font font, Component name, int x, int y, int color) {
+        boolean ours = PauseButtons.restyled(this);
+        drawCenteredString(pose, font, ours ? MapleUi.heading(name.getString()) : name, x, ours ? PauseBar.nameTop(this) : y, color);
+====
+        target = "Lnet/minecraft/client/gui/screens/PauseScreen;drawCenteredString(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;III)V"))
+    private void maple$name(PauseScreen page, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.gui.Font font, net.minecraft.network.chat.FormattedText name, int x, int y, int color) {
+        boolean ours = PauseButtons.restyled(this);
+        drawCenteredString(pose, font, ours ? MapleUi.heading(name.getString()) : name, x, ours ? PauseBar.nameTop(this) : y, color);
+>>>>
+
+@@ dev/mapleclient/client/mixin/GlyphShadowMixin.java
+<<<<
+    @WrapOperation(method = "accept", require = 0, at = @At(value = "INVOKE",
+====
+    @WrapOperation(method = "onChar", require = 0, at = @At(value = "INVOKE",
+>>>>

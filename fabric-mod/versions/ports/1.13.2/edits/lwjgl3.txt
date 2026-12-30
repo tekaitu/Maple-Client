@@ -1,0 +1,189 @@
+@@ dev/mapleclient/legacy/ui/MapleLegacyScreen.java
+<<<<
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        shiftTapped = false;
+        if (ui != null && ui.mouse(mouseX - originX, mouseY - originY, button, true)) drain();
+        else super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override protected void mouseReleased(int mouseX, int mouseY, int button) {
+        if (ui != null && ui.mouse(mouseX - originX, mouseY - originY, button, false)) drain();
+        else super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override public void handleMouse() {
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0 && ui != null) {
+            double x = Mouse.getEventX() * width / (double) Math.max(1, client.window.getFramebufferWidth());
+            double y = height - Mouse.getEventY() * height / (double) Math.max(1, client.height) - 1;
+            // LWJGL 2 reports 120 per notch; Maple-UI counts notches.
+            if (ui.scroll(x - originX, y - originY, 0, wheel / 120.0)) drain();
+        }
+        super.handleMouse();
+    }
+
+    @Override public void handleKeyboard() {
+        super.handleKeyboard();
+        if (Keyboard.getEventKeyState()) return;
+        // Right Shift opens Maple and closes it again. It can also begin a capital letter, so only a tap on its own counts.
+        if (shiftTapped && Keyboard.getEventKey() == Keyboard.KEY_RSHIFT) {
+            shiftTapped = false;
+            client.setScreen(client.world == null ? parent : null);
+            return;
+        }
+        if (ui != null) {
+            int key = LegacyKeys.toGlfw(Keyboard.getEventKey());
+            if (key >= 0) ui.key(key, false, hasShiftDown(), hasControlDown(), hasAltDown());
+        }
+    }
+
+    @Override protected void keyPressed(char typed, int keyCode) {
+        shiftTapped = keyCode == Keyboard.KEY_RSHIFT && !Keyboard.isRepeatEvent();
+====
+    private int held;
+
+    @Override public final boolean mouseClicked(double x, double y, int button) {
+        clicked((int) Math.floor(x), (int) Math.floor(y), button);
+        return true;
+    }
+
+    @Override public final boolean mouseReleased(double x, double y, int button) {
+        released((int) Math.floor(x), (int) Math.floor(y), button);
+        return true;
+    }
+
+    @Override public final boolean mouseScrolled(double notches) {
+        if (ui != null && ui.scroll(OldInput.pointerX() - originX, OldInput.pointerY() - originY, 0, notches)) drain();
+        return true;
+    }
+
+    @Override public final boolean keyPressed(int key, int scancode, int modifiers) {
+        pressed((char) 0, GameKeys.pressed(key, scancode));
+        held = key;
+        return true;
+    }
+
+    @Override public final boolean charTyped(char typed, int modifiers) {
+        pressed(typed, Keyboard.KEY_NONE);
+        return true;
+    }
+
+    @Override public final boolean keyReleased(int key, int scancode, int modifiers) {
+        held = 0;
+        // Right Shift opens Maple and closes it again. It can also begin a capital letter, so only a tap on its own counts.
+        if (shiftTapped && key == Keyboard.KEY_RSHIFT) {
+            shiftTapped = false;
+            client.setScreen(client.world == null ? parent : null);
+            return true;
+        }
+        if (ui != null && LegacyKeys.toGlfw(key) >= 0) ui.key(key, false, hasShiftDown(), hasControlDown(), hasAltDown());
+        return true;
+    }
+
+    @Override public void clicked(int mouseX, int mouseY, int button) {
+        shiftTapped = false;
+        if (ui != null && ui.mouse(mouseX - originX, mouseY - originY, button, true)) drain();
+    }
+
+    @Override public void released(int mouseX, int mouseY, int button) {
+        if (ui != null && ui.mouse(mouseX - originX, mouseY - originY, button, false)) drain();
+    }
+
+    @Override public void pressed(char typed, int keyCode) {
+        shiftTapped = keyCode == Keyboard.KEY_RSHIFT && held != keyCode;
+>>>>
+<<<<
+        return typed >= ' ' && typed != 127 && typed != '\u00a7' && !hasControlDown() && ui.text(String.valueOf(typed));
+====
+        return typed >= ' ' && typed != 127 && typed != '\u00a7' && ui.text(String.valueOf(typed));
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyTitlePage.java
+<<<<
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+====
+    @Override public final boolean mouseClicked(double x, double y, int button) {
+        clicked((int) Math.floor(x), (int) Math.floor(y), button);
+        return true;
+    }
+
+    @Override public final boolean mouseReleased(double x, double y, int button) { return true; }
+    @Override public final boolean charTyped(char typed, int modifiers) { return true; }
+
+    @Override public final boolean keyPressed(int key, int scancode, int modifiers) {
+        pressed((char) 0, GameKeys.pressed(key, scancode));
+        return true;
+    }
+
+    @Override public void clicked(int mouseX, int mouseY, int button) {
+>>>>
+<<<<
+    @Override protected void keyPressed(char typed, int keyCode) {
+====
+    @Override public void pressed(char typed, int keyCode) {
+>>>>
+<<<<
+        buttons.clear();
+====
+        buttons.clear();
+        field_2557.clear();
+>>>>
+@@ dev/mapleclient/legacy/ui/MapleLegacyModsScreen.java
+<<<<
+    @Override protected void keyPressed(char typed, int keyCode) {
+        if (!model.listening()) super.keyPressed(typed, keyCode);
+        else if (keyCode == Keyboard.KEY_ESCAPE) model.stopListening();
+        else if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) model.unbind();
+        // Keys without a code of their own are numbered by their character, as in the game's Controls screen.
+        else model.bind(keyCode == Keyboard.KEY_NONE ? typed + 256 : keyCode);
+    }
+
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (!model.listening()) super.mouseClicked(mouseX, mouseY, button);
+====
+    @Override public void pressed(char typed, int keyCode) {
+        if (keyCode == Keyboard.KEY_NONE) {
+            // The letter of a key that was just bound must not end up in the search field.
+            if (!boundJustNow) super.pressed(typed, keyCode);
+            return;
+        }
+        boundJustNow = model.listening();
+        if (!boundJustNow) super.pressed(typed, keyCode);
+        else if (keyCode == Keyboard.KEY_ESCAPE) model.stopListening();
+        else if (keyCode == Keyboard.KEY_BACK || keyCode == Keyboard.KEY_DELETE) model.unbind();
+        else model.bind(keyCode);
+    }
+
+    private boolean boundJustNow;
+
+    @Override public void clicked(int mouseX, int mouseY, int button) {
+        if (!model.listening()) super.clicked(mouseX, mouseY, button);
+>>>>
+@@ dev/mapleclient/legacy/ui/MapleLegacyDashboardScreen.java
+<<<<
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+====
+    public void clicked(int mouseX, int mouseY, int button) {
+>>>>
+<<<<
+        else super.mouseClicked(mouseX, mouseY, button);
+====
+        else super.clicked(mouseX, mouseY, button);
+>>>>
+@@ dev/mapleclient/legacy/mixin/ScreenMixin.java
+<<<<
+    @Inject(method = "handleInput()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;handleMouse()V"))
+    private void maple$scroll(CallbackInfo ci) { LegacyMods.scrollTooltip(Mouse.getEventDWheel()); }
+
+====
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyKeyBinds.java
+<<<<
+            default: return GameOptions.getFormattedNameForKeyCode(code);
+====
+            default: return GameKeys.key(code).method_1443();
+>>>>
+<<<<
+        options().setKeyBindingCode(keys.get(row), code);
+====
+        options().setKeyBindingCode(keys.get(row), GameKeys.key(code));
+>>>>

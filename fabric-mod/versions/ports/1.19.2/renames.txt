@@ -1,0 +1,36 @@
+# 1.19.3 changed to another library for matrices, and renamed or added these.
+/net\.minecraft\.core\.registries\.BuiltInRegistries/ => net.minecraft.core.Registry
+BuiltInRegistries => Registry
+/org\.joml\.Matrix4f/ => com.mojang.math.Matrix4f
+/org\.joml\.Vector3f/ => com.mojang.math.Vector3f
+/org\.joml\.Vector4fc?/ => com.mojang.math.Vector4f
+Vector4fc => Vector4f
+/org\.joml\.Quaternionf/ => com.mojang.math.Quaternion
+Quaternionf => Quaternion
+/Lorg\/joml\/Matrix4f;/ => Lcom/mojang/math/Matrix4f;
+/Lorg\/joml\/Quaternionf;/ => Lcom/mojang/math/Quaternion;
+/Lcom\/mojang\/math\/Axis;/ => Lcom/mojang/math/Vector3f;
+com.mojang.math.Axis => com.mojang.math.Vector3f
+/\bAxis\./ => Vector3f.
+/new Matrix4f\(\)\.scaling\(/ => Matrix4f.createScaleMatrix(
+/(\bbutton|\bsearch|\brail|\(\(Button\) child\))\.getX\(\)/ => $1.x
+/(\bbutton|\bsearch|\brail|\(\(Button\) child\))\.getY\(\)/ => $1.y
+/\b(search|nameBox)\.setY\(([^;]*)\);/ => $1.y = $2;
+/, DEFAULT_NARRATION\)/ => )
+/\b(search|nameBox|box)\.setHint\(/ => ((dev.mapleclient.client.ui.MapleEditBox) $1).setHint(
+/@Override public void setHint\(/ => public void setHint(
+/@Override protected void updateWidgetNarration\(/ => @Override public void updateNarration(
+/connection\.sendCommand\(text\.substring\(1\)\)/ => commandSigned(text.substring(1), null)
+/connection\.sendChat\(text\)/ => chatSigned(text, null)
+/message\.signature\(\)/ => message.headerSignature()
+/Minecraft\.getInstance\(\)\.getFps\(\)/ => dev.mapleclient.client.mixin.FpsAccessor.maple\$fps()
+/(?<![.\w])getX\(\)/ => this.x
+/(?<![.\w])getY\(\)/ => this.y
+/import org\.joml\.Matrix3x2fc;/ => // not on this release
+/PoseStack maplePose, int tick, int mouseX, int mouseY, CallbackInfo ci/ => PoseStack maplePose, int tick, CallbackInfo ci
+/@Shadow @Final private Path packDir;/ => @Shadow @Final private java.io.File packDir;
+/sortedPacks\(model\.getUnselected\(\), packDir\)/ => sortedPacks(model.getUnselected(), packDir.toPath())
+/PoseStack;translate\(FFF\)V/ => PoseStack;translate(DDD)V
+/maple\$lift\(PoseStack pose, float x, float y, float z\)/ => maple\$lift(PoseStack pose, double x, double y, double z)
+# The buttons of the pause menu are the page's own again.
+/\n *else if \(child instanceof net\.minecraft\.client\.gui\.components\.events\.ContainerEventHandler grid\)\n.*/ =>

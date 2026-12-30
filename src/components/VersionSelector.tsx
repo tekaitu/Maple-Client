@@ -403,7 +403,7 @@ export function VersionSelector({
       {java && (
         <p className={`version-java version-java-${java.tone} small`} role="status">
           {java.label}
-          {java.tone === "warn" && !installed ? " · this build only installs Java 21-era versions." : ""}
+          {java.tone === "warn" && !installed ? " · Maple can install the right Java for you." : ""}
         </p>
       )}
 

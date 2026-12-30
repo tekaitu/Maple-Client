@@ -2527,7 +2527,7 @@ describe("Versions", () => {
     await waitFor(() => expect(mocked.installGame).toHaveBeenCalledWith("1.21.11", "vanilla", null));
   });
 
-  it("downloads OptiFine directly or installs a local jar on 1.8.9 while disabling Fabric", async () => {
+  it("downloads OptiFine directly or installs a local jar on 1.8.9, where Fabric is offered too", async () => {
     catalog();
     const vanilla189 = instanceView({
       id: "a",
@@ -2552,7 +2552,7 @@ describe("Versions", () => {
     goTo("Versions");
     fireEvent.click(await screen.findByRole("button", { name: "1.8.9" }));
     const fabricRadio = screen.getByRole("radio", { name: "Fabric" }) as HTMLButtonElement;
-    expect(fabricRadio.disabled).toBe(true);
+    expect(fabricRadio.disabled).toBe(false);
     fireEvent.click(screen.getByRole("radio", { name: "Vanilla" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Download OptiFine" }));

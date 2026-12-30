@@ -1,0 +1,21 @@
+// Every folder here with a port.properties is one Maple build for one or more Minecraft releases.
+// -Pport=<folder>[,<folder>] sets up only those; without it all of them are set up, which downloads every Minecraft version.
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'maple-client-ports'
+
+def wanted = providers.gradleProperty('port').orNull?.split(',')?.collect { it.trim() }
+def available = rootDir.listFiles().findAll { new File(it, 'port.properties').isFile() }*.name.sort()
+def unknown = (wanted ?: []) - available
+if (!unknown.isEmpty()) throw new GradleException("No such port: ${unknown}. Available: ${available}")
+(wanted ?: available).each { name ->
+    // A project name may not hold dots next to Gradle's own path rules, so the folder keeps the readable name.
+    include name
+    project(":${name}").projectDir = new File(rootDir, name)
+}

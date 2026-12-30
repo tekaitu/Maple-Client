@@ -16,7 +16,7 @@ import {
 } from "./Icons";
 import { Select } from "./Select";
 import { Banner, Badge } from "./ui";
-import { INSTANCE_ICONS, iconLabel, supportsFabric } from "../core/instances";
+import { NO_MAPLE_BUILD, INSTANCE_ICONS, iconLabel, supportsFabric } from "../core/instances";
 import { InstanceIconBadge } from "./InstanceIconBadge";
 import { VersionArt } from "./VersionCard";
 import { readImageFile, writeInstanceIcon } from "../core/instanceIcons";
@@ -516,7 +516,7 @@ export function CreateInstanceDialog({
                         aria-checked={loader === id}
                         className={loader === id ? "seg-on" : ""}
                         disabled={id === "fabric" && !fabricSupported}
-                        title={id === "fabric" && !fabricSupported ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                        title={id === "fabric" && !fabricSupported ? NO_MAPLE_BUILD : undefined}
                         onClick={() => (id === "fabric" && !fabricSupported ? undefined : setLoader(id))}
                       >
                         {loader === id && <CheckIcon />}

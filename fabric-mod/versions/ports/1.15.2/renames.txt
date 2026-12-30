@@ -1,0 +1,68 @@
+# 1.16 renamed or added these.
+net.minecraft.network.chat.MutableComponent => net.minecraft.network.chat.Component
+MutableComponent => Component
+/import net\.minecraft\.network\.chat\.(FormattedText|CommonComponents);/ => // not on this release
+/\bitem\.isOnGround\(\)/ => item.onGround
+/Util\.ioPool\(\)/ => Util.backgroundExecutor()
+/ClipContext\.Block\.VISUAL/ => ClipContext.Block.COLLIDER
+/getSelectedPacks\(\)/ => getSelected()
+NETHERITE_HELMET => DIAMOND_HELMET
+VIEW_OFFSET_Z_LAYERING => PROJECTION_LAYERING
+/level\.dimensionType\(\)\.hasSkyLight\(\)/ => level.dimension.isHasSkyLight()
+/ \|\| self == RenderType\.(?:armorEntityGlint|entityGlintDirect|glintDirect|armorGlint)\(\)/ =>
+/mc\.shouldEntityAppearGlowing\(player\)/ => (player.isGlowing() || mc.player != null && mc.player.isSpectator() && mc.options.keySpectatorOutlines.isDown())
+/net\.minecraft\.util\.FastColor\.ARGB32\.color\(\(int\) \(alpha \* 255\), \(int\) \(red \* 255\), \(int\) \(green \* 255\), \(int\) \(blue \* 255\)\)/ => (int) (alpha * 255) << 24 | (int) (red * 255) << 16 | (int) (green * 255) << 8 | (int) (blue * 255)
+
+# The interface is drawn with the graphics card's own matrix here; nobody hands a stack around.
+/com\.mojang\.blaze3d\.vertex\.PoseStack maplePose, / =>
+/GuiGraphics\.of\((?:maplePose|MAPLE_HERE)\)/ => GuiGraphics.page()
+/\bmaplePose, / =>
+/, com\.mojang\.blaze3d\.vertex\.PoseStack same/ =>
+/(target = "Lnet\/minecraft\/client\/gui\/[\w\/$]+;\w+\()Lcom\/mojang\/blaze3d\/vertex\/PoseStack;/ => $1
+/\b(render(?:Button)?)\(g\.pose\(\), ?/ => $1(
+
+# Buttons and keys have plain letters.
+/getMessage\(\)\.getString\(\)/ => getMessage()
+/BACK\.equals\(button\.getMessage\(\)\)/ => BACK.getString().equals(button.getMessage())
+/getTranslatedKeyMessage\(\)\.getString\(\)/ => getTranslatedKeyMessage()
+/super\(x, y, w, h, (label|text), action\)/ => super(x, y, w, h, $1.getString(), action)
+/(super\((?:\w+(?:\.\w+\(\))?, ){4})new net\.minecraft\.network\.chat\.TextComponent\((.*?)\)(, (?:b ->|action\))|\);)/ => $1$2$3
+/setMessage\((minecraft\.isLocalServer\(\) \? .*?TranslatableComponent\("[\w.]+"\))( : .*?TranslatableComponent\("[\w.]+"\))\)/ => setMessage($1.getString()$2.getString())
+/super\(InputFont\.of\(font\), x, y, w, h, narration\)/ => super(InputFont.of(font), x, y, w, h, narration.getString())
+/super\(x, y, width, height, narration\)/ => super(x, y, width, height, narration.getString())
+/(w = getWidth\(\), )?h = getHeight\(\)/ => $1h = this.height
+/(this\.\w+ [+]|size =|getWidth\(\) \/ 2f, this\.y [+]) getHeight\(\)/ => $1 this.height
+/h = button\.getHeight\(\)/ => h = dev.mapleclient.client.compat.Heights.of(button)
+/rail\.getHeight\(\)/ => dev.mapleclient.client.compat.Heights.of(rail)
+
+# A text knows sixteen colours and no fonts.
+/net\.minecraft\.network\.chat\.TextColor\.fromRgb\(/ => dev.mapleclient.client.compat.Texts.colour(
+/\bstyle\.withColor\(/ => style.setColor(
+/\bstyle\.withBold\(/ => style.setBold(
+/\.withClickEvent\(/ => .setClickEvent(
+/\.withHoverEvent\(/ => .setHoverEvent(
+/\b(f|font|mc\.font|Minecraft\.getInstance\(\)\.font)\.width\((component|text|entry\.text|value|event\.getName\(\)|make\(value\)|style\.apply\((?:value|s \+ "…")\))\)/ => dev.mapleclient.client.compat.Texts.width($1, $2)
+/titleScale\(net\.minecraft\.client\.gui\.Font font, net\.minecraft\.network\.chat\.Component title, net\.minecraft\.network\.chat\.Component subtitle/ => titleScale(net.minecraft.client.gui.Font font, String title, String subtitle
+/net\.minecraft\.client\.gui\.screens\.packs\.PackSelectionModel\.Entry/ => net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry
+
+# The chat keeps whole texts.
+/addMessage\(Lnet\/minecraft\/network\/chat\/FormattedText;IIZ\)V/ => addMessage(Lnet/minecraft/network/chat/Component;IIZ)V
+/ComponentRenderUtils;wrapComponents\(Lnet\/minecraft\/network\/chat\/FormattedText;ILnet\/minecraft\/client\/gui\/Font;\)/ => ComponentRenderUtils;wrapComponents(Lnet/minecraft/network/chat/Component;ILnet/minecraft/client/gui/Font;ZZ)
+/private FormattedText maple\$hideName\(FormattedText message\) \{ return message instanceof Component text \? PvpHooks\.hideNameInChat\(text\) : message; \}/ => private Component maple\$hideName(Component message) { return PvpHooks.hideNameInChat(message); }
+/List<FormattedText>/ => List<Component>
+/formatNameForTeam\(Lnet\/minecraft\/world\/scores\/Team;Lnet\/minecraft\/network\/chat\/Component;\)Lnet\/minecraft\/network\/chat\/MutableComponent;/ => formatNameForTeam(Lnet/minecraft/world/scores/Team;Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/Component;
+
+/\(float\) player\.getAttributeValue\(Attributes\.MAX_HEALTH\)/ => player.getMaxHealth()
+/import net\.minecraft\.world\.entity\.ai\.attributes\.Attributes;/ => // not on this release
+# The armour layer was split in two, and items in the interface had a method of their own.
+net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer => net.minecraft.client.renderer.entity.layers.AbstractArmorLayer
+/@Mixin\(HumanoidArmorLayer\.class\)/ => @Mixin(net.minecraft.client.renderer.entity.layers.AbstractArmorLayer.class)
+/tryRenderGuiItem\(Lnet\/minecraft\/world\/entity\/LivingEntity;Lnet\/minecraft\/world\/item\/ItemStack;II\)V/ => renderAndDecorateItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;II)V
+/maple\$screenshotButton\(Style style, (CallbackInfoReturnable<Boolean> cir)\) \{(\s+)if \(/ => maple\$screenshotButton(net.minecraft.network.chat.Component text, $1) {$2Style style = text == null ? null : text.getStyle();$2if (
+/renderNameTag\(Lnet\/minecraft\/world\/entity\/Entity;Lnet\/minecraft\/network\/chat\/Component;/ => renderNameTag(Lnet/minecraft/world/entity/Entity;Ljava/lang/String;
+/(maple\$nametag\(EntityRenderer<\?> self, Entity entity, )Component name/ => $1String name
+/Nametags\.decorate\(name, entity\)/ => Nametags.decorate(entity.getDisplayName(), entity)
+/original\.call\(self, entity, shown, pose/ => original.call(self, entity, shown.getColoredString(), pose
+/Gui;drawBackdrop\(Lnet\/minecraft\/client\/gui\/Font;III\)V/ => Gui;drawBackdrop(Lnet/minecraft/client/gui/Font;II)V
+/(maple\$actionBarArea\(Gui self, Font font, int y, int width), int color/ => $1
+/original\.call\(self, font, y, width, color\)/ => original.call(self, font, y, width)

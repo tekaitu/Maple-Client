@@ -1,0 +1,138 @@
+@@ dev/mapleclient/legacy/mod/LegacyMods.java
+<<<<
+    private static final HeldKeysMod HELD_KEYS = new HeldKeysMod();
+====
+>>>>
+<<<<
+    /** The mouse belongs to the world again after a menu. The game let go of all keys when the menu opened. */
+    public static void menuClosed(MinecraftClient game) {
+        if (!on(HELD_KEYS)) return;
+        // Mouse buttons have numbers below 0. They stay out, as in newer versions: the click that closed the menu must not hit anything.
+        for (KeyBinding key : game.options.allKeys) if (dev.mapleclient.legacy.input.GameKeys.code(key) > 0 && Keyboard.isKeyDown(dev.mapleclient.legacy.input.GameKeys.code(key))) KeyBinding.setKeyPressed(dev.mapleclient.legacy.input.GameKeys.code(key), true);
+    }
+
+====
+>>>>
+<<<<
+        @Override public String name(ResourcePackWidget pack) { return pack instanceof ResourcePackEntryWidget ? ((ResourcePackEntryWidget) pack).getEntry().getName() : ""; }
+        @Override public long time(ResourcePackWidget pack) {
+            return pack instanceof ResourcePackEntryWidget ? ((ResourcePackEntryAccessor) ((ResourcePackEntryWidget) pack).getEntry().getResourcePack()).maple$file().lastModified() : 0;
+        }
+====
+        @Override public String name(ResourcePackWidget pack) { return pack.method_2681().method_14457().method_10863(); }
+        /** Packs from the player's folder are known as "file/" and the name of the file. */
+        @Override public long time(ResourcePackWidget pack) {
+            String id = pack.method_2681().method_14463();
+            return id.startsWith("file/") ? new java.io.File(MinecraftClient.getInstance().getResourcePackDir(), id.substring(5)).lastModified() : 0;
+        }
+>>>>
+<<<<
+    public static boolean hidesParticle(int kind, double x, double y, double z) {
+        if (kind == ParticleType.LARGE_EXPLOSION.getId() || kind == ParticleType.HUGE_EXPLOSION.getId()) return hidesExplosions();
+        if (kind != ParticleType.MOB_SPELL.getId() && kind != ParticleType.AMBIENT_MOB_SPELL.getId() || !PARTICLES.hidesMyBubbles(config())) return false;
+====
+    /** The names of these are explosion, explosion_emitter, entity_effect and ambient_entity_effect. */
+    public static boolean hidesParticle(net.minecraft.particle.ParticleEffect kind, double x, double y, double z) {
+        if (kind == net.minecraft.particle.ParticleTypes.field_11236 || kind == net.minecraft.particle.ParticleTypes.field_11221) return hidesExplosions();
+        if (kind != net.minecraft.particle.ParticleTypes.field_11226 && kind != net.minecraft.particle.ParticleTypes.field_11225 || !PARTICLES.hidesMyBubbles(config())) return false;
+>>>>
+<<<<
+            // The arms cross in the middle of pixel 7 of the 16-pixel sprite, which the game puts at the middle of the screen.
+            GlStateManager.translate(window.getWidth() / 2 + 0.5f, window.getHeight() / 2 + 0.5f, 0f);
+            GlStateManager.scale(scale, scale, 1f);
+            GlStateManager.translate(-0.5f, -0.5f, 0f);
+            hud.drawTexture(-7, -7, 0, 0, 16, 16);
+====
+            // The sprite is 15 pixels wide and its middle is the middle of the screen, also between two pixels.
+            GlStateManager.translate(window.getWidth() / 2f, window.getHeight() / 2f, 0f);
+            GlStateManager.scale(scale, scale, 1f);
+            hud.drawTexture(-7.5f, -7.5f, 0, 0, 15, 15);
+>>>>
+<<<<
+import net.minecraft.client.gui.screen.resourcepack.ResourcePackEntryWidget;
+====
+>>>>
+@@ dev/mapleclient/legacy/hud/LegacyModContext.java
+<<<<
+        for (ResourcePackLoader.Entry pack : game().getResourcePackLoader().getSelectedResourcePacks()) names.add(0, pack.getName());
+====
+        // Without the game's own pack, which is always on.
+        for (net.minecraft.client.resource.ClientResourcePackProfile pack : game().getResourcePackManager().getEnabledProfiles())
+            if (pack.method_14463().startsWith("file/") || pack.method_14463().startsWith("server")) names.add(0, pack.method_14457().method_10863());
+>>>>
+@@ dev/mapleclient/legacy/mixin/InGameHudMixin.java
+<<<<
+        // The game switches to 2D drawing in here, and the screen drawn next relies on it.
+        MinecraftClient.getInstance().gameRenderer.setupHudMatrixMode();
+====
+>>>>
+@@ dev/mapleclient/legacy/mixin/MultiplayerScreenMixin.java
+<<<<
+        client.connect((ClientWorld) null);
+====
+        client.joinWorld((ClientWorld) null);
+>>>>
+@@ dev/mapleclient/legacy/hud/LegacyWorldView.java
+<<<<
+        FloatBuffer model = CameraMatricesAccessor.maple$model(), projection = CameraMatricesAccessor.maple$projection();
+====
+        CameraMatricesAccessor view = (CameraMatricesAccessor) CameraMatricesAccessor.maple$view();
+        FloatBuffer model = view.maple$model(), projection = view.maple$projection();
+>>>>
+@@ dev/mapleclient/legacy/ui/LegacyTitlePage.java
+<<<<
+        if (!scene || !LegacyScene.covers()) ((TitleScreenAccessor) (TitleScreen) this).maple$panorama(mouseX, mouseY, partialTicks);
+====
+        if (!scene || !LegacyScene.covers()) ((TitleScreenAccessor) (TitleScreen) this).maple$panorama().method_3317(partialTicks);
+>>>>
+@@ dev/mapleclient/legacy/ui/MapleLegacyTitleScreen.java
+<<<<
+    @Override protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (over != null && !news.panel.contains(mouseX, mouseY)) open(null);
+        else super.mouseClicked(mouseX, mouseY, button);
+====
+    @Override public void clicked(int mouseX, int mouseY, int button) {
+        if (over != null && !news.panel.contains(mouseX, mouseY)) open(null);
+        else super.clicked(mouseX, mouseY, button);
+>>>>
+@@ dev/mapleclient/legacy/mod/LegacyMods.java
+<<<<
+import dev.mapleclient.legacy.mixin.ResourcePackEntryAccessor;
+====
+>>>>
+<<<<
+    private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(true);
+====
+    /** This version runs Java without a desktop, and GLFW puts only text on the clipboard. */
+    private static final ScreenshotToolsMod SCREENSHOTS = new ScreenshotToolsMod(false);
+>>>>
+<<<<
+        float scale = model.getTransformation().getTransformation(ModelTransformation.Mode.GROUND).scale.y;
+====
+        float scale = model.getTransformation().getTransformation(ModelTransformation.Mode.GROUND).scale.method_4945();
+>>>>
+<<<<
+    public static void drawBlockOutline(Box box, float red, float green, float blue, float alpha) {
+        if (!on(BLOCK_OUTLINE) || BLOCK_OUTLINE.shows(config())) WorldRenderer.drawBox(box, blockOutlineColor(0, red), blockOutlineColor(1, green), blockOutlineColor(2, blue), blockOutlineColor(3, alpha));
+        int argb = on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.fill(config()) : 0;
+        if (argb == 0) return;
+====
+    /** Blocks have real shapes since this version. The filled sides cover each part of the shape, a hair outside of it. */
+    public static void drawBlockOutline(net.minecraft.util.shape.VoxelShape shape, double left, double bottom, double near, float red, float green, float blue, float alpha) {
+        if (!on(BLOCK_OUTLINE) || BLOCK_OUTLINE.shows(config())) WorldRenderer.drawShapeOutline(shape, left, bottom, near, blockOutlineColor(0, red), blockOutlineColor(1, green), blockOutlineColor(2, blue), blockOutlineColor(3, alpha));
+        int argb = on(BLOCK_OUTLINE) ? BLOCK_OUTLINE.fill(config()) : 0;
+        if (argb == 0) return;
+        final double hair = 0.002;
+>>>>
+<<<<
+        BoxSides.add(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, (x, y, z) -> buffer.vertex(x, y, z).next());
+====
+        shape.forEachBox((x0, y0, z0, x1, y1, z1) -> BoxSides.add(left + x0 - hair, bottom + y0 - hair, near + z0 - hair, left + x1 + hair, bottom + y1 + hair, near + z1 + hair,
+            (x, y, z) -> buffer.vertex(x, y, z).next()));
+>>>>
+@@ dev/mapleclient/legacy/mod/LegacyNametags.java
+<<<<
+                NAMES.text(entity.getEntityId(), entity.getCustomName().method_10863(), entity.x, entity.y, entity.z, entity.y + entity.height + 0.5);
+====
+                NAMES.text(entity.getEntityId(), entity.getName().method_10863(), entity.x, entity.y, entity.z, entity.y + entity.height + 0.5);
+>>>>

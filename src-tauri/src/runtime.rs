@@ -27,8 +27,8 @@ pub const METADATA_URL: &str = "https://api.adoptium.net/v3/assets/latest/21/hot
 /// Folder (inside the runtime folder) that holds the installed versions.
 pub const MANAGED_DIR: &str = "temurin-21";
 /// Java versions this launcher can install. Minecraft 1.8 - 1.16 need 8,
-/// 1.17 - 1.20.4 need 17, and 1.20.5 and newer need 21.
-pub const SUPPORTED_MAJORS: [u32; 3] = [8, 17, 21];
+/// 1.17 - 1.20.4 need 17, 1.20.5 - 1.21.11 need 21, and 26.1 and newer need 25.
+pub const SUPPORTED_MAJORS: [u32; 4] = [8, 17, 21, 25];
 
 pub fn supported_major(major: u32) -> bool {
     SUPPORTED_MAJORS.contains(&major)
@@ -722,7 +722,7 @@ pub fn install_java_major(
 ) -> Result<InstallOutcome, InstallError> {
     if !supported_major(major_wanted) {
         return Err(InstallError::failed(format!(
-            "Maple Client cannot install Java {major_wanted}. It can install Java 8, 17 and 21."
+            "Maple Client cannot install Java {major_wanted}. It can install Java 8, 17, 21 and 25."
         )));
     }
     progress(

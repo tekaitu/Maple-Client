@@ -1,0 +1,351 @@
+@@ dev/mapleclient/client/compat/GuiGraphics.java
+<<<<
+        void gradient(PoseStack pose, int left, int top, int right, int bottom, int from, int to) { fillGradient(pose, left, top, right, bottom, from, to); }
+        void picture(PoseStack pose, int x, int y, int u, int v, int width, int height) { blit(pose, x, y, u, v, width, height); }
+====
+        void gradient(PoseStack pose, int left, int top, int right, int bottom, int from, int to) {
+            enter(pose);
+            fillGradient(left, top, right, bottom, from, to);
+            RenderSystem.popMatrix();
+        }
+        void picture(PoseStack pose, int x, int y, int u, int v, int width, int height) {
+            enter(pose);
+            blit(x, y, u, v, width, height);
+            RenderSystem.popMatrix();
+        }
+>>>>
+<<<<
+    public static GuiGraphics of(PoseStack pose) {
+====
+    /** The game moves its interface with the graphics card's matrix, so Maple's own stack starts from there. */
+    private static final PoseStack PAGE = new PoseStack();
+
+    public static GuiGraphics page() { return of(PAGE); }
+
+    private static void enter(PoseStack pose) {
+        RenderSystem.pushMatrix();
+        RenderSystem.multMatrix(pose.last().pose());
+    }
+
+    public static GuiGraphics of(PoseStack pose) {
+>>>>
+<<<<
+        GuiComponent.fill(pose, left, top, right, bottom, color);
+====
+        GuiComponent.fill(pose.last().pose(), left, top, right, bottom, color);
+>>>>
+<<<<
+        GuiComponent.blit(pose, x, y, width, height, u, v, partWidth, partHeight, pictureWidth, pictureHeight);
+====
+        enter(pose);
+        GuiComponent.blit(x, y, width, height, u, v, partWidth, partHeight, pictureWidth, pictureHeight);
+        RenderSystem.popMatrix();
+>>>>
+<<<<
+    public int drawString(Font font, Component text, int x, int y, int color) { return drawString(font, (net.minecraft.network.chat.FormattedText) text, x, y, color, true); }
+    public int drawString(Font font, Component text, int x, int y, int color, boolean shadow) { return drawString(font, (net.minecraft.network.chat.FormattedText) text, x, y, color, shadow); }
+====
+    public int drawString(Font font, Component text, int x, int y, int color) { return drawString(font, text, x, y, color, true); }
+    public int drawString(Font font, Component text, int x, int y, int color, boolean shadow) { return drawString(Texts.font(font, text), text.getColoredString(), x, y, color, shadow); }
+>>>>
+<<<<
+    public int drawString(Font font, FormattedText text, int x, int y, int color, boolean shadow) {
+        int end = font.drawInBatch(text, x, y, color, shadow, pose.last().pose(), buffers, false, 0, 15728880);
+        flush();
+        return end;
+    }
+====
+>>>>
+<<<<
+        net.minecraft.client.gui.GuiComponent.blit(pose, x, y, size, size, 8, 8, 8, 8, 64, 64);
+        RenderSystem.enableBlend();
+        net.minecraft.client.gui.GuiComponent.blit(pose, x, y, size, size, 40, 8, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
+====
+        enter(pose);
+        net.minecraft.client.gui.GuiComponent.blit(x, y, size, size, 8, 8, 8, 8, 64, 64);
+        RenderSystem.enableBlend();
+        net.minecraft.client.gui.GuiComponent.blit(x, y, size, size, 40, 8, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
+        RenderSystem.popMatrix();
+>>>>
+
+@@ dev/mapleclient/client/compat/PlainTextArea.java
+<<<<
+    private final TextFieldHelper edit;
+====
+    private final TextEditor edit;
+>>>>
+<<<<
+        edit = new TextFieldHelper(() -> value, this::change, TextFieldHelper.createClipboardGetter(mc), TextFieldHelper.createClipboardSetter(mc), text -> text.length() <= limit);
+====
+        edit = new TextEditor(() -> value, this::change, text -> text.length() <= limit);
+>>>>
+<<<<
+        font.getSplitter().splitLines(value, width - 2 * PADDING, Style.EMPTY, false, (style, start, end) -> lines.add(new Line(start, end)));
+====
+        for (int from = 0; from < value.length(); ) {
+            int end = value.indexOf('\n', from), stop = end < 0 ? value.length() : end;
+            int fits = font.indexAtWidth(value.substring(from, stop), width - 2 * PADDING);
+            boolean whole = from + fits >= stop;
+            lines.add(new Line(from, whole ? stop : from + fits));
+            // The space or the end of the line that parts two lines belongs to neither.
+            from = whole ? stop + 1 : from + fits + (value.charAt(from + fits) == ' ' ? 1 : 0);
+        }
+>>>>
+<<<<
+        int index = font.plainSubstrByWidth(text, (int) Math.max(0, left)).length();
+====
+        int index = font.substrByWidth(text, (int) Math.max(0, left)).length();
+>>>>
+<<<<
+    @Override public void renderButton(PoseStack pose, int mouseX, int mouseY, float delta) {
+====
+    @Override public void renderButton(int mouseX, int mouseY, float delta) {
+>>>>
+<<<<
+            if (typing && from < to && from <= line.end && to > line.start) GuiComponent.fill(pose, left + widthTo(i, from), at - 1, left + widthTo(i, to) + 1, at + LINE - 1, SELECTED);
+            font.draw(pose, value.substring(line.start, line.end), left, at, color);
+====
+            if (typing && from < to && from <= line.end && to > line.start) GuiComponent.fill(left + widthTo(i, from), at - 1, left + widthTo(i, to) + 1, at + LINE - 1, SELECTED);
+            font.draw(value.substring(line.start, line.end), left, at, color);
+>>>>
+<<<<
+        GuiComponent.fill(pose, place, at - 1, place + 1, at + LINE - 1, color);
+====
+        GuiComponent.fill(place, at - 1, place + 1, at + LINE - 1, color);
+>>>>
+
+@@ dev/mapleclient/client/ui/StyledTexts.java
+<<<<
+    private final Style style;
+====
+    private final ResourceLocation font;
+>>>>
+<<<<
+    StyledTexts(ResourceLocation font) { style = font == null ? null : Style.EMPTY.withFont(font); }
+====
+    StyledTexts(ResourceLocation font) { this.font = font; }
+>>>>
+<<<<
+        return style == null || Look.MINECRAFT_FONT ? new net.minecraft.network.chat.TextComponent(value) : new net.minecraft.network.chat.TextComponent(value).setStyle(style);
+====
+        return font == null || Look.MINECRAFT_FONT ? new net.minecraft.network.chat.TextComponent(value) : new dev.mapleclient.client.compat.FontText(value, font);
+>>>>
+
+@@ dev/mapleclient/client/ui/MapleUi.java
+<<<<
+    public static FormattedText formatSearch(String value) { return body(value); }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlainTextMixin.java
+<<<<
+    private int maple$text(Font font, com.mojang.blaze3d.vertex.PoseStack pose, String text, float x, float y, int color) {
+====
+    private int maple$text(Font font, String text, float x, float y, int color) {
+>>>>
+<<<<
+        return maple$plain ? font.draw(pose, dev.mapleclient.client.ui.MapleUi.formatSearch(text), x, y, color) + 1 : font.drawShadow(pose, text, x, y, color);
+====
+        return maple$plain ? font.draw(text, x, y, color) + 1 : font.drawShadow(text, x, y, color);
+>>>>
+
+@@ dev/mapleclient/client/mixin/PauseScreenMixin.java
+<<<<
+        target = "Lnet/minecraft/client/gui/screens/PauseScreen;drawCenteredString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/FormattedText;III)V"))
+    private void maple$name(PauseScreen page, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.gui.Font font, net.minecraft.network.chat.FormattedText name, int x, int y, int color) {
+        boolean ours = PauseButtons.restyled(this);
+        drawCenteredString(pose, font, ours ? MapleUi.heading(name.getString()) : name, x, ours ? PauseBar.nameTop(this) : y, color);
+====
+        target = "Lnet/minecraft/client/gui/screens/PauseScreen;drawCenteredString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"))
+    private void maple$name(PauseScreen page, net.minecraft.client.gui.Font font, String name, int x, int y, int color) {
+        boolean ours = PauseButtons.restyled(this);
+        drawCenteredString(ours ? dev.mapleclient.client.compat.Texts.font(font, MapleUi.heading(name)) : font, name, x, ours ? PauseBar.nameTop(this) : y, color);
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        text.visit((style, part) -> {
+            out.append(new net.minecraft.network.chat.TextComponent(NickHiderMod.replace(part, own, shown)).withStyle(style));
+            return java.util.Optional.empty();
+        }, net.minecraft.network.chat.Style.EMPTY);
+====
+        for (net.minecraft.network.chat.Component part : text)
+            out.append(new net.minecraft.network.chat.TextComponent(NickHiderMod.replace(part.getContents(), own, shown)).setStyle(part.getStyle().copy()));
+>>>>
+<<<<
+        button.setMessage(new net.minecraft.network.chat.TextComponent(dev.mapleclient.core.player.LeaveGuardMod.LABEL));
+====
+        button.setMessage(dev.mapleclient.core.player.LeaveGuardMod.LABEL);
+>>>>
+<<<<
+    public static net.minecraft.network.chat.Component packOrder() { return new net.minecraft.network.chat.TextComponent(PACKS.button(cfg())); }
+====
+    public static String packOrder() { return PACKS.button(cfg()); }
+>>>>
+<<<<
+    public static java.util.stream.Stream<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry> sortedPacks(
+            java.util.stream.Stream<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry> packs, java.nio.file.Path folder) {
+====
+    public static java.util.List<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry> sortedPacks(
+            java.util.List<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry> packs, java.nio.file.Path folder) {
+>>>>
+<<<<
+        return PACKS.sorted(cfg(), packs.toList(), new dev.mapleclient.core.pack.PackOrganizerMod.Packs<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry>() {
+====
+        return PACKS.sorted(cfg(), packs, new dev.mapleclient.core.pack.PackOrganizerMod.Packs<net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry>() {
+>>>>
+<<<<
+            @Override public String name(net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry pack) { return pack.getTitle().getString(); }
+====
+            @Override public String name(net.minecraft.client.gui.screens.resourcepacks.lists.ResourcePackList.ResourcePackEntry pack) { return pack.getResourcePack().getTitle().getString(); }
+>>>>
+<<<<
+                String id = ((dev.mapleclient.client.mixin.PackEntryAccessor) pack).maple$pack().getId();
+====
+                String id = pack.getResourcePack().getId();
+>>>>
+<<<<
+        }).stream();
+====
+        });
+>>>>
+
+@@ dev/mapleclient/client/mod/ClientModContext.java
+<<<<
+                ? "world " + server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName()
+====
+                ? "world " + server.getLevelIdName()
+>>>>
+<<<<
+    private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimensionKey;
+====
+    private net.minecraft.world.level.dimension.DimensionType dimensionKey;
+>>>>
+<<<<
+        if (level.dimension() != dimensionKey) {
+            dimensionKey = level.dimension();
+            dimension = dimensionKey.location().toString();
+====
+        if (level.dimension.getType() != dimensionKey) {
+            dimensionKey = level.dimension.getType();
+            dimension = String.valueOf(net.minecraft.world.level.dimension.DimensionType.getName(dimensionKey));
+>>>>
+
+@@ dev/mapleclient/client/ui/ServerRowArt.java
+<<<<
+        if (Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen list) list.setToolTip(lines);
+====
+        if (Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen list)
+            list.setToolTip(lines.stream().map(Component::getColoredString).collect(java.util.stream.Collectors.joining("\n")));
+>>>>
+
+@@ dev/mapleclient/client/ui/InputFont.java
+<<<<
+    /** Every {@link Font} of the game has this, added by a mixin. */
+    public interface Source { Function<ResourceLocation, FontSet> maple$glyphs(); }
+
+    private static Font base, body, small;
+====
+>>>>
+<<<<
+    public static Font of(Font font) { return prepare(font) ? body : font; }
+====
+    public static Font of(Font font) { return Look.MINECRAFT_FONT ? font : dev.mapleclient.client.compat.Texts.font(MapleUi.UI_FONT_DESC); }
+>>>>
+<<<<
+    public static Font small(Font font) { return prepare(font) ? small : font; }
+====
+    public static Font small(Font font) { return Look.MINECRAFT_FONT ? font : dev.mapleclient.client.compat.Texts.font(MapleUi.UI_SMALL_DESC); }
+>>>>
+<<<<
+    private static boolean prepare(Font font) {
+        if (font == base) return true;
+        if (!((Object) font instanceof Source source)) return false;
+        body = with(source.maple$glyphs(), MapleUi.UI_FONT_DESC);
+        small = with(source.maple$glyphs(), MapleUi.UI_SMALL_DESC);
+        base = font;
+        return true;
+    }
+
+    private static Font with(Function<ResourceLocation, FontSet> glyphs, ResourceLocation plain) {
+        return new Font(wanted -> glyphs.apply(Style.DEFAULT_FONT.equals(wanted) && !Look.MINECRAFT_FONT ? plain : wanted));
+    }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/FontManagerMixin.java
+<<<<
+        if (vanilla == null || vanilla.size() < 2) return;
+====
+        if (vanilla == null || vanilla.size() < 2) return;
+        vanilla.add(new dev.mapleclient.client.compat.MarkLetters(fonts));
+>>>>
+
+@@ dev/mapleclient/client/glyph/MapleGlyph.java
+<<<<
+    public static boolean isMaple(Style style) { return style.getFont().getNamespace().equals("maple_core") && style.getFont().getPath().startsWith("marks_"); }
+====
+>>>>
+<<<<
+        Style style = Style.EMPTY.withFont(new ResourceLocation("maple_core", "marks_" + NameMarks.height(size)))
+            .withColor(dev.mapleclient.client.compat.Texts.colour(0xFFFFFF & 0xFFFFFF));
+        String character = String.valueOf(rank.glyphChar());
+        return PREFIXES[size][mark] = new net.minecraft.network.chat.TextComponent("").append(new net.minecraft.network.chat.TextComponent(character).withStyle(style)).append(new net.minecraft.network.chat.TextComponent("\uE0FF").withStyle(style));
+====
+        return PREFIXES[size][mark] = new net.minecraft.network.chat.TextComponent(dev.mapleclient.client.compat.MarkLetters.text(size, mark)).withStyle(net.minecraft.ChatFormatting.WHITE);
+>>>>
+<<<<
+        Style badgeStyle = Style.EMPTY.withColor(dev.mapleclient.client.compat.Texts.colour(equippedBadge.color().argb() & 0xFFFFFF));
+        return new net.minecraft.network.chat.TextComponent(" [" + label.trim() + "]").withStyle(badgeStyle);
+====
+        return new net.minecraft.network.chat.TextComponent(" [" + label.trim() + "]").withStyle(dev.mapleclient.client.compat.Texts.colour(equippedBadge.color().argb() & 0xFFFFFF));
+>>>>
+<<<<
+        for (MapleRank rank : RANKS) if (rank.glyphChar() == first) return true;
+        return false;
+====
+        return dev.mapleclient.client.compat.MarkLetters.isMark(first);
+>>>>
+
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+    @Shadow @Nullable private Component title;
+    @Shadow @Nullable private Component subtitle;
+====
+    @Shadow private String title;
+    @Shadow private String subtitle;
+>>>>
+<<<<
+    /** The game draws neither line when there is no title. */
+    @ModifyExpressionValue(method = "render", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, ordinal = 0, target = "Lnet/minecraft/client/gui/Gui;title:Lnet/minecraft/network/chat/Component;"))
+    private Component maple$hideTitle(Component title) { return PvpHooks.titlesHidden() ? null : title; }
+====
+    /** The game draws neither line when their time is over. */
+    @ModifyExpressionValue(method = "render", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, ordinal = 0, target = "Lnet/minecraft/client/gui/Gui;titleTime:I"))
+    private int maple$hideTitle(int left) { return PvpHooks.titlesHidden() ? 0 : left; }
+>>>>
+
+@@ dev/mapleclient/client/mixin/ChatComponentMixin.java
+<<<<
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, PvpHooks.chatSlide(), 0);
+====
+        com.mojang.blaze3d.systems.RenderSystem.pushMatrix();
+        com.mojang.blaze3d.systems.RenderSystem.translatef(0, PvpHooks.chatSlide(), 0);
+>>>>
+<<<<
+        graphics.pose().popPose();
+====
+        com.mojang.blaze3d.systems.RenderSystem.popMatrix();
+>>>>
+
+@@ dev/mapleclient/client/mixin/TooltipPlaceMixin.java
+<<<<
+    @ModifyVariable(method = "renderTooltip(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;II)V", require = 0, ordinal = 4, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V"))
+====
+    @ModifyVariable(method = "renderTooltip(Ljava/util/List;II)V", require = 0, ordinal = 4, at = @At(value = "INVOKE", ordinal = 0, target = "Lnet/minecraft/client/gui/screens/Screen;setBlitOffset(I)V"))
+>>>>

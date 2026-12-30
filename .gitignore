@@ -8,6 +8,7 @@ fabric-mod/build/
 fabric-mod/logs/
 fabric-mod/versions/**/.gradle/
 fabric-mod/versions/**/build/
+fabric-mod/versions/ports/*/run/
 *.exe
 *.msi
 *.log

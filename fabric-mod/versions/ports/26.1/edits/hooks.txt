@@ -1,0 +1,137 @@
+# Where the game now does what these hooks change. Every hook here is checked by `checkHooks`.
+
+# The camera computes its own turn and field of view, before anything is drawn.
+@@ dev/mapleclient/client/mixin/CameraMixin.java
+<<<<
+    @Redirect(method = "setup", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"))
+====
+    @org.spongepowered.asm.mixin.injection.Inject(method = {"calculateFov", "calculateHudFov"}, at = @At("RETURN"), cancellable = true, require = 0)
+    private void maple$zoomFov(float partialTick, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
+        cir.setReturnValue(PvpHooks.applyZoom(cir.getReturnValueF()));
+    }
+    @Redirect(method = "alignWithEntity", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F"))
+>>>>
+<<<<
+    @Redirect(method = "setup", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"))
+====
+    @Redirect(method = "alignWithEntity", require = 0, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewXRot(F)F"))
+>>>>
+
+@@ dev/mapleclient/client/mixin/GameRendererMixin.java
+<<<<
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
+    private void maple$zoomFov(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
+        cir.setReturnValue(PvpHooks.applyZoom(cir.getReturnValue()));
+    }
+====
+>>>>
+<<<<
+    @Shadow private void bobView(PoseStack pose, float partialTick) { throw new AssertionError(); }
+
+    @Redirect(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lcom/mojang/blaze3d/vertex/PoseStack;F)V"), require = 0)
+    private void maple$swayWorld(GameRenderer game, PoseStack pose, float partialTick) { if (PvpHooks.worldSways()) bobView(pose, partialTick); }
+
+    @Redirect(method = "renderItemInHand", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lcom/mojang/blaze3d/vertex/PoseStack;F)V"), require = 0)
+    private void maple$swayHand(GameRenderer game, PoseStack pose, float partialTick) { if (PvpHooks.handSways()) bobView(pose, partialTick); }
+====
+    @Shadow private void bobView(CameraRenderState camera, PoseStack pose) { throw new AssertionError(); }
+    @Shadow private void bobHurt(CameraRenderState camera, PoseStack pose) { throw new AssertionError(); }
+    @Redirect(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V"), require = 0)
+    private void maple$swayWorld(GameRenderer game, CameraRenderState camera, PoseStack pose) { if (PvpHooks.worldSways()) bobView(camera, pose); }
+    @Redirect(method = "renderItemInHand", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V"), require = 0)
+    private void maple$swayHand(GameRenderer game, CameraRenderState camera, PoseStack pose) { if (PvpHooks.handSways()) bobView(camera, pose); }
+>>>>
+<<<<
+    /** Waypoints: where the world's points are on the screen. */
+    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/PerspectiveProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"), require = 0)
+    private org.joml.Matrix4f maple$worldProjection(org.joml.Matrix4f projection) { return PvpHooks.worldProjection(projection, mainCamera); }
+====
+    @Shadow @Final private net.minecraft.client.renderer.state.GameRenderState gameRenderState;
+    /** Waypoints: where the world's points are on the screen. The HUD is laid out before the world is drawn, so this works out what the world will use. */
+    @Inject(method = "extractCamera", at = @At("TAIL"), require = 0)
+    private void maple$worldProjection(CallbackInfo ci) {
+        if (!PvpHooks.wantsProjection()) return;
+        CameraRenderState camera = gameRenderState.levelRenderState.cameraRenderState;
+        PoseStack bob = new PoseStack();
+        bobHurt(camera, bob);
+        if (gameRenderState.optionsRenderState.bobView && PvpHooks.worldSways()) bobView(camera, bob);
+        PvpHooks.worldProjection(new org.joml.Matrix4f(camera.projectionMatrix).mul(bob.last().pose()), mainCamera);
+    }
+>>>>
+<<<<
+import net.minecraft.client.renderer.GameRenderer;
+====
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    /** The projection the world is drawn with, kept while markers need it. */
+====
+    public static boolean wantsProjection() { return on(WAYPOINTS) || on(TNT) || on(DAMAGE); }
+    /** The projection the world is drawn with, kept while markers need it. */
+>>>>
+
+@@ dev/mapleclient/client/mixin/FogRendererMixin.java
+<<<<
+    /** Arguments 3 to 6 are the start and end of the place's own fog, then of the fog at the edge of the loaded world. */
+    @ModifyArgs(method = "setupFog", require = 0, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer(Ljava/nio/ByteBuffer;ILorg/joml/Vector4f;FFFFFF)V"))
+    private void maple$thinFog(Args args, Camera camera, int chunks, DeltaTracker delta, float darken, ClientLevel level) {
+        float[] fog = {args.get(3), args.get(4), args.get(5), args.get(6)};
+        PvpHooks.thinFog(camera, fog);
+        for (int i = 0; i < fog.length; i++) args.set(3 + i, fog[i]);
+    }
+====
+    @org.spongepowered.asm.mixin.injection.Inject(method = "setupFog", require = 0, at = @At("RETURN"))
+    private void maple$thinFog(Camera camera, int chunks, DeltaTracker delta, float darken, ClientLevel level,
+                               org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.client.renderer.fog.FogData> cir) {
+        net.minecraft.client.renderer.fog.FogData data = cir.getReturnValue();
+        float[] fog = {data.environmentalStart, data.environmentalEnd, data.renderDistanceStart, data.renderDistanceEnd};
+        PvpHooks.thinFog(camera, fog);
+        data.environmentalStart = fog[0];
+        data.environmentalEnd = fog[1];
+        data.renderDistanceStart = fog[2];
+        data.renderDistanceEnd = fog[3];
+    }
+>>>>
+
+# A message now says who sent it.
+@@ dev/mapleclient/client/mixin/ChatComponentMixin.java
+<<<<
+    @Shadow public abstract void addMessage(Component message, MessageSignature signature, GuiMessageTag tag);
+====
+    @Shadow private void addMessage(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag) { throw new AssertionError(); }
+>>>>
+<<<<
+    private void maple$onMessage(Component message, MessageSignature signature, GuiMessageTag tag, CallbackInfo ci) {
+====
+    private void maple$onMessage(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci) {
+>>>>
+<<<<
+        try { addMessage(shown, signature, tag); } finally { maple$adding = false; }
+====
+        try { addMessage(shown, signature, source, tag); } finally { maple$adding = false; }
+>>>>
+<<<<
+    private void maple$slide(Component message, MessageSignature signature, GuiMessageTag tag, CallbackInfo ci) {
+====
+    private void maple$slide(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci) {
+>>>>
+<<<<
+    private void maple$moveDown(GuiGraphicsExtractor graphics, Font font, int tick, int mouseX, int mouseY, boolean open, boolean other, CallbackInfo ci) {
+====
+    private void maple$moveDown(GuiGraphicsExtractor graphics, Font font, int tick, int mouseX, int mouseY, ChatComponent.DisplayMode mode, boolean other, CallbackInfo ci) {
+>>>>
+<<<<
+    private void maple$moveBack(GuiGraphicsExtractor graphics, Font font, int tick, int mouseX, int mouseY, boolean open, boolean other, CallbackInfo ci) {
+====
+    private void maple$moveBack(GuiGraphicsExtractor graphics, Font font, int tick, int mouseX, int mouseY, ChatComponent.DisplayMode mode, boolean other, CallbackInfo ci) {
+>>>>
+<<<<
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+====
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+>>>>

@@ -1,0 +1,2 @@
+# There are no measured gaps yet: an empty picture is one unit wide. MapleGlyph uses its letter.
+/\{ "type": "space", "advances": \{ " ": 1 \} \}/ => { "type": "bitmap", "file": "maple_core:font/gap.png", "ascent": 7, "chars": ["\\uE0FF"] }

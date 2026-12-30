@@ -1,0 +1,41 @@
+@@ dev/mapleclient/client/mixin/MinecraftMixin.java
+<<<<
+    @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true, require = 0)
+    private Screen maple$replaceTitleScreen(Screen incoming) {
+        return MapleHooks.replaceTitleScreenIfNeeded(incoming);
+    }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/GuiGraphicsMixin.java
+<<<<
+    @ModifyExpressionValue(method = "enableScissor", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
+    private ScreenRectangle maple$clipOpened(ScreenRectangle clip) { return maple$clip = clip; }
+====
+    @WrapOperation(method = "enableScissor", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"))
+    private void maple$clipOpened(@Coerce Object clips, ScreenRectangle clip, Operation<Void> open) {
+        open.call(clips, clip);
+        maple$clip = ((ClipStack) clips).maple$top();
+    }
+    @WrapOperation(method = "disableScissor", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;pop()V"))
+    private void maple$clipClosed(@Coerce Object clips, Operation<Void> close) {
+        close.call(clips);
+        maple$clip = ((ClipStack) clips).maple$top();
+    }
+>>>>
+<<<<
+    @ModifyExpressionValue(method = "disableScissor", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;pop()Lnet/minecraft/client/gui/navigation/ScreenRectangle;"))
+    private ScreenRectangle maple$clipClosed(ScreenRectangle outer) { return maple$clip = outer; }
+====
+>>>>
+<<<<
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+====
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.mapleclient.client.render.ClipStack;
+import org.spongepowered.asm.mixin.injection.Coerce;
+>>>>

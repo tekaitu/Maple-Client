@@ -1,0 +1,3 @@
+# Motion blur and saturation are drawn by ScreenPass here.
+assets/maple_core/shaders/
+assets/maple_core/post_effect/

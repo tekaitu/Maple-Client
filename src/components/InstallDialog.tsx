@@ -11,7 +11,7 @@ import { useInstallJob } from "../hooks/useInstallJob";
 import type { AppData } from "../hooks/useAppData";
 import type { PageId } from "./Navigation";
 import type { LoaderId } from "../core/game";
-import { supportsFabric, supportsOptifine } from "../core/instances";
+import { NO_MAPLE_BUILD, supportsFabric, supportsOptifine } from "../core/instances";
 
 type InstallType = "vanilla" | "fabric";
 
@@ -139,7 +139,7 @@ export function InstallDialog({
                 aria-checked={type === "fabric"}
                 className={`install-type ${type === "fabric" ? "is-on" : ""}`}
                 disabled={!fabricSupported}
-                title={!fabricSupported ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                title={!fabricSupported ? NO_MAPLE_BUILD : undefined}
                 onClick={() => fabricSupported && setType("fabric")}
               >
                 <span className="install-type-icon install-type-fabric">
@@ -150,7 +150,7 @@ export function InstallDialog({
                   <small>
                     {fabricSupported
                       ? "Includes Maple in-game features, mods, performance mods & packs."
-                      : "Fabric requires Minecraft 1.14 or newer. Classic versions use Vanilla."}
+                      : `${NO_MAPLE_BUILD}. Vanilla works.`}
                   </small>
                 </span>
               </button>

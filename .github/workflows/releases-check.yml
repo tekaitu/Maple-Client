@@ -1,0 +1,82 @@
+# Starts the real game on every supported Minecraft release with the finished mod file and fails when one of Maple's hooks
+# finds no target there. It takes long, so it runs when a port or the shared sources change on main, and on request.
+name: Check every Minecraft release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "fabric-mod/src/**"
+      - "fabric-mod/versions/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: releases-check
+  cancel-in-progress: true
+
+jobs:
+  builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      builds: ${{ steps.list.outputs.builds }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        run: |
+          echo "builds=$(jq -c '[.releases[] | select(.build != "1.8.9") | .build] | unique' fabric-mod/versions/releases.json)" >> "$GITHUB_OUTPUT"
+
+  hooks:
+    name: Mod file ${{ matrix.build }}
+    needs: builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        build: ${{ fromJSON(needs.builds.outputs.builds) }}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: "0"
+      BUILD: ${{ matrix.build }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+            25
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Install a virtual display and software OpenGL
+        run: |
+          sudo apt-get -o Acquire::Retries=4 update -q
+          sudo apt-get -o Acquire::Retries=4 install -y -q xvfb x11-xserver-utils libgl1-mesa-dri libglx-mesa0 libgl1 libxrandr2 libxxf86vm1 libxcursor1 libxi6 libopenal1
+      - name: Build the shared Core
+        working-directory: fabric-mod
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+        run: '"$JAVA_HOME/bin/java" -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain coreJava8Jar --no-daemon'
+      - name: Build the mod file and check it on each of its releases
+        working-directory: fabric-mod/versions/ports
+        run: |
+          gradle() { java -classpath ../../gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain "-Pport=$BUILD" "$@"; }
+          gradle ":$BUILD:ship"
+          failed=""
+          while read -r release api; do
+            on=(); [ "$release" = "$(sed -n 's/^minecraft=//p' "$BUILD/port.properties")" ] || on=("-Pon=$release")
+            [ "$api" = "-" ] || on+=("-PfabricApi=$api")
+            echo "::group::Minecraft $release"
+            xvfb-run -a -s "-screen 0 1280x720x24" timeout 600 java -classpath ../../gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain "-Pport=$BUILD" ":$BUILD:checkHooks" "${on[@]}" < /dev/null || failed="$failed $release"
+            echo "::endgroup::"
+          done < <(jq -r --arg build "$BUILD" '.releases[] | select(.build == $build) | "\(.minecraft) \(.fabricApi // "-")"' ../releases.json)
+          if [ -n "$failed" ]; then echo "::error::Maple does not fit Minecraft$failed"; exit 1; fi

@@ -37,7 +37,7 @@ export function DiagnosticsEcosystemPanel({ data }: { data: AppData }) {
 
   const selected = data.selection.instance;
   const javaMajor = data.java.status === "ready" ? data.java.data.selected?.major ?? null : null;
-  const neededJava = requiredJava(selected?.minecraft ?? data.selection.version);
+  const neededJava = requiredJava(selected?.minecraft ?? data.selection.version, selected?.loader ?? data.selection.loader);
 
   const analysis = useMemo(
     () => analyzeCrashText(crashInput, selected?.minecraft ?? data.selection.version),

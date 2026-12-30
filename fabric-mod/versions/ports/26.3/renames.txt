@@ -1,0 +1,26 @@
+# 26.3 moved its graphics library out of blaze3d and its window from GLFW to SDL.
+com.mojang.blaze3d.GpuFormat => com.mojang.renderpearl.api.GpuFormat
+com.mojang.blaze3d.PrimitiveTopology => com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+com.mojang.blaze3d.pipeline.BindGroupLayout => com.mojang.renderpearl.api.pipeline.BindGroupLayout
+com.mojang.blaze3d.pipeline.RenderPipeline => com.mojang.renderpearl.api.pipeline.RenderPipeline
+com.mojang.blaze3d.shaders.UniformType => com.mojang.renderpearl.api.pipeline.UniformType
+com.mojang.blaze3d.textures.FilterMode => com.mojang.renderpearl.api.textures.FilterMode
+com.mojang.blaze3d.textures.GpuTexture => com.mojang.renderpearl.api.textures.GpuTexture
+com.mojang.blaze3d.textures.GpuTextureView => com.mojang.renderpearl.api.textures.GpuTextureView
+/\b(event|e)\.key\(\)/ => dev.mapleclient.client.render.SdlKeys.key($1)
+/\b(event|e)\.button\(\)/ => dev.mapleclient.client.render.SdlKeys.button($1)
+/\b(event|e)\.modifiers\(\)/ => dev.mapleclient.client.render.SdlKeys.modifiers($1)
+/InputConstants\.Type\.KEYSYM,(\s+)(Keys\.\w+|\d+)/ => InputConstants.Type.KEYBOARD,$1dev.mapleclient.client.render.SdlKeys.toSdl($2)
+/InputConstants\.Type\.KEYSYM, InputConstants\.UNKNOWN/ => InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN
+/InputConstants\.Type\.KEYSYM\.getOrCreate\((\w+)\)/ => InputConstants.Type.KEYBOARD.getOrCreate(dev.mapleclient.client.render.SdlKeys.toSdl($1))
+/InputConstants\.Type\.MOUSE\.getOrCreate\(([^)]+)\)/ => InputConstants.Type.MOUSE.getOrCreate(dev.mapleclient.client.render.SdlKeys.buttonToSdl($1))
+/InputConstants\.isKeyDown\(Minecraft\.getInstance\(\)\.getWindow\(\), key\)/ => InputConstants.isKeyDown(dev.mapleclient.client.render.SdlKeys.toSdl(key))
+/\bpose\.mulPose\(/ => pose.rotate(
+/new OptionsScreen\(this, minecraft\.options, false\)/ => new OptionsScreen(this, minecraft.options)
+/lambda\$createPauseMenu\$11/ => lambda\$createPauseMenu\$10
+/, false, com\.mojang\.blaze3d\.GpuFormat\.RGBA8_UNORM\)/ => , com.mojang.blaze3d.GpuFormat.RGBA8_UNORM, null)
+/net\.minecraft\.util\.Util\.getPlatform\(\)\.openPath\(/ => com.mojang.blaze3d.Blaze3D.openPath(
+/\{(ZOOM, .*), RAW,/ => {$1,
+/IIILnet\/minecraft\/client\/renderer\/texture\/TextureAtlasSprite;ILnet\/minecraft\/client\/renderer\/feature\/ModelFeatureRenderer\$CrumblingOverlay;\)V/ => IIILnet/minecraft/client/renderer/texture/UvMapping;I)V
+/method = "addBreakingBlockEffect"/ => method = "addBreakingBlockEffects"
+/LevelRenderer;doEntityOutline/ => LevelRenderer;blitEntityOutline

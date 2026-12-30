@@ -1,0 +1,12 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+6afb70c7f44f dev/mapleclient/client/compat/Matrices.java
+de9b18fb366b dev/mapleclient/client/mixin/AvatarRendererMixin.java
+e456eb81b893 dev/mapleclient/client/mixin/EntityRendererMixin.java
+eeda2de91d71 dev/mapleclient/client/mixin/FogRendererMixin.java
+0d9a8c542dd1 dev/mapleclient/client/mixin/GameRendererMixin.java
+3e80d3ec05e1 dev/mapleclient/client/mixin/GlyphShadowMixin.java
+330a5384dc6f dev/mapleclient/client/mixin/HitboxLinesMixin.java
+adea1af76cda dev/mapleclient/client/mixin/ItemEntityRendererMixin.java
+f644dcf0c77c dev/mapleclient/client/mixin/ItemInHandRendererMixin.java
+79617faf7599 dev/mapleclient/client/mixin/LevelRendererMixin.java
+7fea587b96a9 dev/mapleclient/client/render/ItemBoxes.java

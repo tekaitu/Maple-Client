@@ -28,6 +28,7 @@ pub mod packs;
 pub mod perf_pack;
 pub mod picture_cache;
 pub mod playtime_sync;
+pub mod releases;
 pub mod runtime;
 pub mod server_recognition;
 pub mod servers;
@@ -1124,7 +1125,7 @@ fn delete_instance(app: AppHandle, id: String, delete_files: bool) -> Result<(),
 async fn fabric_loader_versions(version: String) -> Result<Vec<game::FabricLoader>, String> {
     check_version(&version)?;
     if !game::supports_fabric(&version) {
-        return Err("Fabric requires Minecraft 1.14 or newer.".to_string());
+        return Err(format!("Maple has no build for Minecraft {version} yet, so Fabric is not offered for it."));
     }
     let fetched = tauri::async_runtime::spawn_blocking(move || game::fabric_loaders(&version)).await;
     match fetched {
@@ -1361,7 +1362,7 @@ async fn start_install(
     let fabric = parse_loader(&loader)?;
     if fabric && !game::supports_fabric(&version) {
         return Ok(failed(
-            "Fabric requires Minecraft 1.14 or newer. Switch the loader to Vanilla for classic versions.".to_string(),
+            format!("Maple has no build for Minecraft {version} yet. Switch the loader to Vanilla to play it."),
         ));
     }
     let loader_version = loader_version.filter(|v| !v.trim().is_empty());

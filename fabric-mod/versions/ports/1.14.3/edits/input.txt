@@ -1,0 +1,22 @@
+# The game learned to read the mouse directly in 1.14.4, so Raw Mouse Input is left out before it.
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        boolean wantRaw = on(RAW);
+        if (wantRaw != rawApplied) {
+            if (wantRaw) { prevRaw = mc.options.rawMouseInput; rawMouse(mc, true); } else rawMouse(mc, prevRaw);
+            rawApplied = wantRaw;
+        }
+====
+>>>>
+<<<<
+    private static void rawMouse(Minecraft mc, boolean raw) {
+        mc.options.rawMouseInput = raw;
+        mc.window.updateRawMouseInput(raw);
+    }
+
+====
+>>>>
+<<<<
+        if (rawApplied) { rawMouse(mc, prevRaw); rawApplied = false; }
+====
+>>>>

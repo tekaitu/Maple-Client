@@ -1,0 +1,120 @@
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+import net.minecraft.client.gui.Gui;
+====
+import net.minecraft.client.gui.Hud;
+>>>>
+<<<<
+@Mixin(Gui.class)
+====
+@Mixin(Hud.class)
+>>>>
+
+@@ dev/mapleclient/client/HudEditorScreen.java
+<<<<
+        if (savedHideGui == null) savedHideGui = minecraft.options.hideGui;
+        minecraft.options.hideGui = true;
+====
+        if (savedHideGui == null) savedHideGui = minecraft.gui.hud.isHidden();
+        hideGui(true);
+>>>>
+<<<<
+        if (savedHideGui != null) { minecraft.options.hideGui = savedHideGui; savedHideGui = null; }
+====
+        if (savedHideGui != null) { hideGui(savedHideGui); savedHideGui = null; }
+>>>>
+<<<<
+    private Boolean savedHideGui;
+====
+    private Boolean savedHideGui;
+    private void hideGui(boolean hidden) { if (minecraft.gui.hud.isHidden() != hidden) minecraft.gui.hud.toggle(); }
+>>>>
+
+# Low Fire: the fire is collected with the place it is drawn at.
+@@ dev/mapleclient/client/mixin/ScreenEffectRendererMixin.java
+<<<<
+import net.minecraft.client.renderer.MultiBufferSource;
+====
+import net.minecraft.client.renderer.SubmitNodeCollector;
+>>>>
+<<<<
+    @Inject(method = "renderFire", at = @At("HEAD"), require = 0)
+    private static void maple$fireDown(PoseStack poseStack, MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+====
+    @Inject(method = "submitFire", at = @At("HEAD"), require = 0)
+    private static void maple$fireDown(PoseStack poseStack, SubmitNodeCollector nodes, TextureAtlasSprite sprite, CallbackInfo ci) {
+>>>>
+<<<<
+    @Inject(method = "renderFire", at = @At("RETURN"), require = 0)
+    private static void maple$fireBack(PoseStack poseStack, MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci) {
+====
+    @Inject(method = "submitFire", at = @At("RETURN"), require = 0)
+    private static void maple$fireBack(PoseStack poseStack, SubmitNodeCollector nodes, TextureAtlasSprite sprite, CallbackInfo ci) {
+>>>>
+
+@@ dev/mapleclient/client/mixin/WindowMixin.java
+<<<<
+import com.mojang.blaze3d.platform.ScreenManager;
+====
+import com.mojang.blaze3d.platform.MonitorManager;
+>>>>
+<<<<
+    @Shadow @Final private ScreenManager screenManager;
+====
+    @Shadow @Final private MonitorManager monitorManager;
+>>>>
+<<<<
+        Monitor screen = monitor != 0 && PvpHooks.borderless() ? screenManager.getMonitor(monitor) : null;
+====
+        Monitor screen = monitor != 0 && PvpHooks.borderless() ? monitorManager.getMonitor(monitor) : null;
+>>>>
+<<<<
+            var mode = screen.getCurrentMode();
+            x = screen.getX();
+            y = screen.getY();
+====
+            var mode = screen.currentMode();
+            x = screen.x();
+            y = screen.y();
+>>>>
+
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+        .withSampler("NowSampler").withSampler("LastSampler")
+        .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+        .withDepthStencilState(java.util.Optional.empty())
+        .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+        .build();
+====
+        .withBindGroupLayout(com.mojang.blaze3d.pipeline.BindGroupLayout.builder()
+            .withSampler("NowSampler").withSampler("LastSampler").withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).build())
+        .withDepthStencilState(java.util.Optional.empty())
+        .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLES)
+        .build();
+>>>>
+<<<<
+        try (var pass = commands.createRenderPass(() -> "Maple motion blur", next.getColorTextureView(), OptionalInt.empty())) {
+====
+        try (var pass = commands.createRenderPass(() -> "Maple motion blur", next.getColorTextureView(), java.util.Optional.empty())) {
+>>>>
+<<<<
+            pass.draw(0, 3);
+====
+            pass.draw(3, 1, 0, 0);
+>>>>
+<<<<
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+====
+>>>>
+<<<<
+import java.util.OptionalInt;
+====
+>>>>
+
+@@ dev/mapleclient/client/render/GpuImage.java
+<<<<
+            .writeToTexture(texture, image, 0, 0, x, y, image.getWidth(), image.getHeight(), 0, 0);
+====
+            .writeToTexture(texture, image, 0, 0, x, y);
+>>>>

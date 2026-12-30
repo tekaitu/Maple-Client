@@ -1,0 +1,52 @@
+@@ dev/mapleclient/client/mixin/HitboxLinesMixin.java
+<<<<
+    @org.spongepowered.asm.mixin.Shadow private static void renderVector(PoseStack pose, VertexConsumer out, Vector3f from, Vec3 way, int argb) { throw new AssertionError(); }
+====
+>>>>
+<<<<
+    @Redirect(method = "renderHitbox", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderVector(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lorg/joml/Vector3f;Lnet/minecraft/world/phys/Vec3;I)V"), require = 0)
+    private static void maple$look(PoseStack pose, VertexConsumer out, Vector3f from, Vec3 way, int color) {
+        int argb = PvpHooks.hitboxLine(color);
+        if (argb != 0) renderVector(pose, out, from, way, argb);
+    }
+====
+    /** The line of sight; its two ends are written here one by one. */
+    @Redirect(method = "renderHitbox", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexConsumer;color(IIII)Lcom/mojang/blaze3d/vertex/VertexConsumer;"), require = 0)
+    private static VertexConsumer maple$look(VertexConsumer out, int red, int green, int blue, int alpha) {
+        int argb = PvpHooks.hitboxLine(alpha << 24 | red << 16 | green << 8 | blue);
+        return out.color(argb >> 16 & 255, argb >> 8 & 255, argb & 255, argb >>> 24);
+    }
+>>>>
+
+
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+        target = "Lnet/minecraft/client/gui/GuiGraphics;drawStringWithBackdrop(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIII)I"), require = 0)
+    private int maple$actionBarArea(GuiGraphics graphics, Font font, Component text, int x, int y, int width, int color, Operation<Integer> original) {
+====
+        target = "Lnet/minecraft/client/gui/Gui;drawBackdrop(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;III)V"), require = 0)
+    private void maple$actionBarArea(Gui self, GuiGraphics graphics, Font font, int y, int width, int color, Operation<Void> original) {
+>>>>
+<<<<
+        return original.call(graphics, font, text, x, y, width, color);
+====
+        original.call(self, graphics, font, y, width, color);
+>>>>
+
+# Up to 1.20.6 the camera's rotation looks backwards: the game itself turns by half a circle after using it.
+@@ dev/mapleclient/client/mod/ClientModContext.java
+<<<<
+        view.set(projection).rotate(camera.rotation().conjugate(new org.joml.Quaternionf()));
+====
+        view.set(projection).rotateY((float) Math.PI).rotate(camera.rotation().conjugate(new org.joml.Quaternionf()));
+>>>>
+
+@@ dev/mapleclient/client/mixin/ItemEntityRendererMixin.java
+<<<<
+        if (PvpHooks.facesPlayer(ItemEntityRenderState.now())) pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+====
+        if (PvpHooks.facesPlayer(ItemEntityRenderState.now())) {
+            pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180));
+        }
+>>>>

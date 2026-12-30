@@ -1,0 +1,3 @@
+/public static void drawBlockOutline\(Box box\)/ => public static void drawBlockOutline(Box box, float red, float green, float blue, float alpha)
+/drawBox\(Lnet\/minecraft\/util\/math\/Box;\)V/ => drawBox(Lnet/minecraft/util/math/Box;FFFF)V
+/maple\$drawOutline\(Box box\) \{ LegacyMods\.drawBlockOutline\(box\); \}/ => maple\$drawOutline(Box box, float red, float green, float blue, float alpha) { LegacyMods.drawBlockOutline(box, red, green, blue, alpha); }

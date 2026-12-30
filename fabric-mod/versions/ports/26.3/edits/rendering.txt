@@ -1,0 +1,21 @@
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+            .withSampler("NowSampler").withSampler("LastSampler").withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).build())
+====
+            .withUniform("NowSampler", UniformType.COMBINED_IMAGE_SAMPLER).withUniform("LastSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).build())
+        // Since 26.3 a pipeline has to name the picture it draws into, or the game stops with an error.
+        .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+>>>>
+<<<<
+            pass.setPipeline(PIPELINE);
+====
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+>>>>
+<<<<
+            pass.bindTexture("NowSampler", screen.getColorTextureView(), sampler);
+            pass.bindTexture("LastSampler", last.getColorTextureView(), sampler);
+====
+            pass.setUniform("NowSampler", screen.getColorTextureView(), sampler);
+            pass.setUniform("LastSampler", last.getColorTextureView(), sampler);
+>>>>

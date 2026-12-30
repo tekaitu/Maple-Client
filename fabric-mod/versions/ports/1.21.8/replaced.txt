@@ -1,0 +1,2 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+259743852487 dev/mapleclient/client/ui/InputFont.java

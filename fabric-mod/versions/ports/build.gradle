@@ -1,0 +1,270 @@
+import maple.PortChain
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+}
+
+def fabricMod = rootDir.parentFile.parentFile
+def inMod = { String... paths -> paths.collect { new File(fabricMod, it) } }
+// What a chain of ports starts from: the 1.21.11 sources, or those of 1.8.9.
+def sources = [
+    'shared': [java: inMod('src/services/java', 'src/client/java', 'src/fabric/java'), resources: inMod('src/main/resources', 'src/fabric/resources'),
+               mixins: 'maple_core.mixins.json', mixinFolder: 'dev/mapleclient/client/mixin', mod: 'maple_core'],
+    'shared-1.8.9': [java: inMod('versions/legacy-1.8.9/src/main/java'), resources: inMod('src/main/resources', 'versions/legacy-1.8.9/src/main/resources'),
+               mixins: 'maple-legacy.mixins.json', mixinFolder: 'dev/mapleclient/legacy/mixin', mod: 'maple_client_legacy']
+]
+def coreJar = new File(fabricMod, "build/libs/maple-core-${mod_version}-java8.jar")
+
+subprojects { port ->
+    def steps = PortChain.chain(rootDir, port.name)
+    def own = steps.last()
+    def source = sources[steps.first().get('from')]
+    def shared = source.java, sharedResources = source.resources
+    def legacy = steps.first().get('from') == 'shared-1.8.9'
+    // -Pon=<release> tests the finished mod file on another release of its range, as a player there gets it.
+    def release = providers.gradleProperty('on').getOrElse(own.get('minecraft'))
+    def elsewhere = release != own.get('minecraft')
+    def javaMajor = own.get('java') as int
+    // From 26.1 on Mojang ships readable names, so nothing is mapped or remapped.
+    def readable = !release.startsWith('1.')
+
+    apply plugin: readable ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+    group = maven_group
+    version = mod_version
+    base { archivesName = "maple-client-${port.name}" }
+
+    repositories {
+        if (legacy) {
+            // Filled below. It comes first, because Legacy Fabric's server has its first generation of names under the same name.
+            maven {
+                url = new File(rootDir, 'build/names/maven')
+                content { includeModule('net.fabricmc', 'intermediary'); includeModule('maple', 'names') }
+            }
+        }
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://repo1.maven.org/maven2/' }
+        if (legacy) maven { url = 'https://maven.legacyfabric.net/' }
+    }
+
+    def fetch = { String what -> maple.OldNames.fetch(new File(rootDir, 'build/names/downloads'), what) }
+    // Puts a file into the repository above. Without the description Gradle would go on looking elsewhere.
+    def offer = { String group, String name, String version, Closure<File> content ->
+        def folder = new File(rootDir, "build/names/maven/${group.replace('.', '/')}/${name}/${version}")
+        def pom = new File(folder, "${name}-${version}.pom")
+        if (pom.isFile()) return
+        folder.mkdirs()
+        new File(folder, "${name}-${version}.jar").bytes = content().bytes
+        pom.text = "<project><modelVersion>4.0.0</modelVersion><groupId>${group}</groupId><artifactId>${name}</artifactId><version>${version}</version></project>"
+    }
+    // Legacy Fabric's numbered names, and readable ones that fit the 1.8.9 sources; see OldNames.
+    def legacyNames = {
+        def names = own.get('legacy_names')
+        def out = new File(rootDir, "build/names/${names}.jar")
+        def made = [new File(rootDir, 'buildSrc/src/main/groovy/maple/OldNames.groovy'), new File(own.dir, 'port.properties')]*.lastModified().max()
+        if (!out.isFile() || out.lastModified() < made) {
+            maple.OldNames.write(out, fetch('net.legacyfabric:yarn:1.8.9+build.604:v2'), fetch('net.legacyfabric:intermediary:1.8.9:v2'),
+                fetch('net.legacyfabric.v2:intermediary:1.8.9:v2'), fetch("net.legacyfabric.v2:intermediary:${own.get('minecraft')}:v2"),
+                fetch("net.legacyfabric.v2:yarn:${names}:v2"), (own.properties.legacy_numbered ?: '').tokenize(), (own.properties.legacy_named ?: '').tokenize())
+        }
+        // Loom keeps what it made with these names under their version, so other names need another version.
+        String version = "${own.get('minecraft')}-${java.security.MessageDigest.getInstance('SHA-1').digest(out.bytes).encodeHex().toString().substring(0, 10)}"
+        offer('maple', 'names', version) { out }
+        return "maple:names:${version}"
+    }
+    // Loom starts the game with Fabric's numbered names, which begin at 1.14. So Legacy Fabric's are offered to it under that name.
+    if (legacy) {
+        offer('net.fabricmc', 'intermediary', release) { fetch("net.legacyfabric.v2:intermediary:${release}") }
+    }
+    if (legacy) loom.intermediaryUrl = 'https://maven.legacyfabric.net/net/legacyfabric/v2/intermediary/%1$s/intermediary-%1$s-v2.jar'
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${release}"
+        // Nothing is compiled for another release; its own names may not even be public.
+        if (!readable) mappings(elsewhere ? loom.layered { } : legacy ? legacyNames() : loom.officialMojangMappings())
+        add(readable ? 'implementation' : 'modImplementation', "net.fabricmc:fabric-loader:${loader_version}")
+        implementation files(coreJar)
+    }
+
+    def generated = layout.buildDirectory.dir('generated/port')
+    def portSources = tasks.register('portSources') {
+        group = 'build'
+        description = "Writes Maple's sources for Minecraft ${release}."
+        def accept = project.hasProperty('acceptReplaced')
+        inputs.property('accept', accept)
+        inputs.files(shared)
+        outputs.dir(generated)
+        doLast {
+            def files = PortChain.read(shared)
+            steps.each { PortChain.apply(it, files, accept && it.is(steps.last())) }
+            PortChain.write(files, generated.get().asFile)
+        }
+    }
+    steps.each { step -> portSources.configure { inputs.files(fileTree(step.dir) { include 'port.properties', '*.txt', 'edits/**', 'src/**', 'resources/**' }) } }
+
+    sourceSets.main {
+        java.srcDirs = [portSources]
+        // The first one that has a file wins, so the port itself comes first and the shared files last.
+        resources.srcDirs = steps.reverse().collect { new File(it.dir, 'resources') }.findAll { it.isDirectory() } + sharedResources
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = javaMajor
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-proc:none', '-implicit:none', '-Xmaxerrs', '10000']
+        doFirst {
+            if (!coreJar.isFile()) throw new GradleException("Build the shared Core first (gradlew coreJava8Jar): expected ${coreJar}")
+        }
+    }
+
+    ext.mapleUiResourcesTask = 'processResources'
+    apply from: new File(fabricMod, 'gradle/maple-ui-native.gradle')
+
+    processResources {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        inputs.property 'version', project.version
+        def range = own.get('range')
+        inputs.property 'range', range
+        inputs.property 'java', javaMajor
+        inputs.files(steps.collectMany { [new File(it.dir, 'resource-renames.txt'), new File(it.dir, 'resource-removed.txt')] }.findAll { it.isFile() })
+        doLast {
+            def effects = PortChain.resources(steps, sharedResources)
+            fileTree(destinationDir).visit { f -> if (!f.directory && PortChain.isEffect(f.path) && !effects.containsKey(f.path)) f.file.delete() }
+            effects.each { path, text -> new File(destinationDir, path).setText(text, 'UTF-8') }
+            def mod = new File(destinationDir, 'fabric.mod.json')
+            def json = new groovy.json.JsonSlurper().parse(mod)
+            json.version = project.version
+            json.depends.minecraft = range.split(/\s*\|\|\s*/).toList()
+            json.depends.java = ">=${javaMajor}".toString()
+            if (legacy) json.name = "Maple Client (Minecraft ${own.name})".toString()
+            mod.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json))
+
+            // The list of mixins follows the sources, so a hook that a port removes cannot stay behind.
+            def mixins = new File(destinationDir, source.mixins)
+            def config = new groovy.json.JsonSlurper().parse(mixins)
+            def folder = new File(generated.get().asFile, source.mixinFolder)
+            config.client = folder.listFiles().findAll { it.name.endsWith('.java') && it.text.contains('@Mixin') }.collect { it.name - '.java' }.sort()
+            config.compatibilityLevel = "JAVA_${Math.min(javaMajor, 21)}".toString()
+            mixins.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config))
+        }
+    }
+    processResources.dependsOn portSources
+
+    tasks.named('jar') {
+        from({ zipTree(coreJar) }) { exclude 'META-INF/**' }
+    }
+
+    // ---- Checks in the real game. Nothing here is part of the mod file. ----
+
+    sourceSets {
+        check {
+            java.srcDir new File(rootDir, 'check/java')
+            resources.srcDir new File(rootDir, 'check/resources')
+            compileClasspath += sourceSets.main.compileClasspath
+        }
+    }
+    def checkJar = tasks.register('checkJar', Jar) {
+        archiveClassifier = 'check'
+        from sourceSets.check.output
+    }
+    // The game reads Maple's font and pictures through Fabric API; the launcher installs it next to Maple.
+    // Before 1.19 the Fabric API file is empty and names its parts instead of holding them.
+    configurations { gameMods { exclude group: 'net.fabricmc' } }
+    if (!legacy) dependencies { gameMods "net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty('fabricApi').getOrElse(own.get('fabric_api'))}" }
+    def modJar = tasks.named(readable ? 'jar' : 'remapJar')
+    // The mod file that is tested, and what players of the whole range get.
+    def shipped = layout.buildDirectory.dir('shipped')
+    def ship = tasks.register('ship', Sync) {
+        group = 'build'
+        description = 'Puts the finished mod file into build/shipped.'
+        from modJar
+        into shipped
+        // Its time says whether it is newer than the sources.
+        outputs.upToDateWhen { false }
+        doFirst { if (elsewhere) throw new GradleException('Build the mod file without -Pon') }
+        // Two builds of one port at the same time once left a file with half of the classes, which still looked fine.
+        doLast {
+            def file = fileTree(shipped) { include '*.jar' }.singleFile
+            def inside = new java.util.zip.ZipFile(file).withCloseable { zip -> zip.entries().collect { it.name } as Set }
+            def root = generated.get().asFile
+            def missing = fileTree(root) { include '**/*.java'; exclude '**/package-info.java' }.files.collect { root.toPath().relativize(it.toPath()).toString().replace('\\', '/') - '.java' + '.class' }.findAll { !(it in inside) }
+            if (!missing.isEmpty()) {
+                file.delete()
+                throw new GradleException("${file.name} lacks ${missing.size()} of its classes, such as ${missing.first()}: run :${port.name}:clean, then build it again")
+            }
+        }
+    }
+    def tested = elsewhere ? fileTree(shipped) { include '*.jar' } : modJar.flatMap { it.archiveFile }
+    def toolchains = extensions.getByType(JavaToolchainService)
+    def game = { task ->
+        task.group = 'verification'
+        task.dependsOn checkJar
+        if (!elsewhere) task.dependsOn ship
+        else task.doFirst {
+            def newest = (shared.collectMany { fileTree(it).files } + steps.collectMany { step -> fileTree(step.dir) { include 'port.properties', '*.txt', 'edits/**', 'src/**', 'resources/**' }.files })*.lastModified().max()
+            def file = fileTree(shipped) { include '*.jar' }.files.find()
+            if (file == null || file.lastModified() < newest) throw new GradleException("The mod file is missing or older than its sources: run :${port.name}:ship without -Pon first")
+        }
+        task.mods.setFrom(tested, checkJar.flatMap { it.archiveFile }, configurations.gameMods)
+        // Minecraft checks the exact Java it needs, so it does not run on Gradle's.
+        task.javaLauncher = toolchains.launcherFor { languageVersion = JavaLanguageVersion.of(javaMajor) }
+        task.jvmArgs.add('-Xmx2G')
+    }
+    tasks.register('checkHooks', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        description = 'Starts the game with the finished mod file and fails if one of its hooks finds no target.'
+        game(it)
+        runDir = layout.buildDirectory.dir('check-hooks')
+        jvmArgs.addAll('-Dmaple.check.hooks=true', '-Dmixin.debug.countInjections=true')
+        useXVFB = false
+    }
+    // A copy of its own, so that building goes on while the game runs.
+    def played = tasks.register('copyForPlay', Sync) {
+        if (elsewhere) from shipped
+        else from modJar
+        into layout.buildDirectory.dir('play')
+    }
+    tasks.register('play', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        description = 'Starts the game with the finished mod file. -Pserver=<address> joins a server, -Pjvm=<args> adds Java arguments.'
+        game(it)
+        mods.setFrom(played.map { fileTree(it.destinationDir).builtBy(it) }, checkJar.flatMap { it.archiveFile }, configurations.gameMods)
+        runDir = file('run')
+        useXVFB = false
+        def address = providers.gradleProperty('server')
+        if (address.isPresent()) {
+            if (release ==~ /1\.(9|1\d)(\..*)?/) programArgs.addAll('--server', address.get().tokenize(':')[0], '--port', address.get().tokenize(':')[1] ?: '25565')
+            else programArgs.addAll('--quickPlayMultiplayer', address.get())
+        }
+        if (providers.gradleProperty('jvm').isPresent()) jvmArgs.addAll(providers.gradleProperty('jvm').get().split(' ').toList())
+        programArgs.addAll('--width', '1280', '--height', '720', '--username', providers.gradleProperty('player').getOrElse('MaplePort'))
+    }
+}
+
+// ---- all releases together ----
+
+def releases = new File(rootDir.parentFile, 'releases.json')
+tasks.register('checkReleases') {
+    group = 'verification'
+    description = 'Compares the list of supported releases with the ports.'
+    doLast {
+        def ports = rootDir.listFiles().findAll { new File(it, 'port.properties').isFile() }.collectEntries { [it.name, new PortChain.Step(it).properties] }
+        def wrong = maple.ModBundle.problems(maple.ModBundle.releases(releases), ports)
+        if (!wrong.isEmpty()) throw new GradleException("${releases.name} and the ports disagree:\n  " + wrong.join('\n  '))
+    }
+}
+// The launcher embeds this one archive. Building the mod files first is a step of its own, because all ports at once need much memory.
+tasks.register('bundle') {
+    group = 'build'
+    description = 'Packs the finished mod files of all releases for the launcher.'
+    dependsOn 'checkReleases'
+    doLast {
+        def mods = maple.ModBundle.builds(releases).collectEntries { build ->
+            def folder = build == '1.8.9' ? new File(fabricMod, 'versions/legacy-1.8.9/build/libs') : new File(rootDir, "${build}/build/shipped")
+            def file = (folder.listFiles() ?: []).findAll { it.name.endsWith('.jar') && !it.name.contains('-sources') }
+            if (file.size() != 1) throw new GradleException("Expected one mod file of ${build} in ${folder}, found ${file*.name}")
+            [build, file[0]]
+        }
+        def out = new File(fabricMod, 'build/libs/maple-core-bundle.zip')
+        maple.ModBundle.write(mods, out)
+        println "Packed ${mods.size()} mod files (${mods.values()*.length().sum().intdiv(1024)} KB) into ${out.length().intdiv(1024)} KB"
+    }
+}

@@ -1,0 +1,51 @@
+# 26.1 split drawing into "extract what to draw" and "draw it", and named the first half accordingly.
+/(@Override (?:public|protected) (?:final )?void )render(\(GuiGraphics \w+, int \w+, int \w+, float \w+\))/ => $1extractRenderState$2
+/super\.render\(/ => super.extractRenderState(
+/parent\.render\(g, -1, -1, delta\)/ => parent.extractRenderState(g, -1, -1, delta)
+/for \(AbstractWidget w : widgets\) w\.render\(/ => for (AbstractWidget w : widgets) w.extractRenderState(
+renderBackground => extractBackground
+renderWidget => extractWidgetRenderState
+renderContents => extractContents
+net.minecraft.client.gui.GuiGraphics => net.minecraft.client.gui.GuiGraphicsExtractor
+GuiGraphics => GuiGraphicsExtractor
+drawString => text
+net.minecraft.client.GuiMessage => net.minecraft.client.multiplayer.chat.GuiMessage
+net.minecraft.client.GuiMessageTag => net.minecraft.client.multiplayer.chat.GuiMessageTag
+net.minecraft.client.gui.render.state.GuiElementRenderState => net.minecraft.client.renderer.state.gui.GuiElementRenderState
+net.minecraft.client.gui.render.state.GuiRenderState => net.minecraft.client.renderer.state.gui.GuiRenderState
+net.minecraft.client.renderer.state.CameraRenderState => net.minecraft.client.renderer.state.level.CameraRenderState
+net.minecraft.client.renderer.state.LevelRenderState => net.minecraft.client.renderer.state.level.LevelRenderState
+net.minecraft.client.gui.components.PlayerFaceRenderer => net.minecraft.client.gui.components.PlayerFaceExtractor
+PlayerFaceRenderer => PlayerFaceExtractor
+/\b(g|graphics)\.renderItem\(/ => $1.item(
+renderBlurredBackground => extractBlurredBackground
+renderPanorama => extractPanorama
+/new OptionsScreen\(this, minecraft\.options\)/ => new OptionsScreen(this, minecraft.options, false)
+/PlayerFaceRenderer\.draw\(/ => PlayerFaceRenderer.extractRenderState(
+/guiRenderState\.submitGuiElement\(/ => guiRenderState.addGuiElement(
+/(chat|getChat\(\))\.addMessage\(Component\./ => $1.addClientSystemMessage(Component.
+/player\.entityAttackRange\(\)/ => player.getAttackRangeWith(player.getMainHandItem())
+/level\.getLevelData\(\)\.getDayTime\(\)/ => level.getDefaultClockTime()
+entityCutoutNoCull => entityCutout
+net.minecraft.client.renderer.entity.ItemRenderer => net.minecraft.client.renderer.feature.ItemFeatureRenderer
+ItemRenderer => ItemFeatureRenderer
+/method = "render"(, at = @At\("(?:HEAD|TAIL)"\))/ => method = "extractRenderState"$1
+/method = "render(Tooltip|Crosshair|Title|PingIcon|Content)"/ => method = "extract$1"
+/method = "extractTooltip"/ => method = "tooltip"
+/method = "renderItem\(/ => method = "item(
+# Without obfuscation there are no intermediary names for lambdas either: these are the compiler's own.
+/method = "method_19836\(/ => method = "lambda\$createPauseMenu\$6(
+/method = "method_22691"/ => method = "lambda\$grab\$1"
+/method = "method_55439"/ => method = "lambda\$displayScoreboardSidebar\$1"
+net.minecraft.client.renderer.state.BlockOutlineRenderState => net.minecraft.client.renderer.state.level.BlockOutlineRenderState
+/method = "addMessage\(Lnet\/minecraft\/network\/chat\/Component;Lnet\/minecraft\/network\/chat\/MessageSignature;/ => method = "addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;
+/method = "render\((L[^;]+GuiGraphics;Lnet\/minecraft\/client\/gui\/Font;III)ZZ\)V"/ => method = "extractRenderState($1Lnet/minecraft/client/gui/components/ChatComponent\$DisplayMode;Z)V"
+/method = "render"(, require = 0,\s+at = @At\(value = "FIELD")/ => method = "extractRenderState"$1
+/method = "render"(, constant)/ => method = "extractRenderState"$1
+/form\.getTranslation\(\)/ => form.translation()
+/form\.getScale\(\)/ => form.scale()
+/method = "render"(, at = @At\(value = "INVOKE")/ => method = "extractRenderState"$1
+/method = "render(Effects|OverlayMessage)"/ => method = "extract$1"
+/gui\/Gui;renderScoreboardSidebar\(/ => gui/Gui;extractScoreboardSidebar(
+/BossHealthOverlay;drawBar\(/ => BossHealthOverlay;extractBar(
+drawStringWithBackdrop => textWithBackdrop

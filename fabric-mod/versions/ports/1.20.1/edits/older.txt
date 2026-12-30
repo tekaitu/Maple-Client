@@ -1,0 +1,37 @@
+# The pictures of the HUD were parts of a few sheets.
+@@ dev/mapleclient/client/mixin/GuiMixin.java
+<<<<
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V"))
+    private void maple$nativeCrosshair(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int w, int h) { PvpHooks.blitCrosshair(graphics, dev.mapleclient.client.compat.GuiTypes::crosshair, sprite, x, y, w, h); com.mojang.blaze3d.systems.RenderSystem.enableBlend(); dev.mapleclient.client.compat.GuiTypes.invert();
+    }
+====
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"))
+    private void maple$nativeCrosshair(GuiGraphics graphics, ResourceLocation sheet, int x, int y, int u, int v, int w, int h) {
+        if (u != 0 || v != 0) {
+            graphics.blit(sheet, x, y, u, v, w, h);
+            return;
+        }
+        PvpHooks.blitCrosshair(graphics, dev.mapleclient.client.compat.GuiTypes::crosshair, PvpHooks.CROSSHAIR_SPRITE, x, y, w, h);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        dev.mapleclient.client.compat.GuiTypes.invert();
+    }
+>>>>
+<<<<
+        target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V"), require = 0)
+    private void maple$effectsArea(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int w, int h, Operation<Void> original) {
+====
+        target = "Lnet/minecraft/client/gui/GuiGraphics;blit(Lnet/minecraft/resources/ResourceLocation;IIIIII)V"), require = 0)
+    private void maple$effectsArea(GuiGraphics graphics, ResourceLocation sheet, int x, int y, int u, int v, int w, int h, Operation<Void> original) {
+>>>>
+<<<<
+        original.call(graphics, sprite, x, y, w, h);
+====
+        original.call(graphics, sheet, x, y, u, v, w, h);
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    private static final ResourceLocation CROSSHAIR_SPRITE = new ResourceLocation("minecraft", "hud/crosshair");
+====
+    public static final ResourceLocation CROSSHAIR_SPRITE = new ResourceLocation("minecraft", "hud/crosshair");
+>>>>

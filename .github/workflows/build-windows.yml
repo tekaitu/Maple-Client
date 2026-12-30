@@ -15,8 +15,12 @@ jobs:
   maple-ui-native:
     uses: ./.github/workflows/maple-ui-native.yml
 
-  build-windows:
+  maple-releases:
     needs: maple-ui-native
+    uses: ./.github/workflows/maple-releases.yml
+
+  build-windows:
+    needs: [maple-ui-native, maple-releases]
     runs-on: windows-latest
     timeout-minutes: 45
 
@@ -29,38 +33,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Java (to build the Maple Client Fabric mod)
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-
-      - name: Download the Maple-UI libraries
+      - name: Download Maple's mod files for all Minecraft releases (they are embedded into the launcher)
         uses: actions/download-artifact@v7
         with:
-          name: maple-ui-natives
-          path: maple-ui-natives
-
-      - name: Build the Maple Client Fabric mod (it is embedded into the launcher)
-        working-directory: fabric-mod
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain build -PmapleUiNativeDir=../maple-ui-natives --no-daemon; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              exit 1
-            fi
-            echo "Gradle build failed (attempt $attempt/3); retrying in 10s..."
-            sleep 10
-          done
-          ls -l build/libs
+          name: maple-core-bundle
+          path: fabric-mod/build/libs
 
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable

@@ -1,0 +1,46 @@
+# 1.21.5: the interface is drawn at once through a PoseStack, before the rewrite of 1.21.6.
+/g\.blitSprite\((?:net\.minecraft\.client\.renderer\.)?RenderPipelines\.GUI_TEXTURED, ResourceLocation\.fromNamespaceAndPath\("minecraft", "mob_effect\/" \+ sprite\), x, y, size, size\);/ => if (!dev.mapleclient.client.render.EffectIcons.draw(g, sprite, x, y, size)) return false;
+/import net\.minecraft\.client\.gui\.render\.TextureSetup;/ => import dev.mapleclient.client.compat.TextureSetup;
+/g\.setTooltipForNextFrame\(((?:.|\n)*?), mouseX, mouseY\);/ => Minecraft.getInstance().screen.setTooltipForNextRenderPass($1);
+/(\w+)\.setTextShadow\(false\);/ => dev.mapleclient.client.compat.PlainText.set($1);
+/Minecraft\.getInstance\(\)\.getWindow\(\)\.getGuiScale\(\)/ => (int) Minecraft.getInstance().getWindow().getGuiScale()
+/\((?:net\.minecraft\.client\.renderer\.)?RenderPipelines\.GUI_TEXTURED,/ => (net.minecraft.client.renderer.RenderType::guiTextured,
+/\bpushMatrix\(\)/ => pushPose()
+/\bpopMatrix\(\)/ => popPose()
+/((?:pose|graphics|g)\(?\)?(?:\.pose\(\))?)\.translate\(([^,;()]+), ([^,;()]+|PvpHooks\.chatSlide\(\))\);/ => $1.translate($2, $3, 0);
+/((?:pose|matrix|g)(?:\.pose\(\))?)\.scale\(([^,;]+), ([^,;]+)\);/ => $1.scale($2, $3, 1);
+/pose\.rotate\((.*)\);/ => pose.mulPose(com.mojang.math.Axis.ZP.rotation($1));
+/renderBlurredBackground\(g\);/ => { g.flush(); renderBlurredBackground(); }
+/effect\.process\(mc\.getMainRenderTarget\(\), resources\)/ => effect.process(mc.getMainRenderTarget(), resources, null)
+/com\.mojang\.blaze3d\.textures\.GpuTextureView/ => com.mojang.blaze3d.textures.GpuTexture
+/Lcom\/mojang\/blaze3d\/textures\/GpuTextureView;/ => Lcom/mojang/blaze3d/textures/GpuTexture;
+/\bGpuTextureView\b/ => GpuTexture
+/\bgetColorTextureView\(\)/ => getColorTexture()
+/\bgetTextureView\(\)/ => getTexture()
+/\.addVertexWith2DPose\(pose,/ => .addVertex(pose,
+/new Matrix3x2f\(g\.pose\(\)\)/ => new Matrix4f(g.pose().last().pose())
+/\bMatrix3x2f pose\b/ => Matrix4f pose
+/import org\.joml\.Matrix3x2f;/ => import org.joml.Matrix4f;
+/eye = camera\.position\(\)/ => eye = camera.getPosition()
+/state\.item\.getModelBoundingBox\(\)/ => dev.mapleclient.client.render.RestingItem.box(state.item)
+/blitSprite\(Lcom\/mojang\/blaze3d\/pipeline\/RenderPipeline;/ => blitSprite(Ljava/util/function/Function;
+/maple\$nativeCrosshair\(GuiGraphics graphics, RenderPipeline pipeline,/ => maple\$nativeCrosshair(GuiGraphics graphics, java.util.function.Function<ResourceLocation, net.minecraft.client.renderer.RenderType> pipeline,
+/method = "renderTooltip", require = 0/ => method = "renderTooltipInternal", require = 0
+/Lnet\/minecraft\/client\/renderer\/PerspectiveProjectionMatrixBuffer;getBuffer\(Lorg\/joml\/Matrix4f;\)Lcom\/mojang\/blaze3d\/buffers\/GpuBufferSlice;/ => Lcom/mojang/blaze3d/systems/RenderSystem;setProjectionMatrix(Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/ProjectionType;)V
+/Lorg\/joml\/Matrix3x2fStack;scale\(FF\)Lorg\/joml\/Matrix3x2f;/ => Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V
+/int color, Operation<Void> draw, GuiGraphics same/ => int color, Operation<Integer> draw, GuiGraphics same
+/        draw\.call\(g, font, name, x, y, color\);/ => int end = draw.call(g, font, name, x, y, color);
+/x \+ font\.width\(name\), y, mouseX, mouseY, hovered\);/ => x + font.width(name), y, mouseX, mouseY, hovered); return end;
+/(drawString\(Lnet\/minecraft\/client\/gui\/Font;L[\w\/]+;III)Z?\)V/ => $1)I
+/private void maple\$name\(/ => private int maple\$name(
+/getMainCamera\(\)\.position\(\)/ => getMainCamera().getPosition()
+/RenderPipeline pipeline, ResourceLocation sprite, int x, int y, int w, int h, Operation/ => java.util.function.Function<ResourceLocation, net.minecraft.client.renderer.RenderType> pipeline, ResourceLocation sprite, int x, int y, int w, int h, Operation
+/(Font;Lnet\/minecraft\/network\/chat\/Component;IIII\))V/ => $1I
+/private void maple\$actionBarArea\(([^)]*)Operation<Void> original\)/ => private int maple\$actionBarArea($1Operation<Integer> original)
+/original\.call\(graphics, font, text, x, y, width, color\);/ => return original.call(graphics, font, text, x, y, width, color);
+# The game drew the background of a page together with its widgets, over what Maple had drawn before: Maple draws its own first.
+/@Override public void renderBackground\(GuiGraphics g, int mx, int my, float delta\) \{/ => protected void drawBackground(GuiGraphics g, int mx, int my, float delta) {
+/super\.renderBackground\(g, mx, my, delta\)/ => super.drawBackground(g, mx, my, delta)
+# Later drawing was not above earlier drawing by itself: item pictures stood out from the page below.
+/pose\.translate\(cx, cy, 0\);/ => pose.translate(cx, cy, 400);
+/g\.fill\(0, 0, width, height, \(int\) \(0x88/ => g.fill(0, 0, width, height, 390, (int) (0x88

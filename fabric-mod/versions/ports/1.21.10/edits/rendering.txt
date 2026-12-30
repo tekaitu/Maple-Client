@@ -1,0 +1,69 @@
+# Before 1.21.11 a texture carries its own filter and edge behaviour instead of a separate sampler.
+@@ dev/mapleclient/client/render/GpuImage.java
+<<<<
+        sampler = RenderSystem.getSamplerCache().getClampToEdge(filter);
+====
+        setClamp(true);
+        setFilter(filter == FilterMode.LINEAR, false);
+>>>>
+@@ dev/mapleclient/client/render/SceneRenderer.java
+<<<<
+            var texture = TextureSetup.singleTexture(TEXTURES[image].getTextureView(), TEXTURES[image].getSampler());
+====
+            var texture = TextureSetup.singleTexture(TEXTURES[image].getTextureView());
+>>>>
+@@ dev/mapleclient/client/render/CornerTextures.java
+<<<<
+            setup = TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler());
+====
+            setup = TextureSetup.singleTexture(texture.getTextureView());
+>>>>
+@@ dev/mapleclient/client/nativeui/MapleUiBlurRenderer.java
+<<<<
+            return TextureSetup.singleTexture(result.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+====
+            result.getColorTexture().setTextureFilter(FilterMode.LINEAR, false);
+            return TextureSetup.singleTexture(result.getColorTextureView());
+>>>>
+@@ dev/mapleclient/client/render/MotionBlur.java
+<<<<
+        var amount = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(), new Vector4f(1, 1, 1, keep), new Vector3f(), new Matrix4f());
+        var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+====
+        var amount = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(), new Vector4f(1, 1, 1, keep), new Vector3f(), new Matrix4f(), 1);
+>>>>
+<<<<
+            pass.bindTexture("NowSampler", screen.getColorTextureView(), sampler);
+            pass.bindTexture("LastSampler", last.getColorTextureView(), sampler);
+====
+            pass.bindSampler("NowSampler", screen.getColorTextureView());
+            pass.bindSampler("LastSampler", last.getColorTextureView());
+>>>>
+@@ dev/mapleclient/client/mixin/RenderTypeMixin.java
+<<<<
+@Mixin(RenderType.class)
+public abstract class RenderTypeMixin {
+    @Shadow public abstract RenderPipeline pipeline();
+====
+@Mixin(targets = "net.minecraft.client.renderer.RenderType$CompositeRenderType")
+public abstract class RenderTypeMixin {
+    @Shadow public abstract RenderPipeline pipeline();
+
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "draw", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/systems/RenderSystem;getShaderTexture(I)Lcom/mojang/blaze3d/textures/GpuTextureView;"), require = 0)
+    private com.mojang.blaze3d.textures.GpuTextureView maple$grayGlint(int unit) {
+        var picture = com.mojang.blaze3d.systems.RenderSystem.getShaderTexture(unit);
+        return unit == 0 && picture != null && pipeline() == RenderPipelines.GLINT ? GlintColor.picture(picture) : picture;
+    }
+
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "draw", at = @At(value = "INVOKE",
+        target = "Lcom/mojang/blaze3d/systems/RenderSystem;getShaderLineWidth()F"), require = 0)
+    private float maple$lineWidth() {
+        return dev.mapleclient.client.render.LineWidth.of(com.mojang.blaze3d.systems.RenderSystem.getShaderLineWidth());
+    }
+>>>>
+<<<<
+Lorg/joml/Matrix4fc;)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
+====
+Lorg/joml/Matrix4fc;F)Lcom/mojang/blaze3d/buffers/GpuBufferSlice;"),
+>>>>

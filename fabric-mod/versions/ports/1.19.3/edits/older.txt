@@ -1,0 +1,137 @@
+# There were no floating texts yet: servers used armor stands.
+@@ dev/mapleclient/client/glyph/Nametags.java
+<<<<
+            if (entity instanceof Display.TextDisplay text) {
+                if (!NAMES.near(text.getX(), text.getY(), text.getZ())) continue;
+                String words = text.getText().getString();
+                NAMES.text(text.getId(), words, text.getX(), text.getY(), text.getZ(), top(text, words));
+            } else if (entity instanceof ArmorStand stand && stand.isCustomNameVisible() && stand.getCustomName() != null
+====
+            if (entity instanceof ArmorStand stand && stand.isCustomNameVisible() && stand.getCustomName() != null
+>>>>
+<<<<
+    /** The upper edge of a floating text. */
+    private static double top(Display.TextDisplay text, String words) {
+        var form = text.transformation(1);
+        int lines = Math.max(1, words.split("\n", -1).length);
+        return text.getY() + form.getTranslation().y() + lines * 0.25 * form.getScale().y();
+    }
+====
+>>>>
+<<<<
+    /** The lines of a floating text, with the mark of the Maple player they belong to before the line with the name. */
+    public static Display.TextDisplay.CachedInfo decorate(Display.TextDisplay.CachedInfo text, Entity entity) {
+        UUID owner = text == null ? null : owner(entity);
+        if (owner == null || !MapleGlyph.isMarked(owner)) return text;
+        Component mark = MapleGlyph.mark(owner, pixels(entity));
+        Marked known = MARKED.get(entity.getId());
+        if (known == null || known.text != text || known.mark != mark) MARKED.put(entity.getId(), known = new Marked(text, mark, mark(text, mark, name(owner))));
+        return known.result;
+    }
+====
+>>>>
+<<<<
+    private static Display.TextDisplay.CachedInfo mark(Display.TextDisplay.CachedInfo text, Component mark, String name) {
+        int width = Minecraft.getInstance().font.width(mark), widest = text.width();
+        List<Display.TextDisplay.CachedLine> lines = new ArrayList<>(text.lines());
+        for (int i = 0; i < lines.size(); i++) {
+            Display.TextDisplay.CachedLine line = lines.get(i);
+            StringBuilder plain = new StringBuilder();
+            line.contents().accept((at, style, character) -> { plain.appendCodePoint(character); return true; });
+            if (!ServerNames.names(plain.toString(), name)) continue;
+            Display.TextDisplay.CachedLine marked = new Display.TextDisplay.CachedLine(FormattedCharSequence.composite(mark.getVisualOrderText(), line.contents()), line.width() + width);
+            lines.set(i, marked);
+            return new Display.TextDisplay.CachedInfo(lines, Math.max(widest, marked.width()));
+        }
+        return text;
+    }
+====
+>>>>
+<<<<
+    /** A server's text with a mark on it, put together again only when the text or the size of the mark changes. */
+    private record Marked(Display.TextDisplay.CachedInfo text, Component mark, Display.TextDisplay.CachedInfo result) { }
+    private static final Map<Integer, Marked> MARKED = new HashMap<>();
+====
+>>>>
+
+# The pictures of a sheet were drawn by the page itself, not by a tool.
+@@ dev/mapleclient/client/PlatformOpen.java
+<<<<
+        ConfirmLinkScreen.confirmLinkNow(url, from, true);
+====
+        Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(new ConfirmLinkScreen(open -> {
+            if (open) net.minecraft.Util.getPlatform().openUri(url);
+            mc.setScreen(from);
+        }, url, true));
+>>>>
+
+@@ dev/mapleclient/client/compat/Pixels.java
+<<<<
+        int[] pixels = image.getPixelsRGBA();
+        for (int i = 0; i < pixels.length; i++) pixels[i] = swap(pixels[i]);
+====
+        int width = image.getWidth(), height = image.getHeight();
+        int[] pixels = new int[width * height];
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) pixels[y * width + x] = get(image, x, y);
+>>>>
+
+@@ dev/mapleclient/client/compat/GuiGraphics.java
+<<<<
+        minecraft.getItemRenderer().renderAndDecorateItem(pose, stack, x, y);
+====
+        // Items did not get the position of the page.
+        PoseStack model = RenderSystem.getModelViewStack();
+        model.pushPose();
+        model.mulPoseMatrix(pose.last().pose());
+        RenderSystem.applyModelViewMatrix();
+        minecraft.getItemRenderer().renderAndDecorateItem(stack, x, y);
+        model.popPose();
+        RenderSystem.applyModelViewMatrix();
+>>>>
+
+@@ dev/mapleclient/client/compat/PlayerSkinWidget.java
+<<<<
+    @Override public ComponentPath nextFocusPath(FocusNavigationEvent event) { return null; }
+====
+    @Override public boolean changeFocus(boolean forward) { return false; }
+>>>>
+
+# No armor trims yet.
+@@ dev/mapleclient/client/mixin/EquipmentLayerRendererMixin.java
+<<<<
+    @ModifyArg(method = "renderTrim", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/HumanoidModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"),
+        index = 3, require = 0)
+    private int maple$trimOverlay(int overlay) { return ArmorTint.overlay(overlay); }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/GuiItemMixin.java
+<<<<
+    @Inject(method = "tryRenderGuiItem(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;IIII)V", at = @At("HEAD"), require = 0)
+    private void maple$behindItem(PoseStack pose, LivingEntity owner, Level level, ItemStack stack, int x, int y, int seed, int depth, CallbackInfo ci) {
+        GuiGraphics graphics = GuiGraphics.of(pose);
+====
+    /** The position of the page is already in the matrix that everything is drawn with. */
+    @Unique private static final PoseStack MAPLE_HERE = new PoseStack();
+
+    @Inject(method = "tryRenderGuiItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;IIII)V", at = @At("HEAD"), require = 0)
+    private void maple$behindItem(LivingEntity owner, ItemStack stack, int x, int y, int seed, int depth, CallbackInfo ci) {
+        GuiGraphics graphics = GuiGraphics.of(MAPLE_HERE);
+>>>>
+<<<<
+import org.spongepowered.asm.mixin.Mixin;
+====
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+>>>>
+
+# The buttons sit in a grid of their own on 1.19.3.
+@@ dev/mapleclient/client/ui/PauseBar.java
+<<<<
+            else if (child.getClass() == Button.class) buttons = Math.min(buttons, ((Button) child).getY());
+====
+            else if (child.getClass() == Button.class) buttons = Math.min(buttons, ((Button) child).getY());
+            else if (child instanceof net.minecraft.client.gui.components.events.ContainerEventHandler grid)
+                for (var button : grid.children()) if (button.getClass() == Button.class) buttons = Math.min(buttons, ((Button) button).getY());
+>>>>

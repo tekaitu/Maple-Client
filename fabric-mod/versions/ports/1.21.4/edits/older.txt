@@ -1,0 +1,66 @@
+# Text events, colours and item boxes of 1.21.4.
+@@ dev/mapleclient/client/mod/ScreenshotHook.java
+<<<<
+    private record Click(ScreenshotToolsMod.Action button, File file) implements ClickEvent {
+        @Override public Action action() { return Action.OPEN_FILE; }
+    }
+====
+    private static final class Click extends ClickEvent {
+        private final ScreenshotToolsMod.Action button;
+        private final File file;
+
+        Click(ScreenshotToolsMod.Action button, File file) {
+            super(Action.OPEN_FILE, file.getAbsolutePath());
+            this.button = button;
+            this.file = file;
+        }
+
+        ScreenshotToolsMod.Action button() { return button; }
+        File file() { return file; }
+    }
+>>>>
+<<<<
+        ClickEvent click = folder ? new ClickEvent.OpenFile(file.getAbsoluteFile().getParentFile()) : new Click(action, file);
+====
+        ClickEvent click = folder ? new ClickEvent(ClickEvent.Action.OPEN_FILE, file.getAbsoluteFile().getParentFile().getPath()) : new Click(action, file);
+>>>>
+
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+        var effect = mc.getShaderManager().getPostChain(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("maple_core", "saturation_" + percent),
+            net.minecraft.client.renderer.LevelTargetBundle.MAIN_TARGETS);
+        if (effect != null) effect.process(mc.getMainRenderTarget(), resources, null);
+====
+        dev.mapleclient.client.render.Saturation.apply(mc.getMainRenderTarget(), percent);
+>>>>
+
+@@ dev/mapleclient/client/render/RestingItem.java
+<<<<
+    /** The box around the model of an item. */
+    static net.minecraft.world.phys.AABB box(net.minecraft.client.renderer.item.ItemStackRenderState item) {
+        var box = new net.minecraft.world.phys.AABB.Builder();
+        item.visitExtents(box::include);
+        return box.build();
+    }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/LightTextureMixin.java
+<<<<
+/** Fullbright: the eighth number that the light map's shader gets is its brightness. */
+====
+/** Fullbright: the seventh number that the light map's shader gets is its brightness. */
+>>>>
+<<<<
+    @ModifyArg(method = "updateLightTexture", index = 1, require = 0,
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderPass;setUniform(Ljava/lang/String;[F)V", ordinal = 7))
+    private float[] maple$brightness(float[] vanilla) {
+        vanilla[0] = PvpHooks.brightness(vanilla[0]);
+        return vanilla;
+    }
+====
+    @ModifyArg(method = "updateLightTexture", require = 0,
+        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/shaders/AbstractUniform;set(F)V", ordinal = 6))
+    private float maple$brightness(float vanilla) { return PvpHooks.brightness(vanilla); }
+>>>>
+

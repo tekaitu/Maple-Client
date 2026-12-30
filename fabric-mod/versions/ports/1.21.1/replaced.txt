@@ -1,0 +1,2 @@
+# The files that src/ replaces, as they were then. Written by -PacceptReplaced.
+928497ae318b dev/mapleclient/client/mixin/TextDisplayRendererMixin.java

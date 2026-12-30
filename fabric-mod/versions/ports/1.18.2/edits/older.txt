@@ -1,0 +1,35 @@
+@@ dev/mapleclient/client/mod/PvpHooks.java
+<<<<
+    /** Puts every changed option back (game closing). */
+====
+    private static void rawMouse(Minecraft mc, boolean raw) {
+        mc.options.rawMouseInput = raw;
+        mc.getWindow().updateRawMouseInput(raw);
+    }
+
+    /** Puts every changed option back (game closing). */
+>>>>
+
+# Every sound asks the same method here, also when it starts.
+@@ dev/mapleclient/client/mixin/SoundEngineMixin.java
+<<<<
+    @Shadow private float calculateVolume(float volume, SoundSource source) { throw new AssertionError(); }
+====
+>>>>
+<<<<
+    /** When a sound starts. How far it carries is worked out separately and stays as it is. */
+    @Redirect(method = "play", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine;calculateVolume(FLnet/minecraft/sounds/SoundSource;)F"))
+    private float maple$startVolume(SoundEngine engine, float volume, SoundSource source, SoundInstance sound) {
+        return PvpHooks.soundVolume(sound, calculateVolume(volume, source));
+    }
+====
+>>>>
+
+@@ dev/mapleclient/client/mixin/LightTextureMixin.java
+<<<<
+    @ModifyExpressionValue(method = "updateLightTexture", require = 0, at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 2))
+    private float maple$brightness(float vanilla) { return PvpHooks.brightness(vanilla); }
+====
+    @ModifyExpressionValue(method = "updateLightTexture", require = 0, at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;gamma:D"))
+    private double maple$brightness(double vanilla) { return PvpHooks.brightness((float) vanilla); }
+>>>>

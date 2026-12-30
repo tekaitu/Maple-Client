@@ -1,0 +1,24 @@
+# The game draws boxes with a colour of its own for every corner, from 0 to 1.
+@@ dev/mapleclient/legacy/mod/LegacyMods.java
+<<<<
+        if (!on(BLOCK_OUTLINE) || BLOCK_OUTLINE.shows(config())) WorldRenderer.drawBox(box);
+====
+        if (!on(BLOCK_OUTLINE) || BLOCK_OUTLINE.shows(config())) WorldRenderer.drawBox(box, blockOutlineColor(0, red), blockOutlineColor(1, green), blockOutlineColor(2, blue), blockOutlineColor(3, alpha));
+>>>>
+<<<<
+            argb >> 16 & 255, argb >> 8 & 255, argb & 255, alpha);
+====
+            (argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, alpha / 255f);
+>>>>
+<<<<
+            WorldRenderer.drawBox(new Box(x - half, eyes - 0.01, z - half, x + half, eyes + 0.01, z + half), 255, 0, 0, alpha);
+====
+            WorldRenderer.drawBox(new Box(x - half, eyes - 0.01, z - half, x + half, eyes + 0.01, z + half), 1, 0, 0, alpha / 255f);
+>>>>
+@@ dev/mapleclient/legacy/mixin/WorldRendererMixin.java
+<<<<
+    @ModifyArgs(method = "drawBlockOutline", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;color(FFFF)V"))
+    private void maple$outlineColor(Args args) { for (int i = 0; i < 4; i++) args.set(i, LegacyMods.blockOutlineColor(i, args.<Float>get(i))); }
+
+====
+>>>>

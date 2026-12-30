@@ -1,0 +1,95 @@
+# Changed signatures. 26.4 no longer passes the frame time and the mouse along.
+@@ dev/mapleclient/client/mixin/AvatarRendererMixin.java
+<<<<
+    @WrapMethod(method = "renderHand", require = 0)
+====
+    @WrapMethod(method = "submitHand", require = 0)
+>>>>
+
+@@ dev/mapleclient/client/mixin/FogRendererMixin.java
+<<<<
+    private void maple$thinFog(Camera camera, int chunks, DeltaTracker delta, float darken, ClientLevel level,
+====
+    private void maple$thinFog(Camera camera, int chunks, DeltaTracker delta, float darken, ClientLevel level, boolean bossFog,
+>>>>
+
+@@ dev/mapleclient/client/mixin/GlintSetupMixin.java
+<<<<
+    @Shadow @Final RenderPipeline pipeline;
+====
+    @Shadow @Final java.util.function.Function<?, RenderPipeline> pipelineProvider;
+>>>>
+<<<<
+            if (pipeline != RenderPipelines.GLINT && !texture.name().equals("GlintSampler")) continue;
+====
+            if (!texture.name().equals("GlintSampler") && pipelineProvider.apply(null) != RenderPipelines.GLINT) continue;
+>>>>
+
+@@ dev/mapleclient/client/mixin/PauseScreenMixin.java
+<<<<
+    @Shadow @Nullable private Button disconnectButton;
+====
+    @org.spongepowered.asm.mixin.Unique @Nullable private Button disconnectButton;
+>>>>
+<<<<
+        if (!PvpHooks.mayLeave(button, minecraft.isLocalServer())) ci.cancel();
+====
+        disconnectButton = button;
+        if (!PvpHooks.mayLeave(button, minecraft.isLocalServer())) ci.cancel();
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlayerTabOverlayMixin.java
+<<<<
+    @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 13), require = 0)
+====
+    @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 13), require = 0)
+>>>>
+<<<<
+    @Redirect(method = "extractRenderState", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;header:Lnet/minecraft/network/chat/Component;"))
+====
+    @Redirect(method = "extractContents", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;header:Lnet/minecraft/network/chat/Component;"))
+>>>>
+<<<<
+    @Redirect(method = "extractRenderState", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;footer:Lnet/minecraft/network/chat/Component;"))
+====
+    @Redirect(method = "extractContents", require = 0,
+        at = @At(value = "FIELD", opcode = Opcodes.GETFIELD, target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;footer:Lnet/minecraft/network/chat/Component;"))
+>>>>
+
+@@ dev/mapleclient/client/mixin/ServerRowMixin.java
+<<<<
+    private void maple$name(GuiGraphicsExtractor g, Font font, String name, int x, int y, int color, Operation<Void> draw, GuiGraphicsExtractor same, int mouseX, int mouseY, boolean hovered, float delta) {
+====
+    private void maple$name(GuiGraphicsExtractor g, Font font, String name, int x, int y, int color, Operation<Void> draw, GuiGraphicsExtractor same, boolean hovered) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
+>>>>
+
+
+# The leave button became a class of its own, which marks an unfinished report. Then Minecraft's look stays, mark included.
+@@ dev/mapleclient/client/mixin/PlainButtonMixin.java
+<<<<
+@Mixin(Button.Plain.class)
+====
+@Mixin({Button.Plain.class, net.minecraft.client.gui.screens.reporting.DraftIconButton.class})
+>>>>
+<<<<
+        Button button = (Button) (Object) this;
+====
+        Button button = (Button) (Object) this;
+        if (button instanceof net.minecraft.client.gui.screens.reporting.DraftIconButton && Minecraft.getInstance().getReportingContext().hasDraftReport()) return;
+>>>>
+
+@@ dev/mapleclient/client/mixin/PlayerTabOverlayMixin.java
+<<<<
+    @ModifyConstant(method = "extractRenderState", constant = @Constant(intValue = 10), require = 0)
+====
+    @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 10), require = 0)
+>>>>
+<<<<
+    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"), require = 0)
+====
+    @WrapOperation(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"), require = 0)
+>>>>

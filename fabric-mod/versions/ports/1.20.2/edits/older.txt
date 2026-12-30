@@ -1,0 +1,32 @@
+# Scores were plain numbers, listed from the lowest to the highest.
+@@ dev/mapleclient/client/mod/SidebarHook.java
+<<<<
+    private static final Comparator<PlayerScoreEntry> ORDER = Comparator.comparing(PlayerScoreEntry::value).reversed()
+        .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
+====
+>>>>
+<<<<
+        var format = objective.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT);
+====
+>>>>
+<<<<
+        scoreboard.listPlayerScores(objective).stream().filter(entry -> !entry.isHidden()).sorted(ORDER).limit(ROWS)
+            .forEach(entry -> rows.add(new ScoreboardInfo.Row(
+                line(PvpHooks.hideName(PlayerTeam.formatNameForTeam(scoreboard.getPlayersTeam(entry.owner()), entry.ownerName()))), line(entry.formatValue(format)))));
+====
+        List<Score> scores = new ArrayList<>();
+        for (Score score : scoreboard.getPlayerScores(objective)) if (score.getOwner() != null && !score.getOwner().startsWith("#")) scores.add(score);
+        for (int i = scores.size() - 1; i >= Math.max(0, scores.size() - ROWS); i--) {
+            Score score = scores.get(i);
+            rows.add(new ScoreboardInfo.Row(line(PvpHooks.hideName(PlayerTeam.formatNameForTeam(scoreboard.getPlayersTeam(score.getOwner()), Component.literal(score.getOwner())))),
+                line(Component.literal(Integer.toString(score.getScore())).withStyle(net.minecraft.ChatFormatting.RED))));
+        }
+>>>>
+
+# Only the constructor can set the height of a button.
+@@ dev/mapleclient/client/mixin/PackSelectionScreenMixin.java
+<<<<
+        }).build());
+====
+        }).size(84, 16).build());
+>>>>

@@ -1,0 +1,90 @@
+# Since 26.3 the shine is mixed in while the item itself is drawn, so there is no colour of its own to change. Its picture carries the colour,
+# and a black one hides it.
+@@ dev/mapleclient/client/mixin/GlintSetupMixin.java
+<<<<
+        if (pipeline != RenderPipelines.GLINT || !GlintColor.active()) return;
+        cir.setReturnValue(cir.getReturnValue().stream()
+            .map(texture -> new PreparedRenderType.Texture(texture.name(), GlintColor.picture(texture.textureView()), texture.sampler())).toList());
+====
+        if (!GlintColor.active()) return;
+        List<PreparedRenderType.Texture> textures = cir.getReturnValue();
+        for (int i = 0; i < textures.size(); i++) {
+            PreparedRenderType.Texture texture = textures.get(i);
+            if (pipeline != RenderPipelines.GLINT && !texture.name().equals("GlintSampler")) continue;
+            var changed = new java.util.ArrayList<>(textures);
+            changed.set(i, new PreparedRenderType.Texture(texture.name(), GlintColor.picture(texture.textureView()), texture.sampler()));
+            cir.setReturnValue(changed);
+            return;
+        }
+>>>>
+<<<<
+/** Enchantment Glint: gives the shine Maple's gray picture, which {@link GlintTypeMixin} then tints. */
+====
+/** Enchantment Glint: gives the shine Maple's picture, which already has the chosen colour. */
+>>>>
+
+@@ dev/mapleclient/client/render/GlintColor.java
+<<<<
+    private static boolean unreadable;
+====
+    private static boolean unreadable;
+    private static final NativeImage[] LIGHT = new NativeImage[VANILLA.length];
+    private static int shown = -1;
+
+    private static void paint(int rgb) {
+        if (rgb == shown) return;
+        shown = rgb;
+        int red = rgb >> 16 & 255, green = rgb >> 8 & 255, blue = rgb & 255;
+        for (int i = 0; i < GRAY.length; i++) {
+            NativeImage from = LIGHT[i], to = GRAY[i].getPixels();
+            for (int y = 0; y < from.getHeight(); y++) for (int x = 0; x < from.getWidth(); x++) {
+                int light = from.getPixel(x, y) & 255;
+                to.setPixel(x, y, 0xFF000000 | light * red / 255 << 16 | light * green / 255 << 8 | light * blue / 255);
+            }
+            GRAY[i].upload();
+        }
+    }
+>>>>
+<<<<
+    public static Vector4fc tint(Vector4fc vanilla) {
+        if (!active()) return vanilla;
+        int argb = PvpHooks.glintColor();
+        return TINT.set((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, 1);
+    }
+
+    public static boolean active() { return PvpHooks.glintColored() && !unreadable && load(); }
+====
+    /** Whether the shine is changed, with the picture for it ready. */
+    public static boolean active() {
+        if (!PvpHooks.glintColored() || unreadable || !load()) return false;
+        paint(PvpHooks.glintHidden() ? 0 : PvpHooks.glintColor() & 0xFFFFFF);
+        return true;
+    }
+>>>>
+<<<<
+        for (int i = 0; i < VANILLA.length; i++) GRAY[i] = new DynamicTexture(() -> "Maple enchantment shine", images[i]);
+        return true;
+====
+        for (int i = 0; i < VANILLA.length; i++) {
+            LIGHT[i] = images[i];
+            GRAY[i] = new DynamicTexture("Maple enchantment shine", images[i].getWidth(), images[i].getHeight(), false);
+        }
+        shown = -1;
+        return true;
+>>>>
+<<<<
+            GRAY[i] = null;
+====
+            GRAY[i] = null;
+            if (LIGHT[i] != null) LIGHT[i].close();
+            LIGHT[i] = null;
+>>>>
+<<<<
+    private static final Vector4f TINT = new Vector4f();
+====
+>>>>
+<<<<
+import org.joml.Vector4f;
+import org.joml.Vector4fc;
+====
+>>>>

@@ -1,0 +1,5 @@
+/render\(Lnet\/minecraft\/block\/entity\/SkullBlockEntity;DDDFI\)V/ => method_3577(Lnet/minecraft/block/entity/SkullBlockEntity;DDDFIF)V
+/float tickDelta, int damage, CallbackInfo ci/ => float tickDelta, int damage, float alpha, CallbackInfo ci
+/maple\$look\(MinecraftClient client, int mouseX, int mouseY, / => maple\$look(MinecraftClient client, int mouseX, int mouseY, float tickDelta, 
+/"renderFireOverlay\(F\)V"/ => "renderFireOverlay()V"
+/maple\$(lower|restore)\(float tickDelta, / => maple\$$1(

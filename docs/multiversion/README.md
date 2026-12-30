@@ -1,17 +1,8 @@
-# Maple Client multi-version foundation
+# Maple on every Minecraft release
 
-This directory records the Minecraft release inventory and version-adapter boundary. The inventory contains **68 stable releases** published by Mojang from **1.8.9 through 26.4.1**. It is generated from the Mojang manifest and loader metadata by `tools/multiversion/Generate-MinecraftVersionMatrix.ps1`.
-
-## Current qualification status
-
-| Target | Build/package | Runtime qualification | Status |
-| --- | --- | --- | --- |
-| 1.8.9 / Legacy Fabric / Java 8 | Legacy adapter and shared Core build; `verifyLegacyArtifact` confirms Java 8 class files | Actual Java 8 client tested at compact and maximized sizes, GUI Small/Normal/Large/Auto; mouse open, Back and Escape return, repeated screen cycles and clean close. F3+T was sent and Maple remained live, but legacy Log4j configuration gave no reliable reload-completion evidence. Clicking an unauthenticated Realms error screen crashed in upstream `RealmsScreenProxy` (`NoSuchMethodError: RealmsButton.id`) | **Experimental, not supported** |
-| 1.19.4 / Fabric / Java 17 | Separate PoseStack adapter builds; artifact check confirms adapter major 61 and embedded Core/API major 52 | Actual Java 17 client at 854×480 framebuffer (856×512 window) / Auto; title hook, mouse open, shared-Core screen, Escape return, repeated cycles and clean close | **Experimental, not supported** |
-| 1.21.11 / Fabric / Java 21 | Full Windows `check` and `build` passed, including Java 8 Core boundary and remapped-JAR isolation | Client GameTest with `maple.worldTests=true` passed with native required/available and independently with native disabled/fallback required | **Build and GameTest verified on Windows/JDK 21**; not a cross-platform/manual support claim |
-| Other inventory releases | No Maple adapter build | Not launched | **Unverified candidates** |
-
-Core compilation or loader metadata alone is not a runtime support claim. Promote an adapter only after its matching build, package, required-runtime launch and functional checks pass. Neither 1.8.9 nor 1.19.4 is promoted here because 1.19.4 exposes only a foundation screen and 1.8.9 lacks most features (see [the feature tracker](../FEATURE_PARITY.md)).
+- [Compatibility matrix](compatibility-matrix.md): what works on which of the 68 releases from 1.8.9 to 26.4.1, and how it was tested.
+- [How the builds work, and how to add a release](../../fabric-mod/versions/ports/README.md).
+- [`releases.json`](../../fabric-mod/versions/releases.json): the one list that the mod builds and the launcher read.
 
 ## Shared contracts and artifacts
 
@@ -21,7 +12,7 @@ Core compilation or loader metadata alone is not a runtime support claim. Promot
 
 The 1.8.9 adapter lives in `fabric-mod/versions/legacy-1.8.9`. It targets Legacy Fabric and Legacy Yarn `1.8.9+build.604`, adds one vanilla-title entry, and opens a live runtime screen. It reuses `MapleDashboardDesign.layout`, `Appearance`/`MapleTheme` and `RuntimeEnvironment`; its Dashboard is the shared Maple-UI tree (see [the UI architecture](../architecture/maple-architecture-consolidation.md)). It also has the live HUD and the shared HUD editor (Right Shift in game), and a Maple Client button in the pause menu. It does not provide account, social, cosmetics or settings screens. Its screen/input/rendering glue uses the old mapped `Screen`, `TitleScreen` and `ButtonWidget` classes.
 
-The 1.19.4 adapter lives in `fabric-mod/versions/fabric-1.19.4`. It is Fabric Loader-only and targets the Java 17/PoseStack generation. Its title Mixin, `Screen`, `PoseStack` renderer, font drawing and input/lifecycle glue stay in the version adapter. The runtime dashboard reads shared Core theme, layout and platform information. This is a minimal real adapter, not full feature parity.
+`fabric-mod/versions/fabric-1.19.4` is an early experiment with one screen. The full 1.19.4 build is `fabric-mod/versions/ports/1.19.4`, and the launcher uses only that one.
 
 Build both artifacts from a JDK 21 Gradle host after producing Core:
 
@@ -41,26 +32,11 @@ Run the clients with separate required Java runtimes:
 
 The Java executable property only changes the forked Minecraft client. Gradle remains on a modern JDK.
 
-## Reading the release matrix
+## The loader inventory
 
-`minecraft-releases.csv` includes release time, Java major and whether it came from Mojang metadata or was inferred, candidate loader versions, mapping/render/screen-input family estimates, build status, runtime status, limitations and compatibility status. Fabric, Legacy Fabric, Quilt, NeoForge and Forge candidate fields are metadata observations. `LoaderCandidateEvidence` states that their presence does not establish a Maple adapter or loader/version compatibility. NeoForge candidates are matched by version prefix from Maven metadata; Forge latest/recommended values come from its promotions endpoint. The checked-in loader candidate snapshot is from the last complete generation on 2026-12-27; a refresh attempt during this increment failed because PowerShell could not resolve the metadata host, so the prior candidate values were preserved and only verification fields were refreshed offline.
+`minecraft-releases.csv` lists release dates, Java versions and the loaders that exist for each release. `tools/multiversion/Generate-MinecraftVersionMatrix.ps1` wrote it on 2026-12-27, before the ports existed. Its status columns are out of date, and it says that 1.9 to 1.13.2 have no loader: Legacy Fabric's second generation of names (`net.legacyfabric.v2`) covers them. Use the compatibility matrix for what Maple supports.
 
-The family columns guide investigation. They are not a source-level signature audit of all 68 versions. Exact mappings, loader/API availability, Java requirements, screen hooks and rendering calls must be checked against target artifacts when starting an adapter. Regenerate the inventory before release decisions because loader metadata changes.
-
-## Adapter family plan
-
-| Family | Representative releases | Integration direction | Current state |
-| --- | --- | --- | --- |
-| Legacy GUI / LWJGL 2 | 1.8.9–1.12.2 | Legacy Fabric adapter, Java 8 Core, version-specific screen/input/GL glue | 1.8.9 build and Java 8 runtime smoke tested; experimental because feature coverage and upstream Realms/logging issues remain |
-| Transition / legacy-to-modern GUI | 1.13–1.16.5 | Separate cohort after mappings, loader and rendering verification; Forge may be required for individual releases | Not implemented |
-| PoseStack GUI | 1.17–1.19.4 | Java 17 adapter with version-specific screen/rendering glue | 1.19.4 build and Java 17 launch/screen smoke tested; experimental |
-| GuiGraphics generation | 1.20–1.21.5 | Java 17/21 cohorts and mappings/API verification | Not implemented |
-| RenderPipelines generation | 1.21.6–1.21.11 | Modern Fabric adapter family | 1.21.11 exists; other releases unimplemented |
-| Post-numbering 26.x | 26.1 onward | Treat as a new API generation until mapped sources and launch behavior are verified | Not implemented |
-
-These groupings are not compatibility promises. Mod dependencies and feature support need per-release metadata before launcher selection or automatic mod management is enabled.
-
-## Runtime screenshots
+## Early screenshots (before the ports)
 
 These files are screenshots captured from running Minecraft windows. Their dimensions are the Minecraft framebuffer, excluding the Windows title bar. The 1.8.9 multi-size captures show layout after the text inset fix but before the final orange section-heading contrast adjustment; the final 854×480 Auto capture includes that adjustment. The 1.19.4 captures are from its Java 17 runtime launch at 854×480 / Auto (856×512 window).
 
@@ -72,7 +48,7 @@ These files are screenshots captured from running Minecraft windows. Their dimen
 | 1.19.4 vanilla title with Maple entry | ![Minecraft 1.19.4 title and Maple entry](screenshots/fabric-1.19.4-title-auto-854x480.png) |
 | 1.19.4 shared-Core screen | ![Minecraft 1.19.4 shared-Core screen](screenshots/fabric-1.19.4-dashboard-auto-854x480.png) |
 
-## Verification performed
+## Early verification (before the ports)
 
 - Main 1.21.11 `check build verifyCoreJava8 verifyRemapJarIsolation`: passed on Windows/JDK 21. Existing unit tests, Core boundary, Services independence, no-Fabric compile/smoke and remapped artifact isolation remained enabled.
 - 1.8.9 `build verifyLegacyArtifact`: passed; Java 8 client showed runtime major 8 and closed with Gradle success. Title button did not overlap vanilla controls. Mouse open, Back, Escape, repeated screen cycles and the GUI-scale/window-size inspection passed. The reload key was sent and the screen survived, but completion was not independently logged. The Realms crash report is specifically from clicking the unauthenticated Realms error screen, not the Maple screen.

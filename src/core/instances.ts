@@ -8,8 +8,8 @@ export interface VersionFamily {
   title: string;
   blurb: string;
   art: string;
-  /** The minor version this family is about (`1.21`, `1.8`, ...), or `other`. */
-  minor: number | "other";
+  /** The minor version this family is about (`1.21`, `1.8`, ...), `year` for releases numbered by year, or `other`. */
+  minor: number | "year" | "other";
 }
 
 /**
@@ -19,9 +19,16 @@ export interface VersionFamily {
  */
 export const FAMILIES: VersionFamily[] = [
   {
+    key: "year",
+    title: "Minecraft 26",
+    blurb: "The newest releases, numbered by year.",
+    art: versionArt("26.1") ?? LEGACY_ART,
+    minor: "year",
+  },
+  {
     key: "1.21",
     title: "Minecraft 1.21",
-    blurb: "The newest releases: bundles, trial chambers and the latest engine.",
+    blurb: "Bundles, trial chambers and the pale garden.",
     art: versionArt("1.21.0") ?? LEGACY_ART,
     minor: 21,
   },
@@ -85,7 +92,8 @@ export const FAMILIES: VersionFamily[] = [
 
 /** Which family a Minecraft version belongs to. */
 export function familyOf(version: string): VersionFamily {
-  const minor = Number(version.split(".")[1] ?? NaN);
+  const [first, second] = version.split(".");
+  const minor = first === "1" ? Number(second ?? NaN) : "year";
   const family = FAMILIES.find((f) => f.minor === minor);
   if (family) return family;
   // 1.13 - 1.15 have no family card of their own; they live with the older releases.
@@ -249,14 +257,19 @@ export function iconTexture(icon: number): string {
   return INSTANCE_ICONS[Math.abs(icon) % INSTANCE_ICONS.length].texture;
 }
 
+import releases from "../../fabric-mod/versions/releases.json";
 import { fitsJavaForVersion } from "./java";
 
-/** Fabric loader supports Minecraft 1.14 and newer releases. */
+/** The releases that have a Maple build. The launcher's Rust side and the mod's builds read the same list. */
+const MAPLE_RELEASES = new Map(releases.releases.map((r) => [r.minecraft, r]));
+
+/** Fabric is there to run Maple, so it is offered for every release that has a Maple build. */
 export function supportsFabric(version: string): boolean {
-  const parts = version.split(".");
-  const minor = Number(parts[1] ?? NaN);
-  return parts[0] === "1" && Number.isFinite(minor) && minor >= 14;
+  return MAPLE_RELEASES.has(version);
 }
+
+/** Why Fabric can't be chosen for a release. */
+export const NO_MAPLE_BUILD = "Maple has no build for this Minecraft version yet";
 
 /**
  * OptiFine starts classic Minecraft through LaunchWrapper 1.12 (1.8 to 1.12).
@@ -267,17 +280,20 @@ export function supportsOptifine(version: string): boolean {
   return parts[0] === "1" && Number.isFinite(minor) && minor >= 8 && minor <= 12;
 }
 
-/** Which Java a Minecraft version needs, used where no install marker exists yet. */
-export function requiredJava(version: string): number {
-  const minor = Number(version.split(".")[1] ?? 0);
-  if (minor >= 21 || (minor === 20 && Number(version.split(".")[2] ?? 0) >= 5)) return 21;
+/** Which Java a Minecraft version needs, used where no install marker exists yet. Maple's mod can need a newer one than plain Minecraft. */
+export function requiredJava(version: string, loader?: string): number {
+  const maple = loader === "fabric" ? MAPLE_RELEASES.get(version) : undefined;
+  if (maple) return maple.java;
+  const [first, minor = 0, patch = 0] = version.split(".").map(Number);
+  if (first !== 1) return 25;
+  if (minor >= 21 || (minor === 20 && patch >= 5)) return 21;
   if (minor >= 17) return 17;
   return 8;
 }
 
 /** Instances whose Java is missing or incompatible with their Minecraft version. */
 export function javaProblem(instance: InstanceView, detected: { path: string; major: number | null }[]): string | null {
-  const needed = instance.javaMajor ?? requiredJava(instance.minecraft);
+  const needed = instance.javaMajor ?? requiredJava(instance.minecraft, instance.loader);
   const chosen = instance.javaPath ? detected.find((d) => d.path === instance.javaPath) : null;
   if (instance.javaPath && !chosen) return "The Java saved for this instance is no longer there.";
   if (chosen?.major != null && !fitsJavaForVersion(chosen.major, needed)) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { exitText, formatSessionDuration, gameProgressView, usernameError } from "../core/game";
 import { usePlayAs } from "../hooks/usePlayAs";
 import { javaForVersion } from "../core/java";
-import { requiredJava, supportsFabric, supportsOptifine } from "../core/instances";
+import { NO_MAPLE_BUILD, requiredJava, supportsFabric, supportsOptifine } from "../core/instances";
 import type { AppData } from "../hooks/useAppData";
 import { BrandIcon } from "./BrandIcon";
 import { PackageIcon, PlayArrowIcon, SettingsIcon, StopIcon, TerminalIcon } from "./Icons";
@@ -55,7 +55,7 @@ export function PlayPanel({
 
   // The Java this Minecraft version needs (8 for 1.8.9, 17 for 1.18, 21 for 1.20.5+), not one
   // fixed runtime: an old game is happy on an old Java, and a new one is not.
-  const javaNeeded = requiredJava(selection.version);
+  const javaNeeded = requiredJava(selection.version, selection.loader);
   const javaState = data.java;
   const java = javaState.status === "ready" ? javaForVersion(javaState.data, javaNeeded) : null;
   // An instance may carry its own Java; the backend uses it and refuses a path
@@ -327,7 +327,7 @@ export function PlayPanel({
                     aria-checked={selection.loader === l}
                     className={selection.loader === l ? "seg-on" : ""}
                     disabled={running || installing || unsupportedFabric}
-                    title={unsupportedFabric ? "Fabric requires Minecraft 1.14 or newer" : undefined}
+                    title={unsupportedFabric ? NO_MAPLE_BUILD : undefined}
                     onClick={() => selection.setLoader(l)}
                   >
                     {l === "fabric" ? "Fabric" : "Vanilla"}
