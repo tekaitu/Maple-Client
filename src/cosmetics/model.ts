@@ -155,7 +155,12 @@ export function runtimeInterpretationToPreview(parsed: MapleRuntimeCosmeticInter
   let total = 0;
   const parts = parsed.parts.map((entry): ModelPart => {
     if (!pivots[entry.bone]) throw new Error("Maple-UI returned an unsupported preview bone.");
-    if (entry.motion !== "still") throw new Error("The Closet preview does not support this parsed motion yet.");
+    // Runtime package v1 is a static attachment in both the native runtime and Minecraft layer.
+    // Maple-UI preserves these legacy part-motion labels in its geometry result, but packaged
+    // rendering does not execute them, so the launcher preview must not reject those packages.
+    if (!["still", "cape", "pet", "right_wing", "left_wing"].includes(entry.motion)) {
+      throw new Error("Maple-UI returned an unsupported package motion.");
+    }
     if (!Array.isArray(entry.corners) || entry.corners.length === 0 || entry.corners.length % STRIDE !== 0) {
       throw new Error("The compiled model has incomplete geometry.");
     }

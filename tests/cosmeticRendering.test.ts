@@ -89,10 +89,10 @@ describe("the player", () => {
     expect(previewBounds.max).toEqual([baseBounds.max[0] + 1, baseBounds.max[1], baseBounds.max[2]]);
   });
 
-  it("keeps unsupported native motion out of the static Closet preview", () => {
+  it("keeps known native motion labels inert in the static runtime package preview", () => {
     const parsed = JSON.parse(fixture("hat.maple-ui-interpretation.json").toString("utf8"));
     parsed.parts[0].motion = "cape";
-    expect(() => runtimeInterpretationToPreview(parsed)).toThrow("does not support this parsed motion yet");
+    expect(runtimeInterpretationToPreview(parsed).parts).toHaveLength(1);
   });
 
   it("shows the first layer of a skin in the right places, from the front", () => {
