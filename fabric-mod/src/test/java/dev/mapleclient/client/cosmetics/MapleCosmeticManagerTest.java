@@ -636,7 +636,7 @@ class MapleCosmeticManagerTest {
                 throw new IllegalArgumentException("not a published Maple runtime package");
             }
             return new MapleUiNative.LoadedCosmetic(
-                CosmeticModel.of(new int[] {16, 16, 0, CosmeticModel.Bone.HEAD.ordinal(), 0, 0}, new float[35]), null,
+                CosmeticModel.of(new int[] {16, 16, 0, CosmeticModel.Bone.HEAD.ordinal(), 0, 4}, new float[35]), null,
                 new MapleUiNative.RuntimeAttachment("sha256:" + "a".repeat(64), "hat-published", "head_top",
                     new float[] {0, 0, 0}, new float[] {0, 1.5f, 0}, new float[] {0, 0, 0}, new float[] {1, 1, 1},
                     "cutout", false, true, true, "allow_under_armor", 0, "static_attachment")
