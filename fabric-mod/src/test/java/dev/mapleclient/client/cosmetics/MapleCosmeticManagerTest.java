@@ -196,6 +196,7 @@ class MapleCosmeticManagerTest {
         server.createContext("/compiled.png", ex -> sendBytes(ex, 200, "image/png", textureSha, VALID_PNG));
         server.start();
         String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        TestHost texBackend = new TestHost();
         MapleCosmeticManager.initializeForTesting(tempDir, texBackend);
         MaplePlatformState.setSnapshot(signedInSnapshot(List.of(new MaplePlatformState.Cosmetic(
             "hat-runtime", "hats", "Compiled Hat", baseUrl + "/compiled.png", "maple-model-v1", "sha256:v1",
