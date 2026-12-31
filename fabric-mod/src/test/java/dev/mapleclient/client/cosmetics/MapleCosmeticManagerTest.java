@@ -2,6 +2,7 @@ package dev.mapleclient.client.cosmetics;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpServer;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.nativeui.MapleUiNative;
@@ -714,9 +715,12 @@ class MapleCosmeticManagerTest {
             if (!value.contains("maple.cosmetic-package") || !new String(model, StandardCharsets.UTF_8).contains("maple-model-v1")) {
                 throw new IllegalArgumentException("not a published Maple runtime package");
             }
+            JsonObject parsedPackage = new JsonParser().parse(value).getAsJsonObject();
+            JsonObject firstPart = parsedPackage.getAsJsonArray("parts").get(0).getAsJsonObject();
             return new MapleUiNative.LoadedCosmetic(
                 CosmeticModel.of(new int[] {16, 16, 0, CosmeticModel.Bone.HEAD.ordinal(), 0, 4}, new float[35]), null,
-                new MapleUiNative.RuntimeAttachment("sha256:" + "a".repeat(64), "hat-published", "head_top",
+                new MapleUiNative.RuntimeAttachment(parsedPackage.get("packageVersion").getAsString(),
+                    parsedPackage.get("cosmeticId").getAsString(), firstPart.get("anchor").getAsString(),
                     new float[] {0, 0, 0}, new float[] {0, 1.5f, 0}, new float[] {0, 0, 0}, new float[] {1, 1, 1},
                     "cutout", false, true, true, "allow_under_armor", 0, "static_attachment")
             );

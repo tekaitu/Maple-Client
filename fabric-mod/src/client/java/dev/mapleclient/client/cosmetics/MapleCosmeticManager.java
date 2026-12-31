@@ -1,5 +1,6 @@
 package dev.mapleclient.client.cosmetics;
 
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.mapleclient.client.bridge.MapleBridgeClient;
@@ -682,7 +683,7 @@ public final class MapleCosmeticManager {
         try {
             long size = Files.size(file);
             if (size <= 0 || size > 1_000_000) return null;
-            com.google.gson.JsonObject cached = com.google.gson.JsonParser.parseString(Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            com.google.gson.JsonObject cached = new JsonParser().parse(Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
             com.google.gson.JsonObject packageJson = cached.getAsJsonObject("package");
             String cachedId = cached.get("cosmeticId").getAsString();
             String cachedVersion = cached.get("packageVersion").getAsString();
@@ -734,7 +735,7 @@ public final class MapleCosmeticManager {
     }
 
     private static String canonicalPackageSha256(com.google.gson.JsonObject packageJson, boolean pendingVersion) throws Exception {
-        com.google.gson.JsonObject input = packageJson.deepCopy();
+        com.google.gson.JsonObject input = new JsonParser().parse(packageJson.toString()).getAsJsonObject();
         if (pendingVersion) input.addProperty("packageVersion", "pending");
         return sha256Hex(canonicalJson(input).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -761,7 +762,8 @@ public final class MapleCosmeticManager {
             return "[" + String.join(",", items) + "]";
         }
         var object = value.getAsJsonObject();
-        var keys = new ArrayList<>(object.keySet());
+        var keys = new ArrayList<String>();
+        for (var entry : object.entrySet()) keys.add(entry.getKey());
         Collections.sort(keys);
         var entries = new ArrayList<String>(keys.size());
         for (String key : keys) {
