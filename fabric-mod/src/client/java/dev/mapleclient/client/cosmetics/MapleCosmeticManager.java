@@ -821,6 +821,11 @@ public final class MapleCosmeticManager {
         return FAILED.containsKey(AssetKey.from(cosmetic));
     }
 
+    static String failureReasonForTesting(MaplePlatformState.Cosmetic cosmetic) {
+        FailedEntry failure = FAILED.get(AssetKey.from(cosmetic));
+        return failure == null ? null : failure.reason();
+    }
+
     static boolean isInitialized() {
         return initialized;
     }

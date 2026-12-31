@@ -28,6 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -285,12 +286,20 @@ class MapleCosmeticManagerTest {
                 );
             }
         });
-        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(new MaplePlatformState.Cosmetic(
+        MaplePlatformState.Cosmetic published = new MaplePlatformState.Cosmetic(
             "hat-published", "hats", "Published Hat", "http://127.0.0.1:1/old-texture.png", "bbmodel", "old",
             "http://127.0.0.1:1/old-model.bbmodel", "c".repeat(64), "d".repeat(64), null, version
-        ))));
+        );
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(published)));
 
-        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty(), () ->
+            "Timed out resolving published package: packageReads=" + packageReads.get()
+                + ", assetReads=" + assetReads.get()
+                + ", runtimePackageReads=" + testHost.runtimePackageReads.get()
+                + ", runtimeReads=" + testHost.runtimeReads.get()
+                + ", legacyReads=" + testHost.legacyReads.get()
+                + ", inFlight=" + MapleCosmeticManager.inFlightCount()
+                + ", failure=" + MapleCosmeticManager.failureReasonForTesting(published));
         var rendered = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).get(0);
         assertEquals("hat-published", rendered.id());
         assertEquals("head_top", rendered.attachment().anchor());
@@ -575,12 +584,16 @@ class MapleCosmeticManagerTest {
     }
 
     private static void awaitCondition(long timeoutMs, Condition cond) throws InterruptedException {
+        awaitCondition(timeoutMs, cond, () -> "Timed out waiting for async cosmetic condition");
+    }
+
+    private static void awaitCondition(long timeoutMs, Condition cond, Supplier<String> timeoutMessage) throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
             if (cond.check()) return;
             Thread.sleep(20);
         }
-        assertTrue(cond.check(), "Timed out waiting for async cosmetic condition");
+        assertTrue(cond.check(), timeoutMessage.get());
     }
 
     /** Stands in for the game and for Maple-UI, whose own tests cover what it makes of the files. */
