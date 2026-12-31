@@ -15,7 +15,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.component.DataComponents;
@@ -25,6 +24,7 @@ import java.util.List;
 
 /** Draws the cosmetics of a player: moves the parts that Maple-UI has prepared with the player's body. */
 public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>> extends RenderLayer<AvatarRenderState, M> {
+    private static final int FULL_BRIGHT = 0xF000F0;
     private static final float[] WHOLE_PICTURE = {0, 0, 1, 1};
 
     public MapleCosmeticLayer(RenderLayerParent<AvatarRenderState, M> parent) { super(parent); }
@@ -58,7 +58,7 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
                 || (layer == null && model.seeThrough())
                 ? RenderTypes.entityTranslucent(cosmetic.textureId())
                 : RenderTypes.entityCutoutNoCull(cosmetic.textureId());
-            int partLight = "emissive".equals(layer) ? LightTexture.FULL_BRIGHT : light;
+            int partLight = "emissive".equals(layer) ? FULL_BRIGHT : light;
             SpriteSheetSpec animation = cosmetic.animation();
             float[] area = animation != null && animation.isAnimated() ? animation.uvWindowAt((long) (state.ageInTicks * 50)) : WHOLE_PICTURE;
             for (CosmeticModel.Part part : model.parts()) {
