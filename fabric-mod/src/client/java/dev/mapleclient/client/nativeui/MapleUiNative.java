@@ -312,7 +312,7 @@ public final class MapleUiNative {
             if (preserved == null || !preserved.isJsonObject()) {
                 throw new IOException("Maple-UI did not retain runtime hierarchy metadata");
             }
-            return preserved.getAsJsonObject().deepCopy();
+            return JsonParser.parseString(preserved.getAsJsonObject().toString()).getAsJsonObject();
         } catch (RuntimeException error) {
             throw new IOException("Maple-UI returned malformed preserved runtime metadata", error);
         }
