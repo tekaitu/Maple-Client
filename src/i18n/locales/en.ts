@@ -638,6 +638,8 @@ export const en: TranslationCatalog = {
     subtitle: "Your Maple cosmetics. Players who use Maple see what you equip.",
     search: "Search your closet",
     all: "All",
+    owned: "Owned",
+    available: "Available",
     equippedOnly: "Equipped",
     kindsAria: "Kinds of cosmetics",
     equip: "Equip",

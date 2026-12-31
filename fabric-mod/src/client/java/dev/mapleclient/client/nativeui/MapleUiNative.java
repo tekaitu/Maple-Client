@@ -1,5 +1,9 @@
 package dev.mapleclient.client.nativeui;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.asset.MapleAssetTextures;
 import dev.mapleclient.client.ui.Look;
@@ -35,7 +39,7 @@ import java.nio.file.Path;
 
 /** Optional JNI bridge. Rust owns logical UI state; Minecraft owns input and drawing. */
 public final class MapleUiNative {
-    private static final int NATIVE_API_VERSION = 12;
+    private static final int NATIVE_API_VERSION = 14;
     /** Null until someone asks. */
     private static volatile Boolean usable;
     private static volatile boolean loadWarningLogged;
@@ -203,8 +207,20 @@ public final class MapleUiNative {
         if (problem != null) throw new IOException(problem);
     }
 
+    /** Package metadata validated by Maple-UI and paired with the rendered geometry. */
+    public record RuntimeAttachment(String packageVersion, String cosmeticId, String anchor,
+                                    float[] pivot, float[] position, float[] rotationDegrees, float[] scale,
+                                    String layer, boolean firstPerson, boolean thirdPerson, boolean multiplayer,
+                                    String armorPolicy, int priority, String behavior) { }
+
     /** The shape of a cosmetic and its picture, which the receiver has to close. */
-    public record LoadedCosmetic(CosmeticModel model, NativeImage picture) { }
+    public record LoadedCosmetic(CosmeticModel model, NativeImage picture, RuntimeAttachment attachment,
+                                 JsonObject preserved) {
+        public LoadedCosmetic(CosmeticModel model, NativeImage picture) { this(model, picture, null, null); }
+        public LoadedCosmetic(CosmeticModel model, NativeImage picture, RuntimeAttachment attachment) {
+            this(model, picture, attachment, null);
+        }
+    }
 
     /**
      * Reads the files of a cosmetic. Takes up to some tens of milliseconds: call it away from the game's thread.
@@ -231,14 +247,100 @@ public final class MapleUiNative {
         }
     }
 
+    /** Reads a published Maple runtime model and its PNG atlas; raw Blockbench data is not accepted. */
+    public static LoadedCosmetic loadRuntimeCosmetic(byte[] model, byte[] picture) throws IOException {
+        if (!available()) throw new IOException("the Maple-UI library is not loaded");
+        long id = nativeLoadRuntimeCosmetic(model, picture);
+        if (id == 0) throw new IOException("the runtime cosmetic could not be handed over");
+        try {
+            CosmeticModel shape = CosmeticModel.of(nativeCosmeticLayout(id), nativeCosmeticCorners(id));
+            NativeImage image = new NativeImage(shape.width(), shape.height(), false);
+            if (!nativeCosmeticPixels(id, MemoryUtil.memByteBuffer(image.getPointer(), shape.width() * shape.height() * 4))) {
+                image.close();
+                throw new IOException("the runtime texture could not be handed over");
+            }
+            return new LoadedCosmetic(shape, image);
+        } finally {
+            nativeFreeCosmetic(id);
+        }
+    }
+
+    /** Passes the complete published package and its verified model/atlas through Maple-UI FFI. */
+    public static LoadedCosmetic loadRuntimePackage(byte[] packageJson, byte[] model, byte[] picture) throws IOException {
+        if (!available()) throw new IOException("the Maple-UI library is not loaded");
+        long id = nativeLoadRuntimePackage(packageJson, model, picture);
+        if (id == 0) throw new IOException("the runtime package could not be handed over");
+        try {
+            CosmeticModel shape = CosmeticModel.of(nativeCosmeticLayout(id), nativeCosmeticCorners(id));
+            NativeImage image = new NativeImage(shape.width(), shape.height(), false);
+            if (!nativeCosmeticPixels(id, MemoryUtil.memByteBuffer(image.getPointer(), shape.width() * shape.height() * 4))) {
+                image.close();
+                throw new IOException("the runtime package texture could not be handed over");
+            }
+            String metadata = nativeCosmeticRuntimeMetadata(id);
+            if (metadata == null || metadata.isBlank()) {
+                image.close();
+                throw new IOException("Maple-UI did not return validated runtime attachment metadata");
+            }
+            return new LoadedCosmetic(shape, image, parseRuntimeAttachment(metadata), parsePreservedMetadata(metadata));
+        } finally {
+            nativeFreeCosmetic(id);
+        }
+    }
+
+    private static RuntimeAttachment parseRuntimeAttachment(String json) throws IOException {
+        try {
+            JsonObject value = JsonParser.parseString(json).getAsJsonObject();
+            return new RuntimeAttachment(
+                value.get("packageVersion").getAsString(), value.get("cosmeticId").getAsString(),
+                value.get("anchor").getAsString(), vector(value.getAsJsonArray("pivot")),
+                vector(value.getAsJsonArray("position")), vector(value.getAsJsonArray("rotationDegrees")),
+                vector(value.getAsJsonArray("scale")), value.get("layer").getAsString(),
+                value.get("firstPerson").getAsBoolean(), value.get("thirdPerson").getAsBoolean(),
+                value.get("multiplayer").getAsBoolean(), value.get("armorPolicy").getAsString(),
+                value.get("priority").getAsInt(), value.get("behavior").getAsString()
+            );
+        } catch (RuntimeException error) {
+            throw new IOException("Maple-UI returned malformed runtime attachment metadata", error);
+        }
+    }
+
+    private static JsonObject parsePreservedMetadata(String json) throws IOException {
+        try {
+            JsonObject value = JsonParser.parseString(json).getAsJsonObject();
+            JsonElement preserved = value.get("preserved");
+            if (preserved == null || !preserved.isJsonObject()) {
+                throw new IOException("Maple-UI did not retain runtime hierarchy metadata");
+            }
+            return JsonParser.parseString(preserved.getAsJsonObject().toString()).getAsJsonObject();
+        } catch (RuntimeException error) {
+            throw new IOException("Maple-UI returned malformed preserved runtime metadata", error);
+        }
+    }
+
+    private static float[] vector(JsonArray values) throws IOException {
+        if (values == null || values.size() != 3) throw new IOException("Maple-UI returned an invalid runtime vector");
+        float[] out = new float[3];
+        for (int i = 0; i < 3; i++) {
+            JsonElement item = values.get(i);
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isNumber()) throw new IOException("Maple-UI returned a non-numeric runtime vector");
+            out[i] = item.getAsFloat();
+            if (!Float.isFinite(out[i])) throw new IOException("Maple-UI returned a non-finite runtime vector");
+        }
+        return out;
+    }
+
     /** The next frame of the title background, see {@link dev.mapleclient.core.ui.TitleScene}. Returns the number of quads, 0 without the library. */
     public static int sceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads) {
         return available() ? nativeSceneryFrame(width, height, seconds, pointerX, pointerY, quads) : 0;
     }
 
     private static native long nativeLoadCosmetic(byte[] model, byte[] picture, String kind);
+    private static native long nativeLoadRuntimeCosmetic(byte[] model, byte[] picture);
+    private static native long nativeLoadRuntimePackage(byte[] packageJson, byte[] model, byte[] picture);
     private static native int[] nativeCosmeticLayout(long cosmetic);
     private static native float[] nativeCosmeticCorners(long cosmetic);
+    private static native String nativeCosmeticRuntimeMetadata(long cosmetic);
     private static native boolean nativeCosmeticPixels(long cosmetic, ByteBuffer out);
     private static native void nativeFreeCosmetic(long cosmetic);
     private static native int nativeSceneryFrame(float width, float height, float seconds, float pointerX, float pointerY, float[] quads);

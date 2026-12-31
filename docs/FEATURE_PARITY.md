@@ -296,12 +296,12 @@ Checked against the real website: 1.21.11 reads its answer, which held no partne
 
 ## Cosmetics on the player
 
-1.21.11 only. Maple-UI reads the files beside the game (Blockbench files of version 4 and 5, PNG capes, animated capes) and Java draws the result.
+1.21.11 only. Maple-UI reads the files beside the game (Blockbench files of version 4 and 5, PNG capes, animated capes) and Java draws the result. The Maple-UI parser now accepts cube and mesh model elements.
 
 - A Maple cape takes the place of Minecraft's own, moves like it, moves back for a chestplate, and is hidden by an elytra, by the cape option and for spectators.
 - What a model names after a part of the body follows that part, on the side where Blockbench shows it. A model may use several pictures.
 - A damaged or unsupported file is refused with its reason in the log, and the player looks as in Minecraft.
-- Not supported: keyframe animations, meshes (only cubes), and cosmetics on 1.8.9.
+- Not supported: Blockbench keyframe animations and cosmetics on 1.8.9. Mesh support has unit-test coverage in Maple-UI source, but has not been verified in a live game with a rebuilt native library.
 
 ## Next
 

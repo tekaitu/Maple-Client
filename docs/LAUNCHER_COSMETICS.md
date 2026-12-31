@@ -8,7 +8,7 @@ How the launcher shows the player and every kind of cosmetic since December 2026
 | Page | What it changes | Who sees it |
 | --- | --- | --- |
 | Capes (`pages/Capes.tsx`) | the cape of the Minecraft account, through Mojang (`show_cape`) | everybody |
-| Closet (`pages/Closet.tsx`) | Maple cosmetics, through the Maple website (`maple_wear_cosmetics`) | players who use Maple |
+| Closet (`pages/Closet.tsx`) | the authenticated Maple catalog and owned inventory; equip changes go through the Maple website | players who use Maple |
 
 Skins has its own page. The three share `WardrobeStage` (the player on the left) and `PickCard` (one thing to choose), and
 nothing else. When a Maple cloak covers the Minecraft cape, the Capes page says so.
@@ -50,9 +50,11 @@ image files of their own.
 
 ## Known limits
 
-- The game draws cube models only. Keyframe animations and meshes play in the launcher, not yet in Minecraft.
-- The website removes animations when it stores a model, so an uploaded pet hovers until the website keeps them.
+- Maple-UI's model reader supports cube and mesh geometry for the existing Java quad stream. The Minecraft client still does not
+  play Blockbench keyframe animations; cape sprite frames and procedural cape, wing and pet motion continue to work.
+- The Website now preserves bounded Blockbench animation data in stored models. The Website viewer and current in-game renderer
+  still show static model geometry; the launcher preview can play supported model keyframes.
 - The game draws a model exactly as it was saved. Remove a grey player, and move a block or item model to 0, 0, before
   publishing it.
-- Real files were checked for GIF cloaks, hats and pets. Meshes, wings, back items and nametags were checked only with models
-  made for the tests. The website's catalogue had only two cosmetics, both animated cloaks.
+- Mesh decoding has fixture coverage in Maple-UI. It has not been verified in a live Minecraft session with a rebuilt native
+  library or a Website-connected catalog.

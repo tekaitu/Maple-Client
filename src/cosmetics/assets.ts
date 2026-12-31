@@ -2,7 +2,7 @@ import { api } from "../api/client";
 import type { MapleCosmeticAnimation, MapleCosmeticItem, SkinModel } from "../api/types";
 import { capeFrames } from "./cape";
 import { kindOf } from "./kinds";
-import { readModel } from "./model";
+import { readModel, runtimeInterpretationToPreview } from "./model";
 import { cape, cosmetic, isDrawnAsCape, player, type Actor, type CapeSheet, type ReadyModel } from "./scene";
 import { readSkin, readTexture, rearranged } from "./texture";
 
@@ -38,6 +38,7 @@ class Recent<T> {
 const skins = new Recent<{ actor: (model: SkinModel) => Actor }>(12);
 const capes = new Recent<CapeSheet>(16);
 const models = new Recent<ReadyModel>(12);
+const runtimePackages = new Recent<Awaited<ReturnType<typeof api.mapleCosmeticRuntimePackage>>>(48);
 
 export function skinActor(source: string, model: SkinModel): Promise<Actor> {
   return skins
@@ -101,6 +102,48 @@ export function cosmeticActor(item: MapleCosmeticItem, onPlayer = true): Promise
       .then(cape);
   }
   const url = item.modelUrl;
+  if (item.runtimePackageVersion) {
+    const cosmeticId = item.cosmeticId ?? item.id;
+    const packageKey = `${cosmeticId}:${item.runtimePackageVersion}`;
+    return models
+      .get(`runtime:${packageKey}`, async () => {
+        const response = await runtimePackages.get(packageKey, () => api.mapleCosmeticRuntimePackage(cosmeticId));
+        if (!response || response.cosmeticId !== cosmeticId || response.packageVersion !== item.runtimePackageVersion) {
+          throw new Error("The published cosmetic package is unavailable or has changed.");
+        }
+        const pkg = response.package;
+        if (!isRecord(pkg) || pkg.schema !== "maple.cosmetic-package" || pkg.schemaVersion !== 1 || pkg.cosmeticId !== cosmeticId) {
+          throw new Error("The published cosmetic package is malformed.");
+        }
+        const assets = isRecord(pkg.assets) ? pkg.assets : null;
+        const modelRef = assets && isRecord(assets.model) ? assets.model : null;
+        const textureRefs = assets && Array.isArray(assets.textures) ? assets.textures : [];
+        const modelUrl = modelRef && typeof modelRef.id === "string" ? response.assetUrls[modelRef.id] : null;
+        const textureRef = textureRefs[0];
+        const textureUrl = isRecord(textureRef) && typeof textureRef.id === "string" ? response.assetUrls[textureRef.id] : null;
+        if (!modelRef || modelRef.format !== "maple-model-v1" || typeof modelRef.sha256 !== "string" || !modelUrl ||
+          !isRecord(textureRef) || typeof textureRef.sha256 !== "string" || !textureUrl) {
+          throw new Error("The published package is missing its compiled model or texture atlas.");
+        }
+        const [packedModel, packedTexture] = await Promise.all([
+          api.cosmeticAsset(modelUrl, modelRef.sha256),
+          api.cosmeticAsset(textureUrl, textureRef.sha256),
+        ]);
+        const modelAsset = unpack(packedModel);
+        const textureAsset = unpack(packedTexture);
+        if (modelAsset.kind !== "model" || textureAsset.kind !== "picture") throw new Error("A published runtime asset has the wrong content type.");
+        const texture = await readTexture(textureAsset.bytes);
+        const interpreted = await api.mapleInterpretCosmeticRuntime(
+          JSON.stringify(pkg), modelAsset.bytes, textureAsset.bytes,
+        );
+        if (interpreted.cosmeticId !== cosmeticId || interpreted.packageVersion !== response.packageVersion) {
+          throw new Error("Maple-UI parsed a different immutable cosmetic package.");
+        }
+        const model = runtimeInterpretationToPreview(interpreted);
+        return {model, textures: [texture]};
+      })
+      .then((ready) => cosmetic(ready, kind, onPlayer));
+  }
   if (!url) return Promise.reject(new Error("This cosmetic has no model yet."));
   return models
     .get(item.modelSha256 ?? url, async () => {
@@ -127,4 +170,9 @@ export function forgetCosmetics(): void {
   skins.clear();
   capes.clear();
   models.clear();
+  runtimePackages.clear();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

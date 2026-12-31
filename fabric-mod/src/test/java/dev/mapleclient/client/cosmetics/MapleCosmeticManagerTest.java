@@ -1,5 +1,7 @@
 package dev.mapleclient.client.cosmetics;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpServer;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.mapleclient.client.nativeui.MapleUiNative;
@@ -26,6 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -177,6 +180,153 @@ class MapleCosmeticManagerTest {
         awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
         assertEquals(hitsBefore, crownHits.get());
         assertEquals(pngHitsBefore, pngHits.get());
+    }
+
+    @Test
+    void compiledRuntimeModelUsesTheRuntimeReaderAndNeverTheBlockbenchReader(@TempDir Path tempDir) throws Exception {
+        byte[] model = ("{\"format\":\"maple-model-v1\",\"version\":1,\"compilerVersion\":1,"
+            + "\"sourceSha256\":\"" + "a".repeat(64) + "\",\"coordinateSystem\":\"maple-player-blocks-v1\","
+            + "\"texture\":{\"id\":\"texture-0\",\"format\":\"image/png\",\"width\":16,\"height\":16},"
+            + "\"parts\":[{\"id\":\"part-000\",\"bone\":\"head\",\"motion\":\"still\",\"hinge\":[0,0,0],\"corners\":["
+            + "0,0,0,0,0,0,0,1, 0,1,0,1,0,0,0,1, 1,1,0,1,1,0,0,1, 1,1,0,1,1,0,0,1]}],"
+            + "\"preserved\":{\"groups\":[],\"outliner\":[],\"animations\":[]}}").getBytes(StandardCharsets.UTF_8);
+        String modelSha = sha256Hex(model);
+        String textureSha = sha256Hex(VALID_PNG);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/compiled.maple-model-v1.json", ex -> sendBytes(ex, 200, "application/json", modelSha, model));
+        server.createContext("/compiled.png", ex -> sendBytes(ex, 200, "image/png", textureSha, VALID_PNG));
+        server.start();
+        String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+        TestHost texBackend = new TestHost();
+        MapleCosmeticManager.configureForTesting(tempDir, texBackend, true);
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(new MaplePlatformState.Cosmetic(
+            "hat-runtime", "hats", "Compiled Hat", baseUrl + "/compiled.png", "maple-model-v1", "sha256:v1",
+            baseUrl + "/compiled.maple-model-v1.json", modelSha, textureSha
+        ))));
+
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(1, texBackend.runtimeReads.get());
+        assertEquals(0, texBackend.legacyReads.get());
+        assertTrue(Files.isRegularFile(tempDir.resolve(modelSha + ".maple-model-v1.json")));
+        assertEquals(CosmeticModel.Bone.HEAD, MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).get(0).model().parts().get(0).bone);
+    }
+
+    @Test
+    void publishedRuntimePackageSuppliesThePreviewAndNeverReadsLegacyCatalogUrls(@TempDir Path tempDir) throws Exception {
+        byte[] model = "{\"format\":\"maple-model-v1\"}".getBytes(StandardCharsets.UTF_8);
+        String modelSha = sha256Hex(model);
+        String textureSha = sha256Hex(VALID_PNG);
+        String version = "sha256:" + "a".repeat(64);
+        JsonObject modelRef = packageAsset("r2obj_11111111111111111111", "application/vnd.maple.model+json", "maple-model-v1", model.length, modelSha);
+        JsonObject textureRef = packageAsset("r2obj_22222222222222222222", "image/png", null, VALID_PNG.length, textureSha);
+        JsonObject part = new JsonObject();
+        part.addProperty("id", "main");
+        part.addProperty("modelAssetId", modelRef.get("id").getAsString());
+        JsonArray textureIds = new JsonArray();
+        textureIds.add(textureRef.get("id").getAsString());
+        part.add("textureAssetIds", textureIds);
+        part.addProperty("anchor", "head_top");
+        JsonObject transform = new JsonObject();
+        transform.addProperty("units", "model_pixel");
+        transform.addProperty("coordinateSpace", "anchor_local");
+        transform.add("pivot", vector(0, 0, 0));
+        transform.add("position", vector(0, 1.5f, 0));
+        transform.add("rotationDegrees", vector(0, 0, 0));
+        transform.add("scale", vector(1, 1, 1));
+        part.add("transform", transform);
+        JsonObject render = new JsonObject();
+        render.addProperty("layer", "cutout");
+        render.addProperty("firstPerson", false);
+        render.addProperty("thirdPerson", true);
+        render.addProperty("multiplayer", true);
+        render.addProperty("armorPolicy", "allow_under_armor");
+        render.addProperty("priority", 0);
+        part.add("render", render);
+        JsonObject behavior = new JsonObject();
+        behavior.addProperty("type", "static_attachment");
+        part.add("behavior", behavior);
+        JsonObject packageJson = new JsonObject();
+        packageJson.addProperty("schema", "maple.cosmetic-package");
+        packageJson.addProperty("schemaVersion", 1);
+        packageJson.addProperty("cosmeticId", "hat-published");
+        packageJson.addProperty("packageVersion", version);
+        JsonObject assets = new JsonObject();
+        assets.add("model", modelRef);
+        JsonArray textures = new JsonArray();
+        textures.add(textureRef);
+        assets.add("textures", textures);
+        packageJson.add("assets", assets);
+        JsonArray parts = new JsonArray();
+        parts.add(part);
+        packageJson.add("parts", parts);
+
+        TestHost testHost = new TestHost();
+        MapleCosmeticManager.configureForTesting(tempDir, testHost, true);
+        AtomicInteger packageReads = new AtomicInteger();
+        AtomicInteger assetReads = new AtomicInteger();
+        MapleCosmeticManager.setRuntimePackageSourceForTesting(new MapleCosmeticManager.RuntimePackageSource() {
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse packageFor(String id) {
+                packageReads.incrementAndGet();
+                assertEquals("hat-published", id);
+                return new dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse(
+                    id, version, "b".repeat(64), packageJson, Map.of()
+                );
+            }
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult asset(
+                String id, String packageVersion, String assetId, String sha256
+            ) {
+                assetReads.incrementAndGet();
+                assertEquals(version, packageVersion);
+                byte[] bytes = assetId.equals(modelRef.get("id").getAsString()) ? model : VALID_PNG;
+                String contentType = assetId.equals(modelRef.get("id").getAsString())
+                    ? "application/vnd.maple.model+json" : "image/png";
+                return new dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult(
+                    dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadStatus.MODIFIED,
+                    new dev.mapleclient.client.bridge.MapleBridgeClient.CachedAsset(bytes, sha256, null, contentType), null
+                );
+            }
+        });
+        MaplePlatformState.Cosmetic published = new MaplePlatformState.Cosmetic(
+            "hat-published", "hats", "Published Hat", "http://127.0.0.1:1/old-texture.png", "bbmodel", "old",
+            "http://127.0.0.1:1/old-model.bbmodel", "c".repeat(64), "d".repeat(64), null, version
+        );
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(published)));
+
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty(), () ->
+            "Timed out resolving published package: packageReads=" + packageReads.get()
+                + ", assetReads=" + assetReads.get()
+                + ", runtimePackageReads=" + testHost.runtimePackageReads.get()
+                + ", runtimeReads=" + testHost.runtimeReads.get()
+                + ", legacyReads=" + testHost.legacyReads.get()
+                + ", inFlight=" + MapleCosmeticManager.inFlightCount()
+                + ", failure=" + MapleCosmeticManager.failureReasonForTesting(published));
+        var rendered = MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).get(0);
+        assertEquals("hat-published", rendered.id());
+        assertEquals("head_top", rendered.attachment().anchor());
+        assertEquals(version, rendered.attachment().packageVersion());
+        assertEquals(1, packageReads.get());
+        assertEquals(2, assetReads.get());
+        assertEquals(1, testHost.runtimePackageReads.get());
+        assertEquals(0, testHost.runtimeReads.get());
+        assertEquals(0, testHost.legacyReads.get());
+        assertTrue(Files.isRegularFile(tempDir.resolve(modelSha + ".maple-model-v1.json")));
+        assertTrue(Files.isRegularFile(tempDir.resolve(textureSha + ".png")));
+    }
+
+    private static JsonObject packageAsset(String id, String contentType, String format, int length, String sha256) {
+        JsonObject asset = new JsonObject();
+        asset.addProperty("id", id);
+        asset.addProperty("contentType", contentType);
+        if (format != null) asset.addProperty("format", format);
+        asset.addProperty("byteLength", length);
+        asset.addProperty("sha256", sha256);
+        return asset;
+    }
+
+    private static JsonArray vector(float x, float y, float z) {
+        JsonArray values = new JsonArray();
+        values.add(x); values.add(y); values.add(z);
+        return values;
     }
 
     @Test
@@ -434,12 +584,16 @@ class MapleCosmeticManagerTest {
     }
 
     private static void awaitCondition(long timeoutMs, Condition cond) throws InterruptedException {
+        awaitCondition(timeoutMs, cond, () -> "Timed out waiting for async cosmetic condition");
+    }
+
+    private static void awaitCondition(long timeoutMs, Condition cond, Supplier<String> timeoutMessage) throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
             if (cond.check()) return;
             Thread.sleep(20);
         }
-        assertTrue(cond.check(), "Timed out waiting for async cosmetic condition");
+        assertTrue(cond.check(), timeoutMessage.get());
     }
 
     /** Stands in for the game and for Maple-UI, whose own tests cover what it makes of the files. */
@@ -447,16 +601,46 @@ class MapleCosmeticManagerTest {
         final Set<Identifier> active = ConcurrentHashMap.newKeySet();
         final Set<Identifier> released = ConcurrentHashMap.newKeySet();
         final AtomicInteger names = new AtomicInteger();
+        final AtomicInteger legacyReads = new AtomicInteger();
+        final AtomicInteger runtimeReads = new AtomicInteger();
+        final AtomicInteger runtimePackageReads = new AtomicInteger();
 
         boolean ready = true;
 
         @Override public boolean ready() { return ready; }
 
         @Override public MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) {
+            legacyReads.incrementAndGet();
             if (model != null && new String(model, StandardCharsets.UTF_8).startsWith("{bad")) throw new IllegalArgumentException("not a Blockbench model");
             int width = picture == null ? 16 : java.nio.ByteBuffer.wrap(picture).getInt(16), height = picture == null ? 16 : java.nio.ByteBuffer.wrap(picture).getInt(20);
             int bone = (kind.equals("hats") ? CosmeticModel.Bone.HEAD : CosmeticModel.Bone.BODY).ordinal();
             return new MapleUiNative.LoadedCosmetic(CosmeticModel.of(new int[] {width, height, 0, bone, 0, 0}, new float[3]), null);
+        }
+
+        @Override public MapleUiNative.LoadedCosmetic readRuntime(byte[] model, byte[] picture) {
+            runtimeReads.incrementAndGet();
+            if (model == null || !new String(model, StandardCharsets.UTF_8).contains("maple-model-v1")) {
+                throw new IllegalArgumentException("not a Maple runtime model");
+            }
+            int width = java.nio.ByteBuffer.wrap(picture).getInt(16);
+            int height = java.nio.ByteBuffer.wrap(picture).getInt(20);
+            return new MapleUiNative.LoadedCosmetic(
+                CosmeticModel.of(new int[] {width, height, 0, CosmeticModel.Bone.HEAD.ordinal(), 0, 4}, new float[35]), null
+            );
+        }
+
+        @Override public MapleUiNative.LoadedCosmetic readRuntimePackage(byte[] packageJson, byte[] model, byte[] picture) {
+            runtimePackageReads.incrementAndGet();
+            String value = new String(packageJson, StandardCharsets.UTF_8);
+            if (!value.contains("maple.cosmetic-package") || !new String(model, StandardCharsets.UTF_8).contains("maple-model-v1")) {
+                throw new IllegalArgumentException("not a published Maple runtime package");
+            }
+            return new MapleUiNative.LoadedCosmetic(
+                CosmeticModel.of(new int[] {16, 16, 0, CosmeticModel.Bone.HEAD.ordinal(), 0, 4}, new float[35]), null,
+                new MapleUiNative.RuntimeAttachment("sha256:" + "a".repeat(64), "hat-published", "head_top",
+                    new float[] {0, 0, 0}, new float[] {0, 1.5f, 0}, new float[] {0, 0, 0}, new float[] {1, 1, 1},
+                    "cutout", false, true, true, "allow_under_armor", 0, "static_attachment")
+            );
         }
 
         @Override public synchronized void execute(Runnable task) { task.run(); }

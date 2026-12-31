@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, errorMessage } from "../api/client";
 import type { MapleCosmeticItem } from "../api/types";
 import { Button, IconButton } from "../components/Button";
@@ -34,7 +34,7 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
   const { storeUrl } = useMapleDashboard();
   const look = usePlayerLook(data.account);
   const outfits = useCosmeticLoadouts();
-  const [kind, setKind] = useState<Kind | "all" | "equipped">("all");
+  const [kind, setKind] = useState<Kind | "all" | "owned" | "available" | "equipped">("owned");
   const [search, setSearch] = useState("");
   const [tried, setTried] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -43,8 +43,37 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
 
   const snapshot = maple.snapshot;
   const signedIn = Boolean(snapshot?.signedIn);
-  const items = useMemo(() => (signedIn ? (snapshot?.cosmetics ?? []) : []), [signedIn, snapshot?.cosmetics]);
-  const equipped = useMemo(() => items.filter((item) => item.equipped), [items]);
+  useEffect(() => {
+    if (!signedIn) return;
+    void maple.loadCosmeticCatalog();
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") void maple.loadCosmeticCatalog();
+    };
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener("focus", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [signedIn, maple.loadCosmeticCatalog]);
+
+  const items = useMemo(() => {
+    if (!signedIn) return [];
+    const inventory = new Map((snapshot?.cosmetics ?? []).map((item) => [item.id, item]));
+    return (maple.cosmeticCatalog ?? snapshot?.cosmetics ?? []).map((item) => {
+      const ownedItem = inventory.get(item.id) ?? inventory.get(item.cosmeticId ?? "");
+      const owned = Boolean(ownedItem || item.owned);
+      return {
+        ...item,
+        owned,
+        equipped: ownedItem?.equipped ?? (owned ? item.equipped : false),
+      };
+    });
+  }, [signedIn, maple.cosmeticCatalog, snapshot?.cosmetics]);
+  const ownedItems = useMemo(() => items.filter((item) => item.owned), [items]);
+  const equipped = useMemo(() => ownedItems.filter((item) => item.equipped), [ownedItems]);
   const trying = items.find((item) => item.id === tried && !item.equipped) ?? null;
   const counts = useMemo(() => {
     const found = new Map<Kind, number>();
@@ -73,13 +102,24 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
   const words = search.trim().toLowerCase();
   const visible = items.filter(
     (item) =>
-      (kind === "all" || (kind === "equipped" ? item.equipped : kindOf(item.kind) === kind)) &&
+      (kind === "all" || kind === "owned" || kind === "available" || kind === "equipped" || kindOf(item.kind) === kind) &&
+      (kind === "owned" ? item.owned : kind === "available" ? !item.owned : kind === "equipped" ? item.equipped : true) &&
       (!words || item.name.toLowerCase().includes(words) || t(KIND_RULES[kindOf(item.kind)].label).toLowerCase().includes(words)),
   );
 
   const equip = async (item: MapleCosmeticItem) => {
+    if (!item.owned) return;
     setTried(null);
     await maple.equipCosmetic(item.id, !item.equipped);
+  };
+
+  const openShop = async () => {
+    if (!storeUrl) return;
+    try {
+      await api.openMaplePage(storeUrl);
+    } catch (error) {
+      setShopError(errorMessage(error));
+    }
   };
   const saveOutfit = (event: FormEvent) => {
     event.preventDefault();
@@ -104,6 +144,8 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
         {(account && maple.error) || t("closet.signInText")}
       </EmptyState>
     );
+  } else if (maple.catalogBusy && items.length === 0) {
+    body = <Skeleton label={t("common.loading")} lines={3} />;
   } else if (items.length === 0) {
     body = (
       <EmptyState
@@ -135,9 +177,15 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
           {problem && <p className="error-text">{problem}</p>}
           {trying ? (
             <>
-              <Button variant="primary" block loading={maple.busy} onClick={() => void equip(trying)}>
-                {t("closet.equip")}
-              </Button>
+              {trying.owned ? (
+                <Button variant="primary" block loading={maple.busy} onClick={() => void equip(trying)}>
+                  {t("closet.equip")}
+                </Button>
+              ) : (
+                <Button variant="primary" block onClick={() => void openShop()}>
+                  {t("closet.openShop")}
+                </Button>
+              )}
               <Button variant="ghost" size="sm" block onClick={() => setTried(null)}>
                 {t("closet.stopTrying")}
               </Button>
@@ -162,6 +210,8 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
         <div className="wardrobe-list">
           <div className="kind-bar" role="group" aria-label={t("closet.kindsAria")}>
             <KindChip on={kind === "all"} label={t("closet.all")} count={items.length} onClick={() => setKind("all")} />
+            <KindChip on={kind === "owned"} label={t("closet.owned")} count={ownedItems.length} onClick={() => setKind("owned")} />
+            <KindChip on={kind === "available"} label={t("closet.available")} count={items.length - ownedItems.length} onClick={() => setKind("available")} />
             <KindChip on={kind === "equipped"} label={t("closet.equippedOnly")} count={equipped.length} icon="check" onClick={() => setKind("equipped")} />
             {KINDS.filter((id) => counts.has(id)).map((id) => (
               <KindChip key={id} on={kind === id} label={t(KIND_RULES[id].label)} count={counts.get(id)!} icon={KIND_ICONS[id]} onClick={() => setKind(id)} />
@@ -170,7 +220,7 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
           {visible.length > 0 ? (
             <ul className="picks">
               {visible.map((item) => (
-                <CosmeticPick key={item.id} item={item} picked={tried === item.id} busy={maple.busy} onPick={() => setTried(tried === item.id ? null : item.id)} onEquip={() => void equip(item)} />
+                <CosmeticPick key={item.id} item={item} picked={tried === item.id} busy={maple.busy} onPick={() => setTried(tried === item.id ? null : item.id)} onEquip={() => void equip(item)} onGet={() => void openShop()} />
               ))}
             </ul>
           ) : (
@@ -198,7 +248,7 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
             {outfits.length > 0 && (
               <ul>
                 {outfits.map((outfit) => {
-                  const ids = filterOwnedCosmeticIds(outfit.cosmeticIds, items);
+                  const ids = filterOwnedCosmeticIds(outfit.cosmeticIds, ownedItems);
                   return (
                     <li key={outfit.id}>
                       <button
@@ -248,7 +298,7 @@ export function ClosetPage({ data, onSignIn }: { data: AppData; onSignIn: () => 
                 <Icon name="search" size={16} />
                 <input type="search" className="input" value={search} aria-label={t("closet.search")} placeholder={t("closet.search")} onChange={(event) => setSearch(event.target.value)} />
               </label>
-              <IconButton label={t("closet.refresh")} variant="secondary" icon={<Icon name="refresh" />} disabled={maple.busy} onClick={() => void maple.refreshCosmetics()} />
+              <IconButton label={t("closet.refresh")} variant="secondary" icon={<Icon name="refresh" />} disabled={maple.catalogBusy || maple.busy} onClick={() => void maple.loadCosmeticCatalog(true)} />
             </>
           )
         }
@@ -275,14 +325,14 @@ function KindChip({ on, label, count, icon, onClick }: { on: boolean; label: str
   );
 }
 
-function CosmeticPick({ item, picked, busy, onPick, onEquip }: { item: MapleCosmeticItem; picked: boolean; busy: boolean; onPick: () => void; onEquip: () => void }) {
+function CosmeticPick({ item, picked, busy, onPick, onEquip, onGet }: { item: MapleCosmeticItem; picked: boolean; busy: boolean; onPick: () => void; onEquip: () => void; onGet: () => void }) {
   const { t } = useTranslation();
   const kind = kindOf(item.kind);
   const load = useCallback(async () => [await cosmeticActor(item, false)], [item]);
   return (
     <PickCard
       name={item.name}
-      note={t(KIND_RULES[kind].label)}
+      note={`${t(KIND_RULES[kind].label)} · ${t(item.owned ? "closet.owned" : "closet.available")}`}
       label={t("closet.tryOn", { name: item.name })}
       badge={item.equipped ? t("closet.equipped") : null}
       picked={picked}
@@ -291,9 +341,15 @@ function CosmeticPick({ item, picked, busy, onPick, onEquip }: { item: MapleCosm
       instead={{ icon: KIND_ICONS[kind], text: t("closet.noPreview") }}
       onPick={onPick}
     >
-      <Button size="sm" block variant={item.equipped ? "ghost" : "secondary"} disabled={busy} aria-label={`${t(item.equipped ? "closet.takeOff" : "closet.equip")}: ${item.name}`} onClick={onEquip}>
-        {t(item.equipped ? "closet.takeOff" : "closet.equip")}
-      </Button>
+      {item.owned ? (
+        <Button size="sm" block variant={item.equipped ? "ghost" : "secondary"} disabled={busy} aria-label={`${t(item.equipped ? "closet.takeOff" : "closet.equip")}: ${item.name}`} onClick={onEquip}>
+          {t(item.equipped ? "closet.takeOff" : "closet.equip")}
+        </Button>
+      ) : (
+        <Button size="sm" block variant="secondary" disabled={busy} onClick={onGet}>
+          {t("closet.openShop")}
+        </Button>
+      )}
     </PickCard>
   );
 }

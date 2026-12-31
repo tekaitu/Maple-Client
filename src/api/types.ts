@@ -831,17 +831,64 @@ export interface MapleCosmeticItem {
   name: string;
   cosmeticName?: string | null;
   equipped: boolean;
+  /** Present on the shared catalog response, where unowned products can also be previewed. */
+  owned?: boolean;
   textureUrl: string | null;
   modelFormat?: string | null;
   assetVersion?: string | null;
   modelUrl?: string | null;
   modelSha256?: string | null;
+  runtimePackageVersion?: string | null;
   textureSha256?: string | null;
   grantedAtIso?: string | null;
   animation?: MapleCosmeticAnimation | null;
   metadata?: { animation?: MapleCosmeticAnimation | null; [key: string]: unknown } | null;
   thumbnailUrl?: string | null;
   previewUrl?: string | null;
+}
+
+export interface MapleCosmeticCatalogResponse {
+  catalog: MapleCosmeticItem[];
+  ownedCosmetics: MapleCosmeticItem[];
+}
+
+/** Wire envelope returned by Maple-Website for one immutable package revision. */
+export interface MapleCosmeticRuntimePackageResponse {
+  cosmeticId: string;
+  packageVersion: string;
+  packageSha256: string;
+  package: unknown;
+  /** Authenticated, version-pinned URLs for package assets served from Maple's tracked R2 objects. */
+  assetUrls: Record<string, string>;
+}
+
+/** Geometry and package metadata interpreted by Maple-UI's native runtime parser. */
+export interface MapleRuntimeCosmeticInterpretation {
+  ok: true;
+  packageVersion: string;
+  cosmeticId: string;
+  texture: { width: number; height: number; seeThrough: boolean };
+  parts: Array<{
+    bone: "head" | "body" | "right_arm" | "left_arm" | "right_leg" | "left_leg";
+    motion: "still" | "cape" | "pet" | "right_wing" | "left_wing";
+    hinge: [number, number, number];
+    corners: number[];
+  }>;
+  attachment: {
+    anchor: string;
+    pivot: [number, number, number];
+    position: [number, number, number];
+    rotationDegrees: [number, number, number];
+    scale: [number, number, number];
+    layer: string;
+    firstPerson: boolean;
+    thirdPerson: boolean;
+    multiplayer: boolean;
+    armorPolicy: string;
+    priority: number;
+    behavior: string;
+  };
+  preserved: unknown;
 }
 
 export interface ModBootstrapPayload {

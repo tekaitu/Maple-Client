@@ -638,6 +638,8 @@ export const ar: TranslationCatalog = {
     subtitle: "مستحضراتك التجميلية من Maple. يرى لاعبو Maple ما تجهّزه.",
     search: "ابحث في خزانتك",
     all: "الكل",
+    owned: "مملوك",
+    available: "متاح",
     equippedOnly: "المجهّزة",
     kindsAria: "أنواع المستحضرات",
     equip: "جهّز",

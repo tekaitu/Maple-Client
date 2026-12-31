@@ -51,6 +51,20 @@ import java.util.concurrent.atomic.AtomicInteger;
  * </ul>
  */
 public final class MapleCosmeticManager {
+    interface RuntimePackageSource {
+        MapleBridgeClient.RuntimePackageResponse packageFor(String cosmeticId) throws IOException;
+        MapleBridgeClient.AssetDownloadResult asset(String cosmeticId, String packageVersion, String assetId, String sha256);
+    }
+
+    private static final RuntimePackageSource BRIDGE_PACKAGE_SOURCE = new RuntimePackageSource() {
+        @Override public MapleBridgeClient.RuntimePackageResponse packageFor(String cosmeticId) throws IOException {
+            return MapleBridgeClient.fetchRuntimeCosmeticPackage(cosmeticId);
+        }
+        @Override public MapleBridgeClient.AssetDownloadResult asset(String cosmeticId, String packageVersion, String assetId, String sha256) {
+            return MapleBridgeClient.fetchRuntimePackageAsset(cosmeticId, packageVersion, assetId, sha256);
+        }
+    };
+
     public record RenderableCosmetic(
         String id,
         String kind,
@@ -59,8 +73,14 @@ public final class MapleCosmeticManager {
         Identifier textureId,
         int textureWidth,
         int textureHeight,
-        SpriteSheetSpec animation
+        SpriteSheetSpec animation,
+        MapleUiNative.RuntimeAttachment attachment
     ) {
+        public RenderableCosmetic(String id, String kind, String name, CosmeticModel model, Identifier textureId,
+                                  int textureWidth, int textureHeight, SpriteSheetSpec animation) {
+            this(id, kind, name, model, textureId, textureWidth, textureHeight, animation, null);
+        }
+
         public RenderableCosmetic(
             String id,
             String kind,
@@ -70,7 +90,7 @@ public final class MapleCosmeticManager {
             int textureWidth,
             int textureHeight
         ) {
-            this(id, kind, name, model, textureId, textureWidth, textureHeight, null);
+            this(id, kind, name, model, textureId, textureWidth, textureHeight, null, null);
         }
     }
 
@@ -83,7 +103,8 @@ public final class MapleCosmeticManager {
         String modelSha256,
         String textureUrl,
         String textureSha256,
-        SpriteSheetSpec animation
+        SpriteSheetSpec animation,
+        String runtimePackageVersion
     ) {
         static AssetKey from(MaplePlatformState.Cosmetic cosmetic) {
             return new AssetKey(
@@ -95,7 +116,8 @@ public final class MapleCosmeticManager {
                 cosmetic.modelSha256(),
                 cosmetic.textureUrl(),
                 cosmetic.textureSha256(),
-                cosmetic.animation()
+                cosmetic.animation(),
+                cosmetic.runtimePackageVersion()
             );
         }
     }
@@ -106,6 +128,10 @@ public final class MapleCosmeticManager {
         boolean ready();
         /** Reads the files of a cosmetic, away from the game's thread; see {@link MapleUiNative#loadCosmetic}. */
         MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) throws IOException;
+        /** Reads only the published Maple runtime model representation. */
+        MapleUiNative.LoadedCosmetic readRuntime(byte[] model, byte[] picture) throws IOException;
+        /** Validates a complete published package and returns its attachment through Maple-UI. */
+        MapleUiNative.LoadedCosmetic readRuntimePackage(byte[] packageJson, byte[] model, byte[] picture) throws IOException;
         /** Runs the task on the game's thread, without waiting for it. */
         void execute(Runnable task);
         /** Gives the picture to the graphics card and closes it. Only on the game's thread. */
@@ -128,6 +154,7 @@ public final class MapleCosmeticManager {
     private static volatile boolean allowLoopbackForTesting = false;
     private static volatile Path cacheDir;
     private static volatile Host host = new Game();
+    private static volatile RuntimePackageSource runtimePackageSource = BRIDGE_PACKAGE_SOURCE;
     private static volatile ExecutorService workerPool;
 
     static {
@@ -150,13 +177,19 @@ public final class MapleCosmeticManager {
         cacheDir = tempCacheDir;
         host = customHost != null ? customHost : new Game();
         allowLoopbackForTesting = allowLoopback;
+        runtimePackageSource = BRIDGE_PACKAGE_SOURCE;
         ensurePool();
         initialized = true;
+    }
+
+    static synchronized void setRuntimePackageSourceForTesting(RuntimePackageSource source) {
+        runtimePackageSource = source == null ? BRIDGE_PACKAGE_SOURCE : source;
     }
 
     static synchronized void resetForTesting() {
         clear();
         allowLoopbackForTesting = false;
+        runtimePackageSource = BRIDGE_PACKAGE_SOURCE;
         host = new Game();
         cacheDir = null;
         if (workerPool != null) {
@@ -217,6 +250,9 @@ public final class MapleCosmeticManager {
             AssetKey key = AssetKey.from(item);
             RenderableCosmetic cached = RESOLVED.get(key);
             if (cached != null) {
+                if (cached.attachment() != null && !cached.attachment().multiplayer() && !isSelfPlayer(playerUuid, snap)) {
+                    continue;
+                }
                 ready.add(cached);
                 continue;
             }
@@ -227,6 +263,12 @@ public final class MapleCosmeticManager {
             scheduleLoad(item, key);
         }
         return ready.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(ready);
+    }
+
+    private static boolean isSelfPlayer(UUID playerUuid, MaplePlatformState.Snapshot snapshot) {
+        String player = MaplePlatformState.normalizeUuid(playerUuid.toString());
+        String self = MaplePlatformState.normalizeUuid(snapshot.minecraftUuid());
+        return player != null && self != null && player.equals(self);
     }
 
     /** Returns the ready rendered cape cosmetic for a verified player, if any. */
@@ -370,7 +412,11 @@ public final class MapleCosmeticManager {
 
     static boolean isEligible3dCosmetic(MaplePlatformState.Cosmetic cosmetic, List<String> approvedCdnHosts) {
         if (cosmetic == null) return false;
-        if (cosmetic.modelFormat() == null || !"bbmodel".equalsIgnoreCase(cosmetic.modelFormat())) {
+        if (cosmetic.runtimePackageVersion() != null) {
+            return cosmetic.hasVerified3dModel(approvedCdnHosts);
+        }
+        if (cosmetic.modelFormat() == null || !("bbmodel".equalsIgnoreCase(cosmetic.modelFormat())
+            || "maple-model-v1".equalsIgnoreCase(cosmetic.modelFormat()))) {
             return false;
         }
         return isApprovedOrTestUrl(cosmetic.modelUrl(), approvedCdnHosts);
@@ -378,7 +424,8 @@ public final class MapleCosmeticManager {
 
     static boolean isEligibleCapeCosmetic(MaplePlatformState.Cosmetic cosmetic, List<String> approvedCdnHosts) {
         if (cosmetic == null || !cosmetic.isCape()) return false;
-        if (cosmetic.modelFormat() != null && "bbmodel".equalsIgnoreCase(cosmetic.modelFormat())) {
+        if (cosmetic.modelFormat() != null && ("bbmodel".equalsIgnoreCase(cosmetic.modelFormat())
+            || "maple-model-v1".equalsIgnoreCase(cosmetic.modelFormat()))) {
             return false;
         }
         if (SpriteSheetSpec.isGifUrl(cosmetic.textureUrl())) {
@@ -437,10 +484,17 @@ public final class MapleCosmeticManager {
         }
 
         boolean standaloneCape = isEligibleCapeCosmetic(cosmetic, snap.approvedCdnHosts());
+        if (key.runtimePackageVersion() != null) {
+            return loadPublishedPackageBlocking(cosmetic, key);
+        }
+        boolean runtimeModel = cosmetic.modelFormat() != null
+            && "maple-model-v1".equalsIgnoreCase(cosmetic.modelFormat());
         byte[] modelBytes = null;
         if (!standaloneCape) {
-            // 1. Load & SHA-256 verify .bbmodel JSON bytes (from verified disk cache or verified HTTPS).
-            modelBytes = readVerifiedDiskCache(key.modelSha256(), ".bbmodel");
+            // Load only the format advertised by the authority. A runtime package never reaches
+            // the legacy Blockbench reader.
+            String extension = runtimeModel ? ".maple-model-v1.json" : ".bbmodel";
+            modelBytes = readVerifiedDiskCache(key.modelSha256(), extension);
             if (modelBytes == null) {
                 MapleBridgeClient.AssetDownloadResult modelRes = allowLoopbackForTesting
                     ? fetchTestingAsset(key.modelUrl(), key.modelSha256(), true)
@@ -450,7 +504,7 @@ public final class MapleCosmeticManager {
                     return false;
                 }
                 modelBytes = modelRes.asset().bytes();
-                writeVerifiedDiskCache(modelRes.asset().sha256Hex(), ".bbmodel", modelBytes);
+                writeVerifiedDiskCache(modelRes.asset().sha256Hex(), extension, modelBytes);
             }
         }
 
@@ -479,10 +533,15 @@ public final class MapleCosmeticManager {
             }
         }
 
-        // 3. Maple-UI turns the files into corners and pixels.
+        if (runtimeModel && (modelBytes == null || pngBytes == null)) {
+            recordFailure(key, "the runtime model or its texture atlas is missing", true);
+            return false;
+        }
+
+        // 3. Maple-UI turns the advertised representation into corners and pixels.
         MapleUiNative.LoadedCosmetic loaded;
         try {
-            loaded = host.read(modelBytes, pngBytes, cosmetic.kind());
+            loaded = runtimeModel ? host.readRuntime(modelBytes, pngBytes) : host.read(modelBytes, pngBytes, cosmetic.kind());
             if (standaloneCape) requireCapeSize(loaded, key.animation());
         } catch (IllegalArgumentException e) {
             CoreLog.warn("Rejected the files of cosmetic " + cosmetic.id() + ": " + e.getMessage(), null);
@@ -505,6 +564,109 @@ public final class MapleCosmeticManager {
             }
         });
         return true;
+    }
+
+    /** Loads only the immutable Website package advertised on the owned cosmetic. It never falls back to raw Blockbench. */
+    private static boolean loadPublishedPackageBlocking(MaplePlatformState.Cosmetic cosmetic, AssetKey key) {
+        String expectedVersion = key.runtimePackageVersion();
+        if (expectedVersion == null || !expectedVersion.matches("sha256:[a-f0-9]{64}")) {
+            recordFailure(key, "the published runtime revision is invalid", true);
+            return false;
+        }
+        try {
+            MapleBridgeClient.RuntimePackageResponse response = runtimePackageSource.packageFor(cosmetic.id());
+            if (!expectedVersion.equals(response.packageVersion())
+                || !cosmetic.id().equals(response.cosmeticId())
+                || !response.packageSha256().matches("[a-f0-9]{64}")
+                || !"maple.cosmetic-package".equals(response.packageJson().get("schema").getAsString())
+                || response.packageJson().get("schemaVersion").getAsInt() != 1
+                || !expectedVersion.equals(response.packageJson().get("packageVersion").getAsString())
+                || !cosmetic.id().equals(response.packageJson().get("cosmeticId").getAsString())) {
+                recordFailure(key, "the published package revision does not match the owned catalog item", false);
+                return false;
+            }
+            var assets = response.packageJson().getAsJsonObject("assets");
+            var modelRef = assets == null ? null : assets.getAsJsonObject("model");
+            var textures = assets == null ? null : assets.getAsJsonArray("textures");
+            if (modelRef == null || textures == null || textures.size() != 1 || !"maple-model-v1".equals(modelRef.get("format").getAsString())) {
+                recordFailure(key, "the package does not contain the supported static runtime asset set", true);
+                return false;
+            }
+            var textureRef = textures.get(0).getAsJsonObject();
+            String modelId = packageAssetId(modelRef);
+            String textureId = packageAssetId(textureRef);
+            String modelSha = packageAssetSha(modelRef);
+            String textureSha = packageAssetSha(textureRef);
+            int modelLength = packageAssetLength(modelRef);
+            int textureLength = packageAssetLength(textureRef);
+            if (modelId == null || textureId == null || modelSha == null || textureSha == null
+                || modelLength <= 0 || modelLength > MAX_COSMETIC_BYTES || textureLength <= 0 || textureLength > MAX_COSMETIC_BYTES) {
+                recordFailure(key, "the package asset references are malformed", true);
+                return false;
+            }
+            byte[] modelBytes = readVerifiedDiskCache(modelSha, ".maple-model-v1.json");
+            if (modelBytes == null) {
+                MapleBridgeClient.AssetDownloadResult result = runtimePackageSource.asset(cosmetic.id(), expectedVersion, modelId, modelSha);
+                if (result.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || result.asset() == null
+                    || !"application/vnd.maple.model+json".equalsIgnoreCase(result.asset().contentType())
+                    || result.asset().bytes().length != modelLength) {
+                    recordFailure(key, result.error() == null ? "runtime model asset failed verification" : result.error(), false);
+                    return false;
+                }
+                modelBytes = result.asset().bytes();
+                writeVerifiedDiskCache(modelSha, ".maple-model-v1.json", modelBytes);
+            }
+            byte[] textureBytes = readVerifiedDiskCache(textureSha, ".png");
+            if (textureBytes == null) {
+                MapleBridgeClient.AssetDownloadResult result = runtimePackageSource.asset(cosmetic.id(), expectedVersion, textureId, textureSha);
+                if (result.status() == MapleBridgeClient.AssetDownloadStatus.REJECTED || result.asset() == null
+                    || !"image/png".equalsIgnoreCase(result.asset().contentType()) || result.asset().bytes().length != textureLength) {
+                    recordFailure(key, result.error() == null ? "runtime texture asset failed verification" : result.error(), false);
+                    return false;
+                }
+                textureBytes = result.asset().bytes();
+                writeVerifiedDiskCache(textureSha, ".png", textureBytes);
+            }
+            byte[] packageBytes = response.packageJson().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            MapleUiNative.LoadedCosmetic loaded = host.readRuntimePackage(packageBytes, modelBytes, textureBytes);
+            if (loaded.attachment() == null || !expectedVersion.equals(loaded.attachment().packageVersion())
+                || !cosmetic.id().equals(loaded.attachment().cosmeticId())) {
+                close(loaded);
+                recordFailure(key, "Maple-UI returned attachment metadata for a different package", true);
+                return false;
+            }
+            host.execute(() -> {
+                try { show(cosmetic, key, loaded); }
+                catch (RuntimeException error) {
+                    CoreLog.warn("Failed to upload runtime cosmetic texture for " + cosmetic.id(), error);
+                    recordFailure(key, "texture upload error", false);
+                } finally { IN_FLIGHT.remove(key); }
+            });
+            return true;
+        } catch (IllegalArgumentException error) {
+            recordFailure(key, error.getMessage(), true);
+            return false;
+        } catch (IOException | RuntimeException error) {
+            CoreLog.warn("Could not load published runtime cosmetic " + cosmetic.id(), error);
+            recordFailure(key, error.getMessage(), false);
+            return false;
+        }
+    }
+
+    private static String packageAssetId(com.google.gson.JsonObject asset) {
+        if (asset == null || !asset.has("id") || !asset.get("id").isJsonPrimitive()) return null;
+        String id = asset.get("id").getAsString();
+        return id.matches("r2obj_[a-f0-9]{20}") ? id : null;
+    }
+
+    private static String packageAssetSha(com.google.gson.JsonObject asset) {
+        if (asset == null || !asset.has("sha256")) return null;
+        return MaplePlatformState.normalizeSha256Hex(asset.get("sha256").getAsString());
+    }
+
+    private static int packageAssetLength(com.google.gson.JsonObject asset) {
+        if (asset == null || !asset.has("byteLength")) return -1;
+        try { return asset.get("byteLength").getAsInt(); } catch (RuntimeException ignored) { return -1; }
     }
 
     private static void requireCapeSize(MapleUiNative.LoadedCosmetic loaded, SpriteSheetSpec animation) {
@@ -530,7 +692,7 @@ public final class MapleCosmeticManager {
         Identifier texture = host.upload(loaded.picture());
         FAILED.remove(key);
         RenderableCosmetic prev = RESOLVED.put(key, new RenderableCosmetic(cosmetic.id(), cosmetic.kind(), cosmetic.name(), model,
-            texture, model.width(), model.height(), key.animation()));
+            texture, model.width(), model.height(), key.animation(), loaded.attachment()));
         if (prev != null) host.release(prev.textureId());
     }
 
@@ -659,6 +821,11 @@ public final class MapleCosmeticManager {
         return FAILED.containsKey(AssetKey.from(cosmetic));
     }
 
+    static String failureReasonForTesting(MaplePlatformState.Cosmetic cosmetic) {
+        FailedEntry failure = FAILED.get(AssetKey.from(cosmetic));
+        return failure == null ? null : failure.reason();
+    }
+
     static boolean isInitialized() {
         return initialized;
     }
@@ -671,6 +838,14 @@ public final class MapleCosmeticManager {
 
         @Override public MapleUiNative.LoadedCosmetic read(byte[] model, byte[] picture, String kind) throws IOException {
             return MapleUiNative.loadCosmetic(model, picture, kind);
+        }
+
+        @Override public MapleUiNative.LoadedCosmetic readRuntime(byte[] model, byte[] picture) throws IOException {
+            return MapleUiNative.loadRuntimeCosmetic(model, picture);
+        }
+
+        @Override public MapleUiNative.LoadedCosmetic readRuntimePackage(byte[] packageJson, byte[] model, byte[] picture) throws IOException {
+            return MapleUiNative.loadRuntimePackage(packageJson, model, picture);
         }
 
         @Override public void execute(Runnable task) { Minecraft.getInstance().execute(task); }

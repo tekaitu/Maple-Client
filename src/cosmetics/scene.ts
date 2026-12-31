@@ -70,7 +70,7 @@ function hover(ms: number): Matrix {
 export function cosmetic({ model, textures }: ReadyModel, kind: Kind, onPlayer = true): Actor {
   const rest = pose(model.bones);
   const resting = model.parts.map((part) => movePiece({ texture: null, corners: part.corners }, rest[part.bone]));
-  const place = onPlayer ? placement(kind, resting, model.worn) : IDENTITY;
+  const place = onPlayer ? (model.runtimeTransform ?? placement(kind, resting, model.worn)) : IDENTITY;
   const clip: Clip | null = kind === "pets" ? idleClip(model.clips) : null;
   const sheets = textures.map((texture, i) => {
     const [w, h] = model.textures[i].unit;

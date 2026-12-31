@@ -23,6 +23,9 @@ import type {
   LaunchResult,
   ManagedPerfMod,
   MapleAccountSnapshot,
+  MapleCosmeticCatalogResponse,
+  MapleCosmeticRuntimePackageResponse,
+  MapleRuntimeCosmeticInterpretation,
   MapleClientSessionInfo,
   MapleShardTransaction,
   MapleDashboard,
@@ -1958,6 +1961,16 @@ export const webFallback = {
   mapleSessions: async (): Promise<MapleClientSessionInfo[]> => [],
   mapleRevokeSession: async (_sessionId: string): Promise<number> => 0,
   mapleRefreshCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
+  mapleCosmeticCatalog: async (): Promise<MapleCosmeticCatalogResponse> => {
+    const snapshot = await webFallback.mapleAccountStatus();
+    return {catalog: snapshot.cosmetics, ownedCosmetics: snapshot.cosmetics};
+  },
+  mapleCosmeticRuntimePackage: async (
+    _cosmeticId: string,
+  ): Promise<MapleCosmeticRuntimePackageResponse | null> => null,
+  mapleInterpretCosmeticRuntime: async (): Promise<MapleRuntimeCosmeticInterpretation> => {
+    throw new Error("The shared Maple-UI cosmetics parser is only available in the desktop client.");
+  },
   mapleEquipCosmetic: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleWearCosmetics: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),
   mapleSyncSettings: async (): Promise<MapleAccountSnapshot> => webFallback.mapleAccountStatus(),

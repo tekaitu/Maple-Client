@@ -59,6 +59,24 @@ pub type CosmeticsBridgeResult =
 pub type CosmeticsBridgeCallback =
     Arc<dyn Fn(CosmeticsBridgeAction) -> CosmeticsBridgeResult + Send + Sync>;
 
+pub type RuntimePackageBridgeCallback = Arc<
+    dyn Fn(
+            String,
+        )
+            -> Result<maple_auth::MapleCosmeticRuntimePackageResponse, maple_auth::MapleApiError>
+        + Send
+        + Sync,
+>;
+pub type RuntimeAssetBridgeCallback = Arc<
+    dyn Fn(
+            String,
+            String,
+            String,
+        ) -> Result<maple_auth::MapleCosmeticRuntimeAsset, maple_auth::MapleApiError>
+        + Send
+        + Sync,
+>;
+
 pub struct BridgeHandle {
     pub url: String,
     pub port: u16,
@@ -197,12 +215,7 @@ fn write_response(stream: &mut TcpStream, status: &str, body: &str) {
     let _ = stream.flush();
 }
 
-fn write_response_with_etag(
-    stream: &mut TcpStream,
-    status: &str,
-    etag: Option<&str>,
-    body: &str,
-) {
+fn write_response_with_etag(stream: &mut TcpStream, status: &str, etag: Option<&str>, body: &str) {
     let clean_etag = etag
         .map(str::trim)
         .filter(|e| !e.is_empty() && !e.contains('\r') && !e.contains('\n'));
@@ -215,6 +228,31 @@ fn write_response_with_etag(
         body.len()
     );
     let _ = stream.write_all(resp.as_bytes());
+    let _ = stream.flush();
+}
+
+fn write_binary_response(stream: &mut TcpStream, asset: &maple_auth::MapleCosmeticRuntimeAsset) {
+    if asset.bytes.is_empty()
+        || asset.bytes.len() > 8 * 1024 * 1024
+        || asset.content_type.len() > 128
+        || asset.content_type.chars().any(char::is_control)
+        || maple_auth::normalize_sha256_hex(&asset.sha256).is_none()
+    {
+        write_response(
+            stream,
+            "502 Bad Gateway",
+            r#"{"error":"invalid_runtime_asset"}"#,
+        );
+        return;
+    }
+    let header = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Maple-Asset-Sha256: {}\r\nConnection: close\r\n\r\n",
+        asset.content_type,
+        asset.bytes.len(),
+        asset.sha256,
+    );
+    let _ = stream.write_all(header.as_bytes());
+    let _ = stream.write_all(&asset.bytes);
     let _ = stream.flush();
 }
 
@@ -528,11 +566,7 @@ fn apply_bootstrap_to_identity_payload(
             .badges
             .iter()
             .find(|b| {
-                b.equipped
-                    && !matches!(
-                        b.category.as_str(),
-                        "role" | "staff" | "subscription"
-                    )
+                b.equipped && !matches!(b.category.as_str(), "role" | "staff" | "subscription")
             })
             .cloned();
         guard.equipped_badge_id = derived_equipped.as_ref().map(|b| b.id.clone());
@@ -667,6 +701,8 @@ fn handle_client(
     on_server_update: Option<&ServerUpdateCallback>,
     on_mod_token_refresh: Option<&ModTokenRefreshCallback>,
     on_cosmetics: Option<&CosmeticsBridgeCallback>,
+    on_runtime_package: Option<&RuntimePackageBridgeCallback>,
+    on_runtime_asset: Option<&RuntimeAssetBridgeCallback>,
     presence: &GamePresence,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
@@ -696,7 +732,11 @@ fn handle_client(
         }
         bytes_read += line.len();
         if bytes_read > MAX_REQUEST_BYTES {
-            write_response(&mut stream, "413 Payload Too Large", r#"{"error":"payload_too_large"}"#);
+            write_response(
+                &mut stream,
+                "413 Payload Too Large",
+                r#"{"error":"payload_too_large"}"#,
+            );
             return;
         }
         let trimmed = line.trim();
@@ -709,7 +749,11 @@ fn handle_client(
                 "authorization" => auth_header = Some(val.trim().to_string()),
                 "if-none-match" => if_none_match_header = Some(val.trim().to_string()),
                 "content-length" => {
-                    content_length = val.trim().parse::<usize>().unwrap_or(0).min(MAX_REQUEST_BYTES);
+                    content_length = val
+                        .trim()
+                        .parse::<usize>()
+                        .unwrap_or(0)
+                        .min(MAX_REQUEST_BYTES);
                 }
                 "host" => {
                     if host_header.is_some() {
@@ -729,11 +773,19 @@ fn handle_client(
     }
 
     if method.eq_ignore_ascii_case("OPTIONS") {
-        write_response(&mut stream, "405 Method Not Allowed", r#"{"error":"method_not_allowed"}"#);
+        write_response(
+            &mut stream,
+            "405 Method Not Allowed",
+            r#"{"error":"method_not_allowed"}"#,
+        );
         return;
     }
     if forbidden_browser_header {
-        write_response(&mut stream, "403 Forbidden", r#"{"error":"cross_origin_forbidden"}"#);
+        write_response(
+            &mut stream,
+            "403 Forbidden",
+            r#"{"error":"cross_origin_forbidden"}"#,
+        );
         return;
     }
     if duplicate_host || !is_allowed_loopback_host(host_header.as_deref(), bound_port) {
@@ -743,11 +795,18 @@ fn handle_client(
 
     let presented = auth_header
         .as_deref()
-        .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+        .and_then(|v| {
+            v.strip_prefix("Bearer ")
+                .or_else(|| v.strip_prefix("bearer "))
+        })
         .map(str::trim)
         .unwrap_or("");
     if !constant_time_eq(presented.as_bytes(), expected_token.as_bytes()) {
-        write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+        write_response(
+            &mut stream,
+            "401 Unauthorized",
+            r#"{"error":"unauthorized"}"#,
+        );
         return;
     }
 
@@ -755,6 +814,101 @@ fn handle_client(
     if content_length > 0 && reader.read_exact(&mut body).is_err() {
         write_response(&mut stream, "400 Bad Request", r#"{"error":"bad_body"}"#);
         return;
+    }
+
+    if method == "GET" {
+        let pieces: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+        let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
+        if pieces.len() == 4 && pieces[0..2] == ["v1", "cosmetics"] && pieces[3] == "package" {
+            if !signed_in {
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
+                return;
+            }
+            let Some(callback) = on_runtime_package else {
+                write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"runtime_packages_unavailable"}"#,
+                );
+                return;
+            };
+            match callback(pieces[2].to_string()) {
+                Ok(package) => {
+                    let json = serde_json::to_string(&package).unwrap_or_else(|_| "{}".to_string());
+                    write_response(&mut stream, "200 OK", &json);
+                }
+                Err(error) => {
+                    if error.is_auth_failure() {
+                        clear_mod_token_and_fail_closed(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            Some(mod_bootstrap_cache),
+                            true,
+                        );
+                    }
+                    write_maple_api_error(&mut stream, &error);
+                }
+            }
+            return;
+        }
+        if pieces.len() == 7
+            && pieces[0..2] == ["v1", "cosmetics"]
+            && pieces[3] == "package"
+            && pieces[5] == "assets"
+        {
+            if !signed_in {
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
+                return;
+            }
+            let Some(callback) = on_runtime_asset else {
+                write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"runtime_assets_unavailable"}"#,
+                );
+                return;
+            };
+            match callback(
+                pieces[2].to_string(),
+                pieces[4].to_string(),
+                pieces[6].to_string(),
+            ) {
+                Ok(asset)
+                    if asset.cosmetic_id == pieces[2]
+                        && asset.package_version == pieces[4]
+                        && asset.asset_id == pieces[6] =>
+                {
+                    write_binary_response(&mut stream, &asset);
+                }
+                Ok(_) => write_response(
+                    &mut stream,
+                    "502 Bad Gateway",
+                    r#"{"error":"runtime_asset_identity_mismatch"}"#,
+                ),
+                Err(error) => {
+                    if error.is_auth_failure() {
+                        clear_mod_token_and_fail_closed(
+                            payload,
+                            mod_token,
+                            mod_token_expires_at,
+                            Some(mod_bootstrap_cache),
+                            true,
+                        );
+                    }
+                    write_maple_api_error(&mut stream, &error);
+                }
+            }
+            return;
+        }
     }
 
     match (method, path) {
@@ -787,7 +941,11 @@ fn handle_client(
             );
             let still_signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
             if !still_signed_in {
-                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
                 return;
             }
             let cached = mod_bootstrap_cache.read().ok().and_then(|g| g.clone());
@@ -816,13 +974,20 @@ fn handle_client(
                                 );
                             }
                         } else if !payload.read().map(|p| p.signed_in).unwrap_or(false) {
-                            write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                            write_response(
+                                &mut stream,
+                                "401 Unauthorized",
+                                r#"{"error":"unauthorized"}"#,
+                            );
                             return;
                         }
                     }
                 }
                 match outcome {
-                    Ok(maple_auth::ModBootstrapFetchOutcome::Updated { payload: boot, etag }) => {
+                    Ok(maple_auth::ModBootstrapFetchOutcome::Updated {
+                        payload: boot,
+                        etag,
+                    }) => {
                         apply_bootstrap_to_identity_payload(payload, &boot);
                         if let Ok(mut cache_guard) = mod_bootstrap_cache.write() {
                             *cache_guard = Some(maple_auth::CachedModBootstrap {
@@ -836,7 +1001,8 @@ fn handle_client(
                             write_not_modified(&mut stream, etag.as_deref());
                             return;
                         }
-                        let json = serde_json::to_string(&boot).unwrap_or_else(|_| "{}".to_string());
+                        let json =
+                            serde_json::to_string(&boot).unwrap_or_else(|_| "{}".to_string());
                         write_response_with_etag(&mut stream, "200 OK", etag.as_deref(), &json);
                         return;
                     }
@@ -866,7 +1032,11 @@ fn handle_client(
                             Some(mod_bootstrap_cache),
                             true,
                         );
-                        write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                        write_response(
+                            &mut stream,
+                            "401 Unauthorized",
+                            r#"{"error":"unauthorized"}"#,
+                        );
                         return;
                     }
                     Err(_) => {}
@@ -880,22 +1050,34 @@ fn handle_client(
                     write_not_modified(&mut stream, preserved.etag.as_deref());
                     return;
                 }
-                let json = serde_json::to_string(&preserved.payload)
-                    .unwrap_or_else(|_| "{}".to_string());
+                let json =
+                    serde_json::to_string(&preserved.payload).unwrap_or_else(|_| "{}".to_string());
                 write_response_with_etag(&mut stream, "200 OK", preserved.etag.as_deref(), &json);
                 return;
             }
             if live_mod_token.is_none() {
-                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
                 return;
             }
-            write_response(&mut stream, "503 Service Unavailable", r#"{"error":"bootstrap_unavailable"}"#);
+            write_response(
+                &mut stream,
+                "503 Service Unavailable",
+                r#"{"error":"bootstrap_unavailable"}"#,
+            );
         }
         ("POST", "/v1/verified-players") => {
             let req: VerifiedLookupBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -966,7 +1148,11 @@ fn handle_client(
                     Some(mod_bootstrap_cache),
                     true,
                 );
-                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
                 return;
             }
 
@@ -1028,7 +1214,9 @@ fn handle_client(
                 if let Some(remote) = remote_result {
                     for u in remote.verified_uuids {
                         if !verified.iter().any(|existing| {
-                            existing.replace('-', "").eq_ignore_ascii_case(&u.replace('-', ""))
+                            existing
+                                .replace('-', "")
+                                .eq_ignore_ascii_case(&u.replace('-', ""))
                         }) {
                             verified.push(u);
                         }
@@ -1051,7 +1239,11 @@ fn handle_client(
             let visible = match serde_json::from_slice::<PresenceBody>(&body) {
                 Ok(req) => req.visible,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1074,15 +1266,25 @@ fn handle_client(
             });
             match update {
                 PresenceUpdate::Called => {} // answered above
-                PresenceUpdate::NothingDue => write_response(&mut stream, "200 OK", r#"{"ok":true}"#),
-                PresenceUpdate::Busy => write_response(&mut stream, "503 Service Unavailable", r#"{"error":"busy"}"#),
+                PresenceUpdate::NothingDue => {
+                    write_response(&mut stream, "200 OK", r#"{"ok":true}"#)
+                }
+                PresenceUpdate::Busy => write_response(
+                    &mut stream,
+                    "503 Service Unavailable",
+                    r#"{"error":"busy"}"#,
+                ),
             }
         }
         ("POST", "/v1/server") => {
             let req: ServerUpdateBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1099,11 +1301,18 @@ fn handle_client(
         ("GET", "/v1/cosmetics") => {
             let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
             if !signed_in {
-                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
                 return;
             }
             let Some(cb) = on_cosmetics else {
-                let fallback = payload.read().map(|p| p.cosmetics.clone()).unwrap_or_default();
+                let fallback = payload
+                    .read()
+                    .map(|p| p.cosmetics.clone())
+                    .unwrap_or_default();
                 let json = serde_json::json!({ "cosmetics": fallback }).to_string();
                 write_response(&mut stream, "200 OK", &json);
                 return;
@@ -1135,19 +1344,31 @@ fn handle_client(
         ("PATCH", "/v1/cosmetics/equipped") => {
             let signed_in = payload.read().map(|p| p.signed_in).unwrap_or(false);
             if !signed_in {
-                write_response(&mut stream, "401 Unauthorized", r#"{"error":"unauthorized"}"#);
+                write_response(
+                    &mut stream,
+                    "401 Unauthorized",
+                    r#"{"error":"unauthorized"}"#,
+                );
                 return;
             }
             let req: CosmeticEquipBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
             let clean_id = req.cosmetic_id.trim().to_string();
             if clean_id.is_empty() || clean_id.len() > 128 {
-                write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_cosmetic_id"}"#);
+                write_response(
+                    &mut stream,
+                    "400 Bad Request",
+                    r#"{"error":"invalid_cosmetic_id"}"#,
+                );
                 return;
             }
             let Some(cb) = on_cosmetics else {
@@ -1261,7 +1482,11 @@ fn handle_client(
             let req: SocialTargetBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1280,7 +1505,11 @@ fn handle_client(
             let req: SocialRequestIdBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1314,7 +1543,11 @@ fn handle_client(
             let req: SocialRequestIdBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1357,9 +1590,7 @@ fn handle_client(
                 |tok| maple_social::cancel_friend_request_err(backend_base, tok, &req_id),
             );
         }
-        ("DELETE", p)
-            if single_path_segment(p, "/v1/social/friends/requests/", "").is_some() =>
-        {
+        ("DELETE", p) if single_path_segment(p, "/v1/social/friends/requests/", "").is_some() => {
             let req_id = single_path_segment(p, "/v1/social/friends/requests/", "")
                 .unwrap_or("")
                 .to_string();
@@ -1418,7 +1649,11 @@ fn handle_client(
             let req: SocialTargetBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1478,7 +1713,11 @@ fn handle_client(
             let req: SocialTargetBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1551,7 +1790,11 @@ fn handle_client(
             let req: SocialSendDmBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1583,7 +1826,11 @@ fn handle_client(
             let req: SocialSendDmBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1614,7 +1861,11 @@ fn handle_client(
             let req: SocialMarkReadBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1704,7 +1955,11 @@ fn handle_client(
                 match serde_json::from_slice(&body) {
                     Ok(v) => v,
                     Err(_) => {
-                        write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                        write_response(
+                            &mut stream,
+                            "400 Bad Request",
+                            r#"{"error":"invalid_json"}"#,
+                        );
                         return;
                     }
                 }
@@ -1755,10 +2010,7 @@ fn handle_client(
                 on_mod_token_refresh,
                 |tok| {
                     maple_social::get_privacy_err(backend_base, tok).map(|settings| {
-                        maple_social::PrivacySettingsResponse {
-                            ok: true,
-                            settings,
-                        }
+                        maple_social::PrivacySettingsResponse { ok: true, settings }
                     })
                 },
             );
@@ -1767,7 +2019,11 @@ fn handle_client(
             let req: SocialPrivacyPatchBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1786,10 +2042,7 @@ fn handle_client(
                         req.presence_policy.as_deref(),
                         req.dm_policy.as_deref(),
                     )
-                    .map(|settings| maple_social::PrivacySettingsResponse {
-                        ok: true,
-                        settings,
-                    })
+                    .map(|settings| maple_social::PrivacySettingsResponse { ok: true, settings })
                 },
             );
         }
@@ -1797,7 +2050,11 @@ fn handle_client(
             let req: SocialReportBody = match serde_json::from_slice(&body) {
                 Ok(v) => v,
                 Err(_) => {
-                    write_response(&mut stream, "400 Bad Request", r#"{"error":"invalid_json"}"#);
+                    write_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid_json"}"#,
+                    );
                     return;
                 }
             };
@@ -1894,6 +2151,30 @@ pub fn start_with_all_callbacks(
     on_mod_token_refresh: Option<ModTokenRefreshCallback>,
     on_cosmetics: Option<CosmeticsBridgeCallback>,
 ) -> Result<BridgeHandle, String> {
+    start_with_runtime_callbacks(
+        initial_payload,
+        backend_base,
+        mod_token,
+        mod_token_expires_at,
+        on_server_update,
+        on_mod_token_refresh,
+        on_cosmetics,
+        None,
+        None,
+    )
+}
+
+pub fn start_with_runtime_callbacks(
+    initial_payload: ModIdentityPayload,
+    backend_base: String,
+    mod_token: Option<String>,
+    mod_token_expires_at: Option<u64>,
+    on_server_update: Option<ServerUpdateCallback>,
+    on_mod_token_refresh: Option<ModTokenRefreshCallback>,
+    on_cosmetics: Option<CosmeticsBridgeCallback>,
+    on_runtime_package: Option<RuntimePackageBridgeCallback>,
+    on_runtime_asset: Option<RuntimeAssetBridgeCallback>,
+) -> Result<BridgeHandle, String> {
     let token = generate_bearer_token()?;
     let presence = Arc::new(GamePresence::new(random_id()?));
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -1944,6 +2225,8 @@ pub fn start_with_all_callbacks(
                     let server_cb_c = on_server_update.clone();
                     let refresh_cb_c = on_mod_token_refresh.clone();
                     let cosmetics_cb_c = on_cosmetics.clone();
+                    let runtime_package_cb_c = on_runtime_package.clone();
+                    let runtime_asset_cb_c = on_runtime_asset.clone();
                     let presence_c = presence.clone();
                     std::thread::spawn(move || {
                         let _guard = ActiveWorkerGuard(guard_counter);
@@ -1959,6 +2242,8 @@ pub fn start_with_all_callbacks(
                             server_cb_c.as_ref(),
                             refresh_cb_c.as_ref(),
                             cosmetics_cb_c.as_ref(),
+                            runtime_package_cb_c.as_ref(),
+                            runtime_asset_cb_c.as_ref(),
                             &presence_c,
                         );
                     });
@@ -2060,10 +2345,18 @@ mod tests {
 
     #[test]
     fn bridge_requires_bearer_token_and_serves_session_on_loopback() {
-        let handle = start(sample_payload(), "https://mapleclient.net/api/v1".into(), None).unwrap();
+        let handle = start(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            None,
+        )
+        .unwrap();
         let client = reqwest::blocking::Client::new();
 
-        let unauth = client.get(format!("{}/v1/session", handle.url)).send().unwrap();
+        let unauth = client
+            .get(format!("{}/v1/session", handle.url))
+            .send()
+            .unwrap();
         assert_eq!(unauth.status().as_u16(), 401);
 
         let wrong = client
@@ -2090,7 +2383,12 @@ mod tests {
 
     #[test]
     fn bridge_rejects_cross_origin_host_spoof_and_options_requests() {
-        let handle = start(sample_payload(), "https://mapleclient.net/api/v1".into(), None).unwrap();
+        let handle = start(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            None,
+        )
+        .unwrap();
         let addr = format!("127.0.0.1:{}", handle.port);
 
         // 1. Origin header must be rejected with 403 even with a valid Bearer token.
@@ -2104,7 +2402,9 @@ mod tests {
         let mut r1 = String::new();
         let _ = s1.read_to_string(&mut r1);
         assert!(r1.starts_with("HTTP/1.1 403"));
-        assert!(!r1.to_ascii_lowercase().contains("access-control-allow-origin"));
+        assert!(!r1
+            .to_ascii_lowercase()
+            .contains("access-control-allow-origin"));
 
         // 2. Host header DNS rebinding attempt must be rejected with 403.
         let mut s2 = TcpStream::connect(&addr).unwrap();
@@ -2220,7 +2520,10 @@ mod tests {
         assert_eq!(res.status().as_u16(), 200);
         let parsed: maple_auth::VerifiedPlayersLookupResult = res.json().unwrap();
         assert_eq!(parsed.verified_uuids.len(), 2);
-        let buddy = parsed.players.get("aaaaaaaa000011112222333344445555").unwrap();
+        let buddy = parsed
+            .players
+            .get("aaaaaaaa000011112222333344445555")
+            .unwrap();
         assert_eq!(buddy.badges[0].id, "creator_partner");
         assert_eq!(buddy.badges[0].color_hex, "#A855F7");
 
@@ -2283,7 +2586,9 @@ mod tests {
     }
 
     /// Answers `answers.len()` requests in order and passes on "path token body" of each.
-    fn presence_website(answers: Vec<(&'static str, &'static str)>) -> (String, std::sync::mpsc::Receiver<String>) {
+    fn presence_website(
+        answers: Vec<(&'static str, &'static str)>,
+    ) -> (String, std::sync::mpsc::Receiver<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let (tell, told) = std::sync::mpsc::channel();
@@ -2308,7 +2613,11 @@ mod tests {
                 let mut body = vec![0u8; len];
                 reader.read_exact(&mut body).unwrap();
                 let path = request.split(' ').nth(1).unwrap();
-                tell.send(format!("{path} {auth} {}", String::from_utf8(body).unwrap())).unwrap();
+                tell.send(format!(
+                    "{path} {auth} {}",
+                    String::from_utf8(body).unwrap()
+                ))
+                .unwrap();
                 write_response(&mut stream, status, answer);
             }
         });
@@ -2322,23 +2631,51 @@ mod tests {
         let handle = start(sample_payload(), base, Some("mpl_md_presence".into())).unwrap();
         let client = reqwest::blocking::Client::new();
         let say = |body: &'static str| {
-            client.post(format!("{}/v1/presence", handle.url)).bearer_auth(&handle.token).body(body).send().unwrap().status().as_u16()
+            client
+                .post(format!("{}/v1/presence", handle.url))
+                .bearer_auth(&handle.token)
+                .body(body)
+                .send()
+                .unwrap()
+                .status()
+                .as_u16()
         };
         let next = || told.recv_timeout(Duration::from_secs(5)).unwrap();
 
         assert_eq!(say("{}"), 400);
         assert_eq!(say(r#"{"visible":false}"#), 200);
-        assert!(told.try_recv().is_err(), "a hidden player is never reported");
+        assert!(
+            told.try_recv().is_err(),
+            "a hidden player is never reported"
+        );
 
         assert_eq!(say(r#"{"visible":true}"#), 200);
         let report = next();
-        let session = report.strip_prefix(r#"/client/mod/presence mpl_md_presence {"sessionId":""#).unwrap().strip_suffix(r#""}"#).unwrap().to_string();
-        assert!(session.len() == 32 && session.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
-        assert_ne!(session, handle.token[..32], "the bridge's secret stays here");
+        let session = report
+            .strip_prefix(r#"/client/mod/presence mpl_md_presence {"sessionId":""#)
+            .unwrap()
+            .strip_suffix(r#""}"#)
+            .unwrap()
+            .to_string();
+        assert!(
+            session.len() == 32
+                && session
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        );
+        assert_ne!(
+            session,
+            handle.token[..32],
+            "the bridge's secret stays here"
+        );
         assert_eq!(say(r#"{"visible":true}"#), 200);
-        assert!(told.try_recv().is_err(), "one report is enough for 40 seconds");
+        assert!(
+            told.try_recv().is_err(),
+            "one report is enough for 40 seconds"
+        );
 
-        let end = format!(r#"/client/mod/presence/end mpl_md_presence {{"sessionId":"{session}"}}"#);
+        let end =
+            format!(r#"/client/mod/presence/end mpl_md_presence {{"sessionId":"{session}"}}"#);
         assert_eq!(say(r#"{"visible":false}"#), 200);
         assert_eq!(next(), end);
         assert_eq!(say(r#"{"visible":true}"#), 200);
@@ -2350,7 +2687,10 @@ mod tests {
     #[test]
     fn bridge_tells_an_outage_from_nobody_in_game() {
         let (base, _told) = presence_website(vec![
-            ("200 OK", r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555","bbbbbbbb000011112222333344445555"],"activeUuids":["bbbbbbbb000011112222333344445555"],"players":{}}"#),
+            (
+                "200 OK",
+                r#"{"verifiedUuids":["aaaaaaaa000011112222333344445555","bbbbbbbb000011112222333344445555"],"activeUuids":["bbbbbbbb000011112222333344445555"],"players":{}}"#,
+            ),
             ("200 OK", r#"{"verifiedUuids":[],"players":{}}"#),
             ("503 Service Unavailable", "{}"),
         ]);
@@ -2366,8 +2706,14 @@ mod tests {
                 .json()
                 .unwrap()
         };
-        assert_eq!(look()["activeUuids"], serde_json::json!(["bbbbbbbb000011112222333344445555"]));
-        assert!(look()["activeUuids"].is_null(), "a website that does not know about presence yet");
+        assert_eq!(
+            look()["activeUuids"],
+            serde_json::json!(["bbbbbbbb000011112222333344445555"])
+        );
+        assert!(
+            look()["activeUuids"].is_null(),
+            "a website that does not know about presence yet"
+        );
         assert!(look()["activeUuids"].is_null(), "an outage");
         handle.stop();
     }
@@ -2481,7 +2827,10 @@ mod tests {
         let text = res.text().unwrap();
         assert!(!text.contains("mpl_md_"));
         let parsed: maple_auth::VerifiedPlayersLookupResult = serde_json::from_str(&text).unwrap();
-        let buddy = parsed.players.get("bbbbbbbb000011112222333344445555").unwrap();
+        let buddy = parsed
+            .players
+            .get("bbbbbbbb000011112222333344445555")
+            .unwrap();
         assert_eq!(buddy.username.as_deref(), Some("RenewedBuddy"));
         assert_eq!(buddy.badges[0].id, "maple_team");
         assert_eq!(refresh_calls.load(Ordering::SeqCst), 1);
@@ -3018,7 +3367,10 @@ mod tests {
         assert_eq!(rel.status().as_u16(), 200);
 
         let acc = client
-            .post(format!("{}/v1/social/friends/requests/req_42/accept", handle.url))
+            .post(format!(
+                "{}/v1/social/friends/requests/req_42/accept",
+                handle.url
+            ))
             .bearer_auth(&handle.token)
             .json(&serde_json::json!({}))
             .send()
@@ -3026,14 +3378,20 @@ mod tests {
         assert_eq!(acc.status().as_u16(), 200);
 
         let msgs = client
-            .get(format!("{}/v1/social/conversations/dm_9/messages?limit=20", handle.url))
+            .get(format!(
+                "{}/v1/social/conversations/dm_9/messages?limit=20",
+                handle.url
+            ))
             .bearer_auth(&handle.token)
             .send()
             .unwrap();
         assert_eq!(msgs.status().as_u16(), 200);
 
         let dm = client
-            .post(format!("{}/v1/social/conversations/dm_9/messages", handle.url))
+            .post(format!(
+                "{}/v1/social/conversations/dm_9/messages",
+                handle.url
+            ))
             .bearer_auth(&handle.token)
             .json(&serde_json::json!({ "body": "hi via path", "clientNonce": "n-path-1" }))
             .send()
@@ -3121,6 +3479,81 @@ mod tests {
             .unwrap();
         assert!(sess.cosmetics.is_empty());
 
+        handle.stop();
+    }
+
+    #[test]
+    fn runtime_package_routes_require_local_auth_and_preserve_verified_asset_bytes() {
+        let version = format!("sha256:{}", "a".repeat(64));
+        let package_cb: RuntimePackageBridgeCallback = Arc::new({
+            let version = version.clone();
+            move |cosmetic_id| {
+                Ok(maple_auth::MapleCosmeticRuntimePackageResponse {
+                    cosmetic_id,
+                    package_version: version.clone(),
+                    package_sha256: "b".repeat(64),
+                    package: serde_json::json!({"schema":"maple.cosmetic-package","schemaVersion":1}),
+                    asset_urls: HashMap::new(),
+                })
+            }
+        });
+        let asset_cb: RuntimeAssetBridgeCallback =
+            Arc::new(move |cosmetic_id, requested_version, asset_id| {
+                Ok(maple_auth::MapleCosmeticRuntimeAsset {
+                    cosmetic_id,
+                    package_version: requested_version,
+                    asset_id,
+                    sha256: "c".repeat(64),
+                    content_type: "image/png".into(),
+                    bytes: b"runtime-png-fixture".to_vec(),
+                })
+            });
+        let handle = start_with_runtime_callbacks(
+            sample_payload(),
+            "https://mapleclient.net/api/v1".into(),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(package_cb),
+            Some(asset_cb),
+        )
+        .unwrap();
+        let client = reqwest::blocking::Client::new();
+        let package_url = format!("{}/v1/cosmetics/hat-1/package", handle.url);
+        assert_eq!(
+            client.get(&package_url).send().unwrap().status().as_u16(),
+            401
+        );
+
+        let package = client
+            .get(&package_url)
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(package.status().as_u16(), 200);
+        let value: serde_json::Value = package.json().unwrap();
+        assert_eq!(value["cosmeticId"], "hat-1");
+        assert_eq!(value["packageVersion"], version);
+        assert_eq!(value["package"]["schema"], "maple.cosmetic-package");
+
+        let asset_url = format!(
+            "{}/v1/cosmetics/hat-1/package/{version}/assets/r2obj_0123456789abcdef0123",
+            handle.url
+        );
+        let asset = client
+            .get(&asset_url)
+            .bearer_auth(&handle.token)
+            .send()
+            .unwrap();
+        assert_eq!(asset.status().as_u16(), 200);
+        assert_eq!(asset.headers().get("content-type").unwrap(), "image/png");
+        assert_eq!(
+            asset.headers().get("x-maple-asset-sha256").unwrap(),
+            "c".repeat(64).as_str()
+        );
+        assert_eq!(asset.bytes().unwrap().as_ref(), b"runtime-png-fixture");
         handle.stop();
     }
 }

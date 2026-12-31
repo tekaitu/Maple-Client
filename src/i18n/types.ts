@@ -629,6 +629,8 @@ export interface TranslationCatalog {
     subtitle: string;
     search: string;
     all: string;
+    owned: string;
+    available: string;
     equippedOnly: string;
     kindsAria: string;
     equip: string;
