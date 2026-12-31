@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -142,6 +143,7 @@ public final class MapleCosmeticManager {
     private record FailedEntry(long retryAfterMs, String reason) { }
 
     private static final int MAX_COSMETIC_BYTES = SpriteSheetSpec.MAX_ASSET_BYTES;
+    private static final String CLIENT_MINECRAFT_VERSION = "1.21.11";
     private static final long TRANSIENT_BACKOFF_MS = 30_000L;
     private static final long PERMANENT_BACKOFF_MS = 300_000L;
     private static final AtomicInteger THREAD_SEQ = new AtomicInteger(0);
@@ -262,6 +264,9 @@ public final class MapleCosmeticManager {
             }
             scheduleLoad(item, key);
         }
+        ready.sort(Comparator
+            .comparingInt((RenderableCosmetic item) -> item.attachment() == null ? 0 : item.attachment().priority())
+            .thenComparing(RenderableCosmetic::id));
         return ready.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(ready);
     }
 
@@ -574,14 +579,31 @@ public final class MapleCosmeticManager {
             return false;
         }
         try {
-            MapleBridgeClient.RuntimePackageResponse response = runtimePackageSource.packageFor(cosmetic.id());
+            MapleBridgeClient.RuntimePackageResponse response;
+            boolean fetchedFromServer = true;
+            try {
+                response = runtimePackageSource.packageFor(cosmetic.id());
+            } catch (IOException fetchError) {
+                if (fetchError instanceof MapleBridgeClient.RuntimePackageFetchException statusError
+                    && !statusError.allowsVerifiedCacheFallback()) {
+                    throw fetchError;
+                }
+                response = readRuntimePackageCache(cosmetic.id(), expectedVersion);
+                if (response == null) throw fetchError;
+                fetchedFromServer = false;
+            }
+            String calculatedPackageSha = canonicalPackageSha256(response.packageJson(), false);
+            String calculatedPackageVersion = "sha256:" + canonicalPackageSha256(response.packageJson(), true);
             if (!expectedVersion.equals(response.packageVersion())
                 || !cosmetic.id().equals(response.cosmeticId())
                 || !response.packageSha256().matches("[a-f0-9]{64}")
+                || !response.packageSha256().equals(calculatedPackageSha)
+                || !expectedVersion.equals(calculatedPackageVersion)
                 || !"maple.cosmetic-package".equals(response.packageJson().get("schema").getAsString())
                 || response.packageJson().get("schemaVersion").getAsInt() != 1
                 || !expectedVersion.equals(response.packageJson().get("packageVersion").getAsString())
-                || !cosmetic.id().equals(response.packageJson().get("cosmeticId").getAsString())) {
+                || !cosmetic.id().equals(response.packageJson().get("cosmeticId").getAsString())
+                || !supportsMinecraftVersion(response.packageJson(), CLIENT_MINECRAFT_VERSION)) {
                 recordFailure(key, "the published package revision does not match the owned catalog item", false);
                 return false;
             }
@@ -642,15 +664,110 @@ public final class MapleCosmeticManager {
                     recordFailure(key, "texture upload error", false);
                 } finally { IN_FLIGHT.remove(key); }
             });
+            if (fetchedFromServer) writeRuntimePackageCache(response);
             return true;
         } catch (IllegalArgumentException error) {
             recordFailure(key, error.getMessage(), true);
             return false;
-        } catch (IOException | RuntimeException error) {
+        } catch (Exception error) {
             CoreLog.warn("Could not load published runtime cosmetic " + cosmetic.id(), error);
             recordFailure(key, error.getMessage(), false);
             return false;
         }
+    }
+
+    private static MapleBridgeClient.RuntimePackageResponse readRuntimePackageCache(String cosmeticId, String packageVersion) {
+        Path file = runtimePackageCacheFile(cosmeticId, packageVersion);
+        if (file == null) return null;
+        try {
+            long size = Files.size(file);
+            if (size <= 0 || size > 1_000_000) return null;
+            com.google.gson.JsonObject cached = com.google.gson.JsonParser.parseString(Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            com.google.gson.JsonObject packageJson = cached.getAsJsonObject("package");
+            String cachedId = cached.get("cosmeticId").getAsString();
+            String cachedVersion = cached.get("packageVersion").getAsString();
+            String cachedSha = cached.get("packageSha256").getAsString();
+            if (!cosmeticId.equals(cachedId) || !packageVersion.equals(cachedVersion)
+                || !cachedSha.matches("[a-f0-9]{64}")
+                || !cosmeticId.equals(packageJson.get("cosmeticId").getAsString())
+                || !packageVersion.equals(packageJson.get("packageVersion").getAsString())
+                || !cachedSha.equals(canonicalPackageSha256(packageJson, false))
+                || !packageVersion.equals("sha256:" + canonicalPackageSha256(packageJson, true))) return null;
+            return new MapleBridgeClient.RuntimePackageResponse(cosmeticId, packageVersion, cachedSha, packageJson, Map.of());
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private static void writeRuntimePackageCache(MapleBridgeClient.RuntimePackageResponse response) {
+        Path file = runtimePackageCacheFile(response.cosmeticId(), response.packageVersion());
+        if (file == null) return;
+        com.google.gson.JsonObject cached = new com.google.gson.JsonObject();
+        cached.addProperty("cosmeticId", response.cosmeticId());
+        cached.addProperty("packageVersion", response.packageVersion());
+        cached.addProperty("packageSha256", response.packageSha256());
+        cached.add("package", response.packageJson());
+        Path parent = file.getParent();
+        Path temporary = file.resolveSibling(file.getFileName() + ".part");
+        try {
+            Files.createDirectories(parent);
+            Files.writeString(temporary, cached.toString(), java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ignored) {
+                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try (var files = Files.list(parent)) {
+                files.filter(path -> path.toString().endsWith(".json") && !path.equals(file))
+                    .forEach(path -> { try { Files.deleteIfExists(path); } catch (IOException ignored) { } });
+            }
+        } catch (IOException ignored) {
+            try { Files.deleteIfExists(temporary); } catch (IOException ignored2) { }
+        }
+    }
+
+    private static Path runtimePackageCacheFile(String cosmeticId, String packageVersion) {
+        Path dir = cacheDir;
+        if (dir == null || cosmeticId == null || !cosmeticId.matches("[A-Za-z0-9_-]{1,96}")
+            || packageVersion == null || !packageVersion.matches("sha256:[a-f0-9]{64}")) return null;
+        return dir.resolve("packages").resolve(cosmeticId).resolve(packageVersion.substring(7) + ".json");
+    }
+
+    private static String canonicalPackageSha256(com.google.gson.JsonObject packageJson, boolean pendingVersion) throws Exception {
+        com.google.gson.JsonObject input = packageJson.deepCopy();
+        if (pendingVersion) input.addProperty("packageVersion", "pending");
+        return sha256Hex(canonicalJson(input).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static boolean supportsMinecraftVersion(com.google.gson.JsonObject packageJson, String version) {
+        try {
+            var compatibility = packageJson.getAsJsonObject("compatibility");
+            var versions = compatibility == null ? null : compatibility.getAsJsonArray("supportedMinecraftVersions");
+            if (versions == null) return false;
+            for (com.google.gson.JsonElement item : versions) {
+                if (item.isJsonPrimitive() && version.equals(item.getAsString())) return true;
+            }
+            return false;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static String canonicalJson(com.google.gson.JsonElement value) {
+        if (value == null || value.isJsonNull() || value.isJsonPrimitive()) return String.valueOf(value);
+        if (value.isJsonArray()) {
+            var items = new ArrayList<String>();
+            for (com.google.gson.JsonElement item : value.getAsJsonArray()) items.add(canonicalJson(item));
+            return "[" + String.join(",", items) + "]";
+        }
+        var object = value.getAsJsonObject();
+        var keys = new ArrayList<>(object.keySet());
+        Collections.sort(keys);
+        var entries = new ArrayList<String>(keys.size());
+        for (String key : keys) {
+            entries.add(new com.google.gson.JsonPrimitive(key).toString() + ":" + canonicalJson(object.get(key)));
+        }
+        return "{" + String.join(",", entries) + "}";
     }
 
     private static String packageAssetId(com.google.gson.JsonObject asset) {

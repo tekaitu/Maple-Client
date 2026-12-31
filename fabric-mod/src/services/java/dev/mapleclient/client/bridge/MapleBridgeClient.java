@@ -209,6 +209,22 @@ public final class MapleBridgeClient {
     public record RuntimePackageResponse(String cosmeticId, String packageVersion, String packageSha256,
                                          JsonObject packageJson, Map<String, String> assetUrls) { }
 
+    /** Carries the bridge status so a cache fallback cannot hide revocation or an explicit 404. */
+    public static final class RuntimePackageFetchException extends IOException {
+        private final int statusCode;
+
+        public RuntimePackageFetchException(int statusCode) {
+            super("Maple runtime package request returned HTTP " + statusCode + ".");
+            this.statusCode = statusCode;
+        }
+
+        public int statusCode() { return statusCode; }
+
+        public boolean allowsVerifiedCacheFallback() {
+            return statusCode == 408 || statusCode == 429 || statusCode >= 500;
+        }
+    }
+
     private static final long BASE_POLL_SECONDS = 20L;
     private static final long MAX_POLL_SECONDS = 160L;
     private static final int FAIL_CLOSED_THRESHOLD = 3;
@@ -410,7 +426,7 @@ public final class MapleBridgeClient {
                 .timeout(Duration.ofSeconds(8)).header("Authorization", "Bearer " + token).GET().build();
             BoundedResponse response = sendBounded(client, request);
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IOException("Maple runtime package request returned HTTP " + response.statusCode() + ".");
+                throw new RuntimePackageFetchException(response.statusCode());
             }
             JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
             JsonObject packageJson = root.getAsJsonObject("package");

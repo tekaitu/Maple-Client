@@ -28,6 +28,12 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v7
 
+      - name: Download the pinned Maple-UI runtime library for the launcher
+        uses: actions/download-artifact@v7
+        with:
+          name: maple-ui-natives
+          path: maple-ui-natives
+
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
@@ -73,6 +79,8 @@ jobs:
         env:
           LIMITEDFPS_MS_CLIENT_ID: ${{ vars.LIMITEDFPS_MS_CLIENT_ID }}
           LIMITEDFPS_CF_API_KEY: ${{ secrets.LIMITEDFPS_CF_API_KEY }}
+          MAPLE_UI_COSMETICS_LIBRARY: ${{ github.workspace }}/maple-ui-natives/windows-x86_64/maple_ui_ffi.dll
+          MAPLE_REQUIRE_UI_RUNTIME: "1"
         run: npx tauri build --no-bundle
 
       - name: Verify the executable exists and is not empty

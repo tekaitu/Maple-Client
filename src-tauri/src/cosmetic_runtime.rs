@@ -1,15 +1,21 @@
 use std::{
     ffi::CStr,
+    fs,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 use ::base64::Engine as _;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 
 const MAX_PACKAGE_BYTES: usize = 1_000_000;
 const MAX_ASSET_BYTES: usize = 8 * 1024 * 1024;
 const MAX_BASE64_ASSET_BYTES: usize = ((MAX_ASSET_BYTES + 2) / 3) * 4;
+const EMBEDDED_MAPLE_UI_RUNTIME: &[u8] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/maple-ui-runtime.bin"));
+static EMBEDDED_RUNTIME_LOCK: Mutex<()> = Mutex::new(());
 
 type Interpret = unsafe extern "C" fn(
     *const u8,
@@ -153,14 +159,14 @@ pub async fn maple_interpret_cosmetic_runtime(
         .resource_dir()
         .map_err(|error| format!("Could not locate Maple Client resources: {error}"))?;
     tauri::async_runtime::spawn_blocking(move || {
-        let library = runtime_library_path(&resource_dir)?;
+        let library = runtime_library_path(&app, &resource_dir)?;
         interpret_with_maple_ui(&library, package_json.as_bytes(), &model, &texture)
     })
     .await
     .map_err(|error| format!("Maple-UI runtime task failed: {error}"))?
 }
 
-fn runtime_library_path(resource_dir: &Path) -> Result<PathBuf, String> {
+fn runtime_library_path(app: &AppHandle, resource_dir: &Path) -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os("MAPLE_UI_COSMETICS_LIBRARY") {
         return Ok(PathBuf::from(path));
     }
@@ -177,9 +183,50 @@ fn runtime_library_path(resource_dir: &Path) -> Result<PathBuf, String> {
     let executable_path = std::env::current_exe()
         .ok()
         .and_then(|path| path.parent().map(|parent| parent.join(name)));
-    Ok(executable_path
-        .filter(|path| path.is_file())
-        .unwrap_or(resource_path))
+    if let Some(path) = executable_path.filter(|path| path.is_file()) {
+        return Ok(path);
+    }
+    if resource_path.is_file() {
+        return Ok(resource_path);
+    }
+    materialize_embedded_runtime(app, name)
+}
+
+fn materialize_embedded_runtime(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
+    if EMBEDDED_MAPLE_UI_RUNTIME.is_empty() {
+        return Err("Maple-UI runtime library was not embedded in this launcher build.".into());
+    }
+    let digest = format!("{:x}", Sha256::digest(EMBEDDED_MAPLE_UI_RUNTIME));
+    let directory = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("Could not locate Maple Client cache directory: {error}"))?
+        .join("maple-ui-runtime")
+        .join(digest);
+    install_runtime_bytes(&directory, file_name, EMBEDDED_MAPLE_UI_RUNTIME)
+}
+
+fn install_runtime_bytes(directory: &Path, file_name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let path = directory.join(file_name);
+    let _guard = EMBEDDED_RUNTIME_LOCK
+        .lock()
+        .map_err(|_| "Maple-UI runtime extraction lock is unavailable.")?;
+    if fs::read(&path).is_ok_and(|existing| existing == bytes) {
+        return Ok(path);
+    }
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("Could not prepare Maple-UI runtime cache: {error}"))?;
+    let temporary = directory.join(format!("{file_name}.{}.part", std::process::id()));
+    fs::write(&temporary, bytes)
+        .map_err(|error| format!("Could not extract Maple-UI runtime library: {error}"))?;
+    if path.exists() {
+        fs::remove_file(&path).map_err(|error| {
+            format!("Could not replace cached Maple-UI runtime library: {error}")
+        })?;
+    }
+    fs::rename(&temporary, &path)
+        .map_err(|error| format!("Could not install Maple-UI runtime library: {error}"))?;
+    Ok(path)
 }
 
 fn interpret_with_maple_ui(
@@ -257,6 +304,17 @@ mod tests {
     }
 
     #[test]
+    fn embedded_runtime_install_repairs_a_damaged_cached_copy() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"trusted dll");
+        fs::write(&path, b"damaged").unwrap();
+        let reused = install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll").unwrap();
+        assert_eq!(reused, path);
+        assert_eq!(fs::read(&path).unwrap(), b"trusted dll");
+    }
+
+    #[test]
     #[ignore = "requires a locally built Maple-UI FFI library; run explicitly with MAPLE_UI_COSMETICS_LIBRARY set"]
     fn maple_ui_runtime_library_reads_the_real_hat_package_fixture() {
         let library = PathBuf::from(
@@ -286,6 +344,6 @@ mod tests {
             include_bytes!("../../tests/fixtures/cosmetics/hat-runtime.png"),
         )
         .unwrap_err();
-        assert!(error.contains("hash does not match"));
+        assert!(error.contains("revision does not match"));
     }
 }

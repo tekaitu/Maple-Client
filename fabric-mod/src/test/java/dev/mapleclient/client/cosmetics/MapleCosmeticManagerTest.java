@@ -216,7 +216,6 @@ class MapleCosmeticManagerTest {
         byte[] model = "{\"format\":\"maple-model-v1\"}".getBytes(StandardCharsets.UTF_8);
         String modelSha = sha256Hex(model);
         String textureSha = sha256Hex(VALID_PNG);
-        String version = "sha256:" + "a".repeat(64);
         JsonObject modelRef = packageAsset("r2obj_11111111111111111111", "application/vnd.maple.model+json", "maple-model-v1", model.length, modelSha);
         JsonObject textureRef = packageAsset("r2obj_22222222222222222222", "image/png", null, VALID_PNG.length, textureSha);
         JsonObject part = new JsonObject();
@@ -249,7 +248,9 @@ class MapleCosmeticManagerTest {
         packageJson.addProperty("schema", "maple.cosmetic-package");
         packageJson.addProperty("schemaVersion", 1);
         packageJson.addProperty("cosmeticId", "hat-published");
-        packageJson.addProperty("packageVersion", version);
+        packageJson.addProperty("category", "headwear");
+        packageJson.addProperty("subcategory", "head_top");
+        packageJson.addProperty("packageVersion", "pending");
         JsonObject assets = new JsonObject();
         assets.add("model", modelRef);
         JsonArray textures = new JsonArray();
@@ -259,6 +260,24 @@ class MapleCosmeticManagerTest {
         JsonArray parts = new JsonArray();
         parts.add(part);
         packageJson.add("parts", parts);
+        JsonObject variants = new JsonObject();
+        JsonArray supportedModels = new JsonArray();
+        supportedModels.add("classic"); supportedModels.add("slim");
+        variants.add("supportedPlayerModels", supportedModels);
+        packageJson.add("variants", variants);
+        JsonObject compatibility = new JsonObject();
+        JsonArray versions = new JsonArray(); versions.add("1.21.11");
+        JsonArray capabilities = new JsonArray(); capabilities.add("anchor.head_top"); capabilities.add("behavior.static_attachment");
+        compatibility.add("supportedMinecraftVersions", versions);
+        compatibility.add("requiredCapabilities", capabilities);
+        packageJson.add("compatibility", compatibility);
+        JsonObject validation = new JsonObject();
+        validation.addProperty("compilerVersion", 1);
+        validation.addProperty("sourceSha256", "e".repeat(64));
+        packageJson.add("validation", validation);
+        String version = "sha256:" + canonicalPackageSha256(packageJson, true);
+        packageJson.addProperty("packageVersion", version);
+        String packageSha = canonicalPackageSha256(packageJson, false);
 
         TestHost testHost = new TestHost();
         MapleCosmeticManager.configureForTesting(tempDir, testHost, true);
@@ -269,7 +288,7 @@ class MapleCosmeticManagerTest {
                 packageReads.incrementAndGet();
                 assertEquals("hat-published", id);
                 return new dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse(
-                    id, version, "b".repeat(64), packageJson, Map.of()
+                    id, version, packageSha, packageJson, Map.of()
                 );
             }
             @Override public dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult asset(
@@ -311,6 +330,66 @@ class MapleCosmeticManagerTest {
         assertEquals(0, testHost.legacyReads.get());
         assertTrue(Files.isRegularFile(tempDir.resolve(modelSha + ".maple-model-v1.json")));
         assertTrue(Files.isRegularFile(tempDir.resolve(textureSha + ".png")));
+        assertTrue(Files.isRegularFile(tempDir.resolve("packages/hat-published/" + version.substring(7) + ".json")));
+
+        TestHost offlineHost = new TestHost();
+        MapleCosmeticManager.configureForTesting(tempDir, offlineHost, true);
+        AtomicInteger offlinePackageReads = new AtomicInteger();
+        MapleCosmeticManager.setRuntimePackageSourceForTesting(new MapleCosmeticManager.RuntimePackageSource() {
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse packageFor(String id) throws IOException {
+                offlinePackageReads.incrementAndGet();
+                throw new IOException("offline");
+            }
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult asset(String id, String revision, String assetId, String sha) {
+                fail("verified assets should already be cached");
+                return null;
+            }
+        });
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(1, offlinePackageReads.get());
+        assertEquals(1, offlineHost.runtimePackageReads.get());
+
+        TestHost revokedHost = new TestHost();
+        MapleCosmeticManager.configureForTesting(tempDir, revokedHost, true);
+        MapleCosmeticManager.setRuntimePackageSourceForTesting(new MapleCosmeticManager.RuntimePackageSource() {
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse packageFor(String id) throws IOException {
+                throw new dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageFetchException(404);
+            }
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult asset(String id, String revision, String assetId, String sha) {
+                fail("a revoked or unavailable package must not use cached assets");
+                return null;
+            }
+        });
+        awaitCondition(3000, () -> MapleCosmeticManager.isFailed(published));
+        assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        assertEquals(0, revokedHost.runtimePackageReads.get());
+    }
+
+    private static String canonicalPackageSha256(JsonObject packageJson, boolean pendingVersion) throws Exception {
+        JsonObject input = packageJson.deepCopy();
+        if (pendingVersion) input.addProperty("packageVersion", "pending");
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonicalJson(input).getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder(64);
+        for (byte value : digest) {
+            result.append(Character.forDigit((value >> 4) & 0xf, 16));
+            result.append(Character.forDigit(value & 0xf, 16));
+        }
+        return result.toString();
+    }
+
+    private static String canonicalJson(com.google.gson.JsonElement value) {
+        if (value == null || value.isJsonNull() || value.isJsonPrimitive()) return String.valueOf(value);
+        if (value.isJsonArray()) {
+            java.util.ArrayList<String> items = new java.util.ArrayList<>();
+            for (var item : value.getAsJsonArray()) items.add(canonicalJson(item));
+            return "[" + String.join(",", items) + "]";
+        }
+        var object = value.getAsJsonObject();
+        java.util.ArrayList<String> keys = new java.util.ArrayList<>(object.keySet());
+        java.util.Collections.sort(keys);
+        java.util.ArrayList<String> entries = new java.util.ArrayList<>(keys.size());
+        for (String key : keys) entries.add(new com.google.gson.JsonPrimitive(key) + ":" + canonicalJson(object.get(key)));
+        return "{" + String.join(",", entries) + "}";
     }
 
     private static JsonObject packageAsset(String id, String contentType, String format, int length, String sha256) {
