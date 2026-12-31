@@ -16,7 +16,7 @@ OverlayTexture.NO_OVERLAY => 0
 RenderSystem => GlStateManager
 /(?:com\.mojang\.math\.)?Vector3f\.([XYZ]P)\b/ => dev.mapleclient.client.compat.Axis.$1
 /int overlay = LivingEntityRenderer\.getOverlayCoords\(player, 0\);/ => int overlay = 0;
-/\bbone\(getParentModel\(\), part\.bone\)\.translateAndRotate\(pose\)/ => pose.to(bone(getParentModel(), part.bone))
+/\((attachment == null \? bone\(getParentModel\(\), part\.bone\) : anchor\(getParentModel\(\), attachment\.anchor\(\)\))\)\.translateAndRotate\(pose\)/ => pose.to($1)
 /\blimb\.translateAndRotate\(pose\)/ => pose.to(limb)
 /direction\.transform\(pose\.normal\(\)\)/ => dev.mapleclient.client.compat.Matrices.turn(pose.normal(), direction)
 /sprite\.atlas\(\)\.location\(\)/ => net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_MOB_EFFECTS
