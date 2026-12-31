@@ -22,8 +22,11 @@ const UUID = "0123456789abcdef0123456789abcdef";
 const item = (id: string, name: string, kind: string, equipped = false) =>
   ({ id, name, kind, equipped, textureUrl: null, modelUrl: null }) as unknown as MapleCosmeticItem;
 
-const maple = (cosmetics: MapleCosmeticItem[] = [], signedIn = true) => ({
+const maple = (cosmetics: MapleCosmeticItem[] = [], signedIn = true, catalog: MapleCosmeticItem[] | null = null) => ({
   snapshot: { signedIn, username: "Steve", shardsBalance: 1250, cosmetics, entitlement: { maplePlus: false, tier: "free", expiresAt: null } },
+  cosmeticCatalog: catalog,
+  catalogBusy: false,
+  loadCosmeticCatalog: vi.fn(async () => undefined),
   busy: false,
   error: null,
   equipCosmetic: vi.fn(async () => undefined),
@@ -77,6 +80,19 @@ describe("Maple closet", () => {
     expect(m.equipCosmetic).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Equip" }));
     expect(m.equipCosmetic).toHaveBeenCalledWith("h", true);
+  });
+
+  it("browses unowned catalog items, previews them, and never offers equip", () => {
+    const available = { ...item("a", "Aurora Crown", "hats"), owned: false };
+    const m = maple(owned, true, [...owned.map((one) => ({ ...one, owned: true })), available]);
+    show(<ClosetPage data={page(m)} onSignIn={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /Aurora Crown/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Available/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Try on Aurora Crown/ }));
+    expect(screen.getByText("Trying on")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Open the shop" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Equip" })).toBeNull();
+    expect(m.equipCosmetic).not.toHaveBeenCalled();
   });
 
   it("takes off what is worn", () => {

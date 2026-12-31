@@ -1,4 +1,5 @@
 import { readClips, type Bone, type Clip } from "./animation";
+import type { MapleRuntimeCosmeticInterpretation } from "../api/types";
 import { addSide, apply, around, IDENTITY, moved, multiply, scaled, SIDES, STRIDE, turned, unfolded, type Area, type BoxSide, type Matrix, type Side, type Vec3 } from "./shape";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -31,6 +32,8 @@ export interface Model {
   clips: Clip[];
   /** How the file says that Minecraft puts it on a head, or null. */
   worn: Matrix | null;
+  /** Authored attachment transform from a validated Maple runtime package. */
+  runtimeTransform?: Matrix;
 }
 
 type Raw = Record<string, unknown>;
@@ -134,6 +137,66 @@ export function readModel(json: string): Model {
   for (const bone of bones) bone.origin = bone.origin.map((value, axis) => value + shift[axis]) as Vec3;
   const version = Number.parseFloat(text(meta.format_version)) || 4;
   return { bones, parts, textures, clips: readClips(root.animations, version < 5), worn: meta.model_format === "java_block" ? wornOnHead(root) : null };
+}
+
+/** Converts Maple-UI's parsed result into the Closet's viewport coordinate space. */
+export function runtimeInterpretationToPreview(parsed: MapleRuntimeCosmeticInterpretation): Model {
+  if (!parsed || parsed.ok !== true || !Array.isArray(parsed.parts) || parsed.parts.length < 1 || parsed.parts.length > 32) {
+    throw new Error("Maple-UI returned an invalid runtime model.");
+  }
+  const textureSize = parsed.texture;
+  if (!textureSize || !Number.isInteger(textureSize.width) || !Number.isInteger(textureSize.height) ||
+    textureSize.width < 1 || textureSize.height < 1 || textureSize.width > 16384 || textureSize.height > 16384) {
+    throw new Error("Maple-UI returned invalid texture dimensions.");
+  }
+  const pivots: Record<string, Vec3> = {
+    head: [0, 0, 0], body: [0, 0, 0], right_arm: [-5, 2, 0], left_arm: [5, 2, 0], right_leg: [-1.9, 12, 0], left_leg: [1.9, 12, 0],
+  };
+  let total = 0;
+  const parts = parsed.parts.map((entry): ModelPart => {
+    if (!pivots[entry.bone]) throw new Error("Maple-UI returned an unsupported preview bone.");
+    if (entry.motion !== "still") throw new Error("The Closet preview does not support this parsed motion yet.");
+    if (!Array.isArray(entry.corners) || entry.corners.length === 0 || entry.corners.length % STRIDE !== 0) {
+      throw new Error("The compiled model has incomplete geometry.");
+    }
+    total += entry.corners.length;
+    if (total > MAX_CORNERS) throw new Error("The compiled model has too many vertices.");
+    const pivot = pivots[entry.bone];
+    const corners = new Float32Array(entry.corners.length);
+    for (let i = 0; i < entry.corners.length; i += STRIDE) {
+      // Maple's shared geometry is in Minecraft model blocks, x-left/y-down. The web preview
+      // uses player pixels, x-right/y-up, so restore the player-space coordinates once here.
+      const x = entry.corners[i];
+      const y = entry.corners[i + 1];
+      const z = entry.corners[i + 2];
+      const u = entry.corners[i + 3];
+      const v = entry.corners[i + 4];
+      const nx = entry.corners[i + 5];
+      const ny = entry.corners[i + 6];
+      const nz = entry.corners[i + 7];
+      if (![x, y, z, u, v, nx, ny, nz].every(Number.isFinite)) throw new Error("Maple-UI returned invalid geometry.");
+      corners[i] = -(x * 16 + pivot[0]);
+      corners[i + 1] = 24 - (y * 16 + pivot[1]);
+      corners[i + 2] = z * 16 + pivot[2];
+      corners[i + 3] = u;
+      corners[i + 4] = v;
+      corners[i + 5] = -nx;
+      corners[i + 6] = -ny;
+      corners[i + 7] = nz;
+    }
+    return {bone: 0, texture: 0, corners};
+  });
+  if (!isObject(parsed.preserved)) throw new Error("Maple-UI did not retain runtime hierarchy metadata.");
+  const {pivot, position, rotationDegrees, scale} = parsed.attachment;
+  const runtimeTransform = multiply(moved(position), around(pivot, multiply(turned(rotationDegrees), scaled(scale))));
+  return {
+    bones: [{parent: -1, id: "", name: "", origin: [0, 0, 0], rotation: [0, 0, 0]}],
+    parts,
+    textures: [{source: "", unit: [textureSize.width, textureSize.height], frameMs: 0}],
+    clips: [],
+    worn: null,
+    runtimeTransform,
+  };
 }
 
 /**

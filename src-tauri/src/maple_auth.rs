@@ -276,7 +276,11 @@ impl MapleSecretStore for MemoryMapleStore {
         Ok(())
     }
     fn load(&self) -> Result<Option<String>, String> {
-        Ok(self.0.lock().map_err(|_| "store poisoned".to_string())?.clone())
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "store poisoned".to_string())?
+            .clone())
     }
     fn clear(&self) -> Result<(), String> {
         *self.0.lock().map_err(|_| "store poisoned".to_string())? = None;
@@ -357,6 +361,7 @@ pub struct MapleCosmeticItem {
     pub id: String,
     #[serde(default)]
     pub cosmetic_id: Option<String>,
+    #[serde(alias = "category", default)]
     pub kind: String,
     #[serde(default)]
     pub name: String,
@@ -364,6 +369,9 @@ pub struct MapleCosmeticItem {
     pub cosmetic_name: Option<String>,
     #[serde(default)]
     pub equipped: bool,
+    /// Present on the shared catalog endpoint; account snapshots contain owned items only.
+    #[serde(default)]
+    pub owned: bool,
     #[serde(default)]
     pub texture_url: Option<String>,
     #[serde(default)]
@@ -374,6 +382,9 @@ pub struct MapleCosmeticItem {
     pub model_url: Option<String>,
     #[serde(default)]
     pub model_sha256: Option<String>,
+    /// Immutable package revision published by Maple-Website, if this cosmetic has one.
+    #[serde(default)]
+    pub runtime_package_version: Option<String>,
     #[serde(default)]
     pub texture_sha256: Option<String>,
     #[serde(default)]
@@ -395,6 +406,34 @@ pub struct MapleCosmeticItem {
     pub animation_sprite_sha256: Option<String>,
     #[serde(default, skip_serializing)]
     pub animation_metadata: Option<CapeAnimationSpec>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MapleCosmeticCatalogResponse {
+    pub catalog: Vec<MapleCosmeticItem>,
+    pub owned_cosmetics: Vec<MapleCosmeticItem>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MapleCosmeticRuntimePackageResponse {
+    pub cosmetic_id: String,
+    pub package_version: String,
+    pub package_sha256: String,
+    pub package: serde_json::Value,
+    #[serde(default)]
+    pub asset_urls: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapleCosmeticRuntimeAsset {
+    pub cosmetic_id: String,
+    pub package_version: String,
+    pub asset_id: String,
+    pub sha256: String,
+    pub content_type: String,
+    pub bytes: Vec<u8>,
 }
 
 pub fn normalize_sha256_hex(raw: &str) -> Option<String> {
@@ -525,9 +564,8 @@ pub fn validate_cape_png_bytes(
     bytes: &[u8],
     animation: Option<&CapeAnimationSpec>,
 ) -> Result<(u32, u32), MapleApiError> {
-    let fail = |msg: &str| {
-        MapleApiError::new(MapleApiErrorKind::ValidationFailed, None, msg.to_string())
-    };
+    let fail =
+        |msg: &str| MapleApiError::new(MapleApiErrorKind::ValidationFailed, None, msg.to_string());
     if bytes.is_empty() {
         return Err(fail("Cape PNG file is empty."));
     }
@@ -584,9 +622,7 @@ pub fn validate_cape_png_bytes(
 
     if !is_sprite {
         if !is_allowed_cape_frame_size(width, height) {
-            return Err(fail(
-                "Static cape PNG must be 64x32, 128x64, or 256x128.",
-            ));
+            return Err(fail("Static cape PNG must be 64x32, 128x64, or 256x128."));
         }
         return Ok((width, height));
     }
@@ -715,9 +751,7 @@ fn normalize_cape_animation(raw: Option<CapeAnimationSpec>) -> Option<CapeAnimat
     };
     let frames = match spec.frames {
         Some(list) if !list.is_empty() => {
-            if list.len() > MAX_CAPE_SEQUENCE_LENGTH
-                || list.iter().any(|&idx| idx >= frame_count)
-            {
+            if list.len() > MAX_CAPE_SEQUENCE_LENGTH || list.iter().any(|&idx| idx >= frame_count) {
                 return None;
             }
             Some(list)
@@ -800,7 +834,11 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
         .take()
         .filter(|u| !is_gif_url(u))
         .and_then(|u| validate_cosmetic_asset_url(&u, None));
-    let sheet_sha256 = c.animation_sprite_sha256.take().as_deref().and_then(normalize_sha256_hex);
+    let sheet_sha256 = c
+        .animation_sprite_sha256
+        .take()
+        .as_deref()
+        .and_then(normalize_sha256_hex);
     c.texture_url = if had_raw_texture_sha && c.texture_sha256.is_none() {
         None
     } else {
@@ -816,7 +854,9 @@ fn normalize_cosmetic_item(mut c: MapleCosmeticItem) -> MapleCosmeticItem {
         c.texture_sha256 = Some(sha);
     }
     for url in [&mut c.thumbnail_url, &mut c.preview_url] {
-        *url = url.as_deref().and_then(|u| validate_cosmetic_asset_url(u, None));
+        *url = url
+            .as_deref()
+            .and_then(|u| validate_cosmetic_asset_url(u, None));
     }
 
     let raw_anim = c.animation.take().or(described).or_else(|| {
@@ -1094,7 +1134,10 @@ impl WireLauncherSnapshot {
             },
         });
 
-        let mut entitlement = self.entitlement.or(entitlement_from_top).unwrap_or_default();
+        let mut entitlement = self
+            .entitlement
+            .or(entitlement_from_top)
+            .unwrap_or_default();
         if entitlement.plan_id.is_none() {
             entitlement.plan_id = self.maple_plus_plan_id.clone();
         }
@@ -1123,10 +1166,16 @@ impl WireLauncherSnapshot {
                 }
             }
         }
-        badge_details.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+        badge_details.sort_by(|a, b| {
+            a.priority
+                .cmp(&b.priority)
+                .then_with(|| a.label.cmp(&b.label))
+        });
         badge_ids = badge_details.iter().map(|b| b.id.clone()).collect();
 
-        let mc_verified = self.minecraft_verified.unwrap_or(self.minecraft_uuid.is_some());
+        let mc_verified = self
+            .minecraft_verified
+            .unwrap_or(self.minecraft_uuid.is_some());
         let verified_badge = self.verified_badge.unwrap_or(mc_verified);
 
         let cosmetics = normalize_cosmetic_items(self.cosmetics);
@@ -1144,9 +1193,11 @@ impl WireLauncherSnapshot {
             }
         });
 
-        let account_id = self
-            .account_id
-            .or_else(|| self.optional_maple_account.as_ref().and_then(|o| o.user_id.clone()));
+        let account_id = self.account_id.or_else(|| {
+            self.optional_maple_account
+                .as_ref()
+                .and_then(|o| o.user_id.clone())
+        });
 
         MapleAccountSnapshot {
             signed_in: self.signed_in,
@@ -1217,7 +1268,10 @@ impl std::fmt::Debug for MapleSession {
             .field("mod_token", &"<hidden>")
             .field("expires_at_epoch", &self.expires_at_epoch)
             .field("refresh_expires_at_epoch", &self.refresh_expires_at_epoch)
-            .field("mod_token_expires_at_epoch", &self.mod_token_expires_at_epoch)
+            .field(
+                "mod_token_expires_at_epoch",
+                &self.mod_token_expires_at_epoch,
+            )
             .field("snapshot", &self.snapshot)
             .finish()
     }
@@ -1304,7 +1358,11 @@ impl MapleAuthState {
     }
 
     pub fn access_token(&self) -> Option<String> {
-        self.session.lock().ok()?.as_ref().map(|s| s.access_token.clone())
+        self.session
+            .lock()
+            .ok()?
+            .as_ref()
+            .map(|s| s.access_token.clone())
     }
 
     pub fn set_session(&self, session: MapleSession) {
@@ -1479,12 +1537,18 @@ pub fn now_unix_secs() -> u64 {
 /// Parses an RFC3339 / ISO-8601 UTC or fixed-offset timestamp into Unix epoch seconds.
 pub fn parse_rfc3339_epoch_secs(raw: &str) -> Option<u64> {
     let trimmed = raw.trim();
-    let (date_part, rest) = trimmed.split_once('T').or_else(|| trimmed.split_once('t'))?;
+    let (date_part, rest) = trimmed
+        .split_once('T')
+        .or_else(|| trimmed.split_once('t'))?;
     let mut date_segs = date_part.split('-');
     let year: i64 = date_segs.next()?.parse().ok()?;
     let month: u32 = date_segs.next()?.parse().ok()?;
     let day: u32 = date_segs.next()?.parse().ok()?;
-    if date_segs.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) || year < 1970 {
+    if date_segs.next().is_some()
+        || !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || year < 1970
+    {
         return None;
     }
 
@@ -1552,10 +1616,7 @@ pub fn is_entitlement_active_at(entitlement: &MapleEntitlement, now_secs: u64) -
 }
 
 fn canonical_badge_entry(raw: &str) -> Option<MapleBadgeInfo> {
-    let norm = raw
-        .trim()
-        .to_ascii_lowercase()
-        .replace([' ', '-'], "_");
+    let norm = raw.trim().to_ascii_lowercase().replace([' ', '-'], "_");
     match norm.as_str() {
         "owner" => Some(MapleBadgeInfo {
             id: "owner".to_string(),
@@ -1772,16 +1833,29 @@ fn normalize_wire_badge(wire: WireBadge, now_secs: u64) -> Option<MapleBadgeInfo
                 }
             }
             if let Some(mut base) = canonical_badge_entry(&id) {
-                if let Some(n) = name.or(label).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                if let Some(n) = name
+                    .or(label)
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                {
                     base.label = n;
                 }
-                if let Some(c) = color_hex.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                if let Some(c) = color_hex
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                {
                     base.color_hex = c;
                 }
-                if let Some(tok) = color_token.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                if let Some(tok) = color_token
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                {
                     base.color_token = tok;
                 }
-                if let Some(icon) = icon_key.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+                if let Some(icon) = icon_key
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                {
                     base.icon_key = icon;
                 }
                 if let Some(p) = priority {
@@ -1854,7 +1928,11 @@ pub fn normalize_badges(role: Option<&str>, raw_badges: &[String]) -> Vec<MapleB
             }
         }
     }
-    out.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+    out.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| a.label.cmp(&b.label))
+    });
     out
 }
 
@@ -1894,7 +1972,11 @@ pub fn build_mod_payload_at(
                     .filter(|b| b.equipped && (b.id != "maple_plus" || maple_plus))
                     .cloned()
                     .collect();
-                filtered.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+                filtered.sort_by(|a, b| {
+                    a.priority
+                        .cmp(&b.priority)
+                        .then_with(|| a.label.cmp(&b.label))
+                });
                 filtered
             } else {
                 normalize_badges(snap.role.as_deref(), &snap.badges)
@@ -1919,10 +2001,7 @@ pub fn build_mod_payload_at(
                 .find(|b| {
                     b.equipped
                         && Some(b.id.as_str()) != normalized_role.as_deref()
-                        && !matches!(
-                            b.category.as_str(),
-                            "role" | "staff" | "subscription"
-                        )
+                        && !matches!(b.category.as_str(), "role" | "staff" | "subscription")
                 })
                 .cloned()
         } else {
@@ -1932,7 +2011,10 @@ pub fn build_mod_payload_at(
         return ModIdentityPayload {
             signed_in: snap.signed_in,
             account_id: snap.account_id.clone(),
-            username: snap.username.clone().or_else(|| ms_profile.map(|p| p.name.clone())),
+            username: snap
+                .username
+                .clone()
+                .or_else(|| ms_profile.map(|p| p.name.clone())),
             minecraft_uuid: uuid,
             verified_player,
             maple_plus,
@@ -1953,7 +2035,11 @@ pub fn build_mod_payload_at(
             equipped_badge,
             badges,
             cosmetics: if snap.signed_in {
-                snap.cosmetics.iter().filter(|c| c.equipped).cloned().collect()
+                snap.cosmetics
+                    .iter()
+                    .filter(|c| c.equipped)
+                    .cloned()
+                    .collect()
             } else {
                 Vec::new()
             },
@@ -2249,13 +2335,17 @@ struct SnapshotEnvelope {
 
 impl SnapshotEnvelope {
     fn into_snapshot(self, now_secs: u64) -> Result<MapleAccountSnapshot, MapleApiError> {
-        let chosen = self.snapshot.or(self.account).or(self.flat).ok_or_else(|| {
-            MapleApiError::new(
-                MapleApiErrorKind::InvalidResponse,
-                None,
-                "Maple backend omitted launcher account snapshot.",
-            )
-        })?;
+        let chosen = self
+            .snapshot
+            .or(self.account)
+            .or(self.flat)
+            .ok_or_else(|| {
+                MapleApiError::new(
+                    MapleApiErrorKind::InvalidResponse,
+                    None,
+                    "Maple backend omitted launcher account snapshot.",
+                )
+            })?;
         let mut out = chosen.into_snapshot(now_secs);
         out.signed_in = true;
         Ok(out)
@@ -2269,6 +2359,15 @@ struct CosmeticsListResponse {
     cosmetics: Vec<MapleCosmeticItem>,
     #[serde(default)]
     equipped_cosmetics: Vec<MapleCosmeticItem>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CosmeticsCatalogWireResponse {
+    #[serde(default)]
+    catalog: Vec<MapleCosmeticItem>,
+    #[serde(default)]
+    owned_cosmetics: Vec<MapleCosmeticItem>,
 }
 
 #[derive(Deserialize)]
@@ -2514,7 +2613,9 @@ pub fn exchange_minecraft_session(
 ) -> Result<MapleSession, String> {
     let trimmed = minecraft_access_token.trim();
     if trimmed.is_empty() {
-        return Err("Sign in with Microsoft first so Minecraft can verify your Maple session.".to_string());
+        return Err(
+            "Sign in with Microsoft first so Minecraft can verify your Maple session.".to_string(),
+        );
     }
     let url = validate_api_url(&format!("{base}/client/auth/exchange"))?;
     let client = shared_http_client()?;
@@ -2614,13 +2715,19 @@ pub fn wait_for_pkce_callback(
     let deadline = Instant::now() + timeout;
     while !cancel.load(Ordering::SeqCst) {
         if Instant::now() >= deadline {
-            return Err("Timed out waiting for browser authorization on mapleclient.net.".to_string());
+            return Err(
+                "Timed out waiting for browser authorization on mapleclient.net.".to_string(),
+            );
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
                 let _ = stream.set_nonblocking(false);
                 let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-                let mut reader = BufReader::new(stream.try_clone().map_err(|e| format!("PKCE socket error: {e}"))?);
+                let mut reader = BufReader::new(
+                    stream
+                        .try_clone()
+                        .map_err(|e| format!("PKCE socket error: {e}"))?,
+                );
                 let mut req_line = String::new();
                 if reader.read_line(&mut req_line).is_err() {
                     continue;
@@ -2673,7 +2780,9 @@ pub fn wait_for_pkce_callback(
                     );
                     let _ = stream.flush();
                     if err == "access_denied" {
-                        return Err("Maple account sign-in was cancelled (access_denied).".to_string());
+                        return Err(
+                            "Maple account sign-in was cancelled (access_denied).".to_string()
+                        );
                     }
                     return Err(format!("Authorization was declined ({err})."));
                 }
@@ -2696,7 +2805,9 @@ pub fn wait_for_pkce_callback(
                     ).as_bytes(),
                 );
                 let _ = stream.flush();
-                return Err("Maple PKCE callback did not include an authorization code.".to_string());
+                return Err(
+                    "Maple PKCE callback did not include an authorization code.".to_string()
+                );
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 std::thread::sleep(Duration::from_millis(80));
@@ -2780,11 +2891,7 @@ fn refresh_session_with_token_err(
     if let Some(ref rt) = parsed.refresh_token {
         let _ = store.save(rt);
     }
-    session_from_exchange(
-        parsed,
-        Some(refresh_token.to_string()),
-        now_unix_secs(),
-    )
+    session_from_exchange(parsed, Some(refresh_token.to_string()), now_unix_secs())
 }
 
 /// Revokes the active launcher session family (`POST /api/v1/client/auth/revoke`).
@@ -2814,7 +2921,10 @@ pub fn revoke_session(
 }
 
 /// Mints a scoped read-only Mod access token (`mpl_md_*`, 15m TTL) from a full Launcher session.
-pub fn mint_mod_token_err(base: &str, session: &MapleSession) -> Result<MintedModToken, MapleApiError> {
+pub fn mint_mod_token_err(
+    base: &str,
+    session: &MapleSession,
+) -> Result<MintedModToken, MapleApiError> {
     let url = validate_api_url(&format!("{base}/client/auth/mod-token"))?;
     let client = shared_http_client()?;
     let res = client
@@ -2849,16 +2959,22 @@ pub fn renew_mod_token_for_bridge(
     rejected_token: Option<&str>,
 ) -> ModTokenRenewalOutcome {
     let Ok(_mod_guard) = state.mod_token_lock.lock() else {
-        return ModTokenRenewalOutcome::Unavailable("Maple mod token lock is unavailable.".to_string());
+        return ModTokenRenewalOutcome::Unavailable(
+            "Maple mod token lock is unavailable.".to_string(),
+        );
     };
 
     let now = now_unix_secs();
     let current = state.session.lock().ok().and_then(|g| g.clone());
     let Some(sess) = current else {
-        return ModTokenRenewalOutcome::Unauthorized("Sign in with Microsoft first to use Maple features.".to_string());
+        return ModTokenRenewalOutcome::Unauthorized(
+            "Sign in with Microsoft first to use Maple features.".to_string(),
+        );
     };
     if !sess.snapshot.signed_in {
-        return ModTokenRenewalOutcome::Unauthorized("Sign in with Microsoft first to use Maple features.".to_string());
+        return ModTokenRenewalOutcome::Unauthorized(
+            "Sign in with Microsoft first to use Maple features.".to_string(),
+        );
     }
 
     let same_as_rejected = rejected_token
@@ -2882,7 +2998,8 @@ pub fn renew_mod_token_for_bridge(
         if let Some(until) = *guard {
             if Instant::now() < until {
                 return ModTokenRenewalOutcome::Unavailable(
-                    "Mod token renewal is temporarily cooling down after an earlier failure.".to_string(),
+                    "Mod token renewal is temporarily cooling down after an earlier failure."
+                        .to_string(),
                 );
             }
         }
@@ -2909,7 +3026,8 @@ pub fn renew_mod_token_for_bridge(
         }
         Err(err) => {
             if let Ok(mut backoff) = state.mod_token_backoff_until.lock() {
-                *backoff = Some(Instant::now() + Duration::from_secs(MOD_RENEWAL_FAILURE_COOLDOWN_SECS));
+                *backoff =
+                    Some(Instant::now() + Duration::from_secs(MOD_RENEWAL_FAILURE_COOLDOWN_SECS));
             }
             ModTokenRenewalOutcome::Unavailable(err.message)
         }
@@ -2930,7 +3048,10 @@ pub fn ensure_mod_token(
 }
 
 /// Restore saved Maple account session from Credential Manager if one exists.
-pub fn restore_session(base: &str, store: &dyn MapleSecretStore) -> Result<Option<MapleSession>, String> {
+pub fn restore_session(
+    base: &str,
+    store: &dyn MapleSecretStore,
+) -> Result<Option<MapleSession>, String> {
     let Some(refresh_token) = store.load()? else {
         return Ok(None);
     };
@@ -3020,7 +3141,9 @@ fn refresh_if_needed_single_flight(
         .or_else(|| store.load().ok().flatten())
         .ok_or_else(|| {
             let _ = store.clear();
-            state.clear(Some("Your Maple session expired. Please sign in again.".to_string()));
+            state.clear(Some(
+                "Your Maple session expired. Please sign in again.".to_string(),
+            ));
             MapleApiError::new(
                 MapleApiErrorKind::Unauthorized,
                 Some(401),
@@ -3046,7 +3169,10 @@ fn refresh_if_needed_single_flight(
     }
 }
 
-pub fn sync_account_err(base: &str, session: &MapleSession) -> Result<MapleAccountSnapshot, MapleApiError> {
+pub fn sync_account_err(
+    base: &str,
+    session: &MapleSession,
+) -> Result<MapleAccountSnapshot, MapleApiError> {
     let url = validate_api_url(&format!("{base}/launcher/me"))?;
     let parsed: SnapshotEnvelope =
         send_get_with_retry(&url, &session.access_token, "Could not sync Maple account")?;
@@ -3062,8 +3188,11 @@ pub fn list_sessions_err(
     session: &MapleSession,
 ) -> Result<Vec<MapleClientSessionInfo>, MapleApiError> {
     let url = validate_api_url(&format!("{base}/client/auth/sessions"))?;
-    let parsed: SessionsListResponse =
-        send_get_with_retry(&url, &session.access_token, "Could not load active sessions")?;
+    let parsed: SessionsListResponse = send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not load active sessions",
+    )?;
     Ok(parsed.sessions)
 }
 
@@ -3096,7 +3225,10 @@ fn revoke_session_by_id_detailed_err(
         .send()
         .map_err(|e| classify_reqwest_error("Could not revoke device session", &e))?;
     let val: serde_json::Value = read_json_response(res)?;
-    let count = val.get("revokedCount").and_then(|v| v.as_u64()).unwrap_or(1);
+    let count = val
+        .get("revokedCount")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1);
     let scope_is_mod = val
         .get("tokenScope")
         .or_else(|| val.get("revokedScope"))
@@ -3131,10 +3263,9 @@ pub fn revoke_session_with_state_err(
         .map(|s| s.token_scope.to_ascii_lowercase().starts_with("mod"))
         .unwrap_or(false);
 
-    let (count, resp_mod, resp_current) =
-        execute_with_refresh(state, base, store, |sess| {
-            revoke_session_by_id_detailed_err(base, sess, clean_id)
-        })?;
+    let (count, resp_mod, resp_current) = execute_with_refresh(state, base, store, |sess| {
+        revoke_session_by_id_detailed_err(base, sess, clean_id)
+    })?;
 
     if known_current || resp_current {
         let _ = store.clear();
@@ -3222,8 +3353,7 @@ pub fn fetch_mod_bootstrap_err(
             "none".to_string()
         },
     };
-    let maple_plus_active =
-        wire.maple_verified && is_entitlement_active_at(&entitlement, now_secs);
+    let maple_plus_active = wire.maple_verified && is_entitlement_active_at(&entitlement, now_secs);
 
     let mut badge_details: Vec<MapleBadgeInfo> = if wire.maple_verified {
         wire.badges
@@ -3243,7 +3373,11 @@ pub fn fetch_mod_bootstrap_err(
             }
         }
     }
-    badge_details.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.label.cmp(&b.label)));
+    badge_details.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then_with(|| a.label.cmp(&b.label))
+    });
 
     let equipped_cosmetics = if wire.maple_verified {
         normalize_cosmetic_items(wire.equipped_cosmetics)
@@ -3316,13 +3450,199 @@ pub fn fetch_cosmetics_err(
     session: &MapleSession,
 ) -> Result<Vec<MapleCosmeticItem>, MapleApiError> {
     let url = validate_api_url(&format!("{base}/client/cosmetics"))?;
-    let parsed: CosmeticsListResponse =
-        send_get_with_retry(&url, &session.access_token, "Could not load Maple cosmetics")?;
+    let parsed: CosmeticsListResponse = send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not load Maple cosmetics",
+    )?;
     let mut items = normalize_cosmetic_items(parsed.cosmetics);
     if items.is_empty() && !parsed.equipped_cosmetics.is_empty() {
         items = normalize_cosmetic_items(parsed.equipped_cosmetics);
     }
     Ok(items)
+}
+
+pub fn fetch_cosmetic_catalog_err(
+    base: &str,
+    session: &MapleSession,
+) -> Result<MapleCosmeticCatalogResponse, MapleApiError> {
+    let url = validate_api_url(&format!("{base}/client/cosmetics"))?;
+    let parsed: CosmeticsCatalogWireResponse = send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not load Maple cosmetics",
+    )?;
+    Ok(MapleCosmeticCatalogResponse {
+        catalog: normalize_cosmetic_items(parsed.catalog),
+        owned_cosmetics: normalize_cosmetic_items(parsed.owned_cosmetics),
+    })
+}
+
+pub fn fetch_cosmetic_runtime_package_err(
+    base: &str,
+    session: &MapleSession,
+    cosmetic_id: &str,
+) -> Result<MapleCosmeticRuntimePackageResponse, MapleApiError> {
+    let id = cosmetic_id.trim();
+    if id.is_empty()
+        || id.len() > 96
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            "Invalid cosmetic identifier.",
+        ));
+    }
+    let url = validate_api_url(&format!("{base}/client/cosmetics/{id}/package"))?;
+    send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not load Maple cosmetic package",
+    )
+}
+
+/// Retrieves an asset only when its ID, hash, and content type are referenced by the requested
+/// immutable published package. The Launcher session remains inside Tauri; the game receives
+/// bytes over its per-launch authenticated loopback bridge.
+pub fn fetch_cosmetic_runtime_asset_err(
+    base: &str,
+    session: &MapleSession,
+    cosmetic_id: &str,
+    package_version: &str,
+    asset_id: &str,
+) -> Result<MapleCosmeticRuntimeAsset, MapleApiError> {
+    let package = fetch_cosmetic_runtime_package_err(base, session, cosmetic_id)?;
+    fetch_cosmetic_runtime_asset_from_package_err(
+        base,
+        session,
+        &package,
+        package_version,
+        asset_id,
+    )
+}
+
+pub fn fetch_cosmetic_runtime_asset_from_package_err(
+    base: &str,
+    session: &MapleSession,
+    package: &MapleCosmeticRuntimePackageResponse,
+    package_version: &str,
+    asset_id: &str,
+) -> Result<MapleCosmeticRuntimeAsset, MapleApiError> {
+    let cosmetic_id = package.cosmetic_id.as_str();
+    if package_version.trim().len() != 71
+        || !package_version.starts_with("sha256:")
+        || normalize_sha256_hex(&package_version[7..]).is_none()
+        || asset_id.is_empty()
+        || asset_id.len() > 96
+        || !asset_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_.:-".contains(&byte))
+    {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::ValidationFailed,
+            None,
+            "Invalid runtime package asset reference.",
+        ));
+    }
+    if package.cosmetic_id != cosmetic_id || package.package_version != package_version {
+        return Err(MapleApiError::new(
+            MapleApiErrorKind::Conflict,
+            Some(409),
+            "The requested runtime package revision is not available.",
+        ));
+    }
+    let assets = package
+        .package
+        .get("assets")
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                None,
+                "Runtime package omitted its asset references.",
+            )
+        })?;
+    let mut refs = Vec::new();
+    if let Some(model) = assets.get("model") {
+        refs.push(model);
+    }
+    if let Some(textures) = assets.get("textures").and_then(serde_json::Value::as_array) {
+        refs.extend(textures);
+    }
+    if let Some(preview) = assets.get("preview") {
+        refs.push(preview);
+    }
+    let reference = refs
+        .iter()
+        .find(|asset| asset.get("id").and_then(serde_json::Value::as_str) == Some(asset_id))
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::Forbidden,
+                Some(403),
+                "Runtime package does not reference this asset.",
+            )
+        })?;
+    let expected_sha = reference
+        .get("sha256")
+        .and_then(serde_json::Value::as_str)
+        .and_then(normalize_sha256_hex)
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                None,
+                "Runtime asset hash is invalid.",
+            )
+        })?;
+    let content_type = reference
+        .get("contentType")
+        .and_then(serde_json::Value::as_str)
+        .filter(|value| {
+            value.len() <= 128
+                && !value
+                    .chars()
+                    .any(|ch| ch == '\r' || ch == '\n' || ch.is_control())
+        })
+        .ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::InvalidResponse,
+                None,
+                "Runtime asset content type is invalid.",
+            )
+        })?
+        .to_string();
+    let url = package.asset_urls.get(asset_id).ok_or_else(|| {
+        MapleApiError::new(
+            MapleApiErrorKind::InvalidResponse,
+            None,
+            "Runtime package omitted the asset delivery URL.",
+        )
+    })?;
+    let (bytes, _) = fetch_verified_cosmetic_asset(
+        base,
+        Some(&session.access_token),
+        url,
+        &expected_sha,
+        None,
+        None,
+    )?
+    .ok_or_else(|| {
+        MapleApiError::new(
+            MapleApiErrorKind::InvalidResponse,
+            Some(304),
+            "Runtime asset unexpectedly returned no body.",
+        )
+    })?;
+    Ok(MapleCosmeticRuntimeAsset {
+        cosmetic_id: package.cosmetic_id.clone(),
+        package_version: package.package_version.clone(),
+        asset_id: asset_id.to_string(),
+        sha256: expected_sha,
+        content_type,
+        bytes,
+    })
 }
 
 pub fn fetch_remote_settings_err(
@@ -3349,13 +3669,14 @@ pub fn fetch_verified_cosmetic_asset(
         let rel = url_or_path.trim_start_matches('/');
         format!("{}/{rel}", base.trim_end_matches('/'))
     };
-    let clean_url = validate_cosmetic_asset_url(&full_url, approved_cdn_hosts).ok_or_else(|| {
-        MapleApiError::new(
-            MapleApiErrorKind::ValidationFailed,
-            None,
-            "Refusing cosmetic asset from untrusted host or non-HTTPS URL.",
-        )
-    })?;
+    let clean_url =
+        validate_cosmetic_asset_url(&full_url, approved_cdn_hosts).ok_or_else(|| {
+            MapleApiError::new(
+                MapleApiErrorKind::ValidationFailed,
+                None,
+                "Refusing cosmetic asset from untrusted host or non-HTTPS URL.",
+            )
+        })?;
     let parsed_url = Url::parse(&clean_url).map_err(|e| {
         MapleApiError::new(
             MapleApiErrorKind::ValidationFailed,
@@ -3440,18 +3761,18 @@ pub fn fetch_verified_cosmetic_asset(
 
 pub fn start_discord_link_err(base: &str, session: &MapleSession) -> Result<String, MapleApiError> {
     let url = validate_api_url(&format!("{base}/launcher/auth/discord-link-url"))?;
-    let parsed: DiscordLinkStartResponse =
-        send_get_with_retry(&url, &session.access_token, "Could not start Discord linking")?;
-    let raw_url = parsed
-        .authorize_url
-        .or(parsed.url)
-        .ok_or_else(|| {
-            MapleApiError::new(
-                MapleApiErrorKind::InvalidResponse,
-                None,
-                "Maple did not return a Discord link address.",
-            )
-        })?;
+    let parsed: DiscordLinkStartResponse = send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not start Discord linking",
+    )?;
+    let raw_url = parsed.authorize_url.or(parsed.url).ok_or_else(|| {
+        MapleApiError::new(
+            MapleApiErrorKind::InvalidResponse,
+            None,
+            "Maple did not return a Discord link address.",
+        )
+    })?;
     let link_url = Url::parse(&raw_url).map_err(|_| {
         MapleApiError::new(
             MapleApiErrorKind::InvalidResponse,
@@ -3485,12 +3806,18 @@ pub fn fetch_transactions_err(
     session: &MapleSession,
 ) -> Result<Vec<MapleShardTransaction>, MapleApiError> {
     let url = validate_api_url(&format!("{base}/launcher/transactions"))?;
-    let parsed: TransactionsResponse =
-        send_get_with_retry(&url, &session.access_token, "Could not fetch Maple Shards history")?;
+    let parsed: TransactionsResponse = send_get_with_retry(
+        &url,
+        &session.access_token,
+        "Could not fetch Maple Shards history",
+    )?;
     Ok(parsed.transactions)
 }
 
-pub fn fetch_transactions(base: &str, session: &MapleSession) -> Result<Vec<MapleShardTransaction>, String> {
+pub fn fetch_transactions(
+    base: &str,
+    session: &MapleSession,
+) -> Result<Vec<MapleShardTransaction>, String> {
     fetch_transactions_err(base, session).map_err(Into::into)
 }
 
@@ -3526,7 +3853,11 @@ pub fn equip_cosmetic_err(
     cosmetic_id: &str,
     equipped: bool,
 ) -> Result<MapleAccountSnapshot, MapleApiError> {
-    send_equipped(base, session, serde_json::json!({ "cosmeticId": cosmetic_id, "equipped": equipped }))
+    send_equipped(
+        base,
+        session,
+        serde_json::json!({ "cosmeticId": cosmetic_id, "equipped": equipped }),
+    )
 }
 
 fn send_equipped(
@@ -3569,7 +3900,11 @@ pub fn wear_cosmetics_err(
     session: &MapleSession,
     cosmetic_ids: &[String],
 ) -> Result<MapleAccountSnapshot, MapleApiError> {
-    send_equipped(base, session, serde_json::json!({ "cosmeticIds": cosmetic_ids }))
+    send_equipped(
+        base,
+        session,
+        serde_json::json!({ "cosmeticIds": cosmetic_ids }),
+    )
 }
 
 pub fn equip_cosmetic(
@@ -3608,7 +3943,8 @@ pub fn sync_remote_settings(
     reduce_motion: bool,
     performance_pack_choice: &str,
 ) -> Result<MapleAccountSnapshot, String> {
-    sync_remote_settings_err(base, session, reduce_motion, performance_pack_choice).map_err(Into::into)
+    sync_remote_settings_err(base, session, reduce_motion, performance_pack_choice)
+        .map_err(Into::into)
 }
 
 /// Queries `POST /api/v1/client/mod/players/lookup` using a scoped read-only `mpl_md_*` token
@@ -3672,12 +4008,7 @@ pub fn lookup_verified_players_err(
         let explicit_equipped_badge = v
             .equipped_badge
             .and_then(|b| normalize_wire_badge(b, now_secs))
-            .filter(|b| {
-                !matches!(
-                    b.category.as_str(),
-                    "role" | "staff" | "subscription"
-                )
-            })
+            .filter(|b| !matches!(b.category.as_str(), "role" | "staff" | "subscription"))
             .or_else(|| {
                 if let Some(ref wanted_id) = v.equipped_badge_id {
                     let clean = wanted_id.trim();
@@ -3689,10 +4020,7 @@ pub fn lookup_verified_players_err(
                         .find(|b| {
                             b.equipped
                                 && b.id.eq_ignore_ascii_case(clean)
-                                && !matches!(
-                                    b.category.as_str(),
-                                    "role" | "staff" | "subscription"
-                                )
+                                && !matches!(b.category.as_str(), "role" | "staff" | "subscription")
                         })
                         .cloned();
                 }
@@ -3769,7 +4097,9 @@ mod tests {
             account_id: Some("maple-1".to_string()),
             username: Some("Steve".to_string()),
             minecraft_uuid: Some("0123456789abcdef0123456789abcdef".to_string()),
-            skin_url: Some("https://mc-heads.net/avatar/0123456789abcdef0123456789abcdef/96".to_string()),
+            skin_url: Some(
+                "https://mc-heads.net/avatar/0123456789abcdef0123456789abcdef/96".to_string(),
+            ),
             skin_variant: Some("classic".to_string()),
             minecraft_verified: true,
             verified_badge: true,
@@ -4046,7 +4376,8 @@ mod tests {
         });
 
         let store = MemoryMapleStore::default();
-        let session = exchange_minecraft_session(&base, "mc-secret-token", Some("Test PC"), &store).unwrap();
+        let session =
+            exchange_minecraft_session(&base, "mc-secret-token", Some("Test PC"), &store).unwrap();
         assert_eq!(session.access_token, "mpl_la_1");
         assert_eq!(store.load().unwrap().as_deref(), Some("mpl_lr_1"));
         assert_eq!(session.snapshot.pending_shards_balance, 25);
@@ -4136,8 +4467,14 @@ mod tests {
             &["aaaaaaaa-0000-1111-2222-333344445555".to_string()],
         )
         .unwrap();
-        assert_eq!(lookup.verified_uuids, vec!["aaaaaaaa000011112222333344445555".to_string()]);
-        let buddy = lookup.players.get("aaaaaaaa000011112222333344445555").unwrap();
+        assert_eq!(
+            lookup.verified_uuids,
+            vec!["aaaaaaaa000011112222333344445555".to_string()]
+        );
+        let buddy = lookup
+            .players
+            .get("aaaaaaaa000011112222333344445555")
+            .unwrap();
         assert_eq!(buddy.username.as_deref(), Some("Buddy"));
         assert_eq!(buddy.badges[0].color_hex, "#A855F7");
         assert_eq!(buddy.equipped_cosmetics[0].name, "Sky Cloak");
@@ -4160,14 +4497,23 @@ mod tests {
                 let (req_line, auth, _) = read_http_request(&mut stream);
                 hits_srv.fetch_add(1, Ordering::SeqCst);
                 if req_line.starts_with("GET /launcher/me") && auth == "Bearer stale-access" {
-                    write_http_json(&mut stream, "401 Unauthorized", r#"{"error":"expired","code":"UNAUTHORIZED"}"#);
+                    write_http_json(
+                        &mut stream,
+                        "401 Unauthorized",
+                        r#"{"error":"expired","code":"UNAUTHORIZED"}"#,
+                    );
                 } else if req_line.starts_with("POST /client/auth/refresh") {
                     let body = format!(
                         r#"{{"accessToken":"fresh-access","refreshToken":"fresh-refresh","accessExpiresAtIso":"2099-01-01T01:00:00Z","snapshot":{snap_json}}}"#
                     );
                     write_http_json(&mut stream, "200 OK", &body);
-                } else if req_line.starts_with("GET /launcher/me") && auth == "Bearer fresh-access" {
-                    write_http_json(&mut stream, "200 OK", &format!(r#"{{"snapshot":{snap_json}}}"#));
+                } else if req_line.starts_with("GET /launcher/me") && auth == "Bearer fresh-access"
+                {
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        &format!(r#"{{"snapshot":{snap_json}}}"#),
+                    );
                 }
             }
         });
@@ -4183,7 +4529,8 @@ mod tests {
             snapshot: sample_snapshot(),
         });
         let store = MemoryMapleStore::default();
-        let synced = execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
+        let synced =
+            execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
         assert!(synced.signed_in);
         assert_eq!(store.load().unwrap().as_deref(), Some("fresh-refresh"));
         assert_eq!(hits.load(Ordering::SeqCst), 3);
@@ -4209,7 +4556,11 @@ mod tests {
                     );
                 } else if i == 1 {
                     assert!(req_line.starts_with("POST /client/cosmetics/refresh"));
-                    write_http_json(&mut stream, "200 OK", &format!(r#"{{"snapshot":{snap_json}}}"#));
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        &format!(r#"{{"snapshot":{snap_json}}}"#),
+                    );
                 } else {
                     assert!(req_line.starts_with("POST /client/cosmetics/refresh"));
                     write_http_json(
@@ -4251,9 +4602,16 @@ mod tests {
         let aliased = session_from_exchange(wire_aliases, None, 1_700_000_000).unwrap();
         assert_eq!(aliased.expires_at_epoch, Some(1_700_000_900));
         assert_eq!(aliased.snapshot.account_id.as_deref(), Some("u-9"));
-        assert_eq!(aliased.snapshot.synced_at.as_deref(), Some("2026-12-11T01:00:00Z"));
         assert_eq!(
-            aliased.snapshot.synced_settings.and_then(|s| s.updated_at).as_deref(),
+            aliased.snapshot.synced_at.as_deref(),
+            Some("2026-12-11T01:00:00Z")
+        );
+        assert_eq!(
+            aliased
+                .snapshot
+                .synced_settings
+                .and_then(|s| s.updated_at)
+                .as_deref(),
             Some("2026-12-11T01:00:00Z")
         );
         server.join().unwrap();
@@ -4341,7 +4699,11 @@ mod tests {
                         r#"{"accessToken":"mpl_md_deduped","accessExpiresAtIso":"2099-01-01T00:30:00Z"}"#,
                     );
                 } else {
-                    write_http_json(&mut stream, "503 Service Unavailable", r#"{"error":"busy"}"#);
+                    write_http_json(
+                        &mut stream,
+                        "503 Service Unavailable",
+                        r#"{"error":"busy"}"#,
+                    );
                 }
             }
         });
@@ -4379,21 +4741,13 @@ mod tests {
         assert_eq!(mint_hits.load(Ordering::SeqCst), 1);
 
         // Now force a transient 503 failure; immediate retry must hit cooldown without dialing server.
-        let first_err = renew_mod_token_for_bridge(
-            &state,
-            &base,
-            store.as_ref(),
-            Some("mpl_md_deduped"),
-        );
+        let first_err =
+            renew_mod_token_for_bridge(&state, &base, store.as_ref(), Some("mpl_md_deduped"));
         assert!(matches!(first_err, ModTokenRenewalOutcome::Unavailable(_)));
         assert_eq!(mint_hits.load(Ordering::SeqCst), 2);
 
-        let second_err = renew_mod_token_for_bridge(
-            &state,
-            &base,
-            store.as_ref(),
-            Some("mpl_md_deduped"),
-        );
+        let second_err =
+            renew_mod_token_for_bridge(&state, &base, store.as_ref(), Some("mpl_md_deduped"));
         assert!(matches!(second_err, ModTokenRenewalOutcome::Unavailable(_)));
         assert_eq!(mint_hits.load(Ordering::SeqCst), 2);
         server.join().unwrap();
@@ -4445,7 +4799,9 @@ mod tests {
         server.join().unwrap();
     }
 
-    fn read_http_with_headers(stream: &mut std::net::TcpStream) -> (String, HashMap<String, String>, String) {
+    fn read_http_with_headers(
+        stream: &mut std::net::TcpStream,
+    ) -> (String, HashMap<String, String>, String) {
         let mut reader = std::io::BufReader::new(stream);
         let mut line = String::new();
         let _ = reader.read_line(&mut line);
@@ -4476,19 +4832,33 @@ mod tests {
 
     #[test]
     fn pkce_handoff_uses_launcher_handoff_route_and_enforces_state_and_cancel() {
-        let (auth_url, pending, listener) =
-            begin_pkce_browser_handoff_with_label("https://staging.mapleclient.net", Some("Rig-Test"))
-                .unwrap();
+        let (auth_url, pending, listener) = begin_pkce_browser_handoff_with_label(
+            "https://staging.mapleclient.net",
+            Some("Rig-Test"),
+        )
+        .unwrap();
         let parsed = Url::parse(&auth_url).unwrap();
         assert_eq!(parsed.path(), "/auth/launcher-handoff");
         let params: HashMap<String, String> = parsed
             .query_pairs()
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
-        assert_eq!(params.get("state").map(String::as_str), Some(pending.state.as_str()));
-        assert_eq!(params.get("device_label").map(String::as_str), Some("Rig-Test"));
-        assert_eq!(params.get("code_challenge_method").map(String::as_str), Some("S256"));
-        assert_eq!(params.get("redirect_uri").map(String::as_str), Some(pending.redirect_uri.as_str()));
+        assert_eq!(
+            params.get("state").map(String::as_str),
+            Some(pending.state.as_str())
+        );
+        assert_eq!(
+            params.get("device_label").map(String::as_str),
+            Some("Rig-Test")
+        );
+        assert_eq!(
+            params.get("code_challenge_method").map(String::as_str),
+            Some("S256")
+        );
+        assert_eq!(
+            params.get("redirect_uri").map(String::as_str),
+            Some(pending.redirect_uri.as_str())
+        );
 
         let port = Url::parse(&pending.redirect_uri).unwrap().port().unwrap();
         let expected_state = pending.state.clone();
@@ -4507,10 +4877,14 @@ mod tests {
         let _ = std::io::Read::read_to_string(&mut bad_stream, &mut bad_resp);
         assert!(bad_resp.starts_with("HTTP/1.1 400"));
         let err = handle.join().unwrap().unwrap_err();
-        assert!(err.to_ascii_lowercase().contains("state mismatch") || err.to_ascii_lowercase().contains("failed"));
+        assert!(
+            err.to_ascii_lowercase().contains("state mismatch")
+                || err.to_ascii_lowercase().contains("failed")
+        );
 
         // Matching state + error=access_denied must fail cleanly as cancelled.
-        let (_, pending2, listener2) = begin_pkce_browser_handoff("https://mapleclient.net").unwrap();
+        let (_, pending2, listener2) =
+            begin_pkce_browser_handoff("https://mapleclient.net").unwrap();
         let port2 = Url::parse(&pending2.redirect_uri).unwrap().port().unwrap();
         let cancel2 = Arc::new(AtomicBool::new(false));
         let st2 = pending2.state.clone();
@@ -4527,7 +4901,8 @@ mod tests {
         assert!(err2.to_ascii_lowercase().contains("cancelled"));
 
         // Valid code + matching state succeeds.
-        let (_, pending3, listener3) = begin_pkce_browser_handoff("https://mapleclient.net").unwrap();
+        let (_, pending3, listener3) =
+            begin_pkce_browser_handoff("https://mapleclient.net").unwrap();
         let port3 = Url::parse(&pending3.redirect_uri).unwrap().port().unwrap();
         let cancel3 = Arc::new(AtomicBool::new(false));
         let st3 = pending3.state.clone();
@@ -4555,16 +4930,29 @@ mod tests {
             for _ in 0..2 {
                 let (mut stream, _) = listener.accept().unwrap();
                 let (req_line, headers, _) = read_http_with_headers(&mut stream);
-                let auth = headers.get("authorization").map(String::as_str).unwrap_or("");
+                let auth = headers
+                    .get("authorization")
+                    .map(String::as_str)
+                    .unwrap_or("");
                 if req_line.starts_with("GET /launcher/me") && auth == "Bearer mpl_la_expired" {
-                    write_http_json(&mut stream, "401 Unauthorized", r#"{"error":"expired","code":"UNAUTHORIZED"}"#);
+                    write_http_json(
+                        &mut stream,
+                        "401 Unauthorized",
+                        r#"{"error":"expired","code":"UNAUTHORIZED"}"#,
+                    );
                 } else if req_line.starts_with("POST /client/auth/refresh") {
                     let payload = format!(
                         r#"{{"accessToken":"mpl_la_rotated","refreshToken":"mpl_lr_rotated","accessExpiresAtIso":"2099-01-01T00:30:00Z","refreshExpiresAtIso":"2099-02-01T00:00:00Z","tokenType":"Bearer","account":{snap_json},"snapshot":{snap_json}}}"#
                     );
                     write_http_json(&mut stream, "200 OK", &payload);
-                } else if req_line.starts_with("GET /launcher/me") && auth == "Bearer mpl_la_rotated" {
-                    write_http_json(&mut stream, "200 OK", &format!(r#"{{"snapshot":{snap_json}}}"#));
+                } else if req_line.starts_with("GET /launcher/me")
+                    && auth == "Bearer mpl_la_rotated"
+                {
+                    write_http_json(
+                        &mut stream,
+                        "200 OK",
+                        &format!(r#"{{"snapshot":{snap_json}}}"#),
+                    );
                 }
             }
         });
@@ -4581,7 +4969,8 @@ mod tests {
             snapshot: sample_snapshot(),
         });
         let store = MemoryMapleStore::default();
-        let _ = execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
+        let _ =
+            execute_with_refresh(&state, &base, &store, |s| sync_account_err(&base, s)).unwrap();
         let updated = state.session.lock().unwrap().clone().unwrap();
         assert_eq!(updated.access_token, "mpl_la_rotated");
         assert!(updated.mod_token.is_none());
@@ -4691,7 +5080,10 @@ mod tests {
                     );
                     let _ = stream.write_all(resp.as_bytes());
                 } else if i == 1 {
-                    assert_eq!(headers.get("if-none-match").map(String::as_str), Some("\"boot-v1\""));
+                    assert_eq!(
+                        headers.get("if-none-match").map(String::as_str),
+                        Some("\"boot-v1\"")
+                    );
                     let resp = "HTTP/1.1 304 Not Modified\r\nETag: \"boot-v1\"\r\nConnection: close\r\n\r\n";
                     let _ = stream.write_all(resp.as_bytes());
                 } else {
@@ -4702,7 +5094,9 @@ mod tests {
         });
 
         let first = match fetch_mod_bootstrap_err(&base, "mpl_md_1", None).unwrap() {
-            ModBootstrapFetchOutcome::Updated { payload, etag } => CachedModBootstrap { payload, etag },
+            ModBootstrapFetchOutcome::Updated { payload, etag } => {
+                CachedModBootstrap { payload, etag }
+            }
             other => panic!("Expected Updated, got {other:?}"),
         };
         assert_eq!(first.etag.as_deref(), Some("\"boot-v1\""));
@@ -4710,7 +5104,10 @@ mod tests {
         assert!(first.payload.maple_plus);
         assert_eq!(first.payload.token_scope.as_deref(), Some("mod:read"));
         assert_eq!(first.payload.features.get("wardrobe"), Some(&true));
-        assert_eq!(first.payload.equipped_cosmetics[0].model_format.as_deref(), Some("bbmodel"));
+        assert_eq!(
+            first.payload.equipped_cosmetics[0].model_format.as_deref(),
+            Some("bbmodel")
+        );
         assert_eq!(
             first.payload.equipped_cosmetics[0].model_sha256.as_deref(),
             Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
@@ -4776,8 +5173,12 @@ mod tests {
                     let _ = stream.write_all(resp.as_bytes());
                     let _ = stream.write_all(valid_bytes);
                 } else if i == 1 {
-                    assert_eq!(headers.get("if-none-match").map(String::as_str), Some("\"asset-1\""));
-                    let _ = stream.write_all(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n");
+                    assert_eq!(
+                        headers.get("if-none-match").map(String::as_str),
+                        Some("\"asset-1\"")
+                    );
+                    let _ =
+                        stream.write_all(b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n");
                 } else {
                     let tampered = b"evil-tampered-bytes";
                     let resp = format!(
@@ -4876,13 +5277,171 @@ mod tests {
 
         let settings = fetch_remote_settings_err(&base, &session).unwrap();
         assert_eq!(settings.reduce_motion, Some(true));
-        assert_eq!(settings.performance_pack_choice.as_deref(), Some("competitive"));
+        assert_eq!(
+            settings.performance_pack_choice.as_deref(),
+            Some("competitive")
+        );
         server.join().unwrap();
     }
 
     #[test]
+    fn shared_cosmetic_catalog_keeps_available_and_owned_state_separate() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (req_line, headers, _) = read_http_with_headers(&mut stream);
+            assert!(req_line.starts_with("GET /client/cosmetics"));
+            assert_eq!(
+                headers.get("authorization").map(String::as_str),
+                Some("Bearer mpl_la_test")
+            );
+            write_http_json(
+                &mut stream,
+                "200 OK",
+                r#"{"catalog":[{"id":"crown-1","category":"hats","name":"Crown","owned":false},{"id":"cape-1","category":"cloaks","name":"Leaf Cape","owned":true,"equipped":true}],"ownedCosmetics":[{"id":"cape-1","category":"cloaks","name":"Leaf Cape","owned":true,"equipped":true}]}"#,
+            );
+        });
+
+        let session = MapleSession {
+            access_token: "mpl_la_test".to_string(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            refresh_expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        };
+        let result = fetch_cosmetic_catalog_err(&base, &session).unwrap();
+        assert_eq!(result.catalog.len(), 2);
+        assert_eq!(result.catalog[0].kind, "hats");
+        assert!(!result.catalog[0].owned);
+        assert_eq!(result.owned_cosmetics.len(), 1);
+        assert_eq!(result.owned_cosmetics[0].id, "cape-1");
+        assert!(result.owned_cosmetics[0].equipped);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn runtime_cosmetic_package_fetch_uses_the_launcher_token_and_validates_ids() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (request, headers, _) = read_http_with_headers(&mut stream);
+            assert!(request.starts_with("GET /client/cosmetics/hat-1/package"));
+            assert_eq!(
+                headers.get("authorization").map(String::as_str),
+                Some("Bearer mpl_la_test")
+            );
+            write_http_json(
+                &mut stream,
+                "200 OK",
+                r#"{"cosmeticId":"hat-1","packageVersion":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","packageSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","package":{"schema":"maple.cosmetic-package","schemaVersion":1,"cosmeticId":"hat-1"},"assetUrls":{"r2obj_cccccccccccccccccccc":"https://mapleclient.net/api/v1/client/cosmetics/hat-1/package/sha256%3Abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/assets/r2obj_cccccccccccccccccccc"}}"#,
+            );
+        });
+
+        let session = MapleSession {
+            access_token: "mpl_la_test".to_string(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            refresh_expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        };
+        let package = fetch_cosmetic_runtime_package_err(&base, &session, "hat-1").unwrap();
+        assert_eq!(package.cosmetic_id, "hat-1");
+        assert_eq!(package.package["schemaVersion"], 1);
+        assert!(package
+            .asset_urls
+            .contains_key("r2obj_cccccccccccccccccccc"));
+        server.join().unwrap();
+
+        let invalid = fetch_cosmetic_runtime_package_err(&base, &session, "../other").unwrap_err();
+        assert_eq!(invalid.kind, MapleApiErrorKind::ValidationFailed);
+    }
+
+    #[test]
+    fn runtime_package_asset_download_requires_a_referenced_asset_and_checks_its_bytes() {
+        let bytes = b"compiled-maple-model";
+        let expected = compute_sha256_hex(bytes);
+        let asset_id = "r2obj_cccccccccccccccccccc";
+        let version = format!("sha256:{}", "b".repeat(64));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let base = format!("http://127.0.0.1:{port}");
+        let expected_header = expected.clone();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (request, headers, _) = read_http_with_headers(&mut stream);
+            assert!(request.starts_with("GET /client/cosmetics/hat-1/package/sha256%3Abbbbb"));
+            assert_eq!(
+                headers.get("authorization").map(String::as_str),
+                Some("Bearer mpl_la_test")
+            );
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.maple.model+json\r\nETag: \"runtime-asset\"\r\nX-Maple-Asset-Sha256: {expected_header}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                bytes.len()
+            );
+            let _ = stream.write_all(response.as_bytes());
+            let _ = stream.write_all(bytes);
+        });
+        let asset_ref = serde_json::json!({
+            "id": asset_id,
+            "sha256": expected,
+            "byteLength": bytes.len(),
+            "contentType": "application/vnd.maple.model+json",
+            "format": "maple-model-v1"
+        });
+        let package = MapleCosmeticRuntimePackageResponse {
+            cosmetic_id: "hat-1".into(),
+            package_version: version.clone(),
+            package_sha256: "a".repeat(64),
+            package: serde_json::json!({"assets":{"model":asset_ref,"textures":[]}}),
+            asset_urls: HashMap::from([(
+                asset_id.into(),
+                format!(
+                    "/client/cosmetics/hat-1/package/{}/assets/{asset_id}",
+                    version.replace(':', "%3A")
+                ),
+            )]),
+        };
+        let session = MapleSession {
+            access_token: "mpl_la_test".into(),
+            refresh_token: None,
+            mod_token: None,
+            mod_token_expires_at_epoch: None,
+            expires_at_epoch: None,
+            refresh_expires_at_epoch: None,
+            snapshot: sample_snapshot(),
+        };
+        let fetched = fetch_cosmetic_runtime_asset_from_package_err(
+            &base, &session, &package, &version, asset_id,
+        )
+        .unwrap();
+        assert_eq!(fetched.bytes, bytes);
+        assert_eq!(fetched.sha256, expected);
+        assert_eq!(fetched.content_type, "application/vnd.maple.model+json");
+        server.join().unwrap();
+
+        let rejected = fetch_cosmetic_runtime_asset_from_package_err(
+            &base,
+            &session,
+            &package,
+            &version,
+            "r2obj_dddddddddddddddddddd",
+        )
+        .unwrap_err();
+        assert_eq!(rejected.kind, MapleApiErrorKind::Forbidden);
+    }
+
+    #[test]
     fn keyring_store_scopes_credentials_by_normalized_minecraft_uuid() {
-        let hyphenated = MapleKeyringStore::for_account(Some("550E8400-E29B-41D4-A716-446655440000"));
+        let hyphenated =
+            MapleKeyringStore::for_account(Some("550E8400-E29B-41D4-A716-446655440000"));
         let compact = MapleKeyringStore::for_account(Some("550e8400e29b41d4a716446655440000"));
         let other = MapleKeyringStore::for_account(Some("123e4567-e89b-12d3-a456-426614174000"));
         let fallback = MapleKeyringStore::for_account(None);
@@ -5001,7 +5560,12 @@ mod tests {
         assert_eq!(item.model_format.as_deref(), Some("png"));
         assert!(item.texture_url.is_some());
         assert_eq!(item.animation.as_ref().and_then(|a| a.frame_count), Some(4));
-        assert_eq!(item.animation.as_ref().and_then(|a| a.playback_order.as_deref()), Some("ping_pong"));
+        assert_eq!(
+            item.animation
+                .as_ref()
+                .and_then(|a| a.playback_order.as_deref()),
+            Some("ping_pong")
+        );
 
         let gif_item = normalize_cosmetic_item(MapleCosmeticItem {
             texture_url: Some("https://cdn.mapleclient.net/bad.gif".to_string()),
@@ -5025,8 +5589,14 @@ mod tests {
         });
         let item = normalize_cosmetic_item(serde_json::from_value(wire.clone()).unwrap());
         let anim = item.animation.clone().unwrap();
-        assert_eq!((anim.frame_count, anim.frame_width, anim.frame_height), (Some(3), Some(256), Some(128)));
-        assert_eq!((anim.fps, anim.animated, anim.layout.as_deref()), (Some(5.0), Some(true), Some("vertical")));
+        assert_eq!(
+            (anim.frame_count, anim.frame_width, anim.frame_height),
+            (Some(3), Some(256), Some(128))
+        );
+        assert_eq!(
+            (anim.fps, anim.animated, anim.layout.as_deref()),
+            (Some(5.0), Some(true), Some("vertical"))
+        );
         assert_eq!(anim.frame_delays_ms, Some(vec![100.0, 200.0, 300.0]));
         assert_eq!(item.texture_sha256.as_deref(), Some(sha));
         assert!(item.thumbnail_url.is_some() && item.preview_url.is_none());
@@ -5035,7 +5605,10 @@ mod tests {
         let sent = serde_json::to_value(&item).unwrap();
         assert_eq!(sent["animation"]["frameCount"], 3);
         assert!(sent.get("animationMetadata").is_none());
-        assert_eq!(normalize_cosmetic_item(serde_json::from_value(sent).unwrap()), item);
+        assert_eq!(
+            normalize_cosmetic_item(serde_json::from_value(sent).unwrap()),
+            item
+        );
 
         wire["animationMetadata"]["frameDelaysMs"] = serde_json::json!([100]);
         let item = normalize_cosmetic_item(serde_json::from_value(wire.clone()).unwrap());

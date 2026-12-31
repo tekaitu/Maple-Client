@@ -362,9 +362,14 @@ describe("Maple website platform launcher integration", () => {
         { id: "cloak-ember", kind: "cloaks", name: "Ember Cloak", equipped: false, textureUrl: null },
       ],
     });
+    const toCatalogResponse = (snapshot: typeof initialSnap) => ({
+      catalog: snapshot.cosmetics.map((cosmetic) => ({ ...cosmetic, owned: true })),
+      ownedCosmetics: snapshot.cosmetics.map((cosmetic) => ({ ...cosmetic, owned: true })),
+    });
     mocked.mapleRestoreAccount.mockResolvedValue(initialSnap);
     mocked.mapleEquipCosmetic.mockResolvedValue(equippedSnap);
     mocked.mapleRefreshCosmetics.mockResolvedValue(refreshedSnap);
+    mocked.mapleCosmeticCatalog.mockResolvedValue(toCatalogResponse(initialSnap));
 
     render(<App />);
     await settled();
@@ -396,8 +401,9 @@ describe("Maple website platform launcher integration", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^Take off: / }).length).toBeGreaterThanOrEqual(2));
 
     // Loading them again from the website brings the new cloak.
+    mocked.mapleCosmeticCatalog.mockResolvedValue(toCatalogResponse(refreshedSnap));
     fireEvent.click(screen.getByRole("button", { name: "Load the closet again" }));
-    await waitFor(() => expect(mocked.mapleRefreshCosmetics).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocked.mapleCosmeticCatalog).toHaveBeenCalled());
     expect((await screen.findAllByText("Ember Cloak")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Frost Wings").length).toBeGreaterThan(0);
   });

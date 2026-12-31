@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
 import type {
   MapleAccountSnapshot,
+  MapleCosmeticItem,
   MapleClientSessionInfo,
   MapleShardTransaction,
 } from "../api/types";
@@ -30,6 +31,9 @@ export interface MapleAccount {
   loadSessions: () => Promise<void>;
   revokeSession: (sessionId: string) => Promise<void>;
   refreshCosmetics: () => Promise<void>;
+  cosmeticCatalog: MapleCosmeticItem[] | null;
+  catalogBusy: boolean;
+  loadCosmeticCatalog: (force?: boolean) => Promise<void>;
   equipCosmetic: (cosmeticId: string, equipped: boolean) => Promise<void>;
   /** Wears exactly these cosmetics and takes everything else off. */
   wearCosmetics: (cosmeticIds: string[]) => Promise<void>;
@@ -59,6 +63,8 @@ const DEFAULT_SNAPSHOT: MapleAccountSnapshot = {
 
 export function useMapleAccount(enabled: boolean): MapleAccount {
   const [snapshot, setSnapshot] = useState<MapleAccountSnapshot | null>(null);
+  const [cosmeticCatalog, setCosmeticCatalog] = useState<MapleCosmeticItem[] | null>(null);
+  const [catalogBusy, setCatalogBusy] = useState(false);
   const [transactions, setTransactions] = useState<MapleShardTransaction[]>([]);
   const [sessions, setSessions] = useState<MapleClientSessionInfo[]>([]);
   const [pkceWaiting, setPkceWaiting] = useState(false);
@@ -68,13 +74,24 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
   const restoreFlight = useRef(createSingleFlight());
   const txFlight = useRef(createSingleFlight());
   const sessionsFlight = useRef(createSingleFlight());
+  const catalogFlight = useRef(createSingleFlight());
+  const identityRef = useRef<string | null>(null);
+  const catalogFetchedAtRef = useRef(0);
+  const loadCatalogRef = useRef<(force?: boolean) => Promise<void>>(async () => undefined);
 
   const applySnapshot = useCallback((next: MapleAccountSnapshot) => {
+    const identity = next.minecraftUuid?.replace(/-/g, "").toLowerCase() ?? null;
+    if (identityRef.current !== identity) {
+      identityRef.current = identity;
+      catalogFetchedAtRef.current = 0;
+      setCosmeticCatalog(null);
+    }
     setSnapshot(next);
     setSubscribed(isMaplePlusActive(next));
     if (!next.signedIn) {
       setTransactions([]);
       setSessions([]);
+      setCosmeticCatalog(null);
     }
   }, []);
 
@@ -254,6 +271,30 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     await run(() => api.mapleRefreshCosmetics());
   }, [run]);
 
+  const loadCosmeticCatalog = useCallback(async (force = false) => {
+    if (typeof api.mapleCosmeticCatalog !== "function") return;
+    const requestIdentity = identityRef.current;
+    if (!force && Date.now() - catalogFetchedAtRef.current < 30_000) return;
+    await catalogFlight.current.run(async () => {
+      if (!force && Date.now() - catalogFetchedAtRef.current < 30_000) return;
+      setCatalogBusy(true);
+      try {
+        const result = await api.mapleCosmeticCatalog();
+        if (requestIdentity !== identityRef.current) return;
+        setCosmeticCatalog(result.catalog);
+        setSnapshot((previous) => previous ? { ...previous, cosmetics: result.ownedCosmetics } : previous);
+        catalogFetchedAtRef.current = Date.now();
+        setError(null);
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setCatalogBusy(false);
+      }
+    });
+    if (requestIdentity !== identityRef.current) await loadCatalogRef.current(true);
+  }, []);
+  loadCatalogRef.current = loadCosmeticCatalog;
+
   const equipCosmetic = useCallback(
     async (cosmeticId: string, equipped: boolean) => {
       if (typeof api.mapleEquipCosmetic !== "function") return;
@@ -296,6 +337,9 @@ export function useMapleAccount(enabled: boolean): MapleAccount {
     loadSessions,
     revokeSession,
     refreshCosmetics,
+    cosmeticCatalog,
+    catalogBusy,
+    loadCosmeticCatalog,
     equipCosmetic,
     wearCosmetics,
     syncSettings,

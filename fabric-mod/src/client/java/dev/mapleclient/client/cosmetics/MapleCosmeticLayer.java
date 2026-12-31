@@ -3,6 +3,7 @@ package dev.mapleclient.client.cosmetics;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.mapleclient.client.render.Corners;
+import dev.mapleclient.client.nativeui.MapleUiNative;
 import dev.mapleclient.core.cosmetics.CosmeticModel;
 import dev.mapleclient.core.cosmetics.CosmeticModel.Bone;
 import dev.mapleclient.core.cosmetics.CosmeticModel.Motion;
@@ -14,6 +15,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.component.DataComponents;
@@ -49,21 +51,59 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
         int overlay = LivingEntityRenderer.getOverlayCoords(state, 0);
         for (var cosmetic : access.maple$getCosmetics()) {
             CosmeticModel model = cosmetic.model();
-            RenderType type = model.seeThrough() ? RenderTypes.entityTranslucent(cosmetic.textureId()) : RenderTypes.entityCutoutNoCull(cosmetic.textureId());
+            MapleUiNative.RuntimeAttachment attachment = cosmetic.attachment();
+            if (attachment != null && !attachment.thirdPerson()) continue;
+            String layer = attachment == null ? null : attachment.layer();
+            RenderType type = "translucent".equals(layer) || "emissive".equals(layer)
+                || (layer == null && model.seeThrough())
+                ? RenderTypes.entityTranslucent(cosmetic.textureId())
+                : RenderTypes.entityCutoutNoCull(cosmetic.textureId());
+            int partLight = "emissive".equals(layer) ? LightTexture.FULL_BRIGHT : light;
             SpriteSheetSpec animation = cosmetic.animation();
             float[] area = animation != null && animation.isAnimated() ? animation.uvWindowAt((long) (state.ageInTicks * 50)) : WHOLE_PICTURE;
             for (CosmeticModel.Part part : model.parts()) {
                 if (part.motion == Motion.CAPE && !access.maple$capeShown()) continue;
+                if (attachment != null && "hide_when_armor".equals(attachment.armorPolicy()) && wearsChestplate(state)) continue;
                 pose.pushPose();
                 // The game moves its own cape out of the way of a chestplate like this.
                 if (part.motion == Motion.CAPE && wearsChestplate(state)) pose.translate(0, -0.053125f, 0.06875f);
-                bone(getParentModel(), part.bone).translateAndRotate(pose);
-                move(pose, part, state);
+                (attachment == null ? bone(getParentModel(), part.bone) : anchor(getParentModel(), attachment.anchor())).translateAndRotate(pose);
+                if (attachment == null) {
+                    move(pose, part, state);
+                } else {
+                    applyAttachmentTransform(pose, attachment);
+                }
                 float[] corners = part.corners();
-                collector.submitCustomGeometry(pose, type, (at, out) -> Corners.draw(at, out, corners, area, light, overlay));
+                collector.submitCustomGeometry(pose, type, (at, out) -> Corners.draw(at, out, corners, area, partLight, overlay));
                 pose.popPose();
             }
         }
+    }
+
+    private static void applyAttachmentTransform(PoseStack pose, MapleUiNative.RuntimeAttachment attachment) {
+        float[] position = attachment.position();
+        float[] pivot = attachment.pivot();
+        float[] rotation = attachment.rotationDegrees();
+        float[] scale = attachment.scale();
+        pose.translate(position[0] / 16.0f, position[1] / 16.0f, position[2] / 16.0f);
+        pose.translate(pivot[0] / 16.0f, pivot[1] / 16.0f, pivot[2] / 16.0f);
+        pose.mulPose(Axis.XP.rotationDegrees(rotation[0]));
+        pose.mulPose(Axis.YP.rotationDegrees(rotation[1]));
+        pose.mulPose(Axis.ZP.rotationDegrees(rotation[2]));
+        pose.scale(scale[0], scale[1], scale[2]);
+        pose.translate(-pivot[0] / 16.0f, -pivot[1] / 16.0f, -pivot[2] / 16.0f);
+    }
+
+    private static ModelPart anchor(HumanoidModel<?> model, String anchor) {
+        return switch (anchor) {
+            case "head", "face", "head_top" -> model.head;
+            case "left_shoulder", "left_arm", "left_wrist" -> model.leftArm;
+            case "right_shoulder", "right_arm", "right_wrist" -> model.rightArm;
+            case "left_leg", "left_foot" -> model.leftLeg;
+            case "right_leg", "right_foot" -> model.rightLeg;
+            case "body", "chest", "back", "waist", "root" -> model.body;
+            default -> throw new IllegalArgumentException("Unsupported Maple runtime attachment anchor: " + anchor);
+        };
     }
 
     private static boolean wearsChestplate(AvatarRenderState state) {

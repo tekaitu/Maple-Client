@@ -56,8 +56,16 @@ public final class MapleBridgeClient {
         String modelSha256,
         String textureSha256,
         boolean equipped,
-        SpriteSheetSpec animation
+        SpriteSheetSpec animation,
+        String runtimePackageVersion
     ) {
+        public OwnedCosmetic(String id, String kind, String name, String textureUrl, String modelFormat,
+                             String assetVersion, String modelUrl, String modelSha256, String textureSha256,
+                             boolean equipped, SpriteSheetSpec animation) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256,
+                equipped, animation, null);
+        }
+
         public OwnedCosmetic(
             String id,
             String kind,
@@ -70,12 +78,12 @@ public final class MapleBridgeClient {
             String textureSha256,
             boolean equipped
         ) {
-            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, equipped, null);
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, equipped, null, null);
         }
 
         public MaplePlatformState.Cosmetic toCosmetic() {
             return new MaplePlatformState.Cosmetic(
-                id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
+                id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation, runtimePackageVersion
             );
         }
     }
@@ -90,10 +98,17 @@ public final class MapleBridgeClient {
         String modelUrl,
         String modelSha256,
         String textureSha256,
-        SpriteSheetSpec animation
+        SpriteSheetSpec animation,
+        String runtimePackageVersion
     ) {
         public EquippedCosmetic(String id, String kind, String name, String textureUrl) {
-            this(id, kind, name, textureUrl, null, null, null, null, null, null);
+            this(id, kind, name, textureUrl, null, null, null, null, null, null, null);
+        }
+
+        public EquippedCosmetic(String id, String kind, String name, String textureUrl, String modelFormat,
+                                String assetVersion, String modelUrl, String modelSha256, String textureSha256,
+                                SpriteSheetSpec animation) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation, null);
         }
 
         public EquippedCosmetic(
@@ -107,7 +122,7 @@ public final class MapleBridgeClient {
             String modelSha256,
             String textureSha256
         ) {
-            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, null);
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, null, null);
         }
     }
 
@@ -190,6 +205,9 @@ public final class MapleBridgeClient {
     public enum AssetDownloadStatus { MODIFIED, NOT_MODIFIED, REJECTED }
 
     public record AssetDownloadResult(AssetDownloadStatus status, CachedAsset asset, String error) { }
+
+    public record RuntimePackageResponse(String cosmeticId, String packageVersion, String packageSha256,
+                                         JsonObject packageJson, Map<String, String> assetUrls) { }
 
     private static final long BASE_POLL_SECONDS = 20L;
     private static final long MAX_POLL_SECONDS = 160L;
@@ -378,6 +396,91 @@ public final class MapleBridgeClient {
         return ownedCosmetics;
     }
 
+    /** Retrieves the Website-authoritative package through the launcher's authenticated loopback bridge. */
+    public static RuntimePackageResponse fetchRuntimeCosmeticPackage(String cosmeticId) throws IOException {
+        String id = cosmeticId == null ? "" : cosmeticId.trim();
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        if (!current.signedIn() || url == null || token == null || client == null || !id.matches("[A-Za-z0-9_-]{1,96}")) {
+            throw new IOException("Maple runtime package access is unavailable.");
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url + "/v1/cosmetics/" + id + "/package"))
+                .timeout(Duration.ofSeconds(8)).header("Authorization", "Bearer " + token).GET().build();
+            BoundedResponse response = sendBounded(client, request);
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IOException("Maple runtime package request returned HTTP " + response.statusCode() + ".");
+            }
+            JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+            JsonObject packageJson = root.getAsJsonObject("package");
+            if (packageJson == null || !id.equals(root.get("cosmeticId").getAsString())) {
+                throw new IOException("Maple returned a package for another cosmetic.");
+            }
+            Map<String, String> urls = new LinkedHashMap<>();
+            if (root.has("assetUrls") && root.get("assetUrls").isJsonObject()) {
+                for (var entry : root.getAsJsonObject("assetUrls").entrySet()) {
+                    if (entry.getValue().isJsonPrimitive()) urls.put(entry.getKey(), entry.getValue().getAsString());
+                }
+            }
+            return new RuntimePackageResponse(id, root.get("packageVersion").getAsString(),
+                root.get("packageSha256").getAsString(), packageJson, Collections.unmodifiableMap(urls));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Maple runtime package request was interrupted.", e);
+        } catch (RuntimeException e) {
+            throw new IOException("Maple returned a malformed runtime package response.", e);
+        }
+    }
+
+    /** Fetches one package-pinned asset through Tauri, which applies the Website session and hash policy. */
+    public static AssetDownloadResult fetchRuntimePackageAsset(String cosmeticId, String packageVersion,
+                                                               String assetId, String expectedSha256) {
+        String url = bridgeUrl;
+        String token = bridgeToken;
+        HttpClient client = http;
+        String id = cosmeticId == null ? "" : cosmeticId.trim();
+        String version = packageVersion == null ? "" : packageVersion.trim();
+        String asset = assetId == null ? "" : assetId.trim();
+        String expected = MaplePlatformState.normalizeSha256Hex(expectedSha256);
+        if (!current.signedIn() || url == null || token == null || client == null
+            || !id.matches("[A-Za-z0-9_-]{1,96}") || !version.matches("sha256:[a-f0-9]{64}")
+            || !asset.matches("[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}") || expected == null) {
+            return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Invalid runtime package asset request.");
+        }
+        String requestUrl = url + "/v1/cosmetics/" + id + "/package/" + version + "/assets/" + asset;
+        CachedAsset previous = cachedAsset(requestUrl);
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(requestUrl)).timeout(Duration.ofSeconds(10))
+                .header("Authorization", "Bearer " + token).GET();
+            if (previous != null && previous.etag() != null) builder.header("If-None-Match", previous.etag());
+            HttpResponse<InputStream> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = response.body()) {
+                if (response.statusCode() == 304 && previous != null) {
+                    return new AssetDownloadResult(AssetDownloadStatus.NOT_MODIFIED, previous, null);
+                }
+                if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null,
+                        "Maple runtime package asset returned HTTP " + response.statusCode() + ".");
+                }
+                byte[] bytes = readBounded(body, MAX_COSMETIC_ASSET_BYTES);
+                if (bytes.length == 0 || bytes.length > MAX_COSMETIC_ASSET_BYTES || !expected.equals(sha256Hex(bytes))) {
+                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Runtime package asset integrity check failed.");
+                }
+                String headerHash = response.headers().firstValue(ASSET_CHECKSUM_HEADER).orElse(null);
+                if (headerHash != null && !expected.equals(MaplePlatformState.normalizeSha256Hex(headerHash))) {
+                    return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, "Runtime package asset checksum header mismatch.");
+                }
+                CachedAsset result = new CachedAsset(bytes, expected,
+                    response.headers().firstValue("ETag").orElse(null), response.headers().firstValue("Content-Type").orElse(null));
+                cacheAsset(requestUrl, result);
+                return new AssetDownloadResult(AssetDownloadStatus.MODIFIED, result, null);
+            }
+        } catch (Exception e) {
+            return new AssetDownloadResult(AssetDownloadStatus.REJECTED, null, e.getMessage());
+        }
+    }
+
     /** Fetches the authenticated player's owned Maple cosmetics catalog asynchronously via {@code GET /v1/cosmetics}. */
     public static java.util.concurrent.CompletableFuture<List<OwnedCosmetic>> refreshOwnedCosmeticsAsync() {
         String url = bridgeUrl;
@@ -420,10 +523,11 @@ public final class MapleBridgeClient {
                         String modelUrl = strField(obj, "modelUrl");
                         String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
                         String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
+                        String runtimePackageVersion = strField(obj, "runtimePackageVersion");
                         boolean eq = boolField(obj, "equipped");
                         SpriteSheetSpec animation = parseAnimationSpec(obj);
                         parsed.add(new OwnedCosmetic(
-                            id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, eq, animation
+                            id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, eq, animation, runtimePackageVersion
                         ));
                     }
                 }
@@ -775,14 +879,15 @@ public final class MapleBridgeClient {
             String modelUrl = strField(obj, "modelUrl");
             String modelSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "modelSha256"));
             String textureSha256 = MaplePlatformState.normalizeSha256Hex(strField(obj, "textureSha256"));
+            String runtimePackageVersion = strField(obj, "runtimePackageVersion");
             SpriteSheetSpec animation = parseAnimationSpec(obj);
             if (cosmetics != null) {
                 cosmetics.add(new EquippedCosmetic(
-                    id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
+                    id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation, runtimePackageVersion
                 ));
             }
             coreCosmetics.add(new MaplePlatformState.Cosmetic(
-                id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation
+                id, kind, name, tex, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation, runtimePackageVersion
             ));
         }
     }

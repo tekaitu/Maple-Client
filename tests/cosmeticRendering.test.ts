@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { clipTime, idleClip, pose, readClips } from "../src/cosmetics/animation";
 import { capeFrames, capeUnit, frameAt } from "../src/cosmetics/cape";
 import { KINDS, KIND_RULES, kindOf, placement } from "../src/cosmetics/kinds";
-import { readModel } from "../src/cosmetics/model";
+import { readModel, runtimeInterpretationToPreview } from "../src/cosmetics/model";
 import { expression } from "../src/cosmetics/molang";
 import { capeCorners, playerCorners } from "../src/cosmetics/player";
 import { Rasterizer, type Pixels } from "../src/cosmetics/rasterizer";
@@ -52,6 +53,48 @@ const FACING_LIGHT = 0.64 + 0.46 * (0.62 / Math.hypot(0.36, 0.7, 0.62));
 const place = ([r, g]: number[]) => [Math.round((r / FACING_LIGHT - 40) / 3), Math.round((g / FACING_LIGHT - 40) / 3)];
 
 describe("the player", () => {
+  it("adapts Maple-UI's parsed hat fixture into the Closet viewport coordinates", () => {
+    const modelBytes = fixture("hat.maple-model-v1.json");
+    const textureBytes = fixture("hat-runtime.png");
+    expect(createHash("sha256").update(modelBytes).digest("hex")).toBe("042c4689eb3e802116a97844579593c5c5dba0741239cdc4aa005fc0760e7bf9");
+    expect(createHash("sha256").update(textureBytes).digest("hex")).toBe("922b23476723269a333faf29ac14a67006d9823149068437b823939b0d4f16c3");
+
+    const texture = readPng(textureBytes);
+    const parsed = JSON.parse(fixture("hat.maple-ui-interpretation.json").toString("utf8"));
+    const runtime = runtimeInterpretationToPreview(parsed);
+    expect(runtime.parts).toHaveLength(1);
+    expect(runtime.parts[0].corners).toHaveLength(72 * 8);
+    const bounds = boundsOf(runtime.parts)!;
+    expect(bounds.min[0]).toBeCloseTo(-6, 5);
+    expect(bounds.max[0]).toBeCloseTo(8.0178738, 5);
+    expect(bounds.min[1]).toBeCloseTo(32, 5);
+    expect(bounds.max[1]).toBeCloseTo(42.4572372, 5);
+    expect(bounds.min[2]).toBeCloseTo(-6, 5);
+    expect(bounds.max[2]).toBeCloseTo(6, 5);
+
+    const preview = cosmetic({model: runtime, textures: [{...texture, image: null, blends: true} as unknown as Texture]}, "hats");
+    expect(preview.at(0)).toHaveLength(1);
+  });
+
+  it("applies Maple-UI's parsed package attachment transform to the Closet preview", () => {
+    const parsed = JSON.parse(fixture("hat.maple-ui-interpretation.json").toString("utf8"));
+    const base = runtimeInterpretationToPreview(parsed);
+    const movedPackage = structuredClone(parsed);
+    movedPackage.attachment.position = [1, 0, 0];
+    const movedModel = runtimeInterpretationToPreview(movedPackage);
+    const actor = cosmetic({model: movedModel, textures: [chart(32) as unknown as Texture]}, "hats");
+    const baseBounds = boundsOf(base.parts)!;
+    const previewBounds = boundsOf(actor.at(0))!;
+    expect(previewBounds.min).toEqual([baseBounds.min[0] + 1, baseBounds.min[1], baseBounds.min[2]]);
+    expect(previewBounds.max).toEqual([baseBounds.max[0] + 1, baseBounds.max[1], baseBounds.max[2]]);
+  });
+
+  it("keeps unsupported native motion out of the static Closet preview", () => {
+    const parsed = JSON.parse(fixture("hat.maple-ui-interpretation.json").toString("utf8"));
+    parsed.parts[0].motion = "cape";
+    expect(() => runtimeInterpretationToPreview(parsed)).toThrow("does not support this parsed motion yet");
+  });
+
   it("shows the first layer of a skin in the right places, from the front", () => {
     const all = playerCorners("classic", false);
     // Without the second layer, which comes last.

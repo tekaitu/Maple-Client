@@ -639,6 +639,8 @@ export const es: TranslationCatalog = {
     subtitle: "Tus cosméticos de Maple. Los jugadores que usan Maple ven lo que te equipas.",
     search: "Buscar en tu armario",
     all: "Todo",
+    owned: "En propiedad",
+    available: "Disponibles",
     equippedOnly: "Equipados",
     kindsAria: "Tipos de cosméticos",
     equip: "Equipar",

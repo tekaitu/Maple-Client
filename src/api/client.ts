@@ -59,6 +59,9 @@ import type {
   PerfPackStatus,
   PerfPackResult,
   MapleAccountSnapshot,
+  MapleCosmeticCatalogResponse,
+  MapleCosmeticRuntimePackageResponse,
+  MapleRuntimeCosmeticInterpretation,
   MapleClientSessionInfo,
   MapleShardTransaction,
   MapleDashboard,
@@ -123,6 +126,14 @@ async function call<T>(command: string, args?: Record<string, unknown>, fallback
   } catch (e) {
     throw new Error(errorMessage(e));
   }
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
+  }
+  return btoa(binary);
 }
 
 // Settings are whole-document writes. Keep writes from the single launcher
@@ -670,6 +681,21 @@ export const api = {
     call<number>("maple_revoke_session", { sessionId }, () => webFallback.mapleRevokeSession(sessionId)),
   mapleRefreshCosmetics: () =>
     call<MapleAccountSnapshot>("maple_refresh_cosmetics", undefined, webFallback.mapleRefreshCosmetics),
+  mapleCosmeticCatalog: () =>
+    call<MapleCosmeticCatalogResponse>("maple_cosmetic_catalog", undefined, webFallback.mapleCosmeticCatalog),
+  mapleCosmeticRuntimePackage: (cosmeticId: string) =>
+    call<MapleCosmeticRuntimePackageResponse | null>(
+      "maple_cosmetic_runtime_package",
+      {cosmeticId},
+      () => webFallback.mapleCosmeticRuntimePackage(cosmeticId),
+    ),
+  /** Parses a published package with Maple-UI once, before the Closet builds its cached preview. */
+  mapleInterpretCosmeticRuntime: (packageJson: string, model: Uint8Array, texture: Uint8Array) =>
+    call<MapleRuntimeCosmeticInterpretation>(
+      "maple_interpret_cosmetic_runtime",
+      {packageJson, modelBase64: bytesToBase64(model), textureBase64: bytesToBase64(texture)},
+      () => webFallback.mapleInterpretCosmeticRuntime(),
+    ),
   mapleEquipCosmetic: (cosmeticId: string, equipped: boolean) =>
     call<MapleAccountSnapshot>(
       "maple_equip_cosmetic",

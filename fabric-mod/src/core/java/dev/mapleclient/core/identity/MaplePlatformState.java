@@ -32,6 +32,7 @@ public final class MaplePlatformState {
         private final String modelUrl;
         private final String modelSha256;
         private final String textureSha256;
+        private final String runtimePackageVersion;
         private final SpriteSheetSpec animation;
 
         public Cosmetic(String id, String kind, String name, String textureUrl) {
@@ -64,6 +65,22 @@ public final class MaplePlatformState {
             String textureSha256,
             SpriteSheetSpec animation
         ) {
+            this(id, kind, name, textureUrl, modelFormat, assetVersion, modelUrl, modelSha256, textureSha256, animation, null);
+        }
+
+        public Cosmetic(
+            String id,
+            String kind,
+            String name,
+            String textureUrl,
+            String modelFormat,
+            String assetVersion,
+            String modelUrl,
+            String modelSha256,
+            String textureSha256,
+            SpriteSheetSpec animation,
+            String runtimePackageVersion
+        ) {
             this.id = id;
             this.kind = kind;
             this.name = name;
@@ -74,6 +91,7 @@ public final class MaplePlatformState {
             this.modelSha256 = normalizeSha256Hex(modelSha256);
             this.textureSha256 = normalizeSha256Hex(textureSha256);
             this.animation = animation;
+            this.runtimePackageVersion = trimToNull(runtimePackageVersion);
         }
 
         public String id() { return id; }
@@ -85,6 +103,7 @@ public final class MaplePlatformState {
         public String modelUrl() { return modelUrl; }
         public String modelSha256() { return modelSha256; }
         public String textureSha256() { return textureSha256; }
+        public String runtimePackageVersion() { return runtimePackageVersion; }
         public SpriteSheetSpec animation() { return animation; }
 
         public boolean isCape() {
@@ -92,7 +111,11 @@ public final class MaplePlatformState {
         }
 
         public boolean hasVerified3dModel(List<String> approvedCdnHosts) {
-            if (modelFormat == null || !"bbmodel".equalsIgnoreCase(modelFormat)) {
+            if (runtimePackageVersion != null) {
+                return runtimePackageVersion.matches("sha256:[a-f0-9]{64}");
+            }
+            if (modelFormat == null || !("bbmodel".equalsIgnoreCase(modelFormat)
+                || "maple-model-v1".equalsIgnoreCase(modelFormat))) {
                 return false;
             }
             return isApprovedAssetUrl(modelUrl, approvedCdnHosts);
