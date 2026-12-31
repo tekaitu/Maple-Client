@@ -593,7 +593,9 @@ class MapleCosmeticManagerTest {
             if (cond.check()) return;
             Thread.sleep(20);
         }
-        assertTrue(cond.check(), timeoutMessage.get());
+        String message = timeoutMessage.get();
+        System.err.println("[MapleCosmeticManagerTest] " + message);
+        assertTrue(cond.check(), message);
     }
 
     /** Stands in for the game and for Maple-UI, whose own tests cover what it makes of the files. */
