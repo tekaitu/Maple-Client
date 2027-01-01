@@ -1693,6 +1693,7 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
                 dev.mapleclient.core.module.ModRegistry.find("hitboxes").orElseThrow().setEnabled(dev.mapleclient.client.mod.ClientModContext.INSTANCE.config(), false);
             });
             verifyWorldCosmeticRendering(context);
+            verifyPublishedRuntimeCosmeticRendering(context);
             context.setScreen(() -> null);
             context.waitTicks(2);
         } catch (RuntimeException | Error t) {
@@ -1945,6 +1946,108 @@ public final class MapleScreenshotTest implements FabricClientGameTest {
             context.waitTick();
         }
         throw new IllegalStateException("Timed out after " + maxTicks + " ticks waiting for: " + description);
+    }
+
+    /** Sends Maple-UI compiler fixtures through package verification, FFI, texture upload and the live avatar render layer. */
+    private static void verifyPublishedRuntimeCosmeticRendering(ClientGameTestContext context) {
+        dev.mapleclient.client.cosmetics.RuntimePackageGameTestFixture fixture;
+        try {
+            fixture = new dev.mapleclient.client.cosmetics.RuntimePackageGameTestFixture();
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Could not load category-specific runtime package fixtures", error);
+        }
+
+        net.minecraft.client.CameraType[] previousCamera = new net.minecraft.client.CameraType[1];
+        java.util.Set<String> geometrySignatures = new java.util.HashSet<>();
+        try {
+            context.runOnClient(mc -> {
+                check("Maple-UI native package loader is available in the Minecraft client", MapleUiNative.available());
+                int attachedCount = countCosmeticLayerRenderers(mc);
+                check("runtime packages have a MapleCosmeticLayer on classic and slim avatar renderers (found " + attachedCount + ")",
+                    attachedCount >= 2);
+                previousCamera[0] = mc.options.getCameraType();
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                fixture.install(mc.gameDirectory.toPath().resolve("maple/cache/cosmetics"));
+            });
+
+            String[][] cases = {
+                {"hat", "hats", "CI Runtime Hat", "head_top"},
+                {"wings", "wings", "CI Runtime Wings", "back"},
+                {"backpack", "backpacks", "CI Runtime Backpack", "back"},
+                {"cloak", "cloaks", "CI Runtime Cloak", "back"},
+            };
+            for (String[] testCase : cases) {
+                String fixtureName = testCase[0];
+                var cosmetic = fixture.cosmetic(fixtureName, "ci-runtime-" + fixtureName, testCase[1], testCase[2]);
+                context.runOnClient(mc -> {
+                    dev.mapleclient.core.identity.MaplePlatformState.putVerifiedPlayers(java.util.Map.of(
+                        dev.mapleclient.core.identity.MaplePlatformState.normalizeUuid(VERIFIED_ID.toString()),
+                        new dev.mapleclient.core.identity.MaplePlatformState.VerifiedPlayerProfile(
+                            VERIFIED_ID.toString(), "Maple_Verified", true, true, "plus", java.util.List.of(), java.util.List.of(cosmetic)
+                        )
+                    ));
+                    dev.mapleclient.core.identity.MaplePlatformState.setSnapshot(new dev.mapleclient.core.identity.MaplePlatformState.Snapshot(
+                        true, "ci-acct", "CI_Player", mc.player.getUUID().toString(), true, true, "2099-01-01T00:00:00Z", "maple_plus",
+                        java.util.List.of(), java.util.List.of(), "mod", java.util.List.of("mod:read"),
+                        java.util.Map.of("cosmetics3d", true), java.util.List.of(), "2026-12-31T00:00:00Z"
+                    ));
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.onSessionStateChanged();
+                    dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                });
+                awaitCondition(context, 200, "published runtime " + fixtureName + " package to reach the renderer", mc -> {
+                    var loaded = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    return dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0
+                        && loaded.size() == 1 && ("ci-runtime-" + fixtureName).equals(loaded.get(0).id());
+                });
+                context.runOnClient(mc -> {
+                    var loaded = dev.mapleclient.client.cosmetics.MapleCosmeticManager.cosmeticsForPlayer(VERIFIED_ID);
+                    check("runtime " + fixtureName + " FFI output has model geometry", loaded.size() == 1
+                        && !loaded.get(0).model().parts().isEmpty());
+                    if (loaded.size() != 1) return;
+                    var rendered = loaded.get(0);
+                    var attachment = rendered.attachment();
+                    check("runtime " + fixtureName + " FFI output preserves the package identity",
+                        attachment != null && attachment.cosmeticId().equals("ci-runtime-" + fixtureName)
+                            && attachment.packageVersion().equals(cosmetic.runtimePackageVersion()));
+                    check("runtime " + fixtureName + " uses its category anchor",
+                        attachment != null && attachment.anchor().equals(testCase[3]));
+                    check("runtime " + fixtureName + " preserves package placement, orientation and scale",
+                        attachment != null && java.util.Arrays.equals(attachment.position(), new float[] {0, 0, 2})
+                            && java.util.Arrays.equals(attachment.rotationDegrees(), new float[] {0, 0, 0})
+                            && java.util.Arrays.equals(attachment.scale(), new float[] {1, 1, 1}));
+                    check("runtime " + fixtureName + " uploads its compiled texture to the game",
+                        rendered.textureId() != null && rendered.textureWidth() > 0 && rendered.textureHeight() > 0);
+                    boolean expectedMotion = switch (fixtureName) {
+                        case "wings" -> rendered.model().parts().stream().anyMatch(part ->
+                                part.motion == dev.mapleclient.core.cosmetics.CosmeticModel.Motion.LEFT_WING)
+                            && rendered.model().parts().stream().anyMatch(part ->
+                                part.motion == dev.mapleclient.core.cosmetics.CosmeticModel.Motion.RIGHT_WING);
+                        case "cloak" -> rendered.model().parts().stream().anyMatch(part ->
+                            part.motion == dev.mapleclient.core.cosmetics.CosmeticModel.Motion.CAPE);
+                        default -> rendered.model().parts().stream().anyMatch(part ->
+                            part.motion == dev.mapleclient.core.cosmetics.CosmeticModel.Motion.STILL);
+                    };
+                    check("runtime " + fixtureName + " preserves its compiler-defined part motion", expectedMotion);
+                    StringBuilder signature = new StringBuilder();
+                    for (var part : rendered.model().parts()) signature.append(java.util.Arrays.toString(part.corners()));
+                    geometrySignatures.add(signature.toString());
+                });
+                context.waitTicks(3);
+                context.takeScreenshot("world-runtime-package-" + fixtureName + "-1280x720-gui2");
+            }
+
+            check("all four runtime categories reached Maple-UI as distinct compiled geometry", geometrySignatures.size() == 4);
+            check("the local runtime distribution served four packages and eight verified assets",
+                fixture.packageReads() == 4 && fixture.assetReads() == 8);
+        } finally {
+            context.runOnClient(mc -> {
+                dev.mapleclient.core.identity.MaplePlatformState.clear();
+                dev.mapleclient.client.cosmetics.MapleCosmeticManager.clear();
+                if (previousCamera[0] != null) mc.options.setCameraType(previousCamera[0]);
+            });
+            awaitCondition(context, 100, "runtime package loader tasks to finish", mc ->
+                dev.mapleclient.client.cosmetics.MapleCosmeticManager.inFlightCount() == 0);
+        }
     }
 
     private static final java.util.Set<net.minecraft.server.MinecraftServer> ACTIVE_SERVERS =

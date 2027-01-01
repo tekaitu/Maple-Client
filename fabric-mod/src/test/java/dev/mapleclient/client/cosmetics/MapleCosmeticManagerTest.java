@@ -361,7 +361,11 @@ class MapleCosmeticManagerTest {
                 return null;
             }
         });
-        awaitCondition(3000, () -> MapleCosmeticManager.isFailed(published));
+        awaitCondition(3000, () -> {
+            MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
+            return MapleCosmeticManager.isFailed(published);
+        }, () -> "Timed out waiting for the unavailable package to be rejected: "
+            + MapleCosmeticManager.failureReasonForTesting(published));
         assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
         assertEquals(0, revokedHost.runtimePackageReads.get());
     }
