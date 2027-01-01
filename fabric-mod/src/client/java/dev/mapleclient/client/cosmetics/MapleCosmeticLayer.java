@@ -72,6 +72,11 @@ public final class MapleCosmeticLayer<M extends HumanoidModel<AvatarRenderState>
                     move(pose, part, state);
                 } else {
                     applyAttachmentTransform(pose, attachment);
+                    // Maple-UI retains the compiler's named wing and cape hinges in runtime packages.
+                    // Apply those built-in motions in the package's anchor-local coordinate space too.
+                    if (part.motion == Motion.CAPE || part.motion == Motion.LEFT_WING || part.motion == Motion.RIGHT_WING) {
+                        move(pose, part, state);
+                    }
                 }
                 float[] corners = part.corners();
                 collector.submitCustomGeometry(pose, type, (at, out) -> Corners.draw(at, out, corners, area, partLight, overlay));

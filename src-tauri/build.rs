@@ -51,7 +51,9 @@ fn main() {
 
     println!("cargo:rerun-if-env-changed=MAPLE_INSTALLER_PAYLOAD");
     let payload_out = out_dir.join("maple-client-payload.exe");
-    let payload_source = std::env::var("MAPLE_INSTALLER_PAYLOAD").ok().map(PathBuf::from);
+    let payload_source = std::env::var("MAPLE_INSTALLER_PAYLOAD")
+        .ok()
+        .map(PathBuf::from);
     match payload_source {
         Some(path) if path.is_file() => {
             println!(
@@ -62,6 +64,29 @@ fn main() {
         }
         _ => {
             fs::write(&payload_out, []).expect("write empty installer payload placeholder");
+        }
+    }
+
+    println!("cargo:rerun-if-env-changed=MAPLE_UI_COSMETICS_LIBRARY");
+    println!("cargo:rerun-if-env-changed=MAPLE_REQUIRE_UI_RUNTIME");
+    let ui_out = out_dir.join("maple-ui-runtime.bin");
+    let ui_source = std::env::var("MAPLE_UI_COSMETICS_LIBRARY")
+        .ok()
+        .map(PathBuf::from);
+    match ui_source {
+        Some(path) if path.is_file() => {
+            println!(
+                "cargo:warning=Embedding Maple-UI cosmetics runtime: {}",
+                path.display()
+            );
+            fs::copy(&path, &ui_out).expect("copy the Maple-UI cosmetics runtime");
+        }
+        _ if std::env::var("MAPLE_REQUIRE_UI_RUNTIME").is_ok_and(|value| value == "1") => {
+            panic!("MAPLE_REQUIRE_UI_RUNTIME=1 but MAPLE_UI_COSMETICS_LIBRARY does not name a built native library");
+        }
+        _ => {
+            println!("cargo:warning=No Maple-UI cosmetics runtime provided; launcher previews will require a local library.");
+            fs::write(&ui_out, []).expect("write empty Maple-UI runtime placeholder");
         }
     }
     tauri_build::build()
@@ -176,7 +201,11 @@ fn pack_maple_assets_zip(assets_dir: &Path, dest: &Path) -> std::io::Result<()> 
     Ok(())
 }
 
-fn collect_asset_files(base: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> std::io::Result<()> {
+fn collect_asset_files(
+    base: &Path,
+    dir: &Path,
+    out: &mut Vec<(String, Vec<u8>)>,
+) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();

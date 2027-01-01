@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api/client";
 import type { MapleCosmeticItem, MapleCosmeticRuntimePackageResponse, MapleRuntimeCosmeticInterpretation } from "../src/api/types";
@@ -23,7 +24,11 @@ function pack(kind: "model" | "picture", bytes: Uint8Array): ArrayBuffer {
   return packed.buffer;
 }
 
-const packageVersion = `sha256:${"a".repeat(64)}`;
+const canonicalJson = (value: unknown): string => Array.isArray(value)
+  ? `[${value.map(canonicalJson).join(",")}]`
+  : value && typeof value === "object"
+    ? `{${Object.entries(value).sort(([left], [right]) => left.localeCompare(right)).map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`
+    : JSON.stringify(value) ?? "null";
 
 describe("published cosmetic preview", () => {
   afterEach(() => {
@@ -35,10 +40,12 @@ describe("published cosmetic preview", () => {
     const modelBytes = fixture("hat.maple-model-v1.json");
     const textureBytes = fixture("hat-runtime.png");
     const packageBody = JSON.parse(fixture("hat.package.json").toString("utf8")) as Record<string, unknown>;
+    const packageVersion = String(packageBody.packageVersion);
+    const packageSha256 = createHash("sha256").update(canonicalJson(packageBody)).digest("hex");
     const response: MapleCosmeticRuntimePackageResponse = {
       cosmeticId: "fixture-hat",
       packageVersion,
-      packageSha256: "b".repeat(64),
+      packageSha256,
       package: packageBody,
       assetUrls: {
         r2obj_model: "https://mapleclient.net/api/runtime/model",

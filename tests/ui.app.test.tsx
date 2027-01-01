@@ -2863,7 +2863,7 @@ describe("Maple Core settings and unified Maple account", () => {
       verifiedBadge: true,
       role: "member",
       discord: { linked: true, discordId: "999", username: "maplehero#0001", linkedAt: "2026-12-01" },
-      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2027-01-01", badge: "maple_plus" },
+      entitlement: { maplePlus: true, tier: "maple_plus", expiresAt: "2099-01-01", badge: "maple_plus" },
       shardsBalance: 450,
       cosmetics: [{ id: "cape-autumn", name: "Autumn Wing", kind: "cape", equipped: false, textureUrl: null }],
       syncedSettings: null,
@@ -2883,7 +2883,7 @@ describe("Maple Core settings and unified Maple account", () => {
     expect(screen.getByText("Verified player")).toBeTruthy();
     expect(screen.getAllByText("450").length).toBeGreaterThan(0);
     expect(screen.getByText(/Linked \(maplehero#0001\)/)).toBeTruthy();
-    expect(screen.getByText(/Active, expires (Jan 1, 2027|Dec 31, 2026)/)).toBeTruthy();
+    expect(screen.getByText(/Active, expires .*2099/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Shards history" }));
     expect(await screen.findByText(/\+250 Shards/)).toBeTruthy();
