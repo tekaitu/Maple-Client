@@ -312,7 +312,9 @@ class MapleCosmeticManagerTest {
         );
         MaplePlatformState.setSnapshot(signedInSnapshot(List.of(published)));
 
-        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty(), () ->
+        Path firstPackageCache = tempDir.resolve("packages/hat-published/" + version.substring(7) + ".json");
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty()
+            && Files.isRegularFile(firstPackageCache), () ->
             "Timed out resolving published package: packageReads=" + packageReads.get()
                 + ", assetReads=" + assetReads.get()
                 + ", runtimePackageReads=" + testHost.runtimePackageReads.get()
@@ -331,7 +333,6 @@ class MapleCosmeticManagerTest {
         assertEquals(0, testHost.legacyReads.get());
         assertTrue(Files.isRegularFile(tempDir.resolve(modelSha + ".maple-model-v1.json")));
         assertTrue(Files.isRegularFile(tempDir.resolve(textureSha + ".png")));
-        Path firstPackageCache = tempDir.resolve("packages/hat-published/" + version.substring(7) + ".json");
         assertTrue(Files.isRegularFile(firstPackageCache));
 
         JsonObject updatedPackageJson = packageJson.deepCopy();
@@ -363,8 +364,9 @@ class MapleCosmeticManagerTest {
             }
         });
         MaplePlatformState.setSnapshot(signedInSnapshot(List.of(updatedPublished)));
-        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
         Path updatedPackageCache = tempDir.resolve("packages/hat-published/" + updatedVersion.substring(7) + ".json");
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty()
+            && Files.isRegularFile(updatedPackageCache));
         assertEquals(1, updatedHost.runtimePackageReads.get());
         assertEquals(0, updatedAssetReads.get());
         assertTrue(Files.isRegularFile(updatedPackageCache));

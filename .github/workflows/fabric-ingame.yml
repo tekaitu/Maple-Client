@@ -130,7 +130,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           MESA_GL_VERSION_OVERRIDE: "4.6"
           MESA_GLSL_VERSION_OVERRIDE: "460"
-          JAVA_TOOL_OPTIONS: ${{ inputs.world_tests && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
+          JAVA_TOOL_OPTIONS: ${{ inputs.world_tests && '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true -Dmaple.worldTests=true -Dfabric.client.gametest.disableNetworkSynchronizer=true' || '-Dmixin.debug.export=true -Dmixin.debug.countInjections=true' }}
         run: |
           set +e
           java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain runClientGameTest --no-daemon --info > "$RUNNER_TEMP/game.log" 2>&1
