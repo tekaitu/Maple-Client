@@ -206,7 +206,11 @@ fn materialize_embedded_runtime(app: &AppHandle, file_name: &str) -> Result<Path
     install_runtime_bytes(&directory, file_name, EMBEDDED_MAPLE_UI_RUNTIME)
 }
 
-fn install_runtime_bytes(directory: &Path, file_name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+fn install_runtime_bytes(
+    directory: &Path,
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<PathBuf, String> {
     let path = directory.join(file_name);
     let _guard = EMBEDDED_RUNTIME_LOCK
         .lock()
@@ -306,12 +310,56 @@ mod tests {
     #[test]
     fn embedded_runtime_install_repairs_a_damaged_cached_copy() {
         let directory = tempfile::tempdir().unwrap();
-        let path = install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll").unwrap();
+        let path = install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll")
+            .unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"trusted dll");
         fs::write(&path, b"damaged").unwrap();
-        let reused = install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll").unwrap();
+        let reused =
+            install_runtime_bytes(directory.path(), "maple-ui-runtime.dll", b"trusted dll")
+                .unwrap();
         assert_eq!(reused, path);
         assert_eq!(fs::read(&path).unwrap(), b"trusted dll");
+    }
+
+    #[test]
+    fn embedded_maple_ui_runtime_loads_the_real_hat_package_fixture() {
+        // Developer builds may intentionally omit the native library. Release CI sets
+        // MAPLE_REQUIRE_UI_RUNTIME=1, so this path exercises the bytes shipped in the app.
+        if EMBEDDED_MAPLE_UI_RUNTIME.is_empty() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let library = install_runtime_bytes(
+            directory.path(),
+            "maple_ui_ffi.dll",
+            EMBEDDED_MAPLE_UI_RUNTIME,
+        )
+        .unwrap();
+        let parsed = interpret_with_maple_ui(
+            &library,
+            include_bytes!("../../tests/fixtures/cosmetics/hat.package.json"),
+            include_bytes!("../../tests/fixtures/cosmetics/hat.maple-model-v1.json"),
+            include_bytes!("../../tests/fixtures/cosmetics/hat-runtime.png"),
+        )
+        .unwrap();
+        assert_eq!(parsed["cosmeticId"], "fixture-hat");
+        assert_eq!(parsed["parts"].as_array().unwrap().len(), 1);
+        assert_eq!(parsed["texture"]["width"], 32);
+        assert!(parsed["preserved"]["outliner"].is_array());
+
+        let mut corrupted: Value = serde_json::from_slice(include_bytes!(
+            "../../tests/fixtures/cosmetics/hat.package.json"
+        ))
+        .unwrap();
+        corrupted["assets"]["model"]["sha256"] = Value::String("b".repeat(64));
+        let error = interpret_with_maple_ui(
+            &library,
+            &serde_json::to_vec(&corrupted).unwrap(),
+            include_bytes!("../../tests/fixtures/cosmetics/hat.maple-model-v1.json"),
+            include_bytes!("../../tests/fixtures/cosmetics/hat-runtime.png"),
+        )
+        .unwrap_err();
+        assert!(error.contains("revision does not match"));
     }
 
     #[test]

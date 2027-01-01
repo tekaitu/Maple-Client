@@ -69,6 +69,9 @@ jobs:
 
       - name: Check Rust formatting and tests
         working-directory: src-tauri
+        env:
+          MAPLE_UI_COSMETICS_LIBRARY: ${{ github.workspace }}/maple-ui-natives/windows-x86_64/maple_ui_ffi.dll
+          MAPLE_REQUIRE_UI_RUNTIME: "1"
         run: |
           cargo fmt --check
           cargo check
@@ -93,6 +96,9 @@ jobs:
           "{0}  ({1:N2} MB)" -f $item.FullName, ($item.Length / 1MB)
           "SHA256: " + (Get-FileHash $exe -Algorithm SHA256).Hash
 
+      - name: Verify the Maple-UI runtime is embedded in the launcher
+        run: node scripts/verify-embedded-maple-ui-runtime.mjs "src-tauri/target/release/maple-client.exe" "maple-ui-natives/windows-x86_64/maple_ui_ffi.dll"
+
       - name: Name the executable "Maple Client.exe"
         shell: pwsh
         run: |
@@ -111,6 +117,8 @@ jobs:
         working-directory: src-tauri
         env:
           MAPLE_INSTALLER_PAYLOAD: ${{ github.workspace }}/dist-exe/Maple Client.exe
+          MAPLE_UI_COSMETICS_LIBRARY: ${{ github.workspace }}/maple-ui-natives/windows-x86_64/maple_ui_ffi.dll
+          MAPLE_REQUIRE_UI_RUNTIME: "1"
         run: cargo build --release --bin maple-installer --features custom-protocol
 
       - name: Verify and package the standalone installer executable
@@ -138,6 +146,7 @@ jobs:
           $p2 = Start-Process -FilePath $setup -ArgumentList "--silent-install", "--install-dir", $testDir, "--no-shortcuts" -Wait -PassThru -NoNewWindow
           if ($p2.ExitCode -ne 0) { throw "Silent install verification failed with exit code $($p2.ExitCode)" }
           if (-not (Test-Path (Join-Path $testDir "Maple Client.exe"))) { throw "Installed Maple Client.exe missing" }
+          node scripts/verify-embedded-maple-ui-runtime.mjs (Join-Path $testDir "Maple Client.exe") "maple-ui-natives/windows-x86_64/maple_ui_ffi.dll"
           if (-not (Test-Path (Join-Path $testDir "Maple Client Uninstall.exe"))) { throw "Installed uninstaller missing" }
           if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MapleClient")) { throw "Add/Remove Programs registry key missing" }
 

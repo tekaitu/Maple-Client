@@ -54,6 +54,14 @@ fn main() {
     let payload_source = std::env::var("MAPLE_INSTALLER_PAYLOAD")
         .ok()
         .map(PathBuf::from);
+    let installer_payload_requested = payload_source.is_some();
+    if let Some(path) = payload_source.as_ref().filter(|path| path.is_file()) {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
+    let standalone_installer = payload_source.as_ref().is_some_and(|path| path.is_file());
+    if installer_payload_requested && !standalone_installer {
+        panic!("MAPLE_INSTALLER_PAYLOAD does not name an existing launcher executable");
+    }
     match payload_source {
         Some(path) if path.is_file() => {
             println!(
@@ -73,23 +81,71 @@ fn main() {
     let ui_source = std::env::var("MAPLE_UI_COSMETICS_LIBRARY")
         .ok()
         .map(PathBuf::from);
-    match ui_source {
-        Some(path) if path.is_file() => {
-            println!(
-                "cargo:warning=Embedding Maple-UI cosmetics runtime: {}",
-                path.display()
-            );
-            fs::copy(&path, &ui_out).expect("copy the Maple-UI cosmetics runtime");
+    if let Some(path) = ui_source.as_ref().filter(|path| path.is_file()) {
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
+    let runtime_required =
+        std::env::var("MAPLE_REQUIRE_UI_RUNTIME").is_ok_and(|value| value == "1");
+    if standalone_installer {
+        let payload = std::env::var("MAPLE_INSTALLER_PAYLOAD")
+            .map(PathBuf::from)
+            .expect("installer payload was detected above");
+        match ui_source {
+            Some(path) if path.is_file() => {
+                let runtime = fs::read(&path).unwrap_or_else(|error| {
+                    panic!(
+                        "Could not read Maple-UI cosmetics runtime {}: {error}",
+                        path.display()
+                    )
+                });
+                let launcher = fs::read(&payload).unwrap_or_else(|error| {
+                    panic!(
+                        "Could not read Maple Client installer payload {}: {error}",
+                        payload.display()
+                    )
+                });
+                assert!(
+                    !runtime.is_empty() && contains_bytes(&launcher, &runtime),
+                    "The embedded Maple Client payload does not contain the Maple-UI cosmetics runtime from {}.",
+                    path.display()
+                );
+                println!("cargo:warning=Verified Maple-UI runtime in the embedded launcher payload; the installer will not duplicate the DLL.");
+                fs::write(&ui_out, []).expect("write unused installer runtime placeholder");
+            }
+            _ if runtime_required => {
+                panic!("MAPLE_REQUIRE_UI_RUNTIME=1 but the installer payload could not be checked against a built Maple-UI native library");
+            }
+            _ => {
+                println!("cargo:warning=Installer payload runtime was not verified; this installer build is not release-ready.");
+                fs::write(&ui_out, []).expect("write empty Maple-UI runtime placeholder");
+            }
         }
-        _ if std::env::var("MAPLE_REQUIRE_UI_RUNTIME").is_ok_and(|value| value == "1") => {
-            panic!("MAPLE_REQUIRE_UI_RUNTIME=1 but MAPLE_UI_COSMETICS_LIBRARY does not name a built native library");
-        }
-        _ => {
-            println!("cargo:warning=No Maple-UI cosmetics runtime provided; launcher previews will require a local library.");
-            fs::write(&ui_out, []).expect("write empty Maple-UI runtime placeholder");
+    } else {
+        match ui_source {
+            Some(path) if path.is_file() => {
+                println!(
+                    "cargo:warning=Embedding Maple-UI cosmetics runtime: {}",
+                    path.display()
+                );
+                fs::copy(&path, &ui_out).expect("copy the Maple-UI cosmetics runtime");
+            }
+            _ if runtime_required => {
+                panic!("MAPLE_REQUIRE_UI_RUNTIME=1 but MAPLE_UI_COSMETICS_LIBRARY does not name a built native library");
+            }
+            _ => {
+                println!("cargo:warning=No Maple-UI cosmetics runtime provided; launcher previews will require a local library.");
+                fs::write(&ui_out, []).expect("write empty Maple-UI runtime placeholder");
+            }
         }
     }
     tauri_build::build()
+}
+
+fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    !needle.is_empty()
+        && haystack
+            .windows(needle.len())
+            .any(|window| window == needle)
 }
 
 /// File names sit uncompressed in a jar's directory, so no zip reader is needed here.
