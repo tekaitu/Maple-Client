@@ -331,7 +331,44 @@ class MapleCosmeticManagerTest {
         assertEquals(0, testHost.legacyReads.get());
         assertTrue(Files.isRegularFile(tempDir.resolve(modelSha + ".maple-model-v1.json")));
         assertTrue(Files.isRegularFile(tempDir.resolve(textureSha + ".png")));
-        assertTrue(Files.isRegularFile(tempDir.resolve("packages/hat-published/" + version.substring(7) + ".json")));
+        Path firstPackageCache = tempDir.resolve("packages/hat-published/" + version.substring(7) + ".json");
+        assertTrue(Files.isRegularFile(firstPackageCache));
+
+        JsonObject updatedPackageJson = packageJson.deepCopy();
+        updatedPackageJson.getAsJsonObject("validation").addProperty("sourceSha256", "f".repeat(64));
+        String updatedVersion = "sha256:" + canonicalPackageSha256(updatedPackageJson, true);
+        updatedPackageJson.addProperty("packageVersion", updatedVersion);
+        String updatedPackageSha = canonicalPackageSha256(updatedPackageJson, false);
+        assertNotEquals(version, updatedVersion);
+        MaplePlatformState.Cosmetic updatedPublished = new MaplePlatformState.Cosmetic(
+            "hat-published", "hats", "Published Hat", "http://127.0.0.1:1/old-texture.png", "bbmodel", "old",
+            "http://127.0.0.1:1/old-model.bbmodel", "c".repeat(64), "d".repeat(64), null, updatedVersion
+        );
+        TestHost updatedHost = new TestHost();
+        MapleCosmeticManager.configureForTesting(tempDir, updatedHost, true);
+        AtomicInteger updatedAssetReads = new AtomicInteger();
+        MapleCosmeticManager.setRuntimePackageSourceForTesting(new MapleCosmeticManager.RuntimePackageSource() {
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse packageFor(String id) {
+                assertEquals("hat-published", id);
+                return new dev.mapleclient.client.bridge.MapleBridgeClient.RuntimePackageResponse(
+                    id, updatedVersion, updatedPackageSha, updatedPackageJson, Map.of()
+                );
+            }
+            @Override public dev.mapleclient.client.bridge.MapleBridgeClient.AssetDownloadResult asset(
+                String id, String packageVersion, String assetId, String sha256
+            ) {
+                updatedAssetReads.incrementAndGet();
+                fail("content-addressed assets should be reused across package revisions");
+                return null;
+            }
+        });
+        MaplePlatformState.setSnapshot(signedInSnapshot(List.of(updatedPublished)));
+        awaitCondition(3000, () -> !MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
+        Path updatedPackageCache = tempDir.resolve("packages/hat-published/" + updatedVersion.substring(7) + ".json");
+        assertEquals(1, updatedHost.runtimePackageReads.get());
+        assertEquals(0, updatedAssetReads.get());
+        assertTrue(Files.isRegularFile(updatedPackageCache));
+        assertFalse(Files.exists(firstPackageCache), "a successful new revision should evict the old package envelope");
 
         TestHost offlineHost = new TestHost();
         MapleCosmeticManager.configureForTesting(tempDir, offlineHost, true);
@@ -363,9 +400,9 @@ class MapleCosmeticManagerTest {
         });
         awaitCondition(3000, () -> {
             MapleCosmeticManager.cosmeticsForPlayer(SELF_ID);
-            return MapleCosmeticManager.isFailed(published);
+            return MapleCosmeticManager.isFailed(updatedPublished);
         }, () -> "Timed out waiting for the unavailable package to be rejected: "
-            + MapleCosmeticManager.failureReasonForTesting(published));
+            + MapleCosmeticManager.failureReasonForTesting(updatedPublished));
         assertTrue(MapleCosmeticManager.cosmeticsForPlayer(SELF_ID).isEmpty());
         assertEquals(0, revokedHost.runtimePackageReads.get());
     }
