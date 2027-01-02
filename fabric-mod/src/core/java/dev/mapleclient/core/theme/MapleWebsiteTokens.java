@@ -1,8 +1,9 @@
 package dev.mapleclient.core.theme;
 
-/** Generated from Maple-Website/src/design/maple-design-tokens.json. Do not edit by hand. */
+/** Shared constants in the marked block are generated; remaining tokens are Client-owned extensions. */
 public final class MapleWebsiteTokens {
     private MapleWebsiteTokens() { }
+// BEGIN MAPLE WEBSITE SHARED TOKENS
     public static final int LIGHT_BACKGROUND_PRIMARY = 0xFFFFF3EC;
     public static final int LIGHT_BACKGROUND_SECONDARY = 0xFFFFE6D8;
     public static final int LIGHT_SURFACE = 0xFFFFFFFF;
@@ -25,6 +26,18 @@ public final class MapleWebsiteTokens {
     public static final int DARK_TEXT_PRIMARY = 0xFFF5F3F1;
     public static final int DARK_TEXT_SECONDARY = 0xFFA5A09B;
     public static final int DARK_BORDER_ARGB = 0xFF302A27;
+    public static final int SPACE_1 = 4;
+    public static final int SPACE_2 = 8;
+    public static final int SPACE_3 = 12;
+    public static final int SPACE_4 = 16;
+    public static final int SPACE_5 = 24;
+    public static final int CONTROL_RADIUS = 12;
+    public static final int CARD_RADIUS = 12;
+    public static final int PANEL_RADIUS = 16;
+    public static final int CONTROL_HEIGHT = 40;
+    public static final int FOCUS_WIDTH = 2;
+    public static final int FOCUS_OFFSET = 2;
+// END MAPLE WEBSITE SHARED TOKENS
     public static final int WEBSITE_SPACING_1 = 4;
     public static final int WEBSITE_SPACING_2 = 8;
     public static final int WEBSITE_SPACING_3 = 12;

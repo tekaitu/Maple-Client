@@ -1,4 +1,6 @@
-# Architecture (plan)
+# Historical architecture plan
+
+> This file records an earlier implementation plan and its status at that time. For the verified current architecture, use the repository-root [ARCHITECTURE.md](../ARCHITECTURE.md). The implementation and current workflows supersede the status statements below.
 
 Only what is listed under "Implemented" exists. Everything after it is a plan.
 
